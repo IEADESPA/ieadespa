@@ -11,7 +11,9 @@ const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
+// as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
+const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
+const DESPESAS = ["despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const NIVEIS_COM_ACESSO_PELO_CARGO = new Set(["CONGREGACAO", "AREA"]);
 // o Secretário Geral só VÊ o Financeiro (decisão dele de 09/12/2026, #142: a permissão de ver vem da tela de Permissões): o módulo inteiro não entra no
@@ -72,7 +74,7 @@ async function quemTem(pool, cargoId, hoje) {
 }
 
 // POST estrutura/perfis/{cargoId}: troca os módulos do perfil numa transação, com a trilha; depois, as sessões de quem está no cargo (da congregação ou
-// da área) e de quem tem o acesso sem cargo com este perfil (F6c) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três, sem repetir, na ordem da tela).
+// da área) e de quem tem o acesso sem cargo com este perfil (F6c) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três e as despesas, sem repetir, na ordem da tela).
 async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();
@@ -84,6 +86,10 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     if (modulos.some((m) => soVe(cargo).includes(m))) {
       fechou = true; await desfazerTransacao(t);
       return { erro: { status: 409, body: { sucesso: false, mensagem: `O ${cargo.Nome} só vê o Financeiro: o módulo inteiro não entra no cargo.` } } };
+    }
+    if (cargo.Nivel === "GERAL" && modulos.some((m) => DESPESAS.includes(m))) {
+      fechou = true; await desfazerTransacao(t);
+      return { erro: { status: 409, body: { sucesso: false, mensagem: "As despesas entram só nos cargos da congregação e da área: a Geral aceita e paga pelo Financeiro." } } };
     }
     const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));
     const mudou = antes.join(",") !== modulos.join(",");

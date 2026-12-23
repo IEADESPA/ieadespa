@@ -10,9 +10,9 @@
 // - o escritório cadastrado, o pacote mandado (só com um mês fechado; anota o dia, quem e até que mês) e a ECD do ano passado anotada, cada um
 //   com a linha na trilha (AuditLog; A5 do portão de 09/12); o pacote de um ano velho demais recusado com a explicação, sem 500 (A6);
 // - o pacote leva só o que o Conselho Fiscal fechou: o repasse de Central (janeiro não fechou; vai com fevereiro) fica fora (A7);
-// - a área e a congregação: o que falta de cada uma (os meses que acabaram sem o relatório fechado; o que o Conselho fechou vai com o seguinte);
-// - a bateria de segurança: sem sessão 401; sem "financeiro" 403 (o Conselho Fiscal sozinho também); o que é da Geral pedido pela área ou pela
-//   congregação 403; a congregação de fora é o mesmo 404 da que não existe; o ano malformado 422; a ação que não existe 404; o método errado 405; o
+// - a área e a congregação: tudo 403 (só a Tesouraria Geral vê, a observação dele na r38, 18/12/2026, #137);
+// - a bateria de segurança: sem sessão 401; sem "financeiro" 403 (o Conselho Fiscal sozinho também); a área e a congregação 403 em tudo, com o
+//   mesmo corpo para qualquer ano; o ano malformado 422; a ação que não existe 404; o método errado 405; o
 //   lixo nunca dá 500; a leitura não grava.
 // Dados de mentira.
 const L = require("./lib");
@@ -69,7 +69,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
 (async () => {
   console.log("== as migrações 207 a 216 (a 216 duas vezes) ==");
   // e a 217 e a 218 (o I3 do portão da #159): o pacote de hoje lê os acertos da reabertura
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinContadorEscritorio', 'FinContadorEntregas')`)) === 2, "a 216: as 2 tabelas, e de novo sem erro");
 
   console.log("== o Conselho Fiscal (dados de mentira) ==");
@@ -98,30 +98,21 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   ok((await ver(geral, {}, "naoexiste")).status === 404, "a ação que não existe: 404");
   ok((await chamar(H, { metodo: "POST", token: geral })).status === 405 && (await chamar(H, { acao: "mandar", metodo: "GET", token: geral })).status === 405, "o método errado: 405");
   ok((await ver(geral, { ano: "2019" })).status === 422 && (await ver(geral, { ano: "abc" })).status === 422 && (await ver(geral, { ano: "2099" })).status === 422, "o ano malformado ou fora: 422");
-  for (const [acao, metodo] of [["resumo", "GET"], ["pacote", "GET"], ["mandar", "POST"], ["escritorio", "POST"], ["anotar", "POST"]]) {
+  for (const [acao, metodo] of [["", "GET"], ["resumo", "GET"], ["pacote", "GET"], ["mandar", "POST"], ["escritorio", "POST"], ["anotar", "POST"]]) {
     for (const tk of [local, area]) {
       const x = await chamar(H, { acao, metodo, token: tk, corpo: { ano: 2027, escritorio: "Escritório E2E" } });
-      if (x.status !== 403) { ok(false, `${acao}: só a Geral (403)`, x); break; }
+      if (x.status !== 403 || Object.keys(x.body).length !== 2) { ok(false, `${acao || "a tela"}: só a Geral (403)`, x); break; }
     }
   }
-  ok(true, "o resumo, o pacote, mandar, o escritório e anotar: só a Tesouraria Geral (a área e a congregação, 403)");
+  ok(true, "a tela, o resumo, o pacote, mandar, o escritório e anotar: só a Tesouraria Geral (a área e a congregação, 403)");
   const antes = await retrato();
-  const vl = await ver(local);
-  ok(vl.status === 200 && vl.body.nivel === "local" && vl.body.congregacoes.length === 1 && vl.body.congregacoes[0].id === VILA_NOVA && vl.body.todas.length === 0,
-    "a congregação vê só a dela", vl.body);
-  const fora = await ver(local, { congregacao: String(CENTRAL) });
-  ok(fora.status === 404 && igual(fora, await ver(local, { congregacao: "999999" })), "a congregação de fora: o mesmo 404 da que não existe");
-  const va = await ver(area);
-  ok(va.status === 200 && va.body.nivel === "area" && va.body.total === 2 && va.body.congregacoes.length === 2 && va.body.umaSo === false, "a área vê as 2 congregações dela", va.body);
-  const va1 = await ver(area, { congregacao: String(VILA_NOVA) });
-  ok(va1.status === 200 && va1.body.umaSo === true && va1.body.congregacoes.length === 1 && va1.body.congregacoes[0].repasses === 2 && va1.body.congregacoes[0].relatorios === 1,
-    "a área abre uma congregação: os 2 repasses e o relatório de janeiro", va1.body.congregacoes);
+  ok(igual(await ver(local), await ver(local, { ano: "2027", congregacao: String(CENTRAL) })) && igual(await ver(local), await ver(area)), "a área e a congregação: a mesma recusa, com ou sem o ano e a congregação");
   for (const lixo of LIXO) {
     const x = await ver(geral, { ano: lixo, congregacao: lixo });
     const y = await ver(area, { ano: lixo, congregacao: lixo });
-    if (![200, 404, 422].includes(x.status) || ![200, 404, 422].includes(y.status)) { ok(false, "o lixo nunca dá 500", { lixo, x, y }); break; }
+    if (![200, 404, 422].includes(x.status) || y.status !== 403) { ok(false, "o lixo nunca dá 500", { lixo, x, y }); break; }
   }
-  ok(true, "o lixo: só 200/404/422");
+  ok(true, "o lixo: a Geral só 200/404/422; a área, sempre 403");
 
   console.log("== antes do Conselho fechar: nada pronto, nada para mandar ==");
   let g = await ver(geral, { ano: "2027" });
@@ -189,13 +180,5 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   try { velho = await DB.mandar(pool, { ano: 2027, por: TESOUREIRO_GERAL, hoje: "2030-01-02" }); } catch (e) { velho = { erro: e.message }; }
   ok(velho.sucesso === false && /31\/12\/2029/.test(velho.mensagem) && Number(await escalar(`SELECT COUNT(*) FROM FinContadorEntregas`)) === entregasAntes,
     "A6: em 2030, mandar o pacote de 2027 é recusado com a explicação (antes, o banco recusava e dava 500), sem gravar", velho);
-
-  console.log("== o que falta de cada congregação (o dia de 2027, pela consulta de verdade) ==");
-  const congs = [{ id: CENTRAL, nome: "Central E2E", area: null }, { id: VILA_NOVA, nome: "Vila Nova E2E", area: null }];
-  const fa = await DB.dasCongregacoes(pool, { congregacoes: congs, ano: 2027, hoje: "2027-03-05" });
-  const ce = fa.congregacoes.find((x) => x.id === CENTRAL), vn = fa.congregacoes.find((x) => x.id === VILA_NOVA);
-  ok(ce.ate === "2027-02" && ce.pendentes.length === 2 && ce.pendentes[0].mes === "2027-01" && ce.pendentes[0].vaiCom === "2027-02" && ce.pendentes[1].vaiCom === null,
-    "Central: janeiro não fechou (vai com fevereiro) e fevereiro também falta", ce);
-  ok(vn.pendentes.length === 1 && vn.pendentes[0].mes === "2027-02" && vn.relatorios === 1, "Vila Nova: só fevereiro falta", vn);
   fim("e2e-219 financeiro: para o contador");
 })().catch((e) => { console.error(e); process.exit(1); });

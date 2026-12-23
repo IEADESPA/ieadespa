@@ -63,6 +63,21 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
   });
 
+  test("as despesas (#137) não entram no cargo da Geral (a Tesouraria Geral aceita e paga pelo Financeiro): 409, nada se grava", async () => {
+    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 9, Nome: "Tesoureiro Geral", Nivel: "GERAL", Posicoes: 1 }]];
+    for (const m of ["despesas", "despesas_ver"]) {
+      const r = await salvarPerfil(pool, visao, 9, ["financeiro", m], "2026-12-16");
+      expect(r.erro.status).toBe(409);
+      expect(r.erro.body.mensagem).toBe("As despesas entram só nos cargos da congregação e da área: a Geral aceita e paga pelo Financeiro.");
+    }
+    expect(mockConsultas.some((c) => /DELETE FROM EstruturaPerfis|INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
+  });
+
+  test("as despesas no cargo da congregação: gravam com os outros módulos", async () => {
+    const r = await salvarPerfil(pool, visao, 7, ["financeiro", "despesas"], "2026-12-16");
+    expect(r.body).toMatchObject({ sucesso: true, mudou: true, cargo: { modulos: ["financeiro", "despesas"] } });
+  });
+
   test("sem mudança no perfil, nada se grava e nenhuma sessão cai", async () => {
     const r = await salvarPerfil(pool, visao, 7, ["membros"], "2026-12-16");
     expect(r.body).toMatchObject({ sucesso: true, mudou: false, sessoesEncerradas: 0 });

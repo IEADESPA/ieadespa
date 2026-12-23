@@ -51,12 +51,14 @@ const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-sto
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
 const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "virada", "diretoria-do-ano"],
   POST: ["mandatos", "perfis", "lembrar", "sem-cargo", "subir", "virada"] };
-const MODULOS = ["membros", "financeiro", "estrutura"];
-// os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
+const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
+// os módulos do perfil: uma lista só com os três e as despesas (#137: "despesas" ou "despesas_ver", nunca os dois), sem repetir (vai na ordem da tela);
+// qualquer outra coisa é null
 function lerModulos(corpo) {
   const lista = corpo && typeof corpo === "object" ? corpo.modulos : undefined;
   if (!Array.isArray(lista) || lista.length > MODULOS.length) return null;
   if (lista.some((m) => !MODULOS.includes(m)) || new Set(lista).size !== lista.length) return null;
+  if (lista.includes("despesas") && lista.includes("despesas_ver")) return null;
   return MODULOS.filter((m) => lista.includes(m));
 }
 
@@ -170,7 +172,7 @@ module.exports = async function (context, req) {
         return;
       }
       const modulos = lerModulos(req.body);
-      if (!cargoId || !modulos) { responder(400, { sucesso: false, mensagem: !cargoId ? "Cargo inválido." : "Os módulos do perfil: membros, financeiro e estrutura, sem repetir." }); return; }
+      if (!cargoId || !modulos) { responder(400, { sucesso: false, mensagem: !cargoId ? "Cargo inválido." : "Os módulos do perfil: membros, financeiro, estrutura e as despesas (cadastra ou só vê), sem repetir." }); return; }
       if (!auth.exigirFatorRecente(req, context)) return;
       const r = await perfisDb.salvarPerfil(await getPool(), visao, cargoId, modulos, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }

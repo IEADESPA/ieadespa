@@ -34,6 +34,7 @@ const ICONES_CASCA = {
   mais: "M12 5v14M5 12h14",
   grafico: "M4 20V11M10 20V5M16 20v-7M21 20H3",
   doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  clipe: "M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6",
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",

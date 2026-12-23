@@ -35,7 +35,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   (o Presidente); os números e a situação dos guardados da Geral; o 3º número e a "Diretoria da área" dos guardados da área; o
   "Ver como fica no PDF" do modelo novo.
 - `acessos`: os números, "Lembrar", "Escolher", o "+1 na área" e "Diretoria e cargos" dos acessos; os dois níveis da área; "Quem
-  tem este cargo" e as funções inteiras dos perfis; a lista de hoje e o "Tirar" do acesso sem cargo.
+  tem este cargo" e as funções inteiras dos perfis; as despesas no perfil (#137: ligar, "Cadastra e acompanha" ou "Só vê", salvar; nunca no
+  cargo da Geral; também a 1280 px, no grupo `notebook`); a lista de hoje e o "Tirar" do acesso sem cargo.
 - `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
 - `geralPoe` (#216, também a 1280 px): a Geral põe qualquer cargo: dos cargos vagos ao "Preencher o cargo" e ao "O 2º passa a 1º", e o

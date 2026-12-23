@@ -4,7 +4,7 @@
 // servidor e os textos como o desenho escreve; o servidor confere tudo de novo (a regra pura em api/shared/finFechamentoMes.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CongregacaoDoFech, ConselheiroFech, CorrecaoPedida, CorrigidaNaReabertura, EstadoDoMesFechamento, NivelDoFechamento, NotaComTrilha, NotaFech, PainelFechamento,
+import type { CongregacaoDoFech, ConselheiroFech, CorrecaoPedida, CorrigidaNaReabertura, DespesaNaFila, EstadoDoMesFechamento, NivelDoFechamento, NotaComTrilha, NotaFech, PainelFechamento,
   ReaberturaFech, VotoDaCorrecao } from "./tipos";
 import { centavos, diaComSemana, emReais, folhaTxt, mudouNaCorrecao, nomeDoMes, NomeDoMes } from "./lancamentos";
 
@@ -17,7 +17,8 @@ export const lerFechamento = (mes: string | null, conselho: boolean) =>
   pedir<PainelFechamento & { sucesso: true }>(`${BASE}${qs({ mes: mes ?? undefined, nivel: conselho ? "conselho" : undefined })}`);
 export const lerNotaFechamento = (id: string, conselho: boolean) =>
   pedir<NotaComTrilha & { sucesso: true }>(`${BASE}/nota${qs({ id, nivel: conselho ? "conselho" : undefined })}`);
-export const lerComprovanteNota = (id: string) => pedir<{ sucesso: true; url: string }>(`${BASE}/comprovante${qs({ id })}`);
+/** qual: só na despesa da congregação, que tem a nota e o comprovante do pagamento */
+export const lerComprovanteNota = (id: string, qual?: "nota" | "comprovante") => pedir<{ sucesso: true; url: string }>(`${BASE}/comprovante${qs({ id, qual })}`);
 export const lerAtaReabertura = (id: number) => pedir<{ sucesso: true; url: string }>(`${BASE}/ata${qs({ id })}`);
 const enviar = <T = Ok>(acao: string, corpo: unknown) => pedir<T>(`${BASE}/${acao}`, { metodo: "POST", corpo });
 export const conferirNota = (nota: string, voto: "CONFERE" | "PROBLEMA", motivo?: string) =>
@@ -77,6 +78,9 @@ export type Tom = "" | "verde" | "ouro" | "verm" | "roxo" | "azul";
 export interface Numero { readonly valor: string; readonly rotulo: string; readonly sub: string; readonly tom: Tom }
 export const tresTexto = (n: number): string => `${n} de 3`;
 
+/** a nota que espera por mim: a que posso conferir e a despesa sem a nota, que espera a nota chegar (r38) */
+const naMinhaFila = (n: Pick<NotaFech, "possoConferir" | "esperaNota">): boolean => n.possoConferir || n.esperaNota;
+
 // ---- o alto da auditoria ----
 export function tituloDaAuditoria(x: { readonly nivel: NivelDoFechamento; readonly mes: string; readonly congregacao?: string | null; readonly area?: string | null }): string {
   const de = `Auditoria de ${nomeDoMes(x.mes)}`;
@@ -97,7 +101,7 @@ export function etiquetaDoMes(mes: string, estado: EstadoDoMesFechamento): { tex
 export function numerosDoConselho(p: Pick<PainelFechamento, "mes" | "notas"> & { readonly correcoesPedidas: readonly Pick<CorrecaoPedida, "id" | "possoVotar">[] }): Numero[] {
   const travadas = p.notas.filter((n) => n.estado === "travada").length;
   const emConferencia = p.notas.filter((n) => n.estado === "conferencia").length;
-  const meus = p.notas.filter((n) => n.possoConferir).length;
+  const meus = p.notas.filter(naMinhaFila).length;
   const pedidos = p.correcoesPedidas.length;
   return [
     { valor: String(p.notas.length), rotulo: `Notas de ${nomeDoMes(p.mes)}`, sub: "entradas e despesas, até agora", tom: "" },
@@ -109,11 +113,13 @@ export function numerosDoConselho(p: Pick<PainelFechamento, "mes" | "notas"> & {
 // ---- a fila do conselheiro ----
 export type FiltroDaFila = "Todas" | "Entradas" | "Despesas";
 export const FILTROS: readonly FiltroDaFila[] = ["Todas", "Entradas", "Despesas"];
-export interface LinhaDaFila { readonly id: string; readonly dia: string; readonly titulo: string; readonly sub: string; readonly valor: string; readonly confere: number }
+export interface LinhaDaFila { readonly id: string; readonly dia: string; readonly titulo: string; readonly sub: string; readonly valor: string; readonly confere: number;
+  /** a despesa da congregação leva o ícone: o recibo, ou a câmera quando falta a nota */ readonly icone: "recibo" | "camera" | null; readonly posso: boolean }
 /** as notas que esperam o meu voto (as mais novas primeiro, como o servidor manda), pelo filtro; `vistas` à mostra e o resto numa linha */
 export function filaDoConselho(p: { readonly notas: readonly NotaFech[] }, filtro: FiltroDaFila, vistas: number): { vistas: LinhaDaFila[]; resto: string; total: number } {
-  const linhas = p.notas.filter((n) => n.possoConferir && (filtro === "Todas" || (filtro === "Entradas" ? n.natureza === "entrada" : n.natureza === "despesa")))
-    .map((n): LinhaDaFila => ({ id: n.id, dia: diaMes(n.dia), titulo: n.titulo, sub: n.natureza, valor: emReais(n.valor), confere: n.confere }));
+  const linhas = p.notas.filter((n) => naMinhaFila(n) && (filtro === "Todas" || (filtro === "Entradas" ? n.natureza === "entrada" : n.natureza === "despesa")))
+    .map((n): LinhaDaFila => ({ id: n.id, dia: diaMes(n.dia), titulo: n.titulo, sub: n.despesa ? (n.esperaNota ? "falta a nota: espera para conferir" : "com a nota") : n.natureza,
+      valor: emReais(n.valor), confere: n.confere, icone: n.despesa ? (n.esperaNota ? "camera" : "recibo") : null, posso: n.possoConferir }));
   const resto = linhas.length - vistas;
   return { vistas: linhas.slice(0, vistas), resto: resto > 0 ? `+ ${resto} ${resto === 1 ? "nota" : "notas"} · as mais novas primeiro` : "", total: linhas.length };
 }
@@ -128,6 +134,35 @@ export function fatosDaNota(n: NotaFech, celular: boolean): [string, string][] {
   if (n.tipo === "REPASSE" && n.recibo) f.push(["Recibo da Geral", `nº ${n.recibo}`]);
   else if (n.tipoMovimento === "ENTRADA" && n.categoria) f.push(["Tipo de entrada", n.categoria]);
   return celular ? f.slice(0, 3) : f;
+}
+/** o cartão da despesa da congregação (r38); cada valor pode ter duas linhas */
+export function fatosDaDespesa(n: Pick<NotaFech, "dia" | "valor">, d: DespesaNaFila, celular: boolean): [string, string][] {
+  const dia = diaMes(n.dia), emEspecie = d.de === "ESPECIE";
+  const quem = d.quemPaga === "CONGREGACAO"
+    ? (celular ? `${d.congregacao}, reposta em ${dia}` : `${d.congregacao}, reposta pela Tesouraria Geral em ${dia} (${emEspecie ? "espécie" : "Pix"})`)
+    : celular ? `a Geral, ${dia}` : `a Tesouraria Geral, em ${dia} (${emEspecie ? "espécie, caixa único" : "Conta geral, Cora"})`;
+  const fica = d.caixa ? (d.caixa.depois < 0 ? `−${emReais(-d.caixa.depois)}${celular ? "" : ", a recompor"}` : emReais(d.caixa.depois)) : "";
+  const tinha = d.caixa && !celular ? ` (tinha ${d.caixa.antes < 0 ? "−" : ""}${emReais(Math.abs(d.caixa.antes))})` : "";
+  const dinheiro = d.jeito === "FIXA" ? `${emReais(n.valor)} pela Tesouraria Geral\nsai antes de dividir os 60% e 40%`
+    : `${emReais(n.valor)} do caixa de ${d.congregacao}${tinha}${fica ? `\no caixa ficou em ${fica}` : ""}`;
+  const em = diaHora(d.aceita.em).slice(0, 5), por = d.aceita.por ?? "";
+  return [["A despesa", `${d.tipo} · ${d.detalhe} · ${d.jeito === "FIXA" ? "fixa" : "comum"}`], ["Quem pagou", quem], ["O dinheiro", dinheiro],
+    ["Aceita", celular ? `${em}, ${por}` : `${em}, por ${por} (Tesouraria Geral)`]];
+}
+/** os anexos da despesa: a nota (quando já chegou) e o comprovante do pagamento */
+export function anexosDaDespesa(n: Pick<NotaFech, "arquivo">, d: DespesaNaFila): { qual: "nota" | "comprovante"; nome: string; sub: string }[] {
+  return [...(d.nota ? [{ qual: "nota" as const, nome: d.nota, sub: `a nota, mandada por ${d.congregacao}` }] : []),
+    ...(n.arquivo ? [{ qual: "comprovante" as const, nome: n.arquivo, sub: "o comprovante, anexado pela Geral" }] : [])];
+}
+/** o aviso da despesa sem a nota, embaixo da fila (null: nenhuma na fila) */
+export function avisoSemNota(p: { readonly notas: readonly NotaFech[] }, celular: boolean): { forte: string; resto: string } | null {
+  const sem = p.notas.filter((n) => n.esperaNota);
+  const uma = sem.length === 1 ? sem[0]?.despesa : null;
+  if (!sem.length) return null;
+  if (celular) return { forte: "", resto: "Sem a nota, espera. No fechamento, o mês fecha com advertência." };
+  const quem = uma ? `A de ${uma.detalhe} de ${uma.congregacao} fica na fila com “falta a nota” e só é conferida quando a nota chegar.`
+    : `As ${sem.length} sem a nota ficam na fila com “falta a nota” e só são conferidas quando a nota chegar.`;
+  return { forte: "A despesa sem a nota espera.", resto: `${quem} Se não chegar até o fechamento, o mês fecha assim mesmo, com advertência.` };
 }
 export function votosDaConferencia(n: Pick<NotaFech, "votos" | "possoConferir">): LinhaDeVoto[] {
   return n.votos.map((v) => {
@@ -147,6 +182,7 @@ export function notaDaConferencia(n: Pick<NotaFech, "confere">, celular: boolean
 export function notaSemConferir(n: NotaFech): string {
   if (n.estado === "travada") return "Travada: ninguém muda. Só pelo pedido de correção, que o Conselho Fiscal confere de novo.";
   if (n.estado === "problema") return "Com problema: espera a tesouraria corrigir.";
+  if (n.esperaNota) return "Falta a nota: a despesa só é conferida quando a nota chegar.";
   const eu = n.votos.find((v) => v.eu);
   if (eu?.voto) return "Você já conferiu esta nota.";
   if (eu && eu.id === n.lancadaPor.id) return "Você lançou esta nota: quem confere são os outros conselheiros.";
@@ -159,10 +195,11 @@ export function anexoDaNota(n: Pick<NotaFech, "comprovante" | "arquivo" | "natur
 }
 
 // ---- a tabela da congregação e da Geral ----
-export function marcaDaNota(n: Pick<NotaFech, "estado" | "confere" | "correcao">): { tipo: "travada" | "problema" | "correcao" | "bolinhas"; confere: number } {
+export function marcaDaNota(n: Pick<NotaFech, "estado" | "confere" | "correcao" | "despesa">): { tipo: "travada" | "problema" | "correcao" | "semNota" | "bolinhas"; confere: number } {
   if (n.correcao) return { tipo: "correcao", confere: n.confere };
   if (n.estado === "travada") return { tipo: "travada", confere: n.confere };
   if (n.estado === "problema") return { tipo: "problema", confere: n.confere };
+  if (n.despesa && !n.despesa.nota) return { tipo: "semNota", confere: n.confere };
   return { tipo: "bolinhas", confere: n.confere };
 }
 /** a congregação vê as notas dela: o nome dela sai da frente ("1º repasse: dízimos e ofertas") */
@@ -268,8 +305,8 @@ export const estadoDoPassoFinal = (i: number, estado: EstadoDoMesFechamento): "o
 export const tituloDoFinal = (mes: string): string => `Fechamento final: ${mesDoAno(mes)}`;
 export const subDoFinal = (x: { readonly hoje: string; readonly hora: string }): string =>
   `com tudo conferido, perto da prestação de contas · ${diaComSemana(x.hoje)}, ${x.hora}`;
-export function etiquetaDasTravadas(notas: readonly Pick<NotaFech, "estado" | "conta">[]): { texto: string; tom: Tom } {
-  const contam = notas.filter((n) => n.conta !== false);
+export function etiquetaDasTravadas(notas: readonly Pick<NotaFech, "estado" | "conta" | "despesa">[]): { texto: string; tom: Tom } {
+  const contam = notas.filter((n) => n.conta !== false && !(n.despesa && !n.despesa.nota)); // a despesa sem a nota não segura o mês
   const t = contam.filter((n) => n.estado === "travada").length;
   return { texto: `Notas travadas: ${t} de ${contam.length}`, tom: t === contam.length ? "verde" : "ouro" };
 }

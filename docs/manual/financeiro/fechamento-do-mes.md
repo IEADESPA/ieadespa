@@ -7,9 +7,11 @@ a **Tesouraria Geral** e a **congregação** acompanham as notas delas; a **áre
 ## O que muda
 
 - **A conferência é ao vivo:** cada nota é conferida logo que entra, não só no fim do mês. As notas são os repasses
-  aceitos (as entradas de cada congregação) e as entradas, as saídas e os estornos da Tesouraria Geral.
+  aceitos (as entradas de cada congregação), as entradas, as saídas e os estornos da Tesouraria Geral e as **despesas das
+  congregações** que a Geral pagou ou repôs.
 - **A nota trava com 2 dos 3 conselheiros.** Travada, não muda mais: o erro do valor se corrige pelo pedido de correção.
-- **Quem lançou a nota não confere** a própria nota nem vota a correção dela.
+- **Quem lançou a nota não confere** a própria nota nem vota a correção dela. Na despesa da congregação, também não confere
+  quem anexou a nota, aceitou, autorizou ou pagou.
 - **O mês fecha pela maioria**, depois do fim do mês e com tudo travado. Fechado, nada mais entra nele.
 - **A congregação que não fechou o mês não segura o fechamento:** o repasse atrasado vai junto com o mês seguinte.
 - **Reabrir** só o último mês fechado, com a maioria do Conselho Fiscal e a **autorização do Ministério**, com a data da
@@ -24,6 +26,20 @@ que espera o seu voto (**Todas**, **Entradas**, **Despesas**); a nota aberta mos
 - **Tem um problema** — escreva o que é e toque em **Mandar o problema à tesouraria**. A tesouraria corrige, escreve **O
   que foi corrigido** e toca em **Corrigido: volta para a conferência**; a nota volta para a conferência, com os votos
   zerados (a trilha guarda os de antes).
+
+### A despesa da congregação
+
+A despesa entra na fila no dia em que a Geral paga ou repõe, e conta no mês desse dia. Ao abrir, o conselheiro vê quem
+pagou, quem aceitou, o caixa da congregação antes e depois, a **nota** e o **comprovante** (**Abrir**). As duas respostas:
+**Conferi: está certa** ou **Achei um problema** (no celular, **Problema**).
+
+- **Quem cadastrou, aceitou, autorizou ou pagou a despesa** não a confere.
+- **Sem a nota, ninguém confere:** a linha diz **"falta a nota: espera para conferir"**. Quando a nota chega
+  ([despesas-da-congregacao.md](despesas-da-congregacao.md), "A nota que faltou"), a despesa entra na conferência.
+- **A despesa sem a nota não segura o mês:** o fechamento final avisa **"1 despesa sem a nota"**, e o mês fecha assim mesmo,
+  com a advertência.
+- **O problema da despesa** é respondido pela Tesouraria Geral.
+- **A congregação e a área** acompanham as despesas em **Saídas**, não nesta tela.
 
 ## O pedido de correção (só a Tesouraria Geral)
 

@@ -404,7 +404,7 @@ export interface FolhaParaLigar { readonly folha: number; readonly livre: boolea
 // ---- o repasse e o recibo do repasse (parte 5; rodada 27, "r27-repasse"; o servidor: api/shared/finRepassesDb.js) ----
 
 /** o relatório do mês que fecha no último repasse: o líquido e a parte da Geral (60%), em centavos */
-/** o fechamento do mês; `provisorio`: saiu sem as despesas congregacionais, que entram com a parte 8 (o portão de 03/12, I5) */
+/** o fechamento do mês; `provisorio`: só nos gravados antes da #217, que saíram sem as despesas congregacionais */
 export interface FechamentoDoMes { readonly arrecadado: number; readonly despesas: number; readonly liquido: number; readonly parteGeral: number; readonly provisorio?: boolean }
 /** um repasse do mês (os valores em centavos) */
 export interface Repasse {
@@ -438,6 +438,8 @@ export interface Repasse {
   readonly aceitoPor: string | null;
   readonly aceitoEm: string | null;
   readonly fechamento: FechamentoDoMes | null;
+  /** a despesa fixa que saiu deste repasse antes de dividir os 60% e 40% (#217); no que espera a Geral, a que vai sair no aceite */
+  readonly fixas: number;
 }
 /** um Pix do repasse que espera a Geral (os 4 primeiros) */
 export interface PixDoRepasse { readonly folha: number; readonly dia: string | null; readonly quem: string; readonly valor: number }
@@ -527,6 +529,7 @@ export interface DadosDoRecibo {
   readonly folhas: string;
   readonly ultimo: boolean;
   readonly fechamento: FechamentoDoMes | null;
+  readonly fixas: number;
   readonly nRepasses: number;
   readonly doMes: readonly { readonly periodo: string; readonly valor: number | null; readonly nota: string }[];
   readonly aceitoPor: string | null;
@@ -538,9 +541,10 @@ export interface DadosDoRecibo {
 
 // ---- o caixa único (parte 6; rodada 21, "r21-caixa", opção 1: só da Tesouraria Geral, em 4 passos) ----
 
-/** uma linha do livro do caixa: o repasse aceito (a espécie entregue e o Pix) ou a espécie que virou Pix (a espécie desce, o Pix sobe) */
+/** uma linha do livro do caixa: o repasse aceito (a espécie entregue e o Pix), a espécie que virou Pix (a espécie desce, o Pix sobe) ou a despesa
+ *  da congregação paga (ou reposta) em espécie pela Tesouraria Geral (#137: a espécie desce; sem `congregacao`, que não é "de onde veio") */
 export interface LinhaCaixa {
-  readonly tipo: "repasse" | "virada";
+  readonly tipo: "repasse" | "virada" | "despesa";
   readonly id: number;
   readonly em: string;
   /** "15h42" (Brasília) */
@@ -575,7 +579,9 @@ export interface PainelCaixa {
 // ---- o saldo de cada congregação na Geral (parte 7; r26-saldo-congregacoes e o saldo de abertura do r27) ----
 
 /** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "parte" | "acerto";
+/** "fixa" (#217): a despesa fixa que saiu do repasse antes de dividir (−) ou a sobra que o mês refeito na reabertura devolveu (+) */
+/** "despesa" (#137): a despesa comum paga pela Geral ou reposta à congregação, no dia do pagamento, sai do caixa dela */
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "fixa" | "parte" | "acerto" | "despesa";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -628,7 +634,33 @@ export interface ExtratoCongregacao {
   readonly comEla: number;
   readonly linhas: readonly LinhaExtrato[];
   readonly abertura: SaldoAbertura | null;
+  /** só na tela da própria congregação (a rodada 38) */
+  readonly despesas?: DespesasNoCaixa;
 }
+/** uma despesa paga no mês: a comum sai do caixa; a fixa, não (mes: o do relatório de onde ela sai) */
+export interface DespesaNoMes {
+  readonly id: number;
+  readonly dia: string;
+  readonly valor: number;
+  readonly tipo: string;
+  readonly detalhe: string;
+  readonly quemPaga: "GERAL" | "CONGREGACAO";
+  readonly jeito: "COMUM" | "FIXA";
+  /** o caixa depois dela */
+  readonly fica: number;
+  readonly mes?: string;
+}
+/** as despesas do mês no caixa da congregação (#137): o caixa no dia 1º, cada uma, as que esperam e o cartão do caixa */
+export interface DespesasNoCaixa {
+  readonly mes: string;
+  readonly inicio: number;
+  readonly linhas: readonly DespesaNoMes[];
+  readonly esperando: { readonly n: number; readonly valor: number; readonly tipo: string | null };
+  readonly caixa: CaixaDaCongregacao;
+}
+/** o caixa de uma congregação e a última despesa que saiu dele */
+export interface CaixaDaCongregacao { readonly saldo: number; readonly aRecompor: number;
+  readonly ultimaDespesa: { readonly dia: string; readonly titulo: string; readonly valor: number; readonly antes: number; readonly depois: number } | null }
 /** a Geral: os números da Igreja toda, as áreas e a lista da área escolhida */
 export interface SaldosGeral {
   readonly nivel: "geral";
@@ -954,7 +986,7 @@ export interface ConselheiroFech { readonly id: number; readonly nome: string }
 export interface VotoDaNota { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "CONFERE" | "PROBLEMA" | null; readonly em: string | null }
 /** uma nota da auditoria: um repasse aceito (R12) ou uma entrada ou saída da Geral (M34); valores em centavos; dia "AAAA-MM-DD" */
 export interface NotaFech {
-  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
+  readonly id: string; readonly tipo: "REPASSE" | "MOVIMENTO" | "DESPESA"; readonly tipoMovimento: "ENTRADA" | "SAIDA" | "ESTORNO" | null;
   readonly natureza: "entrada" | "despesa" | "estorno"; readonly dia: string | null; readonly titulo: string; readonly valor: number;
   readonly lancadaPor: { readonly id: number; readonly nome: string; readonly de: string }; readonly centro: string; readonly categoria: string | null;
   readonly congregacaoId: number | null; readonly comprovante: boolean; readonly arquivo: string | null; readonly estornada: boolean; readonly recibo: string | null;
@@ -966,6 +998,16 @@ export interface NotaFech {
   readonly correcao: { readonly id: number; readonly antes: number; readonly depois: number; readonly aceitas: number } | null;
   readonly correcoes: number;
   readonly possoConferir: boolean; readonly possoResponder: boolean; readonly possoPedirCorrecao: boolean;
+  /** a despesa da congregação paga pela Geral (#218); null nas outras notas */
+  readonly despesa: DespesaNaFila | null;
+  /** a despesa sem a nota: fica na fila do conselheiro, e só é conferida quando a nota chegar */
+  readonly esperaNota: boolean;
+}
+/** o que o Conselho Fiscal vê da despesa (r38, "depois"). nota: o nome do arquivo (null: falta a nota); caixa: só na comum, antes e depois dela */
+export interface DespesaNaFila {
+  readonly congregacao: string; readonly tipo: string; readonly detalhe: string; readonly jeito: "COMUM" | "FIXA"; readonly quemPaga: "GERAL" | "CONGREGACAO";
+  readonly de: "CONTA_GERAL" | "ESPECIE"; readonly nota: string | null; readonly aceita: { readonly em: string | null; readonly por: string | null };
+  readonly caixa: { readonly antes: number; readonly depois: number } | null;
 }
 export interface VotoDaCorrecao { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "ACEITA" | "RECUSA" | null; readonly motivo: string | null; readonly em: string | null }
 export interface CorrecaoPedida {
@@ -974,7 +1016,7 @@ export interface CorrecaoPedida {
   readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "ACEITA" | "RECUSA"; readonly motivo: string | null; readonly em: string }[];
   readonly possoVotar: boolean;
 }
-export interface ItemDaLista { readonly ok: boolean; readonly titulo: string; readonly detalhe: string }
+export interface ItemDaLista { readonly ok: boolean; /** não segura o fechamento, mas avisa (a despesa sem a nota) */ readonly alerta?: boolean; readonly titulo: string; readonly detalhe: string }
 export interface VotoDoFinal { readonly id: number; readonly nome: string; readonly eu: boolean; readonly voto: "FECHAR" | "AINDA_NAO" | null; readonly motivo: string | null; readonly em: string | null }
 /** o dinheiro de um lado da correção, sem quem deu (o painel do voto: o N1 da reconferência da #159, LGPD) */
 export type DinheiroDaCorrecao = Pick<LadoCorrecao, "tipo" | "forma" | "valor" | "voluntaria">;
@@ -1078,17 +1120,6 @@ export interface ContadorDaGeral extends AnoDoContador {
   readonly anoPassado: { readonly ano: number; readonly entregas: EntregasDoAno };
   /** #159 (o M4 do portão): os meses do pacote já mandado refeitos depois do envio ({ mes "AAAA-MM", dia do novo fechamento }) */
   readonly mudouDepoisDoEnvio?: readonly { readonly mes: string; readonly dia: string }[];
-}
-/** o que falta de uma congregação: os meses que acabaram sem o relatório fechado (vaiCom: o Conselho já fechou o mês, ele vai com o seguinte) */
-export interface CongregacaoDoContador {
-  readonly id: number; readonly nome: string; readonly area: string | null; readonly repasses: number; readonly relatorios: number; readonly ate: string | null;
-  readonly pendentes: readonly { readonly mes: string; readonly vaiCom: string | null }[];
-}
-/** a área (a lista das congregações dela, ou uma só) e a congregação (o que falta dela) */
-export interface ContadorDasCongregacoes extends AnoDoContador {
-  readonly nivel: "local" | "area"; readonly area: string | null; readonly total: number; readonly umaSo: boolean;
-  readonly todas: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
-  readonly congregacoes: readonly CongregacaoDoContador[];
 }
 export interface LinhaDoResultado { readonly rotulo: string; readonly valor: number }
 /** o resultado do período no regime de caixa (os centavos) */

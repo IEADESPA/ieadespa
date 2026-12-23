@@ -67,7 +67,7 @@ async function repasse(congregacaoId, mes, numero, { dizimos, ofertaCulto = 0, o
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; os meses: ${A2}, ${A1}, o de fora: ${FORA} ==`);
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 214]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 214, 219, 235, 236]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito), a 219 (#137) e a 235 (#217)
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinGraficosGuardados_Membro'`)) === 1, "a 214 aplicada duas vezes: a tabela e o índice, uma vez só");
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));

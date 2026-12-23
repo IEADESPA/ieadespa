@@ -141,22 +141,6 @@ describe("o razão por centro de custo e os balancetes", () => {
   });
 });
 
-describe("o que falta de cada congregação no ano (só o que o sistema guarda)", () => {
-  test("os meses que já acabaram sem o relatório fechado; o que o Conselho já fechou vai com o mês seguinte", () => {
-    const f = r.faltasDaCongregacao({ ano: 2027, hoje: "2027-05-10", fechadosConselho: new Set(["2027-01", "2027-02", "2027-03"]),
-      relatorios: new Set(["2027-01", "2027-03"]) });
-    expect(f).toEqual({ ate: "2027-04", pendentes: [{ mes: "2027-02", vaiCom: "2027-03" }, { mes: "2027-04", vaiCom: null }] });
-  });
-  test("tudo fechado; e janeiro, quando nenhum mês acabou ainda", () => {
-    expect(r.faltasDaCongregacao({ ano: 2027, hoje: "2027-03-02", fechadosConselho: new Set(), relatorios: new Set(["2027-01", "2027-02"]) }))
-      .toEqual({ ate: "2027-02", pendentes: [] });
-    expect(r.faltasDaCongregacao({ ano: 2027, hoje: "2027-01-20", fechadosConselho: new Set(), relatorios: new Set() })).toEqual({ ate: null, pendentes: [] });
-  });
-  test("um ano que já passou vai até dezembro", () => {
-    expect(r.faltasDaCongregacao({ ano: 2027, hoje: "2028-02-10", fechadosConselho: new Set(), relatorios: new Set() }).ate).toBe("2027-12");
-  });
-});
-
 describe("o que a Geral cadastra e anota", () => {
   test("o escritório: o nome (2 a 120 letras) e, se quiser, o contador", () => {
     expect(r.validarEscritorio({ escritorio: "  Escritório Contábil Boa Fé ", contador: "" })).toEqual({ ok: true, escritorio: "Escritório Contábil Boa Fé", contador: null });

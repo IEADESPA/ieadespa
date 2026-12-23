@@ -10,7 +10,10 @@ const fs = require("fs");
 const path = require("path");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "sql", "migrations");
-const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor", "FeitoPor", "EstornadoPor", "Por", "PedidaPor", "MinisterioPor"]);
+// nas despesas da 219 (#137): quem anexou a nota, quem decidiu (a Geral), o Presidente, quem pagou, quem desligou o tipo e quem mudou o valor do
+// Presidente: NotaPor, DecididoPor, PresidentePor, PagoPor, DesligadoPor, MudadoPor
+const QUEM_REGISTROU = new Set(["CriadoPor", "RegistradoPor", "DesfeitaPor", "LigadoPor", "ExcluidoPor", "MandadoPor", "AceitoPor", "AnotadoPor", "LancadoPor", "FeitoPor", "EstornadoPor", "Por", "PedidaPor", "MinisterioPor",
+  "NotaPor", "DecididoPor", "PresidentePor", "PagoPor", "DesligadoPor", "MudadoPor"]);
 
 function lerMigracoesDoFinanceiro() {
   return fs.readdirSync(PASTA).filter((n) => /^2\d\d_.*\.sql$/.test(n)).sort().map((n) => ({ nome: n, texto: fs.readFileSync(path.join(PASTA, n), "utf8") }));

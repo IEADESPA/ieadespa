@@ -13,10 +13,10 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
   no [manual da secretaria](secretaria-da-congregacao.md), seção 1. A senha é uma só, para sempre.
 - No menu, **Finanças** abre o módulo. No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
   celular também faz.
-- A tesouraria da congregação vê só a congregação dela. As telas do dia a dia são **Lançamentos**, **Blocos de recibo**
-  e **Fechamento do mês** (em Tesouraria do dia a dia), **Saldo na Geral** (em Contas e bancos), **Repasses** (em Pessoas
-  e repasses) e **Relatório do mês** (em Relatórios). Os itens que ainda não foram construídos dizem "Esta parte do
-  Financeiro novo ainda vai ser construída".
+- A tesouraria da congregação vê só a congregação dela. As telas do dia a dia são **Lançamentos**, **Blocos de recibo**,
+  **Saídas** e **Fechamento do mês** (em Tesouraria do dia a dia), **Caixa da congregação** (em Contas e bancos),
+  **Repasses** (em Pessoas e repasses) e **Relatório do mês** (em Relatórios). Os itens que
+  ainda não foram construídos dizem "Esta parte do Financeiro novo ainda vai ser construída".
 
 ## 2. Duas regras antes de começar
 
@@ -51,8 +51,11 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 8. **Depois que a Geral aceita o último repasse do mês,** o **Relatório do mês** mostra o mês fechado: baixe para a
    prestação de contas e, na aba **Folha do mural**, imprima a folha para o mural da igreja (os nomes, sem valor; as
    contas e as assinaturas na última folha). ([relatorio-do-mes.md](financeiro/relatorio-do-mes.md))
-9. **Acompanhe o saldo** em **Saldo na Geral**: o que é da congregação guardado na Geral e a espécie que ainda está com
-   a congregação. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
+9. **Acompanhe o saldo** em **Caixa da congregação**: as despesas do mês, o que é da congregação guardado na Geral e a
+   espécie que ainda está com a congregação. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
+10. **Cadastre as despesas** (a luz, a água, o aluguel) em **Saídas › Despesa nova**, até o dia 5 do mês seguinte, com a
+    nota ou o boleto. A Tesouraria Geral aceita e paga, ou repõe o que vocês já pagaram.
+    ([despesas-da-congregacao.md](financeiro/despesas-da-congregacao.md))
 
 ## 4. Errou?
 
@@ -76,6 +79,4 @@ Na congregação **Vila Exemplo**, a tesoureira **Ana Modelo**:
 
 ## 6. O que ainda não está no sistema
 
-- **As despesas da congregação** (o aluguel, a conta de luz): por isso o fechamento do mês sai **provisório** e é
-  refeito quando elas entrarem.
 - **O extrato da conta geral:** o Pix se confere no extrato do banco, fora do sistema.

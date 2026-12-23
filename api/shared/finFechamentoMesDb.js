@@ -16,12 +16,16 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finFechamentoMes");
 const RT = require("./finRateio");
+const RP = require("./finRepasses");
 const { diaEHora } = require("./finAbertura");
 const { conselheiros } = require("./finAberturaDb");
+const saldos = require("./finSaldos");
+const saldosDb = require("./finSaldosDb");
 
 const { TRAVA_DO_FECHAMENTO: TRAVA } = require("./finTravaMes");
 const RX_ATA = /^ata-\d{10,16}-[a-z0-9]{1,16}$/;
-const RX_NOTA = /^([RM])([1-9]\d{0,9})$/;
+const RX_NOTA = /^([RMD])([1-9]\d{0,9})$/;
+const TIPO_DA_NOTA = { R: "REPASSE", M: "MOVIMENTO", D: "DESPESA" };
 const RX_MES = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const c = (v) => L.centavosDoBanco(v) || 0;
 const iso = (em) => (em ? new Date(em).toISOString() : null);
@@ -31,10 +35,10 @@ const mesSql = (mes) => `${mes}-01`;
 const ordinal = (n) => `${n}º`;
 const ocupado = { sucesso: false, conflito: true, mensagem: "Outro voto está sendo gravado agora. Tente de novo." };
 
-/** "R12" (repasse) ou "M34" (movimento) → { tipo, id } (null: não é uma nota) */
+/** "R12" (repasse), "M34" (movimento) ou "D5" (despesa da congregação) → { tipo, id } (null: não é uma nota) */
 function lerNota(v) {
   const x = RX_NOTA.exec(String(v || ""));
-  return x ? { tipo: x[1] === "R" ? "REPASSE" : "MOVIMENTO", id: Number(x[2]) } : null;
+  return x ? { tipo: TIPO_DA_NOTA[x[1]], id: Number(x[2]) } : null;
 }
 const lerMes = (v) => (RX_MES.test(String(v || "")) ? String(v) : null);
 
@@ -80,8 +84,9 @@ async function fechamentosDosMeses(pedir) {
 
 // ---- as notas ----
 
-/** as notas do mês da auditoria (com o estado de cada uma). congregacoes: Set dos ids que a pessoa vê (null: todas); movimentos: as da Geral */
-async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos = true }) {
+/** as notas do mês da auditoria (com o estado de cada uma). congregacoes: Set dos ids que a pessoa vê (null: todas); movimentos: as da Geral;
+ *  despesas: as despesas das congregações que a Geral pagou ou repôs no mês (#218) */
+async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos = true, despesas = true }) {
   const ini = mesSql(mes);
   const reps = (await pedir().input("ini", sql.Date, ini).query(`
     SELECT r.RepasseId, r.CongregacaoId, cg.Nome AS Congregacao, cg.AreaId, CONVERT(char(7), r.Mes, 126) AS Mes, r.Numero,
@@ -103,8 +108,14 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
     JOIN MembroReferencia cp ON cp.MembroId = m.CriadoPor LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
     WHERE m.DataMovimento >= @ini AND m.DataMovimento < DATEADD(MONTH, 1, @ini)
       AND (m.Tipo IN (N'ENTRADA', N'SAIDA') OR (m.Tipo = N'ESTORNO' AND o.Tipo IN (N'ENTRADA', N'SAIDA')))`)).recordset : [];
-  const rIds = reps.map((n) => Number(n.x.RepasseId)), mIds = movs.map((x) => Number(x.MovimentoId));
-  const estado = await estadoDasNotas(pedir, rIds, mIds);
+  const desp = despesas ? (await pedir().input("ini", sql.Date, ini).query(`
+    SELECT d.DespesaId, d.CongregacaoId, cg.Nome AS Congregacao, cg.AreaId, ar.Nome AS Area, t.Nome AS Tipo, d.Detalhe, d.Valor, d.Jeito, d.QuemPaga, d.PelaArea,
+           d.PagoDia, d.PagoDe, d.NotaArquivo, d.ComprovanteArquivo, d.CriadoPor, cp.Nome AS CriadoNome, d.DecididoPor, dp.Nome AS DecididoNome, d.DecididoEm,
+           d.PresidentePor, d.PagoPor, d.NotaPor
+    FROM FinDespesas d JOIN Congregacoes cg ON cg.CongregacaoId = d.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
+    JOIN FinDespesaTipos t ON t.TipoId = d.TipoId JOIN MembroReferencia cp ON cp.MembroId = d.CriadoPor LEFT JOIN MembroReferencia dp ON dp.MembroId = d.DecididoPor
+    WHERE d.Situacao = N'PAGA' AND d.PagoDia >= @ini AND d.PagoDia < DATEADD(MONTH, 1, @ini)`)).recordset : [];
+  const estado = await estadoDasNotas(pedir, { r: reps.map((n) => Number(n.x.RepasseId)), m: movs.map((x) => Number(x.MovimentoId)), d: desp.map((x) => Number(x.DespesaId)) });
   const notas = [
     ...reps.map(({ x }) => {
       const e = estado.get(`R${x.RepasseId}`) || VAZIA;
@@ -125,20 +136,30 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
         lancadaPor: { id: Number(x.CriadoPor), nome: x.CriadoNome, de: "Tesouraria Geral" }, lancadoPor: [Number(x.CriadoPor)], centro: x.Centro,
         categoria: x.Tipo === "ENTRADA" ? CATEGORIA[x.Categoria] || null : null, congregacaoId: null, areaId: null,
         comprovante: !!x.ComprovanteNome, arquivo: x.ComprovanteArquivo || null, estornada: Number(x.Estornada) === 1, recibo: null, conta: true, ...e };
-    })
+    }),
+    ...desp.map((x) => ({ id: `D${x.DespesaId}`, tipo: "DESPESA", tipoMovimento: null, natureza: "despesa", dia: diaDe(x.PagoDia), mes,
+      titulo: regra.tituloDaDespesa({ congregacao: x.Congregacao, tipo: x.Tipo, detalhe: x.Detalhe }), valor: c(x.Valor),
+      lancadaPor: { id: Number(x.CriadoPor), nome: x.CriadoNome, de: x.PelaArea && x.Area ? `tesouraria da ${x.Area}` : `tesouraria de ${x.Congregacao}` },
+      // quem pôs a mão na despesa (cadastrou, anexou a nota, aceitou, autorizou ou pagou) não confere
+      lancadoPor: [x.CriadoPor, x.NotaPor, x.DecididoPor, x.PresidentePor, x.PagoPor].filter(Boolean).map(Number), centro: x.Congregacao, categoria: null,
+      congregacaoId: Number(x.CongregacaoId), areaId: x.AreaId === null ? 0 : Number(x.AreaId), comprovante: !!x.ComprovanteArquivo, arquivo: x.ComprovanteArquivo || null,
+      estornada: false, recibo: null, conta: true, semNota: !x.NotaArquivo,
+      despesa: { congregacao: x.Congregacao, tipo: x.Tipo, detalhe: x.Detalhe, jeito: x.Jeito, quemPaga: x.QuemPaga, de: x.PagoDe, nota: x.NotaArquivo || null,
+        aceita: { em: iso(x.DecididoEm), por: x.DecididoNome || null }, caixa: null }, ...(estado.get(`D${x.DespesaId}`) || VAZIA) }))
   ];
   return notas.sort((a, b) => (b.dia || "").localeCompare(a.dia || "") || b.id.localeCompare(a.id));
 }
 const CATEGORIA = { OFERTA_CULTO: "oferta de culto", MENSALIDADES: "mensalidades", OUTRA: "outra entrada" };
 const VAZIA = { notaId: null, rodada: 1, votos: [], todosVotos: [], respostas: [], correcoes: [], estado: "conferencia", confere: 0, travadaEm: null, problema: null };
 
-/** o estado de cada nota (a rodada, os votos, as respostas e os pedidos de correção): Map "R12"/"M34" → {...} */
-async function estadoDasNotas(pedir, rIds, mIds) {
+/** o estado de cada nota (a rodada, os votos, as respostas e os pedidos de correção): Map "R12"/"M34"/"D5" → {...}. ids: { r, m, d } */
+async function estadoDasNotas(pedir, ids) {
   const m = new Map();
-  if (!rIds.length && !mIds.length) return m;
-  const filtro = `(n.RepasseId IN (SELECT CAST(value AS INT) FROM OPENJSON(@r)) OR n.MovimentoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@m)))`;
-  const q = () => pedir().input("r", sql.NVarChar(sql.MAX), JSON.stringify(rIds)).input("m", sql.NVarChar(sql.MAX), JSON.stringify(mIds));
-  const notas = (await q().query(`SELECT n.NotaId, n.RepasseId, n.MovimentoId, n.Rodada FROM FinNotas n WHERE ${filtro}`)).recordset;
+  if (!ids.r.length && !ids.m.length && !ids.d.length) return m;
+  const filtro = `(n.RepasseId IN (SELECT CAST(value AS INT) FROM OPENJSON(@r)) OR n.MovimentoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@m))
+    OR n.DespesaId IN (SELECT CAST(value AS INT) FROM OPENJSON(@d)))`;
+  const q = () => pedir().input("r", sql.NVarChar(sql.MAX), JSON.stringify(ids.r)).input("m", sql.NVarChar(sql.MAX), JSON.stringify(ids.m)).input("d", sql.NVarChar(sql.MAX), JSON.stringify(ids.d));
+  const notas = (await q().query(`SELECT n.NotaId, n.RepasseId, n.MovimentoId, n.DespesaId, n.Rodada FROM FinNotas n WHERE ${filtro}`)).recordset;
   if (!notas.length) return m;
   const votos = (await q().query(`
     SELECT v.NotaId, v.Rodada, v.MembroId, p.Nome, v.Voto, v.Motivo, v.Em FROM FinNotasVotos v JOIN FinNotas n ON n.NotaId = v.NotaId
@@ -161,7 +182,7 @@ async function estadoDasNotas(pedir, rIds, mIds) {
       justificativa: x.Justificativa, pedidaPor: { id: Number(x.PedidaPor), nome: x.Nome }, pedidaEm: iso(x.PedidaEm), situacao: x.Situacao,
       decididaEm: iso(x.DecididaEm), votos: cvotos.filter((v) => Number(v.CorrecaoId) === Number(x.CorrecaoId))
         .map((v) => ({ membro: Number(v.MembroId), nome: v.Nome, voto: v.Voto, motivo: v.Motivo, em: iso(v.Em) })) }));
-    m.set(n.RepasseId ? `R${n.RepasseId}` : `M${n.MovimentoId}`, { notaId: id, rodada, todosVotos, votos: todosVotos.filter((v) => v.rodada === rodada),
+    m.set(n.RepasseId ? `R${n.RepasseId}` : n.MovimentoId ? `M${n.MovimentoId}` : `D${n.DespesaId}`, { notaId: id, rodada, todosVotos, votos: todosVotos.filter((v) => v.rodada === rodada),
       respostas: resp.filter((x) => Number(x.NotaId) === id).map((x) => ({ rodada: Number(x.Rodada), texto: x.Texto, por: { id: Number(x.Por), nome: x.Nome }, em: iso(x.Em) })),
       correcoes, ...s });
   }
@@ -172,14 +193,17 @@ async function estadoDasNotas(pedir, rIds, mIds) {
 function paraATela(n, { eu, cons, nivel, mesFechado }) {
   const souConselheiro = cons.some((x) => x.id === eu);
   const pedida = n.correcoes.find((x) => x.situacao === "PEDIDA") || null;
+  const minhaVez = !mesFechado && souConselheiro && n.estado === "conferencia" && !n.lancadoPor.includes(eu) && !n.votos.some((v) => v.membro === eu);
   return {
     id: n.id, tipo: n.tipo, tipoMovimento: n.tipoMovimento, natureza: n.natureza, dia: n.dia, titulo: n.titulo, valor: n.valor, lancadaPor: n.lancadaPor,
     centro: n.centro, categoria: n.categoria, congregacaoId: n.congregacaoId, comprovante: n.comprovante, arquivo: n.arquivo, estornada: n.estornada, recibo: n.recibo,
     conta: n.conta, estado: n.estado, confere: n.confere, travadaEm: n.travadaEm, problema: n.problema && { ...n.problema, nome: nomeDe(n.problema.membro, cons, n.votos) },
     votos: cons.map((x) => { const v = n.votos.find((y) => y.membro === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v.voto : null, em: v ? v.em : null }; }),
     correcao: pedida ? { id: pedida.id, antes: pedida.antes, depois: pedida.depois, aceitas: pedida.votos.filter((v) => v.voto === "ACEITA").length } : null,
-    correcoes: n.correcoes.length,
-    possoConferir: !mesFechado && souConselheiro && n.estado === "conferencia" && !n.lancadoPor.includes(eu) && !n.votos.some((v) => v.membro === eu),
+    correcoes: n.correcoes.length, despesa: n.despesa || null,
+    possoConferir: minhaVez && !n.semNota,
+    // a despesa sem a nota fica na fila do conselheiro, esperando a nota chegar (r38)
+    esperaNota: minhaVez && !!n.semNota,
     possoResponder: !mesFechado && n.estado === "problema" && (nivel === "geral" || (nivel === "local" && n.tipo === "REPASSE")),
     possoPedirCorrecao: !mesFechado && nivel === "geral" && n.estado === "travada" && n.tipo === "MOVIMENTO" && n.tipoMovimento !== "ESTORNO" && !n.estornada && !pedida
   };
@@ -194,6 +218,19 @@ async function refeitoDoMes(pedir, congregacaoId, mes) {
     SELECT TOP 1 a.Dizimos, a.OfertaCulto, a.OfertaVoluntaria, CONVERT(char(10), a.Dia, 126) AS Dia, mr.Arrecadado, mr.Despesas, mr.Liquido, mr.ParteGeral
     FROM FinMesesAcertos a JOIN FinMesesRelatorios mr ON mr.FechamentoId = a.FechamentoId AND mr.CongregacaoId = a.CongregacaoId AND mr.Mes = a.Mes
     WHERE a.CongregacaoId = @c AND a.Mes = @ini ORDER BY a.AcertoId DESC`)).recordset[0] || null;
+}
+
+/** em cada despesa comum, o caixa da congregação antes e depois dela, como no extrato (r38: "do caixa de Vila Nova (tinha R$ 150,00)") */
+async function comOCaixa(pool, notas) {
+  const comuns = notas.filter((n) => n.despesa && n.despesa.jeito === "COMUM");
+  if (!comuns.length) return;
+  const livros = await saldosDb.livros(pool, [...new Set(comuns.map((n) => n.congregacaoId))]);
+  const linhas = new Map();
+  for (const livro of livros.values()) for (const l of saldos.extrato(livro).linhas) if (l.despesa) linhas.set(l.despesa.id, l);
+  for (const n of comuns) {
+    const l = linhas.get(Number(n.id.slice(1)));
+    if (l) n.despesa.caixa = { antes: l.saldo - l.valor, depois: l.saldo };
+  }
 }
 
 // ---- o painel ----
@@ -266,7 +303,8 @@ async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = n
   const mesFechado = est.estado === "fechado";
   const cons = await conselheiros(pedir, hoje);
   const vendoTudo = nivel === "conselho" || nivel === "geral";
-  const brutas = await lerNotas(pedir, { mes, fechados, congregacoes: vendoTudo ? null : congregacoes, movimentos: vendoTudo });
+  const brutas = await lerNotas(pedir, { mes, fechados, congregacoes: vendoTudo ? null : congregacoes, movimentos: vendoTudo, despesas: vendoTudo });
+  await comOCaixa(pool, brutas);
   const notas = brutas.map((n) => paraATela(n, { eu, cons, nivel, mesFechado }));
   const correcoesPedidas = brutas.flatMap((n) => n.correcoes.filter((x) => x.situacao === "PEDIDA").map((x) => ({ nota: n.id, titulo: n.titulo, ...x,
     possoVotar: cons.some((y) => y.id === eu) && x.pedidaPor.id !== eu && !x.votos.some((v) => v.membro === eu) })));
@@ -338,7 +376,7 @@ async function nota(pool, { ref, eu, nivel, hoje = hojeBrasilia() }) {
       votos: cons.map((x) => { const v = pedida.votos.find((y) => y.membro === x.id); return { id: x.id, nome: x.nome, eu: x.id === eu, voto: v ? v.voto : null, motivo: v ? v.motivo : null, em: v ? v.em : null }; }) } };
 }
 
-/** acha uma nota pelo "R12"/"M34", com o mês da auditoria dela (null: não existe ou não é nota) */
+/** acha uma nota pelo "R12"/"M34"/"D5", com o mês da auditoria dela (null: não existe ou não é nota) */
 async function localizar(pedir, ref, fechados) {
   const k = lerNota(ref);
   if (!k) return null;
@@ -352,6 +390,11 @@ async function localizar(pedir, ref, fechados) {
     if (!x) return null;
     mes = regra.mesDaAuditoria({ tipo: "REPASSE", mes: x.Mes, retratoMes: x.RetratoMes }, fechados);
     lancadaEm = iso(x.MandadoEm);
+  } else if (k.tipo === "DESPESA") {
+    const x = (await pedir().input("id", sql.Int, k.id).query(`SELECT PagoDia, CriadoEm FROM FinDespesas WHERE DespesaId = @id AND Situacao = N'PAGA'`)).recordset[0];
+    if (!x) return null;
+    mes = regra.mesDe(diaDe(x.PagoDia));
+    lancadaEm = iso(x.CriadoEm);
   } else {
     const x = (await pedir().input("id", sql.Int, k.id).query(`
       SELECT m.DataMovimento, m.CriadoEm FROM FinMovimentosCentro m LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
@@ -360,15 +403,15 @@ async function localizar(pedir, ref, fechados) {
     mes = regra.mesDe(diaDe(x.DataMovimento));
     lancadaEm = iso(x.CriadoEm);
   }
-  const todas = await lerNotas(pedir, { mes, fechados, movimentos: k.tipo === "MOVIMENTO" });
-  const n = todas.find((y) => y.id === `${k.tipo === "REPASSE" ? "R" : "M"}${k.id}`);
+  const todas = await lerNotas(pedir, { mes, fechados, movimentos: k.tipo === "MOVIMENTO", despesas: k.tipo === "DESPESA" });
+  const n = todas.find((y) => y.id === String(ref));
   if (!n) return null;
   return { nota: { ...n, mesAuditoria: mes, lancadaEm, valorTexto: `R$ ${L.reais(n.valor)}` }, chave: k };
 }
 
 /** a FinNotas da nota (nasce na primeira ação), travada para a transação */
 async function ancora(pedir, k) {
-  const col = k.tipo === "REPASSE" ? "RepasseId" : "MovimentoId";
+  const col = { REPASSE: "RepasseId", MOVIMENTO: "MovimentoId", DESPESA: "DespesaId" }[k.tipo];
   const x = (await pedir().input("id", sql.Int, k.id).query(`SELECT NotaId, Rodada FROM FinNotas WITH (UPDLOCK, HOLDLOCK) WHERE ${col} = @id`)).recordset[0];
   if (x) return { notaId: Number(x.NotaId), rodada: Number(x.Rodada) };
   const r = await pedir().input("id", sql.Int, k.id).query(`INSERT INTO FinNotas (${col}) OUTPUT INSERTED.NotaId VALUES (@id)`);
@@ -543,7 +586,9 @@ async function votarFechamento(pool, { mes: mesPedido, dados, eu, hoje = hojeBra
 // #159 (16/12/2026): no fechamento que vem depois de uma reabertura, o relatório de cada congregação que estava no fechamento reaberto (`anterior`)
 // sai refeito pela soma das folhas (a Tesouraria Geral pode ter corrigido alguma), no retrato novo (`f`). O relatório que mudou a parte da Geral,
 // ou que teve folha corrigida na reabertura, ganha a linha do acerto (FinMesesAcertos, migração 218), e a diferença sai dos 3 centros da Geral (ou
-// entra neles) na proporção do rateio, no dia de hoje (movimentos ACERTO). Tudo na transação do voto que fecha. Devolve os acertos (a auditoria).
+// entra neles) na proporção do rateio, no dia de hoje (movimentos ACERTO). A despesa fixa que saiu do mês antes de dividir continua (#217); se o mês
+// refeito ficou menor que ela, a sobra deixa de estar coberta e espera o próximo repasse. Tudo na transação do voto que fecha. Devolve os acertos (a
+// auditoria).
 async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const [antigos, somas, corrigidos] = (await pedir().input("a", sql.Int, anterior).query(`
     SELECT mr.CongregacaoId, CONVERT(char(7), mr.Mes, 126) AS Mes, mr.Despesas, mr.ParteGeral, c.Nome
@@ -572,9 +617,9 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const dec = (v) => L.decimalDoBanco(v);
   // o retrato novo com os números refeitos (o INSERT do voto copiou os do repasse, que o recibo guarda)
   await pedir().input("f", sql.Int, f).input("j", sql.NVarChar(sql.MAX), JSON.stringify(novo.map((x) => ({ c: x.congregacaoId, m: `${x.mes}-01`,
-    a: dec(x.arrecadado), l: dec(x.liquido), p: dec(x.parteGeral) })))).query(`
-    UPDATE mr SET Arrecadado = j.a, Liquido = j.l, ParteGeral = j.p
-    FROM FinMesesRelatorios mr JOIN OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', a DECIMAL(14,2) '$.a', l DECIMAL(14,2) '$.l', p DECIMAL(14,2) '$.p') j
+    a: dec(x.arrecadado), d: dec(x.despesas), l: dec(x.liquido), p: dec(x.parteGeral) })))).query(`
+    UPDATE mr SET Arrecadado = j.a, Despesas = j.d, Liquido = j.l, ParteGeral = j.p
+    FROM FinMesesRelatorios mr JOIN OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', a DECIMAL(14,2) '$.a', d DECIMAL(14,2) '$.d', l DECIMAL(14,2) '$.l', p DECIMAL(14,2) '$.p') j
       ON mr.CongregacaoId = j.c AND mr.Mes = j.m
     WHERE mr.FechamentoId = @f`);
   const acertos = regra.acertosDaReabertura(antigo, novo, new Set(corrigidos.map(chave)));
@@ -582,13 +627,14 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
   const refeito = new Map(novo.map((x) => [`${x.congregacaoId}|${x.mes}`, x]));
   const linhas = acertos.map((a) => ({ ...a, ...refeito.get(`${a.congregacaoId}|${a.mes}`), nome: porChave.get(`${a.congregacaoId}|${a.mes}`).nome }));
   const ins = await pedir().input("f", sql.Int, f).input("dia", sql.Date, hoje).input("j", sql.NVarChar(sql.MAX), JSON.stringify(linhas.map((x) => ({
-    c: x.congregacaoId, m: `${x.mes}-01`, dz: dec(x.dizimos), oc: dec(x.ofertaCulto), ov: dec(x.ofertaVoluntaria), pa: dec(x.antes), pd: dec(x.depois), d: dec(x.diferenca) })))).query(`
-    INSERT INTO FinMesesAcertos (FechamentoId, CongregacaoId, Mes, Dizimos, OfertaCulto, OfertaVoluntaria, ParteAntes, ParteDepois, Diferenca, Dia)
+    c: x.congregacaoId, m: `${x.mes}-01`, dz: dec(x.dizimos), oc: dec(x.ofertaCulto), ov: dec(x.ofertaVoluntaria), pa: dec(x.antes), pd: dec(x.depois), d: dec(x.diferenca), dv: dec(x.volta) })))).query(`
+    INSERT INTO FinMesesAcertos (FechamentoId, CongregacaoId, Mes, Dizimos, OfertaCulto, OfertaVoluntaria, ParteAntes, ParteDepois, Diferenca, DespesasVolta, Dia)
     OUTPUT INSERTED.AcertoId, INSERTED.CongregacaoId, CONVERT(char(7), INSERTED.Mes, 126) AS Mes
-    SELECT @f, j.c, j.m, j.dz, j.oc, j.ov, j.pa, j.pd, j.d, @dia
+    SELECT @f, j.c, j.m, j.dz, j.oc, j.ov, j.pa, j.pd, j.d, j.dv, @dia
     FROM OPENJSON(@j) WITH (c INT '$.c', m DATE '$.m', dz DECIMAL(14,2) '$.dz', oc DECIMAL(14,2) '$.oc', ov DECIMAL(14,2) '$.ov',
-      pa DECIMAL(14,2) '$.pa', pd DECIMAL(14,2) '$.pd', d DECIMAL(14,2) '$.d') j`);
+      pa DECIMAL(14,2) '$.pa', pd DECIMAL(14,2) '$.pd', d DECIMAL(14,2) '$.d', dv DECIMAL(14,2) '$.dv') j`);
   const idDo = new Map(ins.recordset.map((x) => [chave(x), Number(x.AcertoId)]));
+  for (const x of linhas.filter((l) => l.volta > 0)) await devolverFixasDoMes(pedir, { ...x, acertoId: idDo.get(`${x.congregacaoId}|${x.mes}`) });
   // a diferença nos 3 centros da Geral (a parte zero não vira movimento: o livro não aceita valor zero)
   const movs = linhas.flatMap((x) => RT.movimentosDoAcerto(x.diferenca).map((m) => ({ cod: m.centro, v: dec(m.valor),
     a: idDo.get(`${x.congregacaoId}|${x.mes}`), d: `Acerto da reabertura de ${regra.nomeDoMes(x.mes)} · ${x.nome}`.slice(0, 300) })));
@@ -599,7 +645,22 @@ async function refazerDepoisDaReabertura(pedir, { f, anterior, hoje, eu }) {
       FROM OPENJSON(@j) WITH (cod NVARCHAR(40) '$.cod', v DECIMAL(14,2) '$.v', d NVARCHAR(300) '$.d', a INT '$.a') j
       JOIN FinCentrosCusto cc ON cc.Codigo = j.cod`);
   }
-  return linhas.map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: x.antes, depois: x.depois, diferenca: x.diferenca }));
+  return linhas.map((x) => ({ congregacaoId: x.congregacaoId, mes: x.mes, antes: x.antes, depois: x.depois, diferenca: x.diferenca, ...(x.volta ? { fixasQueVoltam: x.volta } : {}) }));
+}
+
+// #217: a sobra das fixas do mês refeito (`volta`) deixa de estar coberta, da última coberta para a primeira, na trava do caixa da congregação (a do
+// aceite do repasse e a do pagamento da despesa)
+async function devolverFixasDoMes(pedir, { congregacaoId, mes, volta, acertoId }) {
+  if (!(await obterTrava(pedir, `fin-despesa-caixa-${congregacaoId}`))) throw new Error("o caixa da congregação está ocupado: o voto se repete");
+  const cobertas = (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
+    SELECT k.DespesaId, SUM(k.Valor) AS Valor, MIN(k.CobertaId) AS Ordem FROM FinDespesasCobertas k
+      LEFT JOIN FinRepasses r ON r.RepasseId = k.RepasseId LEFT JOIN FinMesesAcertos a ON a.AcertoId = k.AcertoId
+    WHERE ISNULL(r.CongregacaoId, a.CongregacaoId) = @c AND ISNULL(r.Mes, a.Mes) = @ini
+    GROUP BY k.DespesaId HAVING SUM(k.Valor) > 0 ORDER BY MIN(k.CobertaId)`)).recordset.map((x) => ({ id: Number(x.DespesaId), valor: c(x.Valor) }));
+  const partes = RP.devolverFixas({ volta, cobertas });
+  await pedir().input("a", sql.Int, acertoId).input("j", sql.NVarChar(sql.MAX), JSON.stringify(partes.map((p) => ({ d: p.id, v: L.decimalDoBanco(-p.valor) })))).query(`
+    INSERT INTO FinDespesasCobertas (DespesaId, AcertoId, Valor)
+    SELECT j.d, @a, j.v FROM OPENJSON(@j) WITH (d INT '$.d', v DECIMAL(14,2) '$.v') j`);
 }
 
 /** o resto do I1 (a reconferência de 16/12/2026): a correção de uma folha no mês reaberto zera os votos já dados no novo fechamento dele (a rodada

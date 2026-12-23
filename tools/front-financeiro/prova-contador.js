@@ -1,8 +1,8 @@
 // prova-contador.js — a prova de "Para o contador" (parte 13, issue #129; rodada 21, "r21-contador", com as respostas dele de 08/12/2026) no Edge sem
 // tela, com a CSP final. Chamada pelo navegador.js (SO=contador), que passa as ferramentas. Os dados são de mentira (dados-contador.js, nos formatos
 // da rota). Prova o que cada nível vê, no notebook e no celular: a Geral (o ano numa linha, os marcos, o pacote, o escritório, o ano passado, baixar
-// a planilha, o resumo com as abas e "Mandar ao contador", que baixa a planilha e anota o envio); a área (o que falta de cada congregação, a linha que
-// abre uma e o voltar); a congregação (o que falta dela); o Conselho Fiscal (sem o item); a falha; e que o nome com HTML fica texto.
+// a planilha, o resumo com as abas e "Mandar ao contador", que baixa a planilha e anota o envio); a área, a congregação e o
+// Conselho Fiscal (sem o item: só a Geral vê, a observação dele na r38, #137); a falha; e que o nome com HTML fica texto.
 "use strict";
 const { semCortes } = require("./cortes.js");
 
@@ -244,67 +244,14 @@ module.exports = async function provarContador(f) {
   await semCortes(ok, s.page, "refeito geral celular: o resumo");
   await fechar(s, "refeito geral celular");
 
-  // ===== a área (notebook): o que falta de cada congregação =====
-  s = await abrir("area", "notebook");
-  await abrirGrupo(s);
-  ok((await itensDoGrupo(s)).includes("Para o contador"), "área: o item no menu");
-  await irMenu(s);
-  ok(await cab(s.page) === "O que o contador precisa Área 2 · o ano de 2027 · 10 de 12 meses fechados pelo Conselho Fiscal Ano de 2027 Vendo As 12 da Área 2 Trocar",
-    "área: o título, a linha de baixo, o ano e o seletor (o desenho)", await cab(s.page));
-  t = await textoTela(s.page);
-  ok(t.includes("O contador é anual e quem manda o pacote é a Tesouraria Geral. A área vê o que falta de cada congregação para o ano ficar completo. 2027: o que falta na Área 2"),
-    "área: o aviso e o título do cartão");
-  ok(JSON.stringify(await linhas(s.page, ".faltas .falta")) === JSON.stringify(["Vila Nova o relatório de outubro sem fechar Ver ›", "Bela Vista 2 relatórios sem fechar: setembro e outubro Ver ›",
-    "Monte Sião o relatório de agosto sem fechar Ver ›", "Cidade Jardim tudo pronto até outubro", "Jardim das Oliveiras tudo pronto até outubro", "Betel tudo pronto até outubro"]),
-  "área: as 6 primeiras, as que faltam primeiro", await linhas(s.page, ".faltas .falta"));
-  ok(t.includes("+ 6 congregações da Área 2") && t.includes("As notas das despesas, os extratos e os bens das congregações ainda não estão no sistema."), "área: o resto e a nota do que ainda não está no sistema");
-  antes = pedidos(s.api, P).length;
-  await clicarComeco(s.page, "Bela Vista", "button.falta");
-  ped = await esperarPedido(s.api, P, "GET", antes);
-  await quieto(s.page);
-  t = await textoTela(s.page);
-  ok(ped && ped.busca.congregacao === "5" && (await cab(s.page)).startsWith("O que o contador precisa Bela Vista · o ano de 2027")
-    && JSON.stringify(await linhas(s.page, ".faltas .falta")) === JSON.stringify(["O relatório de setembro não fechou: vai junto com o de outubro", "O relatório de outubro o mês acabou sem o relatório fechado",
-      "Os 27 repasses de 2027 aceitos pela Tesouraria Geral", "As notas das despesas, o extrato e os bens de Bela Vista ainda não no sistema"]), "área: a linha abre o que falta de Bela Vista",
-  await linhas(s.page, ".faltas .falta"));
-  let tr = await s.page.evaluate(() => [...document.querySelectorAll(".trilha-link, .trilha-atual")].map((x) => x.textContent.trim()));
-  ok(JSON.stringify(tr) === JSON.stringify(["Finanças", "Para o contador", "Bela Vista"]), "área: o caminho do alto com a congregação aberta", tr);
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll("button.trilha-link")].find((x) => x.textContent.trim() === "Para o contador"); if (b) b.click(); });
-  await quieto(s.page);
-  ok((await linhas(s.page, ".faltas .falta")).length === 6, "área: o voltar do alto volta para a lista");
-  ok(pedidos(s.api, `${P}/resumo`).length === 0 && !(await textoTela(s.page)).includes("Mandar o pacote"), "área: sem mandar nem resumo (só a Geral)");
-  await fechar(s, "área notebook");
-
-  // ===== a área (celular) =====
-  s = await abrir("area", "celular");
-  await irMenu(s);
-  t = await textoTela(s.page);
-  ok(t.trim().startsWith("Ano de 2027 Vendo As 12 da Área 2") && t.includes("2027: o que falta na Área 2 Vila Nova o relatório de outubro sem fechar Ver ›"), "área celular: o ano, o seletor, o aviso e a lista", t.slice(0, 300));
-  await fechar(s, "área celular");
-
-  // ===== a congregação (notebook e celular) =====
-  s = await abrir("local", "notebook");
-  await irMenu(s);
-  ok(await cab(s.page) === "O que o contador precisa Vila Nova · o ano de 2027 · 10 de 12 meses fechados pelo Conselho Fiscal Ano de 2027 A sua congregação Vila Nova",
-    "local: o título, a linha de baixo, o ano e a congregação com o cadeado (o desenho)", await cab(s.page));
-  t = await textoTela(s.page);
-  ok(t.includes("O contador é anual e quem manda o pacote é a Tesouraria Geral. Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado."), "local: o aviso do desenho");
-  ok(JSON.stringify(await linhas(s.page, ".faltas .falta")) === JSON.stringify(["O relatório de outubro o mês acabou sem o relatório fechado", "Os 31 repasses de 2027 aceitos pela Tesouraria Geral",
-    "As notas das despesas, o extrato e os bens de Vila Nova ainda não no sistema"]), "local: o que falta de Vila Nova (só o que o sistema guarda)", await linhas(s.page, ".faltas .falta"));
-  ok(!t.includes("Anexar") && !t.includes("Mandar o pacote"), "local: sem anexar nem mandar");
-  await fechar(s, "local notebook");
-  s = await abrir("local", "celular");
-  await irMenu(s);
-  t = await textoTela(s.page);
-  ok(t.trim().startsWith("Ano de 2027 O contador é anual e quem manda o pacote é a Tesouraria Geral. Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado. 2027: o que falta de Vila Nova"),
-    "local celular: o ano, o aviso e a lista", t.slice(0, 300));
-  await fechar(s, "local celular");
-
-  // ===== o Conselho Fiscal: sem o item; a falha =====
-  s = await abrir("conselho", "notebook");
-  await abrirGrupo(s);
-  ok(!(await itensDoGrupo(s)).includes("Para o contador"), "conselho: sem o item (o desenho tem a Geral, a área e a congregação)");
-  await fechar(s, "conselho");
+  // ===== a área, a congregação e o Conselho Fiscal: sem o item, no notebook e no celular; a falha =====
+  for (const [perfil, onde] of [["area", "notebook"], ["area", "celular"], ["local", "notebook"], ["local", "celular"], ["conselho", "notebook"]]) {
+    s = await abrir(perfil, onde);
+    await abrirGrupo(s);
+    const itens = await itensDoGrupo(s);
+    ok(itens.length > 0 && !itens.includes("Para o contador") && !pedidos(s.api, P).length, `${perfil} ${onde}: Relatórios sem "Para o contador" (só a Tesouraria Geral vê)`, itens);
+    await fechar(s, `${perfil} ${onde}`);
+  }
   s = await abrir("geral", "notebook", { contadorFalha: true });
   await irMenu(s);
   t = await textoTela(s.page);

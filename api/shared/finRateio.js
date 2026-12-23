@@ -29,8 +29,9 @@ const idValido = (v) => Number.isInteger(v) && v > 0 && v <= 2147483647;
 
 const centavosInteiros = (v) => Number.isInteger(v) && v >= 0;
 /** os 60% da Geral de um repasse (centavos): os 60% do que o mês somou até ele menos os 60% do que somou até o anterior (`antes`: o que os repasses
- *  anteriores do mesmo mês trouxeram; `trouxe`: os dízimos e as ofertas lançados no período dele). Assim o arredondamento não sobra nem falta: a soma
- *  dos repasses do mês é a parte da Geral do relatório que fecha (RP.fechamentoDoMes), enquanto as despesas congregacionais não entram (#137). */
+ *  anteriores do mesmo mês trouxeram; `trouxe`: os dízimos e as ofertas lançados no período dele), os dois já sem a despesa fixa que saiu antes de
+ *  dividir (FinRepasses.Fixas, #217). Assim o arredondamento não sobra nem falta: a soma dos repasses do mês é a parte da Geral do relatório que
+ *  fecha (RP.fechamentoDoMes). */
 function parteDoRepasse({ antes, trouxe }) {
   if (!centavosInteiros(antes) || !centavosInteiros(trouxe)) throw new Error("o que os repasses trouxeram, em centavos inteiros");
   return RP.fechamentoDoMes(antes + trouxe).parteGeral - RP.fechamentoDoMes(antes).parteGeral;

@@ -130,7 +130,8 @@ async function principal() {
   await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero, Slug) VALUES (N'Nova 1 E2E410B', 1, @a, 21, N'nova-1-e2e410b'), (N'Nova 2 E2E410B', 1, @a, 22, N'nova-2-e2e410b'),
            (N'Nova 3 E2E410B', 1, @a, 23, N'nova-3-e2e410b'), (N'Nova 4 E2E410B', 1, @a, 24, N'nova-4-e2e410b')`, { a: areaA });
   const depois = await contar();
-  ok(antes === depois && antes <= 8, "o mesmo número de consultas com mais congregações", `${antes} e ${depois}`);
+  // 9 desde a #238: uma a mais, a do dirigente de todas as igrejas (shared/quemTemOCargo.js)
+  ok(antes === depois && antes <= 9, "o mesmo número de consultas com mais congregações", `${antes} e ${depois}`);
   ok(/Domingo/.test((await doSite("nova-1-e2e410b")).horarios), "a congregação sem texto antigo recebe o da agenda");
 
   // o endereço e o contato: desde a r37-endereco (08/12), no e2e-413-estrutura-endereco (o bairro da lista e o link do mapa só pela Geral, da 413)

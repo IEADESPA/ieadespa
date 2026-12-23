@@ -7,7 +7,7 @@ const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const regras = require("./transferencias");
 const { condicaoSqlEscopoCongregacao, ehGeral } = require("./escopoRotas");
-const { acessoVigente } = require("./dataBrasilia");
+const { quemTemOCargo } = require("./quemTemOCargo");
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouPendenteUnico = (e) => [2601, 2627].includes(erroNumero(e)) && /UX_Transferencias_PendentePorMembro/.test(String(e && e.message));
@@ -231,17 +231,14 @@ async function congregacoesAtivas(pool) {
   return r.recordset.map((l) => ({ congregacaoId: l.CongregacaoId, nome: l.Nome, areaNome: l.AreaNome || null }));
 }
 
-// Os avisos (depois da gravação; uma falha aqui não desfaz a transferência). O destino tem um pedido para aceitar: as secretarias locais do destino (Lideranca
-// com escopo da congregação e a permissão "pessoas"); recusado: quem pediu; concluído: a pessoa e quem pediu.
+// Os avisos (depois da gravação; uma falha aqui não desfaz a transferência). O destino tem um pedido para aceitar: as secretarias locais do destino (quem tem
+// cargo na congregação hoje, com a permissão "pessoas"); recusado: quem pediu; concluído: a pessoa e quem pediu.
 async function avisar(pool, criarNotificacao, evento, r) {
   try {
     if (evento === "PEDIDO_PENDENTE") {
-      const dest = await pool.request().input("c", sql.Int, r.destinoId).query(`
-        SELECT DISTINCT l.MembroId FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
-        WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND (',' + p.Permissoes + ',') LIKE '%,pessoas,%'
-          AND ${acessoVigente("l")}`);
-      for (const d of dest.recordset) {
-        await criarNotificacao(pool, { regraChave: "TRANSFERENCIA_PARA_ACEITAR", destinatarioMembroId: d.MembroId, titulo: `Transferência para ${r.destinoNome}`,
+      const secretaria = (await quemTemOCargo(pool.request(), { lugarId: r.destinoId })).filter((d) => d.permissoes.includes("pessoas"));
+      for (const d of secretaria) {
+        await criarNotificacao(pool, { regraChave: "TRANSFERENCIA_PARA_ACEITAR", destinatarioMembroId: d.membroId, titulo: `Transferência para ${r.destinoNome}`,
           mensagem: `${r.pessoaNome} vem de ${r.origemNome}. Aceite ou recuse em Membros › Transferência.`, categoria: "SECRETARIA",
           referenciaTabela: "TransferenciasCongregacao", referenciaId: r.transferenciaId });
       }

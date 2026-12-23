@@ -272,10 +272,13 @@ function etapaDevida(diaSaida, hoje) {
   return hoje > ultimoDiaDaCarta(diaSaida) ? 1 : 0;
 }
 
+/** os dias prometidos na tela: até quando a ficha está inteira e até quando o histórico fica (o apagamento é na madrugada seguinte) */
+const prazosDoApagamento = (diaSaida) => ({ trintaDias: ultimoDiaDaCarta(diaSaida), umAno: somarAnos(diaSaida, 1) });
+
 module.exports = {
   CIDADE_PADRAO, FRASE_ARROLAMENTO, DIAS_DA_CARTA, ALFABETO_CODIGO, TAMANHO_CODIGO, MENSAGENS_PENDENTES,
   destinoDaCarta, situacaoDaCarta, tratamentoDaCarta, assinaturasDaCarta, cargosDaCartaCurta, funcaoDaCartaCurta, montarConteudoDaCarta, idadeNoDia, apresentacaoDaPessoa,
   gerarCodigoCurto, normalizarCodigoCurto, codigoCurtoValido, formatarCodigoCurto,
   gerarSal, impressaoDigital, seloDoQr, conferirSelo, canonico,
-  ultimoDiaDaCarta, cartaVencida, etapaDevida, dataBr
+  ultimoDiaDaCarta, cartaVencida, etapaDevida, prazosDoApagamento, dataBr
 };

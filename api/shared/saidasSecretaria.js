@@ -82,7 +82,9 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
            (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = s.SaidaId) AS Filhos,
            CASE m.Status WHEN N'FALECIDO' THEN (SELECT TOP 1 f.CargosNaSaida FROM Falecimentos f WHERE f.MembroId = m.MembroId ORDER BY f.FalecimentoId DESC)
              ELSE (SELECT TOP 1 pa.CargosNaSaida FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.DataHomologacao = m.DataSaida
-                   ORDER BY pa.ProcedimentoId DESC) END AS CargosSemCarta
+                   ORDER BY pa.ProcedimentoId DESC) END AS CargosSemCarta,
+           CASE WHEN EXISTS (SELECT 1 FROM ProcedimentosAbandono pa WHERE pa.MembroId = m.MembroId AND pa.Status = N'HOMOLOGADO' AND pa.VoltouEm IS NULL AND pa.DataHomologacao IS NOT NULL)
+             THEN 1 ELSE 0 END AS AbandonoAberto
       FROM MembroReferencia m
       LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
       LEFT JOIN Areas a ON a.AreaId = c.AreaId
@@ -101,7 +103,8 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
     for (const cargo of cargos) vagos.push({ cargo, de: l.Nome, congregacao: l.Congregacao, dia: l.Dia });
     return { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo || null, congregacao: l.Congregacao || null, area: l.Area || null, dia: l.Dia,
       ...comoSaiu(l, { abandono: noAlcance(visaoAgir, l), disciplina: noAlcance(visaoDisciplina, l) }),
-      pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta && noAlcance(visaoAgir, l) ? l.SaidaId : null };
+      pelaSecretaria: (l.PaiPedidoComo || l.PedidoComo) === "SECRETARIA", cartaId: temCarta && noAlcance(visaoAgir, l) ? l.SaidaId : null,
+      guardado: l.Status === "DESLIGADO" && (!!l.SaidaId || Number(l.AbandonoAberto) === 1) && noAlcance(visaoAgir, l) };   // o nome abre "o que fica guardado"
   });
   const numeros = contar(itens, { abandono: !!visaoAgir });
   if (!ehGeral(visao)) {

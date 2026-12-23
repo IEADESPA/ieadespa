@@ -9,6 +9,8 @@
 // POST /api/saidas-do-rol/pedir { membroId, destino, filhos } -> a saída na hora, com a carta para imprimir
 // GET  /api/saidas-do-rol/previa-falecimento/{matricula} -> o que vai acontecer ao registrar o falecimento, para quem age (r29-falecimento)
 // GET  /api/saidas-do-rol/falecido/{matricula}        -> a ficha guardada de quem faleceu
+// GET  /api/saidas-do-rol/guardado/{matricula}        -> o que fica guardado de quem saiu e quando cada leva do apagamento acontece, para quem age (r29-guardado)
+// GET  /api/saidas-do-rol/guardados?pagina=1          -> quem saiu, no escopo, com as mesmas datas
 // POST /api/saidas-do-rol/falecimento { membroId, data, informadoPor, viuvez } -> o registro; a certidão vai depois, por /api/anexos (tabela Falecimentos)
 // Permissão "pessoas" (ver, para as listas e a ficha guardada; agir, para a prévia, o pedido e a carta), no escopo de cada um: a congregação, a área ou a Geral. A pessoa de
 // fora do escopo e a que não existe dão a mesma resposta. Quem tem cargo de liderança só sai do rol por aqui pela secretaria do nível do cargo ou de cima, com
@@ -19,6 +21,7 @@ const saidaRol = require("../shared/saidaRol");
 const depois = require("../shared/saidaRolDepois");
 const falecimento = require("../shared/falecimentoDb");
 const secretaria = require("../shared/saidasSecretaria");
+const guardada = require("../shared/saidaGuardada");
 const { cartaParaATela, pdfDaCarta, lerConteudo } = require("../shared/cartaEntrega");
 const { conferirSaidaDeLideranca } = require("../shared/nivelDoCargo");
 const { veDisciplinaDe } = require("../shared/escadaDb");
@@ -91,10 +94,10 @@ module.exports = async function (context, req) {
   const acao = String(acaoBruta || "").toLowerCase();
   const metodo = String(req.method || "").toUpperCase();
   if (metodo !== "GET" && metodo !== "POST") return json(context, 405, { sucesso: false, mensagem: "Método não suportado." });
-  const agir = metodo === "POST" || ["previa", "previa-falecimento", "carta"].includes(acao);
+  const agir = metodo === "POST" || ["previa", "previa-falecimento", "carta", "guardado", "guardados"].includes(acao);
   const visao = agir ? auth.exigirPermissaoParaAgir(req, context, "pessoas") : auth.exigirPermissao(req, context, "pessoas");
   if (!visao) return;
-  if (!(metodo === "POST" ? ["pedir", "falecimento"] : ["", "pedidas", "previa", "carta", "previa-falecimento", "falecido"]).includes(acao)) return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
+  if (!(metodo === "POST" ? ["pedir", "falecimento"] : ["", "pedidas", "previa", "carta", "previa-falecimento", "falecido", "guardado", "guardados"]).includes(acao)) return json(context, 404, { sucesso: false, mensagem: "Ação não reconhecida." });
   const pool = await getPool();
   if (metodo === "POST") return (acao === "pedir" ? pedir : registrarFalecimento)(context, req, pool, visao);
 
@@ -106,6 +109,12 @@ module.exports = async function (context, req) {
     return json(context, 200, { sucesso: true, hoje, ...(await secretaria.lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina, visaoAgir })) });
   }
   if (acao === "pedidas") return json(context, 200, { sucesso: true, hoje, mes, itens: await secretaria.lerPedidasNoMes(pool, sql, visao, { mes, hoje, visaoAgir }) });
+  if (acao === "guardados") return json(context, 200, { sucesso: true, hoje, ...(await guardada.lerGuardados(pool, visao, { pagina: query.pagina })) });
+  if (acao === "guardado") {
+    const alvo = await pessoaAlcancavel(pool, visao, idBruto);
+    const ficha = alvo ? await guardada.lerGuardado(pool, { membroId: alvo.membroId, hoje }) : null;
+    return json(context, 200, ficha ? { sucesso: true, hoje, ...ficha } : NAO_ENCONTRADA);
+  }
   if (acao === "previa") {
     const alvo = await pessoaAlcancavel(pool, visao, idBruto);
     if (!alvo) return json(context, 200, NAO_ENCONTRADA);

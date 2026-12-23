@@ -281,3 +281,52 @@ test("a carta diz quem pediu e quando; a de quem pediu pelo aplicativo e a do fi
   const r = await chamar({ acao: "carta", id: "9" });
   expect(r.body.pedida).toEqual({ por: "Débora Lima, secretaria de Vila Nova", quando: "2026-11-25 10:12", pelaSecretaria: true });
 });
+
+// ---------- o que fica guardado de quem saiu (r29-guardado) ----------
+describe("o que fica guardado", () => {
+  const CARLOS = { MembroId: 2317, Nome: "Carlos Moreira", Sexo: "M", Nascimento: "1978-04-02", Congregacao: "Vila Nova", Area: "Área 2", SaidaId: 11, Dia: "2026-11-25", Etapa: 0, Etapa1Em: null, Etapa2Em: null,
+    Como: "CARTA", Filhos: 2, EsperaRecurso: 0, TemCarta: 1, AnoDe: 2015, AnoAte: 2026 };
+  const guardado = (linhaDele, opcoes = {}) => {
+    mockRegras.unshift([/WHERE m\.MembroId = @id/, (i) => (i.id === 2317 ? [{ MembroId: 2317, Nome: "Carlos Moreira", Status: "DESLIGADO", CongregacaoNome: "Vila Nova", ExtensaoNome: null }] : [])],
+      [/AS EsperaRecurso[\s\S]*x\.MembroId = @m/, linhaDele ? [linhaDele] : []]);
+    return chamar({ acao: "guardado", id: "2317", ...opcoes });
+  };
+  test("dentro dos 30 dias: a ficha inteira, com as datas das duas levas e a carta", async () => {
+    const r = await guardado(CARLOS);
+    expect(r).toMatchObject({ status: 200, body: { sucesso: true, etapa: 0, saiuEm: "2026-11-25", como: "CARTA", filhos: 2, cartaId: 11, esperaRecurso: false,
+      pessoa: { membroId: 2317, nome: "Carlos Moreira", sexo: "M" }, congregacao: "Vila Nova", leva1: { feita: false, dia: "2026-12-25" }, leva2: { feita: false, dia: "2027-11-25" } } });
+    expect(r.body.dizimos).toEqual({ de: 2015, ate: 2026 });
+    expect(JSON.stringify(r.body)).not.toMatch(/valor/i);
+  });
+  test("depois das levas: o dia em que cada uma foi feita, sem a carta", async () => {
+    const r = await guardado({ ...CARLOS, Dia: "2025-10-03", Etapa: 2, Etapa1Em: "2025-11-03", Etapa2Em: "2026-10-04", TemCarta: 0, AnoDe: null, AnoAte: null });
+    expect(r.body).toMatchObject({ etapa: 2, cartaId: null, dizimos: null, leva1: { feita: true, dia: "2025-11-03" }, leva2: { feita: true, dia: "2026-10-04" } });
+  });
+  test("quem só vê o cadastro não abre; de fora do escopo e quem não tem a saída aberta: a mesma resposta", async () => {
+    expect((await guardado(CARLOS, { token: sessao({ permissoes: ["pessoas_ver"] }) })).status).toBe(403);
+    expect((await chamar({ acao: "guardados", token: sessao({ permissoes: ["pessoas_ver"] }) })).status).toBe(403);
+    const semSaida = await guardado(null), deFora = await chamar({ acao: "guardado", id: "99" }), lixo = await chamar({ acao: "guardado", id: "abc" });
+    expect(semSaida.body).toEqual({ sucesso: false, mensagem: "Matrícula não encontrada." });
+    expect(deFora.body).toEqual(semSaida.body);
+    expect(lixo.body).toEqual(semSaida.body);
+  });
+  test("a lista: só o escopo, em páginas, com as datas e o que já foi feito", async () => {
+    quando(/AS EsperaRecurso[\s\S]*OFFSET/, [{ ...CARLOS, Total: 61 }, { ...CARLOS, MembroId: 900, Nome: "Gérson Lima", Congregacao: "Monte Sião", Como: "ABANDONO", Dia: "2026-10-10", Etapa: 1, Etapa1Em: "2026-11-10", EsperaRecurso: 1, Total: 61 }]);
+    const r = await chamar({ acao: "guardados", token: sessao(AREA), query: { pagina: "2" } });
+    expect(r.body).toMatchObject({ sucesso: true, total: 61, pagina: 2, porPagina: 50, hoje: "2026-11-25" });
+    expect(r.body.itens).toEqual([
+      { membroId: 2317, nome: "Carlos Moreira", congregacao: "Vila Nova", area: "Área 2", saiuEm: "2026-11-25", esperaRecurso: false, leva1: { feita: false, dia: "2026-12-25" }, leva2: { feita: false, dia: "2027-11-25" } },
+      { membroId: 900, nome: "Gérson Lima", congregacao: "Monte Sião", area: "Área 2", saiuEm: "2026-10-10", esperaRecurso: true, leva1: { feita: true, dia: "2026-11-10" }, leva2: { feita: false, dia: "2027-10-10" } }]);
+    const c = mockConsultas.find((x) => /OFFSET/.test(x.texto));
+    expect(c.inputs).toMatchObject({ pula: 50 });
+    expect(c.texto).toMatch(/m\.CongregacaoId IN/);
+    for (const pagina of ["0", "-1", "abc", "999999999"]) expect((await chamar({ acao: "guardados", query: { pagina } })).body.pagina).toBeGreaterThan(0);
+  });
+  test("na lista do mês, o nome só abre o guardado para quem age e quando a saída está aberta", async () => {
+    mockRegras = mockRegras.filter(([p]) => !/DESLIGADO/.test(String(p)));
+    quando(/m\.Status IN \(N'DESLIGADO', N'FALECIDO'\)/, [{ ...LINHAS[0] }, { ...LINHAS[3] }, { ...LINHAS[4], AbandonoAberto: 1 }, linha({ MembroId: 901, MotivoSaida: "DESLIGAMENTO" })]);
+    expect((await chamar({})).body.itens.map((i) => i.guardado)).toEqual([true, false, false, false]);   // Gérson é de Monte Sião, fora do escopo dela
+    expect((await chamar({ token: sessao(AREA) })).body.itens.map((i) => i.guardado)).toEqual([true, false, true, false]);
+    expect((await chamar({ token: sessao({ permissoes: ["pessoas_ver"] }) })).body.itens.map((i) => i.guardado)).toEqual([false, false, false, false]);
+  });
+});

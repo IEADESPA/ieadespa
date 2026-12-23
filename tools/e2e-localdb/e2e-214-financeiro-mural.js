@@ -6,7 +6,7 @@
 // - o caminho de verdade: os blocos entregues, as folhas do mês anterior lançadas (com o nome do cadastro, o digitado, a oferta sem nome, a arrancada,
 //   a cancelada e as 2 marcadas "mês posterior"), o 1º repasse e o último aceitos pela Geral (o fechamento);
 // - antes do fechamento, a folha não existe ({ vazio: true }); depois, as 2 folhas (50 + 5), sem valor, com o código próprio do mural (a 217, A8 do
-//   portão de 09/12) e o número da folha, o QR, as contas do fechamento (provisório) e as 3 assinaturas;
+//   portão de 09/12) e o número da folha, o QR, as contas do fechamento e as 3 assinaturas;
 // - a tesouraria que assina, no último dia do cargo (#168): às 12h, às 21h e às 23h59 em Belém ainda é a do cargo; à 00h00 do dia seguinte, a que ficou;
 // - a congregação, a área (que escolhe; sem escolher, a 1ª), a Geral e o Conselho Fiscal; o mês pedido;
 // - a conferência pública: o recibo (o último e o do meio), cada folha do mural (as contas só na última), nunca os nomes; o mesmo 404 para o que não
@@ -64,7 +64,7 @@ async function retrato() {
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês do mural: ${R.nomeDoMes(anterior)} de ${ano} ==`);
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 217]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 217, 219, 235]) await aplicarMigracao(n);   // até a 218 (a #159 lê o mês refeito); a 219 (#137) e a 235 (#217)
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
   ok(CENTRAL > 0 && VILA > 0, "as congregações do cenário");
@@ -124,7 +124,7 @@ async function retrato() {
   ok(r.status === 200, `a Geral aceita o último: ${R.nomeDoMes(anterior)} fechou`, r.body);
   const ult = await um(`SELECT Codigo, Arrecadado, ParteGeral, FechamentoProvisorio FROM FinRepasses WHERE RepasseId = ${idUltimo}`);
   const COD = ult.Codigo, arrecadado = Math.round(Number(ult.Arrecadado) * 100), parteGeral = Math.round(Number(ult.ParteGeral) * 100);
-  ok(arrecadado === 26 * 10000 + 3750 + 8000 + 23 * 5000 && ult.FechamentoProvisorio === true, "o fechamento: o arrecadado do mês (sem as 2 marcadas), provisório", ult);
+  ok(arrecadado === 26 * 10000 + 3750 + 8000 + 23 * 5000 && ult.FechamentoProvisorio === false, "o fechamento: o arrecadado do mês (sem as 2 marcadas)", ult);
 
   console.log("== a folha do mural: a congregação ==");
   const antes = await retrato();
@@ -149,11 +149,11 @@ async function retrato() {
     "o QR de cada folha abre a página pública com o código; o endereço que o papel mostra", { url: f1.url, endereco: r.body.endereco });
   ok(JSON.stringify(m.contas) === JSON.stringify({ titulo: `As contas de ${R.nomeDoMes(anterior)}`, linhas: [
     { rotulo: "Total arrecadado (dízimos e ofertas)", valor: arrecadado, forte: true },
-    { rotulo: "(−) Despesas congregacionais: ainda não entram no sistema", valor: 0, forte: false },
+    { rotulo: "(−) Despesas congregacionais: nenhuma neste mês", valor: 0, forte: false },
     { rotulo: "(=) Líquido, para dividir", valor: arrecadado, forte: true },
     { rotulo: "Geral (60%)", valor: parteGeral, forte: false },
     { rotulo: "Congregação (40%): vai para o centro de custo de Vila Nova E2E", valor: arrecadado - parteGeral, forte: false }], refeito: null }),
-  "as contas do fechamento (provisório; sem a marca do mês refeito da #159)", m.contas);
+  "as contas do fechamento (sem a marca do mês refeito da #159)", m.contas);
   ok(m.assinaturas[0].nome === nomeGeral && m.assinaturas[0].papel === "Tesoureiro Geral" && m.assinaturas[1].nome === nomeLocal && m.assinaturas[1].papel === `${papelLocal} · Vila Nova E2E`
     && m.assinaturas[2].nome === (papelDirigente ? "Pr. Daniel Teste Dirigente" : "") && m.assinaturas[2].papel === "dirigente · Vila Nova E2E",
     "as 3 assinaturas: quem aceitou o último, a tesouraria de hoje (pelo sexo do cadastro) e o dirigente, com o \"Pr.\"", m.assinaturas);

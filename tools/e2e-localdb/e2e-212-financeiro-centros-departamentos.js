@@ -93,7 +93,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   console.log(`== hoje (Belém): ${hoje} ==`);
 
   console.log("== a migração 212 (sobre a 207 a 211), três vezes ==");
-  for (const n of [207, 208, 209, 210, 211]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 219]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
   await aplicarMigracao(212);
   await aplicarMigracao(212);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE (object_id = OBJECT_ID(N'dbo.FinCentrosCusto') AND name = N'DepartamentoId')
@@ -120,7 +120,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${SEC_NOVA}`);
   // a 213 a 215 da 2ª leva (T1 do portão de 09/12): desde a 2ª leva o lançar e o estornar consultam a trava do mês fechado (finTravaMes, a
   // FinMesesFechamento da 215); o deploy aplica todas, em ordem. Até a 218 (o I3 do portão da #159): o saldo das congregações lê a FinMesesAcertos
-  for (const n of [213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
+  for (const n of [213, 214, 215, 216, 217, 218, 235]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
 
   const UCA = await centroDe("UCADESPA"), UMA = await centroDe("UMADESPA"), USA = await centroDe("USADESPA"), UHA = await centroDe("UHADESPA");
   const MISSOES = await centroDe("SEMIADESPA"), ACAO = await centroDe("ACAO_DA_FE"), EBD = await centroDe("EBD"), FAMILIA = await centroDe("FAMILIA");

@@ -14,7 +14,7 @@
   import Etiq from "../partes/Etiq.svelte";
   import LinhaMarca from "../partes/LinhaMarca.svelte";
   import Mais from "../partes/Mais.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, plural } from "../../comum/formato";

@@ -51,7 +51,7 @@ async function principal() {
   await obterPool();
   // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo das congregações lê a FinMesesAcertos); o deploy roda todas as
   // migrações antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicar(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235]) await aplicar(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   console.log("== 1. a 303 duas vezes e o cenário ==");
   for (let vez = 0; vez < 2; vez++) await aplicar(303);

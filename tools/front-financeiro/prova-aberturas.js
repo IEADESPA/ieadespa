@@ -447,11 +447,11 @@ module.exports = async function provarAberturas(f) {
   // ---- quem vê o item: a congregação não; a tesoureira que também é do Conselho Fiscal, sim ----
   s = await abrir("local", "notebook", { agora: AGORA_ABERTURAS.geral });
   await abrirGrupo(s.page);
-  ok(!(await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Saldo na Geral")), "local: sem os saldos de abertura (é da Geral, do Conselho Fiscal e da área)");
+  ok(!(await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Caixa da congregação")), "local: sem os saldos de abertura (é da Geral, do Conselho Fiscal e da área)");
   await fechar(s, "aberturas local (notebook)");
   s = await abrir("localConselho", "notebook", { agora: AGORA_ABERTURAS.conselho });
   await abrirGrupo(s.page);
-  ok((await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Saldo na Geral")) && (await temItem(s.page, "Lançamentos")), "a tesoureira do Conselho Fiscal: o menu da congregação e os saldos de abertura");
+  ok((await temItem(s.page, "Saldos de abertura")) && (await temItem(s.page, "Caixa da congregação")) && (await temItem(s.page, "Lançamentos")), "a tesoureira do Conselho Fiscal: o menu da congregação e os saldos de abertura");
   await irMenu(s);
   ok((await textoTela(s.page)).includes("2 para conferir"), "a tesoureira do Conselho Fiscal: confere (o servidor manda a tela do Conselho)");
   await fechar(s, "aberturas local do Conselho Fiscal (notebook)");

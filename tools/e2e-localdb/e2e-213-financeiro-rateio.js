@@ -120,6 +120,8 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name = N'IX_FinRepasses_Fechados'`)) === 0,
     "o índice da 1ª versão (só o último repasse do mês) sai: a página 1 lê todo repasse aceito");
 
+  for (const n of [214, 215, 216, 217, 218, 219, 235]) await aplicarMigracao(n);   // o deploy roda todas antes do código: a 235 (a fixa sai antes de dividir, #217)
+
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
   const BETA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Beta E2E'`));

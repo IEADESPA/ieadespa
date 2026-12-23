@@ -355,7 +355,7 @@ describe("#159: corrigir a folha de um repasse aceito, com o mês reaberto", () 
 describe("#159: o relatório refeito pelas folhas, no novo fechamento", () => {
   test("a mesma conta do último repasse: o arrecadado, o líquido e os 60% da Geral (meio centavo sobe)", () => {
     expect(F.relatorioRefeito({ dizimos: 420000, ofertaCulto: 50000, ofertaVoluntaria: 20000, despesas: 0 }))
-      .toEqual({ dizimos: 420000, ofertaCulto: 50000, ofertaVoluntaria: 20000, arrecadado: 490000, despesas: 0, liquido: 490000, parteGeral: 294000 });
+      .toEqual({ dizimos: 420000, ofertaCulto: 50000, ofertaVoluntaria: 20000, arrecadado: 490000, despesas: 0, liquido: 490000, parteGeral: 294000, volta: 0 });
     expect(F.relatorioRefeito({ dizimos: 1, ofertaCulto: 0, ofertaVoluntaria: 0, despesas: 0 }).parteGeral).toBe(1);
   });
   test("o acerto também sai para o relatório corrigido na reabertura que não mudou a parte da Geral (a marca, sem linha de dinheiro)", () => {

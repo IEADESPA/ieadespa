@@ -43,6 +43,18 @@ describe("as linhas do livro do caixa", () => {
       sub: "na conta geral", especie: -110000, pix: 110000 });
     expect(cx.linhaDaVirada(vir({ como: "PIX" })).sub).toBe("na conta geral");
   });
+  test("a despesa paga em espécie (#137): a espécie desce; a congregação fica só no título (não é 'de onde veio' a espécie)", () => {
+    const d = { id: 41, em: "2026-11-20T20:05:00Z", congregacao: "Vila Nova", tipo: "Luz", valor: 18000, repor: false };
+    expect(cx.linhaDaDespesa(d)).toEqual({ tipo: "despesa", id: 41, em: "2026-11-20T20:05:00Z", hora: "17h05", titulo: "Despesa de Vila Nova · Luz",
+      sub: "paga em espécie", especie: -18000, pix: null });
+    expect(cx.linhaDaDespesa({ ...d, repor: true }).sub).toBe("reposta em espécie à congregação");
+  });
+  test("o livro com a despesa: em ordem de hora (o empate: o repasse, a virada, a despesa)", () => {
+    const desp = (id, em) => ({ id, em, congregacao: "Canaã", tipo: "Água", valor: 9640, repor: true });
+    const l = cx.livro([rep({ id: 1, em: "2026-11-20T14:20:00Z" })], [vir({ id: 9, em: "2026-11-20T15:05:00Z" })],
+      [desp(5, "2026-11-20T14:20:00Z"), desp(6, "2026-11-20T13:00:00Z")]);
+    expect(l.map((x) => `${x.tipo}${x.id}`)).toEqual(["despesa6", "repasse1", "despesa5", "virada9"]);
+  });
   test("o livro em ordem de hora (o empate: o repasse antes)", () => {
     const l = cx.livro([rep({ id: 1, em: "2026-11-20T14:20:00Z" }), rep({ id: 2, em: "2026-11-20T19:10:00Z" })],
       [vir({ id: 9, em: "2026-11-20T15:05:00Z" }), vir({ id: 8, em: "2026-11-20T19:10:00Z" })]);

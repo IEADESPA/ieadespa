@@ -4,6 +4,8 @@
 //     aceito entra no livro do caixa com a espécie entregue e o Pix;
 //  3. a espécie vira Pix: a Tesouraria leva ao banco ou faz um Pix com ela, e anota com a foto do comprovante (a espécie desce, o Pix sobe);
 //  4. o fim do dia: quanto ainda está em espécie (o ideal é zero) e quanto está no banco.
+// A despesa da congregação paga (ou reposta) em espécie pela Tesouraria Geral também sai do caixa (#137, a resposta de 18/12/2026): a linha "Despesa
+// de Vila Nova · Luz" no livro do dia, com a espécie que desceu.
 // A espécie no caixa não tem dia: o que não virou Pix ontem continua lá. "Hoje" é o dia de Brasília. Valores em centavos.
 const L = require("./finLancamentos");
 
@@ -35,10 +37,16 @@ function linhaDaVirada(v) {
   return { tipo: "virada", id: v.id, em: v.em, hora: horaBrasilia(v.em), titulo: "A espécie virou Pix", sub: "na conta geral",
     especie: -v.valor, pix: v.valor };
 }
-/** o livro do dia, em ordem de hora (no mesmo instante, o repasse vem antes) */
-function livro(repasses, viradas) {
-  const linhas = [...repasses.map(linhaDoRepasse), ...viradas.map(linhaDaVirada)];
-  const ordem = (x) => (x.tipo === "repasse" ? 0 : 1);
+/** a despesa da congregação paga (ou reposta) em espécie pela Tesouraria Geral (#137, a resposta de 18/12/2026): a espécie sai do caixa único. A
+ *  congregação vai só no título: a linha não é "de onde veio" a espécie do caixa */
+function linhaDaDespesa(d) {
+  return { tipo: "despesa", id: d.id, em: d.em, hora: horaBrasilia(d.em), titulo: `Despesa de ${d.congregacao} · ${d.tipo}`,
+    sub: d.repor ? "reposta em espécie à congregação" : "paga em espécie", especie: -d.valor, pix: null };
+}
+/** o livro do dia, em ordem de hora (no mesmo instante: o repasse, a virada, a despesa) */
+function livro(repasses, viradas, despesas = []) {
+  const linhas = [...repasses.map(linhaDoRepasse), ...viradas.map(linhaDaVirada), ...despesas.map(linhaDaDespesa)];
+  const ordem = (x) => (x.tipo === "repasse" ? 0 : x.tipo === "virada" ? 1 : 2);
   return linhas.sort((a, b) => new Date(a.em).getTime() - new Date(b.em).getTime() || ordem(a) - ordem(b) || a.id - b.id);
 }
 
@@ -67,4 +75,4 @@ function validarVirada(dados, { especie }) {
   return { ok: true, como, valor: especie };
 }
 
-module.exports = { horaBrasilia, diaEmUtc, linhaDoRepasse, linhaDaVirada, livro, contas, passo, validarVirada };
+module.exports = { horaBrasilia, diaEmUtc, linhaDoRepasse, linhaDaVirada, linhaDaDespesa, livro, contas, passo, validarVirada };

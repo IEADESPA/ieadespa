@@ -9,7 +9,7 @@
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import CampoSenha from "../partes/CampoSenha.svelte";
   import BuscaPessoa from "../partes/BuscaPessoa.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";

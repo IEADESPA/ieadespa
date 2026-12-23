@@ -73,6 +73,17 @@ describe("salvar o perfil de um cargo", () => {
     }
     expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
   });
+  test("as despesas (#137): 'despesas' (cadastra) ou 'despesas_ver' (só vê) entram, depois dos três, na ordem da tela", async () => {
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas", "financeiro"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[0][3]).toEqual(["financeiro", "despesas"]);
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas_ver", "membros", "estrutura", "financeiro"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[1][3]).toEqual(["membros", "financeiro", "estrutura", "despesas_ver"]);
+  });
+  test("as despesas: os dois juntos (cadastra e só vê) é lixo: 400 sem ir ao banco", async () => {
+    const r = await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas", "despesas_ver"] } });
+    expect(r.status).toBe(400);
+    expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
+  });
   test("a confirmação passou de 10 minutos: 428 (a casca pede a chave do aparelho), sem ir ao banco", async () => {
     const r = await chamar({ metodo: "POST", id: "4", token: tok.geral(velho()), corpo: { modulos: ["financeiro"] } });
     expect(r.status).toBe(428);

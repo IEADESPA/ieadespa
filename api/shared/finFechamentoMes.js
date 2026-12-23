@@ -238,9 +238,11 @@ function avisoDosVotosZerados(mes, n) {
     : ` Os ${n} votos já dados no novo fechamento de ${nome} foram zerados: o Conselho Fiscal vota de novo, vendo a correção.`;
 }
 
-/** o relatório refeito pelas folhas no novo fechamento: a mesma conta do último repasse (finRepasses.fechamento: o líquido e os 60% da Geral) */
+/** o relatório refeito pelas folhas no novo fechamento: a mesma conta do último repasse (finRepasses.fechamento: o líquido e os 60% da Geral). O que
+ *  saiu do mês antes de dividir continua (#217); se o mês refeito ficou menor que isso, vai só até o arrecadado, e a `volta` espera o próximo repasse */
 function relatorioRefeito({ dizimos, ofertaCulto, ofertaVoluntaria, despesas }) {
-  return { dizimos, ofertaCulto, ofertaVoluntaria, ...RP.fechamento({ arrecadado: dizimos + ofertaCulto + ofertaVoluntaria, despesas }) };
+  const arrecadado = dizimos + ofertaCulto + ofertaVoluntaria, cabem = Math.min(despesas, arrecadado);
+  return { dizimos, ofertaCulto, ofertaVoluntaria, ...RP.fechamento({ arrecadado, despesas: cabem }), volta: despesas - cabem };
 }
 
 /** "Refeito em 20/02/2027, depois da reabertura" (o dia do novo fechamento, "AAAA-MM-DD") */

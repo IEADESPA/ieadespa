@@ -139,6 +139,7 @@ const reais = (v) => Number(v).toFixed(2);
   console.log("== a migração 218 (sobre a 207 a 217), três vezes ==");
   for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217]) await aplicarMigracao(n);
   for (let i = 0; i < 3; i++) await aplicarMigracao(218);
+  await aplicarMigracao(219);   // o caixa (único e das congregações) lê as despesas pagas (#137)
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a tabela FinMesesAcertos existe");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('dbo.FinMovimentosCentro') AND name = 'AcertoId'`)) === 1,
     "o livro dos centros tem a coluna AcertoId");
@@ -154,6 +155,7 @@ const reais = (v) => Number(v).toFixed(2);
     "a volta tirou o tipo ACERTO do CHECK");
   await aplicarMigracao(218);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a 218 voltou");
+  await aplicarMigracao(235);   // a fixa sai antes de dividir (#217): depois da volta da 218, que ela usa (o desfazer é na ordem inversa)
 
   console.log("== o Conselho Fiscal e os blocos (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));
@@ -503,8 +505,9 @@ const reais = (v) => Number(v).toFixed(2);
     const retratoVN = async () => um(`SELECT TOP 1 mr.Arrecadado, mr.ParteGeral FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId
       WHERE f.Mes = '2027-01-01' AND f.FechadoEm IS NOT NULL AND f.ReabertoEm IS NULL AND mr.CongregacaoId = ${VILA_NOVA} ORDER BY f.FechamentoId DESC`);
     // as rodadas: [o atraso da correção em ms (negativo: ela sai antes), o RCSI]; a correção antes (aplicada e vista pelo voto) e depois (recusada)
-    // (a correção faz mais idas ao banco antes da trava que o voto: com 60 ms de vantagem, o voto ainda chegava antes; 300 ms bastam)
-    const RODADAS = [[-300, false], [1500, false], [-300, true], [1500, true]];
+    // (a correção faz mais idas ao banco antes da trava que o voto: com 60 ms de vantagem, o voto ainda chegava antes, e com
+    // 300 ms também, no computador carregado: a vantagem é a mesma dos dois lados, 1,5 s)
+    const RODADAS = [[-1500, false], [1500, false], [-1500, true], [1500, true]];
     const vistas = { aplicada: 0, recusada: 0 };
     for (let k = 0; k < RODADAS.length; k++) {
       const [desvio, rcsi] = RODADAS[k];
@@ -520,7 +523,7 @@ const reais = (v) => Number(v).toFixed(2);
       const antesFolha = cent(await escalar(`SELECT Valor FROM FinLancamentos WHERE Folha = 70051`));
       const novo = antesFolha - 137 * (k + 1);
       const valor = `${Math.floor(novo / 100)},${String(novo % 100).padStart(2, "0")}`;
-      const t0 = Date.now() + 8000;
+      const t0 = Date.now() + 10000;
       const [c1, v2] = await Promise.all([
         operario({ funcao: { modulo: "finLancamentosDb", nome: "corrigir", args: [usuario, { geral: true, dados: correcao(70051, { valor }), por: TESOUREIRO_GERAL }] }, t0: t0 + desvio }),
         operario({ funcao: { modulo: "finFechamentoMesDb", nome: "votarFechamento", args: [{ mes: "2027-01", dados: { voto: "FECHAR" }, eu: CF_SERGIO, hoje: dia }] }, t0 })]);

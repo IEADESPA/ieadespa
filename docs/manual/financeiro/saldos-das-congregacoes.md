@@ -1,6 +1,6 @@
 # O saldo de cada congregação na Geral
 
-Na congregação, **Finanças › Saldo na Geral**; na Geral e na área, **Finanças › Saldo das congregações**. Mostra quanto
+Na congregação, **Finanças › Caixa da congregação**; na Geral e na área, **Finanças › Saldo das congregações**. Mostra quanto
 cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar ao índice](README.md).
 
 ## O que muda
@@ -10,12 +10,19 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 - **O que sai:** quando a Geral confere um repasse, sai **só a parte da Geral dele** (60% do que ele trouxe); o resto já
   é da congregação. É uma linha por repasse, no dia da conferência: "Parte da Geral · repasse 11 a 20/11", com o número
   do recibo. Se faltar, a congregação cobre com a espécie.
+- **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
+  repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
 - **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
   ([saldos-de-abertura.md](saldos-de-abertura.md)).
 
 ## A congregação
 
-Em **Saldo na Geral**, duas caixas:
+Em **Caixa da congregação**, primeiro **as despesas do mês**: quanto o caixa tinha no dia 1º, cada despesa paga e com quanto o
+caixa ficou depois dela. A **comum** sai do caixa no dia em que é paga; a **fixa** aparece com "no repasse", porque sai
+dele antes de dividir os 60% e os 40%. Se o caixa ficou negativo, está **a recompor**: volta ao normal com o que entrar
+([despesas-da-congregacao.md](despesas-da-congregacao.md)).
+
+Depois, o extrato, com duas caixas:
 
 - **É nosso, na Geral:** o saldo da congregação guardado na Geral (o negativo aparece em vermelho);
 - **Com a congregação:** a espécie lançada e ainda não entregue à Geral. Se uma folha em espécie que já foi à Geral for

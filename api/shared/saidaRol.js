@@ -8,7 +8,7 @@
 //   a trava da escada (escada_<matrícula>, em ordem de matrícula, a mesma das cerimônias e do desligamento pela ficha) → a ficha com UPDLOCK/HOLDLOCK →
 //   a fotografia da carta ANTES da vacância (saidaRolDb.lerFontesDaCarta e lerAssinaturasDaCarta; saidaMembro.montarConteudoDaCarta) → o protocolo e o
 //   código curto → a linha na SaidasDoRol → a situação do cargo (o último que administra os acessos é só avisado, nunca barrado) → a carta antiga de
-//   mudança cancelada (o "processar" antigo nunca a pega, D2) → a vacância (vacancia.encerrarVinculos: o cargo, a função, as sessões) → DESLIGADO com a
+//   mudança cancelada (o "processar" antigo nunca a pega, D2) → o pedido de abandono aberto, arquivado → a vacância (vacancia.encerrarVinculos: o cargo, a função, as sessões) → DESLIGADO com a
 //   data e a causa → a credencial recolhida → a licença por candidatura fechada → a trilha.
 // Nada de e-mail nem aviso aqui dentro (regra 7 do Banco, api/CLAUDE.md): quem chama avisa depois do commit, com o que esta função devolve.
 const { sql } = require("./db");
@@ -23,6 +23,7 @@ const credencialDb = require("./credencialDb");
 const saidaMembro = require("./saidaMembro");
 const saidaRolDb = require("./saidaRolDb");
 const { ROTULO_CARGO } = require("./escada");
+const { arquivarPelaCarta } = require("./abandonoDb");
 
 const MOTIVO = "CARTA_MUDANCA";
 const SAIU_DO_ROL = ["DESLIGADO", "FALECIDO"];
@@ -207,6 +208,7 @@ async function sairDoRol(pool, { membroId, filhos = [], destino = null, dia, via
       if (ultimo) ultimoAdministrador = true;
       await rq().input("m", sql.Int, id)
         .query(`UPDATE CartasTransito SET Status = N'CANCELADA' WHERE MembroId = @m AND Tipo = N'MUDANCA' AND Status IN (N'SOLICITADA', N'CONFIRMADA', N'EMITIDA')`);
+      await arquivarPelaCarta(rq, { membroId: id, dia, por: p.titular && !secretaria ? null : quemPediu });
       await vacancia.encerrarVinculos(executor, sql, id, MOTIVO);
       const upd = await rq().input("m", sql.Int, id).input("dia", sql.Date, dia).input("motivo", sql.NVarChar(200), MOTIVO)
         .query(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = @dia, MotivoSaida = @motivo

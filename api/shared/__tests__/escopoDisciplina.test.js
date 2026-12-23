@@ -260,7 +260,7 @@ describe("AbrirProcedimentoAbandono", () => {
     mockRegras = mockRegras.filter(([p]) => !/SELECT TOP 1 ProcedimentoId/.test(p.source));
     quando(/SELECT TOP 1 ProcedimentoId FROM ProcedimentosAbandono/, [{ ProcedimentoId: 3 }]);
     const r = await abrir(local(["disciplina"]), { membroId: 40 });
-    expect(r.body).toEqual({ sucesso: false, mensagem: "Já existe um procedimento em aberto (notificado) para este membro." });
+    expect(r.body).toEqual({ sucesso: false, mensagem: "Já existe um procedimento em aberto para este membro." });
     expect(escritas()).toHaveLength(0);
     expect(mockTransacoes.map(t => t.estado)).toEqual(["desfeita"]);
   });
@@ -365,27 +365,13 @@ describe("EvoluirProcedimentoAbandono", () => {
     7: { MembroId: 43, Tipo: "MATERIAL", Status: "NOTIFICADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null },
     8: { MembroId: 40, Tipo: "MATERIAL", Status: "HOMOLOGADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: HOJE },
     9: { MembroId: 40, Tipo: "DIGITAL", Status: "NOTIFICADO", DataNotificacao: HOJE, PrazoDias: 15, DataHomologacao: null },
-    // aberto pelo geral de matrícula 1 (o mesmo token `geral` dos testes) — regra dos dois olhos
-    10: { MembroId: 40, Tipo: "MATERIAL", Status: "NOTIFICADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null, AbertoPor: 1, AbertoEmBrasilia: "2020-01-01" },
-    11: { MembroId: 40, Tipo: "MATERIAL", Status: "NOTIFICADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null, AbertoPor: 2, AbertoEmBrasilia: "2020-01-01" },
-    // Digital antigo: a notificação herdou a data da última tentativa (velha), mas o procedimento foi aberto há 5 dias — a defesa ainda corre
-    12: { MembroId: 40, Tipo: "DIGITAL", Status: "NOTIFICADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null, AbertoPor: null, AbertoEmBrasilia: diasAtras(5) },
-    // edital publicado há 3 dias: o prazo conta dele
-    13: { MembroId: 40, Tipo: "MATERIAL", Status: "NOTIFICADO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null, AbertoPor: null, AbertoEmBrasilia: "2020-01-01", DataEdital: diasAtras(3) }
+    10: { MembroId: 40, Tipo: "MATERIAL", Status: "CONFERIDO", DataNotificacao: "2020-01-01", PrazoDias: 15, DataHomologacao: null }
   };
   const NAO_ENCONTRADO = { status: 200, body: { sucesso: false, mensagem: "Procedimento não encontrado." } };
-  const preparar = ({ afetadasHomologar = 1, afetadasArquivar = 1, statusTravado = null } = {}) => {
+  const preparar = ({ afetadasArquivar = 1 } = {}) => {
     quando(/FROM ProcedimentosAbandono WHERE ProcedimentoId = @id/, (i) => (PROCEDIMENTOS[i.id] ? [{ ...PROCEDIMENTOS[i.id] }] : []));
-    // a releitura com trava, dentro da transação da homologação
-    quando(/FROM ProcedimentosAbandono WITH \(UPDLOCK, HOLDLOCK\) WHERE ProcedimentoId = @id/, (i) => (PROCEDIMENTOS[i.id] ? [{ Status: statusTravado || PROCEDIMENTOS[i.id].Status, MembroId: PROCEDIMENTOS[i.id].MembroId }] : []));
-    quando(/SELECT Status FROM MembroReferencia WITH \(UPDLOCK, HOLDLOCK\)/, (i) => (PESSOAS[i.id] ? [{ Status: PESSOAS[i.id].Status }] : []));
-    // Trava 8-A: a trava da escada da pessoa (a vacância fecha os processos de cargo sem disputar com a cerimônia)
-    quando(/sp_getapplock/, [{ resultado: 0 }]);
-    quando(/FROM Lideranca l JOIN Papeis p/, (i) => [{ MembroId: 2, Nome: "Secretário Geral" }, { MembroId: 1, Nome: "Presidente" }].filter(x => x.MembroId !== i.exceto));
-    quando(/UPDATE ProcedimentosAbandono SET Status = 'HOMOLOGADO'/, [], afetadasHomologar);
     quando(/UPDATE ProcedimentosAbandono SET Status = 'ARQUIVADO'/, [], afetadasArquivar);
     quando(/UPDATE ProcedimentosAbandono SET RecursoInterposto/, [], 1);
-    quando(/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, [], 1);
   };
   const evoluir = (token, procedimentoId, corpo) => chamar(hEvolProc, { token, corpo, ligado: { procedimentoId } });
 
@@ -402,53 +388,16 @@ describe("EvoluirProcedimentoAbandono", () => {
       expect((await evoluir(localComEscopoTodas(["disciplina"]), 5, { acao })).status).toBe(403);
       expect(mockConsultas).toHaveLength(0);
     });
-    test("o geral homologa: grava o procedimento, desliga o membro, encerra os vínculos e audita — tudo numa transação só", async () => {
+    // #78 (23/12/2026): a perda da membresia por abandono só acontece em Membros › Abandono, depois da conferência da Geral e da reunião da Câmara (abandonoRotas.test.js)
+    test.each([["no prazo ou vencido", 5], ["já conferido pela Geral", 10], ["já aprovado", 8]])("HOMOLOGAR não grava mais nada por aqui (%s): a resposta aponta Membros › Abandono", async (_caso, id) => {
       preparar();
-      const r = await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" });
+      const r = await evoluir(geral(["disciplina"]), id, { acao: "HOMOLOGAR" });
       expect(r.status).toBe(200);
-      expect(r.body.sucesso).toBe(true);
-      const homologou = rodou(/UPDATE ProcedimentosAbandono SET Status = 'HOMOLOGADO'/);
-      expect(homologou).toHaveLength(1);
-      expect(homologou[0].sql).toMatch(/AND Status = 'NOTIFICADO'/);                        // o estado vai no WHERE
-      expect(homologou[0].inputs).toMatchObject({ id: 5, homologadoPor: 1 });
-      expect(rodou(/UPDATE MembroReferencia SET Status = 'DESLIGADO'/)[0].inputs).toMatchObject({ id: 40, motivoSaida: "ABANDONO_MATERIAL" });
-      expect(vacancia.encerrarVinculos).toHaveBeenCalledTimes(1);
-      expect(registrarAuditoriaNaTransacao).toHaveBeenCalledTimes(1);
-      expect(registrarAuditoria).not.toHaveBeenCalled();
-      // a mesma transação para tudo, e confirmada
-      expect(mockTransacoes.map(t => t.estado)).toEqual(["confirmada"]);
-      // v8.4: o recolhimento da credencial é a única escrita de fora — depois do commit, de propósito (melhor esforço; o QR já mostra "inativa")
-      for (const c of escritas().filter((x) => !/CredenciaisEclesiasticas/.test(x.sql))) expect(c.transacao).toBe(1);
-      const recolhe = rodou(/UPDATE CredenciaisEclesiasticas SET Situacao = N'CANCELADA'/);
-      expect(recolhe).toHaveLength(1);
-      expect(recolhe[0].transacao).toBeNull();
-      expect(recolhe[0].inputs).toMatchObject({ m: 40 });
-      expect(rodou(/FROM ProcedimentosAbandono WITH \(UPDLOCK, HOLDLOCK\)/)[0].transacao).toBe(1);
-      expect(registrarAuditoriaNaTransacao.mock.calls[0][0]).toBe(mockTransacoes[0]);
-      // a vacância recebe um "pool" cujo request() roda DENTRO da transação
-      const poolDaVacancia = vacancia.encerrarVinculos.mock.calls[0][0];
-      await poolDaVacancia.request().query("UPDATE Assentos SET DataFim = 1");
-      expect(rodou(/UPDATE Assentos/)[0].transacao).toBe(1);
-    });
-    test("homologar o abandono de quem estava em licença por candidatura: a licença fecha na mesma transação, com o motivo neutro", async () => {
-      preparar();
-      mockRegras.unshift([/SELECT Status FROM MembroReferencia WITH \(UPDLOCK, HOLDLOCK\)/, [{ Status: "LICENCA_CANDIDATURA" }]]);
-      const r = await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(true);
-      const fecha = rodou(/UPDATE LicencasCandidatura SET Status = 'NAO_RETORNOU'/);
-      expect(fecha).toHaveLength(1);
-      expect(fecha[0].transacao).toBe(1);
-      expect(fecha[0].inputs).toMatchObject({ m: 40, obs: "Encerrada pela saída do rol." });
-      expect(mockTransacoes.map(t => t.estado)).toEqual(["confirmada"]);
-    });
-    test("homologar o abandono com a situação no rol fora da licença (dado antigo): a licença que ainda estiver aberta fecha do mesmo jeito", async () => {
-      preparar();
-      await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" });
-      const fecha = rodou(/UPDATE LicencasCandidatura SET Status = 'NAO_RETORNOU'/);
-      expect(fecha).toHaveLength(1);
-      expect(fecha[0].transacao).toBe(1);
-      expect(fecha[0].sql).toMatch(/AND Status = 'EM_LICENCA'/);
-      expect(fecha[0].inputs).toMatchObject({ m: 40, obs: "Encerrada pela saída do rol." });
+      expect(r.body.sucesso).toBe(false);
+      expect(r.body.mensagem).toMatch(/Membros › Abandono/);
+      expect(escritas()).toHaveLength(0);
+      expect(mockTransacoes).toHaveLength(0);
+      expect(vacancia.encerrarVinculos).not.toHaveBeenCalled();
     });
     test("o prazo de recurso (30 dias) vence também quando a data chega do banco como objeto Date (antes nunca vencia)", async () => {
       preparar();
@@ -470,92 +419,6 @@ describe("EvoluirProcedimentoAbandono", () => {
     });
   });
 
-  describe("guardas da homologação", () => {
-    test("o UPDATE não pegou nenhuma linha (já homologado/arquivado por outra pessoa): para ali — não desliga o membro nem encerra vínculos de novo", async () => {
-      preparar({ afetadasHomologar: 0 });
-      const r = await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(false);
-      expect(r.body.mensagem).toMatch(/já foi homologado ou arquivado/);
-      expect(rodou(/UPDATE MembroReferencia/)).toHaveLength(0);
-      expect(vacancia.encerrarVinculos).not.toHaveBeenCalled();
-      expect(registrarAuditoria).not.toHaveBeenCalled();
-      expect(registrarAuditoriaNaTransacao).not.toHaveBeenCalled();
-      expect(mockTransacoes.map(t => t.estado)).toEqual(["desfeita"]);
-    });
-    test("a releitura COM TRAVA já encontra o procedimento homologado (outra homologação terminou enquanto esta esperava): desfaz sem gravar nada", async () => {
-      preparar({ statusTravado: "HOMOLOGADO" });
-      const r = await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" });
-      expect(r.body.mensagem).toMatch(/já foi homologado ou arquivado/);
-      expect(escritas()).toHaveLength(0);
-      expect(vacancia.encerrarVinculos).not.toHaveBeenCalled();
-      expect(mockTransacoes.map(t => t.estado)).toEqual(["desfeita"]);
-    });
-    test.each([
-      ["no desligamento do membro", () => mockRegras.unshift([/UPDATE MembroReferencia SET Status = 'DESLIGADO'/, () => { throw new Error("falha simulada"); }])],
-      ["na vacância (assentos/liderança)", () => vacancia.encerrarVinculos.mockImplementationOnce(async () => { throw new Error("falha simulada"); })],
-      ["na trilha de auditoria", () => registrarAuditoriaNaTransacao.mockImplementationOnce(async () => { throw new Error("falha simulada"); })]
-    ])("falha %s: a transação inteira é desfeita (nada fica pela metade) e o erro sobe", async (_onde, quebrar) => {
-      preparar();
-      quebrar();
-      await expect(evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" })).rejects.toThrow("falha simulada");
-      expect(mockTransacoes.map(t => t.estado)).toEqual(["desfeita"]);
-      for (const c of escritas()) expect(c.transacao).toBe(1);                              // nada foi gravado fora da transação desfeita
-    });
-    test("regra dos dois olhos: quem ABRIU não homologa — a recusa diz quem pode, e nada é gravado", async () => {
-      preparar();
-      const r = await evoluir(geral(["disciplina"]), 10, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(false);
-      expect(r.body.mensagem).toMatch(/Quem abriu o procedimento não pode homologá-lo/);
-      expect(r.body.mensagem).toMatch(/Pode homologar: Secretário Geral/);
-      expect(r.body.quemPodeHomologar).toEqual(["Secretário Geral"]);
-      expect(rodou(/FROM Lideranca l JOIN Papeis p/)[0].sql).toMatch(/p\.Nivel = 'GLOBAL' AND l\.EscopoTipo = 'GLOBAL'/);
-      expect(escritas()).toHaveLength(0);
-      expect(mockTransacoes).toHaveLength(0);
-    });
-    test("regra dos dois olhos: sem mais ninguém com a homologação, a recusa diz isso (sem exceção silenciosa)", async () => {
-      preparar();
-      mockRegras.unshift([/FROM Lideranca l JOIN Papeis p/, []]);
-      const r = await evoluir(geral(["disciplina"]), 10, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(false);
-      expect(r.body.mensagem).toMatch(/ninguém mais tem a homologação/);
-      expect(escritas()).toHaveLength(0);
-    });
-    test("outra pessoa do geral homologa o que foi aberto por alguém; procedimento antigo (sem quem abriu) segue homologável", async () => {
-      preparar();
-      expect((await evoluir(geral(["disciplina"]), 11, { acao: "HOMOLOGAR" })).body.sucesso).toBe(true);
-      expect((await evoluir(geral(["disciplina"]), 5, { acao: "HOMOLOGAR" })).body.sucesso).toBe(true);
-    });
-    test("o prazo conta do último marco: Digital antigo aberto há 5 dias (notificação herdada de anos atrás) e edital de 3 dias atrás ainda estão em prazo", async () => {
-      preparar();
-      const digital = await evoluir(geral(["disciplina"]), 12, { acao: "HOMOLOGAR" });
-      expect(digital.body.sucesso).toBe(false);
-      expect(digital.body.mensagem).toMatch(new RegExp(`contados de ${diasAtras(5)}.*a partir de ${diasAtras(-10)}`));
-      const edital = await evoluir(geral(["disciplina"]), 13, { acao: "HOMOLOGAR" });
-      expect(edital.body.mensagem).toMatch(new RegExp(`contados de ${diasAtras(3)}`));
-      expect(escritas()).toHaveLength(0);
-    });
-    test("membro que já está desligado: recusa, nada é gravado", async () => {
-      preparar();
-      const r = await evoluir(geral(["disciplina"]), 7, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(false);
-      expect(r.body.mensagem).toMatch(/desligado/);
-      expect(escritas()).toHaveLength(0);
-      expect(vacancia.encerrarVinculos).not.toHaveBeenCalled();
-    });
-    test("prazo de defesa que ainda não venceu: recusa, nada é gravado", async () => {
-      preparar();
-      const r = await evoluir(geral(["disciplina"]), 9, { acao: "HOMOLOGAR" });
-      expect(r.body.sucesso).toBe(false);
-      expect(r.body.mensagem).toMatch(/prazo de defesa/);
-      expect(escritas()).toHaveLength(0);
-    });
-    test("procedimento já homologado não é homologado de novo", async () => {
-      preparar();
-      expect((await evoluir(geral(["disciplina"]), 8, { acao: "HOMOLOGAR" })).body.sucesso).toBe(false);
-      expect(escritas()).toHaveLength(0);
-    });
-  });
-
   describe("ARQUIVAR vale dentro do escopo da pessoa", () => {
     test("dentro do escopo: arquiva (com o estado no WHERE) e audita", async () => {
       preparar();
@@ -563,8 +426,15 @@ describe("EvoluirProcedimentoAbandono", () => {
       expect(r.body.sucesso).toBe(true);
       const arq = rodou(/UPDATE ProcedimentosAbandono SET Status = 'ARQUIVADO'/);
       expect(arq).toHaveLength(1);
-      expect(arq[0].sql).toMatch(/AND Status = 'NOTIFICADO'/);
+      expect(arq[0].sql).toMatch(/AND Status IN \('NOTIFICADO', 'CONFERIDO'\)/);
+      expect(arq[0].inputs).toMatchObject({ id: 5, hoje: HOJE, por: 5 });
       expect(registrarAuditoria).toHaveBeenCalledTimes(1);
+    });
+    test("o que a Geral já conferiu e ainda não foi à Câmara também arquiva; o já aprovado não", async () => {
+      preparar();
+      expect((await evoluir(geral(["disciplina"]), 10, { acao: "ARQUIVAR" })).body.sucesso).toBe(true);
+      expect((await evoluir(geral(["disciplina"]), 8, { acao: "ARQUIVAR" })).body.sucesso).toBe(false);
+      expect(rodou(/UPDATE ProcedimentosAbandono SET Status = 'ARQUIVADO'/)).toHaveLength(1);
     });
     test("o UPDATE não pegou nenhuma linha (já homologado/arquivado por outra pessoa): recusa e não audita", async () => {
       preparar({ afetadasArquivar: 0 });
@@ -624,14 +494,14 @@ describe("ListarProcedimentosAbandono", () => {
     const r = await chamar(hListarProc, { metodo: "GET", token: geral(["disciplina"]) });
     expect(r.body.map(p => p.procedimentoId)).toEqual([1, 2, 3]);
   });
-  test("prazo pelo último marco (abertura/edital) e quem abriu: `abertoPorMim` esconde o Homologar de quem abriu; a data de abertura não sai na resposta", async () => {
+  test("prazo pelo último marco (abertura/edital); a data de abertura não sai na resposta", async () => {
     quando(/FROM ProcedimentosAbandono pa/, [
       linha(1, 40, "A", { abertoPor: 1, abertoPorNome: "Presidente", abertoEmBrasilia: "2020-01-01" }),
       linha(2, 40, "A", { abertoPor: 2, abertoEmBrasilia: diasAtras(5) }),
       linha(3, 40, "A", { abertoPor: null, abertoEmBrasilia: null, dataEdital: diasAtras(20) })
     ]);
     const r = await chamar(hListarProc, { metodo: "GET", token: geral(["disciplina"]) });
-    expect(r.body.map(p => [p.abertoPorMim, p.prazoVencido])).toEqual([[true, true], [false, false], [false, true]]);
+    expect(r.body.map(p => p.prazoVencido)).toEqual([true, false, true]);
     expect(r.body[1]).toMatchObject({ inicioPrazo: diasAtras(5), prazoVenceEm: diasAtras(-10) });
     expect(r.body[0]).not.toHaveProperty("abertoEmBrasilia");
     expect(rodou(/FROM ProcedimentosAbandono pa/)[0].sql).toMatch(/pa\.AbertoPor AS abertoPor/);

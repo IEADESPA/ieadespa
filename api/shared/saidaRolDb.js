@@ -7,7 +7,7 @@
 // ministerial (CargosMinisteriaisHistorico), com a data. O grau é o escopo do cargo (shared/nivelDoCargo.js::ordemDoCargo); o assento em órgão conta como
 // geral; a turma da EBD, como a congregação.
 const { ordemDoCargo } = require("./nivelDoCargo");
-const { rotuloDoCargo, CARGO_DIRIGENTE } = require("./estrutura");
+const { rotuloDoCargo, nomeComTitulo, CARGO_DIRIGENTE } = require("./estrutura");
 const { somarDias } = require("./abandonoDigital");
 const { ROTULO_CARGO } = require("./escada");
 const { apresentacaoDaPessoa } = require("./saidaMembro");
@@ -158,18 +158,26 @@ const doMandato = (cargo) => `FROM EstruturaMandatos em JOIN EstruturaCargos ec 
                     JOIN MembroReferencia m ON m.MembroId = em.MembroId
                     WHERE em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId = @cong AND em.PerfilCargoId IS NULL AND em.EncerradoEm IS NULL AND em.Inicio <= @dia
                       AND em.Fim >= @dia AND em.MembroId <> @id AND m.Status = N'ATIVO'`;
-async function lerAssinaturasDaCarta(executor, sql, { congregacaoId, membroId, pedidoPorSecretariaId = null, dia }) {
-  const r = await executor.request()
-    .input("cong", sql.Int, congregacaoId == null ? null : Number(congregacaoId)).input("id", sql.Int, Number(membroId))
-    .input("por", sql.Int, pedidoPorSecretariaId == null ? null : Number(pedidoPorSecretariaId)).input("dia", sql.Date, dia)
-    .query(`SELECT TOP 1 x.MembroId, x.Nome, x.Sexo, x.CargoMinisterial FROM (
+const SQL_DIRIGENTE = `SELECT TOP 1 x.MembroId, x.Nome, x.Sexo, x.CargoMinisterial FROM (
               SELECT m.MembroId, m.Nome, m.Sexo, m.CargoMinisterial, 0 AS Vez, em.MandatoId AS Mais ${doMandato(CARGO_DIRIGENTE)}
               UNION ALL
               SELECT m.MembroId, m.Nome, m.Sexo, m.CargoMinisterial, 1, l.LiderancaId
               FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = N'Dirigente de Congregação'
               JOIN MembroReferencia m ON m.MembroId = l.MembroId
               WHERE l.EscopoTipo = N'CONGREGACAO' AND l.EscopoId = @cong AND (l.AtivoAte IS NULL OR l.AtivoAte >= @dia) AND l.MembroId <> @id AND m.Status = N'ATIVO') x
-            ORDER BY x.Vez, x.Mais DESC;
+            ORDER BY x.Vez, x.Mais DESC`;
+/** o dirigente de hoje da congregação, que não a própria pessoa: { membroId, nome (com o título: "Pr. Abel Nogueira") } ou null */
+async function lerDirigente(executor, sql, { congregacaoId, membroId, dia }) {
+  if (congregacaoId == null) return null;
+  const r = await executor.request().input("cong", sql.Int, Number(congregacaoId)).input("id", sql.Int, Number(membroId)).input("dia", sql.Date, dia).query(SQL_DIRIGENTE);
+  const d = (r.recordset || [])[0];
+  return d ? { membroId: d.MembroId, nome: nomeComTitulo(d.Nome, d.CargoMinisterial) } : null;
+}
+async function lerAssinaturasDaCarta(executor, sql, { congregacaoId, membroId, pedidoPorSecretariaId = null, dia }) {
+  const r = await executor.request()
+    .input("cong", sql.Int, congregacaoId == null ? null : Number(congregacaoId)).input("id", sql.Int, Number(membroId))
+    .input("por", sql.Int, pedidoPorSecretariaId == null ? null : Number(pedidoPorSecretariaId)).input("dia", sql.Date, dia)
+    .query(`${SQL_DIRIGENTE};
             IF @por IS NOT NULL
               SELECT m.Nome, m.Sexo FROM MembroReferencia m WHERE m.MembroId = @por AND m.MembroId <> @id
             ELSE
@@ -245,4 +253,4 @@ async function lerCartasVivas(executor, sql, membroId, hoje) {
   return r.recordset || [];
 }
 
-module.exports = { juntarCargos, lerFontesDaCarta, lerAssinaturasDaCarta, lerFamiliaDaSaida, lerQuemSaiuComCartaViva, lerCartasVivas };
+module.exports = { juntarCargos, lerFontesDaCarta, lerDirigente, lerAssinaturasDaCarta, lerFamiliaDaSaida, lerQuemSaiuComCartaViva, lerCartasVivas };

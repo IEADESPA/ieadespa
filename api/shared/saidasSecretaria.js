@@ -64,6 +64,12 @@ function contar(itens, { disciplina }) {
   return n;
 }
 
+/** as congregações ativas de quem olha: [{ id, nome, area }] (o título "Saídas da Área 2", o filtro da área) */
+async function congregacoesDe(pool, visao) {
+  const r = await pool.request().query("SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome");
+  return (r.recordset || []).filter((c) => auth.estaNoEscopo(visao, c.Nome)).map((c) => ({ id: c.CongregacaoId, nome: c.Nome, area: c.Area || null }));
+}
+
 /** `visaoDisciplina`: a visão da permissão "disciplina" de quem olha, ou null (o motivo só aparece nas congregações dela).
  * As saídas do mês no escopo: { mes, numeros, itens } e, para a Geral, { mes, numeros, areas } */
 async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = null }) {
@@ -94,9 +100,7 @@ async function lerSaidasDoMes(pool, sql, visao, { mes, hoje, visaoDisciplina = n
   });
   const numeros = contar(itens, { disciplina });
   if (!ehGeral(visao)) {
-    // as congregações de quem olha, para o título ("Saídas da Área 2") e o filtro da área
-    const congregacoes = ((await pool.request().query("SELECT c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome")).recordset || [])
-      .filter((c) => auth.estaNoEscopo(visao, c.Nome)).map((c) => ({ nome: c.Nome, area: c.Area || null }));
+    const congregacoes = (await congregacoesDe(pool, visao)).map(({ nome, area }) => ({ nome, area }));
     return { mes, numeros, itens, vagos, congregacoes };
   }
   const porArea = new Map();
@@ -145,4 +149,4 @@ async function lerCartaDaSecretaria(pool, sql, visao, { saidaId, hoje }) {
   return l && !cartaVencida(l.DiaSaida, hoje) ? l : null;
 }
 
-module.exports = { mesValido, ondePede, quemPediu, pedidaPor, comoSaiu, contar, lerSaidasDoMes, lerPedidasNoMes, lerCartaDaSecretaria };
+module.exports = { mesValido, congregacoesDe, ondePede, quemPediu, pedidaPor, comoSaiu, contar, lerSaidasDoMes, lerPedidasNoMes, lerCartaDaSecretaria };

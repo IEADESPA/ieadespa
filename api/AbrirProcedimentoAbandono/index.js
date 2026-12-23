@@ -1,9 +1,8 @@
 // AbrirProcedimentoAbandono
 // Abre o procedimento sumário de constatação de Abandono Eclesiástico — Material ou
-// Digital (Estatuto Art. 11, IV/V e §3º: mesmo rito pros dois — notifica o membro,
-// registro datado, sem envio real de e-mail/SMS — não há essa infraestrutura no
-// projeto — e passa a contar o prazo de defesa de 15 dias antes de poder ser
-// homologado (ver EvoluirProcedimentoAbandono). Exige a permissão "disciplina" (mesma
+// Digital (Estatuto Art. 11, IV/V e §3º: mesmo rito pros dois — notifica o membro
+// e passa a contar o prazo de defesa de 15 dias antes de poder ser
+// conferido pela Geral e aprovado na Câmara (ver api/Abandono). Exige a permissão "disciplina" (mesma
 // CLI que já homologa processos disciplinares).
 // POST /api/procedimentos-abandono -> body: { membroId, tipo? ('MATERIAL'|'DIGITAL'), dataEdital?, canalNotificacaoId? (obrigatório no DIGITAL) }
 //
@@ -24,6 +23,7 @@ const { getPool, sql } = require("../shared/db");
 const { desfazerTransacao } = require("../shared/transacao");
 const estatuto = require("../shared/estatuto");
 const abandonoDigital = require("../shared/abandonoDigital");
+const avisos = require("../shared/abandonoAvisos");
 const canais = require("../shared/canais");
 const { pessoaAlcancavel } = require("../shared/escopoRotas");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
@@ -86,7 +86,7 @@ module.exports = async function (context, req) {
   }
 
   const membroResult = await pool.request().input("id", sql.Int, membroId)
-    .query(`SELECT MembroId, Nome, SituacaoMembro, CONVERT(varchar(10), DataAfastamento, 120) AS DataAfastamento
+    .query(`SELECT MembroId, Nome, Email, SituacaoMembro, CONVERT(varchar(10), DataAfastamento, 120) AS DataAfastamento
             FROM MembroReferencia WHERE MembroId = @id`);
   const membro = membroResult.recordset[0];
   if (!membro) {
@@ -135,10 +135,10 @@ module.exports = async function (context, req) {
     // Trava a linha do membro: duas aberturas ao mesmo tempo esperam uma à outra e a segunda vê o procedimento da primeira.
     await rq().input("id", sql.Int, membroId).query(`SELECT MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id`);
     const aberto = await rq().input("id", sql.Int, membroId).input("tipo", sql.NVarChar(20), tipo)
-      .query(`SELECT TOP 1 ProcedimentoId FROM ProcedimentosAbandono WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id AND Tipo = @tipo AND Status = 'NOTIFICADO'`);
+      .query(`SELECT TOP 1 ProcedimentoId FROM ProcedimentosAbandono WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id AND Tipo = @tipo AND Status IN ('NOTIFICADO', 'CONFERIDO')`);
     if (aberto.recordset.length > 0) {
       await desfazerTransacao(transacao);
-      context.res = { status: 200, body: { sucesso: false, mensagem: "Já existe um procedimento em aberto (notificado) para este membro." } };
+      context.res = { status: 200, body: { sucesso: false, mensagem: "Já existe um procedimento em aberto para este membro." } };
       return;
     }
     if (tipo === "DIGITAL") {
@@ -174,6 +174,12 @@ module.exports = async function (context, req) {
     throw erro;
   }
 
+  // #78: a pessoa recebe o aviso dos 15 dias, como no pedido da congregação (api/Abandono). No Digital, o aviso é a notificação final pelo canal escolhido
+  if (tipo === "MATERIAL") {
+    await avisos.avisarPessoa(pool, { id: procedimentoId, prazoAte: abandonoDigital.somarDias(hoje, estatuto.DIAS_PRAZO_DEFESA_ABANDONO),
+      pessoa: { membroId, nome: membro.Nome, email: membro.Email || null, congregacao: pessoa.congregacaoNome } });
+  }
+
   const procedimentoResult = await pool.request().input("id", sql.Int, procedimentoId).query(`${SELECT_PROCEDIMENTO} WHERE pa.ProcedimentoId = @id`);
   context.res = {
     status: 201,
@@ -181,8 +187,8 @@ module.exports = async function (context, req) {
     body: {
       sucesso: true,
       mensagem: tipo === "DIGITAL"
-        ? `✅ Procedimento aberto e notificação final registrada hoje. O prazo de defesa de 15 dias conta a partir de hoje (${hoje}); a homologação é de outra pessoa do nível geral.`
-        : "✅ Procedimento aberto — membro notificado. A homologação é de outra pessoa do nível geral.",
+        ? `✅ Procedimento aberto e notificação final registrada hoje. O prazo de defesa de 15 dias conta a partir de hoje (${hoje}); depois dele, outra pessoa da Geral confere em Membros › Abandono.`
+        : "✅ Procedimento aberto — membro notificado. Depois dos 15 dias, outra pessoa da Geral confere em Membros › Abandono.",
       procedimento: procedimentoResult.recordset[0]
     }
   };

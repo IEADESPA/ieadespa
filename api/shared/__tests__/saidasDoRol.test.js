@@ -55,7 +55,7 @@ beforeEach(() => {
   quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, [{ CongregacaoId: 1, Nome: "Vila Nova" }, { CongregacaoId: 2, Nome: "Monte Sião" }]);
   quando(/WHERE m\.MembroId = @id/, (i) => [{ MembroId: i.id, Nome: "Maria José Cardoso", Status: "ATIVO", CongregacaoNome: i.id === 77 ? "Outra" : "Vila Nova", ExtensaoNome: null }]
     .filter(() => [MARIA, 77, DEBORA].includes(i.id)));
-  quando(/SELECT c\.Nome, a\.Nome AS Area FROM Congregacoes c/, [{ Nome: "Outra", Area: "Área 7" }, { Nome: "Vila Nova", Area: "Área 2" }]);
+  quando(/SELECT c\.CongregacaoId, c\.Nome, a\.Nome AS Area FROM Congregacoes c/, [{ Nome: "Outra", Area: "Área 7" }, { Nome: "Vila Nova", Area: "Área 2" }]);
   quando(/m\.Status IN \(N'DESLIGADO', N'FALECIDO'\)/, LINHAS);
   saidaRol.lerPrevia.mockResolvedValue({ ok: true, pessoa: { membroId: MARIA, nome: "Maria José Cardoso", sexo: "F", congregacaoId: 1, congregacao: "Vila Nova", area: "Área 2" }, filhos: [], vagos: [] });
   saidaRol.sairDoRol.mockResolvedValue({ ok: true, ultimoAdministrador: false, titular: { nome: "Maria José Cardoso", email: "clara@exemplo.org" },

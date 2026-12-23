@@ -46,14 +46,12 @@ module.exports = async function (context, req) {
     ORDER BY pa.ProcedimentoId DESC
   `);
 
-  // O prazo conta do último marco entre a notificação, a abertura e o edital (shared/abandonoDigital.js::inicioPrazoDefesa) — o mesmo cálculo da homologação.
-  // `abertoPorMim`: a tela esconde o botão Homologar de quem abriu (regra dos dois olhos; a rota recusa de qualquer forma).
+  // O prazo conta do último marco entre a notificação, a abertura e o edital (shared/abandonoDigital.js::inicioPrazoDefesa) — o mesmo cálculo da conferência da Geral.
   const doEscopo = filtrarPorEscopo(usuario, result.recordset, (p) => p.congregacaoDaPessoa, (p) => p.extensaoDaPessoa);
   const procedimentos = doEscopo.map(({ congregacaoDaPessoa, extensaoDaPessoa, abertoEmBrasilia, ...p }) => {
     const prazo = abandonoDigital.situacaoPrazoDefesa({ dataNotificacao: p.dataNotificacao, abertoEmBrasilia, dataEdital: p.dataEdital, prazoDias: p.prazoDias });
     return {
       ...p,
-      abertoPorMim: p.abertoPor != null && Number(p.abertoPor) === Number(usuario.membroId),
       inicioPrazo: prazo.inicioPrazo, prazoVenceEm: p.status === "NOTIFICADO" ? prazo.venceEm : null,
       prazoVencido: p.status === "NOTIFICADO" ? prazo.vencido : null
     };

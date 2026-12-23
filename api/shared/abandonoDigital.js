@@ -5,7 +5,7 @@
 // tentativas), por isso não é uma função pura em estatuto.js — mesmo espírito de
 // shared/disciplina.js/shared/vacancia.js.
 const estatuto = require("./estatuto");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia } = require("./dataBrasilia");
 
 // Auditoria de escopo (02/10/2026): a data da tentativa era livre — duas tentativas "de 100 dias atrás" em canais diferentes fabricavam o prazo de 90 dias do Estatuto
 // (Art. 12 §2º) e o procedimento nascia com a defesa de 15 dias já vencida. Agora só vale o dia do registro ou até JANELA_DIAS_TENTATIVA dias para trás (o lançamento
@@ -72,22 +72,4 @@ function situacaoPrazoDefesa({ dataNotificacao, abertoEmBrasilia, dataEdital, pr
   return { inicioPrazo: inicio, diasCorridos: dias, vencido, venceEm: inicio ? somarDias(inicio, Number(prazoDias)) : null };
 }
 
-// Regra dos dois olhos: quem abriu o procedimento não homologa. Para a recusa dizer QUEM pode, a lista de quem tem hoje a homologação (nível geral = papel
-// Global E escopo Global, permissão "disciplina", cadastro ativo), sem quem abriu. Só nomes (a tela é de quem já tem "disciplina" no nível geral).
-async function quemPodeHomologar(pool, sql, { excetoMembroId }) {
-  const r = await pool.request().input("exceto", sql.Int, excetoMembroId).query(`
-    SELECT DISTINCT m.MembroId, m.Nome
-    FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE p.Nivel = 'GLOBAL' AND l.EscopoTipo = 'GLOBAL' AND (',' + ISNULL(p.Permissoes, '') + ',') LIKE '%,disciplina,%'
-      AND ${acessoVigente("l")} AND l.MembroId <> @exceto
-    ORDER BY m.Nome`);
-  return r.recordset.map(x => ({ membroId: x.MembroId, nome: x.Nome }));
-}
-
-function mensagemDoisOlhos(outros) {
-  const base = "Quem abriu o procedimento não pode homologá-lo (regra dos dois olhos: a perda de membresia é conferida por outra pessoa).";
-  if (!outros.length) return `${base} Hoje ninguém mais tem a homologação (nível geral com a permissão 'disciplina'): peça à administração para conceder a outra pessoa, como o Presidente ou o Secretário Geral.`;
-  return `${base} Pode homologar: ${outros.slice(0, 8).map(o => o.nome).join(", ")}${outros.length > 8 ? " e outros" : ""}.`;
-}
-
-module.exports = { elegibilidadeAbandonoDigital, resolverDataTentativa, dataIsoValida, JANELA_DIAS_TENTATIVA, inicioPrazoDefesa, situacaoPrazoDefesa, quemPodeHomologar, mensagemDoisOlhos, somarDias };
+module.exports = { elegibilidadeAbandonoDigital, resolverDataTentativa, dataIsoValida, JANELA_DIAS_TENTATIVA, inicioPrazoDefesa, situacaoPrazoDefesa, somarDias };

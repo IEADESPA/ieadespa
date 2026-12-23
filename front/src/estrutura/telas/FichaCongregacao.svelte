@@ -82,7 +82,7 @@
   const preencher = (l: LinhaDiretoria) => {
     if (!ficha) return;
     ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: "CONGREGACAO", lugarId: ficha.congregacao.id, rotulo: l.rotulo,
-      lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null } });
+      lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   };
   const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
   // F2: a linha curta do celular (r32-ficha): "5 por semana · domingo, terça, quinta e sábado", dos cultos da agenda; sem agenda, o texto antigo

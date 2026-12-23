@@ -505,6 +505,17 @@ Cada versão parte da base da anterior (`BASE=...`):
   "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
   **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
+- **A diretoria da Geral e o Conselho Fiscal pela Estrutura** (#242, 22/12/2026; migração 226). O `e2e-226-diretoria-geral.js` roda na `cenario-prod`
+  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
+  aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
+  cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
+  parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
+  Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
+  já é de um papel de outro nível, a confirmação do cargo que já estava no banco (quem confirma, quem não, e o que muda), a cadeira só de quem está ativo e tem 90
+  dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
+  confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
+  cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
+
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou
@@ -554,3 +565,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).
+- **Os meses do batismo (#247, migração 227)**, sobre a `cenario-prod`: `e2e-227-batismo-meses` (a 227 duas vezes, com a volta; maio e outubro até a Geral
+  mudar; só a Geral grava, com a permissão das consagrações; o lixo recusado; a turma no mês novo e no mês que saiu; o batismo já marcado fica como está;
+  a Auditoria): **36/36**. O `e2e-47` e o `e2e-68` (base `cenario-escada`) criam turma e aplicam a 227 antes.
+- **Os avisos dos pedidos de mudança (#235, migração 228)**, sobre a `cenario-225`: `e2e-228-avisos-dos-pedidos` (o pedido do culto e o do endereço no sino
+  de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
+  sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
+  aplicam a 228.

@@ -11,6 +11,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
+const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
@@ -187,10 +188,10 @@ const CATALOGOS = {
     // v9.3 — "Pastor Distrital" e "Interventor Distrital" só o Pastor Presidente dá (a tela de Liderança reconhece os dois pelo nome): eles não se renomeiam, não
     // mudam de nível, e nenhum outro papel ganha esses nomes (senão bastaria renomear, dar e renomear de volta).
     // Trava 9-A — o mesmo vale para os papéis cujo NOME o sistema usa nas contas: a CLI (Art. 6-A), a CME (Art. 23), o CDE, a destituição da intervenção, o
-    // Presidente de hoje, o Reitor e a sucessão dos canais. Renomear um deles tiraria as pessoas dessas contas sem aviso; as permissões continuam editáveis.
+    // Presidente de hoje, o Reitor, a sucessão dos canais e os cargos da Geral (#242, shared/cargosDaGeral.js). Renomear um deles tiraria as pessoas dessas contas sem aviso; as permissões continuam editáveis.
     conferirEscrita: async (pool, dados, id) => {
       const RESERVADOS = ["Pastor Distrital", "Interventor Distrital", "Presidente", "Secretário Geral", "Dirigente de Congregação", "Pastor de Área", "Superintendente Regional",
-        "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito"];
+        "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_RESERVADOS];
       const chave = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
       const reservado = (t) => RESERVADOS.some((r) => chave(r) === chave(t));
       const atual = id ? (await pool.request().input("id", sql.Int, id).query(`SELECT Nome, Nivel FROM Papeis WHERE PapelId = @id`)).recordset[0] : null;
@@ -208,7 +209,7 @@ const CATALOGOS = {
       const r = await pool.request().input("id", sql.Int, id).query(`SELECT Nome, (SELECT COUNT(*) FROM Lideranca WHERE PapelId = @id) AS Usos FROM Papeis WHERE PapelId = @id`);
       const l = r.recordset[0];
       return !!(l && (Number(l.Usos) > 0 || ["Pastor Distrital", "Interventor Distrital", "Presidente", "Secretário Geral", "Dirigente de Congregação", "Pastor de Área",
-        "Superintendente Regional", "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito"].includes(l.Nome)));
+        "Superintendente Regional", "Vice-Presidente de Quadrante", "Secretário de Missões", "Líder Geral de Departamento/Secretaria", "Reitor da AFM", "Tesoureiro de Distrito", ...PAPEIS_RESERVADOS].includes(l.Nome)));
     }
   },
   tiposConsagracao: {

@@ -39,7 +39,9 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
 
 /** a linha do que o cargo NÃO vê do dinheiro (o mesmo módulo, de outro nível). As três do desenho (o tesoureiro da congregação, o tesoureiro geral e o
  *  pastor de área); as outras três seguem o mesmo jeito. */
-export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean, soVeOFinanceiro = false): string {
+export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean, soVeOFinanceiro = false, papel: string | null = null): string {
+  // o conselheiro (#242): vê, confere e vota; não lança nem paga
+  if (papel === "Conselho Fiscal" && soVeOFinanceiro) return "Do Financeiro, confere as notas, os fechamentos e os saldos de abertura, e vota: não lança nem paga.";
   // o Secretário Geral (decisão de 09/12/2026): vê, sem mexer
   if (soVeOFinanceiro) return "Vê o Financeiro da igreja toda, só para ler: receber o repasse, o caixa único e o rateio são do tesoureiro geral.";
   if (nivel === "CONGREGACAO") return comFinanceiro

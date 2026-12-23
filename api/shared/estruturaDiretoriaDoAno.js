@@ -44,7 +44,8 @@ function montarDiretoriaDoAno({ hoje, lugar, diretoria, extras, membroId }) {
   const info = extras || new Map();
   let voceRenovado = false;
   const linhas = ((diretoria && diretoria.linhas) || []).map((l) => {
-    const base = { chave: `${l.cargoId}-${l.posicao}`, cargoId: l.cargoId, posicao: l.posicao, rotulo: l.rotulo, cobrado: !!l.cobrado };
+    const base = { chave: `${l.cargoId}-${l.posicao}`, cargoId: l.cargoId, posicao: l.posicao, rotulo: l.rotulo, cobrado: !!l.cobrado,
+      ...(l.proximo ? { proximo: l.proximo } : {}) };
     if (l.vago) {
       return { ...base, estado: "VAGO", titulo: `${l.rotulo}: vago`, sub: l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago",
         vagoDesde: l.vagoDesde || null, podePreencher: !!l.podePreencher };

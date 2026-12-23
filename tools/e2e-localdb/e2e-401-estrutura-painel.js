@@ -19,7 +19,7 @@ const AP = `Área P ${SUF}`, AQ = `Área Q ${SUF}`;
 const TOKENS = {
   local: () => L.LIDER(995190, ["estrutura"], [VN]),
   pastor: () => L.LIDER(995191, ["estrutura"], [VN, MS, BT], "AREA"),
-  geral: () => L.GERAL(995192, ["estrutura"]),
+  geral: () => L.GERAL(995192, ["estrutura", "permissoes"]),   // os cargos da Geral só põe quem também dá o acesso (#242)
   semEstrutura: () => L.GERAL(995193, ["pessoas"]),
   dois: () => L.LIDER(995194, ["estrutura"], [VN, BS]),
   pastorParcial: () => L.LIDER(995195, ["estrutura"], [VN, MS], "AREA")

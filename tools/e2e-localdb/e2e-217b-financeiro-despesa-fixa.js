@@ -16,7 +16,8 @@
 //   de 70,00, não), só a FIXA (a comum de 60,00 sai do caixa), só no mês dela (a de abril, de 80,00, paga em março, espera abril), e o rateio que conta
 //   os repasses de antes já sem a fixa (R$ 0,02, e não R$ 0,01);
 // - a fixa cadastrada até o dia 5 com o mês dela já fechado pela congregação: ao ser paga, passa para o mês do repasse de onde sai;
-// - a migração 235: três vezes, os CHECKs e os índices, a volta livre sem fixa coberta e parada (THROW 50235) depois da primeira.
+// - a migração 235: três vezes, os CHECKs e os índices, a volta livre sem fixa coberta e parada (THROW 50235) depois da primeira;
+//   na primeira vez, com um mês fechado provisório, ela para sem mudar nada; com a coluna já criada, não confere mais (o portão de 22/12, I-1).
 // O relógio (relogio.js) anda em 2027: 02/02, 05/02, 10/02, 01/03, 10/03, 20/03, 25/03, 29/03 e 02/04.
 const RELOGIO = require("./relogio");
 const L = require("./lib");
@@ -142,9 +143,29 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
     "os 3 índices, uma vez cada (a 235 rodou 3 vezes)");
   await q(blocoDaVolta());
   ok(!(await existe235()).some(Boolean), "a volta, sem fixa coberta, desfaz as três", await existe235());
-  await aplicarMigracao(235);
+
+  console.log("== a 235 na primeira vez, com um mês fechado provisório: para sem mudar nada (o portão, I-1) ==");
+  await q(`INSERT INTO FinRepasses (CongregacaoId, Mes, Numero, De, Ate, Dizimos, OfertaCulto, OfertaVoluntaria, Pix, NPix, Especie, NFolhas, VaiLevar, Ultimo, Situacao,
+      MandadoPor, Entregue, AceitoPor, AceitoEm, ReciboAno, ReciboNumero, Codigo, Arrecadado, Despesas, Liquido, ParteGeral, FechamentoProvisorio)
+    SELECT CongregacaoId, '2026-01-01', 1, '2026-01-01', '2026-01-31', 1000, 0, 0, 0, 0, 1000, 0, 1000, 1, N'ACEITO',
+      ${TESOUREIRO_GERAL}, 1000, ${TESOUREIRO_GERAL}, '2026-02-01', 2026, 990001, N'E2E7-PR1A', 1000, 0, 1000, 600, 1
+    FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`);
+  const DO_PROVISORIO = "WHERE ReciboAno = 2026 AND ReciboNumero = 990001";
+  const tudo = async () => JSON.stringify(await um(`SELECT (SELECT CHECKSUM_AGG(CHECKSUM(*)) FROM FinRepasses) AS repasses, (SELECT COUNT(*) FROM FinRepasses WHERE FechamentoProvisorio = 1) AS provisorios,
+    (SELECT COUNT(*) FROM sys.objects) AS objetos, (SELECT COUNT(*) FROM sys.columns) AS colunas`));
+  const tentar235 = async () => { try { await aplicarMigracao(235); return ""; } catch (e) { return String(e.message); } };
+  const semA235 = await tudo();
+  const recado = await tentar235();
+  ok(/A migração 235 parou sem mudar nada: há mês fechado como provisório/.test(recado), "a 235 parou, e a mensagem diz por quê", recado);
+  ok(!(await existe235()).some(Boolean) && (await tudo()) === semA235 && JSON.parse(semA235).provisorios === 1, "nada nasceu e nenhum repasse mudou", { antes: semA235, depois: await tudo() });
+  await q(`UPDATE FinRepasses SET FechamentoProvisorio = 0 ${DO_PROVISORIO}`);
+  ok((await tentar235()) === "" && (await existe235()).every(Boolean), "sem mês provisório, a 235 passa", await existe235());
+  await q(`UPDATE FinRepasses SET FechamentoProvisorio = 1 ${DO_PROVISORIO}`);
+  const comA235 = await tudo();
+  const deNovo = [await tentar235(), await tentar235()];
+  ok(deNovo.join("") === "" && (await tudo()) === comA235 && JSON.parse(comA235).provisorios === 1, "já com a coluna, um provisório depois não trava: passa mais duas vezes e não muda nada", deNovo);
+  await q(`DELETE FROM FinRepasses ${DO_PROVISORIO}`);
   await aplicarMigracao(236);   // a despesa no Conselho Fiscal (#218): o fechamento de hoje lê a coluna dela
-  ok((await existe235()).every(Boolean), "a 235 voltou");
 
   console.log("== as congregações, os blocos e o Conselho Fiscal (dados de mentira) ==");
   const idDe = async (nome) => Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'${nome}'`));

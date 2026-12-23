@@ -66,7 +66,7 @@ Ela roda no computador de quem tem a planilha. Não usa internet nem o banco, e 
      "9,19889E+10" (o Excel estragou o número).
 4. Muita gente no mesmo motivo quer dizer coluna errada ou planilha estragada pelo Excel: exporte de novo e confira outra vez. Quantas
    pessoas por motivo ainda se aceitam: **(a confirmar)**, com o resultado na mão.
-5. A planilha tem dado pessoal: não vai por e-mail nem por conversa. Os dois arquivos ficam só nesse computador.
+5. A planilha tem dado pessoal: não vai por e-mail nem por conversa. Os dois arquivos ficam só nesse computador: a prévia e a importação se fazem nele.
 
 A conferência não vê o que já está no sistema. Por isso a prévia pode deixar algumas pessoas a mais de fora: as que já têm ficha.
 
@@ -91,9 +91,9 @@ A conferência não vê o que já está no sistema. Por isso a prévia pode deix
 
 1. **O suporte anota a hora** (é o ponto de volta) e confirma que a cópia do banco está feita. Não comece sem isso. Depois da cópia,
    aumenta o banco, **só hoje**; o preço ele diz ao responsável antes. O sistema falha por instantes na troca: espere o suporte avisar.
-2. A Geral abre **Membros › Importar do sistema pago**, escolhe a mesma planilha de 28/12 e toca em **Conferir os números**. Aparece a
+2. A Geral abre **Membros › Importar do sistema pago**, escolhe a planilha já conferida e toca em **Conferir os números**. Aparece a
    prévia; nenhuma ficha foi criada ainda.
-3. **Confira a prévia:** os números são os de 28/12? As linhas que ficam de fora têm motivo que faz sentido?
+3. **Confira a prévia:** os números são os da última prévia? As linhas que ficam de fora têm motivo que faz sentido?
 4. Marque **Conferi os números** e toque em **Confirmar e trazer as fichas** (o botão diz quantas). O sistema pede a chave do aparelho. **Não feche a tela** até terminar.
 5. **Confira:** o número de importados; depois, abra três pessoas conhecidas em **Membros › Pessoas** e veja o nome, a
    congregação e o nascimento.
@@ -104,7 +104,7 @@ A conferência não vê o que já está no sistema. Por isso a prévia pode deix
 **Pare, sem confirmar, se:**
 
 - a prévia avisar sobre a "maior matrícula do sistema";
-- a prévia avisar que uma matrícula está **"muito acima das outras"**. Quase sempre é um número digitado errado no sistema pago. Se
+- a prévia avisar que uma matrícula está **"muito acima das outras"**. Pode ser um número digitado errado no sistema pago. Se
   entrar assim, **todo cadastro novo continua a partir dela, para sempre**. Exemplo: a última é a 6.120 e uma pessoa está com a 61.200;
   o próximo membro receberia a 61.201. Confira a linha que o aviso mostra, corrija na planilha e faça a prévia de novo;
 - o total for diferente do da planilha, ou muita gente ficar de fora pelo mesmo motivo.

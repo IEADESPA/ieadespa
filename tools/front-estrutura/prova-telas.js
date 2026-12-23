@@ -797,16 +797,74 @@ async function fimDoAno(largura) {
   }
 }
 // #255: o cargo posto em dezembro para 01/01 aparece com quem começa e quando, no cargo vago e no de quem está até 31/12, sem corte com nome comprido.
+// #242: o cargo da Geral que já existia: o aviso no painel, o "Confirmar" em dois toques e o que muda nas outras telas
+async function confirmarCargo(largura) {
+  const rot = `confirmar ${largura}`, notebook = largura >= 1000;
+  const NOME = "Pr. João Batista dos Santos Albuquerque Teste";
+  const aviso = (id, cargo, meu) => ({ chave: `confirmar:${id}`, icone: "chave", tom: "verm", titulo: `${cargo}: ${NOME}`, sub: "espera a confirmação de quem dá os acessos", meu,
+    acao: meu ? { rotulo: "Confirmar", tela: "confirmar", mandatoId: id } : null, etiqueta: null, depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
+  const responderAqui = (meu) => (estado, metodo, u, corpo) => {
+    const p = u.pathname.replace(/^\/api/, "");
+    if (p === "/estrutura/confirmar/9101" && metodo === "POST") {
+      estado.pedidos.push({ caminho: p, metodo, corpo }); estado.confirmado = true;
+      return { status: 200, corpo: { sucesso: true, mandatoId: 9101, rotulo: "Presidente", nome: NOME, inicio: "2026-01-01", fim: "2026-12-31" } };
+    }
+    const r = responder(estado, metodo, u, corpo);
+    if (r && r.corpo && p === "/estrutura/painel") r.corpo = { ...r.corpo, precisa: [...(estado.confirmado ? [] : [aviso(9101, "Presidente", meu)]), aviso(9102, "1º Vice-Presidente", meu), ...r.corpo.precisa] };
+    if (r && r.corpo && /^\/estrutura\/perfis\/\d+$/.test(p) && metodo === "GET") r.corpo = { ...r.corpo, pessoas: r.corpo.pessoas.map((x, i) => (i ? x : { ...x, valendo: false, espera: true })) };
+    return r;
+  };
+  const linha = (page) => page.evaluate(() => { const b = [...document.querySelectorAll(".sv.estrutura .avisos .aviso")].find((x) => /^\s*Presidente:/.test(x.querySelector("strong").textContent));
+    if (!b) return null;
+    const cabe = [...b.querySelectorAll("strong, small, .acao")].every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= document.documentElement.clientWidth + 1);
+    return { botao: b.tagName === "BUTTON", texto: b.textContent.replace(/\s+/g, " ").trim(), cabe }; });
+  const pedidos = (s) => s.estado.pedidos.filter((x) => /^\/estrutura\/confirmar\//.test(x.caminho));
+  let s = await abrir("geral", largura, { responder: responderAqui(true) });
+  await s.page.waitForSelector(".sv.estrutura .avisos .aviso", { timeout: 10000 }).catch(() => null);
+  let l = await linha(s.page);
+  ok(l && l.botao && l.cabe && l.texto.includes("espera a confirmação de quem dá os acessos") && l.texto.includes("não dá o acesso nem a cadeira") && l.texto.endsWith(notebook ? "Confirmar ›" : "›"), `${rot}: o aviso está no alto, inteiro, com o caminho`, l);
+  await foto(s, "242-confirmar");
+  await clicar(s.page, ".sv.estrutura .avisos .aviso", "~Presidente: Pr. João"); await calmo(s.page);
+  l = await linha(s.page);
+  ok(l && l.cabe && l.texto.includes("Toque de novo para confirmar") && l.texto.endsWith(notebook ? "Sim, confirmar ›" : "Sim ›") && !pedidos(s).length, `${rot}: o 1º toque pergunta e não manda nada`, l);
+  await foto(s, "242-confirmar-pergunta");
+  await clicar(s.page, ".sv.estrutura .avisos .aviso", "~1º Vice-Presidente: Pr. João"); await calmo(s.page);
+  l = await linha(s.page);
+  ok(l && !l.texto.includes("Toque de novo") && !pedidos(s).length, `${rot}: tocar noutro cargo passa a pergunta para ele`, l);
+  await clicar(s.page, ".sv.estrutura .avisos .aviso", "~Presidente: Pr. João"); await calmo(s.page);
+  await clicar(s.page, ".sv.estrutura .avisos .aviso", "~Presidente: Pr. João");
+  await s.page.waitForFunction(() => ![...document.querySelectorAll(".sv.estrutura .avisos .aviso strong")].some((x) => /^Presidente:/.test(x.textContent.trim())) && document.querySelector(".sv.estrutura .avisos"), { timeout: 10000 }).catch(() => null);
+  ok(pedidos(s).length === 1 && pedidos(s)[0].caminho === "/estrutura/confirmar/9101" && (await linha(s.page)) === null, `${rot}: o 2º toque confirma, uma vez só, e o aviso sai do painel`, pedidos(s));
+  await foto(s, "242-confirmado");
+  await menu(s.page, "Perfis de acesso");
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .perfis button", "~Presidente"); await calmo(s.page);
+  await clicar(s.page, ".sv.estrutura .perfis button", "Quem tem este cargo"); await calmo(s.page);
+  await rolarPara(s.page, ".sv.estrutura .perfis .quem", "~espera");
+  ok(limpo(await textoTela(s.page)).includes("espera a confirmação"), `${rot}: em Perfis, quem tem o cargo aparece esperando a confirmação`);
+  await foto(s, "242-confirmar-perfil");
+  await fecha(s, rot);
+  // quem não dá os acessos só vê o aviso, em "Tudo"
+  s = await abrir("geral", largura, { responder: responderAqui(false) });
+  await s.page.waitForSelector(".sv.estrutura .avisos .aviso", { timeout: 10000 }).catch(() => null);
+  ok((await linha(s.page)) === null, `${rot}: quem não dá os acessos não o vê em "Só o que eu preciso resolver"`);
+  await clicar(s.page, ".sv.estrutura .filtro button", notebook ? "Tudo do meu nível" : "Tudo"); await calmo(s.page);
+  l = await linha(s.page);
+  ok(l && !l.botao && l.cabe, `${rot}: e em "Tudo" vê o aviso, sem o botão`, l);
+  await fecha(s, `${rot} (sem as Permissões)`);
+}
 async function anoSeguinte(largura) {
   const HOJE = "2026-12-30", notebook = largura >= 1000;
   const NOVO = "Pr. João Batista dos Santos Teste começa em 01/01/2027", DE_NOVO = "continua a partir de 01/01/2027";
+  // nos cargos vagos, uma pessoa diferente em cada cargo (ninguém acumula na Geral)
+  const outros = (i) => (i ? `${["Dc. André", "Ev. Paulo", "Pb. Lucas", "Dc. Marcos"][(i - 1) % 4]} Batista dos Santos Teste${i > 4 ? ` ${i}` : ""} começa em 01/01/2027` : NOVO);
   const proximo = (texto) => ({ nome: "Pr. João Batista dos Santos Teste", inicio: "2027-01-01", texto });
   const naLinha = (l, i) => (l.vago || l.situacao === "vago" || l.estado === "VAGO" ? { ...l, podePreencher: true, proximo: proximo(NOVO) } : i ? l : { ...l, proximo: proximo(DE_NOVO) });
   const muda = (p, c) => {
     if (p === "/estrutura/inicio") return { ...c, hoje: HOJE };
     if (/^\/estrutura\/(congregacoes|areas)\/\d+$/.test(p)) return { ...c, diretoria: { ...c.diretoria, linhas: c.diretoria.linhas.map(naLinha) } };
     if (p === "/estrutura/acessos") return c.tipo === "area" ? { ...c, hoje: HOJE, diretoria: c.diretoria.map(naLinha) } : { ...c, hoje: HOJE, linhas: c.linhas.map(naLinha) };
-    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l) => ({ ...l, depois: NOVO, ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true } } } : {}) })) };
+    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l, i) => ({ ...l, depois: outros(i), oQueFalta: "pôr alguém até lá", oQueFaltaGeral: "pôr alguém até lá", ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true } } } : {}) })) };
     if (p === "/estrutura/painel") return { ...c, hoje: HOJE, precisa: c.precisa.map((a) => (/vag/i.test(a.titulo) ? { ...a, depois: NOVO } : a)) };
     return c;
   };
@@ -819,7 +877,10 @@ async function anoSeguinte(largura) {
   const inteiros = (page, texto) => page.evaluate((x) => [...document.querySelectorAll(".sv.estrutura small")].filter((e) => e.offsetParent !== null && e.textContent.trim() === x
     && e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= document.documentElement.clientWidth + 1).length, texto);
   const confere = async (s, rot, novos, deNovo) => {
-    ok((await inteiros(s.page, NOVO)) === novos, `${rot}: o cargo vago diz quem começa e quando, inteiro`, await inteiros(s.page, NOVO));
+    const quantos = [];
+    for (let i = 0; i < Math.max(novos, 1); i++) quantos.push(await inteiros(s.page, outros(i)));
+    const total = quantos.reduce((a, b) => a + b, 0);
+    ok(total === novos, `${rot}: o cargo vago diz quem começa e quando, inteiro`, quantos);
     ok((await inteiros(s.page, DE_NOVO)) === deNovo, `${rot}: quem está e foi posto de novo: continua`, await inteiros(s.page, DE_NOVO));
   };
   const comecaHoje = async (s, rot) => {
@@ -1095,6 +1156,7 @@ async function notebook() {
   await geralPoe(L);
   await cargosDaGeral(L);
   await fimDoAno(L);
+  await confirmarCargo(L);
   await anoSeguinte(L);
   await termosDosDoisAnos(L);
   s = await abre("area", L);
@@ -1117,6 +1179,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   acessos: [acessosLocal, acessosArea, perfis, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
+  confirmar: [confirmarCargo],
   fimDoAno: [fimDoAno],
   anoSeguinte: [anoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],

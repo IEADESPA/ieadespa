@@ -9,6 +9,7 @@
      termo pendente tem o "Lembrar ›" (o aviso no sino). Fora de dezembro, os números do local são os da r36 (o termo pendente e o dado para conferir
      em ouro, "6 de 7 cargos com gente"); em dezembro, os da r32 (o "vencem em 31/12"), com a virada à direita quando não há o que resolver. Na área
      e na Geral, o número "cargos vagos" abre a lista dos cargos vagos (r36-area, r36-geral).
+     #242: o cargo da Geral que já existia espera a confirmação de quem dá os acessos: "Confirmar ›" em dois toques (o 1º pergunta, o 2º confirma).
      Pela regra dele de 11/12 (#163, portão do PR #190), também no celular: em dezembro, quem vence em 31/12 (o cartão embaixo do "Vem aí"); na
      Geral, "Ver todas as N ›" (também as áreas em dia) e, em cada área, o sem dirigente e a diretoria do ano que vem. -->
 <script lang="ts">
@@ -24,7 +25,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir } from "../estado.svelte";
-  import type { AvisoDoPainel, Lembrado, OQueFazer, Painel, Tom } from "../tipos";
+  import type { AvisoDoPainel, CargoConfirmado, Lembrado, OQueFazer, Painel, Tom } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -111,7 +112,21 @@
     if (!r.ok) { avisarFalha(r); return; }
     ponte().avisar(r.dados.criada ? `Lembrete posto no sino de ${r.dados.nome}.` : `${r.dados.nome} já tinha sido lembrado: o aviso continua no sino.`, "sucesso");
   }
+  // #242: o 1º toque pergunta (a linha muda), o 2º confirma; tocar noutro aviso desfaz a pergunta
+  let perguntando = $state<number | null>(null);
+  let confirmando = $state(false);
+  const pergunta = (a: AvisoDoPainel) => a.acao?.tela === "confirmar" && a.acao.mandatoId === perguntando;
+  async function confirmar(mandatoId: number) {
+    if (confirmando) return;
+    confirmando = true;
+    const r = await pedir<CargoConfirmado>(`/estrutura/confirmar/${mandatoId}`, { metodo: "POST", corpo: {} });
+    confirmando = false; perguntando = null;
+    if (!r.ok) { avisarFalha(r); return; }
+    ponte().avisar(`${r.dados.rotulo}: o cargo de ${r.dados.nome} está confirmado${painel && r.dados.inicio > painel.hoje ? ` e vale a partir de ${dataBr(r.dados.inicio)}` : ""}.`, "sucesso");
+    tentativa += 1;
+  }
   function fazer(a: AvisoDoPainel) {
+    if (a.acao?.tela !== "confirmar") perguntando = null;
     if (!a.acao) return;
     if (a.acao.tela === "preencher") ir({ tela: "preencher", alvo: a.acao.alvo });
     else if (a.acao.tela === "assinar") ir({ tela: "assinar" });
@@ -120,6 +135,7 @@
       escolhido = a.acao.chave;
       if (celular) document.getElementById("o-que-fazer")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (a.acao.tela === "lembrar") void lembrar(a.acao.mandatoId);
+    else if (a.acao.tela === "confirmar") { if (pergunta(a)) void confirmar(a.acao.mandatoId); else perguntando = a.acao.mandatoId; }
     else ir({ tela: "cultos", congregacaoId: a.acao.congregacaoId });
   }
   const subir = (c: OQueFazer) => { const p = c.passos.find((x) => x.acao); if (p?.acao) ir({ tela: "subir", mandatoId: p.acao.mandatoId }); };
@@ -147,10 +163,11 @@
           <li>
             {#if a.acao}
               <button type="button" class="aviso" class:sel={marcado(a)} aria-current={marcado(a) ? "true" : undefined}
-                disabled={a.acao.tela === "lembrar" && lembrando === a.acao.mandatoId} onclick={() => fazer(a)}>
+                disabled={(a.acao.tela === "lembrar" && lembrando === a.acao.mandatoId) || (confirmando && pergunta(a))} onclick={() => fazer(a)}>
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
-                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
-                <span class="acao">{celular ? "›" : `${a.acao.rotulo} ›`}</span>
+                <span class="txt"><strong>{a.titulo}</strong><small>{a.sub}</small>{#if pergunta(a)}<small class="depois" role="status">Toque de novo para confirmar. Confira antes se é mesmo a pessoa.</small>
+                  {:else if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
+                <span class="acao">{pergunta(a) ? (celular ? "Sim ›" : "Sim, confirmar ›") : celular ? "›" : `${a.acao.rotulo} ›`}</span>
               </button>
             {:else}
               <div class="aviso">

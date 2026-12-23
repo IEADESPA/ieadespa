@@ -168,9 +168,10 @@ export interface CargoDoMeuAcesso {
   /** "Membros e Estrutura" ou "nenhum módulo ainda" */
   readonly modulos: string;
   readonly nivel: "GLOBAL" | "AREA" | "CONGREGACAO" | "SEM_CARGO";
-  /** já vale (o termo aceito e os 90 dias de membro; o da Geral, sempre) */
+  /** já vale (o termo aceito e os 90 dias de membro; o da Geral, confirmado por quem dá os acessos) */
   readonly vale: boolean;
-  readonly falta: "termo" | "tempo" | null;
+  /** "confirmacao": o cargo da Geral que espera a confirmação de quem dá os acessos (#242) */
+  readonly falta: "termo" | "tempo" | "confirmacao" | null;
   readonly aPartirDe: string | null;
   /** o acesso sem cargo: até quando */
   readonly ate: string | null;
@@ -206,6 +207,8 @@ export type AcaoDoAviso =
   | { readonly rotulo: string; readonly tela: "resolver"; readonly chave: string }
   /** F6e: o termo pendente: "Lembrar" põe o aviso no sino de quem ainda não aceitou */
   | { readonly rotulo: string; readonly tela: "lembrar"; readonly mandatoId: number }
+  /** #242: o cargo da Geral que já existia: "Confirmar" (em dois toques) dá o acesso e a cadeira */
+  | { readonly rotulo: string; readonly tela: "confirmar"; readonly mandatoId: number }
   /** a Geral, em dezembro: "A diretoria geral de AAAA · Montar ›" abre a virada do executivo (r33-posse "virada") */
   | { readonly rotulo: string; readonly tela: "virada" };
 export interface AvisoDoPainel {
@@ -495,10 +498,11 @@ export interface PerfilDoCargo {
   readonly soVe: readonly ModuloDoPerfil[];
 }
 export interface PerfisDosCargos { readonly hoje: string; readonly grupos: readonly { readonly nivel: NivelDoCargo; readonly cargos: readonly PerfilDoCargo[] }[] }
-/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito; na Geral, desde a posse (null: só a cadeira, o papel não dá acesso) */
+/** "Quem tem este cargo": GET /api/estrutura/perfis/{cargoId}. `valendo`: o termo aceito; na Geral, desde a posse (null: só a cadeira, o papel não dá acesso).
+    `espera`: o cargo da Geral que ainda espera a confirmação de quem dá os acessos */
 export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
-  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null }[];
+  readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true }[];
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }
@@ -542,6 +546,8 @@ export interface AcessosDaArea {
 }
 export type AcessosDosCargos = AcessosDaCongregacao | AcessosDaArea;
 export interface Lembrado { readonly criada: boolean; readonly nome: string }
+/** POST /api/estrutura/confirmar/{mandatoId} (#242) */
+export interface CargoConfirmado { readonly mandatoId: number; readonly rotulo: string; readonly nome: string; readonly inicio: string; readonly fim: string }
 
 /** o acesso sem cargo, a exceção (r36-varios "dar"; só a Geral): GET /api/estrutura/sem-cargo */
 export interface AcessoSemCargo {

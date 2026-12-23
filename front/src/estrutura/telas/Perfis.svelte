@@ -144,7 +144,8 @@
           {#each quem.pessoas as p (p.mandatoId)}
             <li class="pessoa">
               <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small></span>
-              {#if p.valendo === null}<Chip tom="neutro">só a cadeira</Chip>
+              {#if p.espera}<Chip tom="pendente">espera a confirmação</Chip>
+              {:else if p.valendo === null}<Chip tom="neutro">só a cadeira</Chip>
               {:else if p.valendo}<Chip tom="ok">valendo</Chip>
               {:else}<Chip tom="pendente">falta aceitar o termo</Chip>{/if}
             </li>

@@ -9,12 +9,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **A diretoria da Geral e o Conselho Fiscal na Estrutura (#242):** o Presidente, os vices, os secretários e os tesoureiros da Geral, e os
   titulares e suplentes do Conselho Fiscal, são postos na mesma tela "Preencher o cargo". O cargo já leva a cadeira (quem vota, quem é o
   Presidente) e o acesso, com a chave do aparelho. Só põe quem também dá os acessos da Geral. Quando o cargo acaba, os dois acabam junto.
+  O cargo da Geral que já estava no sistema aparece no Painel da Estrutura com o "Confirmar": até lá, não dá o acesso nem a cadeira.
 
 - **Cargo posto no fim de dezembro (#251):** de 20 a 31 de dezembro, o "Começa em" já vem com 01/01 do ano seguinte, e dá para mudar. Se
   a data escolhida for deste ano, a tela avisa: "Este cargo acaba em 31/12/2026". Vale para a congregação, a área e a Geral.
 
 - **Quem já foi posto para o ano que vem aparece (#255):** o cargo posto em dezembro para 01/01 mostra quem começa e quando ("Fulano
-  começa em 01/01/2027"), nas telas da diretoria, dos acessos, dos cargos vagos e no painel. O cargo e o acesso só começam no dia.
+  começa em 01/01/2027"), nas telas da diretoria, dos acessos, dos cargos vagos e no painel. O cargo e o acesso só começam no dia, e o
+  cargo que já tem o próximo escolhido sai da conta "para resolver".
 
 - **Os termos do ano que vem já em dezembro (#256):** "Termos de posse", "Aceite no balcão" e "Termos para assinar" mostram também os
   termos de quem começa em 01/01, com o ano escrito em cada um. Aceitar ou assinar antes não adianta o começo do cargo.

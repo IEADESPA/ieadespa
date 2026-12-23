@@ -61,6 +61,10 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
     no outro. Só membro ativo no rol.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
+  - **O cargo da Geral que já estava no sistema** aparece no alto do Painel: "Presidente: Fulano, espera a confirmação".
+    Até confirmar, ele não dá o acesso nem a cadeira. Quem confirma é quem poderia pôr no cargo, e nunca a própria
+    pessoa: confira o nome, toque na linha e toque de novo em **Sim**. Se a pessoa não for a certa, não confirme e
+    avise quem cuida do sistema. O cargo posto por esta tela já nasce confirmado.
   - Quem precisa agir já em dezembro é posto duas vezes no mesmo cargo: primeiro com 01/01, depois com a data de hoje.
 - **De 20 a 31 de dezembro,** o "Começa em" já vem com 01/01 do ano seguinte, em todo cargo (congregação, área e Geral). Dá para
   mudar; com uma data deste ano, um aviso diz "Este cargo acaba em 31/12". Enquanto o dia não chega, a pessoa entra com a senha

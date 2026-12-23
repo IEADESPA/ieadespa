@@ -509,6 +509,15 @@ Cada versão parte da base da anterior (`BASE=...`):
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
 
+- **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o
+  relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os
+  saldos de abertura, a meia-noite, a primeira tarefa de cada perfil e o primeiro repasse. O passo que não dá certo e já tem issue sai na lista "AS
+  TRAVAS CONHECIDAS" do fim, sem derrubar o roteiro, que segue pelo contorno; consertado, vira "resolvida". Na prova final, `E2E79_FINAL=1` faz de cada
+  trava uma falha. O `lib-chave.js` é a chave do aparelho de mentira. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
+  trava (#238, #242, #251, #255, #256 e #257). A #251 se confere no código da tela: numa cópia sem a pasta `front/src`, o roteiro segue e avisa que
+  ela não foi conferida; com `E2E79_FINAL=1`, a falta da pasta é falha.
+
 ## Armadilhas já pagas
 
 - O executor de migrações **não termina sozinho** se a ponte ficar viva: o `pool.close()` do shim a encerra.

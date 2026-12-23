@@ -39,7 +39,7 @@ const ler = (rel) => fs.readFileSync(path.join(dist, rel), "utf8");
 const LINK = 'href="/quero-me-cadastrar/"';
 const BOTAO_COMPUTADOR = `${LINK} class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-4 text-sm font-extrabold text-[#0a2342] xl:inline-flex"`;
 const BOTAO_CELULAR = `${LINK} class="mb-2 flex h-12 items-center justify-center rounded-xl bg-[#ffb800] text-lg font-extrabold text-[#0a2342]"`;
-const AVISO = "O cadastro pelo site abre depois de 18/12.";
+const AVISO = "O cadastro pelo site abre em breve.";
 // o formulário do cadastro (o cabeçalho de toda página tem outro <form>, o da busca; e o script da página cita [data-qc-form] mesmo sem formulário)
 const FORMULARIO = /<form[^>]*class="qc-form"[^>]*data-qc-form/;
 const cadastro = ler("quero-me-cadastrar/index.html");

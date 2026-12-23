@@ -130,7 +130,7 @@ async function enderecoSemDirigente(largura) {
   ok(await clicar(s.page, PILULA, "Endereço"), `${rot}: toca em "Endereço"`);
   await s.page.waitForSelector(".sv.estrutura .end form", { timeout: 10000 }).catch(() => null);
   const t = limpo(await textoTela(s.page));
-  ok(t.includes("Monte Sião está sem dirigente: enquanto isso, a área cuida da ficha, com o endereço."), `${rot}: o aviso aparece`, t.slice(-500));
+  ok(t.includes("Monte Sião está sem dirigente: enquanto isso, a área cuida da ficha e pede a mudança do endereço."), `${rot}: o aviso aparece`, t.slice(-500));
   await rolarPara(s.page, ".sv.estrutura .end .aviso, .sv.estrutura .end strong", "Monte Sião está sem dirigente");
   await foto(s, "endereco-sem-dirigente");
   await fim(s, rot);

@@ -9,6 +9,10 @@
 --    reaberto que ficou menor que as fixas dele: a sobra deixa de estar coberta e espera o próximo repasse (ligada ao acerto da reabertura).
 -- 3. FinMesesAcertos.DespesasVolta: a soma dessa sobra no acerto (zero nos de antes).
 --
+-- A CONFERÊNCIA DA PRIMEIRA VEZ (o portão de 22/12/2026, I-1): o mês fechado como provisório (a 210) foi dividido sem as fixas, e nada o refaz. Se houver
+-- algum quando a coluna Fixas ainda não existe, a 235 para antes de mexer, a publicação falha e o código de antes continua no ar. Nas publicações
+-- seguintes a coluna já existe e a conferência não roda: um provisório que apareça depois não trava nada.
+--
 -- Nada se apaga e nenhum valor gravado muda. Idempotente: as colunas, a tabela, os CHECKs e os índices só nascem se ainda não existirem.
 --
 -- O PLANO DE VOLTA (vai no pull request da produção, com a cópia do banco tirada antes do deploy):
@@ -33,6 +37,9 @@ VOLTA-235 */
 -- ============================================================
 
 -- ---- 1. quanto de despesa fixa cada repasse cobriu ----
+-- na primeira vez (a coluna ainda não existe), mês fechado provisório para tudo aqui, no mesmo lote e antes do ALTER
+IF COL_LENGTH(N'dbo.FinRepasses', N'Fixas') IS NULL AND EXISTS (SELECT 1 FROM dbo.FinRepasses WHERE FechamentoProvisorio = 1)
+    THROW 50235, N'A migração 235 parou sem mudar nada: há mês fechado como provisório (FinRepasses.FechamentoProvisorio = 1), dividido sem as despesas fixas, e a regra nova não o refaz. O sistema de antes continua no ar. Resolva esse mês com o responsável e rode a publicação de novo.', 1;
 IF COL_LENGTH(N'dbo.FinRepasses', N'Fixas') IS NULL
     ALTER TABLE dbo.FinRepasses ADD Fixas DECIMAL(14,2) NOT NULL CONSTRAINT DF_FinRepasses_Fixas DEFAULT 0;
 GO

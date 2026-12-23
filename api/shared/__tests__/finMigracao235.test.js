@@ -16,6 +16,12 @@ describe("migração 235: a despesa fixa sai antes de dividir (#217)", () => {
     expect(CODIGO).toContain("IF OBJECT_ID(N'dbo.FinDespesasCobertas', N'U') IS NULL");
     expect((CODIGO.match(/IF NOT EXISTS \(SELECT 1 FROM sys\.(check_constraints|indexes)/g) || []).length).toBe(5);
   });
+  test("na primeira vez, mês fechado provisório para a migração antes de mexer (o portão, I-1); depois que a coluna Fixas existe, não confere mais", () => {
+    const primeiroLote = norm(TEXTO.replace(/\/\* VOLTA-235[\s\S]*?VOLTA-235 \*\//, "").split(/^\s*GO\s*$/im)[0].split(/\r?\n/).filter((l) => !/^\s*--/.test(l)).join("\n"));
+    // no mesmo lote e antes do ALTER: o THROW encerra o lote, e a coluna não nasce
+    expect(primeiroLote).toMatch(/^IF COL_LENGTH\(N'dbo\.FinRepasses', N'Fixas'\) IS NULL AND EXISTS \(SELECT 1 FROM dbo\.FinRepasses WHERE FechamentoProvisorio = 1\) THROW 50235, N'A migração 235 parou sem mudar nada: [^']+', 1; IF COL_LENGTH/);
+    expect((CODIGO.match(/\bTHROW\b/g) || []).length).toBe(1);
+  });
   test("o repasse aceito cobre no máximo o que trouxe; a linha é de um repasse (positiva) ou de um acerto (negativa)", () => {
     expect(CODIGO).toContain("CHECK (Fixas >= 0 AND Fixas <= Dizimos + OfertaCulto + OfertaVoluntaria AND (Fixas = 0 OR Situacao = N'ACEITO'))");
     expect(CODIGO).toContain("CHECK ((RepasseId IS NOT NULL AND AcertoId IS NULL AND Valor > 0) OR (RepasseId IS NULL AND AcertoId IS NOT NULL AND Valor < 0))");

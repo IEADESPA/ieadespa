@@ -26,9 +26,22 @@ virada do ano e os cultos para conferir. O filtro "Só o que eu preciso resolver
 
 ## 2. A ficha e os cultos
 
-A ficha mostra o nome, o número, o endereço e quem dirige. Na aba **Endereço e site**, a congregação guarda o
-endereço, o bairro (da lista da cidade), o CEP e o telefone, e vê como o site mostra. O lugar no mapa (o link do Google
-Maps) só a Secretaria Geral põe ou muda.
+A ficha mostra o nome, o número, o endereço e quem dirige. A aba **Endereço e site** tem o
+endereço, o bairro (da lista da cidade), o CEP, o telefone e como o site mostra.
+
+- **Quem muda é a Secretaria Geral**, porque o endereço vai ao site. O lugar no mapa (o link do Google Maps) também é só
+  dela.
+- **A congregação e a área pedem a mudança:** mudam os campos, escrevem o porquê e tocam em "Mandar o pedido à Geral".
+  Nada muda na ficha nem no site até a resposta. Só um pedido por vez.
+- **A Geral responde** em Agenda padrão, "Pedidos de mudança", com o endereço de hoje e o sugerido lado a lado. A ficha
+  também avisa ("Ver o pedido"). Aceito, a ficha e o site mudam. Para recusar, ela escreve o motivo.
+- **O pedido vale só para o que foi mudado.** Se pediram só o telefone, o endereço fica como estiver no dia da resposta. Se
+  a Geral mudou o mesmo campo depois do pedido, o sistema avisa e mostra o de hoje, e ela decide de novo.
+- **Se a Geral mudar direto na ficha** o que foi pedido, o pedido se encerra sozinho, como atendido.
+- **Quem pediu recebe um aviso** no sino, com a resposta. Se a congregação fechar antes, também.
+
+Exemplo: a Congregação Vila Exemplo mudou de casa. A secretária escreve a rua nova e o porquê e manda o pedido. A Geral
+confere, aceita e muda também o link do Google Maps, porque o lugar no mapa não muda junto.
 
 Em **Cultos e pontos** ficam os cultos e os pontos de culto. A congregação segue a agenda padrão da Geral; para mudar
 um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Um ponto que parou de acontecer

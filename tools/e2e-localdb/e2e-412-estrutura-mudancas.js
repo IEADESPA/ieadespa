@@ -143,6 +143,9 @@ async function principal() {
     VALUES (@m, @fh, @fo, N'ENTRE_AREAS', N'GERAL', @por)`, { m: M.sueli, fh: c[FH], fo: c[FO], por: M.joao });
   await q(`INSERT INTO EstruturaAgendaPedidos (CongregacaoId, CultoChave, CultoTexto, OQue, Motivo, PedidoPor)
     VALUES (@fh, NEWID(), N'Culto de quinta E2E412M', N'NAO_FAZER', N'Reforma do templo E2E412M', @m)`, { fh: c[FH], m: M.dario });
+  await q(`INSERT INTO Bairros (Nome, Cidade, UF) VALUES (N'Bairro do Pedido E2E412M', N'Parauapebas', N'PA');
+    INSERT INTO EstruturaEnderecoPedidos (CongregacaoId, Endereco, BairroId, Bairro, Motivo, PedidoPor)
+    SELECT @fh, N'Rua Nova, 1 E2E412M', BairroId, Nome, N'Mudamos E2E412M', @m FROM Bairros WHERE Nome = N'Bairro do Pedido E2E412M'`, { fh: c[FH], m: M.dario });
   await q(`INSERT INTO EstruturaCultosAcrescentados (CongregacaoId, DiaSemana, Hora, Nome, Repete, CriadoPor) VALUES (@fh, 3, '19:30', N'Oração E2E412M', N'SEMANA', @m)`,
     { fh: c[FH], m: M.dario });
   await q("INSERT INTO EstruturaBairroPedidos (Nome, CongregacaoId, PedidoPor) VALUES (N'Bairro Novo E2E412M', @fh, @m)", { fh: c[FH], m: M.dario });
@@ -327,6 +330,11 @@ async function principal() {
   ok(tr.Situacao === "CANCELADA" && tr.CanceladoPor === M.joao, "a transferência pendente foi desfeita", JSON.stringify(tr));
   const ag = await um("SELECT Estado, MotivoRecusa FROM EstruturaAgendaPedidos WHERE CongregacaoId = @c", { c: c[FH] });
   ok(ag.Estado === "RECUSADO" && /fechou/.test(ag.MotivoRecusa), "o pedido da agenda foi recusado, com o porquê", JSON.stringify(ag));
+  const en = await um("SELECT Estado, MotivoRecusa FROM EstruturaEnderecoPedidos WHERE CongregacaoId = @c", { c: c[FH] });
+  ok(en.Estado === "RECUSADO" && /fechou/.test(en.MotivoRecusa), "o pedido do endereço também (#222)", JSON.stringify(en));
+  const avisoDoFim = (m) => q("SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ENDERECO_PEDIDO_RESPONDIDO' AND DestinatarioMembroId = @m", { m });
+  let av = await avisoDoFim(M.dario);
+  ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "e quem pediu é avisado, com o porquê", JSON.stringify(av));
   ok(await escalar("SELECT CAST(Ativo AS INT) FROM EstruturaCultosAcrescentados WHERE CongregacaoId = @c", { c: c[FH] }) === 0, "o culto acrescentado saiu");
   ok(await escalar("SELECT CongregacaoId FROM EstruturaBairroPedidos WHERE Nome = N'Bairro Novo E2E412M'") === c[RC], "o pedido de bairro passou para a que recebe");
   ok(await escalar("SELECT CONVERT(char(10), DataFim, 23) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c", { c: c[FH] }) === hoje, "a área dela acaba no dia");
@@ -357,6 +365,8 @@ async function principal() {
   console.log("== a rotina das 7h (amanhã e depois de amanhã) ==");
   const { aplicarMudancas } = require(path.join(L.API, "shared/estruturaMudancasDb"));
   const numero = async (nome) => escalar("SELECT Numero FROM Congregacoes WHERE CongregacaoId = @c", { c: c[nome] });
+  await q(`INSERT INTO EstruturaEnderecoPedidos (CongregacaoId, Endereco, BairroId, Bairro, Motivo, PedidoPor)
+    SELECT @fa, N'Rua Nova, 2 E2E412M', BairroId, Nome, N'Mudamos E2E412M', @m FROM Bairros WHERE Nome = N'Bairro do Pedido E2E412M'`, { fa: c[FA], m: M.pedro });
   let resumo = await aplicarMudancas(pool, hoje);
   ok(resumo.areas === 0 && resumo.fechadas === 0 && resumo.desceram === 0 && resumo.falhas === 0, "a rotina de hoje: nada (o de amanhã espera; a numeração também)", JSON.stringify(resumo));
   resumo = await aplicarMudancas(pool, amanha);
@@ -370,6 +380,8 @@ async function principal() {
   const fa = await um("SELECT CAST(Ativa AS INT) AS Ativa, CONVERT(char(10), FechadaEm, 23) AS Fechada, Numero FROM Congregacoes WHERE CongregacaoId = @c", { c: c[FA] });
   ok(fa.Ativa === 0 && fa.Fechada === amanha && fa.Numero === n[FA] - 1, "a Fecha Amanhã fechou no dia, com o número daquele dia (já descido)", JSON.stringify(fa));
   ok(await onde(M.pedro) === c[RC], "os membros dela passaram");
+  av = await avisoDoFim(M.pedro);
+  ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "pela rotina também: quem pediu o endereço é avisado", JSON.stringify(av));
   ok(await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro }) === "FECHAMENTO" && await caiu("pedro") === 1,
     "pela rotina também: o cargo acaba e a sessão de quem o tinha cai");
   ok(await caiu("joao") === 1, "a rotina não poupa ninguém (não há quem fez na hora)");

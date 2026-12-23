@@ -7,6 +7,7 @@ process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-so-do-teste-e2e-" 
 process.env.AZURE_STORAGE_CONNECTION_STRING = process.env.AZURE_STORAGE_CONNECTION_STRING || "UseDevelopmentStorage=true";
 // #213 — a recusa da entrada espera 1 s; nos roteiros, não (o e2e-500d, que mede esse tempo, liga a espera).
 process.env.ENTRAR_FALHA_MIN_MS = process.env.ENTRAR_FALHA_MIN_MS || "0";
+process.env.PEDIR_CODIGO_MS = process.env.PEDIR_CODIGO_MS || "0";   // o "esqueci a senha": sem o prazo fixo, o roteiro espera o código ser gravado
 const sql = require("mssql");
 const auth = require(path.join(API, "shared/auth.js"));
 

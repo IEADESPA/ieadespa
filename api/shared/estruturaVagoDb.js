@@ -127,6 +127,7 @@ async function subir(pool, visao, mandatoId, hoje) {
     const novo = (await rq().input("m", sql.Int, m.MembroId).input("fim", sql.Date, m.Fim).query(`
       INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor, SubiuDeMandatoId)
       OUTPUT INSERTED.MandatoId VALUES (@cargo, 1, @tipo, @lugar, @m, @hoje, @fim, @por, @id)`)).recordset[0];
+    await db.reporSeForDaGeral(t, visao, m.MembroId);
     const termoId = await db.criarTermoNaTransacao(t, novo.MandatoId);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { subiu: true, subiuDeMandatoId: m.MandatoId, cargoId: m.CargoId, posicao: 1, escopoTipo: m.EscopoTipo, escopoId: m.EscopoId, membroId: m.MembroId,

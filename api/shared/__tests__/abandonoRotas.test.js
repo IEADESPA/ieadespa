@@ -1,5 +1,5 @@
 // api/Abandono e api/MeuAvisoAbandono (#78, fatia 4) — quem pode cada ato, o escopo e as respostas iguais para o que não existe e o que é de fora. O banco de
-// verdade (as travas, a vacância, a reunião tudo ou nada) é provado no e2e-111-abandono.
+// verdade (as travas, a vacância, a reunião tudo ou nada) é provado no e2e-111-abandono-e-falecimento.
 jest.mock("../db", () => ({ getPool: async () => ({}), sql: new Proxy({}, { get: () => () => undefined }) }));
 jest.mock("../dataBrasilia", () => ({ ...jest.requireActual("../dataBrasilia"), hojeBrasilia: () => "2026-12-23" }));
 jest.mock("../escopoRotas", () => ({ ...jest.requireActual("../escopoRotas"), pessoaAlcancavel: jest.fn() }));

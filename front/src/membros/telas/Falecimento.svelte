@@ -129,6 +129,7 @@
   .duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
   .coluna { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .campos { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 10px; }
+  .celular :global(.certidao) { margin-bottom: 8px; }
   .celular .campos { grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
   .viuva { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-campo); }
   .viuva p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--sv-texto); }

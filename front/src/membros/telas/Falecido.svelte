@@ -64,7 +64,7 @@
 {/snippet}
 {#snippet linha(f: FichaDeQuemFaleceu)}
   <Cartao titulo="A linha do tempo" pad={celular ? "justo" : "normal"}>
-    {#snippet direita()}<Chip tom="ok">guardada</Chip>{/snippet}
+    {#snippet direita()}<Chip tom="verde">guardada</Chip>{/snippet}
     <ul class="linha">{#each f.linha as l, i (i)}<li><span class="sv-num">{l.quando}</span><strong>{l.texto}</strong></li>{/each}</ul>
   </Cartao>
 {/snippet}

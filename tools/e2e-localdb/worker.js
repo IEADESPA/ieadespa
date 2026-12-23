@@ -34,7 +34,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // a Carta de Recomendação (e2e-103, #241): os pedidos juntos da mesma pessoa
   minhasCartas: "SolicitarCarta/index.js",
   // a saída do rol pela secretaria (e2e-106, #78): dois pedidos juntos da mesma pessoa
-  saidasDoRol: "SaidasDoRol/index.js" };
+  saidasDoRol: "SaidasDoRol/index.js",
+  // o abandono (e2e-111, #78): dois pedidos juntos, dois registros da mesma reunião
+  abandono: "Abandono/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();

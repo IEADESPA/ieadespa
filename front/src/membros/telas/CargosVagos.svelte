@@ -122,5 +122,6 @@
   th:nth-child(2) { width: 90px; }
   .area th:nth-child(3) { width: 48%; }
   .zero { color: var(--sv-suave); }
+  .celular .cargos ~ .nota { padding-bottom: 8px; }
   .nota { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-suave); }
 </style>

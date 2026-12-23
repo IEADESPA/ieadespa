@@ -113,10 +113,14 @@ async function abrir(perfil, largura, rota) {
       else if (p.includes("/carta/")) r = u.searchParams.get("formato") === "pdf" ? { texto: "%PDF-1.4", tipo: "application/pdf" } : { corpo: { sucesso: true, ...CARTA } };
       else r = { corpo: { sucesso: true, hoje: HOJE, mes: u.searchParams.get("mes") || "2026-11", ...LISTAS[perfil] } };
     } else if (p === "/api/estrutura/vagos") r = { corpo: { sucesso: true, ...vagosDe(perfil) } };
+    // a Estrutura tem a prova dela: aqui basta saber que o "Preencher ›" chega à ficha da congregação certa
+    else if (p.startsWith("/api/estrutura/")) { v.pedidos.push({ metodo: req.method(), p: p.replace("/api", ""), q: u.search });
+      r = p.endsWith("/inicio") ? { corpo: { sucesso: true, hoje: HOJE, nivel: "local", escopo: "Congregação Vila Nova", congregacoes: [{ id: 7, nome: "Vila Nova" }], areas: [] } }
+        : { corpo: { sucesso: false, mensagem: "Fora desta prova." }, status: 404 }; }
     else if (p === "/api/anexos") { v.pedidos.push({ metodo: req.method(), p: "/anexos", q: u.search, corpo: req.postData() ? JSON.parse(req.postData()) : null }); r = { corpo: { sucesso: true } }; }
     else if (p.startsWith("/api/")) r = responder(estado, req.method(), u, null);
     if (!r) return req.continue();
-    return req.respond({ status: 200, contentType: r.tipo || "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: r.texto !== undefined ? r.texto : JSON.stringify(r.corpo) });
+    return req.respond({ status: r.status || 200, contentType: r.tipo || "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: r.texto !== undefined ? r.texto : JSON.stringify(r.corpo) });
   });
   const [authNome, permissoes, authNivel, authGeral] = PERFIS[perfil];
   await page.evaluateOnNewDocument(instrumento, { modelo });
@@ -135,7 +139,8 @@ async function abrir(perfil, largura, rota) {
 const texto = (page) => page.evaluate(() => (document.getElementById("membrosRaiz") || document.body).innerText.replace(/\s+/g, " "));
 async function clicar(page, comeco) {
   const achou = await page.evaluate((c) => {
-    const b = [...document.querySelectorAll("#membrosRaiz button, .modmenu button, aside button, nav button")].find((x) => x.offsetParent !== null && (x.textContent || "").replace(/\s+/g, " ").trim().startsWith(c));
+    // a tela primeiro: o menu também tem "Abandono"
+    const b = [...document.querySelectorAll("#membrosRaiz button"), ...document.querySelectorAll(".modmenu button, aside button, nav button")].find((x) => x.offsetParent !== null && (x.textContent || "").replace(/\s+/g, " ").trim().startsWith(c));
     if (b) b.click();
     return !!b;
   }, comeco);
@@ -259,6 +264,7 @@ async function prova(largura) {
       .concat(cel ? [] : ["Cargos vagos de Vila Nova", "quem sai deixa o cargo vago na hora; a diretoria da congregação, o dirigente preenche · 25/11/2026"]), ["Carlos Moreira", "Monte Sião"]);
     ok(await clicar(v.page, "Preencher ›"), `${L} vagos local: preencher`);
     await pausa(300);
+    ok(v.pedidos.some((p) => p.p === "/estrutura/congregacoes/7"), `${L} vagos local: preencher vai à congregação certa`, v.pedidos);
     ok(await v.page.evaluate(() => moduloAtual === "territorio"), `${L} vagos local: preencher abre a Estrutura`);
     ok(!v.erros.length, `${L} vagos local: nenhum erro ao abrir a Estrutura`, v.erros);
   });

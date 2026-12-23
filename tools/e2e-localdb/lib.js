@@ -136,4 +136,15 @@ async function aplicarMigracao(numero) {
 // A virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o LocalDB dos roteiros não tem "homolog" no nome, então é a PRODUÇÃO, onde
 // nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
 
-module.exports = { aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };
+// A rota de verdade, passando pela entrada única (shared/entrada.js): a sessão, a trava das cartas e o cabeçalho de quem chama.
+async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao, id } = {}) {
+  const entrada = require(path.join(API, "shared/entrada.js"));
+  const ctx = { bindingData: { ...(acao ? { acao } : {}), ...(id !== undefined ? { id: String(id) } : {}) }, executionContext: { functionDirectory: path.join(API, pasta), functionName: pasta },
+    log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
+  const hs = { ...IP_PUBLICO }; if (token) hs["x-auth-token"] = token;
+  const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
+  try { await entrada(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
+  return ctx.res || { status: 0, body: null };
+}
+
+module.exports = { pelaEntrada, aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };

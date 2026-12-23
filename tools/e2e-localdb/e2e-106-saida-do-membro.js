@@ -177,15 +177,7 @@ async function principal() {
 }
 
 // ---- pela rota de verdade, passando pela entrada única (shared/entrada.js): o PIN, a sessão restrita às cartas, a entrada de quem saiu ----
-const entrada = require(L.path.join(L.API, "shared/entrada.js"));
-async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao, id } = {}) {
-  const ctx = { bindingData: { ...(acao ? { acao } : {}), ...(id !== undefined ? { id: String(id) } : {}) }, executionContext: { functionDirectory: L.path.join(L.API, pasta), functionName: pasta },
-    log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
-  const hs = { ...L.IP_PUBLICO }; if (token) hs["x-auth-token"] = token;
-  const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
-  try { await entrada(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
-  return ctx.res || { status: 0, body: null };
-}
+const { pelaEntrada } = L;
 async function pelaSecretaria(c1, hoje) {
   console.log("== pela secretaria: o pedido por quem não usa o aplicativo, as listas, a carta e a conferência do QR ==");
   const nome = await escalar(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = ${Number(c1.CongregacaoId)}`);

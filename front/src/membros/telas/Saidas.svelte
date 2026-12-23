@@ -70,10 +70,6 @@
 {#snippet mes(d: SaidasDoMes)}
   <Escolha rotulo="Mês" estilo="campo" valor={d.mes} opcoes={ultimosMeses(d.hoje).map((m) => ({ valor: m, rotulo: nomeDoMes(m) }))} onescolher={(m) => void ler(m)} />
 {/snippet}
-<!-- o nome de quem faleceu abre a ficha guardada -->
-{#snippet nomeLocal(i: SaidaNaLista)}
-  {#if i.como === "FALECIMENTO"}<button type="button" class="abre" onclick={() => ir({ tela: "falecido", id: i.membroId })}><strong>{i.nome}</strong></button>{:else}<strong>{i.nome}</strong>{/if}
-{/snippet}
 {#snippet carta(i: SaidaNaLista)}
   {#if i.cartaId}{@const id = i.cartaId}<button type="button" class="link" aria-label="Abrir a carta de {i.nome}" onclick={() => ir({ tela: "cartaDaSaida", id })}>Carta ›</button>{:else}<span class="sem">—</span>{/if}
 {/snippet}
@@ -117,10 +113,10 @@
       <div class="duas">
         {#if !d.itens?.length}<Estado tipo="vazio" texto={vazio} />
         {:else if celular}
-          <ul class="lista">{#each d.itens as i (i.membroId)}<li><span class="quem">{@render nomeLocal(i)}<small>{i.texto} · {diaCurto(i.dia)}</small></span>{#if i.cartaId}{@render carta(i)}{/if}</li>{/each}</ul>
+          <ul class="lista">{#each d.itens as i (i.membroId)}<li>{@render nome(i, `${i.texto} · ${diaCurto(i.dia)}`)}{#if i.cartaId}{@render carta(i)}{/if}</li>{/each}</ul>
         {:else}
           <table class="tab local"><thead><tr><th>Nome</th><th>Como saiu</th><th>Data</th><th><span class="oculto">Carta</span></th></tr></thead>
-            <tbody>{#each d.itens as i (i.membroId)}<tr><td class="nome">{@render nomeLocal(i)}</td><td><span class="dupla">{i.texto}{#if i.sub}<small>{i.sub}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td><td>{@render carta(i)}</td></tr>{/each}</tbody></table>
+            <tbody>{#each d.itens as i (i.membroId)}<tr><td class="nome">{@render nome(i)}</td><td><span class="dupla">{i.texto}{#if i.sub}<small>{i.sub}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td><td>{@render carta(i)}</td></tr>{/each}</tbody></table>
         {/if}
         <div class="coluna">
           {#if d.vagos?.length}
@@ -145,19 +141,20 @@
       </div>
       {#if !daArea.length}<Estado tipo="vazio" texto={d.itens?.length ? "Ninguém com esses filtros." : vazio} />
       {:else if celular}
-        <ul class="lista">{#each daArea as i (i.membroId)}<li>{@render nomeDaArea(i, `${textoArea(i)} · ${i.congregacao ?? ""} · ${diaCurto(i.dia)}`)}</li>{/each}</ul>
+        <ul class="lista">{#each daArea as i (i.membroId)}<li>{@render nome(i, `${textoArea(i)} · ${i.congregacao ?? ""} · ${diaCurto(i.dia)}`)}</li>{/each}</ul>
       {:else}
         <table class="tab area"><thead><tr><th>Nome</th><th>Congregação</th><th>Como saiu</th><th>Data</th></tr></thead>
-          <tbody>{#each daArea as i (i.membroId)}<tr><td class="nome">{@render nomeDaArea(i, "")}</td><td>{i.congregacao ?? ""}</td><td><span class="dupla">{textoArea(i)}{#if i.sub}<small>{subArea(i)}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td></tr>{/each}</tbody></table>
+          <tbody>{#each daArea as i (i.membroId)}<tr><td class="nome">{@render nome(i)}</td><td>{i.congregacao ?? ""}</td><td><span class="dupla">{textoArea(i)}{#if i.sub}<small>{subArea(i)}</small>{/if}</span></td><td class="sv-num">{diaCurto(i.dia)}</td></tr>{/each}</tbody></table>
       {/if}
       {#if celular}{@render pedirCarta()}{/if}
     {/if}
   {/if}
 </div>
 
-<!-- na área o nome abre a carta, para imprimir de novo a que a área pediu (o desenho não tem a coluna "Carta ›"); o de quem faleceu, a ficha guardada -->
-{#snippet nomeDaArea(i: SaidaNaLista, embaixo: string)}
-  {@const rota = i.como === "FALECIMENTO" ? { tela: "falecido" as const, id: i.membroId } : i.cartaId ? { tela: "cartaDaSaida" as const, id: i.cartaId } : null}
+<!-- o nome de quem faleceu abre a ficha guardada; na área, o dos outros abre a carta, para imprimir de novo a que a área pediu (o desenho não tem a coluna
+     "Carta ›" lá) -->
+{#snippet nome(i: SaidaNaLista, embaixo = "")}
+  {@const rota = i.como === "FALECIMENTO" ? { tela: "falecido" as const, id: i.membroId } : i.cartaId && !local ? { tela: "cartaDaSaida" as const, id: i.cartaId } : null}
   {#if rota}<button type="button" class="quem abre" onclick={() => ir(rota)}><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</button>
   {:else}<span class="quem"><strong>{i.nome}</strong>{#if embaixo}<small>{embaixo}</small>{/if}</span>{/if}
 {/snippet}
@@ -184,7 +181,7 @@
   .tab { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .tab th { height: 38px; padding: 0 0 0 16px; text-align: left; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); background: var(--sv-fundo); }
   .tab td { height: 44px; padding: 4px 0 4px 16px; border-top: 1px solid var(--sv-linha); font-size: 13.5px; color: var(--sv-texto); overflow-wrap: anywhere; }
-  .tab .nome, .tab .nome strong { font-weight: 600; color: var(--sv-titulo); }
+  .tab .nome { font-weight: 600; color: var(--sv-titulo); }
   .local th:nth-child(1) { width: 32%; } .local th:nth-child(3) { width: 66px; } .local th:nth-child(4) { width: 84px; }
   .area th:nth-child(2) { width: 22%; } .area th:nth-child(3) { width: 38%; } .area th:nth-child(4) { width: 70px; }
   .geral th { padding-left: 14px; white-space: nowrap; } .geral td { padding-left: 14px; } .geral th:first-child { width: 90px; } .geral th:last-child { width: 66px; }

@@ -138,8 +138,22 @@ export interface PedidoDaGeral {
   readonly papel: string | null;
   readonly pedidoEm: string | null;
 }
+/** o endereço da congregação num pedido de mudança (#222): o de hoje e o sugerido */
+export interface EnderecoNoPedido { readonly endereco: string | null; readonly bairroId: number | null; readonly bairro: string | null; readonly cep: string | null; readonly telefone: string | null }
+export interface PedidoDeEndereco {
+  readonly id: number;
+  readonly congregacao: PedidoDaGeral["congregacao"];
+  readonly area: string | null;
+  readonly hoje: EnderecoNoPedido;
+  readonly sugerido: EnderecoNoPedido;
+  readonly motivo: string;
+  readonly pedidoPor: string | null;
+  readonly papel: string | null;
+  readonly pedidoEm: string | null;
+}
 export interface PedidosDaGeral {
   readonly hoje: string;
+  readonly enderecos: readonly PedidoDeEndereco[];
   readonly pedidos: readonly PedidoDaGeral[];
   readonly acrescentadosDaSemana: readonly { readonly id: number; readonly congregacao: string; readonly area: string | null; readonly dia: number; readonly hora: string; readonly nome: string; readonly criadoEm: string | null }[];
 }

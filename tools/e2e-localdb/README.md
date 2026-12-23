@@ -312,6 +312,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
+  não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
+  (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o
+  recibo 2027-0001, o caixa, o saldo de abertura com os votos, o extrato, a área, "mês posterior", janeiro fechando e "Minhas contribuições").
+  Resultado de referência: **42/42**; sem a #202, 40/42.
 - **Os papéis de acesso de 09/12/2026** (issue #142, ramo `acesso-papeis-0912`; migração 303), base `cenario-189`
   (`BASE=cenario-189 bash rodar.sh roteiro e2e-303-papeis-0912.js`: o roteiro aplica a 300, a 301 e a 302 duas vezes, como a main, e depois a 303).
   O `e2e-303-papeis-0912.js` entra pelo login de verdade (`buscarLiderancas` e `concluirLogin`, a permissão vem do papel no banco) e prova: a 303
@@ -513,6 +518,16 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `E2E_RELOGIO=2027-01-15T15:00:00Z NODE_OPTIONS="--require <caminho>/relogio.js" bash rodar.sh roteiro ...`.
   O DEFAULT de uma tabela criada depois do `RELOGIO.fixar` (a migração que o roteiro aplica) também vai à `dbo.E2E_Agora()`: com o desvio
   escrito nele, a mudança seguinte do relógio o somava de novo (issue #181: +63 dias; a prova é o `e2e-181-relogio-no-banco.js`).
+- Data "deste ano" escrita no roteiro quebra em janeiro (issue #230): no `e2e-68` e no `e2e-400`, 10/01, 15/01, 20/01 e 01/02 ficavam no futuro: o
+  servidor recusa turma e matrícula futuras, e o mandato gravado direto no banco ainda não tinha começado. (Na posse pela tela é o contrário:
+  `validarPosse` recusa a data antes de hoje e aceita até o ano que vem.) Conte a partir de hoje (`E.diasAtras`) ou use 01/01. E o prazo escrito
+  vence: no `e2e-25`, "2026-12-01" passou a ser recusado pela data, e a prova da marcação e do lixo passava sem provar. Ainda têm posse fixa em
+  02/01 ou 05/01, e só falham com o relógio nos primeiros dias de janeiro: `e2e-401-estrutura-painel`, `e2e-401-estrutura-posse`,
+  `e2e-402-estrutura-termo` e `e2e-412-estrutura-igrejas`. No Seminário, o `e2e-66` para no meio e o `e2e-67` dá 11/12 em 15/01, pelas mesmas
+  10/01, 15/01 e 01/02 (o `e2e-64` também tem datas "deste ano" e não foi rodado). O `e2e-410-estrutura-agenda` dava 101/102 no fim do mês, de 4
+  ou de 5 domingos: a agenda valia desde 14 dias atrás e faltavam domingos no mês. Agora vale desde 35 dias atrás.
+- Base velha dá falha que parece defeito: o código de hoje lê a 414 e a 433, então o `e2e-402`, os `e2e-410`, os `e2e-412`, o `e2e-413`, o
+  `e2e-432` e o `e2e-434` rodam na `cenario-prod`, e não nas `cenario-402` a `cenario-433` (issue #230).
 - Roteiro que para no meio tem de sair com erro: o `fim()` dá o código pela contagem das falhas, então o `catch` conta a parada
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).

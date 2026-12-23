@@ -8,7 +8,7 @@ process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-do-e2e-112-" + "x"
 const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
-const LOCAL = 991201, GERAL1 = 991202, GERAL2 = 991203, DA_AREA = 991204, ADMIN = 991205, TITO = 991206, ULA = 991207, JUNTA_A = 991208, JUNTA_B = 991209, DUAS_A = 991210, DUAS_B = 991211, ABA = 991212, PROCESSO = 991213, LIMPO = 991214;
+const LOCAL = 991201, GERAL1 = 991202, GERAL2 = 991203, DA_AREA = 991204, ADMIN = 991205, TITO = 991206, ULA = 991207, JUNTA_A = 991208, JUNTA_B = 991209, DUAS_A = 991210, DUAS_B = 991211, ABA = 991212, PROCESSO = 991213, LIMPO = 991214, QUIM_A = 991215, QUIM_B = 991216;
 const NOME = (n) => `${n} E2E112`;
 const dias = (hoje, n) => new Date(Date.parse(`${hoje}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const sim = (r) => !!(r.body && r.body.sucesso === true);
@@ -32,7 +32,7 @@ async function principal() {
   const pessoa = (id, nome, extra = {}) => q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao, DataBatismo, DataAfastamento)
     VALUES (@id, @nome, N'ATIVO', @s, @c, N'M', @n, '2010-01-03', '2010-01-03', @af)`, { id, nome: NOME(nome), s: extra.situacao || "EM_COMUNHAO", c: extra.c || c.id, n: extra.nasc || "1975-07-07", af: extra.desde || null });
   for (const [id, nome, extra] of [[LOCAL, "Lara Local"], [GERAL1, "Gilda Geral"], [GERAL2, "Gil Geral"], [DA_AREA, "Dario Da Área"], [ADMIN, "Ana Administra"], [TITO, "Tito Transfere"], [ULA, "Ula Transfere"],
-    [JUNTA_A, "Jonas Repetido"], [JUNTA_B, "Jonas Repetido"], [DUAS_A, "Davi Dobrado"], [DUAS_B, "Davi Dobrado"], [ABA, "Abel Abandono", { situacao: "SEM_COMUNHAO", desde: dias(hoje, -200) }], [PROCESSO, "Nilo Processo"], [LIMPO, "Nilo Limpo"]]) await pessoa(id, nome, extra);
+    [JUNTA_A, "Jonas Repetido"], [JUNTA_B, "Jonas Repetido"], [DUAS_A, "Davi Dobrado"], [DUAS_B, "Davi Dobrado"], [ABA, "Abel Abandono", { situacao: "SEM_COMUNHAO", desde: dias(hoje, -200) }], [PROCESSO, "Nilo Processo"], [LIMPO, "Nilo Limpo"], [QUIM_A, "Quim Dobrado"], [QUIM_B, "Quim Dobrado"]]) await pessoa(id, nome, extra);
 
   const fator = { via: "CHAVE", em: Date.now() };
   const dados = (nome, nivel, congs, permissoes, comFator = true) => ({ nome: NOME(nome), via: "SENHA", ...(comFator ? { fator } : {}), nivel, escopoCongregacoes: congs, permissoes });
@@ -109,6 +109,19 @@ async function principal() {
   for (const id of [DUAS_A, DUAS_B]) await sairDoRol(pool, { membroId: id, dia: hoje });
   const jd = await juntar(DUAS_A, DUAS_B);
   console.log("   as duas saíram:", jd.status, JSON.stringify(jd.body).slice(0, 400), JSON.stringify(await saidas(DUAS_A)), JSON.stringify(await saidas(DUAS_B)));
+
+  // a ficha que fica já teve os dados apagados, e a repetida (desligada pelo caminho antigo) ainda os tem
+  await sairDoRol(pool, { membroId: QUIM_A, dia: hoje });
+  await q(`UPDATE SaidasDoRol SET DiaSaida = @d, EtapaApagamento = 1, Etapa1Em = SYSUTCDATETIME() WHERE MembroId = ${QUIM_A}; UPDATE MembroReferencia SET DataSaida = @d WHERE MembroId = ${QUIM_A};
+           UPDATE MembroReferencia SET Status = N'DESLIGADO', MotivoSaida = N'DESLIGAMENTO', DataSaida = @d WHERE MembroId = ${QUIM_B};
+           INSERT INTO EscalasIndisponibilidades (MembroId, DataInicio, DataFim) VALUES (${QUIM_B}, '2025-01-01', '2025-01-05')`, { d: dias(hoje, -60) });
+  const etapaDoQuim = () => escalar(`SELECT EtapaApagamento FROM SaidasDoRol WHERE MembroId = ${QUIM_A}`), escalaDoQuim = async () => Number(await escalar(`SELECT COUNT(*) FROM EscalasIndisponibilidades WHERE MembroId = ${QUIM_A}`));
+  const jq = await juntar(QUIM_A, QUIM_B);
+  ok(sim(jq) && (await escalaDoQuim()) === 1 && Number(await etapaDoQuim()) === 0, "o que a repetida trouxe volta para a fila do apagamento", [jq.body, await escalaDoQuim(), await etapaDoQuim()]);
+  if (sim(jq)) {
+    const dq = await F("desfazer", { metodo: "POST", corpo: { juncaoId: jq.body.juncaoId, motivo: "juntadas por engano no teste" } });
+    ok(sim(dq) && Number(await etapaDoQuim()) === 1 && (await escalaDoQuim()) === 0, "desfazer repõe o que já estava feito", [dq.body, await etapaDoQuim()]);
+  }
 
   fim("e2e-112 a saída e o resto");
 }

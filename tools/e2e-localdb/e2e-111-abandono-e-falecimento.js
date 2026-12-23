@@ -137,19 +137,20 @@ async function principal() {
   // a pessoa é avisada da aprovação, e o prazo dela conta desse dia
   ok((await escalar(`SELECT CONVERT(char(10), CienciaEm, 23) FROM ProcedimentosAbandono WHERE ProcedimentoId = ${cPedro}`)) === hoje && (await escalar(`SELECT CienciaEm FROM ProcedimentosAbandono WHERE ProcedimentoId = ${cLino}`)) === null, "a ciência é de hoje, só do aprovado");
   ok((await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${PEDRO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 1 && (await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${LINO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 0, "o aviso da aprovação no sino, uma vez, só do aprovado");
-  const venceu = duas.find(sim), visto = await ab(geral1, "caso", cPedro);
-  ok(venceu && Array.isArray(venceu.body.semAviso) && visto.body.caso.recursoAte === dias(hoje, 30) && visto.body.caso.cienciaEm === hoje, "o recurso: 30 dias depois da ciência", [venceu && venceu.body, visto.body.caso]);
+  const visto = await ab(geral1, "caso", cPedro);
+  ok(visto.body.caso.recursoAte === dias(hoje, 30) && visto.body.caso.cienciaEm === hoje, "o recurso: 30 dias depois da ciência", visto.body.caso);
   // a reunião registrada com meses de atraso: nada é apagado no mesmo dia
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAfastamento, Telefone) VALUES (${ATRASO}, @n, N'ATIVO', N'SEM_COMUNHAO', @c, N'M', '1970-01-01', @af, N'(91) 98000-1112');
            INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, PrazoDias, AbertoPor, ConferidoPor, ConferidoEm) VALUES (${ATRASO}, N'MATERIAL', N'CONFERIDO', @d, 15, ${DEBORA}, ${GERAL2}, @cf)`,
   { n: NOME("Aldo Atraso"), c: c.id, af: dias(hoje, -400), d: dias(hoje, -120), cf: dias(hoje, -100) });
+  const pool = await L.obterPool();
   const cAtraso = (await caso(ATRASO)).id;
   const tarde = await abPost(geral1, "reuniao", { data: dias(hoje, -90), ata: "12/2026", casos: [{ id: cAtraso, resultado: "APROVADO" }] });
   const { rotinaDiaria, LIGADO } = require(L.path.join(L.API, "shared/apagamentoSaida.js"));
   await q("UPDATE PoliticasRetencao SET Ativo = 1 WHERE Categoria = @l", { l: LIGADO });
   const noDia = await rotinaDiaria(pool, { hoje });
   const telefoneDoAtraso = () => escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ATRASO}`);
-  ok(sim(tarde) && (await ficha(ATRASO)).Status === "DESLIGADO" && noDia.ligado && (await telefoneDoAtraso()) !== null, "a reunião de 90 dias atrás, registrada hoje: o prazo começa hoje", [tarde.body, noDia]);
+  ok(sim(tarde) && (await ficha(ATRASO)).Status === "DESLIGADO" && JSON.stringify(tarde.body.semAviso) === JSON.stringify([NOME("Aldo Atraso")]) && noDia.ligado && (await telefoneDoAtraso()) !== null, "a reunião de 90 dias atrás, registrada hoje: o prazo começa hoje", [tarde.body, noDia]);
   const em30 = await rotinaDiaria(pool, { hoje: dias(hoje, 30) }), aindaTem = await telefoneDoAtraso(), em31 = await rotinaDiaria(pool, { hoje: dias(hoje, 31) });
   ok(aindaTem !== null && (await telefoneDoAtraso()) === null, "e a 1ª leva só vem depois dos 30 dias da ciência", [em30, em31]);
   await q("UPDATE PoliticasRetencao SET Ativo = 0 WHERE Categoria = @l", { l: LIGADO });

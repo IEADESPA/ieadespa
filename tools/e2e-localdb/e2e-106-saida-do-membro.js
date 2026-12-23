@@ -181,6 +181,8 @@ async function principal() {
   const rv = await saidaRol.sairDoRol(pool, { membroId: VAGO, filhos: [], destino: null, dia: hoje });
   const cv = rv.ok ? JSON.parse(await escalar(`SELECT Conteudo FROM SaidasDoRol WHERE MembroId = ${VAGO}`)) : null;
   ok(rv.ok && (await status(VAGO)) === "DESLIGADO" && cv.situacao.texto === "em Observação" && !/exclu/i.test(JSON.stringify(cv)), "quem foi excluído e ainda está no rol tira a carta, em Observação, sem o motivo", [rv, cv && cv.situacao]);
+  // a mesma matrícula volta a servir às partes seguintes
+  await q(`DELETE FROM SaidasDoRol WHERE MembroId = ${VAGO}; DELETE FROM ProcessosDisciplinares WHERE MembroId = ${VAGO}; UPDATE MembroReferencia SET Status = N'ATIVO', DataSaida = NULL, MotivoSaida = NULL WHERE MembroId = ${VAGO}`);
 
   await pelaSecretaria(c1, hoje);
   await pelaRota(c1, hoje);

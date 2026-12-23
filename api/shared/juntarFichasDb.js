@@ -31,6 +31,8 @@ const DIAS_DESFAZER = 30;
 const NAO_ENCONTRADA = "Ficha não encontrada.";
 // #111 (09/12/2026): fora da Geral, só se compara e se junta uma dupla de "Parecem a mesma pessoa" (achada pelo nome e nascimento, ou marcada por alguém,
 // com o rastro de quem marcou). Comparar qualquer par do escopo contava, pessoa por pessoa e sem rastro, quem tem registro reservado.
+// as saídas que o apagamento segue: [o rótulo na junção, a tabela, a chave]
+const SAIDAS_COM_ETAPA = [["ETAPA_SAIDA", "SaidasDoRol", "SaidaId"], ["ETAPA_ABANDONO", "ProcedimentosAbandono", "ProcedimentoId"]];
 const FORA_DA_LISTA = "Estas duas fichas não estão em “Parecem a mesma pessoa”: marque as duas em “Marcar duas fichas” antes de comparar.";
 const q = (nome) => `[${String(nome).replace(/]/g, "]]")}]`;
 // A regra de "parecem a mesma pessoa" (a lista e a trava da comparação usam a mesma): o mesmo nascimento e o nome igual (sem acento, sem maiúscula, sem
@@ -568,6 +570,11 @@ async function juntarUmaVez(pool, usuario, corpo) {
       await fecharSaidas({ request: rq }, fica, hojeBrasilia());
       for (const l of reabrir) especiais.push({ e: l.e, id: l.id });
     }
+    // a saída que continua aberta com o apagamento já feito: a outra ficha trouxe de volta o que ele tinha tirado, então ele passa de novo (shared/apagamentoSaida.js)
+    for (const [e, tabela, chave] of SAIDAS_COM_ETAPA) {
+      const r = await p().query(`UPDATE ${tabela} SET EtapaApagamento = 0 OUTPUT INSERTED.${chave} AS id, DELETED.EtapaApagamento AS etapa WHERE MembroId = @f AND VoltouEm IS NULL AND EtapaApagamento > 0`);
+      for (const l of r.recordset) especiais.push({ e, id: l.id, etapa: l.etapa });
+    }
 
     // ---- 5) a ficha que sai deixa de existir e o número vai para o próximo cadastro novo
     await p().query(`DELETE FROM MembroReferencia WHERE MembroId = @s;
@@ -735,7 +742,10 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
       else if (e.e === "VIA") await r().input("v", sql.Int, e.via).query(`UPDATE CredenciaisEclesiasticas SET Via = @v WHERE CredencialId = @id`);
       else if (e.e === "SAIDA") await r().query(`UPDATE SaidasDoRol SET VoltouEm = NULL WHERE SaidaId = @id`);
       else if (e.e === "ABANDONO") await r().query(`UPDATE ProcedimentosAbandono SET VoltouEm = NULL WHERE ProcedimentoId = @id`);
-      else if (e.e === "DIZIMO_ATIVO") await r().query(`UPDATE Dizimistas SET Ativo = 1 WHERE DizimistaId = @id`);
+      else if (e.e === "ETAPA_SAIDA" || e.e === "ETAPA_ABANDONO") {
+        const [, tabela, chave] = SAIDAS_COM_ETAPA.find((x) => x[0] === e.e);
+        await r().input("etapa", sql.TinyInt, e.etapa).query(`UPDATE ${tabela} SET EtapaApagamento = @etapa WHERE ${chave} = @id AND EtapaApagamento < @etapa`);
+      } else if (e.e === "DIZIMO_ATIVO") await r().query(`UPDATE Dizimistas SET Ativo = 1 WHERE DizimistaId = @id`);
       else if (e.e === "DIZIMO_CONG") await r().input("c", sql.Int, e.cong).query(`UPDATE Dizimistas SET CongregacaoId = @c WHERE DizimistaId = @id`);
     }
     // as linhas arquivadas voltam inteiras

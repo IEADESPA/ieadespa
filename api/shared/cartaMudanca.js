@@ -70,7 +70,7 @@ function textosDaCarta(conteudo, { selo, endereco = enderecoPadrao() }) {
   } else if (com) {
     acompanham = `Acompanha ${oPaiOuAMae(com.sexo)}, ${com.nome} (nº ${matriculaPorExtenso(com.matricula)}), que pediu esta carta.`;
   }
-  const pedidoPor = c.pedido && c.pedido.como === "SECRETARIA" ? `a pedido ${porSexo(p.sexo, "dele", "dela", "da própria pessoa")}, pela ${c.pedido.onde} (${c.pedido.por})`
+  const pedidoPor = c.pedido && c.pedido.como === "SECRETARIA" ? `a pedido ${porSexo(p.sexo, "dele", "dela", "da própria pessoa")}, pela ${c.pedido.onde}${c.pedido.por ? ` (${c.pedido.por})` : ""}`
     : c.pedido && c.pedido.como === "RESPONSAVEL" && com ? `a pedido ${doPaiOuDaMae(com.sexo)}, ${com.nome}, ${c.pedido.onde ? `pela ${c.pedido.onde}` : "pelo aplicativo"}` : "a pedido do próprio membro, pelo aplicativo";
 
   return {

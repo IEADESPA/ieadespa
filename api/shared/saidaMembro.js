@@ -178,10 +178,11 @@ function canonico(v) {
 const gerarSal = () => crypto.randomBytes(TAMANHO_SAL).toString("hex");
 const SAL_VALIDO = /^[0-9a-f]{32}$/;
 
-/** a impressão digital da carta (64 hex): sha256 do sal (16 bytes, guardado na linha) com o conteúdo canônico */
+/** a impressão digital da carta (64 hex): sha256 do sal (16 bytes, guardado na linha) com o conteúdo canônico, como ele fica gravado (em JSON): o campo sem
+ * valor some no JSON e, contado aqui, faria a carta verdadeira aparecer como não conferida (22/12) */
 function impressaoDigital(conteudo, sal) {
   if (typeof sal !== "string" || !SAL_VALIDO.test(sal)) throw new Error("impressaoDigital: o sal precisa ter 16 bytes (32 hex minúsculos)");
-  return crypto.createHash("sha256").update(Buffer.from(sal, "hex")).update(canonico(conteudo), "utf8").digest("hex");
+  return crypto.createHash("sha256").update(Buffer.from(sal, "hex")).update(canonico(JSON.parse(JSON.stringify(conteudo))), "utf8").digest("hex");
 }
 /** o que o QR leva: o começo da impressão (128 bits) */
 const seloDoQr = (impressao) => String(impressao).slice(0, TAMANHO_SELO);

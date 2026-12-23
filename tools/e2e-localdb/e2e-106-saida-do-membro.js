@@ -9,13 +9,15 @@
 // Roda sobre a base cenario-500 (`BASE=cenario-500 bash rodar.sh roteiro e2e-106-saida-do-membro.js`): a 189 e, desde o login novo (#120, 03/12/2026),
 // a senha própria (500 a 503). Pela rota: a Maria entra com a senha (auth/entrar) e confirma a saída com a mesma senha (#78);
 // quem saiu entra de novo com a senha, só para as cartas.
+// Roda também na cenario-prod com a 229 e a 230 (22/12/2026). Pela secretaria (fatia 3, api/SaidasDoRol): quem não usa o aplicativo sai pelo pedido da
+// secretária, com o nome dela; a lista do mês, quem pediu e a carta, no escopo; e a página do QR (fatia 2, api/ConferirCarta).
 const L = require("./lib");
 const { ok, fim, q, escalar, um, obterPool } = L;
 const saida = require(L.path.join(L.API, "shared/saidaMembro.js"));
 const saidaRol = require(L.path.join(L.API, "shared/saidaRol.js"));
 
-const CARLOS = 991061, BEATRIZ = 991062, LUCAS = 991063, ANA = 991064, PEDRINHO = 991065, JOANA = 991066, VAGO = 991067;
-const TODOS = [CARLOS, BEATRIZ, LUCAS, ANA, PEDRINHO, JOANA, VAGO];
+const CARLOS = 991061, BEATRIZ = 991062, LUCAS = 991063, ANA = 991064, PEDRINHO = 991065, JOANA = 991066, VAGO = 991067, DEBORA = 991068, ROSA = 991069, DE_FORA = 991060;
+const TODOS = [CARLOS, BEATRIZ, LUCAS, ANA, PEDRINHO, JOANA, VAGO, DEBORA, ROSA, DE_FORA];
 const lista = TODOS.join(", ");
 
 async function limpar() {
@@ -168,6 +170,7 @@ async function principal() {
   const cj = JSON.parse(await escalar(`SELECT Conteudo FROM SaidasDoRol WHERE MembroId = ${JOANA}`));
   ok(cj.situacao.codigo === "ARROLAMENTO" && cj.destino === saida.CIDADE_PADRAO && cj.historico.chegada === null, "em branco fica Parauapebas; a carta diz que o cadastro estava em atualização", cj);
 
+  await pelaSecretaria(c1, hoje);
   await pelaRota(c1, hoje);
   await limpar();
   fim("e2e-106 a saída do membro");
@@ -182,6 +185,78 @@ async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, ac
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);
   try { await entrada(ctx, { method: metodo, query: qs, body: corpo, headers: hs }); } catch (e) { return { status: 500, body: { estourou: String(e && e.message).slice(0, 200) } }; }
   return ctx.res || { status: 0, body: null };
+}
+async function pelaSecretaria(c1, hoje) {
+  console.log("== pela secretaria: o pedido por quem não usa o aplicativo, as listas, a carta e a conferência do QR ==");
+  const nome = await escalar(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = ${Number(c1.CongregacaoId)}`);
+  const [outra] = await q("SELECT TOP 1 CongregacaoId, Nome FROM Congregacoes WHERE Ativa = 1 AND CongregacaoId <> @c ORDER BY CongregacaoId", { c: c1.CongregacaoId });
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao) VALUES
+    (${DEBORA}, N'Débora Secretária E2E106', N'ATIVO', N'EM_COMUNHAO', @c, N'F', '1985-01-01', '2010-01-01'),
+    (${ROSA}, N'Rosa Idosa E2E106', N'ATIVO', N'EM_COMUNHAO', @c, N'F', '1947-02-02', '1991-01-06'),
+    (${DE_FORA}, N'Pessoa De Fora E2E106', N'ATIVO', N'EM_COMUNHAO', @o, N'M', '1980-01-01', '2010-01-01')`, { c: c1.CongregacaoId, o: outra.CongregacaoId });
+  // a sessão de verdade leva o nome (entradaPessoa e sessaoLideranca); a do roteiro não leva
+  const daDebora = { nome: "Débora Secretária E2E106", via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "CONGREGACAO", escopoCongregacoes: [nome], permissoes: ["pessoas"] };
+  const local = L.sessao(DEBORA, daDebora);
+  const soVe = L.LIDER(DEBORA, ["pessoas_ver"], [nome]), geral = L.GERAL(DEBORA, ["pessoas", "disciplina"]);
+  const rota = (token, acao, id, resto = {}) => pelaEntrada("SaidasDoRol", { token, acao, id, ...resto });
+  const pedir = (token, corpo) => rota(token, "pedir", undefined, { metodo: "POST", corpo });
+  const stat = (id) => escalar(`SELECT Status FROM MembroReferencia WHERE MembroId = ${id}`);
+
+  const previa = await rota(local, "previa", ROSA);
+  ok(previa.status === 200 && previa.body.sucesso === true && previa.body.emailMascarado === null && previa.body.pedidoPor.onde === `secretaria de ${nome}`, "a prévia para a secretária, com quem pede", previa.body);
+  const fora = await pedir(local, { membroId: DE_FORA, destino: "" }), ninguem = await pedir(local, { membroId: 2147483000, destino: "" });
+  ok(fora.body && fora.body.sucesso === false && JSON.stringify(fora.body) === JSON.stringify(ninguem.body) && (await stat(DE_FORA)) === "ATIVO",
+    "a pessoa de outra congregação: a mesma resposta da que não existe, e nada grava", [fora.body, ninguem.body]);
+  const semAgir = await pedir(soVe, { membroId: ROSA, destino: "" });
+  ok(semAgir.status === 403 && (await stat(ROSA)) === "ATIVO", "quem só vê não pede (403)", semAgir.status);
+
+  // quatro pedidos ao mesmo tempo, cada um no seu processo e na sua conexão (worker.js): uma saída só
+  const t0 = Date.now() + 5000;
+  const juntos = await Promise.all([1, 2, 3, 4].map(() => new Promise((resolve) => {
+    const spec = { t0, handler: "saidasDoRol", acao: "pedir", token: { tipo: "SESSAO", membroId: DEBORA, dados: daDebora }, corpo: { membroId: ROSA, destino: "Belém - PA", filhos: [] } };
+    const p = require("child_process").spawn(process.execPath, ["-r", L.path.join(__dirname, "shim-mssql.js"), L.path.join(__dirname, "worker.js"), JSON.stringify(spec)], { env: process.env });
+    let texto = ""; p.stdout.on("data", (d) => { texto += d; });
+    p.on("exit", () => { const m = texto.split("\n").find((x) => x.startsWith("@@RESULTADO@@")); resolve(m ? JSON.parse(m.slice(13)) : { status: -1 }); });
+  })));
+  ok(juntos.every((x) => x.status === 200) && juntos.filter((x) => x.body && x.body.sucesso === true).length === 1 && (await escalar(`SELECT COUNT(*) FROM SaidasDoRol WHERE MembroId = ${ROSA}`)) === 1,
+    "quatro pedidos ao mesmo tempo: uma saída só, e os outros recebem a recusa", juntos);
+  const denovo = await pedir(local, { membroId: ROSA, destino: "" });
+  ok(denovo.body && denovo.body.sucesso === false && denovo.body.motivo === "JA_SAIU", "o pedido de novo: a pessoa já saiu", denovo.body);
+  const s = (await q(`SELECT SaidaId, PedidoComo, PedidoPorMembroId, AvisoPorEmail, Conteudo FROM SaidasDoRol WHERE MembroId = ${ROSA}`))[0];
+  ok(s.PedidoComo === "SECRETARIA" && s.PedidoPorMembroId === DEBORA && s.AvisoPorEmail === null && JSON.parse(s.Conteudo).pedido.onde === `secretaria de ${nome}`,
+    "a linha: pedida pela secretaria, com quem pediu e de onde, sem aviso por e-mail", s);
+
+  const lista = await rota(local, undefined, undefined, { query: { mes: hoje.slice(0, 7) } });
+  const daRosa = lista.body.itens.find((i) => i.membroId === ROSA), doLucas = lista.body.itens.find((i) => i.membroId === LUCAS);
+  ok(lista.status === 200 && daRosa.como === "SECRETARIA" && daRosa.cartaId === s.SaidaId && doLucas.texto === "junto com o pai" && doLucas.sub === "8 anos", "a lista do mês da congregação", [daRosa, doLucas]);
+  ok(lista.body.itens.every((i) => i.congregacao === nome) && lista.body.congregacoes.length === 1 && lista.body.vagos.some((v) => /Tesoureiro/.test(v.cargo) && v.dia === hoje),
+    "só a congregação dela, com os cargos que ficaram vagos", [lista.body.congregacoes, lista.body.vagos]);
+  const daGeral = await rota(geral, undefined, undefined, { query: { mes: hoje.slice(0, 7) } });
+  ok(daGeral.body.itens === undefined && daGeral.body.areas.reduce((a, x) => a + x.total, 0) === daGeral.body.numeros.total && daGeral.body.numeros.secretaria >= 1,
+    "a Geral recebe por área, e as áreas somam o total", daGeral.body);
+  const p = (await rota(geral, "pedidas")).body.itens.find((i) => i.saidaId === s.SaidaId);
+  ok(p && p.pedidaPor === `Débora Secretária E2E106 · ${nome}` && p.cidade === "Belém - PA" && p.aviso === "SEM_EMAIL" && p.quando.slice(0, 10) === hoje && p.cartaId === s.SaidaId,
+    "quem pediu, para onde, quando (no dia de Belém) e o aviso", p);
+  const carta = await rota(local, "carta", s.SaidaId);
+  ok(carta.status === 200 && carta.body.pedida.por === `Débora Secretária E2E106, secretaria de ${nome}` && carta.body.pedida.quando.slice(0, 10) === hoje, "a carta para imprimir de novo diz quem pediu",
+    carta.body && carta.body.pedida);
+  const pdf = await rota(local, "carta", s.SaidaId, { query: { formato: "pdf" } });
+  ok(pdf.status === 200 && Buffer.from(pdf.body).subarray(0, 5).toString("latin1") === "%PDF-", "o PDF pela secretaria", pdf.status);
+  const deOutra = await rota(L.LIDER(DEBORA, ["pessoas"], [outra.Nome]), "carta", s.SaidaId), nada = await rota(local, "carta", 2147483000);
+  ok(deOutra.status === 404 && JSON.stringify(deOutra.body) === JSON.stringify(nada.body), "a carta de outra congregação: o mesmo 404 da que não existe", [deOutra.status, deOutra.body]);
+
+  // a página do QR, sem sessão: o endereço que está na carta, o código à mão, o selo trocado e o fim dos 30 dias
+  const url = new URL(carta.body.textos.qr.url), doQr = Object.fromEntries(url.searchParams);
+  const qr = await pelaEntrada("ConferirCarta", { query: doQr });
+  ok(url.pathname === "/carta" && qr.status === 200 && qr.body.situacao === "VERDADEIRA" && JSON.stringify(qr.body).includes("Rosa Idosa E2E106"), "o QR da carta: verdadeira, com os dados", [url.href, qr.body]);
+  const codigo = await pelaEntrada("ConferirCarta", { query: { c: carta.body.codigo } });
+  ok(codigo.status === 200 && codigo.body.situacao === "VERDADEIRA", "o código à mão: verdadeira", codigo.body);
+  const falsa = await pelaEntrada("ConferirCarta", { query: { p: doQr.p, s: (doQr.s[0] === "0" ? "1" : "0") + doQr.s.slice(1) } });
+  ok(falsa.body && falsa.body.situacao === "NAO_CONFERE" && !JSON.stringify(falsa.body).includes("Rosa"), "o selo trocado: não é verdadeira e não diz o nome", falsa.body);
+  await q("UPDATE SaidasDoRol SET DiaSaida = DATEADD(DAY, -31, @h) WHERE SaidaId = @id", { h: hoje, id: s.SaidaId });
+  const vencida = await pelaEntrada("ConferirCarta", { query: doQr });
+  ok(vencida.body.situacao === "APAGADA" && !/Rosa|Belém/.test(JSON.stringify(vencida.body)), "depois dos 30 dias: verdadeira, sem dado nenhum da pessoa", vencida.body);
+  ok((await rota(local, "carta", s.SaidaId)).status === 404, "e a secretaria não imprime mais");
 }
 async function pelaRota(c1, hoje) {
   console.log("== pela rota: a senha, a sessão restrita e a entrada de quem saiu ==");

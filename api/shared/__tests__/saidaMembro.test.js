@@ -231,6 +231,12 @@ describe("a impressão digital e o selo do QR", () => {
     expect(s.impressaoDigital(conteudo, sal)).toBe(s.impressaoDigital(outraOrdem, sal));
     expect(s.impressaoDigital(conteudo, sal)).toMatch(/^[0-9a-f]{64}$/);
   });
+  test("a impressão é a do que fica gravado: o campo sem valor, que some no JSON, não faz a carta verdadeira deixar de conferir", () => {
+    for (const estranho of [{ pedido: { como: "SECRETARIA", por: undefined, onde: "secretaria de Vila Nova" } }, { lista: [undefined, 1] }, { quando: new Date(0) }, { numero: NaN }]) {
+      const carta = { ...conteudo, ...estranho };
+      expect(s.impressaoDigital(JSON.parse(JSON.stringify(carta)), sal)).toBe(s.impressaoDigital(carta, sal));
+    }
+  });
   test("qualquer dado diferente muda a impressão", () => {
     expect(s.impressaoDigital({ ...conteudo, destino: "Belém - PA" }, sal)).not.toBe(s.impressaoDigital(conteudo, sal));
   });

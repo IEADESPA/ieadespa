@@ -160,7 +160,7 @@ async function principal() {
   ok(sim(guardada) && guardada.body.pessoa.faleceuEm === dia && guardada.body.falecimentoId === linha.FalecimentoId && guardada.body.temCertidao === false && guardada.body.linha.at(-1).texto === "Falecimento"
     && guardada.body.fatos.some(([r, v]) => r === "Família" && v === "a Zélia (viúva), 1 filho, 1 neto") && guardada.body.fatos.some(([r, v]) => r === "Informou" && v.startsWith("Zélia, a esposa")), "a ficha guardada", guardada.body);
   const g1 = await rol(alheia, "falecido", JOSE), g2 = await rol(alheia, "falecido", 2147483000), g3 = await rol(local, "falecido", ZELIA);
-  ok(g1.status === 404 && JSON.stringify(g1.body) === JSON.stringify(g2.body) && g3.status === 404, "a ficha guardada de fora: o mesmo 404 da que não existe; e quem está vivo não tem", [g1.status, g3.status]);
+  ok(g1.body.sucesso === false && JSON.stringify(g1) === JSON.stringify(g2) && g3.body.sucesso === false && !g3.body.pessoa, "a ficha guardada de fora: a mesma resposta da que não existe; e quem está vivo não tem", [g1, g3.body]);
 
   // a carta e o falecimento da mesma pessoa, juntos: só um vale
   const dois = await juntos([spec("falecimento", tDebora, { ...dados, membroId: SARA, viuvez: false }, "saidasDoRol"), spec("pedir", tDebora, { membroId: SARA, destino: "Belém - PA", filhos: [] }, "saidasDoRol")]);

@@ -6,7 +6,7 @@
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "IEADESPA: os valores cifrados pelo SOPS e os segredos de mentira dos testes"
 # (cada item abaixo basta sozinho para liberar o achado)
 # 1. A LINHA com um valor cifrado pelo SOPS + Age (SECRETS.md): o que aparece é o texto cifrado, que só abre com a chave privada
@@ -28,3 +28,13 @@ stopwords = [
   "chave-do-site-teste",
   "nao-usar-em-pro",
 ]
+
+# 3. O carimbo das telas (app/svelte/carimbo.json, gerado por front/scripts/carimbo.mjs): o SHA-256 público de cada arquivo da tela. Um nome de tela com
+#    "Secretaria" lembra "secret" e a regra genérica acusa o hash. Só a linha inteira "<tela>.js": "<64 hex>" e só NESSE arquivo (as duas condições juntas):
+#    qualquer outra coisa no carimbo, e a mesma linha em outro arquivo, continuam sendo pegas.
+[[allowlists]]
+description = "IEADESPA: os hashes do carimbo das telas"
+condition = "AND"
+paths = ['''^app/svelte/carimbo\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"[A-Za-z0-9_-]+\.js": "[0-9a-f]{64}",?\s*$''']

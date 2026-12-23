@@ -164,6 +164,11 @@
             <button class="btn-aba btn-menu-principal" id="btnMenuVida" type="button" data-on-click="irMenuPrincipalCasca" data-args-click='["vida"]'><span class="icone" data-icone="igreja" aria-hidden="true"></span><span class="rotulo">Minha vida na igreja</span></button>
             <button class="btn-aba btn-menu-principal" id="btnMenuPerfil" type="button" data-on-click="irMenuPrincipalCasca" data-args-click='["perfil"]'><span class="icone" data-icone="pessoa" aria-hidden="true"></span><span class="rotulo">Meu Perfil</span></button>
           </div>
+          <!-- FASE 10, saída do rol (02/12/2026, r29/r31) — a casca SÓ DAS CARTAS: quem saiu do rol com a carta de mudança entra por 30 dias só para baixar as
+               cartas; o menu tem só "Minhas cartas" e o resto some (body.sessao-cartas, style.css; modulos/casca.js, abrirCascaDasCartas) -->
+          <div class="menu-cartas-casca" id="menuCartasCasca" hidden>
+            <button class="btn-aba btn-menu-principal ativo" id="btnMenuCartas" type="button" aria-current="page"><span class="icone" data-icone="doc" aria-hidden="true"></span><span class="rotulo">Minhas cartas</span></button>
+          </div>
           <button class="btn-aba ativo" id="btnAbaMeupainel" data-on-click="irPilulaCelular" data-args-click='["inicio"]'><span class="icone" data-icone="casa" aria-hidden="true"></span><span class="rotulo">Início</span></button>
           <div class="submenu-aba" id="submenuMeupainel">
             <button class="btn-subaba ativo" id="btnSubMeupainelPerfil" data-on-click="mostrarSubAbaMeupainel" data-args-click='["perfil"]'><span class="icone" data-icone="casa" aria-hidden="true"></span><span class="rotulo">Início</span></button>
@@ -607,6 +612,8 @@
           <button type="button" class="pilula-celular" data-pilula="avisos" data-on-click="irPilulaCelular" data-args-click='["avisos"]'>Avisos <span class="pilula-numero" id="pilulaAvisosNumero" style="display:none;"></span></button>
         </nav>
         <div id="crsFaixa" class="crs-faixa" role="status" aria-live="polite" style="display:none;"></div>
+        <!-- FASE 10, saída do rol — "Minhas cartas", a única tela da casca só das cartas (a tela Svelte: front/src/membros/minha-vida/MinhasCartas.svelte) -->
+        <section class="tela-minhas-cartas" id="telaMinhasCartas" hidden><div id="minhasCartasRaiz"></div></section>
 
       <!-- ABA: MEU PAINEL (sempre visível, todo mundo tem) — dividida em 3 sub-abas
            (submenu na barra lateral, ver #submenuMeupainel) pra não virar uma página
@@ -900,11 +907,12 @@
         <div id="subMeupainelCartas" class="sub-aba-secretaria" style="display:none;">
           <h3>📨 Cartas de Trânsito</h3>
           <p class="subtitle">Tire você mesmo a sua <strong>Carta de Recomendação</strong> (Reg. Art. 131 §1º), sempre que precisar: ela sai na hora, sem ninguém liberar, diz a sua situação de hoje na Igreja e vale por 30 dias.</p>
-          <!-- #118 (04/12/2026): a carta de mudança antiga ficava "confirmada" sem chegar a ninguém; a nova é a saída do rol da #78, que ainda não está no ar -->
-          <p class="subtitle">A <strong>carta de mudança</strong> ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.</p>
+          <!-- #78: a carta de mudança é a saída do rol, na tela nova "Pedir a minha carta" (modulos/pessoas.js, solicitarCarta) -->
+          <p class="subtitle">A <strong>carta de mudança</strong> é a sua saída do rol, para ir para outra igreja: ela também sai na hora, sem ninguém aprovar.</p>
           <p class="subtitle">O <strong>Atestado de Trânsito Supletivo</strong> não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação.</p>
           <div class="barra-lista">
             <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["RECOMENDACAO"]'>✉️ Carta de Recomendação</button>
+            <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["MUDANCA"]'>📤 Carta de Mudança</button>
           </div>
           <p id="resultadoSolicitacaoCarta" class="subtitle"></p>
           <div id="cxMinhasCartas"></div>
@@ -3255,8 +3263,8 @@
         <h3>Radar de Abandono Material (Reg. Art. 11)</h3>
         <p class="subtitle">Membros Sem Comunhão com Data de Afastamento lançada na ficha
           (aba Pessoas). Depois de 90 dias, fica liberado abrir o procedimento sumário de
-          constatação — notificação seguida de 15 dias de prazo de defesa antes da CLI
-          poder homologar a perda de membresia.</p>
+          constatação — notificação seguida de 15 dias de prazo de defesa. Depois, a Geral
+          confere e a Câmara de liderança aprova, em <strong>Membros › Abandono</strong>.</p>
         <div class="rolagem-tabela"><div id="resultadoRadarAbandono"></div></div>
 
         <hr />
@@ -3295,9 +3303,9 @@
 
         <hr />
         <h3>Procedimentos</h3>
-        <p class="subtitle">Notificação e edital ficam registrados aqui mesmo (o sistema
-          não envia e-mail/SMS). Recurso à Assembleia não tem efeito suspensivo — a perda
-          já vale a partir da homologação.</p>
+        <p class="subtitle">No Abandono Material, a pessoa recebe o aviso no sino e por e-mail; no Digital, a
+          notificação final é a do canal escolhido. Recurso à Assembleia não tem efeito suspensivo —
+          a perda já vale a partir da reunião da Câmara de liderança.</p>
         <div class="rolagem-tabela"><div id="resultadoListaAbandono"></div></div>
       </div>
 

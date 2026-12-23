@@ -76,8 +76,10 @@ function urlComSas(fotoUrlOuNomeBlob) {
 async function excluirFoto(membroId) {
   try {
     await getContainerClient(CONTAINER_FOTOS).getBlockBlobClient(`membro-${membroId}`).deleteIfExists();
+    return true;
   } catch (e) {
     console.error("Falha ao excluir foto do Blob Storage (ignorado):", e.message);
+    return false;   // como em excluirDocumento: o apagamento de quem saiu registra a pendência (shared/apagamentoSaida.js)
   }
 }
 

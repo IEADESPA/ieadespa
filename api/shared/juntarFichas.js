@@ -211,6 +211,7 @@ const BLOQUEIO = {
   TrilhaMatriculas: "as duas fichas estão na mesma trilha de formação em andamento: encerre a da ficha que sai",
   SetoresTecnicosMembros: "as duas fichas estão no mesmo Setor Técnico: encerre o vínculo da ficha que sai",
   ComissaoMembros: "as duas fichas estão na mesma comissão: encerre a da ficha que sai",
+  SaidasDoRol: "as duas fichas já saíram do rol, cada uma com a sua carta: registre antes a volta de uma delas",
   EventoOrganizadores: "as duas fichas organizam o mesmo evento: tire a da ficha que sai"
 };
 const rotuloDaTabela = (t) => (Object.prototype.hasOwnProperty.call(ROTULOS, t) ? ROTULOS[t] : null);

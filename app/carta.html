@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0a2342" />
+  <title>Conferir carta de mudança — IEADESPA</title>
+  <!-- FASE 10, Membros, missão B, fatia 2 (#78) — a página PÚBLICA (sem login) que o QR da carta de mudança abre, no endereço curto /carta (rodada 31, "A página
+       que o QR abre"). Até o 30º dia, os dados da carta para comparar com o papel; depois, só que a carta é verdadeira. Sem a câmera, o código do rodapé.
+       Quem decide o que mostrar é a API (api/ConferirCarta). Autônoma: não carrega o app, não usa cookie nem armazenamento local, e o service worker não a
+       guarda. A resposta entra sempre por textContent. "so-note" só aparece no notebook, e "so-cel", só no celular (o desenho encurta os textos). -->
+  <link rel="icon" href="icones/icone-192.png" />
+  <link rel="stylesheet" href="conferir-termo.css" />
+  <link rel="stylesheet" href="carta.css" />
+</head>
+<body>
+  <header class="barra">
+    <img src="icones/icone-192.png" alt="" width="38" height="38" />
+    <div class="marca"><strong>IEADESPA</strong><span>Conferir um documento</span></div>
+  </header>
+  <main class="pagina">
+    <div class="coluna larga">
+      <section id="selo" class="selo espera" role="status" aria-live="polite" hidden>
+        <span id="seloIcone" class="ic" aria-hidden="true"></span>
+        <div><h1 id="seloTitulo"></h1><p id="seloNote" class="so-note"></p><p id="seloCel" class="so-cel"></p></div>
+      </section>
+      <section id="cartaoDados" class="cartao" aria-labelledby="titDados" hidden>
+        <h2 id="titDados"></h2>
+        <dl id="dados" class="fatos"></dl>
+      </section>
+      <section id="cartaoFazer" class="cartao" aria-labelledby="titFazer" hidden>
+        <h2 id="titFazer">O que fazer</h2>
+        <ul class="vai">
+          <li><span class="mini" data-icone="erro" aria-hidden="true"></span><span>Não aceite a carta: o papel pode ter sido alterado</span></li>
+          <li><span class="mini" data-icone="pessoa" aria-hidden="true"></span><span>Peça à pessoa a carta original, em PDF ou impressa</span></li>
+          <li><span class="mini" data-icone="igreja" aria-hidden="true"></span><span>Na dúvida, fale com a Secretaria Geral da IEADESPA</span></li>
+        </ul>
+      </section>
+      <div id="apagou" class="aviso info" hidden><span data-icone="ajuda" aria-hidden="true"></span>
+        <div><strong id="apagouTit"></strong> <span class="so-note">como manda a lei de proteção de dados. Por isso a página não mostra mais o nome nem o histórico: confira esses dados no papel.</span><span class="so-cel">como manda a lei. Confira o nome e o histórico no papel.</span></div></div>
+      <form id="form" class="cartao form" autocomplete="off" hidden>
+        <h1>Conferir sem a câmera</h1>
+        <p class="explica">Digite o código que está no rodapé do documento, ao lado do QR.</p>
+        <div class="campo">
+          <label for="codigo">Código do documento</label>
+          <div class="entrada"><span data-icone="busca" aria-hidden="true"></span>
+            <input id="codigo" name="codigo" inputmode="text" maxlength="9" spellcheck="false" autocapitalize="characters" aria-describedby="erro" /></div>
+          <p id="erro" class="erro" role="alert"></p>
+        </div>
+        <button id="botao" type="submit"><span data-icone="ok" aria-hidden="true"></span>Conferir</button>
+      </form>
+      <p id="comoE" class="nota" hidden>O código tem 3 letras ou números, um traço e mais 3, como K7P-4M2.</p>
+    </div>
+    <div id="lado" class="coluna" hidden>
+      <section id="cartaoHist" class="cartao" aria-labelledby="titHist" hidden>
+        <h2 id="titHist">O histórico da carta</h2>
+        <dl id="historico" class="fatos"></dl>
+      </section>
+      <p id="ate" class="nota so-note"></p>
+      <section id="cartaoConfere" class="cartao so-note" aria-labelledby="titConfere" hidden>
+        <h2 id="titConfere">O que esta página confere</h2>
+        <ul class="vai">
+          <li><span class="mini" data-icone="qr" aria-hidden="true"></span><span>O protocolo existe e foi emitido pela IEADESPA</span></li>
+          <li><span class="mini" data-icone="digital" aria-hidden="true"></span><span id="confereComo"></span></li>
+          <li><span class="mini" data-icone="cadeado" aria-hidden="true"></span><span id="confereDados"></span></li>
+        </ul>
+      </section>
+      <p id="geral" class="nota" hidden>Precisa confirmar com a igreja? Fale com a Secretaria Geral da IEADESPA, com o protocolo da carta.</p>
+    </div>
+    <div id="alerta" class="aviso alerta" hidden><span data-icone="alerta" aria-hidden="true"></span>
+      <div><span class="so-note">Se algo no papel estiver diferente destes dados, a carta foi alterada: não a aceite.</span><span class="so-cel">Algo diferente no papel? A carta foi alterada: não a aceite.</span></div></div>
+    <p id="ateCel" class="nota so-cel" hidden></p>
+  </main>
+  <script src="carta.js"></script>
+</body>
+</html>

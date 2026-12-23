@@ -10,15 +10,19 @@ as fichas das congregações da área dele, mas quem cadastra e corrige é a sec
    mudar nem excluir)"**. Não marque "Pessoas" no mesmo papel: "Pessoas" já inclui o ver e também deixa mudar.
 2. Em **Permissões › Atribuir acesso a uma pessoa**, escolha a pessoa, o papel e o lugar (a área, por exemplo).
 
+Ao salvar, o sistema pode pedir a **chave do aparelho** (a digital ou o rosto) de novo: ele pede quando a última
+confirmação já tem mais de 10 minutos. Confirme, e ele salva sozinho. É assim ao mudar um papel, dar um acesso e criar
+ou encerrar uma cadeira de órgão.
+
 Para deixar a pessoa mudar o cadastro depois, basta marcar "Pessoas" no papel e desmarcar o "só ver". Quem já tem o
 papel passa a mudar na próxima entrada.
 
 ## O que quem só vê encontra
 
-- No **Membros**: o Painel, as Pessoas e as Transferências, do seu lugar.
+- No **Membros**: o Painel, as Pessoas, as Transferências e a lista das Saídas, do seu lugar.
 - A ficha abre inteira, com o CPF mascarado. O botão **Mostrar** do CPF não aparece.
-- Não aparecem: Cadastrar, a fila de cadastros, os Desligamentos, os cuidados com o cadastro e os botões de mudar,
-  decidir ou cancelar.
+- Não aparecem: Cadastrar, a fila de cadastros, o Abandono, os cuidados com o cadastro e os botões de mudar, decidir
+  ou cancelar. Das Saídas, não abrem a carta nem o que fica guardado de quem saiu.
 - Mesmo que alguém tente gravar por fora da tela, o sistema recusa. Também ficam fechados para quem só vê, até na
   Geral: o CPF inteiro, a carta, o certificado de apresentação, a importação e o PDF e o QR da credencial de outra
   pessoa. A própria credencial continua aberta.

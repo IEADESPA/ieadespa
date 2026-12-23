@@ -3,7 +3,12 @@
 // (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha (a própria, do login
 // novo de 03/12/2026, ou a do cargo de antes, que a passagem aceita), papel do nível geral
 // (GestaoLideranca só aceita o geral) e sem a recertificação da permissão vencida (o login a tira da sessão). Usado pela medida cautelar e pelo cadastro.
+// Conta também quem administra só pelo cargo da Geral posto na Estrutura (#242), enquanto o mandato vale.
+const { COM_OS_CARGOS, MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
 
+const SEM_RECERTIFICACAO_VENCIDA = (membro) => `NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
+                    WHERE r.MembroId = ${membro} AND r.Permissao = N'permissoes' AND r.Status = 'EXPIRADA'
+                      AND r.RecertificacaoId = (SELECT MAX(r2.RecertificacaoId) FROM RecertificacoesAcesso r2 WHERE r2.MembroId = ${membro} AND r2.Permissao = N'permissoes'))`;
 const PODE_ADMINISTRAR = `
   SELECT DISTINCT l.MembroId
   FROM Lideranca l
@@ -14,9 +19,14 @@ const PODE_ADMINISTRAR = `
     AND (l.EscopoTipo IS NULL OR l.EscopoTipo IN ('GLOBAL', 'DEPARTAMENTO'))
     AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
-    AND NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
-                    WHERE r.MembroId = l.MembroId AND r.Permissao = N'permissoes' AND r.Status = 'EXPIRADA'
-                      AND r.RecertificacaoId = (SELECT MAX(r2.RecertificacaoId) FROM RecertificacoesAcesso r2 WHERE r2.MembroId = l.MembroId AND r2.Permissao = N'permissoes'))`;
+    AND ${SEM_RECERTIFICACAO_VENCIDA("l.MembroId")}`;
+// quem administra só pelo mandato (quem já administra por Permissões está na conta de cima)
+const ADMINISTRAM_PELO_MANDATO = `${COM_OS_CARGOS}
+  SELECT DISTINCT em.MembroId ${MANDATOS_COM_PAPEL}
+    AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
+    AND EXISTS (SELECT 1 FROM SenhasPessoa s WHERE s.MembroId = em.MembroId AND s.Provisoria = 0)
+    AND ${SEM_RECERTIFICACAO_VENCIDA("em.MembroId")}
+    AND em.MembroId NOT IN (${PODE_ADMINISTRAR})`;
 
 // Numa consulta só: se a pessoa tem cargo de liderança vigente, se ela é uma das que administram os acessos e quantas outras administram.
 // `executor`: o pool ou a transação de quem chama; `hoje`: o dia de Brasília (AAAA-MM-DD).
@@ -27,7 +37,11 @@ async function situacaoDoCargo(executor, sql, membroId, hoje) {
            CASE WHEN EXISTS (SELECT 1 FROM Administram WHERE MembroId = @id) THEN 1 ELSE 0 END AS AlvoAdministra,
            (SELECT COUNT(*) FROM Administram WHERE MembroId <> @id) AS Outros`);
   const l = (r.recordset && r.recordset[0]) || {};
-  return { temCargoVigente: Number(l.TemCargoVigente) === 1, alvoAdministra: Number(l.AlvoAdministra) === 1, outros: Number(l.Outros) || 0 };
+  const m = await executor.request().input("hoje", sql.Date, hoje).query(ADMINISTRAM_PELO_MANDATO);
+  const peloMandato = ((m && m.recordset) || []).map((x) => Number(x.MembroId));
+  const alvo = Number(membroId);
+  return { temCargoVigente: Number(l.TemCargoVigente) === 1, alvoAdministra: Number(l.AlvoAdministra) === 1 || peloMandato.includes(alvo),
+    outros: (Number(l.Outros) || 0) + peloMandato.filter((id) => id !== alvo).length };
 }
 
 const ficariaSemAdministrador = (s) => !!s && s.alvoAdministra && s.outros === 0;
@@ -49,17 +63,14 @@ async function conferirUltimoNaTransacao(rq, sql, membroId, hoje) {
 
 const MENSAGEM_ULTIMO = "Não é possível: esta pessoa é a única que administra os acessos (permissão \"permissoes\") e ninguém mais conseguiria conceder ou devolver acesso depois. Conceda a permissão a outra pessoa antes.";
 
-// A saída que o próprio membro pede (a Carta de Mudança confirmada por ele) não se barra pela trava: o membro sai sozinho, seja qual for o cargo (regra do
-// responsável, "A movimentação", 23/11/2026). Quando quem sai é a última pessoa que administra os acessos, a Geral (quem tem "pessoas" no nível geral) é avisada
-// NA CONFIRMAÇÃO, enquanto ainda há tempo de conceder a permissão a outra pessoa: no sininho e pelos canais da regra ACESSO_ULTIMO_ADMIN_SAINDO (migração
-// 302). O aviso não leva o nome (vai também por e-mail): só o número da carta. Nunca falha para quem chama: devolve { avisados, falhas }.
+// A saída que o próprio membro pede (a carta de mudança) não se barra pela trava: o membro sai sozinho, seja qual for o cargo (regra do responsável, "A
+// movimentação", 23/11/2026). Quando quem sai é a última pessoa que administra os acessos, a Geral (quem tem "pessoas" no nível geral, menos a própria pessoa)
+// é avisada no sininho e pelos canais da regra ACESSO_ULTIMO_ADMIN_SAINDO (migração 302). O aviso não leva o nome (vai também por e-mail). Nunca falha para
+// quem chama: devolve { avisados, falhas }.
 const REGRA_AVISO_ULTIMO = "ACESSO_ULTIMO_ADMIN_SAINDO";
-async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
+async function avisarGeral(pool, { membroId, titulo, mensagem, referenciaTabela, referenciaId }) {
   const { resolverDestinatariosPorPermissao, criarNotificacao } = require("./notificacoes");
   const { enviarCanaisNotificacao } = require("./notificacaoMotor");
-  const titulo = "A última pessoa que administra os acessos está saindo";
-  const mensagem = `A Carta de Mudança nº ${cartaId} foi confirmada pela última pessoa que administra os acessos do sistema (permissão "permissoes"). `
-    + "Quando a carta for processada, os cargos dela ficam vagos e ninguém mais conseguirá conceder ou devolver acesso: conceda a permissão \"permissoes\" a outra pessoa antes disso (aba Cartas da Secretaria).";
   let avisados = 0, falhas = 0;
   let destinatarios = [];
   try {
@@ -70,7 +81,7 @@ async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
   }
   for (const d of destinatarios) {
     try {
-      const { criada, notificacaoId } = await criarNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, titulo, mensagem, categoria: "ADMINISTRACAO", referenciaTabela: "CartasTransito", referenciaId: cartaId });
+      const { criada, notificacaoId } = await criarNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, titulo, mensagem, categoria: "ADMINISTRACAO", referenciaTabela, referenciaId });
       if (criada) await enviarCanaisNotificacao(pool, { regraChave: REGRA_AVISO_ULTIMO, destinatarioMembroId: d.membroId, notificacaoId, titulo, mensagem, categoria: "ADMINISTRACAO", email: d.email, aguardarEntrega: false });
       avisados++;
     } catch (e) {
@@ -80,5 +91,16 @@ async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
   }
   return falhas ? { avisados, falhas } : { avisados };
 }
+// A saída com a carta nova (FASE 10, missão B, fatia 1) vale na hora: os cargos já ficaram vagos quando o aviso sai. O texto diz isso (o da carta antiga
+// falava de "antes do processamento"). Sem o nome (vai também por e-mail): só o protocolo. Texto da construção, "para conferir".
+async function avisarGeralSaidaDoUltimoPelaCarta(pool, { saidaId, protocolo, membroId }) {
+  return avisarGeral(pool, {
+    membroId, referenciaTabela: "SaidasDoRol", referenciaId: saidaId,
+    titulo: "Saiu a última pessoa que administrava os acessos",
+    mensagem: `A última pessoa que administrava os acessos do sistema (permissão "permissoes") saiu do rol com a carta de mudança (protocolo ${protocolo}). `
+      + "Os cargos dela já ficaram vagos e ninguém mais consegue conceder ou devolver acesso pelo sistema: procure o suporte do sistema para dar a permissão \"permissoes\" a outra pessoa."
+  });
+}
 
-module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimo, REGRA_AVISO_ULTIMO };
+module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimoPelaCarta,
+  REGRA_AVISO_ULTIMO };

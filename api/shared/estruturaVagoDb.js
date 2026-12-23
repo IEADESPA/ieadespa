@@ -22,20 +22,21 @@ const alvoDe = (l, lug, caso) => {
   const subiu = caso.tipo === "novo2" && caso.subiu ? caso.subiu : null;
   const quem = subiu ? `${vago.ehEla(subiu.sexo, subiu.nome) ? "a" : "o"} ${String(subiu.nome || "").trim().split(/\s+/)[0]}` : null;
   return { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: lug.tipo, lugarId: lug.id, rotulo: l.rotulo, lugarNome: lug.nome, vagoDesde: l.vagoDesde ?? null,
-    ...(quem ? { subiu: quem } : {}) };
+    ...(quem ? { subiu: quem } : {}), ...(l.proximo ? { jaPosto: true } : {}) };
 };
 
-// GET estrutura/vagos: { nivel, onde, numeros, linhas } — o local (as congregações dele), a área (as áreas que alcança inteiras, a diretoria delas e as
+// GET estrutura/vagos: { nivel, onde, numeros, linhas, lugares } — o local (as congregações dele), a área (as áreas que alcança inteiras, a diretoria delas e as
 // congregações) e a Geral (tudo, com a causa e quem saiu).
 async function vagos(pool, visao, hoje) {
   const { nivel, congs, areas } = await db.lugaresDoNivel(pool, visao);
   const [cargos, mandatos] = await Promise.all([db.lerTodosCargos(pool), db.lerMandatosDoPainel(pool, nivel, congs.map((c) => c.id), areas.map((a) => a.id), anoDe(hoje))]);
   const concessoes = auth.concessoesDaVisao(visao);
   const ano = anoDe(hoje);
-  const doLugar = (tipo, id) => mandatos.filter((x) => x.escopoTipo === tipo && (x.escopoId ?? null) === (id ?? null) && Number(String(x.inicio).slice(0, 4)) <= ano);
+  const doLugar = (tipo, id) => mandatos.filter((x) => x.escopoTipo === tipo && (x.escopoId ?? null) === (id ?? null));
   const lugar = (tipo, id, nome, extra, lista, nivelDoCargo, nomes) => {
     const ms = doLugar(tipo, id);
-    return { tipo, id, nome, ...extra, cargos: lista, mandatos: ms,
+    // a causa sai dos mandatos até este ano; a diretoria lê também o do ano que vem, para dizer quem começa (#255)
+    return { tipo, id, nome, ...extra, cargos: lista, mandatos: ms.filter((x) => Number(String(x.inicio).slice(0, 4)) <= ano),
       diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(lista, ms, hoje), lista, concessoes, nivelDoCargo, nomes) };
   };
   const lugares = [
@@ -48,7 +49,9 @@ async function vagos(pool, visao, hoje) {
     : congs.length === 1 ? `de ${congs[0].nome}` : "das suas congregações";
   // "Os cargos da diretoria da área estão todos com gente." (a nota da área)
   const areaCompleta = nivel === "area" ? !r.linhas.some((x) => x.lugarTipo === "AREA") : null;
-  return { nivel, onde, numeros: r.numeros, linhas: r.linhas, areaCompleta };
+  // as congregações do nível, para os cargos vagos em Membros mostrarem também as que não têm nenhum (#78)
+  return { nivel, onde, numeros: r.numeros, linhas: r.linhas, areaCompleta,
+    lugares: congs.map((c) => ({ id: c.id, nome: c.nome, area: c.areaNome })) };
 }
 
 // ---------- "O 2º passa a 1º" (r36-subir) ----------

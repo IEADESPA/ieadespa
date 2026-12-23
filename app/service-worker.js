@@ -139,7 +139,10 @@
 // v125 (22/12/2026): as cartas do membro (#226) mudam o index.html, o script.js e o pessoas.js. Acima da v124 do ramo da Estrutura, para não colidir.
 // v126 (22/12/2026): a Carta de Recomendação sem empecilho (#241) muda o index.html, o script.js, o pessoas.js e o style.css. Acima da v125 do ramo das cartas (#226).
 // v127 (22/12/2026): os meses do batismo (#247): o index.html e o consagracoes.js. Acima da v126 da Carta (#241), para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v127";
+// v130 (23/12/2026): a Estrutura com a diretoria da Geral (#242), sobre os meses do batismo (a v127). A 128 e a 129 são de outros ramos.
+// v131 (23/12/2026): a Estrutura no menu de quem tem o acesso do cargo (#264) e as telas do Financeiro de quem tem dois cargos (#265). Sobre a v130 da Estrutura (#242).
+// v133 (23/12/2026): a saída do rol com a carta de mudança (#78) muda o index.html, o script.js, o casca.js, o pessoas.js e o style.css. Sobre a v131 do acesso (#264 e #265).
+const CACHE_NOME = "ieadespa-app-shell-v133";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {
@@ -174,6 +177,8 @@ self.addEventListener("fetch", (evento) => {
   if (url.pathname === "/conferir.html" || url.pathname === "/conferir.js") return;
   // Estrutura F4 (04/12/2026) — a página pública do QR do termo de posse também passa direto: o endereço leva o código de conferência do termo
   if (url.pathname === "/conferir-termo.html" || url.pathname === "/conferir-termo.js") return;
+  // Membros, missão B, fatia 2 (#78) — a página pública do QR da carta de mudança também passa direto: o endereço leva o selo da carta
+  if (url.pathname === "/carta" || url.pathname === "/carta.html" || url.pathname === "/carta.js") return;
   // FASE 10, Financeiro, parte 10 (#127) — a página pública do QR do recibo do repasse e das folhas do mural também passa direto: o endereço leva o código do papel
   if (url.pathname === "/conferir-financeiro.html" || url.pathname === "/conferir-financeiro.js") return;
   // v9.5 — a página do mapa do Google (moldura com sandbox) passa direto: nunca cai no index.html nem fica guardada

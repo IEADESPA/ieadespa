@@ -56,12 +56,22 @@ const vigente = (m, hoje) => !m.encerradoEm && m.inicio <= hoje && m.fim >= hoje
 function ultimaSaida(doLugar, hoje) {
   const saidas = (doLugar || [])
     .map((m) => ({ m, saiu: m.encerradoEm ? m.encerradoEm : m.fim < hoje ? diaSeguinte(m.fim) : null }))
-    .filter((x) => x.saiu && x.saiu <= hoje)
+    .filter((x) => x.saiu && x.saiu <= hoje && !(x.m.inicio > x.saiu))   // o desfeito antes de começar nunca esteve no cargo
     .sort((a, b) => (a.saiu < b.saiu ? 1 : a.saiu > b.saiu ? -1 : 0));
   return saidas[0] || null;
 }
 
-// A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu).
+// Quem já foi posto e ainda não começou (#255: em dezembro se põe o cargo de 01/01), o mais próximo: { nome, inicio, texto } ou null. É só informação da
+// linha: não dá o cargo antes da hora nem tira quem está hoje. `atual`: o mandato de quem está.
+function proximoNoCargo(doLugar, atual, hoje) {
+  const m = doLugar.filter((x) => !x.encerradoEm && x.inicio > hoje).sort((a, b) => (a.inicio < b.inicio ? -1 : 1))[0];
+  if (!m) return null;
+  const nome = nomeComTitulo(m.nome, m.cargoMinisterial);
+  const dia = `${dataCurta(m.inicio)}/${m.inicio.slice(0, 4)}`;
+  return { nome, inicio: m.inicio, texto: atual && atual.membroId === m.membroId ? `continua a partir de ${dia}` : `${nome} começa em ${dia}` };
+}
+
+// A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu) e, se já houver, quem começa depois.
 // `cargos`: [{ cargoId, nome, posicoes, ordem, cobrado }]; `mandatos`: os do lugar, de qualquer ano, [{ cargoId, posicao, membroId, nome, inicio, fim, encerradoEm, motivo }].
 function montarDiretoria(cargos, mandatos, hoje) {
   const linhas = [];
@@ -71,7 +81,8 @@ function montarDiretoria(cargos, mandatos, hoje) {
     for (let posicao = 1; posicao <= Math.max(1, Number(c.posicoes) || 1); posicao++) {
       const doLugar = (mandatos || []).filter((m) => m.cargoId === c.cargoId && Number(m.posicao) === posicao);
       const atual = doLugar.find((m) => vigente(m, hoje));
-      const base = { cargoId: c.cargoId, posicao, rotulo: rotuloDoCargo(c, posicao), cobrado: !!c.cobrado };
+      const proximo = proximoNoCargo(doLugar, atual, hoje);
+      const base = { cargoId: c.cargoId, posicao, rotulo: rotuloDoCargo(c, posicao), cobrado: !!c.cobrado, ...(proximo ? { proximo } : {}) };
       if (atual) {
         linhas.push({ ...base, vago: false, mandatoId: atual.mandatoId ?? null, membroId: atual.membroId, nome: nomeComTitulo(atual.nome, atual.cargoMinisterial), ate: atual.fim });
         continue;
@@ -166,6 +177,9 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
 const CARGO_DIRIGENTE = "Dirigente";
 const CARGO_PASTOR_DE_AREA = "Pastor de área";
 const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
+// OS CARGOS DA GERAL DÃO O ACESSO DA GERAL (#242, 22/12/2026): só põe quem, na mesma concessão da Geral, também tem a permissão de dar acesso ("permissoes").
+// Só com a Estrutura, a pessoa daria a outra um acesso maior que o dela.
+const daAcessoDaGeral = (c) => concessaoGeral(c) && Array.isArray(c.permissoes) && c.permissoes.includes("permissoes");
 const alcanca = (c, nomes) => {
   if (!c || !Array.isArray(nomes) || !nomes.length) return false;
   if (c.escopoCongregacoes === "TODAS") return true;
@@ -184,7 +198,7 @@ function concessoesQuePoem(concessoes, alvo) {
     return alvo.semDirigente === true ? [...daGeral, ...doLocal, ...daArea] : [...daGeral, ...doLocal];
   }
   if (alvo.nivelDoCargo === "AREA") return alvo.cargo === CARGO_PASTOR_DE_AREA ? daGeral : [...daGeral, ...daArea];
-  if (alvo.nivelDoCargo === "GERAL") return daGeral;
+  if (alvo.nivelDoCargo === "GERAL") return daGeral.filter(daAcessoDaGeral);
   return [];
 }
 // A pessoa de OUTRA congregação (22/12/2026): a diretoria da congregação é só de membro dela, também quando é a Geral que põe. A recusa diz onde a pessoa é

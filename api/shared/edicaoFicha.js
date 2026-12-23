@@ -41,20 +41,18 @@ const CAMPOS = {
   ministranteRito: { coluna: "MinistranteRito", rotulo: "Ministrante do rito", tipo: "texto", max: 150, grupo: "Na igreja", membro: "SUGERIR" }
 };
 // O que NÃO muda por aqui e por onde muda (a tela mostra o caminho certo). Sem protótipo: "constructor" ou "__proto__" vindos de fora não viram mensagem.
-// #118 (04/12/2026): a situação e a saída diziam "muda pelo desligamento, pela carta ou pelo processo" — caminhos que saíram do menu com as telas antigas. Até a
-// saída do rol nova (#78) entrar, a frase diz a verdade de hoje: a baixa ainda não está no sistema.
-const FRASE_BAIXA_DE_HOJE = "A situação no rol não muda por aqui. A baixa de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja) ainda não está no "
-  + "sistema: vem com a tela de Desligamentos.";
-const FRASE_SAIDA_DE_HOJE = "A saída do rol ainda não está no sistema: vem com a tela de Desligamentos.";
+// Desde a #78 (23/12/2026), a saída do rol tem as telas dela: Membros › Saídas (a carta e o falecimento) e Membros › Abandono.
+const FRASE_DA_SAIDA = "A saída do rol é em Membros › Saídas (a carta de mudança e o falecimento) ou em Membros › Abandono.";
+const FRASE_DA_SITUACAO = `A situação no rol não muda por aqui. ${FRASE_DA_SAIDA}`;
 const OUTRO_CAMINHO = Object.assign(Object.create(null), {
   congregacaoId: "A congregação muda pela transferência.",
   cargoMinisterial: "O cargo muda pela esteira de consagração (a Secretaria Geral corrige no cadastro completo).",
-  status: FRASE_BAIXA_DE_HOJE,
-  situacaoMembro: FRASE_BAIXA_DE_HOJE,
+  status: FRASE_DA_SITUACAO,
+  situacaoMembro: FRASE_DA_SITUACAO,
   dizimistaFiel: "\"Dizimista fiel\" só a Secretaria Geral afirma, no cadastro completo.",
   extensaoId: "A Extensão da Tenda muda pelo cadastro completo ou pela transferência.",
-  motivoSaida: FRASE_SAIDA_DE_HOJE,
-  dataSaida: FRASE_SAIDA_DE_HOJE
+  motivoSaida: FRASE_DA_SAIDA,
+  dataSaida: FRASE_DA_SAIDA
 });
 
 const ehCampo = (chave) => typeof chave === "string" && Object.prototype.hasOwnProperty.call(CAMPOS, chave);

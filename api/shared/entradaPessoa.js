@@ -12,7 +12,7 @@
 //    também, seja qual for o nível do cargo: `pedeChave`.
 //  - (FASE 10, a Estrutura, F5, 04/12/2026) o cargo da Estrutura que vale hoje (o termo de posse aceito e os 90 dias de membro: shared/acessoPeloCargo.js)
 //    entra na sessão da liderança como uma concessão por mandato; quem não tem linha de Lideranca e tem cargo que vale entra como liderança só com elas.
-//    Os cargos da Geral não dão acesso por aí (seguem pela Lideranca e pela chave do aparelho).
+//    O cargo da Geral posto na Estrutura (#242, 22/12/2026) entra do mesmo jeito, com a chave do aparelho e o termo de confidencialidade: `pedeChave`.
 // A senha certa de quem não é da Geral vale como confirmação recente (fator "SENHA", 10 min) para a confirmação reforçada dos atos sensíveis; na Geral, só a
 // chave vale. O aparelho lembrado renova a MESMA sessão sem confirmação nenhuma (fator "NENHUM"): a digital volta nos atos de dinheiro grande.
 const auth = require("./auth");
@@ -24,13 +24,23 @@ const aparelho = require("./aparelhoLembrado");
 const delegacoes = require("./delegacoes");
 const acessoPeloCargo = require("./acessoPeloCargo");
 const { temMedidaQueVale } = require("./medidaCautelar");
+const { lerQuemSaiuComCartaViva } = require("./saidaRolDb");
 
 const TIPO_MEMBRO = "Membro (autoatendimento)";
+const TIPO_CARTAS = "Membro (cartas)";
 const MENSAGEM_SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
 
 async function lerMembroAtivo(pool, membroId) {
   return (await pool.request().input("id", sql.Int, membroId)
     .query(`SELECT MembroId, Nome, DataNascimento FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)).recordset[0] || null;
+}
+// Quem pode entrar: a ficha ativa; ou a de quem saiu do rol com a carta ainda viva (a saída do rol, D3: 30 dias SÓ para baixar as cartas), com `soCartas`.
+// A ativa vem primeiro (quem volta ao rol entra como sempre). Sem nenhuma das duas, null (a mesma recusa de quem não existe).
+async function lerPessoaQueEntra(pool, membroId) {
+  const ativo = await lerMembroAtivo(pool, membroId);
+  if (ativo) return ativo;
+  const saiu = await lerQuemSaiuComCartaViva(pool, sql, membroId, hojeBrasilia());
+  return saiu ? { MembroId: saiu.MembroId, Nome: saiu.Nome, DataNascimento: saiu.DataNascimento || null, soCartas: true } : null;
 }
 
 // O cargo da sessão: o de maior alcance entre os que valem hoje. { cargo: null } = nenhum vale (o membro, ou o cargo da Estrutura: `concluir`);
@@ -46,11 +56,12 @@ const ehDaGeral = (cargo) => !!cargo && cargo.papelNivel === "GLOBAL";
 const listaDePermissoes = (texto) => String(texto || "").split(",").map((p) => p.trim()).filter(Boolean);
 const temPermissaoComChave = (permissoes) => permissoes.some((p) => auth.PERMISSOES_COM_CHAVE.includes(p));
 
-// Quem entra com a senha E a chave do aparelho: o cargo da Geral e quem tem uma permissão de auth.PERMISSOES_COM_CHAVE (o Conselho Fiscal), a do cargo
+// Quem entra com a senha E a chave do aparelho: o cargo da Geral (o de Permissões ou o mandato da Estrutura que dá acesso hoje, #242) e quem tem uma permissão de auth.PERMISSOES_COM_CHAVE (o Conselho Fiscal), a do cargo
 // escolhido ou a recebida por delegação ativa. A delegação só se lê quando o cargo não decide sozinho (uma consulta a mais no login dos outros cargos).
 async function pedeChave(pool, membroId, cargo) {
+  if (cargo && (ehDaGeral(cargo) || temPermissaoComChave(listaDePermissoes(cargo.permissoesStr)))) return true;
+  if ((await acessoPeloCargo.lerAcessoDaGeral(pool, membroId, hojeBrasilia())).concessoes.length > 0) return true;
   if (!cargo) return false;
-  if (ehDaGeral(cargo) || temPermissaoComChave(listaDePermissoes(cargo.permissoesStr))) return true;
   const recebidas = await delegacoes.delegacoesAtivasRecebidas(pool, sql, membroId, hojeBrasilia());
   return recebidas.some((d) => temPermissaoComChave(delegacoes.permissoesDaDelegacao(d)));
 }
@@ -64,6 +75,19 @@ async function cargoDaPessoa(pool, membroId) {
   const linhas = await sessaoLideranca.buscarLiderancas(pool, membroId);
   const nenhumVale = linhas.length > 0 && linhas.every((l) => sessaoLideranca.suspensa(l, hoje));
   return escolherCargo(linhas, hoje, { medida: nenhumVale && await temMedidaQueVale(pool, membroId) });
+}
+
+// A segunda etapa recebe só a matrícula e o cargo pelo bilhete, e relê tudo do banco: { pessoa, cargo }, ou null (o cargo acabou depois da senha). Sem o cargo
+// de Permissões no bilhete (#242), quem deu a etapa da chave foi o mandato da Geral, que tem de valer ainda.
+async function relerDoBilhete(pool, bilhete) {
+  if (bilhete.papelId) {
+    const cargo = await sessaoLideranca.reler(pool, bilhete);
+    return cargo && !sessaoLideranca.suspensa(cargo, hojeBrasilia()) ? { pessoa: { membroId: cargo.membroId, nome: cargo.nome }, cargo } : null;
+  }
+  const membro = await lerMembroAtivo(pool, bilhete.membroId);
+  const { cargo, suspenso } = membro ? await cargoDaPessoa(pool, bilhete.membroId) : {};
+  if (!membro || suspenso || !(await acessoPeloCargo.lerAcessoDaGeral(pool, bilhete.membroId, hojeBrasilia())).concessoes.length) return null;
+  return { pessoa: { membroId: bilhete.membroId, nome: membro.Nome }, cargo };
 }
 
 const dispositivo = (req) => (req && req.headers && (req.headers["user-agent"] || req.headers["User-Agent"])) || null;
@@ -92,13 +116,21 @@ async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar =
 }
 
 // Depois da senha certa: a sessão, ou (a Geral e o Conselho Fiscal: pedeChave) a etapa da chave. Devolve { body, cookie, status? }.
+// `pessoa.soCartas` (quem saiu do rol com a carta viva): a sessão restrita às cartas (shared/sessaoRestrita.js), sem cargo e sem lembrar o aparelho.
 async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
+  if (pessoa.soCartas) {
+    const info = { membroId: pessoa.membroId, nome: pessoa.nome, tipo: TIPO_CARTAS, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [],
+      via: "MEMBRO", restrita: "CARTAS" };
+    const token = await auth.criarSessao(pool, sql, info, dispositivo(req));
+    return { body: { sucesso: true, token, nome: pessoa.nome, tipo: TIPO_CARTAS, nivel: null, permissoes: [], matricula: pessoa.membroId, restrita: "CARTAS" },
+      cookie: null };
+  }
   const { cargo, suspenso } = await cargoDaPessoa(pool, pessoa.membroId);
   if (suspenso) return { body: { sucesso: false, mensagem: MENSAGEM_SUSPENSO }, cookie: null };
   if (!(await pedeChave(pool, pessoa.membroId, cargo))) return concluir(pool, req, pessoa, cargo, { fator: { via: "SENHA", em: Date.now() }, lembrar });
 
   const situacao = await segundoFator.situacaoDaPessoa(pool, pessoa.membroId);
-  const bilhete = segundoFator.emitirBilhete({ membroId: pessoa.membroId, papelId: cargo.papelId, escopoTipo: cargo.escopoTipo, escopoId: cargo.escopoId,
+  const bilhete = segundoFator.emitirBilhete({ membroId: pessoa.membroId, ...(cargo ? { papelId: cargo.papelId, escopoTipo: cargo.escopoTipo, escopoId: cargo.escopoId } : {}),
     lembrar: !!lembrar, cadastrar: !situacao.temChaves });
   const o = situacao.temChaves
     ? await segundoFator.opcoesDeUso(pool, req, pessoa.membroId, "LOGIN")
@@ -120,5 +152,5 @@ function responder(context, { status = 200, body, cookie = null }) {
   context.res = { status, headers, body };
 }
 
-module.exports = { TIPO_MEMBRO, MENSAGEM_SUSPENSO, lerMembroAtivo, escolherCargo, ehDaGeral, pedeChave, cargoDaPessoa, concluir, aposSenha, responder,
+module.exports = { TIPO_MEMBRO, TIPO_CARTAS, MENSAGEM_SUSPENSO, lerMembroAtivo, lerPessoaQueEntra, escolherCargo, ehDaGeral, pedeChave, cargoDaPessoa, relerDoBilhete, concluir, aposSenha, responder,
   estadoDaSenha, bilheteDeCriarSenha, lerBilheteDeCriarSenha };

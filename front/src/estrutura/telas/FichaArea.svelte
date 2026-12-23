@@ -55,7 +55,7 @@
   const preencher = (l: LinhaDiretoria) => {
     if (!ficha) return;
     ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: "AREA", lugarId: ficha.area.id, rotulo: l.rotulo, lugarNome: ficha.area.nome,
-      vagoDesde: l.vagoDesde ?? null } });
+      vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   };
 
   const n = (v: number) => v.toLocaleString("pt-BR");

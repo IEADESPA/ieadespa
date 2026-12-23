@@ -483,7 +483,7 @@ async function abrirProcedimentoAbandonoAcao(membroId, tipo) {
   if (tipo === "DIGITAL") {
     canalNotificacaoId = await escolherCanalNotificacaoFinal();
     if (!canalNotificacaoId) return;
-  } else if (!(await confirmarAcao(`Abrir o procedimento sumário de constatação de Abandono ${rotulo} para este membro? Ele passa a contar o prazo de defesa de 15 dias. A homologação será de outra pessoa do nível geral.`, "Abrir Procedimento"))) return;
+  } else if (!(await confirmarAcao(`Abrir o procedimento sumário de constatação de Abandono ${rotulo} para este membro? Ele passa a contar o prazo de defesa de 15 dias. Depois, outra pessoa da Geral confere em Membros › Abandono.`, "Abrir Procedimento"))) return;
   const res = await fetchProtegido(`${API_BASE}/procedimentos-abandono`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -494,9 +494,10 @@ async function abrirProcedimentoAbandonoAcao(membroId, tipo) {
   if (data.sucesso) { carregarRadarAbandono(); carregarRadarAbandonoDigital(); carregarProcedimentosAbandono(); }
 }
 
-const ROTULO_STATUS_ABANDONO = { NOTIFICADO: "Notificado (em prazo de defesa)", HOMOLOGADO: "Homologado (perda efetivada)", ARQUIVADO: "Arquivado" };
+const ROTULO_STATUS_ABANDONO = { NOTIFICADO: "Notificado (em prazo de defesa)", CONFERIDO: "Aguardando a Câmara de liderança", HOMOLOGADO: "Homologado (perda efetivada)", ARQUIVADO: "Arquivado",
+  DEVOLVIDO: "Devolvido à congregação", NAO_APROVADO: "Não aprovado na Câmara" };
 function badgeStatusAbandono(status) {
-  const cores = { NOTIFICADO: "badge-licenca", HOMOLOGADO: "badge-desligado", ARQUIVADO: "badge-ativo" };
+  const cores = { NOTIFICADO: "badge-licenca", CONFERIDO: "badge-licenca", HOMOLOGADO: "badge-desligado", ARQUIVADO: "badge-ativo", DEVOLVIDO: "badge-ativo", NAO_APROVADO: "badge-ativo" };
   return `<span class="badge-status ${cores[status] || ""}">${ROTULO_STATUS_ABANDONO[status] || escaparHtmlEbd(status)}</span>`;
 }
 
@@ -522,9 +523,7 @@ async function carregarProcedimentosAbandono() {
       <td>${p.abertoPorNome ? escaparHtmlEbd(p.abertoPorNome) : "-"}</td>
       <td>${p.recursoInterposto ? `${escaparHtmlEbd(p.resultadoRecurso) || "PENDENTE"} (${escaparHtmlEbd(p.dataRecurso) || "-"})` : "-"}</td>
       <td class="acoes-inline">
-        ${authGeral && p.status === "NOTIFICADO" && !p.abertoPorMim ? `<button class="btn-link" data-on-click="homologarProcedimentoAbandonoAcao" data-args-click="${argsAttr(p.procedimentoId)}">Homologar</button>` : ""}
-        ${authGeral && p.status === "NOTIFICADO" && p.abertoPorMim ? `<span class="subtitle" title="Regra dos dois olhos">homologação: outra pessoa</span>` : ""}
-        ${p.status === "NOTIFICADO" ? `<button class="btn-link" data-on-click="arquivarProcedimentoAbandonoAcao" data-args-click="${argsAttr(p.procedimentoId)}">Arquivar</button>` : ""}
+        ${p.status === "NOTIFICADO" || p.status === "CONFERIDO" ? `<button class="btn-link" data-on-click="arquivarProcedimentoAbandonoAcao" data-args-click="${argsAttr(p.procedimentoId)}">Arquivar</button>` : ""}
         ${authGeral && p.status === "HOMOLOGADO" && !p.recursoInterposto ? `<button class="btn-link" data-on-click="registrarRecursoAbandonoAcao" data-args-click="${argsAttr(p.procedimentoId)}">Registrar Recurso</button>` : ""}
       </td>
     </tr>`).join("") + "</tbody></table>";
@@ -619,16 +618,6 @@ async function carregarRadarAbandonoDigital() {
     </tr>`).join("") + "</tbody></table>";
 }
 
-async function homologarProcedimentoAbandonoAcao(procedimentoId) {
-  if (!(await confirmarAcao("Homologar a constatação de abandono? A membresia é encerrada de verdade (desligamento, assento/liderança/cargo encerrados).", "Homologar"))) return;
-  const res = await fetchProtegido(`${API_BASE}/procedimentos-abandono/${procedimentoId}/evoluir`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "HOMOLOGAR" })
-  });
-  const data = await res.json();
-  avisarResultado(data);
-  if (data.sucesso) { carregarProcedimentosAbandono(); carregarRadarAbandono(); }
-}
-
 async function arquivarProcedimentoAbandonoAcao(procedimentoId) {
   if (!(await confirmarAcao("Arquivar este procedimento (o membro voltou a comparecer)?", "Arquivar"))) return;
   const res = await fetchProtegido(`${API_BASE}/procedimentos-abandono/${procedimentoId}/evoluir`, {
@@ -651,6 +640,6 @@ async function registrarRecursoAbandonoAcao(procedimentoId) {
 
 registrarAcoes({
   abrirProcedimentoAbandonoAcao, afastarCautelarAcao, ajustarPrazoProcessoAcao, arquivarProcedimentoAbandonoAcao, citarAcao, designarDefensorAcao,
-  designarRelatorAcao, homologarExclusaoAcao, homologarProcedimentoAbandonoAcao, julgarProcessoAcao, recorrerAcao, registrarDefesaAcao,
+  designarRelatorAcao, homologarExclusaoAcao, julgarProcessoAcao, recorrerAcao, registrarDefesaAcao,
   registrarProvaReintegracaoAcao, registrarRecursoAbandonoAcao, registrarTentativaContatoAcao, salvarProcessoDisciplinar
 });

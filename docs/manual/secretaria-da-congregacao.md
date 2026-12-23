@@ -92,7 +92,7 @@ As fichas que vierem do sistema pago chegam sem a situação, a data e a forma d
    liderança e a academia mudam).
 3. Toque em **Completar e ir para a próxima**. Em comunhão, a pessoa vota com 18 anos e 90 dias de entrada.
 
-Se aparecer alguém que já faleceu ou já saiu do rol, **não complete**: use **Pular esta** e anote (seção 7).
+Se aparecer alguém que já faleceu ou já saiu do rol, **não complete**: use **Pular esta** e registre a saída (seção 7).
 
 ## 5. Fichas repetidas e juntar fichas
 
@@ -136,15 +136,14 @@ senha" sozinho, e a tela avisa isso.
 lançamento, a Secretaria Geral); o cargo da área, a Secretaria Geral; o cargo da Geral, outra pessoa da Secretaria
 Geral, e o Presidente é avisado. Ninguém gera a própria. A provisória também desbloqueia quem errou a senha muitas vezes.
 
-## 7. Quem sai do rol (até a tela nova)
+## 7. Quem sai do rol
 
-**Ainda não dá para dar baixa pelo sistema** de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja).
-Até a tela nova chegar, a ficha continua no rol, e a tela **Desligamentos** diz o que fazer:
+O próprio membro tira a carta de mudança no aplicativo, na hora, e sai do rol. A secretaria só age em quatro casos: pedir a carta
+por quem não sabe usar o aplicativo, pedir o abandono, registrar um falecimento e confirmar a volta de quem já foi membro. O passo
+a passo está em [Quem sai do rol](saida-do-rol.md).
 
-1. Anote num caderno ou numa planilha da secretaria a **matrícula, o nome, a data e o motivo** (falecimento, a pedido,
-   carta de mudança ou processo). Não anote CPF nem endereço. A anotação fica na secretaria da congregação.
-2. **A carta de mudança sai no papel**, pela secretaria, como antes do sistema; anote o pedido do mesmo jeito.
-3. Quando a tela nova chegar, dê a baixa de cada um com a data anotada.
+**As saídas que você anotou no papel até a tela nova chegar:** registre os falecimentos com a data anotada. Para quem mudou de
+igreja, peça a carta pela secretaria.
 
 ## 8. Exemplos do dia a dia
 

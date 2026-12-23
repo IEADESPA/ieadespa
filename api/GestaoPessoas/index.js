@@ -13,6 +13,7 @@ const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
 const disciplina = require("../shared/disciplina");
 const vacancia = require("../shared/vacancia");
+const voltaRol = require("../shared/voltaRol");
 const storage = require("../shared/storage");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const { avisarAtoNaGeral, agora: agoraBrasilia } = require("../shared/avisoCargoDaGeral");
@@ -721,6 +722,7 @@ module.exports = async function (context, req) {
     if (saindoDoRolAtivo && !(await conferirSaidaDeLideranca(pool, req, context, usuario, membroId))) return;
     // a volta ao rol ativo devolve o acesso do cargo (INATIVO, AFASTADO e LICENÇA não encerram o mandato; o login só exige ATIVO): a mesma regra do nível do cargo e
     // a confirmação recente, sem a trava do último administrador. A ficha sem o campo da situação vale ATIVO: também é volta.
+    const voltandoDaSaida = existia && STATUS_TERMINAIS.includes(statusAnterior) && !STATUS_TERMINAIS.includes(statusFinal);
     const voltandoAoRolAtivo = existia && statusAnterior !== statusFinal && statusFinal === "ATIVO";
     if (voltandoAoRolAtivo && !(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, membroId))) return;
     // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
@@ -852,7 +854,7 @@ module.exports = async function (context, req) {
     const gravarNaTransacao = () => emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       licencaEncerrada = 0;
       // (a matrícula gerada não tem ficha nem número até a trava da matrícula nova, abaixo: não há escada de outra pessoa para travar; M-1 do portão de 10/12)
-      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
+      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca || voltandoDaSaida) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
       if (conferirLicencaFechada && ((await rq().input("id", sql.Int, membroId).query(SQL_LICENCA_ABERTA(" WITH (UPDLOCK, HOLDLOCK)"))).recordset || []).length) {
         await desistir();
         return "LICENCA_ABERTA";
@@ -880,9 +882,10 @@ module.exports = async function (context, req) {
       }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
+      if (voltandoDaSaida) await voltaRol.fecharSaidas(executor, membroId, hojeISO);   // a saída com carta (ou o abandono) se fecha: o apagamento para
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
       if (entrandoEmStatusTerminal) {
-        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia);   // também derruba as sessões abertas da pessoa
+        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia, usuario.membroId);   // também derruba as sessões abertas da pessoa
         if (saindoDaLicenca && statusFinal === "FALECIDO") licencaEncerrada = await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroId, "Encerrada pelo falecimento.", hojeISO);
       } else if (saindoDoRolAtivo) {
         // v7.6 — saiu do rol ativo (inativo, transferido, afastado...): as sessões abertas dela caem na hora (a entrada por PIN já exige status ATIVO).
@@ -1030,7 +1033,7 @@ module.exports = async function (context, req) {
                 OUTPUT INSERTED.MembroId, DELETED.Status AS StatusAnterior
                 WHERE MembroId = @id AND Status NOT IN ('DESLIGADO', 'FALECIDO')`);
       if (!(upd.recordset || []).length) { await desistir(); return "JA_SAIU"; }
-      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO");
+      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO", usuario.membroId);
       // desligar quem estava em licença por candidatura fecha a licença aberta (resposta do responsável, 25/11/2026)
       const licencaEncerrada = upd.recordset[0].StatusAnterior === LICENCA_CANDIDATURA
         ? await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroDesligar, "Encerrada pelo desligamento.", hojeDeslig) : 0;

@@ -18,6 +18,15 @@ describe("proximoNumero (sequência atômica por Tipo+Ano)", () => {
 });
 
 describe("gerarProtocolo (máscara TIPO-ANO-NNNN)", () => {
+  test("o ano é o de Brasília: na noite de 31/12, a sequência e o número ainda são os do ano que termina", async () => {
+    jest.useFakeTimers({ now: new Date("2027-01-01T01:30:00Z"), doNotFake: ["nextTick", "setImmediate", "setTimeout", "clearTimeout", "queueMicrotask"] });   // 31/12/2026, 22h30
+    try {
+      const { pool, chamadas } = criarPoolFalso([[{ UltimoNumero: 9 }]]);
+      expect(await protocolo.gerarProtocolo(pool, "CARTA")).toBe("CARTA-2026-0009");
+      expect(chamadas[0].inputs.ano).toBe(2026);
+    } finally { jest.useRealTimers(); }
+  });
+
   test("formata com 4 dígitos por padrão", async () => {
     const { pool } = criarPoolFalso([[{ UltimoNumero: 7 }]]);
     const p = await protocolo.gerarProtocolo(pool, "PROJ");

@@ -12,6 +12,11 @@
       }
     },
     {
+      "route": "/carta",
+      "rewrite": "/carta.html",
+      "headers": { "Cache-Control": "no-store" }
+    },
+    {
       "route": "/CLAUDE.md",
       "statusCode": 404
     }

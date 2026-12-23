@@ -39,7 +39,8 @@ async function principal() {
 
   // a Geral antes do cenário (o banco já tem termos de outros roteiros): as contas a seguir são a diferença
   const PRES = await escalar(`SELECT TOP 1 em.MembroId FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
-    WHERE ec.Nivel = N'GERAL' AND ec.Nome = N'Presidente' AND em.EncerradoEm IS NULL AND em.Inicio <= @h AND em.Fim >= @h`, { h: hoje });
+    WHERE ec.Nivel = N'GERAL' AND ec.Nome = N'Presidente' AND em.EncerradoEm IS NULL AND em.Inicio <= @h AND em.Fim >= @h
+      AND EXISTS (SELECT 1 FROM EstruturaAcessosConfirmados ac WHERE ac.MandatoId = em.MandatoId)`, { h: hoje });
   const base = (await T("geral")).body;
 
   // ---------- o cenário ----------
@@ -115,12 +116,13 @@ async function principal() {
     por: M.joao, aceito: false });
   tr.lia = await termo({ cargoId: SEC, lugar: c[MS], membro: M.lia, ini: `${ant}-01-01`, fim: fimDe(ant), encerradoEm: `${ant}-02-28`, motivo: "FECHAMENTO", por: M.natan });
   tr.ana = await termo({ cargoId: DIR, lugar: c[CJ], membro: M.ana, ini: `${ant}-01-01`, fim: fimDe(ant), encerradoEm: `${ant}-06-01`, motivo: "DISCIPLINA", por: M.joao });
-  // o Presidente (para o PDF de todos): o do banco, ou o Pedro (o João é a Geral sem o cargo)
+  // o Presidente confirmado (para o PDF de todos): o do banco, ou o Pedro (o João é a Geral sem o cargo)
   let pres = PRES;
   if (!pres) {
     const P = await cargo("GERAL", "Presidente");
     await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoPor) VALUES (@c, 1, N'GLOBAL', NULL, @m, @ini, @fim, @m)`,
       { c: P, m: M.pres, ini: `${ano}-01-01`, fim: fimDe(ano) });
+    await q("INSERT INTO EstruturaAcessosConfirmados (MandatoId, ConfirmadoPor) SELECT MandatoId, @por FROM EstruturaMandatos WHERE EscopoTipo = N'GLOBAL' AND MembroId = @m", { m: M.pres, por: M.joao });
     pres = M.pres;
   }
   const presidente = () => L.GERAL(pres, ["estrutura"]);

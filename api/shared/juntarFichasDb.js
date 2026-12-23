@@ -24,12 +24,15 @@ const R = require("./juntarFichas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
-const { diaBrasiliaSql } = require("./dataBrasilia");
+const { diaBrasiliaSql, hojeBrasilia } = require("./dataBrasilia");
+const { fecharSaidas } = require("./voltaRol");
 
 const DIAS_DESFAZER = 30;
 const NAO_ENCONTRADA = "Ficha não encontrada.";
 // #111 (09/12/2026): fora da Geral, só se compara e se junta uma dupla de "Parecem a mesma pessoa" (achada pelo nome e nascimento, ou marcada por alguém,
 // com o rastro de quem marcou). Comparar qualquer par do escopo contava, pessoa por pessoa e sem rastro, quem tem registro reservado.
+// as saídas que o apagamento segue: [o rótulo na junção, a tabela, a chave]
+const SAIDAS_COM_ETAPA = [["ETAPA_SAIDA", "SaidasDoRol", "SaidaId"], ["ETAPA_ABANDONO", "ProcedimentosAbandono", "ProcedimentoId"]];
 const FORA_DA_LISTA = "Estas duas fichas não estão em “Parecem a mesma pessoa”: marque as duas em “Marcar duas fichas” antes de comparar.";
 const q = (nome) => `[${String(nome).replace(/]/g, "]]")}]`;
 // A regra de "parecem a mesma pessoa" (a lista e a trava da comparação usam a mesma): o mesmo nascimento e o nome igual (sem acento, sem maiúscula, sem
@@ -65,7 +68,7 @@ async function lerMapa(rq) {
   const colunas = fks.map((l) => ({ t: l.t, c: l.c }));
   for (const s of R.COLUNAS_SEM_FK) if (semFk.some((l) => l.t === s.t && l.c === s.c)) colunas.push(s);
   const tabelas = new Map();
-  const tab = (t) => { if (!tabelas.has(t)) tabelas.set(t, { membro: [], pk: [], ident: null, unicos: new Map(), gatilhos: [], pares: [] }); return tabelas.get(t); };
+  const tab = (t) => { if (!tabelas.has(t)) tabelas.set(t, { membro: [], pk: [], ident: null, unicos: new Map(), gatilhos: [], pares: [], juntas: new Set() }); return tabelas.get(t); };
   for (const { t, c } of colunas) tab(t).membro.push(c);
   for (const l of pks.sort((a, b) => a.o - b.o)) if (tabelas.has(l.t)) { tab(l.t).pk.push(l.c); if (l.ident) tab(l.t).ident = l.c; }
   for (const l of unicos.sort((a, b) => a.o - b.o)) {
@@ -81,6 +84,8 @@ async function lerMapa(rq) {
     const m = tab(l.t).membro;
     const re = /\[(\w+)\]\s*<>\s*\[(\w+)\]/g;
     let x;
+    // e os "[A]=[B]" (a saída que a própria pessoa pediu): as duas colunas da linha mudam no mesmo UPDATE, senão o CHECK recusa no meio
+    for (const [, a, b] of String(l.d).matchAll(/\[(\w+)\]\s*=\s*\[(\w+)\]/g)) if (m.includes(a) && m.includes(b)) tab(l.t).juntas.add(a).add(b);
     while ((x = re.exec(l.d))) if (m.includes(x[1]) && m.includes(x[2])) tab(l.t).pares.push([x[1], x[2]]);
   }
   for (const [t, pares] of Object.entries(R.PARES_PROIBIDOS)) if (tabelas.has(t)) for (const p of pares) if (p.every((c) => tab(t).membro.includes(c))) tab(t).pares.push(p);
@@ -372,10 +377,21 @@ async function comGatilhosDesligados(rq, mapa, t, fazer) {
   return r;
 }
 // A condição SQL que acha as linhas pelas chaves primárias guardadas em JSON (@k). `trocar` = { coluna: "@param" } — a coluna da pessoa já trocada.
-function condicaoPorChaves(tb, alias = "t") {
+function condicaoPorChaves(tb, alias = "t", param = "k") {
   const tipos = tb.pk.map((c) => `${q(c)} NVARCHAR(400) '$.${c.replace(/'/g, "''")}'`).join(", ");
   const igual = tb.pk.map((c) => `CAST(${alias}.${q(c)} AS NVARCHAR(400)) = j.${q(c)}`).join(" AND ");
-  return `EXISTS (SELECT 1 FROM OPENJSON(@k) WITH (${tipos}) j WHERE ${igual})`;
+  return `EXISTS (SELECT 1 FROM OPENJSON(@${param}) WITH (${tipos}) j WHERE ${igual})`;
+}
+// Os passos do movimento: as colunas que um CHECK mantém iguais (juntas), num passo só por tabela; as outras, uma a uma. `itens`: [{ t, c }]
+function passosDoMovimento(mapa, itens) {
+  const passos = [], daTabela = new Map();
+  for (const i of itens) {
+    const tb = mapa.tabelas.get(i.t);
+    if (!tb || !tb.juntas || !tb.juntas.has(i.c)) { passos.push([i]); continue; }
+    if (!daTabela.has(i.t)) { daTabela.set(i.t, []); passos.push(daTabela.get(i.t)); }
+    daTabela.get(i.t).push(i);
+  }
+  return passos;
 }
 async function arquivarEApagar(rq, mapa, juncaoId, t, linhas, { arquivar }) {
   const tb = mapa.tabelas.get(t);
@@ -509,13 +525,18 @@ async function juntarUmaVez(pool, usuario, corpo) {
     // ---- 3) o movimento: cada coluna que aponta para a ficha que sai passa a apontar para a que fica (com as chaves guardadas para desfazer)
     const movimentos = [];
     const contagens = await contarLinhas(rq, mapa, sai);   // de novo, depois dos descartes
-    for (const { t: tab, c: col } of contagens) {
-      const tb = mapa.tabelas.get(tab);
+    for (const passo of passosDoMovimento(mapa, contagens)) {
+      const tab = passo[0].t, tb = mapa.tabelas.get(tab), cols = passo.map((i) => i.c);
       const sel = tb.pk.map((x) => q(x)).join(", ");
-      const chaves = (await rq().input("s", sql.Int, sai).query(`SELECT ${sel} FROM dbo.${q(tab)} WHERE ${q(col)} = @s`)).recordset;
-      await comGatilhosDesligados(rq, mapa, tab, () => p().query(`UPDATE dbo.${q(tab)} SET ${q(col)} = @f WHERE ${q(col)} = @s`));
-      // a chave já com a coluna trocada (quando a coluna da pessoa faz parte da chave primária)
-      movimentos.push({ t: tab, c: col, k: chaves.map((l) => { const o = {}; for (const x of tb.pk) o[x] = x === col ? fica : l[x]; return o; }) });
+      const guardadas = [];
+      for (const col of cols) {
+        const chaves = (await rq().input("s", sql.Int, sai).query(`SELECT ${sel} FROM dbo.${q(tab)} WHERE ${q(col)} = @s`)).recordset;
+        // a chave já com a coluna trocada (quando a coluna da pessoa faz parte da chave primária)
+        guardadas.push({ t: tab, c: col, k: chaves.map((l) => { const o = {}; for (const x of tb.pk) o[x] = x === col ? fica : l[x]; return o; }) });
+      }
+      const troca = cols.length === 1 ? `${q(cols[0])} = @f` : cols.map((c) => `${q(c)} = CASE WHEN ${q(c)} = @s THEN @f ELSE ${q(c)} END`).join(", ");
+      await comGatilhosDesligados(rq, mapa, tab, () => p().query(`UPDATE dbo.${q(tab)} SET ${troca} WHERE ${cols.map((c) => `${q(c)} = @s`).join(" OR ")}`));
+      movimentos.push(...guardadas);
     }
 
     // ---- 4) a ficha que fica recebe o que foi escolhido da que sai
@@ -539,6 +560,21 @@ async function juntarUmaVez(pool, usuario, corpo) {
       UPDATE d SET Ativo = 0 OUTPUT INSERTED.DizimistaId FROM Dizimistas d
       WHERE d.MembroId = @f AND d.Ativo = 1 AND EXISTS (SELECT 1 FROM Dizimistas o WHERE o.MembroId = @f AND o.Ativo = 1 AND o.CongregacaoId = d.CongregacaoId AND o.DizimistaId < d.DizimistaId)`);
     for (const l of dup.recordset) especiais.push({ e: "DIZIMO_ATIVO", id: l.DizimistaId });
+
+    // a saída do rol que veio aberta para uma ficha que está no rol se fecha: a pessoa não saiu (sem isso, não sairia de novo e os dados seriam apagados)
+    const reabrir = (await p().query(`
+      SELECT SaidaId AS id, N'SAIDA' AS e FROM SaidasDoRol s JOIN MembroReferencia m ON m.MembroId = s.MembroId AND m.Status NOT IN (N'DESLIGADO', N'FALECIDO') WHERE s.MembroId = @f AND s.VoltouEm IS NULL
+      UNION ALL SELECT a.ProcedimentoId, N'ABANDONO' FROM ProcedimentosAbandono a JOIN MembroReferencia m ON m.MembroId = a.MembroId AND m.Status NOT IN (N'DESLIGADO', N'FALECIDO')
+       WHERE a.MembroId = @f AND a.Status = N'HOMOLOGADO' AND a.VoltouEm IS NULL`)).recordset;
+    if (reabrir.length) {
+      await fecharSaidas({ request: rq }, fica, hojeBrasilia());
+      for (const l of reabrir) especiais.push({ e: l.e, id: l.id });
+    }
+    // a saída que continua aberta com o apagamento já feito: a outra ficha trouxe de volta o que ele tinha tirado, então ele passa de novo (shared/apagamentoSaida.js)
+    for (const [e, tabela, chave] of SAIDAS_COM_ETAPA) {
+      const r = await p().query(`UPDATE ${tabela} SET EtapaApagamento = 0 OUTPUT INSERTED.${chave} AS id, DELETED.EtapaApagamento AS etapa WHERE MembroId = @f AND VoltouEm IS NULL AND EtapaApagamento > 0`);
+      for (const l of r.recordset) especiais.push({ e, id: l.id, etapa: l.etapa });
+    }
 
     // ---- 5) a ficha que sai deixa de existir e o número vai para o próximo cadastro novo
     await p().query(`DELETE FROM MembroReferencia WHERE MembroId = @s;
@@ -690,18 +726,26 @@ async function desfazer(pool, usuario, { juncaoId, motivo }) {
     await rq().input("s", sql.Int, sai).query(`DELETE FROM MatriculasLivres WHERE MembroId = @s`);
     // as linhas voltam para a ficha que saiu (na ordem contrária)
     const mov = JSON.parse(j.Movimentos);
-    for (const m of [...(mov.mov || [])].reverse()) {
-      const tb = mapa.tabelas.get(m.t);
-      if (!tb || !m.k.length) continue;
-      await comGatilhosDesligados(rq, mapa, m.t, () => rq().input("k", sql.NVarChar(sql.MAX), JSON.stringify(m.k)).input("f", sql.Int, fica).input("s", sql.Int, sai)
-        .query(`UPDATE t SET ${q(m.c)} = @s FROM dbo.${q(m.t)} t WHERE t.${q(m.c)} = @f AND ${condicaoPorChaves(tb)}`));
+    for (const passo of passosDoMovimento(mapa, (mov.mov || []).filter((m) => m.k.length)).reverse()) {
+      const tb = mapa.tabelas.get(passo[0].t);
+      if (!tb) continue;
+      const pedido = rq().input("f", sql.Int, fica).input("s", sql.Int, sai);
+      passo.forEach((m, i) => pedido.input(`k${i}`, sql.NVarChar(sql.MAX), JSON.stringify(m.k)));
+      const era = passo.map((m, i) => `(t.${q(m.c)} = @f AND ${condicaoPorChaves(tb, "t", `k${i}`)})`);
+      const troca = passo.length === 1 ? `${q(passo[0].c)} = @s` : passo.map((m, i) => `${q(m.c)} = CASE WHEN ${era[i]} THEN @s ELSE t.${q(m.c)} END`).join(", ");
+      await comGatilhosDesligados(rq, mapa, passo[0].t, () => pedido.query(`UPDATE t SET ${troca} FROM dbo.${q(passo[0].t)} t WHERE ${era.join(" OR ")}`));
     }
     for (const e of mov.esp || []) {
       const r = () => rq().input("id", sql.Int, e.id).input("s", sql.Int, sai);
       if (e.e === "PENDENCIA") await r().query(`UPDATE FichasPendencias SET Situacao = N'ABERTA', Resolucao = NULL, ResolvidaEm = NULL, ResolvidaPor = NULL WHERE PendenciaId = @id`);
       else if (e.e === "CASO") await r().query(`UPDATE CasosCadastroGeral SET Situacao = N'ABERTO', ResolvidoEm = NULL, ResolvidoPor = NULL WHERE CasoId = @id`);
       else if (e.e === "VIA") await r().input("v", sql.Int, e.via).query(`UPDATE CredenciaisEclesiasticas SET Via = @v WHERE CredencialId = @id`);
-      else if (e.e === "DIZIMO_ATIVO") await r().query(`UPDATE Dizimistas SET Ativo = 1 WHERE DizimistaId = @id`);
+      else if (e.e === "SAIDA") await r().query(`UPDATE SaidasDoRol SET VoltouEm = NULL WHERE SaidaId = @id`);
+      else if (e.e === "ABANDONO") await r().query(`UPDATE ProcedimentosAbandono SET VoltouEm = NULL WHERE ProcedimentoId = @id`);
+      else if (e.e === "ETAPA_SAIDA" || e.e === "ETAPA_ABANDONO") {
+        const [, tabela, chave] = SAIDAS_COM_ETAPA.find((x) => x[0] === e.e);
+        await r().input("etapa", sql.TinyInt, e.etapa).query(`UPDATE ${tabela} SET EtapaApagamento = @etapa WHERE ${chave} = @id AND EtapaApagamento < @etapa`);
+      } else if (e.e === "DIZIMO_ATIVO") await r().query(`UPDATE Dizimistas SET Ativo = 1 WHERE DizimistaId = @id`);
       else if (e.e === "DIZIMO_CONG") await r().input("c", sql.Int, e.cong).query(`UPDATE Dizimistas SET CongregacaoId = @c WHERE DizimistaId = @id`);
     }
     // as linhas arquivadas voltam inteiras

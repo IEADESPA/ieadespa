@@ -1,12 +1,8 @@
-// #118 (04/12/2026) — enquanto a saída do rol nova (#78) não está no ar, as telas dizem a verdade de hoje: não há como dar baixa pelo sistema de quem saiu do
-// rol, e a carta de mudança não sai pelo aplicativo. Achados T40 e T41 da conferência tela por tela (#106, 02/12/2026):
-//  - a tela "Desligamentos" dizia "Esta tela ainda vai ser desenhada e aprovada. Até lá, a saída do rol continua pelo caminho de hoje, com a secretaria." (a tela
-//    já foi aprovada nas rodadas 29 e 31, e o "caminho de hoje" saiu do menu com as telas antigas);
+// #118 (04/12/2026) e #78 (a saída nova): as telas dizem por onde a saída do rol acontece de verdade, e as portas antigas não prometem o que não fazem. Achados T40 e T41 da conferência tela por tela (#106, 02/12/2026):
 //  - o editor da ficha respondia "A situação no rol muda pelo desligamento, pela carta ou pelo processo." e "A saída é registrada pelo desligamento.";
 //  - a tela antiga Minha vida › Cartas de trânsito deixava o membro pedir e confirmar a Carta de Mudança, que ficava "confirmada" sem chegar a ninguém (nenhum
 //    aviso, nenhuma tela da secretaria, e o desligamento e a limpeza dos dados prometidos para 30 dias nunca aconteciam).
-// A porta antiga fechada para a MUDANCA é o pedaço da fatia 1 da #78 (ramo v10-membros-svelte, c2f60fa8) que serve sem a #78: o resto da fatia (a saída na hora,
-// a sessão só das cartas, o PDF com o QR) espera a #78. O banco é simulado pelo TEXTO da consulta; contra o SQL Server, o e2e-107 e a seção 8 do e2e-152.
+// O banco é simulado pelo TEXTO da consulta; contra o SQL Server, o e2e-107 e a seção 8 do e2e-152.
 let mockRegras = [];
 let mockConsultas = [];
 jest.mock("../db", () => {
@@ -46,9 +42,8 @@ const ler = (rel) => fs.readFileSync(path.join(RAIZ, rel), "utf8");
 const PROMESSA_FALSA = /caminho de hoje|ainda vai ser desenhada|pelo desligamento|pela carta|desliga você do rol|seus dados pessoais são minimizados/i;
 
 describe("o editor da ficha: a situação e a saída não prometem um caminho que não existe", () => {
-  const BAIXA = "A situação no rol não muda por aqui. A baixa de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja) ainda não está no "
-    + "sistema: vem com a tela de Desligamentos.";
-  const SAIDA = "A saída do rol ainda não está no sistema: vem com a tela de Desligamentos.";
+  const SAIDA = "A saída do rol é em Membros › Saídas (a carta de mudança e o falecimento) ou em Membros › Abandono.";
+  const BAIXA = `A situação no rol não muda por aqui. ${SAIDA}`;
   test.each([["status", BAIXA], ["situacaoMembro", BAIXA], ["motivoSaida", SAIDA], ["dataSaida", SAIDA]])("%s: a frase de hoje", (campo, frase) => {
     expect(regras.OUTRO_CAMINHO[campo]).toBe(frase);
     expect(regras.OUTRO_CAMINHO[campo]).not.toMatch(PROMESSA_FALSA);
@@ -62,31 +57,17 @@ describe("o editor da ficha: a situação e a saída não prometem um caminho qu
   });
 });
 
-describe("a tela Desligamentos diz a verdade de hoje", () => {
-  const app = ler("front/src/membros/App.svelte");
-  const aviso = (app.match(/<EmConstrucao titulo="Desligamentos" texto="([^"]+)" \/>/) || [])[1];
-  test("o aviso diz que ainda não dá para dar baixa pelo sistema e que a ficha continua no rol", () => {
-    expect(aviso).toBe("Ainda não dá para dar baixa pelo sistema de quem saiu do rol (a pedido, por falecimento ou pelo processo da Igreja). Esta tela já foi "
-      + "desenhada e aprovada e entra com a saída nova; até lá, a ficha continua no rol.");
-    expect(aviso).not.toMatch(PROMESSA_FALSA);
-  });
-  // decisões do responsável de 04/12/2026: anotar e guardar (só na secretaria da congregação); a baixa vem com a saída nova; a carta de mudança sai no papel
-  test("no topo, a linha do que fazer até lá: anotar e guardar na congregação, a baixa com a saída nova, a carta de mudança no papel", () => {
-    const tela = (app.match(/nav\.rota\.tela === "desligamentos"\}([\s\S]*?)\{:else if/) || [])[1] || "";
-    const linha = ((tela.match(/<Aviso tom="info">([\s\S]*?)<\/Aviso>/) || [])[1] || "").replace(/<[^>]+>/g, "");
-    expect(linha).toMatch(/anote a matrícula, o nome, a data e o motivo/);
-    expect(linha).toMatch(/sem CPF nem endereço/);
-    expect(linha).toMatch(/guarde na secretaria da congregação/);
-    expect(linha).toMatch(/a baixa no sistema vem com a saída nova/);
-    expect(linha).toMatch(/carta de mudança sai no papel, pela secretaria/);
-    expect(linha).not.toMatch(PROMESSA_FALSA);
-    expect(tela.indexOf("<Aviso")).toBeGreaterThan(-1);
-    expect(tela.indexOf("<Aviso")).toBeLessThan(tela.indexOf("<EmConstrucao"));   // no topo, antes do "em construção"
+describe("as telas para onde as frases mandam existem no menu de Membros", () => {
+  test("Saídas e Abandono, e nada mais em construção", () => {
+    const menu = ler("front/src/membros/Menu.svelte");
+    expect(menu).toMatch(/rotulo: "Saídas"/);
+    expect(menu).toMatch(/rotulo: "Abandono"/);
+    expect(ler("front/src/membros/App.svelte")).not.toMatch(/EmConstrucao/);
   });
 });
 
 // ---------------------------------------------------------------- a porta antiga das cartas (SolicitarCarta)
-const MSG_MUDANCA = "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.";
+const MSG_MUDANCA = "A carta de mudança sai na hora, em “Pedir a minha carta”, na Minha vida.";
 const MSG_ATESTADO = "O Atestado de Trânsito Supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação.";
 const sessaoDo = (membroId = 10) => auth.reassinarSessao({ membroId, via: "PIN", permissoes: [], escopoCongregacoes: [], termosPendentes: [] });
 async function pedirCarta(corpo, membroId = 10) {
@@ -160,9 +141,10 @@ describe("a tela antiga (Minha vida › Cartas de trânsito) não oferece mais a
   const html = ler("app/index.html");
   const bloco = html.slice(html.indexOf('<div id="subMeupainelCartas"'), html.indexOf('<div id="cxMinhasCartas"></div>'));
   const pessoas = ler("app/modulos/pessoas.js");
-  test("sem o botão da carta de mudança nem o do atestado (#226); a recomendação fica", () => {
+  test("o botão da carta de mudança abre o pedido novo (#78); sem o do atestado (#226); a recomendação fica", () => {
     expect(bloco.length).toBeGreaterThan(100);
-    expect(bloco).not.toMatch(/data-args-click='\["MUDANCA"\]'/);
+    expect(bloco).toMatch(/data-args-click='\["MUDANCA"\]'/);
+    expect(pessoas).toMatch(/if \(tipo === "MUDANCA"\) \{\s+if \(typeof abrirPedidoDaCartaCasca === "function"\) abrirPedidoDaCartaCasca\(\);/);
     expect(bloco).toMatch(/data-args-click='\["RECOMENDACAO"\]'/);
     expect(bloco).not.toMatch(/ATESTADO_SUPLETIVO/);
     expect(bloco).toContain(MSG_ATESTADO.replace("Atestado de Trânsito Supletivo", "<strong>Atestado de Trânsito Supletivo</strong>"));
@@ -170,7 +152,7 @@ describe("a tela antiga (Minha vida › Cartas de trânsito) não oferece mais a
   });
   test("o texto diz a verdade de hoje (e não promete o desligamento nem a limpeza dos dados)", () => {
     expect(bloco).not.toMatch(PROMESSA_FALSA);
-    expect(bloco).toMatch(/A <strong>carta de mudança<\/strong> ainda não sai pelo aplicativo\. Por enquanto, fale com a secretaria da sua congregação\./);
+    expect(bloco).toMatch(/A <strong>carta de mudança<\/strong> é a sua saída do rol/);
   });
   test("o pedido da tela não tem mais o caminho da carta de mudança (nem a confirmação dela)", () => {
     expect(pessoas).not.toMatch(/Confirmar desligamento/);

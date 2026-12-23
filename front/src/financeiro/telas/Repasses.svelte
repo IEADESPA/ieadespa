@@ -138,7 +138,7 @@
 </script>
 
 {#snippet seletor()}
-  <SeletorCongregacao {nivel} rotulo={nivel === "area" || soVe ? "Vendo" : nivel === "geral" ? "Recebendo de" : "Repasses de"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
+  <SeletorCongregacao {nivel} rotulo={(nivel === "area" && painel?.podeMandar !== true) || soVe ? "Vendo" : nivel === "geral" ? "Recebendo de" : "Repasses de"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
     semEscolha={nivel === "area" ? `As ${congregacoes.length} da ${areaNome ?? "área"}` : nivel === "geral" ? (mostraArea ? "A Igreja toda" : "Escolha a congregação") : (painel?.congregacao?.nome ?? "A sua congregação")}
     onescolher={escolher} />
 {/snippet}

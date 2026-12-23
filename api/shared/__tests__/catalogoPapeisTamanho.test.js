@@ -29,7 +29,7 @@ jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true)
 const auth = require("../auth");
 const handler = require("../../GestaoCatalogos/index.js");
 
-const GERAL = () => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["permissoes"] });
+const GERAL = () => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["permissoes"] });
 async function salvar(permissoes) {
   const context = { bindingData: { catalogo: "papeis" }, log: { error() {} } };
   await handler(context, { method: "POST", query: {}, body: { id: 1, permissoes }, headers: { "x-auth-token": GERAL() } });

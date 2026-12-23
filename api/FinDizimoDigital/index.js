@@ -10,10 +10,10 @@
 //  POST financeiro/dizimo-digital/desligar {id, motivo}   (quem liga) desliga o Pix da folha com o motivo (a folha ligada não se corrige: desliga,
 //                                                         corrige e liga de novo à folha certa; a decisão dele de 03/12); o membro é avisado do porquê
 // Quem liga, exclui e desliga: a congregação (o nível dela) ou a Tesouraria Geral por ela; a área acompanha (o mesmo 403 para qualquer Pix). Fora do escopo e o
-// que não existe têm a mesma resposta (404).
+// que não existe têm a mesma resposta (404). Quem tem os dois cargos (#265) liga os da congregação dele, e só os dela.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
-const { ehGeral, congregacaoNoEscopo } = require("../shared/escopoRotas");
+const { ehGeral, congregacaoNoEscopo, visaoPelaCongregacao, ageNaCongregacao } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const db = require("../shared/finDizimoDigitalDb");
 const lancamentos = require("../shared/finLancamentosDb");
@@ -34,17 +34,17 @@ module.exports = comConflito(async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;
   const geral = ehGeral(usuario);
-  const podeLigar = geral || usuario.nivel === "CONGREGACAO";
+  const quemLiga = visaoPelaCongregacao(usuario, "financeiro");   // null: só acompanha
   const q = req.query || {};
 
   // a congregação pedida, no escopo (a de quem tem uma só vem sozinha); null quando a Geral ainda não escolheu
-  async function congregacaoPedida(pool, valor) {
+  async function congregacaoPedida(pool, valor, visao = usuario) {
     if (valor !== undefined && valor !== "") {
       const id = auth.idDeRota(valor);
-      return id && (await congregacaoNoEscopo(pool, usuario, id)) ? id : false;
+      return id && (await congregacaoNoEscopo(pool, visao, id)) ? id : false;
     }
     if (geral) return null;
-    const minhas = await lancamentos.congregacoesDoEscopo(pool, usuario);
+    const minhas = await lancamentos.congregacoesDoEscopo(pool, visao);
     return minhas.length === 1 ? minhas[0].id : null;
   }
 
@@ -52,7 +52,8 @@ module.exports = comConflito(async function (context, req) {
     const pool = await getPool();
     const congregacaoId = await congregacaoPedida(pool, q.congregacaoId);
     if (congregacaoId === false) return erro(context, 404, "Congregação não encontrada.");
-    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, podeLigar } }; return; }
+    if (!congregacaoId) { context.res = { status: 200, headers: SEM_CACHE, body: { sucesso: true, congregacao: null, podeLigar: quemLiga === usuario } }; return; }
+    const podeLigar = await ageNaCongregacao(pool, usuario, quemLiga, congregacaoId);
     return responder(context, await db.lista(pool, { congregacaoId, podeLigar }));
   }
   if (metodo === "GET" && acao === "area") {
@@ -60,19 +61,19 @@ module.exports = comConflito(async function (context, req) {
     return;
   }
   if (metodo === "GET" && acao === "folha") {
-    if (!podeLigar) return erro(context, 403, MSG_SO_ACOMPANHA);
+    if (!quemLiga) return erro(context, 403, MSG_SO_ACOMPANHA);
     const pool = await getPool();
-    const congregacaoId = await congregacaoPedida(pool, q.congregacaoId);
+    const congregacaoId = await congregacaoPedida(pool, q.congregacaoId, quemLiga);
     if (!congregacaoId) return erro(context, 404, "Congregação não encontrada.");
     const folha = auth.idDeRota(q.folha);
     return responder(context, await db.folhaParaLigar(pool, { congregacaoId, folha: folha || 0 }));
   }
   if (metodo === "POST" && (acao === "ligar" || acao === "excluir" || acao === "desligar")) {
-    if (!podeLigar) return erro(context, 403, MSG_SO_ACOMPANHA);
+    if (!quemLiga) return erro(context, 403, MSG_SO_ACOMPANHA);
     const corpo = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const pool = await getPool();
     const por = Number(usuario.membroId);
-    const r = await db[acao](pool, usuario, { geral, dados: corpo, por });
+    const r = await db[acao](pool, quemLiga, { geral, dados: corpo, por });
     return responder(context, r);
   }
   return erro(context, 404, "Ação inválida.");

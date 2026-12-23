@@ -3,7 +3,7 @@
 // o relógio do roteiro (relogio.js, a issue #152): com E2E_RELOGIO_DESVIO no ambiente, a corrida anda no mesmo dia que ele, e o T0 é o mesmo
 require("./relogio");
 const L = require("./lib");
-const { chamar, GERAL, LIDER, PIN, API, path, obterPool } = L;
+const { chamar, sessao, GERAL, LIDER, PIN, API, path, obterPool } = L;
 const spec = JSON.parse(process.argv[2]);
 const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "GestaoVistoriasAntecedentes/index.js", menores: "GestaoMinisterioMenores/index.js", escalas: "GestaoEscalas/index.js", habilitacao: "GestaoHabilitacaoVoluntarios/index.js", protecao: "GestaoProtecaoMenores/index.js", ajuda: "ProtecaoAjuda/index.js", verificador: "ProtecaoVerificador/index.js", checkin: "GestaoCheckinInfantil/index.js", consentimento: "GestaoConsentimentoMenor/index.js", agendador: "NotificacoesAgendador/index.js", cuidado: "GestaoCuidadoPastoral/index.js",
   // Trava 7-C (decisões de 23/10/2026): o fornecedor ligado à matrícula e a saída com os avisos do voluntário (e2e-46)
@@ -29,10 +29,18 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   entrar: "AuthEntrar/index.js", criarSenha: "AuthCriarSenha/index.js",
   // a Estrutura (e2e-435): os dois "Confirmar" do 2º que passa a 1º ao mesmo tempo (spec.id é o mandato)
   estrutura: "Estrutura/index.js",
+  // a posse na Estrutura e a cadeira em Órgãos no mesmo instante (e2e-226b)
+  assentos: "GestaoAssentos/index.js",
   // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
   termos: "EstruturaTermos/index.js",
   // a Carta de Recomendação (e2e-103, #241): os pedidos juntos da mesma pessoa
-  minhasCartas: "SolicitarCarta/index.js" };
+  minhasCartas: "SolicitarCarta/index.js",
+  // a saída do rol pela secretaria (e2e-106, #78): dois pedidos juntos da mesma pessoa
+  saidasDoRol: "SaidasDoRol/index.js",
+  // o abandono (e2e-111, #78): dois pedidos juntos, dois registros da mesma reunião
+  abandono: "Abandono/index.js",
+  // a volta de quem saiu (e2e-113, #78): dois "Confirmar a volta" juntos, e a volta contra o apagamento
+  preCadastros: "PreCadastros/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();
@@ -62,7 +70,7 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
     return;
   }
   const t = spec.token;
-  const token = t.tipo === "PIN" ? PIN(t.membroId) : t.tipo === "GERAL" ? GERAL(t.membroId, t.permissoes) : LIDER(t.membroId, t.permissoes, t.escopo, t.nivel);
+  const token = t.tipo === "SESSAO" ? sessao(t.membroId, t.dados) : t.tipo === "PIN" ? PIN(t.membroId) : t.tipo === "GERAL" ? GERAL(t.membroId, t.permissoes) : LIDER(t.membroId, t.permissoes, t.escopo, t.nivel);
   if (espera() > 0) await new Promise((r) => setTimeout(r, espera()));
   const r = await chamar(h, { acao: spec.acao, id: spec.id, metodo: spec.metodo || "POST", token, corpo: spec.corpo, headers: spec.headers || {} });
   // `flags`: os indicadores que as corridas do check-in conferem (código errado, travada, divergente...), sem o resto da resposta (nunca o código).

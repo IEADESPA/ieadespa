@@ -254,7 +254,7 @@ describe("a entrada monta uma concessão por cargo e por delegação", () => {
 
 // =====================================================================================================================================================
 describe("GestaoCatalogos — congregação sem homônima e derrubada geral das sessões", () => {
-  const geral = () => tokenConcessoes([concessao({ permissoes: ["pessoas", "permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" })]);
+  const geral = () => tokenConcessoes([concessao({ permissoes: ["pessoas", "permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" })], { fator: { via: "CHAVE", em: Date.now() } });
   const HOMONIMA = /SELECT TOP 1 CongregacaoId FROM Congregacoes WHERE LTRIM\(RTRIM\(Nome\)\) COLLATE Latin1_General_CI_AI = LTRIM\(RTRIM\(@nome\)\) COLLATE Latin1_General_CI_AI/;
   const REVOGA_TODAS = /UPDATE SessoesAtivas SET Encerrada = 1[\s\S]*WHERE Encerrada = 0/;
 

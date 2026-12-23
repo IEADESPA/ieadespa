@@ -10,7 +10,8 @@ const crypto = require("crypto");
 const RAIZ_FRONT = path.resolve(__dirname, "..");
 const SAIDA = path.resolve(RAIZ_FRONT, "..", "app", "svelte");
 const ARQUIVO_CARIMBO = "carimbo.json";
-const FONTES_SOLTAS = ["package.json", "package-lock.json", "vite.config.ts", "svelte.config.js", "tsconfig.json"];
+// a lista das cidades do Brasil é do servidor (api/shared/recursos), e a tela da carta de mudança a importa: entra no carimbo como fonte
+const FONTES_SOLTAS = ["package.json", "package-lock.json", "vite.config.ts", "svelte.config.js", "tsconfig.json", "../api/shared/recursos/cidades-br.json"];
 
 /** @param {string} dir @returns {string[]} */
 function listar(dir) {

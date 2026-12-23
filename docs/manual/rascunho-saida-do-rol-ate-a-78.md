@@ -1,5 +1,8 @@
 # Rascunho para o manual curto da secretaria: quem saiu do rol e a carta de mudança
 
+> Substituído por [Quem sai do rol](saida-do-rol.md) no dia em que a #78 entrar no ar. Fica pelo registro das decisões de
+> 04/12/2026.
+
 Rascunho de 04/12/2026 para o manual curto da secretaria da congregação (issue #94), escrito com a #118. Vale **até a saída do
 rol nova (#78) entrar no ar**. As três perguntas do rascunho foram respondidas pelo responsável em 04/12/2026 (veja o fim):
 o texto abaixo já segue as decisões. Os nomes dos exemplos são de mentira.

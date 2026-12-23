@@ -68,6 +68,27 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   primeiro pela transferência (Membros › Transferência); a tela avisa: "é membro de Monte Exemplo; transfira primeiro".
 - **Onde a Geral põe:** na ficha da congregação ou da área, no "Preencher" do cargo vago; ou no Painel, tocando no
   número de cargos vagos (no computador, o que falta é o botão da linha; no celular, "Pôr").
+- **A diretoria da Geral e o Conselho Fiscal** são postos na mesma tela: o Presidente, os 4 vices, os 3 secretários, os 2
+  tesoureiros, os 3 titulares e os 3 suplentes do Conselho. No Painel, toque no número de cargos vagos e em "Ver todos".
+  - Só põe quem tem, na Geral, a Estrutura **e** as Permissões, porque o cargo dá o acesso da Geral. Quem só tem a
+    Estrutura recebe o aviso e nada é gravado.
+  - O cargo leva a **cadeira** (o Financeiro sabe quem é o Presidente e quais são os 3 titulares que votam) e o
+    **acesso**, sem termo de posse. A pessoa entra com a senha e a chave do aparelho (a digital ou o rosto).
+  - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
+    no outro. Só membro ativo no rol.
+  - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
+  - **O cargo da Geral que já estava no sistema** aparece no alto do Painel: "Presidente: Fulano, espera a confirmação".
+    Até confirmar, ele não dá o acesso nem a cadeira. Quem confirma é quem poderia pôr no cargo, e nunca a própria
+    pessoa: confira o nome, toque na linha e toque de novo em **Sim**. Se a pessoa não for a certa, não confirme e
+    avise quem cuida do sistema. O cargo posto por esta tela já nasce confirmado.
+  - Quem precisa agir já em dezembro é posto duas vezes no mesmo cargo: primeiro com 01/01, depois com a data de hoje.
+- **De 20 a 31 de dezembro,** o "Começa em" já vem com 01/01 do ano seguinte, em todo cargo (congregação, área e Geral). Dá para
+  mudar; com uma data deste ano, um aviso diz "Este cargo acaba em 31/12". Enquanto o dia não chega, a pessoa entra com a senha
+  dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
+- **Quem já foi posto para depois** aparece na linha do cargo: "Fulano começa em 01/01/2027". Até lá, o cargo continua vago, ou
+  com quem está hoje. Se precisar de alguém só até 31/12, toque em **Preencher**: o "Começa em" vem com a data de hoje.
+- **Os termos de quem começa em 01/01** já aparecem em dezembro nos Termos de posse, no Aceite no balcão e nos Termos para
+  assinar. Cada linha diz de que ano é o termo.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.
@@ -104,6 +125,9 @@ acesso ao sistema. Um aceite só vale para as três.
   congregação.
 - Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
   novo na próxima entrada.
+- O perfil dos **cargos da Geral** aparece ali só para ler. O acesso deles é o do papel do cargo, em **Permissões ›
+  Papéis**, onde só muda quem dá os acessos. Os vices e os suplentes do Conselho começam só com a cadeira, sem acesso:
+  para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".
 - O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
   cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
@@ -128,7 +152,7 @@ Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregaç
 Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
 
 - **Órgãos:** o cadastro dos órgãos gerais (o quórum e as faltas) e as cadeiras de quem participa deles. O Conselho
-  Fiscal se cadastra no módulo Órgãos Centrais, na página dele.
+  Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
 - **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
   uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
 

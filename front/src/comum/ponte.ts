@@ -40,6 +40,8 @@ export interface Ponte {
   irMeuPainel(sub: ParteMeuPainel): void;
   /** abre o módulo Membros já numa tela (a rota é conferida na chegada: membros.ts, lerRota) */
   abrirMembros(rota: unknown): void;
+  /** abre a Estrutura já num lugar (a ficha da congregação, a área); a rota é conferida na chegada. Opcional: a casca antiga não tem, e a tela avisa o caminho */
+  abrirEstrutura?(rota: unknown): void;
   /** no celular, fecha a gaveta do menu (☰) depois de escolher uma função */
   fecharGavetaCelular(): void;
   /** abre uma aba da casca fora do módulo: "orgaos" (o aviso das cadeiras antigas da Geral) ou "estrutura" (das abas antigas de volta às telas novas).
@@ -54,6 +56,9 @@ export interface Ponte {
   /** F5: a MESMA sessão reassinada com o crachá novo (o aceite do termo liga o acesso do cargo): a casca troca o crachá, o cartão e o menu sem sair da
    * tela. Opcional: a casca antiga não tem, e o acesso chega na próxima entrada */
   sessaoNova?(entrada: unknown): void;
+  /** depois da saída do rol: guarda a sessão nova, que só abre as cartas, e abre "Minhas cartas" (a casca só das cartas). Opcional: a casca antiga não
+   *  tem, e a tela pede para entrar de novo */
+  entrarSoNasCartas?(token: string): void;
 }
 
 /** as partes do Meu Painel que as telas Svelte abrem */

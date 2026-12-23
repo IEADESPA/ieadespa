@@ -45,3 +45,26 @@ describe("a vacância fecha os mandatos da Estrutura", () => {
     expect(m.sql).toMatch(/N'SAIDA_DO_ROL'/);
   });
 });
+
+describe("a saída do rol cancela a transferência de congregação que esperava o destino", () => {
+  const daTransferencia = (consultas) => consultas.filter((c) => /UPDATE\s+TransferenciasCongregacao/i.test(c.sql));
+  test.each(["CARTA_MUDANCA", "FALECIMENTO", "ABANDONO_MATERIAL", "DESLIGAMENTO"])("%s: cancela só a pendente, com quem registrou a saída", async (motivo) => {
+    const { pool, consultas } = poolFalso();
+    await vacancia.encerrarVinculos(pool, sqlFalso, 42, motivo, 77);
+    const [t, ...resto] = daTransferencia(consultas);
+    expect(resto).toHaveLength(0);
+    expect(t.inputs).toMatchObject({ id: 42, por: 77 });
+    expect(t.sql).toMatch(/Situacao = N'CANCELADA'/);
+    expect(t.sql).toMatch(/Situacao = N'PENDENTE'/);
+  });
+  test("sem quem registrou: a própria pessoa (a carta que ela mesma tirou)", async () => {
+    const { pool, consultas } = poolFalso();
+    await vacancia.encerrarVinculos(pool, sqlFalso, 42, "CARTA_MUDANCA");
+    expect(daTransferencia(consultas)[0].inputs).toMatchObject({ por: 42 });
+  });
+  test.each(["DISCIPLINA", "LICENCA_CANDIDATURA"])("%s: a pessoa continua no rol, e o pedido fica", async (motivo) => {
+    const { pool, consultas } = poolFalso();
+    await vacancia.encerrarVinculos(pool, sqlFalso, 42, motivo, 77);
+    expect(daTransferencia(consultas)).toHaveLength(0);
+  });
+});

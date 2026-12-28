@@ -144,6 +144,8 @@ const passos = [
       let versao = "";
       const so = (v) => v.replace(/\D+/g, "");
       const avisar = (t, erro) => { status.textContent = t; status.classList.toggle("qc-erro", !!erro); };
+      // a recusa do envio fica embaixo do botão: no celular, com o botão na beira da tela, ela saía da vista
+      const recusar = (t) => { avisar(t, true); status.scrollIntoView({ block: "nearest" }); };
 
       // CPF e celular com a máscara enquanto se digita (o sistema confere de novo)
       form.cpf.addEventListener("input", () => {
@@ -213,7 +215,7 @@ const passos = [
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         if (botao.disabled) return;
-        if (sel.disabled) { avisar("A lista de congregações ainda não carregou. Aguarde uns segundos e envie de novo.", true); return; }
+        if (sel.disabled) { recusar("A lista de congregações ainda não carregou. Aguarde uns segundos e envie de novo."); return; }
         if (!form.checkValidity()) {
           const primeiro = form.querySelector(":invalid");
           avisar(primeiro && primeiro.type === "checkbox" ? "Para enviar, marque que você autoriza a Igreja a guardar os dados." : "Preencha os campos marcados com * (o CPF com os 11 números).", true);
@@ -240,9 +242,9 @@ const passos = [
             pronto.focus();
             return;
           }
-          avisar(j.mensagem || "Não conseguimos enviar agora. Tente de novo em alguns minutos.", true);
+          recusar(j.mensagem || "Não conseguimos enviar agora. Tente de novo em alguns minutos.");
         } catch {
-          avisar("Sem conexão. Confira a internet e envie de novo.", true);
+          recusar("Sem conexão. Confira a internet e envie de novo.");
         }
         botao.disabled = false;
       });

@@ -4,6 +4,15 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 28/12/2026
+
+- **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
+  quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o
+  falecimento e vê os cargos que ficaram vagos.
+
+- **Quem saiu e quem volta (#78):** a secretaria vê o que fica guardado de cada pessoa que saiu. Quem volta recebe a mesma matrícula,
+  sem os cargos. O apagamento dos dados de quem saiu começa desligado: nada é apagado até a Geral ligar.
+
 ## 23/12/2026
 
 - **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de

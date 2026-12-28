@@ -582,4 +582,5 @@
   .parentes li { display: flex; align-items: center; gap: 4px; }
   .parentes li > button:first-child { flex: 1; min-width: 0; }
   .parentes .desligar { width: auto; min-height: 0; flex: none; color: var(--sv-suave); font-size: 12.5px; font-weight: 700; }
+  @media (max-width: 700px) { .parentes li > button:first-child { gap: 8px; padding-inline: 0; } .parentes li > button:first-child :global(> svg) { display: none; } }   /* #245: o grau tomou o lugar da seta; o nome cabe em duas linhas */
 </style>

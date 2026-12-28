@@ -73,8 +73,8 @@
   .lado { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .celular .lado { gap: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--sv-texto); }
-  th { text-align: left; font-size: 13px; font-weight: 700; color: var(--sv-suave); padding: 9px 14px; background: var(--sv-fundo); }
-  td { padding: 0 14px; height: 43px; border-top: 1px solid var(--sv-linha); }
+  th { text-align: left; font-size: 13px; font-weight: 700; color: var(--sv-suave); padding: 9px 4px 9px 14px; background: var(--sv-fundo); }
+  td { padding: 0 4px 0 14px; height: 43px; border-top: 1px solid var(--sv-linha); }
   td strong, .textos strong { font-weight: 600; color: var(--sv-titulo); }
   .suave { color: var(--sv-suave); }
   ul { list-style: none; margin: 0; padding: 0; }

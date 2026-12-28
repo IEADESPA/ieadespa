@@ -5,8 +5,10 @@
 //     cartão, até abrir outro (o portão de 11/12/2026, M-4: antes, o recado sumia junto com o cartão);
 //  2. o 409 "os dados foram guardados" (#156): o cartão continua aberto com o recado; o "Completar e aceitar" de novo manda a versão NOVA da lista
 //     e entra no rol.
+//  3. o Cadastro rápido (#278) com tudo preenchido, também em 360 px: a tela não promete a entrada sozinha, o botão e o resultado dizem que vai para a
+//     fila e o que falta (a resposta sai da regra de verdade do servidor, api/shared/preCadastro.js).
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
-//   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda a foto do recado)
+//   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos)
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -16,7 +18,8 @@ const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_m
 const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { MSG } = require(path.join(__dirname, "..", "..", "api", "shared", "preCadastro.js"));
+const regras = require(path.join(__dirname, "..", "..", "api", "shared", "preCadastro.js"));
+const { MSG } = regras;
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 
@@ -43,6 +46,11 @@ function apiFila(estado) {
       const itens = u.searchParams.get("caixa") === "fila" ? estado.fila : [];
       return { corpo: { itens, total: itens.length } };
     }
+    if (metodo === "GET" && u.pathname === "/api/pessoas") return { corpo: { sucesso: true, congregacoes: [{ congregacaoId: 7, nome: "Vila Nova" }], matriculasLiberadas: true } };
+    if (metodo === "POST" && u.pathname === "/api/pre-cadastros") {
+      const pendencias = regras.pendenciasComRotulo(regras.pendenciasSemBanco(regras.lerEntrada(corpo).dados, { hojeISO: "2026-12-28" }));
+      return { corpo: { sucesso: true, preCadastroId: 903, situacao: pendencias.length ? "PENDENTE" : "ACEITO", matricula: pendencias.length ? null : 4321, preCadastro: { pendencias } } };
+    }
     const m = /^\/api\/pre-cadastros\/(\d+)\/completar$/.exec(u.pathname);
     if (metodo === "POST" && m) return estado.completar(Number(m[1]), corpo);
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
@@ -51,7 +59,7 @@ function apiFila(estado) {
 
 let nav, srv;
 async function abrir(disp, estado) {
-  const [largura, altura] = disp === "notebook" ? [1280, 800] : [390, 796];
+  const [largura, altura] = { notebook: [1280, 800], celular: [390, 796], "celular de 360": [360, 740] }[disp];
   const ctx = await nav.createBrowserContext();
   const page = await ctx.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: largura < 700, hasTouch: largura < 700 });
@@ -62,7 +70,8 @@ async function abrir(disp, estado) {
   await page.setRequestInterception(true);
   page.on("request", (req) => {
     const u = new URL(req.url());
-    if (!u.pathname.startsWith("/api/pre-cadastros")) { req.continue(); return; }
+    const daTela = u.pathname.startsWith("/api/pre-cadastros") || (u.pathname === "/api/pessoas" && u.searchParams.get("lista") === "congregacoes");
+    if (!daTela) { req.continue(); return; }
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
     const r = responder(req.method(), u, corpo);
@@ -83,7 +92,7 @@ async function abrir(disp, estado) {
       : [...document.querySelectorAll("#membrosMenuRaiz button.item")].find((b) => (b.innerText || "").trim().startsWith("Fila de cadastros"));
     if (alvo) alvo.click();
     return !!alvo;
-  }, disp === "celular");
+  }, disp !== "notebook");
 
   await calmo(page);
   // os erros contam da fila em diante (o painel, a tela de entrada do Membros, lê o resumo da API simulada da CSP, que não tem esse formato)
@@ -154,6 +163,39 @@ async function provarGuardado(disp) {
   await s.ctx.close();
 }
 
+async function provarRapido(disp) {
+  const foto = async (page, nome) => { if (process.env.FOTOS) await page.screenshot({ path: path.join(process.env.FOTOS, `rapido-${nome}-${disp.replace(/ /g, "-")}.png`), fullPage: true }); };
+  const estado = { pedidos: [], fila: [] };
+  const s = await abrir(disp, estado);
+  ok(await clicarTexto(s.page, "Cadastro rápido", ".fila"), `${disp}: o Cadastro rápido abre pela fila`);
+  const campos = ["Ana Teste Rápido", "1990-05-10", "529.982.247-25", "ana@exemplo.invalid", "(00) 98888-0000"];
+  const n = await s.page.evaluate((v) => {
+    const c = [...document.querySelectorAll(".rapido input:not([type=checkbox])")];
+    c.forEach((x, i) => { x.value = v[i] ?? ""; x.dispatchEvent(new Event("input", { bubbles: true })); });
+    document.querySelector(".rapido input[type=checkbox]").click();
+    return c.length;
+  }, campos);
+  await calmo(s.page);
+  ok(n === campos.length, `${disp}: os 5 campos de escrever`, n);
+  const antes = await s.page.evaluate(() => document.querySelector(".rapido").innerText.replace(/\s+/g, " "));
+  ok(!/entra sozinh/i.test(antes), `${disp}: não promete que a pessoa entra sozinha`);
+  ok(antes.includes("A secretaria de Vila Nova confere e aceita. A matrícula sai no aceite."), `${disp}: diz quem aceita e quando sai a matrícula (o aprovado)`, antes);
+  await foto(s.page, "form");
+  await s.page.evaluate(() => document.querySelector(".rapido form").scrollIntoView({ block: "end" }));
+  await foto(s.page, "botao");
+  ok(await s.page.evaluate(() => {
+    const b = [...document.querySelectorAll(".rapido form button")].find((x) => (x.innerText || "").trim().startsWith("Enviar"));
+    return !!b && b.scrollWidth <= b.clientWidth && document.documentElement.scrollWidth <= window.innerWidth;
+  }), `${disp}: o botão cabe e a página não rola para o lado`);
+  ok(await clicarTexto(s.page, "Enviar para a fila", ".rapido"), `${disp}: o botão "Enviar para a fila"`);
+  const depois = await s.page.evaluate(() => document.querySelector(".rapido").innerText.replace(/\s+/g, " "));
+  ok(depois.includes("Está na fila de cadastros. Falta o sexo; Falta o estado civil."), `${disp}: o resultado diz que está na fila e o que falta`, depois);
+  ok(estado.pedidos.filter((p) => p.metodo === "POST").length === 1, `${disp}: um envio só`);
+  await foto(s.page, "resultado");
+  ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -166,12 +208,16 @@ async function provarGuardado(disp) {
       await provarJaResolvido(disp);
       await provarGuardado(disp);
     }
+    for (const disp of ["notebook", "celular", "celular de 360"]) {
+      console.log(`O Cadastro rápido vai para a fila (${disp})`);
+      await provarRapido(disp);
+    }
   } catch (e) {
     falhas++; console.log("ERRO no roteiro:", e && e.stack ? e.stack : e);
   } finally {
     await nav.close();
     await srv.fechar();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  console.log(`\nprova-fila (a fila de cadastros depois do 409 e o Cadastro rápido): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
   process.exitCode = falhas ? 1 : 0;
 })();

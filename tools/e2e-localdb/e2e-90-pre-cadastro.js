@@ -167,6 +167,13 @@ async function principal() {
   const prof = await fila("professor", { corpo: { nome: "Aluno Novo E2E90", cpf: cpfDe(900000005), email: "aluno@example.org", dataNascimento: "1999-09-09", sexo: "M", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimentoDaPessoa: true } });
   ok(prof.body.sucesso === true && prof.body.situacao === "ACEITO" && prof.body.matricula > 0, "o professor ativo da EBD lança completo: entra sozinho, com a matrícula", JSON.stringify(prof.body));
   ok((await pre(prof.body.preCadastroId)).Origem === "LIDER" && (await pre(prof.body.preCadastroId)).CriadoPor === 9006, "origem LIDER, lançado pelo professor");
+  // #278: o corpo que a tela "Cadastro rápido" envia com tudo preenchido (front/src/membros/telas/CadastroRapido.svelte): sem o sexo e o estado civil
+  const CPF_RAPIDO = cpfDe(900000011);
+  const rap = await fila("vn", { corpo: { nome: "Rita Rápida E2E90", dataNascimento: "1990-05-10", cpf: CPF_RAPIDO, email: "rapida@example.org", telefone: "00988890011", congregacaoId: VN, consentimentoDaPessoa: true } });
+  ok(rap.body.situacao === "PENDENTE" && rap.body.matricula === null && rap.body.preCadastro.pendencias.map((p) => p.codigo).join() === "FALTA_SEXO,FALTA_ESTADO_CIVIL"
+    && (await fichaDoCpf(CPF_RAPIDO)).length === 0, "o cadastro rápido com tudo preenchido: fica na fila, sem ficha, faltando o sexo e o estado civil (#278)", JSON.stringify(rap.body));
+  const rapCompleto = await fila("vn", { id: rap.body.preCadastroId, acao: "completar", corpo: { campos: { sexo: "F", estadoCivil: "SOLTEIRO" }, versao: rap.body.preCadastro.versao } });
+  ok(rapCompleto.body.situacao === "ACEITO" && rapCompleto.body.matricula > 0 && (await fichaDoCpf(CPF_RAPIDO)).length === 1, "…e, completado na fila, entra com a matrícula (#278)", JSON.stringify(rapCompleto.body));
   const lid = await fila("lider", { corpo: { nome: "Visitante Sem Email E2E90", cpf: cpfDe(900000006), dataNascimento: "1990-01-01", sexo: "M", estadoCivil: "CASADO", congregacaoId: VN, consentimentoDaPessoa: true } });
   ok(lid.body.situacao === "NA_FILA" && lid.body.pendencias.map((p) => p.codigo).join() === "FALTA_EMAIL", "o líder lança sem e-mail: na fila, faltando o e-mail", JSON.stringify(lid.body));
   const lidRep = await fila("lider", { corpo: { nome: "Bruno Outro E2E90", cpf: CPF_CJ, email: "b@example.org", dataNascimento: "1990-01-01", sexo: "M", estadoCivil: "CASADO", congregacaoId: VN, consentimentoDaPessoa: true } });

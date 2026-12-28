@@ -1,5 +1,6 @@
-<!-- 7. O CADASTRO RÁPIDO (rodada 9, opção 1 "uma tela só"): poucos campos e "Enviar para a secretaria"; nada preso embaixo (o botão fica no fim).
-     Caminho seguro (a regra escrita da rodada 10 e do passo 4): além do desenho, o CPF e o e-mail — com eles a pessoa entra sozinha; o celular é opcional. -->
+<!-- 7. O CADASTRO RÁPIDO (rodada 9, opção 1 "uma tela só"): poucos campos, e o cadastro vai para a fila; nada preso embaixo (o botão fica no fim).
+     Além do desenho, o CPF e o e-mail (opcionais) já adiantam a fila; o celular é opcional. O sexo e o estado civil, que o servidor exige para entrar no rol,
+     não estão nesta tela: completam-se na Fila de cadastros (#278). O botão diz "a fila", e não "a secretaria" como no desenho: quem usa já é a secretaria. -->
 <script lang="ts">
   import { pedir } from "../../comum/api";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -59,7 +60,7 @@
       <Aviso tom="ok"><strong>Entrou no rol</strong> com a matrícula {resultado.matricula}.
         {#snippet acao()}<Botao tipo="linha" tam="pequeno" onclick={() => ir({ tela: "ficha", id: resultado!.matricula!, secao: "resumo" })}>Abrir a ficha</Botao>{/snippet}</Aviso>
     {:else}
-      <Aviso tom="info"><strong>Enviado para a secretaria.</strong> Falta: {resultado.pendencias.join("; ") || "conferir"}.</Aviso>
+      <Aviso tom="info"><strong>Está na fila de cadastros.</strong> {resultado.pendencias.join("; ") || "Falta conferir"}.</Aviso>
     {/if}
     <div><Botao tipo="linha" icone="mais" onclick={() => (resultado = null)}>Cadastrar outra pessoa</Botao></div>
   {:else}
@@ -67,7 +68,7 @@
       {#if celular && nomeCong}<p class="onde">{nomeCong}</p>{/if}
       <Campo rotulo="Nome completo" obrigatorio valor={f.nome} oninput={(v) => (f.nome = v)} autocomplete="name" />
       <Campo rotulo="Nascimento" obrigatorio tipo="date" valor={f.dataNascimento} oninput={(v) => (f.dataNascimento = v)} />
-      <Campo rotulo="CPF" opcional valor={f.cpf} oninput={(v) => (f.cpf = v)} inputmode="numeric" maxlength={14} dica="Com CPF e e-mail, a pessoa entra sozinha no rol." />
+      <Campo rotulo="CPF" opcional valor={f.cpf} oninput={(v) => (f.cpf = v)} inputmode="numeric" maxlength={14} dica="Se já tiver, falta menos para completar na fila." />
       <Campo rotulo="E-mail" opcional tipo="email" valor={f.email} oninput={(v) => (f.email = v)} dica="É por onde ela cria a senha." />
       <Campo rotulo="Celular" opcional tipo="tel" valor={f.telefone} oninput={(v) => (f.telefone = v)} inputmode="tel" />
       <div class="grupo"><span class="rot">Congregação <span class="obr">*</span></span>
@@ -77,7 +78,7 @@
       </div>
       <label class="autorizo"><input type="checkbox" bind:checked={f.autorizo} /><span>Autorizo a Igreja a guardar estes dados para o cadastro de membros.</span></label>
       {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-      <Botao tipo="ouro" tam="grande" largo ocupado={enviando} onclick={() => void enviar()}>Enviar para a secretaria</Botao>
+      <Botao tipo="ouro" tam="grande" largo ocupado={enviando} onclick={() => void enviar()}>Enviar para a fila</Botao>
       <Aviso tom="info">A secretaria de <strong>{nomeCong || "sua congregação"}</strong> confere e aceita. A matrícula sai no aceite.</Aviso>
     </form>
   {/if}

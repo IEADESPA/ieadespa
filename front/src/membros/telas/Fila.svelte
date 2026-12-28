@@ -22,8 +22,12 @@
 
   const sessao = ponte().sessao();
   let fila = $state<PreCadastro[]>([]);
-  let aceitos = $state<PreCadastro[]>([]);
-  let aceitosTotal = $state(0);
+  // quem entrou sozinho nos últimos 7 dias (#281): o servidor escolhe e conta pelo dia de Belém; a secretaria passa a matrícula a cada um
+  let sozinhos = $state<PreCadastro[]>([]);
+  let sozinhosTotal = $state(0);
+  let sozinhosHoje = $state(0);
+  let sozinhosErro = $state("");
+  let verTodos = $state(false);
   let carregando = $state(true);
   let erro = $state("");
   let aberto = $state<PreCadastro | null>(null);
@@ -37,7 +41,7 @@
     carregando = true; erro = "";
     const [f, a] = await Promise.all([
       pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "fila", porPagina: 100 })),
-      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "aceitos", porPagina: 30 }))
+      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "sozinhos", porPagina: 50 }))
     ]);
     carregando = false;
     if (!f.ok) { erro = f.mensagem; return; }
@@ -49,8 +53,10 @@
       aberto = fila.find((p) => p.preCadastroId === antes.preCadastroId) ?? null;
       if (!aberto && erroResolver) { avisoFora = `${antes.nome}: ${erroResolver}`; erroResolver = ""; }
     }
-    aceitos = a.ok ? [...a.dados.itens] : [];
-    aceitosTotal = a.ok ? a.dados.total : 0;
+    sozinhos = a.ok ? [...a.dados.itens] : [];
+    sozinhosTotal = a.ok ? a.dados.total : 0;
+    sozinhosHoje = a.ok ? a.dados.hoje ?? 0 : 0;
+    sozinhosErro = a.ok ? "" : a.mensagem;
   }
   void carregar();
 
@@ -77,11 +83,9 @@
     void carregar();
   }
   const parecidas = $derived(fila.filter(ehParecida));
-  const hoje = new Date().toISOString().slice(0, 10);
-  const entraramHoje = $derived(aceitos.filter((p) => (p.decididoEm ?? p.criadoEm ?? "").slice(0, 10) === hoje));
   const congs = $derived(escopo.resumo?.congregacoes ?? []);
   const lugar = $derived(textoEscopo(escopo.resumo));
-  const sub = $derived(`${lugar ? lugar + " · " : ""}hoje: ${numero(entraramHoje.length)} ${plural(entraramHoje.length, "entrou sozinho", "entraram sozinhos")} · ${numero(fila.length)} com pendência`);
+  const sub = $derived(`${lugar ? lugar + " · " : ""}${numero(sozinhosHoje)} ${plural(sozinhosHoje, "entrou sozinho", "entraram sozinhos")} hoje, ${numero(sozinhosTotal)} em 7 dias · ${numero(fila.length)} com pendência`);
   const oQueFalta = (p: PreCadastro) => {
     const r = (p.pendencias ?? []).map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
     const rep = p.repetido;
@@ -175,17 +179,18 @@
   {/if}
 {/snippet}
 
-<!-- quem entrou sozinho hoje (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+<!-- quem entrou sozinho nos últimos 7 dias (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
 {#snippet entraram()}
-  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos em 7 dias<span class="sv-num">{numero(sozinhosTotal)}</span></h2>
     <div class="entraram">
-      {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
+      {#each verTodos ? sozinhos : sozinhos.slice(0, 3) as p (p.preCadastroId)}
         {@const o = origemDe(p.origem)}
         <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
-          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
+          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""} · {haQuanto(p.decididoEm)}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
         </button>
-      {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
-      {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
+      {:else}<p class="vazio">{sozinhosErro || "Ninguém nos últimos 7 dias."}</p>{/each}
+      {#if sozinhos.length > 3}<button type="button" class="mais" aria-expanded={verTodos} onclick={() => (verTodos = !verTodos)}>{verTodos ? "Mostrar menos" : `+ ${numero(sozinhosTotal - 3)} mais em 7 dias`}</button>{/if}
+      {#if verTodos && sozinhosTotal > sozinhos.length}<p class="vazio">Mais {numero(sozinhosTotal - sozinhos.length)} em 7 dias: veja em "Pessoas".</p>{/if}
     </div></section>
 {/snippet}
 
@@ -198,13 +203,13 @@
       {/snippet}
     </Cabecalho>
   {/if}
-  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem chega com o mínimo (nome, CPF, e-mail, nascimento, congregação e departamento) e não é parecido com ninguém: a matrícula nasce na hora e a pessoa recebe o e-mail para criar a senha.</span></div>
+  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail, nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém: a matrícula nasce na hora. O sistema não avisa a pessoa: a secretaria passa a matrícula para ela criar a senha em "Primeiro acesso". O Cadastro rápido sempre vai para a fila.</span></div>
   {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
   {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro hoje">
-      <div><strong class="sv-num">{numero(fila.length + entraramHoje.length)}</strong><span>chegaram</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{numero(entraramHoje.length)}</strong><span>entraram sozinhos</span></div><Icone nome="seta" tam={14} traco={2} />
+    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho nos últimos 7 dias e quem está na fila">
+      <div><strong class="sv-num">{numero(fila.length + sozinhosTotal)}</strong><span>chegaram</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div><strong class="sv-num">{numero(sozinhosTotal)}</strong><span>sozinhos em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
       <div class="ouro"><strong class="sv-num">{numero(fila.length)}</strong><span>com pendência</span></div>
     </div>
     <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
@@ -253,7 +258,7 @@
   .ent strong { font-size: 14px; color: var(--sv-titulo); }
   .ent small { font-size: 12.5px; color: var(--sv-suave); }
   .ok { color: var(--sv-ok); display: flex; }
-  .mais { font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
+  .mais { border: 0; background: transparent; text-align: left; cursor: pointer; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
   .resolver { background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
   .r-topo { display: flex; align-items: center; }
   .r-topo strong { flex: 1; font-size: 17px; color: var(--sv-titulo); }

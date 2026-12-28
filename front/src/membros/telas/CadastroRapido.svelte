@@ -41,12 +41,13 @@
     if (!f.congregacaoId) { erro = "Escolha a congregação."; return; }
     if (!f.autorizo) { erro = "Marque a autorização para a Igreja guardar os dados."; return; }
     enviando = true;
-    const x = await pedir<{ matricula?: number | null; preCadastro?: { pendencias?: { rotulo: string }[] } }>("/pre-cadastros", { metodo: "POST", corpo: {
+    // o líder recebe as pendências fora do preCadastro, e só os campos que faltam (api/PreCadastros, resultadoParaQuemLancou)
+    const x = await pedir<{ matricula?: number | null; pendencias?: { rotulo: string }[]; preCadastro?: { pendencias?: { rotulo: string }[] } }>("/pre-cadastros", { metodo: "POST", corpo: {
       nome: f.nome.trim(), dataNascimento: f.dataNascimento, cpf: f.cpf.trim() || null, email: f.email.trim() || null, telefone: f.telefone.trim() || null,
       congregacaoId: f.congregacaoId, consentimentoDaPessoa: true } });
     enviando = false;
     if (!x.ok) { erro = x.mensagem; return; }
-    resultado = { matricula: x.dados.matricula ?? null, pendencias: (x.dados.preCadastro?.pendencias ?? []).map((p) => p.rotulo) };
+    resultado = { matricula: x.dados.matricula ?? null, pendencias: (x.dados.preCadastro?.pendencias ?? x.dados.pendencias ?? []).map((p, i) => (i ? p.rotulo.charAt(0).toLowerCase() + p.rotulo.slice(1) : p.rotulo)) };
     Object.assign(f, { nome: "", dataNascimento: "", cpf: "", email: "", telefone: "", autorizo: false });
     void lerContadores();
   }

@@ -6,6 +6,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Fila de cadastros (#281):** a tela não promete mais um e-mail que não saía. Quem entra sozinho no rol não recebe aviso do sistema: a
+  secretaria passa a matrícula, e com ela a pessoa cria a senha em "Primeiro acesso". Para ninguém se perder, a coluna de quem entrou
+  sozinho mostra agora os **últimos 7 dias**, dos mais novos aos mais antigos, com o dia de cada um; antes, sumia no dia seguinte (e já às
+  21h). A lista do que é preciso para entrar sozinho passou a ser a verdadeira, com o sexo, o estado civil e os 18 anos. Nada mudou em quem
+  entra sozinho. No Cadastro rápido, quem lança como líder também passa a ver o que falta.
+
 - **Cadastro rápido (#278):** a tela agora diz o que acontece de verdade. O cadastro rápido vai para a **Fila de cadastros**, onde a
   secretaria completa o sexo e o estado civil e aceita; a matrícula sai no aceite. O botão passou a ser "Enviar para a fila", e a frase
   que prometia a entrada sozinha no rol saiu. Nada mudou no que o sistema exige.

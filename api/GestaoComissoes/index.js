@@ -166,7 +166,8 @@ module.exports = comConflito(async function (context, req) {
         return;
       }
       const result = await new sql.Request(transacao).input("sigla", sql.NVarChar(10), sigla).input("membroId", sql.Int, membroId).input("qualificacao", sql.NVarChar(150), qualificacao)
-        .query(`INSERT INTO ComissaoMembros (Sigla, MembroId, Qualificacao) OUTPUT INSERTED.ComissaoMembroId VALUES (@sigla, @membroId, @qualificacao)`);
+        .input("hoje", sql.Date, hojeBrasilia())   // o padrão da coluna é o dia em UTC: depois das 21h, seria o de amanhã
+        .query(`INSERT INTO ComissaoMembros (Sigla, MembroId, Qualificacao, DataInicio) OUTPUT INSERTED.ComissaoMembroId VALUES (@sigla, @membroId, @qualificacao, @hoje)`);
       comissaoMembroId = result.recordset[0].ComissaoMembroId;
       await transacao.commit();
     } catch (e) {

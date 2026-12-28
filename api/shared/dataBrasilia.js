@@ -61,4 +61,9 @@ function acessoVigente(apelido) {
   return `(${coluna} IS NULL OR ${coluna} >= ${HOJE_BRASILIA_SQL})`;
 }
 
-module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, relogioBrasiliaSql, acessoVigente };
+// A cadeira num órgão (Assentos) e a vaga numa comissão (ComissaoMembros) contam a partir do dia do início, inclusive, no dia de Belém (#295). `hoje`: a
+// expressão do dia na consulta, para quem já o recebe por parâmetro. As conferências de antes de pôr alguém (o cargo ocupado, o acúmulo, o parentesco) não
+// usam esta condição: quem já foi escolhido para começar depois também impede.
+const cadeiraComecou = (apelido, hoje = HOJE_BRASILIA_SQL) => `(${apelido}.DataInicio IS NULL OR ${apelido}.DataInicio <= ${hoje})`;
+
+module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, relogioBrasiliaSql, acessoVigente, cadeiraComecou };

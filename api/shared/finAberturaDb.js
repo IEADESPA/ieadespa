@@ -9,7 +9,7 @@
 // - A área ACOMPANHA as congregações dela: quem já começou no sistema, quem espera o Conselho Fiscal, quem ainda não começou.
 const { sql } = require("./db");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, cadeiraComecou } = require("./dataBrasilia");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { obterTrava } = require("./financeiroSeguro");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
@@ -35,7 +35,7 @@ const COLUNAS_DO_SALDO = `s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteA
 async function conselheiros(pedirSql, hoje = hojeBrasilia()) {
   const r = await pedirSql().input("h", sql.Date, hoje).query(`
     SELECT a.MembroId, m.Nome, MIN(a.CargoOuFuncao) AS Cargo FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.CargoOuFuncao IN (N'TITULAR_1', N'TITULAR_2', N'TITULAR_3') AND a.DataFim IS NULL
+    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.CargoOuFuncao IN (N'TITULAR_1', N'TITULAR_2', N'TITULAR_3') AND a.DataFim IS NULL AND ${cadeiraComecou("a", "@h")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)
     GROUP BY a.MembroId, m.Nome ORDER BY MIN(a.CargoOuFuncao)`);
   const daEstrutura = (await cargosDaGeral.ocupantes(pedirSql, { orgao: cargosDaGeral.CONSELHO, de: hoje })).filter((x) => x.cadeira.startsWith("TITULAR_"));

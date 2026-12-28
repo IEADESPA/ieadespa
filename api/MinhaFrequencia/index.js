@@ -6,6 +6,7 @@
 // consulta por matrícula digitada, igual ao check-in da Portaria.
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
+const { cadeiraComecou } = require("../shared/dataBrasilia");
 
 module.exports = async function (context, req) {
   // fecho da v7.5 — a "autenticação real" que o comentário acima deixava para depois: exige sessão e só a matrícula da própria sessão.
@@ -30,7 +31,7 @@ module.exports = async function (context, req) {
     SELECT o.Nome AS orgao, o.Sigla AS orgaoSigla, a.TipoAssento AS tipoAssento, a.CargoOuFuncao AS cargoOuFuncao,
            CONVERT(varchar(10), a.DataInicio, 120) AS dataInicio
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-    WHERE a.MembroId = @mat AND a.DataFim IS NULL
+    WHERE a.MembroId = @mat AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
     ORDER BY o.Nome`);
 
   const historicoResult = await pool.request().input("mat", sql.Int, matricula).query(`

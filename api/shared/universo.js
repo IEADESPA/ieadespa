@@ -22,10 +22,10 @@ const estatuto = require("./estatuto");
 const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
-const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // #282 — a cadeira (Assentos a) que vale hoje, no dia de Belém: aberta, já começada e com o mandato por vencer.
-const CADEIRA_VALENDO = `a.DataFim IS NULL AND (a.DataInicio IS NULL OR a.DataInicio <= ${HOJE_BRASILIA_SQL})
+const CADEIRA_VALENDO = `a.DataFim IS NULL AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})`;
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO

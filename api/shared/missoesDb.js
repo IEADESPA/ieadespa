@@ -11,7 +11,7 @@ const mi = require("./missoes");
 const storage = require("./storage");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, cadeiraComecou } = require("./dataBrasilia");
 const { membrosSobDisciplina, membrosSobDisciplinaDesde } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { lerReuniao, reunioesEncerradas } = require("./entidadesVinculadasDb");
@@ -1036,7 +1036,7 @@ async function pessoas(pool, ids) {
 async function presidentes(pool) {
   const r = await pool.request().query(`
     SELECT m.MembroId, m.Nome, m.Email FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.CargoOuFuncao = 'PRESIDENTE' AND a.DataFim IS NULL`);
+    WHERE o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.CargoOuFuncao = 'PRESIDENTE' AND a.DataFim IS NULL AND ${cadeiraComecou("a")}`);
   return r.recordset.map((l) => ({ membroId: l.MembroId, nome: l.Nome, email: l.Email }));
 }
 async function destinatariosGerais(pool) {

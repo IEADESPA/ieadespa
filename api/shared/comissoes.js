@@ -5,7 +5,7 @@
 // eleita pelo Plenário (Art. 19, I) — não deriva de nada, precisa de
 // ComissaoMembros (migração 028).
 const { sql } = require("./db");
-const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // Art. 20 — Comissão de Finanças e Orçamento: titulares do Conselho Fiscal +
 // 1º/2º Tesoureiro da Diretoria Executiva. "Tesoureiro" ainda é texto livre em
@@ -18,6 +18,7 @@ async function composicaoCFO(pool) {
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE a.DataFim IS NULL
+      AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND (
         o.Sigla = 'CONSELHO_FISCAL'
@@ -36,6 +37,7 @@ async function composicaoCEP(pool) {
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE o.Sigla = 'CEI'
       AND a.DataFim IS NULL
+      AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
   `);
   return result.recordset;
@@ -48,7 +50,7 @@ async function composicaoCCJ(pool) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = 'CCJ' AND c.DataFim IS NULL
+    WHERE c.Sigla = 'CCJ' AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   return result.recordset;
@@ -64,7 +66,7 @@ async function composicaoPorSiglaEleita(pool, sigla) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = @sigla AND c.DataFim IS NULL
+    WHERE c.Sigla = @sigla AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   return result.recordset;
@@ -80,7 +82,7 @@ async function composicaoCDER(pool, hojeIso, idsNaCLI) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = 'CDER' AND c.DataFim IS NULL
+    WHERE c.Sigla = 'CDER' AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   const mestres = result.recordset.map(m => Object.assign({}, m, { foraDaCLI: !!idsNaCLI && !idsNaCLI.has(Number(m.membroId)) }));

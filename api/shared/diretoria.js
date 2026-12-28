@@ -5,6 +5,7 @@
 // prazo calculado na leitura (estatuto.diasDesde), sem tabela nova.
 const estatuto = require("./estatuto");
 const cargosDaGeral = require("./cargosDaGeral");
+const { cadeiraComecou } = require("./dataBrasilia");
 const { existeParentescoAte2Grau } = require("./parentesco");
 
 // Art. 29 — 10 cargos de preenchimento obrigatório, 1 ocupante ativo por vez
@@ -171,7 +172,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
     SELECT TOP 1 a.AssentoId AS assentoId, a.MembroId AS membroId, m.Nome AS nome,
            CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.DataFim AS dataFimRaw
     FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.OrgaoId = @orgaoId AND a.CargoOuFuncao = 'PRESIDENTE'
+    WHERE a.OrgaoId = @orgaoId AND a.CargoOuFuncao = 'PRESIDENTE' AND ${cadeiraComecou("a")}
     ORDER BY a.DataInicio DESC
   `);
   const presidente = presidenteResult.recordset[0];
@@ -184,7 +185,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
   const vicesResult = await pool.request().input("orgaoId", sql.Int, orgaoIdDiretoria).query(`
     SELECT a.CargoOuFuncao AS cargo, a.MembroId AS membroId, m.Nome AS nome
     FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
+    WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
       AND a.CargoOuFuncao IN ('VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE_PRESIDENTE_4')
   `);
   const vicesPorOrdem = [...vicesResult.recordset, ...peloMandato.filter((x) => /^VICE_/.test(x.cadeira)).map((x) => ({ cargo: x.cadeira, membroId: x.membroId, nome: x.nome }))]
@@ -197,7 +198,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
     const ceiResult = await pool.request().input("orgaoId", sql.Int, orgaoIdCEI).query(`
       SELECT TOP 1 a.MembroId AS membroId, m.Nome AS nome
       FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-      WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
+      WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
       ORDER BY a.DataInicio
     `);
     interino = ceiResult.recordset[0] || null;
@@ -232,6 +233,7 @@ async function ehPresidenteAtual(pool, sql, membroId) {
   if (!orgao.recordset[0]) return false;
   const result = await pool.request().input("orgaoId", sql.Int, orgao.recordset[0].OrgaoId).input("membroId", sql.Int, membroId).query(`
     SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId = @orgaoId AND CargoOuFuncao = 'PRESIDENTE' AND MembroId = @membroId AND DataFim IS NULL
+      AND ${cadeiraComecou("Assentos")}
   `);
   return result.recordset.length > 0;
 }

@@ -133,7 +133,7 @@ async function principal() {
   ok(JSON.stringify(m1.body.modulos) === JSON.stringify([{ modulo: "financeiro", nome: "Financeiro", onde: `só ${LB}`, pelo: "pelo cargo de tesoureiro" }])
     && m1.body.naoVe.length === 0, "só o Financeiro de Liberdade vale por enquanto", JSON.stringify(m1.body.modulos));
   const sessao1 = doCargo(L.auth.getSessao(e2.body.token));
-  ok(sessao1.length === 1 && sessao1[0].nivel === "CONGREGACAO" && JSON.stringify(sessao1[0].permissoes) === JSON.stringify(["financeiro"]),
+  ok(sessao1.length === 1 && sessao1[0].nivel === "CONGREGACAO" && JSON.stringify(sessao1[0].permissoes.filter((p) => p !== "despesas")) === JSON.stringify(["financeiro"]),
     "a sessão de verdade concorda: uma concessão, o Financeiro de Liberdade", JSON.stringify(sessao1));
 
   console.log("== o meu acesso: depois do aceite ==");

@@ -324,6 +324,7 @@ function responder(estado, metodo, u, corpo) {
     return json({ ...base.endereco(7, estado.nivel), ...(estado.enderecoAceito ? END_PEDIDO : {}), ...(estado.semLink ? { mapsUrl: null } : {}), pedido: estado.pedidoEndereco ? { id: 71, ...END_PEDIDO, motivo: PEDIDO_END.motivo, pedidoPor: PEDIDO_END.pedidoPor, pedidoEm: PEDIDO_END.pedidoEm } : null,
       recusa: estado.recusaEndereco ? { motivo: "O número está errado: confira a conta de luz", em: "2026-10-01T12:00:00" } : null });
   }
+  if (p === "/estrutura-agenda/endereco/7" && metodo === "POST") { registra(); return json({ sucesso: true }); }   // a Geral guarda direto (#233)
   if (p === "/estrutura-agenda/pedir-endereco/7" && metodo === "POST") { registra(); estado.pedidoEndereco = true; estado.recusaEndereco = false; return json({ sucesso: true, pedidoId: 71 }, 201); }
   if (p === "/estrutura-agenda/responder-endereco/71" && metodo === "POST") {
     registra();

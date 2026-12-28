@@ -48,7 +48,7 @@ module.exports = async function (context, req) {
   if (r.sucesso) await tdb.avisar(pool, criarNotificacao, r.situacao === "PENDENTE" ? "PEDIDO_PENDENTE" : "CONCLUIDA", r);
   const corpoResposta = r.sucesso
     ? { sucesso: true, transferenciaId: r.transferenciaId, situacao: r.situacao, regra: r.regra, destinoNome: r.destinoNome,
-      mensagem: r.situacao === "CONCLUIDA" ? `Pronto: você passou para ${r.destinoNome} (mesma área: entra na hora).` : `Pedido enviado: a secretaria de ${r.destinoNome} aceita ou recusa. Você recebe o aviso.` }
+      mensagem: r.situacao === "CONCLUIDA" ? `Pronto: você passou para ${r.destinoNome} (mesma área: entra na hora).${r.acessoEncerrado ? ` O acesso que você tinha em ${r.origemNome} acabou.` : ""}` : `Pedido enviado: a secretaria de ${r.destinoNome} aceita ou recusa. Você recebe o aviso.` }
     : r;
   return responder(context, r.conflito ? 409 : r.proibido ? 403 : 200, corpoResposta);
 };

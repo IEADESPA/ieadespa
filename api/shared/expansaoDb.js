@@ -14,6 +14,7 @@ const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { reunioesEncerradas, lerReuniao } = require("./entidadesVinculadasDb");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { quemDeixaOCargoPorPonto, encerrarCargosDeQuemMudou } = require("./transferenciasDb");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -167,6 +168,10 @@ async function detalharPedido(pool, { pedidoId, alcance, hoje = hojeBrasilia(), 
     decidir: emAndamento && !!alcance.geral && (pedido.status === "AGUARDANDO_CLI" || pedido.precisaCME),
     desistir: emAndamento && (ehSolicitante || !!alcance.geral)
   };
+  // #284: quem deixa o cargo na Mãe se a emancipação for aprovada (só a quem decide, antes de confirmar)
+  if (pedido.acoes.decidir && pedido.tipo === "EMANCIPACAO") {
+    pedido.deixamOCargo = (await quemDeixaOCargoPorPonto(() => pool.request(), hoje, pedido.extensaoId)).get(pedido.extensaoId) || [];
+  }
   return pedido;
 }
 
@@ -377,6 +382,8 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
   const mov = await rq().input("ext", sql.Int, ext.extensaoId).input("nova", sql.Int, congregacaoCriadaId)
     .query(`UPDATE MembroReferencia SET CongregacaoId = @nova, ExtensaoId = NULL OUTPUT inserted.MembroId WHERE ExtensaoId = @ext AND Status NOT IN (N'DESLIGADO', N'FALECIDO')`);
   const transferidos = mov.recordset.map((l) => l.MembroId);
+  // o cargo que eles tinham na Mãe termina (#284)
+  const { cargos: cargosEncerrados } = await encerrarCargosDeQuemMudou(t, rq, { membros: transferidos, origemId: ext.congregacaoMaeId, hoje, por, porque: "A Extensão foi emancipada em congregação." });
   // o dízimo deles passa a ser registrado na tesouraria da congregação nova (antes, 100% ia à Mãe — Art. 109-A, II)
   if (transferidos.length) {
     await rq().input("nova", sql.Int, congregacaoCriadaId).input("mae", sql.Int, ext.congregacaoMaeId).input("ext", sql.Int, ext.extensaoId)
@@ -399,7 +406,7 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
             WHERE Encerrada = 0 AND CriadoEm >= DATEADD(HOUR, -14, SYSUTCDATETIME()) AND (@exceto IS NULL OR LOWER(CAST(SessaoId AS NVARCHAR(40))) <> @exceto)`);
   await registrarAuditoriaNaTransacao(t, { tabela: "ExtensoesTenda", registroId: ext.extensaoId, acao: "EXTENSAO_EMANCIPADA", usuarioId: por,
     dadosAntes: { ativa: true, congregacaoMaeId: ext.congregacaoMaeId },
-    dadosDepois: { congregacaoEmancipadaId: congregacaoCriadaId, membrosTransferidos: transferidos, acessosEncerrados: acessos.recordset.map((l) => l.LiderancaId) } });
+    dadosDepois: { congregacaoEmancipadaId: congregacaoCriadaId, membrosTransferidos: transferidos, cargosEncerrados, acessosEncerrados: acessos.recordset.map((l) => l.LiderancaId) } });
   return { extensaoCriadaId: null, congregacaoCriadaId, membrosTransferidos: transferidos.length, sessoesEncerradas: sessoes.recordset.map((l) => l.SessaoId) };
 }
 

@@ -21,8 +21,9 @@ reconciliação ou aclamação) e a data de entrada. Peça também o e-mail: com
 
 - **Procure antes de cadastrar.** "Este CPF já tem cadastro" quer dizer que a ficha já existe: abra a que existe.
 - **O cadastro rápido vai para a fila**, sem matrícula, até alguém completar o sexo e o estado civil.
-- **Quem vem pelo site espera você aceitar, e o sistema não avisa quem entrou.** Veja a fila e a lista toda semana e passe
-  a matrícula: com ela, a pessoa cria a senha em **Primeiro acesso**.
+- **Quem vem pelo site espera você aceitar, e o sistema não avisa quem entrou.** Olhe a fila **todos os dias
+  nas primeiras semanas** e, depois, várias vezes por semana. Aceite e passe a matrícula: com ela, a pessoa cria a senha
+  em **Primeiro acesso**.
 - **Antes de juntar, confira:** só a Secretaria Geral desfaz, em até 30 dias.
 - **A senha provisória** se entrega em mãos ou por telefone, **nunca por foto em grupo**. Quem tem cargo pede à Secretaria
   Geral.

@@ -122,9 +122,11 @@ No computador, o menu desta tela começa fechado; o **☰** abre, como nas fotos
 - **Para completar:** abra o cartão, preencha o que falta e toque em **Completar e aceitar**: aí sai a matrícula, e você
   a passa à pessoa. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é dela num link que vale 7 dias) ou
   descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que completa.
-- **Quem vem pelo site espera você:** o cartão diz "confira os dados e aceite". Abra o cartão, confira os dados com a
-  pessoa ou com quem a conhece e toque em **Aceitar**: a matrícula aparece, e você a passa à pessoa. Se for menor de 18
-  anos, confirme antes com o responsável. Se for falso, toque em **É cadastro falso** e em **Descartar**.
+- **Quem vem pelo site espera você:** ninguém entra sem o seu aceite. Olhe a fila **todos os dias nas primeiras semanas**
+  e, depois, várias vezes por semana. O cartão diz "confira os dados e aceite" (no computador, na coluna **Você confere e
+  aceita**). Abra o cartão, confira os dados com a pessoa ou com quem a conhece e toque em **Aceitar**: a matrícula
+  aparece, e você a passa à pessoa. Se for menor de 18 anos, fale antes com o responsável e marque **O responsável pela
+  criança consentiu.** Se for falso, toque em **É cadastro falso** e em **Descartar**.
 
   ![No celular, o cadastro de quem veio pelo site aberto, com os dados para conferir, É cadastro falso, Descartar e Aceitar](imagens/aceitar-site-360.webp)
 
@@ -133,10 +135,11 @@ No computador, o menu desta tela começa fechado; o **☰** abre, como nas fotos
   faltava. A matrícula sai na hora. Os outros esperam você completar ou conferir.
 - **Entraram sozinhos ou pelo site em 7 dias:** é a lista de quem entrou assim e de quem veio pelo site e você aceitou,
   com a matrícula de cada um. **O sistema não avisa a pessoa: é a secretaria que passa a matrícula**, para ela criar a
-  senha em **Primeiro acesso**. Olhe esta lista pelo menos uma vez por semana: depois de 7 dias, o nome sai dela e se
-  acha em **Pessoas**. Se houver mais gente do que aparece, toque em **+ N mais em 7 dias**.
+  senha em **Primeiro acesso**. Olhe esta lista junto com a fila: depois de 7 dias, o nome sai dela e se acha em
+  **Pessoas**. Se houver mais gente do que aparece, toque em **+ N mais em 7 dias**.
 - **Descartou por engano?** No fim da tela, **Descartados em 7 dias** mostra quem foi descartado, o motivo, o dia, quem
-  descartou e o contato. É só para ler: faça o cadastro de novo pelo **Cadastro rápido**.
+  descartou e o contato (o menor de idade aparece sem o contato). É só para ler: faça o cadastro de novo pelo **Cadastro
+  rápido**.
 - **Muita gente na fila:** a tela mostra 50 de cada vez e avisa, por exemplo, "Mostrando 50 de 210". O **Ver mais**, no
   fim da lista, traz os seguintes. Primeiro vêm os que repetem outro cadastro; depois, os que esperam há mais tempo.
 

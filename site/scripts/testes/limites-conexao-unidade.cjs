@@ -7,6 +7,7 @@ process.env.TELEFONE_CHAVE_SEGREDO = "segredo-de-mentira";
 process.env.CONTA_TOKEN_SECRET = "outro-segredo-de-mentira";
 process.env.ACS_CONNECTION_STRING = "envio-de-mentira";
 process.env.CONTA_CODIGO_MS = "20";
+process.env.CONTA_CODIGOS_POR_HORA = "1000"; // aqui se mede o limite por conexão; o teto da hora tem o teste dele (minha-conta-codigo-unidade.cjs)
 const fs = require("fs");
 const path = require("path");
 const Module = require("module");
@@ -16,6 +17,11 @@ Module._load = function (nome, ...resto) {
   if (nome === "@azure/communication-email") return { EmailClient: class { async beginSend() { enviados++; return { pollUntilDone: async () => ({}) }; } } };
   return carregar.call(this, nome, ...resto);
 };
+// O resumo do telefone é lento de propósito; aqui ele é barato, para caber um culto inteiro ao mesmo tempo.
+const crypto = require("crypto");
+const { scrypt, scryptSync } = crypto;
+crypto.scryptSync = (senha, sal, tamanho) => scryptSync(senha, sal, tamanho, { N: 2 });
+crypto.scrypt = (senha, sal, tamanho, fim) => scrypt(senha, sal, tamanho, { N: 2 }, fim);
 const API = path.join(__dirname, "../../api");
 const { gerarHash, chaveTelefone } = require(`${API}/src/lib/telefone.js`);
 const { hashCodigo, assinar } = require(`${API}/src/lib/contaToken.js`);
@@ -35,21 +41,34 @@ const passar = (minutos) => { relogio += minutos * 60 * 1000 + 1; };
 
 const TEL = "(94) 99123-4567";
 const OUTRO = "(94) 98888-0000";
-const inscricoes = [{ id: 1, evento: 9, nome: "Maria Teste", codigo: "ABC234", telefone: gerarHash(TEL), presente: true, pago: false }];
-const pedidos = [{ id: 10, nome: "Maria Teste", telefone_chave: chaveTelefone(TEL), grupo: { id: 1, nome: "Campanha", valor_venda: 50 } }];
+// 200 pessoas de mentira, cada uma com a sua inscrição, o seu pedido e a sua conta; mais a Maria (código ABC234, pedido 10), alvo dos erros
+const pessoas = Array.from({ length: 200 }, (_, i) => ({ codigo: `P${1000 + i}`, tel: `(94) 99000-${1000 + i}`, telAntigo: `(94) 99100-${1000 + i}`, email: `p${i}@exemplo.org`, nome: `Pessoa ${1000 + i}` }));
+const inscricoes = [{ id: 1, codigo: "ABC234", tel: TEL }, ...pessoas.map((p, i) => ({ id: 100 + i, codigo: p.codigo, tel: p.tel }))]
+  .map(({ tel, ...i }) => ({ ...i, evento: 9, nome: "Maria Teste", telefone: gerarHash(tel), telefone_chave: chaveTelefone(tel), presente: true, pago: false, valor: 50 }));
+const grupo = { id: 1, nome: "Campanha", valor_venda: 50 };
+const pedidos = [{ id: 10, nome: "Maria Teste", telefone_chave: chaveTelefone(TEL), grupo }, ...pessoas.map((p, i) => ({ id: 100 + i, nome: p.nome, telefone_chave: chaveTelefone(p.tel), grupo })),
+  ...pessoas.map((p, i) => ({ id: 400 + i, nome: `Antigo ${p.nome}`, telefone: gerarHash(p.telAntigo), telefone_chave: null, grupo }))];
+let lentidao = 0; // ms por resposta do Directus
 let foraDoAr = false;
 let eventoFora = false;
+let semRede = false;
 const resposta = (status, data) => ({ ok: status < 400, status, json: async () => ({ data }) });
 global.fetch = async (url, op = {}) => {
   const u = new URL(url);
+  if (lentidao) await new Promise((r) => setTimeout(r, lentidao));
+  if (semRede) throw new Error("sem rede");
   if (foraDoAr) return resposta(500, null);
   if (eventoFora && u.pathname.startsWith("/items/eventos")) return resposta(500, null);
   if (op.method === "PATCH" || op.method === "DELETE") return resposta(200, {});
   const f = (campo) => u.searchParams.get(`filter[${campo}][_eq]`);
-  if (u.pathname === "/items/contas_codigos") return resposta(200, f("email") === "maria@exemplo.org" ? [{ id: 1, codigo_hash: hashCodigo("123456"), expira_em: new Date(relogio + 600000).toISOString() }] : []);
+  if (u.pathname === "/items/contas_codigos") return resposta(200, /^(maria|p\d+)@/.test(f("email")) ? [{ id: 1, codigo_hash: hashCodigo("123456"), expira_em: new Date(relogio + 600000).toISOString() }] : []);
   if (u.pathname === "/items/inscricoes_eventos") return resposta(200, inscricoes.filter((i) => !f("codigo") || i.codigo === f("codigo")));
-  if (u.pathname === "/items/camiseta_pedidos") return resposta(200, f("telefone_chave") ? pedidos.filter((p) => p.telefone_chave === f("telefone_chave")) : []);
-  if (/^\/items\/camiseta_pedidos\/\d+$/.test(u.pathname)) return resposta(200, pedidos[0]);
+  if (u.pathname === "/items/camiseta_pedidos") {
+    if (f("telefone_chave")) return resposta(200, pedidos.filter((p) => p.telefone_chave === f("telefone_chave")));
+    const nome = u.searchParams.get("filter[nome][_icontains]");
+    return resposta(200, pedidos.filter((p) => !p.telefone_chave && (!nome || p.nome.includes(nome))));
+  }
+  if (/^\/items\/camiseta_pedidos\/\d+$/.test(u.pathname)) return resposta(200, pedidos.find((p) => p.id === Number(u.pathname.split("/").pop())));
   return resposta(200, []);
 };
 
@@ -61,27 +80,44 @@ async function chamar(rota, body, ip = conexao()) {
   await require(`${API}/${rota}/index.js`)(context, { method: "POST", headers: { "x-forwarded-for": `${ip}:${++porta}, 40.70.146.136:2` }, body, params: {} });
   return context.res;
 }
+const todos = async (n, fn) => (await Promise.all(Array.from({ length: n }, (_, i) => fn(i)))).map((r) => r.status); // ao mesmo tempo
 const repetir = async (n, fn) => { const r = []; for (let i = 0; i < n; i++) r.push((await fn(i)).status); return r; };
 const barradas = (lista) => lista.filter((s) => s === 429).length;
 
 (async () => {
-  console.log("== um culto no mesmo Wi-Fi: 200 pessoas, uma conexão, cada uma com o uso normal ==");
+  console.log("== um culto no mesmo Wi-Fi: 200 pessoas certas AO MESMO TEMPO, uma conexão, com o Directus lento ==");
   const aviso = { data: new Date(relogio - 26 * 3600 * 1000).toISOString().slice(0, 10), meio: "PIX", valor: "50,00", nome: "Maria Teste" };
   const token = assinar("maria@exemplo.org");
-  for (const [rota, vezes, corpo] of [
-    ["CriarInscricao", 1, {}], ["CriarPedidoCamiseta", 1, {}],
-    ["VerificarInscricao", 2, { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL }], ["VerificarInscricao", 3, { evento: 9, modo: "nome", nome: "maria" }],
-    ["InformarPagamento", 1, { tipo: "inscricao", evento: 9, codigo: "ABC234", telefone: TEL, pagamento: aviso }],
-    ["ConsultarPedidosCamiseta", 2, { telefone: TEL }], ["ConsultarMinhaConta", 2, { token }], ["ConsultarEnquete", 3, {}], ["VotarEnquete", 3, {}],
-    ["OrarMural", 3, {}], ["RegistrarVisita", 4, {}], ["ConfirmarCodigoConta", 1, { email: "maria@exemplo.org", codigo: "123456" }],
+  lentidao = 100;
+  const contagem = (lista) => lista.reduce((c, s) => ({ ...c, [s]: (c[s] || 0) + 1 }), {});
+  for (const [rota, vezes, status, corpo] of [
+    ["VerificarInscricao", 2, 200, (p) => ({ evento: 9, modo: "codigo", codigo: p.codigo, telefone: p.tel })], ["VerificarInscricao", 3, 200, (p) => ({ evento: 9, modo: "nome", nome: p.nome })],
+    ["InformarPagamento", 1, 503, (p) => ({ tipo: "inscricao", evento: 9, codigo: p.codigo, telefone: p.tel, pagamento: aviso })], // 503: o Directus de mentira não guarda o aviso
+    ["CancelarInscricao", 1, 200, (p) => ({ evento: 9, codigo: p.codigo, telefone: p.tel })],
+    ["ConsultarPedidosCamiseta", 2, 200, (p) => ({ telefone: p.tel })],
+    ["SolicitarCodigoConta", 1, 200, (p) => ({ email: p.email })], ["ConfirmarCodigoConta", 1, 200, (p) => ({ email: p.email, codigo: "123456" })],
+    ["ConsultarMinhaConta", 2, 200, () => ({ token })], ["ConsultarEnquete", 3, 400, () => ({})], ["VotarEnquete", 3, 401, () => ({})],
+    ["CriarInscricao", 1, 400, () => ({})], ["CriarPedidoCamiseta", 1, 400, () => ({})], ["OrarMural", 3, 400, () => ({})], ["RegistrarVisita", 4, 400, () => ({})],
   ]) {
     const ip = conexao();
-    eq(barradas(await repetir(200 * vezes, () => chamar(rota, corpo, ip))), 0, `${rota}${corpo.modo ? ` (${corpo.modo})` : ""}: 200 pessoas × ${vezes}, ninguém barrado`);
+    eq(contagem(await todos(200 * vezes, (i) => chamar(rota, corpo(pessoas[i % 200]), ip))), { [status]: 200 * vezes }, `${rota}: 200 pessoas × ${vezes}, ninguém barrado`);
   }
-  eq(barradas(await repetir(100, (i) => chamar("SolicitarCodigoConta", {}, "177.99.0.1"))), 0, "SolicitarCodigoConta: 100 pessoas entrando na Minha Conta");
-  eq(barradas(await repetir(100, () => chamar("EnviarPedidoMural", {}, "177.99.0.2"))), 0, "EnviarPedidoMural: 100 pedidos de oração");
-  eq(barradas(await repetir(50, (i) => chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: `ZZ${1000 + i}`, telefone: TEL }, "177.99.0.3"))), 0, "50 pessoas do culto digitam errado uma vez: ninguém barrado");
-  eq(barradas(await repetir(40, (i) => chamar("ConsultarPedidosCamiseta", { telefone: `(94) 97777-${1000 + i}` }, "177.99.0.4"))), 0, "40 telefones sem pedido: ninguém barrado");
+  let ip = conexao();
+  const primeira = await Promise.all(pessoas.map((p) => chamar("ConsultarPedidosCamiseta", { telefone: p.telAntigo }, ip)));
+  const segunda = await Promise.all(pessoas.map((p) => chamar("ConsultarPedidosCamiseta", { telefone: p.telAntigo, nome: `Antigo ${p.nome}` }, ip)));
+  eq([primeira.filter((r) => r.body.precisaNome).length, segunda.filter((r) => r.body.pedidos?.length === 1).length], [200, 200], "camiseta, pedido antigo: 200 pessoas consultam, dão o nome e veem o pedido");
+  eq(barradas(await todos(120, () => chamar("EnviarPedidoMural", {}, "177.99.0.2"))), 0, "EnviarPedidoMural: 120 pedidos de oração");
+
+  lentidao = 5;
+
+  console.log("== o erro de uns não barra quem acerta na mesma conexão ==");
+  passar(16);
+  ip = conexao();
+  await todos(200, (i) => chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: pessoas[i].codigo, telefone: OUTRO }, ip));
+  await todos(70, (i) => chamar("VerificarInscricao", { evento: 9, modo: "verificar_certificado", codigo: `ZZ${1000 + i}` }, ip));
+  eq(barradas(await todos(200, (i) => chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: pessoas[i].codigo, telefone: pessoas[i].tel }, ip))), 0, "todos erram uma vez, 70 certificados não existem, e os 200 certos entram");
+  await todos(200, (i) => chamar("ConfirmarCodigoConta", { email: pessoas[i].email, codigo: "000000" }, ip));
+  eq(barradas(await todos(200, (i) => chamar("ConfirmarCodigoConta", { email: pessoas[i].email, codigo: "123456" }, ip))), 0, "Minha Conta: todos erram uma vez e depois entram");
 
   console.log("== os erros por código, telefone ou conta, de conexões diferentes ==");
   const erros = [
@@ -89,7 +125,7 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
     ["VerificarInscricao", 10, 200, { evento: 9, modo: "id", id: 1, telefone: OUTRO }, { evento: "9", modo: "id", id: "1", telefone: TEL }],
     ["VerificarInscricao", 10, 200, { evento: 9, modo: "codigo", codigo: "ABC234", telefone: OUTRO }, { evento: "9", modo: "codigo", codigo: " abc234 ", telefone: TEL }],
     ["InformarPagamento", 10, 404, { tipo: "pedido", pedidoId: 10, telefone: OUTRO, pagamento: aviso }, { tipo: "pedido", pedidoId: "10", telefone: TEL, pagamento: aviso }],
-    ["ConsultarPedidosCamiseta", 10, 200, { telefone: OUTRO }, { telefone: "94988880000" }],
+    ["ConsultarPedidosCamiseta", 10, 200, { telefone: OUTRO, nome: "Antigo" }, { telefone: "94988880000", nome: "Outro Nome" }],
   ];
   for (const [rota, limite, status, errado, certo] of erros) {
     passar(16);
@@ -98,6 +134,8 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
     eq((await chamar(rota, certo)).status, 429, `${nome}: o mesmo código, telefone ou conta escrito de outro jeito também espera`);
     passar(15);
     eq((await chamar(rota, certo)).status === 429, false, `${nome}: passados 15 minutos, volta a poder`);
+    passar(16);
+    eq(barradas(await todos(100, () => chamar(rota, errado))), 100 - limite, `${nome}: 100 erros ao mesmo tempo, só ${limite} são conferidos`);
   }
   passar(16);
   await repetir(6, () => chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: OUTRO }));
@@ -112,15 +150,18 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
   foraDoAr = true;
   eq(barradas(await repetir(12, () => chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "123456" }))), 0, "12 falhas do servidor");
   foraDoAr = false;
+  semRede = true;
+  for (let i = 0; i < 12; i++) await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL }).catch(() => {});
+  semRede = false;
+  eq((await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL })).body.encontrado, true, "12 falhas de rede também não");
   eq((await chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "123456" })).status, 200, "e quem acerta entra");
-  const juntos = await Promise.all(Array.from({ length: 30 }, () => chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "000000" })));
-  eq([juntos.filter((r) => r.status === 401).length, barradas(juntos.map((r) => r.status))], [5, 25], "30 erros ao mesmo tempo: só 5 são conferidos");
 
   console.log("== o pedido de código ==");
   passar(16);
+  enviados = 0;
   eq([await repetir(7, () => chamar("SolicitarCodigoConta", { email: "joao@exemplo.org" })), enviados], [[200, 200, 200, 200, 200, 429, 429], 5], "5 códigos por e-mail em 15 minutos");
   eq((await chamar("SolicitarCodigoConta", { email: "ana@exemplo.org" })).status, 200, "outro e-mail não espera");
-  const { chaveDoAlvo } = require(`${API}/src/lib/rateLimit.js`);
+  const { chaveDoAlvo, permitir } = require(`${API}/src/lib/rateLimit.js`);
   eq(/^conta:[0-9a-f]{64}$/.test(chaveDoAlvo("conta", "joao@exemplo.org")), true, "a chave do limite não guarda o e-mail, o código nem o telefone");
 
   console.log("== servidor ocupado (503): a página repete sozinha, e isso não gasta o limite ==");
@@ -129,9 +170,18 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
   eventoFora = false;
   eq((await chamar("CriarInscricao", {}, "177.99.0.5")).status, 400, "a mesma conexão continua podendo");
 
+  console.log("== a memória tem teto ==");
+  permitir("antiga", 1);
+  for (let i = 0; i < 19000; i++) permitir(`outra:${i}`, 1);
+  eq(permitir("antiga", 1), false, "19 mil chaves depois, a antiga continua contada");
+  for (let i = 0; i < 20000; i++) permitir(`mais:${i}`, 1);
+  eq(permitir("antiga", 1), true, "acima do teto, sai a mais antiga");
+
   console.log("== as páginas quando o limite chega ==");
   const pagina = (p) => fs.readFileSync(path.join(__dirname, "../../src/pages", p), "utf8");
-  for (const p of ["certificado", "cracha", "qrcode", "pesquisa", "cancelar-inscricao", "verificar-certificado", "informar-pagamento"]) eq(/status === 429/.test(pagina(`${p}/[slug].astro`)), true, `${p}: diz para esperar, em vez de "não confere"`);
+  for (const p of ["certificado/[slug]", "cracha/[slug]", "qrcode/[slug]", "pesquisa/[slug]", "cancelar-inscricao/[slug]", "verificar-certificado/[slug]", "minha-conta", "enquetes"]) {
+    eq(/status === 429\)[^;]*\(await res\.json\(\)\)\.erro/.test(pagina(`${p}.astro`)), true, `${p}: mostra o aviso de espera que o servidor mandou`);
+  }
   eq(/if \(res\.status === 401\) \{\s*contaSair\(\);/.test(pagina("minha-conta.astro")), true, "minha conta: só sai quando a sessão venceu");
 
   console.log(falhas ? `${falhas} FALHA(S) em ${total}` : `limites por conexão: ${total}/${total} verificações ok`);

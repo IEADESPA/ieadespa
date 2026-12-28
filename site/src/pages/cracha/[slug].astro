@@ -194,7 +194,7 @@ const subtitulo = [periodoPorExtenso(event.event_date, event.end_date, true), ev
           body: JSON.stringify({ evento: eventoId, modo: "codigo", codigo, telefone, cracha: true }),
         });
         if (res.status === 429) {
-          avisar("Muitas tentativas. Aguarde 15 minutos e tente de novo.");
+          avisar((await res.json()).erro);
           return;
         }
         const pessoa = await res.json();

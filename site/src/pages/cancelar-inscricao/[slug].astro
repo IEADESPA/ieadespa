@@ -114,7 +114,7 @@ const allPosts = visiblePosts(await getAllMensagens());
           body: JSON.stringify({ evento: eventoId, codigo, telefone }),
         });
         if (res.status === 429) {
-          resultado.textContent = "Muitas tentativas. Aguarde 15 minutos e tente de novo.";
+          resultado.textContent = (await res.json()).erro;
           if (botao) botao.disabled = false;
           return;
         }

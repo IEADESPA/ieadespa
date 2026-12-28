@@ -1,5 +1,5 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { tentar, chaveDoAlvo, ipDoPedido, ERROS_POR_CONEXAO, ERROS_POR_ALVO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -17,6 +17,11 @@ const norm = (v) => String(v || "").trim().toLowerCase();
  * (respostas do formulário antes da inscrição em si).
  */
 module.exports = async function (context, req) {
+  if (!permitir(`cancelar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
+    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
+    return;
+  }
+
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN) {
     context.log.error("DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN não configurados nas Application Settings.");
     context.res = { status: 500, body: { erro: "Configuração ausente." } };
@@ -30,13 +35,11 @@ module.exports = async function (context, req) {
     return;
   }
 
-  // Só os erros contam, por conexão e pelo código (a mesma conta de `VerificarInscricao`).
-  const devolver = tentar([`inscricao-erros:${ipDoPedido(req)}`, ERROS_POR_CONEXAO], [chaveDoAlvo("inscricao", norm(codigo)), ERROS_POR_ALVO, QUINZE_MINUTOS]);
-  if (!devolver) {
-    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
-    return;
-  }
+  // a mesma conta de erros de `VerificarInscricao` e `InformarPagamento`
+  await contarErros(context, chaveDoAlvo("inscricao", norm(codigo)), () => cancelar(context, body), (res) => res.body.cancelado === false);
+};
 
+async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
   const rosterRes = await fetch(
@@ -44,7 +47,6 @@ module.exports = async function (context, req) {
     { headers },
   );
   if (!rosterRes.ok) {
-    devolver();
     context.log.error("Falha ao buscar roster no Directus:", rosterRes.status);
     context.res = { status: 502, body: { erro: "Falha ao consultar inscrições." } };
     return;
@@ -56,8 +58,6 @@ module.exports = async function (context, req) {
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: false } };
     return;
   }
-
-  devolver();
 
   const respostasRes = await fetch(
     `${DIRECTUS_URL}/items/respostas_inscricao?filter[inscricao][_eq]=${registro.id}&fields=id`,
@@ -104,4 +104,4 @@ module.exports = async function (context, req) {
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: true, promovido } };
-};
+}

@@ -1,4 +1,4 @@
-const { permitir, tentar, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, ERROS_POR_CONEXAO, ERROS_POR_ALVO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { conferirHashAssincrono, chaveTelefone } = require("../src/lib/telefone");
 const { verificar } = require("../src/lib/contaToken");
 const { validarPagamentoInformado, camposDoAviso, avisoDoRegistro } = require("../src/lib/pagamentoInformado");
@@ -110,15 +110,15 @@ module.exports = async function (context, req) {
   if (!validado.ok) return responder(400, { erro: validado.erro });
 
   const prova = chaveDaProva(body);
-  const devolver = prova ? tentar([`inscricao-erros:${ipDoPedido(req)}`, ERROS_POR_CONEXAO], [prova, ERROS_POR_ALVO, QUINZE_MINUTOS]) : () => {};
-  if (!devolver) return responder(429, { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." });
+  if (!prova) return informar(context, responder, body, validado.pagamento);
+  await contarErros(context, prova, () => informar(context, responder, body, validado.pagamento), (res) => res.status === 404);
+};
 
+async function informar(context, responder, body, pagamento) {
   let achado;
   try {
     achado = await acharRegistro(body);
-    if (!achado.naoAchou) devolver(); // só o erro conta
   } catch (e) {
-    devolver();
     context.log.error("Falha ao procurar o registro:", e);
     return responder(502, { erro: "Não foi possível conferir agora. Tente de novo em instantes." });
   }
@@ -144,7 +144,7 @@ module.exports = async function (context, req) {
     if (Number(item.valor_pago || 0) >= total) return responder(409, { erro: "Este pedido já está pago." });
   }
 
-  const campos = camposDoAviso(validado.pagamento);
+  const campos = camposDoAviso(pagamento);
   const r = await fetch(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
@@ -161,4 +161,4 @@ module.exports = async function (context, req) {
     return responder(503, { erro: "Este recurso ainda não está disponível. Avise a equipe do evento." });
   }
   return responder(200, { ok: true, informado: avisoDoRegistro(gravado) });
-};
+}

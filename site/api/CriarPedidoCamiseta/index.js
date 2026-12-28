@@ -1,4 +1,4 @@
-const { tentar, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const { permitir, devolver, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { gerarHashAssincrono, chaveTelefone, cifrarTelefone } = require("../src/lib/telefone");
 const { avaliarJanela } = require("../src/lib/janela");
 const { limitesDoGrupo, temLimite, normalizarItens, avaliar, criarPedidoComLimite, erroDaRecusa, recusaPelaMemoria, umaVezPorChave } = require("../src/lib/limiteLote");
@@ -104,13 +104,13 @@ async function encontrarOuCriarLoteAberto(headers, grupoId, log) {
 }
 
 module.exports = async function (context, req) {
-  const devolver = tentar([`criar-pedido-camiseta:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO]);
-  if (!devolver) {
+  const chave = `criar-pedido-camiseta:${ipDoPedido(req)}`;
+  if (!permitir(chave, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
   await criar(context, req);
-  if (context.res.status === 503) devolver(); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
+  if (context.res.status === 503) devolver(chave); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
 };
 
 async function criar(context, req) {

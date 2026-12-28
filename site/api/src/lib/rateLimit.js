@@ -19,15 +19,9 @@ const LIMITE = 20;
 // A conta dos limites (28/12/2026): num culto, 200 pessoas usam o site pelo mesmo Wi-Fi (a mesma conexão), e umas 40 repetem. Cada rota pública multiplica este número
 // pelas chamadas que UMA pessoa faz em 5 minutos de uso normal.
 const PESSOAS_POR_CONEXAO = 240;
-// Onde se confere um código ou um telefone, contam os ERROS: 1 em cada 4 pessoas do culto pode errar uma vez, e o mesmo código ou telefone, 10 vezes em 15 minutos.
-const ERROS_POR_CONEXAO = PESSOAS_POR_CONEXAO / 4;
+// Onde se confere um código ou um telefone, contam os ERROS no mesmo código, telefone ou conta, em 15 minutos.
 const ERROS_POR_ALVO = 10;
-
-function limpar(agora) {
-  for (const [chave, registro] of tentativas) {
-    if (agora > registro.fim) tentativas.delete(chave);
-  }
-}
+const MAXIMO_DE_CHAVES = 20000; // uns 5 MB; acima disso, sai a mais antiga
 
 /**
  * true = pode seguir; false = bloqueado por excesso de tentativas.
@@ -36,10 +30,10 @@ function limpar(agora) {
  */
 function permitir(chave, limite = LIMITE, janelaMs = JANELA_MS) {
   const agora = Date.now();
-  if (tentativas.size > 5000) limpar(agora);
-
   const registro = tentativas.get(chave);
   if (!registro || agora > registro.fim) {
+    tentativas.delete(chave); // a chave renovada vai para o fim da fila
+    if (tentativas.size >= MAXIMO_DE_CHAVES) tentativas.delete(tentativas.keys().next().value);
     tentativas.set(chave, { fim: agora + janelaMs, contagem: 1 });
     return true;
   }
@@ -48,20 +42,29 @@ function permitir(chave, limite = LIMITE, janelaMs = JANELA_MS) {
   return registro.contagem <= limite;
 }
 
+/** Tira da conta uma chamada que `permitir` contou. */
+function devolver(chave) {
+  const registro = tentativas.get(chave);
+  if (registro && registro.contagem > 0) registro.contagem -= 1;
+}
+
 /**
- * Para contar só os ERROS: conta uma tentativa em cada `[chave, limite, janelaMs]` ANTES de conferir. `null` = alguma chave está no limite (nada fica contado);
- * senão, a função que devolve essa tentativa, para chamar quando a pessoa acertou ou a falha foi do servidor.
+ * Roda `conferir` e conta só o ERRO (`errou(context.res)` verdadeiro); acerto e falha do servidor não contam. Durante a conferência a chamada ocupa uma vaga da chave,
+ * para que muitas ao mesmo tempo também respeitem o limite. No limite, responde 429 sem conferir.
  */
-function tentar(...contas) {
-  const devolver = () => {
-    for (const [chave] of contas) {
-      const registro = tentativas.get(chave);
-      if (registro && registro.contagem > 0) registro.contagem -= 1;
-    }
-  };
-  if (contas.map((conta) => permitir(...conta)).every(Boolean)) return devolver;
-  devolver();
-  return null;
+async function contarErros(context, chave, conferir, errou, limite = ERROS_POR_ALVO) {
+  if (!permitir(chave, limite, QUINZE_MINUTOS)) {
+    devolver(chave);
+    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
+    return;
+  }
+  let conta = false;
+  try {
+    await conferir();
+    conta = errou(context.res);
+  } finally {
+    if (!conta) devolver(chave);
+  }
 }
 
 // A chave do limite por código, telefone ou conta: um resumo sem volta, com um segredo sorteado a cada instância (nada legível fica na memória).
@@ -105,4 +108,4 @@ function conexaoDe(entrada) {
   return `${grupos.slice(0, 4).join(":")}::`;
 }
 
-module.exports = { permitir, tentar, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, ERROS_POR_CONEXAO, ERROS_POR_ALVO, QUINZE_MINUTOS };
+module.exports = { permitir, devolver, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS };

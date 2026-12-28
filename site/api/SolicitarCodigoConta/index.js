@@ -2,8 +2,6 @@ const crypto = require("node:crypto");
 const { EmailClient } = require("@azure/communication-email");
 const { permitir, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
 
-// Metade do culto entrando ao mesmo tempo (a entrada vale 90 dias, então poucos precisam de código no mesmo dia).
-const LIMITE_POR_CONEXAO = PESSOAS_POR_CONEXAO / 2;
 const CODIGOS_POR_EMAIL = 5; // em 15 minutos
 // O total da hora, por instância: o serviço de e-mail aceita 100 por hora para o site e o sistema juntos, e o sistema usa até 50 nos códigos dele.
 const CODIGOS_POR_HORA = Number.parseInt(process.env.CONTA_CODIGOS_POR_HORA, 10) || 30;
@@ -124,7 +122,7 @@ async function atender(email, sinal, log) {
  * protegidas).
  */
 module.exports = async function (context, req) {
-  if (!permitir(`conta-codigo-ip:${ipDoPedido(req)}`, LIMITE_POR_CONEXAO)) {
+  if (!permitir(`conta-codigo-ip:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

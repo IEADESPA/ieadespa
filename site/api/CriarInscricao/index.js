@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const { tentar, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const { permitir, devolver, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { gerarHashAssincrono, chaveTelefone, cifrarTelefone } = require("../src/lib/telefone");
 const { avaliarJanela } = require("../src/lib/janela");
 const { gravarInscricoesComTrava, lerComRepeticao, FILTRO_LOTE } = require("../src/lib/vagasEvento");
@@ -152,13 +152,13 @@ function montarRegistros({ nomes, evento, eventoId, valorFaixa, faixa = null, co
 }
 
 module.exports = async function (context, req) {
-  const devolver = tentar([`criar-inscricao:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO]);
-  if (!devolver) {
+  const chave = `criar-inscricao:${ipDoPedido(req)}`;
+  if (!permitir(chave, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
   await criar(context, req);
-  if (context.res.status === 503) devolver(); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
+  if (context.res.status === 503) devolver(chave); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
 };
 
 async function criar(context, req) {

@@ -49,12 +49,13 @@ const cartao = (id, nome, versao) => ({
 // a API da fila: `fila` é a lista de agora; `completar(corpo)` diz a resposta do servidor e pode mudar a fila (o que outra pessoa ou o servidor fez)
 function apiFila(estado) {
   return (metodo, u, corpo) => {
-    estado.pedidos.push({ metodo, caminho: u.pathname, corpo });
+    estado.pedidos.push({ metodo, caminho: u.pathname, corpo, caixa: u.searchParams.get("caixa") });
     if (metodo === "GET" && u.pathname === "/api/pre-cadastros") {
       // a versão de antes da #281 pedia "aceitos": recebe a mesma gente, sem a conta de hoje
       const caixa = u.searchParams.get("caixa"), dentro = estado.sozinhos || { itens: [], total: 0, hoje: 0 };
       if (estado.falha === caixa && Number(u.searchParams.get("porPagina")) > 1) return { status: 500, corpo: { sucesso: false, mensagem: "Erro interno." } };
       const n = Math.min(Number(u.searchParams.get("porPagina")) || 30, TETO);
+      if (caixa === "descartados") return { corpo: { itens: (estado.descartados || []).slice(0, n), total: (estado.descartados || []).length } };
       if (caixa === "fila") return { corpo: { itens: estado.fila.slice(0, n), total: estado.fila.length } };
       return { corpo: caixa === "sozinhos" ? { ...dentro, itens: dentro.itens.slice(0, n) } : { itens: dentro.itens, total: dentro.total } };
     }
@@ -226,7 +227,7 @@ async function provarSozinhos(disp) {
   ok(!/recebe[^.]*e-mail/i.test(faixa) && faixa.includes("a secretaria passa a matrícula"), `${disp}: a faixa diz que a secretaria passa a matrícula, sem prometer e-mail`, faixa);
   ok(faixa.includes("(nome, CPF, e-mail, nascimento, sexo, estado civil e congregação)") && faixa.includes("O Cadastro rápido sempre vai para a fila."), `${disp}: a faixa traz o mínimo do servidor e o caminho do Cadastro rápido`);
   const coluna = await s.page.evaluate(() => { const c = document.querySelector(".fila .entraram"); return c ? c.closest("section").querySelector("h2").innerText.replace(/\s+/g, " ").trim() : ""; });
-  ok(coluna === "Entraram sozinhos em 7 dias 60", `${disp}: a coluna diz o período e o total`, coluna);
+  ok(coluna === "Entraram sozinhos ou pelo site em 7 dias 60", `${disp}: a coluna diz o período e o total`, coluna);
   const antes = await linhas();
   ok(antes.length === 3 && /matrícula 4311 · hoje$/.test(antes[0]) && /matrícula 4312 · ontem$/.test(antes[1]) && / · há 2 dias$/.test(antes[2]), `${disp}: os 3 mais novos, com a matrícula e o dia (às 22h30 de Belém ainda é o dia 3)`, antes);
   ok(await clicarTexto(s.page, "+ 57 mais em 7 dias", ".fila"), `${disp}: "+ 57 mais em 7 dias" abre a lista`);
@@ -238,10 +239,10 @@ async function provarSozinhos(disp) {
   ok(todos.length === 60 && new Set(todos).size === 60 && /matrícula 4445 /.test(await s.page.evaluate(() => (document.activeElement.innerText || "").replace(/\s+/g, " "))), `${disp}: os 60, sem repetir, com o foco no primeiro que chegou`, todos.length);
   if (disp === "notebook") {
     const topo = await texto(s.page);
-    ok(topo.includes("1 entrou sozinho hoje, 60 em 7 dias · 1 com pendência"), `${disp}: o subtítulo combina com a coluna`);
+    ok(topo.includes("1 entrou sozinho ou pelo site hoje, 60 em 7 dias · 1 com pendência"), `${disp}: o subtítulo combina com a coluna`);
   } else {
     const caminho = await ler(".fila .esteira");
-    ok(/^61 ao todo 60 sozinhos em 7 dias 1 com pendência$/i.test(caminho), `${disp}: a esteira combina com a coluna`, caminho);
+    ok(/^61 ao todo 60 sozinhos ou site em 7 dias 1 com pendência$/i.test(caminho), `${disp}: a esteira combina com a coluna`, caminho);
   }
   ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${disp}: a página não rola para o lado`);
   ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
@@ -252,11 +253,44 @@ async function provarFalhaDosSozinhos(disp) {
   const estado = { pedidos: [], fila: [cartao(903, "Joana Teste Pendente", "1")], falha: "sozinhos" };
   const s = await abrir(disp, estado);
   const t = await s.page.evaluate(() => document.querySelector(".fila").innerText.replace(/\s+/g, " "));
-  ok(t.includes("Não deu para ler quem entrou sozinho.") && !/0 (entraram )?sozinhos|0 em 7 dias|Ninguém nos últimos/i.test(t), `${disp}: sem a leitura, a tela diz que não leu, sem zero`, t);
+  ok(t.includes("Não deu para ler quem entrou.") && !/0 (entraram )?sozinhos|0 em 7 dias|Ninguém nos últimos/i.test(t), `${disp}: sem a leitura, a tela diz que não leu, sem zero`, t);
   if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `sozinhos-falha-${disp.replace(/ /g, "-")}.png`), fullPage: true });
   estado.falha = "";
   ok(await clicarTexto(s.page, "Tentar de novo", ".fila .entraram"), `${disp}: "Tentar de novo"`);
   ok((await s.page.evaluate(() => document.querySelector(".fila .entraram").innerText)).includes("Ninguém nos últimos 7 dias."), `${disp}: e lê`);
+  await s.ctx.close();
+}
+
+async function provarDescartados(disp) {
+  const doSite = (id, nome, extra) => ({ ...cartao(id, nome, "1"), origem: "SITE", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", ...extra });
+  const fora = (id, nome, motivoDescarte, descartadoPor, decididoEm = "2026-10-04T13:00:00Z") => doSite(id, nome, { situacao: "DESCARTADO", pendencias: [], podeResolver: false, motivoDescarte, descartadoPor, decididoEm });
+  const estado = { pedidos: [], perfil: "local", falha: "descartados", fila: [doSite(701, "Alice Teste do Site", { pendencias: regras.pendenciasComRotulo(["VEIO_DO_SITE"]) })],
+    descartados: [fora(720, "Nair Teste Engano", "Cadastro falso", "Rute Teste Secretária"), ...Array.from({ length: 54 }, (_, i) => fora(730 + i, `Pessoa Teste ${i + 1}`, "Em dobro", null, "2026-10-02T13:00:00Z"))] };
+  estado.completar = (id, corpo) => {
+    estado.fila = [];
+    estado.descartados = [fora(id, "Alice Teste do Site", corpo.motivo, "Paulo Teste Local"), ...estado.descartados];
+    return { corpo: { sucesso: true, situacao: "DESCARTADO" } };
+  };
+  const s = await abrir(disp, estado);
+  const ler = () => s.page.evaluate(() => { const e = document.querySelector(".fila .descartados"); return e ? { texto: e.innerText.replace(/\s+/g, " ").trim(), itens: [...e.querySelectorAll("li")].map((x) => x.innerText.replace(/\s+/g, " ").trim()), botoes: [...e.querySelectorAll("button")].map((x) => x.innerText.trim()) } : { texto: "", itens: [], botoes: [] }; });
+  ok((await ler()).texto === "Descartados em 7 dias" && !estado.pedidos.some((p) => p.caixa === "descartados"), `${disp}: a lista vem fechada, e só se lê quando se abre`, await ler());
+  await clicarTexto(s.page, "Descartados em 7 dias", ".fila");
+  ok((await ler()).texto.includes("Não deu para ler os descartados."), `${disp}: se falha, a tela diz`);
+  estado.falha = "";
+  await clicarTexto(s.page, "Tentar de novo", ".fila .descartados");
+  const v = await ler();
+  ok(v.itens.length === 50 && /^Nair Teste Engano.*Cadastro falso · hoje, por Rute Teste Secretária.*nascimento 12\/04\/1988 · \(91\) 98888-1234 · pessoa\.teste@example\.org/.test(v.itens[0] || ""), `${disp}: o motivo, o dia, quem descartou e o contato`, v.itens[0]);
+  ok(/Em dobro · há 2 dias pelo site/.test(v.itens[1] || ""), `${disp}: sem o nome de quem descartou, a linha não inventa`, v.itens[1]);
+  ok(v.texto.includes("Mostrando os 50 mais novos de 55.") && v.texto.includes('Faça de novo pelo "Cadastro rápido".'), `${disp}: diz quantos são e como refazer`);
+  ok(v.botoes.length === 1, `${disp}: só leitura: nenhum botão além do de esconder`, v.botoes);
+  ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${disp}: a página não rola para o lado`);
+  if (process.env.FOTOS) await new Promise((r) => setTimeout(r, 5000));   // o aviso da falha sai da foto
+  await s.page.evaluate(() => { document.querySelector(".fila .descartados")?.scrollIntoView({ block: "start" }); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop -= 110; }); });
+  if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `descartados-${disp.replace(/ /g, "-")}.png`) });
+  for (const t of ["Alice Teste do Site"]) await clicarTexto(s.page, t, ".fila .card, .fila");
+  for (const t of ["É cadastro falso", "Descartar"]) { await clicarTexto(s.page, t, "section.resolver"); await new Promise((r) => setTimeout(r, 400)); await calmo(s.page); }
+  ok(/^Alice Teste do Site.*Cadastro falso · hoje, por Paulo Teste Local/.test((await ler()).itens[0] || ""), `${disp}: quem acaba de ser descartado aparece na lista aberta`, (await ler()).itens[0]);
+  ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
   await s.ctx.close();
 }
 
@@ -363,6 +397,7 @@ async function provarDoSite(disp, perfil) {
   const f = await ver();
   ok(f.foco === 701 && f.focoAVista, `${rot}: fechar volta ao cartão`, [f.foco, f.focoAVista]);
   await passo("Alice Teste do Site", ".fila"); await passo("Aceitar");
+  ok(await s.page.evaluate(() => { const a = document.querySelector('[aria-live="polite"][role="status"]#toastContainer'); return !!a && a.innerText.includes("matrícula 5201"); }), `${rot}: o leitor de tela anuncia a matrícula`);
   const b = await ver();
   ok(JSON.stringify(enviados().pop()) === JSON.stringify(["701/aceitar", { versao: "1" }]) && (await texto(s.page)).includes("matrícula 5201"), `${rot}: aceita, e a matrícula aparece`, enviados().pop());
   ok(b.painel === "" && b.foco === 702 && b.focoAVista, `${rot}: depois de aceitar, o foco vai ao próximo da lista`, [b.foco, b.focoAVista]);
@@ -410,6 +445,10 @@ async function provarDoSite(disp, perfil) {
       await provarSozinhos(disp);
       await provarFalhaDosSozinhos(disp);
     }
+    for (const disp of ["notebook", "celular de 360"]) {
+      console.log(`Os descartados dos últimos 7 dias (${disp})`);
+      await provarDescartados(disp);
+    }
     for (const n of [60, 210]) for (const perfil of ["geral", "area", "local"]) for (const disp of ["notebook", "celular de 360"]) {
       console.log(`A fila com ${n} pendentes (${perfil}, ${disp})`);
       await provarMuitos(disp, perfil, n);
@@ -424,6 +463,6 @@ async function provarDoSite(disp, perfil) {
     await nav.close();
     await srv.fechar();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, a fila com mais de 50 e quem vem pelo site): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, os descartados, a fila com mais de 50 e quem vem pelo site): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
   process.exitCode = falhas ? 1 : 0;
 })();

@@ -29,7 +29,8 @@ const CAMPOS = ["nome", "cpf", "email", "telefone", "dataNascimento", "sexo", "e
 const ENVIO = /^[0-9a-f]{32}$/;
 // Nome de gente: letras do nosso alfabeto (com acento), espaço, hífen, apóstrofo (o reto, o curvo e os acentos usados no lugar dele) e ponto. Só o nome que
 // chega pelo site: a importação e a secretaria seguem a régua do sistema (shared/preCadastro.js, lerNome).
-const NOME = /^(?=\p{Script=Latin})(?:\p{Script=Latin}[\u0300-\u036f]?|[ .'\u2018\u2019\u00b4`-])+$/u;
+// Fora: letra de largura cheia, algarismo romano de um caractere só, sinal sem letra e três sinais seguidos.
+const NOME = /^(?=\p{Script=Latin})(?=.*[\p{Lu}\p{Ll}])(?!.*[\uff00-\uffef\u2160-\u2188])(?!.*[.'\u2018\u2019\u00b4`-]{3})(?:\p{Script=Latin}[\u0300-\u036f]?|[ .'\u2018\u2019\u00b4`-])+$/u;
 const MSG_NOME = "O nome só aceita letras, espaço, hífen, apóstrofo e ponto. Confira e envie de novo.";
 // 120 por 5 minutos por conexão: 200 pessoas no mesmo Wi-Fi do templo, em 10 minutos, são 100 a cada 5, mais 20 de folga para quem corrige e reenvia.
 // O limite por hora, da conexão e do total, é contado no banco do sistema (api/PreCadastroSite)

@@ -32,11 +32,24 @@
   let painel = $state<HTMLElement>();
   let fila = $state<PreCadastro[]>([]);
   let filaTotal = $state(0);
-  // quem entrou sozinho nos últimos 7 dias (#281): o servidor escolhe e conta pelo dia de Belém; a secretaria passa a matrícula a cada um
+  // quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias: o servidor escolhe e conta pelo dia de Belém; a secretaria passa a matrícula a cada um
   let sozinhos = $state<PreCadastro[]>([]);
   let sozinhosTotal = $state<number | null>(0);   // null = não deu para ler: a tela não diz um número (o zero seria mentira)
   let sozinhosHoje = $state(0);
   let verTodos = $state(false);
+  // os descartados dos últimos 7 dias, só para ler (achar um engano): só se pede quando a pessoa abre a lista
+  let verDescartados = $state(false);
+  let descartados = $state<PaginaPreCadastros | null>(null);
+  let falhouDescartados = $state(false);
+  async function lerDescartados() {
+    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: PASSO }));
+    falhouDescartados = !x.ok;
+    descartados = x.ok ? x.dados : null;
+  }
+  function alternarDescartados() {
+    verDescartados = !verDescartados;
+    if (verDescartados) void lerDescartados();
+  }
   let carregando = $state(true);
   let erro = $state("");
   let aberto = $state<PreCadastro | null>(null);
@@ -116,7 +129,7 @@
   const conta = (n: number) => `${numero(n)}${parcial ? "+" : ""}`;
   const congs = $derived(escopo.resumo?.congregacoes ?? []);
   const lugar = $derived(textoEscopo(escopo.resumo));
-  const sub = $derived(`${lugar ? lugar + " · " : ""}${sozinhosTotal === null ? "" : `${numero(sozinhosHoje)} ${plural(sozinhosHoje, "entrou sozinho", "entraram sozinhos")} hoje, ${numero(sozinhosTotal)} em 7 dias · `}${numero(filaTotal)} com pendência`);
+  const sub = $derived(`${lugar ? lugar + " · " : ""}${sozinhosTotal === null ? "" : `${numero(sozinhosHoje)} ${plural(sozinhosHoje, "entrou sozinho ou pelo site", "entraram sozinhos ou pelo site")} hoje, ${numero(sozinhosTotal)} em 7 dias · `}${numero(filaTotal)} com pendência`);
   const oQueFalta = (p: PreCadastro) => {
     const r = (p.pendencias ?? []).filter((x) => x.codigo !== "VEIO_DO_SITE").map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
     const rep = p.repetido;
@@ -173,6 +186,7 @@
     ponte().avisar(acao === "descartar" ? "Pré-cadastro descartado." : x.dados.matricula ? `Entrou no rol com a matrícula ${x.dados.matricula}.` : (x.dados.mensagem ?? "Salvo. Ainda falta resolver o resto."), "sucesso");
     if (aberto === alvo) void seguir(alvo); else void carregar();
     void lerContadores();
+    if (acao === "descartar" && verDescartados) void lerDescartados();
   }
 </script>
 
@@ -246,22 +260,42 @@
 
 <!-- com mais de 50: quantos estão na tela e em que ordem (em cima); o "Ver mais", no fim da lista -->
 {#snippet quantos()}
-  {#if filaTotal > PASSO}<p class="quantos" role="status">{parcial ? `Mostrando ${numero(fila.length)} de ${numero(filaTotal)}: primeiro os que repetem outro cadastro, depois os mais antigos.` : `Mostrando todos os ${numero(filaTotal)}.`}</p>{/if}
+  {#if filaTotal > PASSO}<p class="quantos" role="status">{parcial ? `Mostrando ${numero(fila.length)} de ${numero(filaTotal)}: primeiro os que repetem outro cadastro, depois os mais antigos.${fila.length >= TETO ? " Os outros aparecem conforme você resolve estes." : ""}` : `Mostrando todos os ${numero(filaTotal)}.`}</p>{/if}
 {/snippet}
 {#snippet maisDaFila()}
   {#if limite < Math.min(filaTotal, TETO)}<div data-mais="fila"><Botao tipo="linha" largo ocupado={trazendo === "fila"} onclick={() => void verMais("fila")}>Ver mais {numero(Math.min(PASSO, filaTotal - limite))}</Botao></div>{/if}
 {/snippet}
 
-<!-- quem entrou sozinho nos últimos 7 dias (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+<!-- os descartados dos últimos 7 dias, só para ler: quem descartou, o motivo e o contato, para refazer pelo Cadastro rápido se foi engano -->
+{#snippet osDescartados()}
+  <section class="descartados">
+    <button type="button" class="mais" aria-expanded={verDescartados} onclick={alternarDescartados}>{verDescartados ? "Esconder os descartados" : "Descartados em 7 dias"}</button>
+    {#if verDescartados}
+      {#if falhouDescartados}<Estado tipo="erro" texto="Não deu para ler os descartados." ontentar={() => void lerDescartados()} />
+      {:else if !descartados}<Estado tipo="carregando" linhas={2} />
+      {:else}
+        <p class="nota">{descartados.total ? 'Foi engano? Faça de novo pelo "Cadastro rápido".' : "Ninguém nos últimos 7 dias."}{descartados.total > descartados.itens.length ? ` Mostrando os ${numero(descartados.itens.length)} mais novos de ${numero(descartados.total)}.` : ""}</p>
+        <ul>
+          {#each descartados.itens as p (p.preCadastroId)}
+            <li><strong>{nomeComIdade(p)}</strong><span>{p.motivoDescarte || "sem motivo escrito"} · {haQuanto(p.decididoEm)}{p.descartadoPor ? `, por ${p.descartadoPor}` : ""}</span>
+              <small>{[origemDe(p.origem).texto, p.dataNascimento ? `nascimento ${dataBr(p.dataNascimento)}` : "", telefoneBr(p.telefone), p.email, p.congregacao].filter(Boolean).join(" · ")}</small></li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+  </section>
+{/snippet}
+
+<!-- quem entrou sozinho ou pelo site nos últimos 7 dias (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
 {#snippet entraram()}
-  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos em 7 dias{#if sozinhosTotal !== null}<span class="sv-num">{numero(sozinhosTotal)}</span>{/if}</h2>
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos ou pelo site em 7 dias{#if sozinhosTotal !== null}<span class="sv-num">{numero(sozinhosTotal)}</span>{/if}</h2>
     <div class="entraram">
       {#each verTodos ? sozinhos : sozinhos.slice(0, 3) as p (p.preCadastroId)}
         {@const o = origemDe(p.origem)}
         <button type="button" class="ent" data-id={p.preCadastroId} onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
           <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""} · {haQuanto(p.decididoEm)}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
         </button>
-      {:else}{#if sozinhosTotal === null}<Estado tipo="erro" texto="Não deu para ler quem entrou sozinho." ontentar={() => void carregar()} />{:else}<p class="vazio">Ninguém nos últimos 7 dias.</p>{/if}{/each}
+      {:else}{#if sozinhosTotal === null}<Estado tipo="erro" texto="Não deu para ler quem entrou." ontentar={() => void carregar()} />{:else}<p class="vazio">Ninguém nos últimos 7 dias.</p>{/if}{/each}
       {#if verTodos && limiteSozinhos < Math.min(sozinhosTotal ?? 0, TETO)}<div data-mais="sozinhos"><Botao tipo="linha" largo ocupado={trazendo === "sozinhos"} onclick={() => void verMais("sozinhos")}>Ver mais {numero(Math.min(PASSO, (sozinhosTotal ?? 0) - limiteSozinhos))}</Botao></div>{/if}
       {#if sozinhos.length > 3}<button type="button" class="mais" aria-expanded={verTodos} onclick={() => (verTodos = !verTodos)}>{verTodos ? "Mostrar menos" : `+ ${numero((sozinhosTotal ?? 0) - 3)} mais em 7 dias`}</button>{/if}
     </div></section>
@@ -280,9 +314,9 @@
   {#if erro}<Estado tipo="erro" texto={erro} ontentar={() => void carregar()} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
   {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho nos últimos 7 dias e quem está na fila">
+    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
       <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
       <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
     </div>
     <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
@@ -293,6 +327,7 @@
     {@render maisDaFila()}
     {@render resolverPainel()}
     {@render entraram()}
+    {@render osDescartados()}
   {:else}
     {@render quantos()}
     <div class="quadro">
@@ -306,6 +341,7 @@
     </div>
     {@render maisDaFila()}
     {@render resolverPainel()}
+    {@render osDescartados()}
   {/if}
 </div>
 
@@ -338,6 +374,11 @@
   .ok { color: var(--sv-ok); display: flex; }
   .mais { border: 0; background: transparent; text-align: left; cursor: pointer; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
   .resolver { background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  .descartados .mais { border-top: 0; }
+  .descartados ul { margin: 6px 0 0; padding: 0; list-style: none; max-width: 760px; }
+  .descartados li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--sv-borda); font-size: 13.5px; color: var(--sv-texto); overflow-wrap: anywhere; }
+  .descartados strong { font-size: 15px; color: var(--sv-titulo); }
+  .descartados small { font-size: 12.5px; color: var(--sv-suave); }
   .resolver { scroll-margin-top: 84px; outline: none; }
   .r-dados { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .r-dados :global(.rot) { width: 92px; }

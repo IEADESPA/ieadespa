@@ -58,6 +58,13 @@ describe("a chave de aberto ou fechado, no servidor (28/12/2026)", () => {
   });
 });
 
+describe("o cadastro pelo site no repositório: fechado", () => {
+  test("a página e o servidor, fechados: abrir é um pull request só das duas chaves e desta linha, com o OK do responsável (#100)", () => {
+    const pagina = /\bcadastroPeloSite:\s*(true|false)\b/.exec(require("fs").readFileSync(require("path").join(__dirname, "../../../site/src/config/site.ts"), "utf8"))[1];
+    expect({ pagina, servidor: NO_REPOSITORIO }).toEqual({ pagina: "false", servidor: false });
+  });
+});
+
 describe("para onde vai", () => {
   test("o domínio do site e o endereço padrão de produção -> produção", () => {
     expect(ambienteDoPedido({ headers: { host: PROD } })).toBe("producao");
@@ -173,7 +180,7 @@ describe("o nome é nome de gente (28/12/2026)", () => {
     expect(chamadas.map((c) => JSON.parse(c.op.body).nome)).toEqual(nomes.map((n) => n.normalize("NFC")));
   });
   test("o que não é nome recebe o aviso e não vai ao sistema", async () => {
-    for (const n of ["Ana 123", "=soma(1)", "+55 Ana", "Ana \"aspas\"", "Ana; Maria", "Ana <b>", "😀😀 😀😀", "Ana\u202eairaM", "Ana\u200b Maria", "Ana@exemplo", "...", "- -", "Иван Петров", "Z\u0301\u0301\u0301\u0301a Silva"]) {
+    for (const n of ["Ana 123", "=soma(1)", "+55 Ana", "Ana \"aspas\"", "Ana; Maria", "Ana <b>", "😀😀 😀😀", "Ana\u202eairaM", "Ana\u200b Maria", "Ana@exemplo", "...", "- -", "Иван Петров", "Z\u0301\u0301\u0301\u0301a Silva", "ＡＮＡ ＳＯＵＺＡ", "Ⅷ Ⅸ", "ǃǃǃ ǃǃ", "ªº", "Ana .......", "Zé''''''"]) {
       const r = await comNome(n);
       expect([n, r.status]).toEqual([n, 400]);
       expect(r.body.mensagem).toMatch(/^O nome só aceita letras/);

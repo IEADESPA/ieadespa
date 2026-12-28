@@ -116,10 +116,10 @@ const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome
   p.Email, p.Telefone, CONVERT(varchar(10), p.DataNascimento, 120) AS DataNascimento, p.Sexo, p.EstadoCivil, p.Situacao, p.Pendencias, p.MembroIdResultado,
   p.MembroIdRepetido, mr.Nome AS RepetidoNome, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
   p.RepeticaoConferida, p.CriadoEm, p.AtualizadoEm, p.DecididoEm, p.DecididoComo, p.MotivoDescarte, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS Versao,
-  p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
+  dp.Nome AS DecididoPorNome, p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
 const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
   LEFT JOIN MembroReferencia mr ON mr.MembroId = p.MembroIdRepetido LEFT JOIN Congregacoes cr ON cr.CongregacaoId = mr.CongregacaoId
-  LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId`;
+  LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId LEFT JOIN MembroReferencia dp ON dp.MembroId = p.DecididoPor`;
 
 // Uma linha para a tela. A ficha repetida só aparece (matrícula e nome) para quem a alcança; para os outros, só "está fora do seu escopo: foi à Secretaria Geral".
 function mapear(l, visao) {
@@ -137,6 +137,7 @@ function mapear(l, visao) {
     situacao: l.Situacao, pendencias: regras.pendenciasComRotulo(pend), matricula: l.MembroIdResultado == null ? null : Number(l.MembroIdResultado), repetido,
     responsavelConfirmado: !!l.ResponsavelConfirmado, repeticaoConferida: !!l.RepeticaoConferida, criadoEm: l.CriadoEm, decididoEm: l.DecididoEm,
     decididoComo: l.DecididoComo, motivoDescarte: l.MotivoDescarte, versao: l.Versao,
+    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null } : {}),
     // a pessoa foi chamada a completar pelo e-mail (migração 183) e ainda não respondeu: a coluna "a pessoa completa" da esteira
     pedidoPessoa: l.PedidoPessoaEm && !l.PedidoPessoaRespondidoEm ? { em: l.PedidoPessoaEm, expiraEm: l.PedidoPessoaExpiraEm, vencido: !!l.PedidoPessoaVencido } : null,
     podeResolver: !!visao && ["PENDENTE", "CORRECAO"].includes(l.Situacao) && (ehGeral(visao) || secretariaLocalDe(visao, l.CongregacaoNome)) };
@@ -435,14 +436,16 @@ async function listar(pool, visao, { caixa = "fila", pagina = 1, porPagina = 30 
   const pedido = pool.request();
   const condEscopo = ehGeral(visao) ? null : await condicaoSqlEscopoCongregacao(pool, visao, pedido, "p.CongregacaoId");
   if (condEscopo === "") return { itens: [], total: 0, pagina: pg, porPagina: pp };
-  // #281: "sozinhos" = o aceite automático dos últimos 7 dias, os mais novos primeiro, e quantos deles são de hoje (contados aqui: a página tem teto)
-  const sozinhos = caixa === "sozinhos";
+  // #281: "sozinhos" = o aceite automático dos últimos 7 dias, os mais novos primeiro, e quantos deles são de hoje (contados aqui: a página tem teto).
+  // #100: com eles, quem veio pelo site e a secretaria aceitou: também espera que ela passe a matrícula. "descartados": os dos mesmos 7 dias, para achar um engano
+  const sozinhos = caixa === "sozinhos", dos7Dias = sozinhos || caixa === "descartados";
   const situacoes = sozinhos || caixa === "aceitos" ? "N'ACEITO'" : caixa === "descartados" ? "N'DESCARTADO'" : ABERTAS;
-  const onde = `WHERE p.Situacao IN (${situacoes})${sozinhos ? " AND p.DecididoComo = N'AUTOMATICO' AND p.DecididoEm >= @desde" : ""}${condEscopo ? ` AND ${condEscopo}` : ""}`;
-  const ordem = sozinhos ? "p.DecididoEm DESC, p.PreCadastroId DESC" : "CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId";
-  if (sozinhos) {
+  const onde = `WHERE p.Situacao IN (${situacoes})${sozinhos ? " AND (p.DecididoComo = N'AUTOMATICO' OR p.Origem = N'SITE')" : ""}${dos7Dias ? " AND p.DecididoEm >= @desde" : ""}${condEscopo ? ` AND ${condEscopo}` : ""}`;
+  const ordem = dos7Dias ? "p.DecididoEm DESC, p.PreCadastroId DESC" : "CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId";
+  if (dos7Dias) {
     const janela = regras.janelaDosSozinhos();
-    pedido.input("desde", sql.DateTime2, janela.desde).input("hoje", sql.DateTime2, janela.hoje);
+    pedido.input("desde", sql.DateTime2, janela.desde);
+    if (sozinhos) pedido.input("hoje", sql.DateTime2, janela.hoje);
   }
   pedido.input("pular", sql.Int, (pg - 1) * pp).input("trazer", sql.Int, pp);
   const r = await pedido.query(`SELECT COUNT(*) AS total${sozinhos ? ", COUNT(CASE WHEN p.DecididoEm >= @hoje THEN 1 END) AS hoje" : ""} FROM PreCadastros p ${onde};

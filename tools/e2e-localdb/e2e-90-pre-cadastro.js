@@ -282,12 +282,15 @@ async function principal() {
 
   console.log("== corridas com vários processos ==");
   // (a) 4 envios do site com o MESMO CPF ao mesmo tempo: nenhuma ficha; o mais antigo espera a secretaria e os outros vão à correção; nenhum erro
-  const CPF_CORRIDA = cpfDe(900000900);
+  // sem o tempo fixo: com ele (3 s) e a máquina cheia, um envio pode não ser avaliado a tempo e ficar PENDENTE sem pendência, como se quer (e2e-95); aqui se prova a trava
+  const CPF_CORRIDA = cpfDe(900000900), tempoAntes = process.env.PRE_CADASTRO_SITE_MIN_MS;
+  process.env.PRE_CADASTRO_SITE_MIN_MS = "0";
   const ra = await disparar([0, 1, 2, 3].map((i) => ({ rota: "PreCadastroSite/index.js", site: true, corpo: corpoSite({ nome: `Corrida ${i} E2E90`, cpf: CPF_CORRIDA, email: `c${i}@example.org` }) })));
+  if (tempoAntes === undefined) delete process.env.PRE_CADASTRO_SITE_MIN_MS; else process.env.PRE_CADASTRO_SITE_MIN_MS = tempoAntes;
   ok(ra.every((r) => r.ok && r.status === 200 && r.sucesso === true), "os 4 recebem a mesma resposta (nenhum erro)", JSON.stringify(ra));
   ok((await fichaDoCpf(CPF_CORRIDA)).length === 0, "nenhuma ficha com o CPF antes de a secretaria aceitar");
-  const situacoesA = (await q("SELECT Situacao, COUNT(*) AS n FROM PreCadastros WHERE Cpf = @c GROUP BY Situacao", { c: CPF_CORRIDA })).map((x) => `${x.Situacao}:${x.n}`).sort().join(",");
-  ok(situacoesA === "CORRECAO:3,PENDENTE:1", "1 esperando a secretaria e 3 em correção", situacoesA);
+  const situacoesA = (await q("SELECT Situacao, ISNULL(Pendencias, N'sem avaliar') AS p, COUNT(*) AS n FROM PreCadastros WHERE Cpf = @c GROUP BY Situacao, Pendencias", { c: CPF_CORRIDA })).map((x) => `${x.Situacao} (${x.p}):${x.n}`).sort().join(",");
+  ok(situacoesA === "CORRECAO (CPF_EM_OUTRO_PRECADASTRO):3,PENDENTE (VEIO_DO_SITE):1", "1 esperando a secretaria e 3 em correção", situacoesA);
   // (b) completar (vai aceitar) × o cadastro de hoje com o mesmo CPF: uma ficha só, e o pré-cadastro coerente (aceito, ou em correção)
   const CPF_B = cpfDe(900000901);
   await fila("lider", { corpo: { nome: "Corrida B E2E90", cpf: CPF_B, dataNascimento: "1990-02-02", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimentoDaPessoa: true } });
@@ -320,15 +323,16 @@ async function principal() {
 
   console.log("== quem entrou sozinho (#281): os 7 dias de Belém, os mais novos primeiro, no escopo ==");
   const { desde, hoje } = require(path.join(L.API, "shared/preCadastro")).janelaDosSozinhos();
-  const aceito = async (nome, em, { como = "AUTOMATICO", n = 1 } = {}) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, MembroIdResultado, DecididoEm, DecididoComo, CriadoEm)
-    SELECT TOP (@n) N'SITE', @c, @nome, N'ACEITO', 9012, @em, @como, @em FROM sys.all_objects`, { n, c: CJ, nome, em, como });
+  const aceito = async (nome, em, { como = "AUTOMATICO", n = 1, origem = "LIDER" } = {}) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, MembroIdResultado, DecididoEm, DecididoComo, CriadoEm)
+    SELECT TOP (@n) @o, @c, @nome, N'ACEITO', 9012, @em, @como, @em FROM sys.all_objects`, { n, o: origem, c: CJ, nome, em, como });
   const segundos = (d, s) => new Date(d.getTime() + s * 1000);
   await aceito("Antiga E2E90", segundos(desde, -3 * 86400), { n: 40 });
   await aceito("Fora por um segundo E2E90", segundos(desde, -1));
   await aceito("Primeiro instante E2E90", desde);
   await aceito("Ontem 23h59 E2E90", segundos(hoje, -1));
   await aceito("Hoje 0h E2E90", hoje);
-  await aceito("Pela secretaria E2E90", hoje, { como: "LOCAL" });
+  await aceito("Pela secretaria E2E90", hoje, { como: "LOCAL", origem: "SECRETARIA" });
+  await aceito("Do site antiga E2E90", segundos(desde, -1), { como: "LOCAL", origem: "SITE" });
   const sozinhos = (quem, query = {}) => fila(quem, { metodo: "GET", query: { caixa: "sozinhos", porPagina: "50", ...query } });
   const nomes = (r) => (r.body.itens || []).map((i) => i.nome).join("|");
   const sCj = await sozinhos("cj");
@@ -339,10 +343,26 @@ async function principal() {
   ok(nomes(sPg2) === "Primeiro instante E2E90" && sPg2.body.total === 3 && sPg2.body.hoje === 1, "a conta é do banco: não muda com a página", nomes(sPg2));
   const sVn = await sozinhos("vn"), sArea = await sozinhos("area1"), sGeral = await sozinhos("geral"), sBp = await sozinhos("bp");
   ok(congregacoesDe(sVn) === C.VN && sVn.body.itens.some((i) => i.matricula === prof.body.matricula), "Vila Nova vê só os seus (com o que o professor lançou completo)", congregacoesDe(sVn));
-  ok(!sVn.body.itens.some((i) => i.matricula === LIVRE || i.origem === "SITE"), "quem veio pelo site (a matrícula 9050) não entrou sozinho: a secretaria aceitou (#100)", nomes(sVn));
+  ok(sVn.body.itens.some((i) => i.matricula === LIVRE && i.origem === "SITE" && i.decididoComo === "LOCAL"), "quem veio pelo site e a secretaria aceitou (a matrícula 9050) continua à vista por 7 dias (#100)", nomes(sVn));
   ok(sArea.body.total === sVn.body.total + 3 && sGeral.body.total === sArea.body.total && sBp.body.total === 0 && sBp.body.hoje === 0, "a área e a Geral somam; Bairro da Paz, nada",
     JSON.stringify([sVn.body.total, sArea.body.total, sGeral.body.total, sBp.body.total]));
   ok((await sozinhos("professor")).status === 403 && (await sozinhos("membro")).status === 403, "o professor e o membro: 403");
+  console.log("== os descartados dos últimos 7 dias (#100): só leitura, no escopo, com o motivo e quem descartou ==");
+  const descartado = (nome, em) => q("INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, DecididoEm, DecididoComo, DecididoPor, MotivoDescarte, CriadoEm) VALUES (N'SITE', @c, @nome, N'DESCARTADO', @em, N'LOCAL', 9012, N'Teste de engano', @em)", { c: CJ, nome, em });
+  await descartado("Descartada antiga E2E90", segundos(desde, -1));
+  await descartado("Descartada no limite E2E90", desde);
+  await descartado("Descartada ontem E2E90", segundos(hoje, -1));
+  const descartados = (quem) => fila(quem, { metodo: "GET", query: { caixa: "descartados", porPagina: "50" } });
+  const dCj = await descartados("cj"), dVn = await descartados("vn"), dBp = await descartados("bp"), dArea = await descartados("area1");
+  const quem9012 = await escalar("SELECT Nome FROM MembroReferencia WHERE MembroId = 9012");
+  ok(nomes(dCj) === "Descartada ontem E2E90|Descartada no limite E2E90" && dCj.body.total === 2, "a local vê os dos 7 dias, do mais novo ao mais antigo; o de antes fica fora", JSON.stringify([nomes(dCj), dCj.body.total]));
+  ok(quem9012 && dCj.body.itens.every((i) => i.descartadoPor === quem9012 && i.motivoDescarte === "Teste de engano" && i.podeResolver === false), "com o motivo e o nome de quem descartou, sem poder resolver", JSON.stringify(dCj.body.itens.map((i) => [i.descartadoPor, i.motivoDescarte, i.podeResolver])));
+  const falsaVn = dVn.body.itens.find((i) => i.preCadastroId === falsa.preCadastroId);
+  ok(falsaVn && falsaVn.motivoDescarte === "Cadastro falso" && !!falsaVn.descartadoPor && congregacoesDe(dVn) === C.VN, "o cadastro falso de Vila Nova está na lista, com quem descartou", JSON.stringify(falsaVn && [falsaVn.motivoDescarte, falsaVn.descartadoPor]));
+  ok(dArea.body.total === dVn.body.total + 2 && dBp.body.itens.every((i) => i.congregacao === C.BP), "a área soma as suas; Bairro da Paz não vê os dos outros", JSON.stringify([dVn.body.total, dArea.body.total, dBp.body.total]));
+  ok((await descartados("professor")).status === 403 && (await descartados("membro")).status === 403, "o professor e o membro: 403");
+  ok(!/"cpf":"\d{11}"|\d{3}\.\d{3}\.\d{3}-\d{2}/.test(JSON.stringify([dCj.body, dVn.body, dArea.body])), "nenhum CPF inteiro");
+
   // o que a faixa diz: com a matrícula, o "Primeiro acesso" gera o código (que vai ao e-mail do cadastro)
   process.env.PEDIR_CODIGO_MS = "0";
   const pa = await chamarRota("SolicitarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: LIVRE } });

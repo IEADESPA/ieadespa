@@ -202,6 +202,9 @@ export interface PreCadastro {
   readonly repetido?: Repetido | null;
   readonly criadoEm: string;
   readonly decididoEm?: string | null;
+  /** só no descartado: por que, e o nome de quem descartou */
+  readonly motivoDescarte?: string | null;
+  readonly descartadoPor?: string | null;
   readonly versao?: string;
   readonly podeResolver?: boolean;
   /** a própria pessoa foi chamada a completar pelo e-mail e ainda não respondeu (migração 183) */

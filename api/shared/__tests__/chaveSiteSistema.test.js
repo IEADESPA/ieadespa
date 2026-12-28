@@ -105,7 +105,7 @@ describe("VerificarContaMembro sem a chave configurada: fechada", () => {
 describe("o lado do site (SolicitarCodigoConta) envia a chave e avisa quando o sistema a recusa", () => {
   jest.mock("@azure/communication-email", () => ({ EmailClient: function () {} }), { virtual: true });
   const site = () => require("../../../site/api/SolicitarCodigoConta/index.js");
-  const base = { DIRECTUS_URL: "http://directus.invalido", DIRECTUS_ADMIN_TOKEN: "t", ACS_CONNECTION_STRING: "endpoint=x" };
+  const base = { DIRECTUS_URL: "http://directus.invalido", DIRECTUS_ADMIN_TOKEN: "t", ACS_CONNECTION_STRING: "endpoint=x", CONTA_CODIGO_MS: "20" };
   let chamadas, aviso;
   const rodar = async (respostaSistema, email) => {
     chamadas = []; aviso = [];
@@ -142,9 +142,9 @@ describe("o lado do site (SolicitarCodigoConta) envia a chave e avisa quando o s
     expect(aviso[0]).toMatch(/recusou a chave do site/);
     expect(aviso[0]).not.toContain("segredo-do-site");
   });
-  test("membro ativo é barrado como antes (409)", async () => {
+  test("membro ativo: nenhuma conta nova no site", async () => {
     process.env.CHAVE_SITE_SISTEMA = "segredo-do-site";
-    const res = await rodar({ ok: true, status: 200, json: async () => ({ ehMembroAtivo: true }) }, "membro@exemplo.org");
-    expect(res.status).toBe(409);
+    await rodar({ ok: true, status: 200, json: async () => ({ ehMembroAtivo: true }) }, "membro@exemplo.org");
+    expect(chamadas.filter((c) => c.opcoes.method === "POST").map((c) => c.url)).toEqual(["http://directus.invalido/items/contas_codigos"]);
   });
 });

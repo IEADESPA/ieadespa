@@ -46,7 +46,8 @@ const config = await fetchConfiguracoes();
 
         <form class="mt-8 grid gap-4 max-w-sm" data-form-codigo hidden>
           <p class="text-sm text-muted-foreground">
-            Enviamos um código pro e-mail <strong data-codigo-email></strong>. Confira também a caixa de spam.
+            Enviamos um e-mail para <strong data-codigo-email></strong>. Se ele trouxer um código, digite-o abaixo.
+            Se você já é membro, ele mostra como entrar. Confira também a caixa de spam.
           </p>
           <div class="grid gap-2">
             <label class="text-sm font-semibold" for="conta-codigo">Código de 6 dígitos</label>
@@ -285,8 +286,7 @@ const config = await fetchConfiguracoes();
           body: JSON.stringify({ email }),
         });
         if (!res.ok) {
-          // vC.3 — 409: e-mail já é de um membro ativo, backend já devolve
-          // a orientação certa (usar o acesso de membro em vez de conta nova).
+          // o servidor já devolve a frase certa (esperar, ou tentar de novo)
           const corpo = await res.json().catch(() => null);
           avisoEmail.textContent = corpo?.erro || "Não foi possível enviar o código agora. Tente novamente em instantes.";
           return;

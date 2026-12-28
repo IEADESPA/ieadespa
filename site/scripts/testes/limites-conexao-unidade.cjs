@@ -6,6 +6,7 @@ process.env.DIRECTUS_ADMIN_TOKEN = "token-de-mentira";
 process.env.TELEFONE_CHAVE_SEGREDO = "segredo-de-mentira";
 process.env.CONTA_TOKEN_SECRET = "outro-segredo-de-mentira";
 process.env.ACS_CONNECTION_STRING = "envio-de-mentira";
+process.env.CONTA_CODIGO_MS = "20";
 const fs = require("fs");
 const path = require("path");
 const Module = require("module");

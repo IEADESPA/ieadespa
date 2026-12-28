@@ -789,7 +789,9 @@ A moderação e os relatórios são **só da Diretoria** (funções "Semi-admini
   tabela de sessão no banco. **Totalmente independente do Directus e do "Portal do Membro"**
   externo (`app.ieadespa.org.br`, sistema de gestão de membros/governança) — ver
   [Backlog](#backlog--ideias-registradas-para-o-futuro) sobre a fase "SSO" registrada para o
-  futuro.
+  futuro. O pedido do código tem uma resposta só, no mesmo prazo (8 s), para qualquer e-mail válido; quem
+  já é membro recebe por e-mail o caminho do acesso de membro. Saem até 30 e-mails por hora ao todo
+  (`CONTA_CODIGOS_POR_HORA`, nas configurações do aplicativo do site no Azure, muda sem publicar).
 
 ### Mapas (Google Maps Platform)
 

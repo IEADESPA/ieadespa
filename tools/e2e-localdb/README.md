@@ -520,6 +520,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
   confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
   cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
+  Desde 28/12/2026, o `e2e-226` aplica as migrações das despesas e a 508 (a base é anterior a elas), e o `e2e-400`, a 226 (**44/44**).
 
 - **Tirar do cargo** (#271, 23/12/2026; sem migração). O `e2e-271-tirar-do-cargo.js` (base `cenario-242`, com o relógio em 30/12/2026) prova: quem foi posto por engano na Geral
   sai, com o acesso, a cadeira e a sessão, e o certo entra no mesmo dia; o cargo de 01/01; o que espera a confirmação de quem não pode ser confirmado; a congregação e a área (quem
@@ -585,5 +586,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **O acesso aos departamentos pelo cargo (#194, migração 508)**, sobre a `cenario-prod`: `e2e-508-departamentos-pelo-cargo` (a 220 a 222 e a 508 duas vezes,
   com a volta, com e sem as despesas na regra do banco; a posse por quem é da esfera; sem o termo, nada; cada cargo só no alcance dele, e o resto é o mesmo
   404, em todas as rotas; o líder local envia, o de área confirma, o pastor de área só vê; o lembrete e o nome no painel; o perfil desligado, o acesso sem
-  cargo e o mandato que acaba): **52/52**. Deixa a 508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com
+  cargo e o mandato que acaba; e o líder GERAL, um cargo da Geral: quem não põe, a chave do aparelho, só o departamento dele, não aceita, os avisos e o
+  tirar; a 507 antes da 508): **74/74**. Deixa a 508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com
   ela. O `e2e-434` não roda no mesmo banco depois do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).

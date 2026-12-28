@@ -3,6 +3,7 @@
 //   E2E_INSTANCIA=psc8 E2E_BANCO=ieadespa_deptos194 E2E_CS='Server=(localdb)\psc8;Database=ieadespa_deptos194;Integrated Security=true;Connect Timeout=30' \
 //   BASE=cenario-prod bash rodar.sh roteiro e2e-508-departamentos-pelo-cargo.js
 // Cobre:
+// - as telas de antes de 2027 (a lista e o consolidado): cada um vê o do seu departamento, e os cargos novos só leem;
 // - as migrações 220 a 222 e a 508 duas vezes, a volta da 508 e de novo; a marca que a Geral tira não volta; com e sem as despesas na regra do banco;
 // - a posse por quem é da esfera; sem o termo aceito, nada; aceito, cada cargo só no alcance dele;
 // - outra congregação, outra área e outro departamento: o mesmo 404 de um relatório que não existe, em todas as rotas;
@@ -20,6 +21,8 @@ require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = {
 const { chamarRota } = require("./lib-afm");
 const H = require(path.join(API, "DepRelatorios/index.js"));
 const HC = require(path.join(API, "DepComprovantes/index.js"));
+const LISTA = require(path.join(API, "GestaoRelatoriosDepartamentais/index.js"));
+const CONSOLIDADO = require(path.join(API, "GestaoConsolidadoDepartamental/index.js"));
 const comprovantes = require(path.join(API, "shared/depComprovantesDb.js"));
 
 const IPE = "Ipê E2E508", JATOBA = "Jatobá E2E508", CEDRO = "Cedro E2E508", MES = "2027-01";
@@ -241,6 +244,41 @@ async function principal() {
   ok(r.status === 200 && r.body.relatorio.situacao === "NA_SECRETARIA", "o líder geral confirma, e o relatório vai à Secretaria Geral", resumo(r));
   const avisados = (await comprovantes.quemAvisar(pool, { departamentoId: UMA, congregacaoId: ipe })).map(Number);
   ok(avisados.includes(M.gil) && !avisados.includes(M.eva), "o comprovante que não bate avisa também o líder geral da UMADESPA, e não a da EBD", avisados);
+
+  console.log("== as telas de antes de 2027: cada um vê o consolidado do seu departamento, e só lê ==");
+  // o histórico antigo só soma as situações de antes de 2027: o relatório do Ipê fica ENVIADO só durante esta prova
+  const situacaoDoIpe = (s) => q("UPDATE RelatoriosDepartamentais SET Status = @s WHERE CongregacaoId = @c AND DepartamentoId = @d", { s, c: ipe, d: UMA });
+  const eraDoIpe = await escalar("SELECT Status FROM RelatoriosDepartamentais WHERE CongregacaoId = @c AND DepartamentoId = @d", { c: ipe, d: UMA });
+  await situacaoDoIpe("ENVIADO");
+  await q(`INSERT INTO RelatoriosDepartamentais (CongregacaoId, DepartamentoId, MesReferencia, AnoReferencia, SchemaRelatorioId, CriadoPor, Status, EventosLocal)
+    SELECT CongregacaoId, @e, MesReferencia, AnoReferencia, SchemaRelatorioId, CriadoPor, N'ENVIADO', 7 FROM RelatoriosDepartamentais WHERE CongregacaoId = @c AND DepartamentoId = @d`, { e: EBD, c: ipe, d: UMA });
+  const tudoDe = (t, onde, mais = {}) => GET(CONSOLIDADO, undefined, t, { ...onde, mes: 1, ano: 2027, historico: 12, porte: 1, ...mais });
+  const CAMPO = { nivel: "campo" }, NO_IPE = { nivel: "congregacao", id: ipe }, NA_ALFA = { nivel: "area", id: alfa };
+  const SEC = L.GERAL(M.samuel, ["relatorios_departamentais"]);
+  const resumoDe = (x) => (x.status !== 200 ? String(x.status) : `${x.body.porDepartamento.map((d) => d.sigla).sort().join("+")} eventos=${x.body.totais.eventosLocal} historico=${x.body.historico.map((h) => h.totalEventos).join("+")} porte=${x.body.porPorte.reduce((s, g) => s + g.congregacoes.reduce((n, c) => n + c.totalEventos, 0), 0)}`);
+  const vistos = { gil: resumoDe(await tudoDe(tGil, CAMPO)), eva: resumoDe(await tudoDe(tEva, CAMPO)), lia: resumoDe(await tudoDe(tLia, NO_IPE)), edna: resumoDe(await tudoDe(tEdna, NO_IPE)), ari: resumoDe(await tudoDe(tAri, NA_ALFA)) };
+  const so = (s, n) => `${s} eventos=${n} historico=${n} porte=${n}`;
+  ok(JSON.stringify(vistos) === JSON.stringify({ gil: so("UMADESPA", 2), eva: so("EBD", 7), lia: so("UMADESPA", 2), edna: so("EBD", 7), ari: so("UMADESPA", 2) }), "os cargos de um departamento: o consolidado, o histórico e o porte só do dele", vistos);
+  const deTodos = [await tudoDe(SEC, CAMPO), await tudoDe(tDavi, NO_IPE), await tudoDe(tPastor, NA_ALFA)];
+  ok(deTodos.every((x) => x.status === 200 && x.body.porDepartamento.length === 8 && x.body.totais.eventosLocal === 9 && x.body.historico.every((h) => h.totalEventos === 9)), "a Secretaria Geral, o dirigente e o pastor de área: os 8 do alcance deles", deTodos.map(resumoDe));
+  const serie = async (t, onde, d) => { const x = await tudoDe(t, onde, { campo: "casasVisitadas", departamentoId: d }); return x.status === 200 ? x.body.serieCampo.map((s) => Number(s.total)).join() : `${x.status} ${x.body.mensagem}`; };
+  const series = [await serie(tGil, CAMPO, UMA), await serie(SEC, CAMPO, UMA), await serie(tDavi, NO_IPE, UMA), await serie(tGil, CAMPO, EBD), await serie(tGil, CAMPO, 99999901), await serie(tEdna, NO_IPE, UMA)];
+  ok(series.slice(0, 3).join("|") === "12|12|12" && new Set(series.slice(3)).size === 1 && series[3].startsWith("403"), "o campo mês a mês: do seu departamento; o de outro, a mesma recusa de um que não existe", series);
+  const ondeNao = [await tudoDe(tLia, CAMPO), await tudoDe(tLia, { nivel: "congregacao", id: jatoba }), await tudoDe(tAri, { nivel: "area", id: beta })];
+  ok(ondeNao.every((x) => x.status === 403), "fora do território do cargo: 403", ondeNao.map((x) => x.status));
+  // dois cargos: a Eva, da EBD na igreja toda, e o dirigente do Ipê na mesma sessão: os 8 do Ipê e, no resto, só a EBD
+  const cDavi = L.auth.getSessao(tDavi).concessoes.filter((c) => c.permissoes.includes("relatorios_departamentais")), dois = L.auth.reassinarSessao({ membroId: M.eva, via: "SENHA", termosPendentes: [], concessoes: [...(await acesso(M.eva)).concessoes, ...cDavi] });
+  const comDois = await tudoDe(dois, CAMPO), listaDois = await GET(LISTA, undefined, dois, { ano: 2027 }), quantas = Object.fromEntries(comDois.body.porDepartamento.map((d) => [d.sigla, d.totalCongregacoes]));
+  ok(quantas.UMADESPA === 1 && quantas.EBD > 3 && listaDois.body.every((x) => x.congregacaoId === ipe || x.departamentoId === EBD), "dois cargos somam os alcances, sem um alargar o outro", quantas);
+  const listas = { gil: await GET(LISTA, undefined, tGil, {}), edna: await GET(LISTA, undefined, tEdna, {}), davi: await GET(LISTA, undefined, tDavi, {}) };
+  ok(listas.gil.body.length > 0 && listas.gil.body.every((x) => x.departamentoId === UMA) && listas.edna.body.length === 1 && listas.edna.body[0].departamentoId === EBD && listas.davi.body.length === 2, "a lista segue a mesma regra", Object.values(listas).map((x) => x.body.length));
+  {
+    const n0 = await conta(), abrir = (t, d) => chamarRota("GestaoRelatoriosDepartamentais/index.js", { metodo: "POST", token: t, corpo: { congregacaoId: ipe, departamentoId: d, mesReferencia: 12, anoReferencia: 2026 } });
+    const de2026 = [await abrir(tGil, UMA), await abrir(tEdna, EBD), await abrir(tDavi, UMA), await abrir(tAri, UMA), await abrir(tPastor, UMA)];
+    ok(de2026.every((x) => x.status === 403) && await conta() === n0, "os cargos novos não abrem relatório de 2026, e nada fica gravado", de2026.map(resumo));
+  }
+  await q("DELETE FROM RelatoriosDepartamentais WHERE CongregacaoId = @c AND DepartamentoId = @e", { c: ipe, e: EBD });
+  await situacaoDoIpe(eraDoIpe);
   const doPapel = ((await ESTRUTURA(COM_ACESSOS(), "GET", "perfis")).body.grupos || []).find((g) => g.nivel === "GERAL").cargos;
   ok(doPapel.filter((c) => c.papel === "Líder geral pela Estrutura" && c.modulos.join() === "deptos").length === 8 && doPapel.find((c) => c.nome === "Secretário Geral").modulos.includes("deptos"),
     "os Perfis de acesso mostram os 8 líderes gerais e o Secretário Geral com os Departamentos, vindos do papel", doPapel.map((c) => [c.nome, c.modulos]));

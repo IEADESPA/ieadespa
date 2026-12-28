@@ -587,5 +587,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   com a volta, com e sem as despesas na regra do banco; a posse por quem é da esfera; sem o termo, nada; cada cargo só no alcance dele, e o resto é o mesmo
   404, em todas as rotas; o líder local envia, o de área confirma, o pastor de área só vê; o lembrete e o nome no painel; o perfil desligado, o acesso sem
   cargo e o mandato que acaba; e o líder GERAL, um cargo da Geral: quem não põe, a chave do aparelho, só o departamento dele, não aceita, os avisos e o
-  tirar; a 507 antes da 508): **74/74**. Deixa a 508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com
-  ela. O `e2e-434` não roda no mesmo banco depois do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).
+  tirar; a 507 antes da 508; nas telas de antes de 2027, cada um vê o consolidado do seu departamento, e os cargos novos só leem): **81/81**. Deixa a
+  508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com ela. O `e2e-434` não roda no mesmo banco depois
+  do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).

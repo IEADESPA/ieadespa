@@ -59,6 +59,7 @@ async function principal() {
   let erro = null;
   try { await aplicar(191); await aplicar(191); } catch (e) { erro = e.message; }
   ok(erro === null, "a 191 roda duas vezes sem erro", erro);
+  await aplicar(232);   // o grau dos vínculos (#245): a lista de hoje lê a coluna
   const col = (await q(`SELECT c.is_nullable AS nulo, t.name AS tipo, d.definition AS padrao, d.name AS restricao FROM sys.columns c
     JOIN sys.types t ON t.user_type_id = c.user_type_id LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
     WHERE c.object_id = OBJECT_ID(N'dbo.VinculosFamiliares') AND c.name = N'PeloAutoatendimento'`))[0];

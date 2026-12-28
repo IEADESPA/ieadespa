@@ -139,6 +139,9 @@ async function principal() {
   ok((await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${PEDRO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 1 && (await escalar(`SELECT COUNT(*) FROM Notificacoes WHERE DestinatarioMembroId = ${LINO} AND RegraChave = N'ABANDONO_APROVADO'`)) === 0, "o aviso da aprovação no sino, uma vez, só do aprovado");
   const visto = await ab(geral1, "caso", cPedro);
   ok(visto.body.caso.recursoAte === dias(hoje, 30) && visto.body.caso.cienciaEm === hoje, "o recurso: 30 dias depois da ciência", visto.body.caso);
+  // antes da rotina simulada em 31 dias, logo abaixo: ela apaga também os cargos guardados do Pedro
+  const vagosDoMes = (await pelaEntrada("SaidasDoRol", { token: local, query: { mes: hoje.slice(0, 7) } })).body.vagos;
+  ok(vagosDoMes.some((v) => v.de === NOME("Pedro Ausente") && /Tesoureiro/.test(v.cargo)), "“Ficaram vagos”: o cargo de quem saiu por abandono", vagosDoMes);
   // a reunião registrada com meses de atraso: nada é apagado no mesmo dia
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAfastamento, Telefone) VALUES (${ATRASO}, @n, N'ATIVO', N'SEM_COMUNHAO', @c, N'M', '1970-01-01', @af, N'(91) 98000-1112');
            INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, PrazoDias, AbertoPor, ConferidoPor, ConferidoEm) VALUES (${ATRASO}, N'MATERIAL', N'CONFERIDO', @d, 15, ${DEBORA}, ${GERAL2}, @cf)`,
@@ -218,8 +221,6 @@ async function principal() {
   const naLista = (r, id) => (r.body.itens || []).find((i) => i.membroId === id);
   const mes = await rol(local, undefined, undefined, { query: { mes: dia.slice(0, 7) } });
   ok(naLista(mes, JOSE) && naLista(mes, JOSE).como === "FALECIMENTO" && naLista(mes, JOSE).cartaId === null, "a lista do mês tem quem faleceu, sem carta", naLista(mes, JOSE));
-  const vagosDoMes = (await rol(local, undefined, undefined, { query: { mes: hoje.slice(0, 7) } })).body.vagos;
-  ok(vagosDoMes.some((v) => v.de === NOME("Pedro Ausente") && /Tesoureiro/.test(v.cargo)), "“Ficaram vagos”: o cargo de quem saiu por abandono", vagosDoMes);
   const ev = await pelaEntrada("Estrutura", { token: local, acao: "vagos" }), evGeral = await pelaEntrada("Estrutura", { token: geral1, acao: "vagos" });
   ok(ev.status === 200 && ev.body.lugares.length === 1 && ev.body.lugares[0].nome === c.nome && evGeral.body.lugares.length > 1 && ev.body.linhas.every((x) => !("quemSaiu" in x)), "os cargos vagos: a congregação só vê a dela, sem quem saiu", ev.body.lugares);
 

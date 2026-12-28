@@ -106,11 +106,31 @@ No computador, a mesma tela:
 
 **Cadastro rápido e Fila de cadastros.** Em **Membros › Fila de cadastros**, o **Cadastro rápido** pede só o essencial
 (nome, nascimento, CPF, e-mail, celular, congregação e a autorização para a Igreja guardar os dados) e termina em
-**Enviar para a secretaria**. Ele não pergunta o sexo nem o estado civil: por isso, **o cadastro rápido sempre fica na
-fila**, sem matrícula, até alguém da secretaria completar. Abra o cartão, preencha o que falta e toque em **Completar e
-aceitar**: aí sai a matrícula. Se a pessoa está na sua frente, use logo o **Cadastrar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é
-dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
-completa.
+**Enviar para a fila**. Ele não pergunta o sexo nem o estado civil: por isso, **o cadastro rápido sempre vai para a
+fila**, sem matrícula, até alguém da secretaria completar. Se a pessoa está na sua frente, use logo o **Cadastrar**.
+
+| 1. A Fila de cadastros | 2. O Cadastro rápido |
+| --- | --- |
+| ![No celular, a Fila de cadastros, com quem entra sozinho, os números, o botão Cadastro rápido e os cartões de quem espera](imagens/fila-360.webp) | ![No celular, o Cadastro rápido, com nome, nascimento, CPF, e-mail, celular, congregação, a autorização e o botão Enviar para a fila](imagens/rapido-360.webp) |
+
+No computador, o menu desta tela começa fechado; o **☰** abre, como nas fotos:
+
+![No computador, a Fila de cadastros com o menu Membros aberto e as quatro colunas, a última com quem entrou sozinho em 7 dias](imagens/fila-1280.webp)
+
+![No computador, o Cadastro rápido com o menu Membros aberto e o botão Enviar para a fila](imagens/rapido-1280.webp)
+
+- **Para completar:** abra o cartão, preencha o que falta e toque em **Completar e aceitar**: aí sai a matrícula, e você
+  a passa à pessoa. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é dela num link que vale 7 dias) ou
+  descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que completa.
+- **Quem entra sozinho:** quem se cadastra pelo link do site, tem 18 anos ou mais, preenche o mínimo (nome, CPF, e-mail,
+  nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém. A matrícula sai na hora, sem passar
+  pela fila. Os outros esperam você completar ou conferir.
+- **Entraram sozinhos em 7 dias:** é a lista de quem entrou assim, com a matrícula de cada um. **O sistema não avisa a
+  pessoa: é a secretaria que passa a matrícula**, para ela criar a senha em **Primeiro acesso**. Olhe esta lista pelo
+  menos uma vez por semana: depois de 7 dias, o nome sai dela e se acha em **Pessoas**. Se houver mais gente do que
+  aparece, toque em **+ N mais em 7 dias**.
+- **Muita gente na fila:** a tela mostra 50 de cada vez e avisa, por exemplo, "Mostrando 50 de 210". O **Ver mais**, no
+  fim da lista, traz os seguintes. Primeiro vêm os que repetem outro cadastro; depois, os que esperam há mais tempo.
 
 ## 4. Completar o arrolamento (depois da importação)
 

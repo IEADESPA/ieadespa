@@ -75,7 +75,9 @@ Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
   Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada.
-- **O departamento** vem sugerido pela idade; dá para trocar.
+- **O departamento** vem sugerido pela idade: Crianças até 11 anos; Mocidade de 12 a 30; Senhoras e Homens de 31 em diante, ou
+  antes, para quem já casou. Todo dia de manhã, o sistema passa sozinho quem fez a idade ou casou. Sem a data de nascimento,
+  a pessoa fica onde está. Quem serve numa secretaria (Missões, Ação Social, EBD, Família) também não é mudado.
 - **O CPF** é conferido enquanto você digita. Se ele já está em outra ficha, o cadastro não segue: abra a ficha que já
   existe. Se aparecer "Parece com quem já tem ficha", confira antes de continuar.
 - **O e-mail** é por onde a pessoa recebe o código do "Esqueci a senha". Vale a pena cadastrar.

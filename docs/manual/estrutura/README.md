@@ -117,6 +117,17 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 Exemplo: a irmã Maria Exemplo é posta como 1ª secretária da Congregação Vila Exemplo. Ela recebe o termo de posse para
 aceitar. Enquanto não aceita, o cargo ainda não dá o acesso.
 
+### Quem lidera cada departamento e secretaria
+
+Em **Estrutura › Departamentos** (no grupo "Quem serve"):
+
+- **Na congregação:** os 8, com o líder local de cada um (na EBD, o Superintendente local). Quem põe é a congregação.
+- **Na área:** um departamento por vez. O pastor de área põe o líder de área; o líder local, só onde não há dirigente.
+- **Na Geral:** o líder geral, os de área e quantas congregações têm líder local. Toque numa área para ver as congregações dela. A
+  Secretaria Geral põe qualquer um, em qualquer lugar.
+- **Pôr ›** abre o mesmo formulário dos outros cargos. **Trocar ›** tira do cargo quem está (com o motivo); depois a linha mostra
+  **Pôr ›** para escolher outra pessoa.
+
 ## 5. O termo de posse
 
 Quem é posto num cargo recebe o **termo de posse**, com três partes: o serviço do cargo, a proteção de dados (LGPD) e o

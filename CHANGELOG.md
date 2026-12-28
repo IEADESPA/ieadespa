@@ -6,6 +6,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## Em preparação (vai ao ar em janeiro de 2027)
 
+- **Cada pessoa no departamento da idade dela (#244):** Crianças até 11 anos, Mocidade de 12 a 30 e, de 31 em diante, Senhoras e
+  Homens. Quem casa antes disso já passa para as Senhoras ou os Homens. O sistema passa cada um sozinho, todo dia de manhã, e o
+  cadastro novo já sugere o departamento certo. Quem está sem a data de nascimento fica onde está, até a secretaria completar a ficha.
+
+- **Departamentos e secretarias (#244):** a Secretaria Geral vê os 8 numa lista em **Configurações**, com as pessoas de cada um e quem
+  lidera, e pode criar outro: o sistema mostra antes quantas pessoas mudariam e guarda o porquê. Quem lidera se põe em **Estrutura ›
+  Departamentos**: o dirigente põe o líder local; o pastor de área, o líder da área; e a Secretaria Geral, qualquer um.
+
 - **Relatórios dos departamentos e das secretarias (#194):** o relatório do mês dos 8 (UCADESPA, UMADESPA, USADESPA, UHADESPA,
   SEMIADESPA, Ação da Fé, EBD e Família) ganha telas novas, no computador e no celular: o painel de quem mandou e quem falta, a
   conta do dinheiro feita pelo sistema, a foto do comprovante, a conferência da área e da Geral e os resultados mês a mês. O

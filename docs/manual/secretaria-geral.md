@@ -30,6 +30,23 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
   escolhe março e novembro; o de maio continua marcado, e o aviso lembra dele.
 - **Fica registrado** na Auditoria quem mudou, quando, e os meses de antes e de depois.
 
+## Os departamentos e as secretarias
+
+- **Onde:** em **Configurações › Departamentos**. Só a Secretaria Geral vê.
+- **O que mostra:** os 4 departamentos, que cuidam de pessoas pela idade (Crianças até 11 anos; Mocidade de 12 a 30; Senhoras e Homens
+  de 31 em diante), e as 4 secretarias, que cuidam de um serviço; as pessoas de cada um e quem lidera na Geral. **Abrir ›** leva à
+  Estrutura, onde se põe quem lidera.
+- **Quem muda de departamento:** o sistema passa sozinho, todo dia de manhã, quem fez a idade ou casou. Quem já casou conta como de
+  Senhoras ou Homens, e assim também quem é viúvo, divorciado ou vive em união estável. Fica onde está quem não tem a data de nascimento
+  ou, de 31 anos em diante, o sexo na ficha. Ninguém volta para um departamento de idade menor, e quem está numa secretaria não é mudado.
+- **Criar outro:** departamento é sempre por idade; secretaria é por serviço. Escreva a idade, e o sistema mostra quantas pessoas
+  mudariam antes de criar. Para quem não tem limite, escreva "até 120". O porquê é obrigatório e fica guardado. Exemplo: "União de
+  Adolescentes", de 12 a 17 anos, tira essas idades da Mocidade, que fica de 18 a 30.
+- **Coral, casais, louvor e banda não são departamento:** juntam gente de vários. O sistema recusa.
+- **Os 8 não se excluem.** O que foi criado por engano se exclui na lista, enquanto não tiver ninguém. O nome se muda em
+  **Estrutura › Catálogos**.
+- **O departamento criado** já tem os cargos (líder local, de área e geral) e o centro de custo, mas ainda não tem relatório do mês.
+
 ## Os vínculos de família
 
 - **Onde:** em **Configurações › Vínculos de família**. Só a Secretaria Geral vê esse módulo.

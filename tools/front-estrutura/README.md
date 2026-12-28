@@ -11,6 +11,9 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `prova-telas.js` e `dados-telas.js`: a 2ª passada (os dados de mentira das telas que a 1ª não abria; o resto vem de
   `dados-celular.js`).
 
+- `prova-departamentos.js` (#244): os departamentos e as secretarias. Em Configurações, a lista, o "Criar outro" (a idade que já é de
+  alguém, a recusa, a secretaria, o Excluir); na Estrutura, quem lidera, na Geral, na área e na congregação, com "Pôr ›" e "Trocar ›".
+
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
 
 **A 1ª passada (`prova-celular.js`):**

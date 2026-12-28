@@ -198,7 +198,7 @@ export function notaDaData(s: Situacao, dataAdmissao: string): string {
   return `A data de entrada é a de verdade${ano ? ` (${ano})` : ""}. Na Assembleia, vota quem tem 18 anos e 90 dias de entrada, com a data de nascimento na ficha.`;
 }
 
-// a cor do círculo de iniciais pelo departamento (as do desenho r28); o nome vem do catálogo, então a regra procura pelo sentido (como departamento.ts)
+// a cor do círculo de iniciais pelo departamento (as do desenho r28); o nome vem do catálogo, então a regra procura pelo sentido
 const CORES: readonly (readonly [RegExp, string])[] = [
   [/crian|infantil/i, "#15803D"],
   [/adolesc/i, "#0369A1"],

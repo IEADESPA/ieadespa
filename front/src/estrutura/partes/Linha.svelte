@@ -9,6 +9,8 @@
 
   interface Props {
     titulo: string;
+    /** o fim do título em vermelho ("Área 4 · sem líder") */
+    tituloVerm?: string;
     sub?: string;
     /** a linha de baixo em vermelho ("sem líder local") */
     subVerm?: boolean;
@@ -22,17 +24,17 @@
     sel?: boolean;
     /** o título em dourado (a ceia geral) */
     ouro?: boolean;
-    onabrir?: () => void;
+    onabrir?: (() => void) | undefined;
     rotulo?: string;
     direita?: Snippet;
   }
-  let { titulo, sub = "", subVerm = false, icone, tom = "verde", num, alt = 44, sel = false, ouro = false, quebra = false, onabrir, rotulo, direita }: Props = $props();
+  let { titulo, tituloVerm = "", sub = "", subVerm = false, icone, tom = "verde", num, alt = 44, sel = false, ouro = false, quebra = false, onabrir, rotulo, direita }: Props = $props();
 </script>
 
 {#snippet corpo()}
   {#if num !== undefined}<span class="num" class:ouro={tom === "ouro"}>{num}</span>
   {:else if icone}<span class="ic {tom}" aria-hidden="true"><Icone nome={icone} tam={17} traco={2} /></span>{/if}
-  <span class="txt"><strong class:ouro class:quebra={quebra || tela.celular}>{titulo}</strong>{#if sub}<small class:quebra={tela.celular} class:subVerm>{sub}</small>{/if}</span>
+  <span class="txt"><strong class:ouro class:quebra={quebra || tela.celular}>{titulo}{#if tituloVerm}<span class="verm">{tituloVerm}</span>{/if}</strong>{#if sub}<small class:quebra={tela.celular} class:subVerm>{sub}</small>{/if}</span>
 {/snippet}
 
 <li class="linha" class:sel style:min-height="{alt}px">
@@ -61,6 +63,7 @@
   .txt strong.quebra { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .txt strong.ouro { color: #8A5A00; font-weight: 700; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .txt .verm { color: #B91C1C; }
   .txt small.subVerm { color: #B91C1C; }
   .txt small.quebra { white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .dir { display: flex; align-items: center; gap: 8px; flex: none; }

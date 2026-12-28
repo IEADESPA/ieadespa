@@ -55,6 +55,8 @@
   }
   const pessoas = (n: number) => `${numero(n)} ${n === 1 ? "pessoa" : "pessoas"}`;
   const comeca = (l: LiderancaDoLugar) => (l.lider && !l.lider.comecou ? `a partir de ${dataBr(l.lider.inicio)}` : "");
+  // na congregação, a secretaria vai pelo nome curto ("EBD", "Família"), como no desenho
+  const naLinha = (x: DepartamentoCurto) => (x.tipo === "DEPARTAMENTO" ? x.nome : x.curto);
   const minusculas = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   const tipos = (linhas: readonly (DepartamentoCurto & LiderancaDoLugar & { pessoas: number })[]) => [
     { titulo: "departamentos · por idade", itens: linhas.filter((x) => x.tipo === "DEPARTAMENTO") }, { titulo: "secretarias · por serviço", itens: linhas.filter((x) => x.tipo !== "DEPARTAMENTO") }];
@@ -92,7 +94,7 @@
       <Cartao pad="justo">
         <ul>
           {#each x.linhas as l (l.id)}
-            <Linha titulo={l.nome} alt={50}
+            <Linha titulo={naLinha(l)} alt={50}
               sub={`${l.lider ? `${l.lider.nome} · ${l.cargo}${comeca(l) ? ` · ${comeca(l)}` : ""}` : `sem ${minusculas(l.cargo)}`} · ${pessoas(l.pessoas)}`} subVerm={!l.lider}>
               {#snippet direita()}{@render acao(l, "CONGREGACAO", x.lugar.id, x.lugar.nome, l.nome)}{/snippet}
             </Linha>
@@ -108,7 +110,7 @@
           <Cartao titulo={`${g.titulo.startsWith("sec") ? "As" : "Os"} ${g.itens.length} ${g.titulo}`}>
             <ul>
               {#each g.itens as l (l.id)}
-                <li class="tres"><span class="textos"><strong>{l.nome}</strong><small>{pessoas(l.pessoas)}</small></span><span class="textos">{@render quem(l, true)}</span>
+                <li class="tres"><span class="textos"><strong>{naLinha(l)}</strong><small>{pessoas(l.pessoas)}</small></span><span class="textos">{@render quem(l, true)}</span>
                   <span class="fim">{@render acao(l, "CONGREGACAO", x.lugar.id, x.lugar.nome, l.nome)}</span></li>
               {/each}
             </ul>
@@ -130,13 +132,14 @@
       <Cartao titulo={`Líderes locais · ${x.linhas.filter((l) => l.lider).length} de ${x.linhas.length}`}>
         <ul>
           {#each todas ? x.linhas : x.linhas.slice(0, 9) as l (l.id)}
-            <Linha titulo={l.nome} sub={l.lider ? `${l.lider.nome}${comeca(l) ? ` · ${comeca(l)}` : ""}` : "sem líder local"} subVerm={!l.lider} alt={41}>
-              {#snippet direita()}<span class="n" title={gente}>{numero(l.pessoas)}</span>{@render acao(l, "CONGREGACAO", l.id, l.nome, dep)}{/snippet}
+            <Linha titulo={l.nome} sub={l.lider ? `${l.lider.nome}${comeca(l) ? ` · ${comeca(l)}` : ""}` : "sem líder local"} subVerm={!l.lider} alt={41}
+              rotulo={`Trocar o líder local de ${l.nome}`} onabrir={l.acao === "TROCAR" ? () => mudar(l, "CONGREGACAO", l.id, l.nome) : undefined}>
+              {#snippet direita()}<span class="n" title={gente}>{numero(l.pessoas)}</span>{#if l.acao === "TROCAR"}<span class="seta" aria-hidden="true">›</span>{:else}{@render acao(l, "CONGREGACAO", l.id, l.nome, dep)}{/if}{/snippet}
             </Linha>
           {/each}
         </ul>
       </Cartao>
-      {#if x.linhas.length > 9 && !todas}<Mais onclick={() => (todas = true)}>Ver as {x.linhas.length} ›</Mais>{/if}
+      {#if x.linhas.length > 9 && !todas}<span><Mais onclick={() => (todas = true)}>Ver as {x.linhas.length} ›</Mais></span>{/if}
       {@render notaDaArea()}
     {:else}
       <div class="dois largo">
@@ -168,7 +171,7 @@
         {#snippet direita()}{#if x.linhas.length > 6 && !todas}<Mais onclick={() => (todas = true)}>Ver as {x.linhas.length} ›</Mais>{/if}{/snippet}
         <ul>
           {#each todas ? x.linhas : x.linhas.slice(0, 6) as l (l.id)}
-            <Linha titulo={`${l.nome} · ${l.lider?.nome ?? "sem líder"}`} sub={`${l.comLider} de ${congregacoes(l.congregacoes)} com líder local${comeca(l) ? ` · ${comeca(l)}` : ""}`} subVerm={false} alt={41}
+            <Linha titulo={`${l.nome} · ${l.lider?.nome ?? ""}`} tituloVerm={l.lider ? "" : "sem líder"} sub={`${l.comLider} de ${congregacoes(l.congregacoes)} com líder local${comeca(l) ? ` · ${comeca(l)}` : ""}`} alt={41}
               rotulo={`Abrir a ${l.nome}`} onabrir={() => abrirArea(l.id, x.departamento.id)}>
               {#snippet direita()}{#if l.lider}<span class="seta" aria-hidden="true">›</span>{:else}{@render acao(l, "AREA", l.id, l.nome, dep)}{/if}{/snippet}
             </Linha>

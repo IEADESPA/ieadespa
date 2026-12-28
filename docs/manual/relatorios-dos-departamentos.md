@@ -22,12 +22,12 @@ termo de posse: ele entra com a senha e a chave do aparelho (a digital ou o rost
 - O líder da UMADESPA do Ipê vê só a UMADESPA do Ipê: nem a de outra congregação, nem outro departamento.
 - **O cargo vago não para o relatório:** quem está acima preenche. O Painel mostra "sem líder".
 - O líder local e o de área vagos **não** entram na cobrança dos cargos vagos da Estrutura. O líder geral aparece lá: é em
-  **Estrutura › Cargos vagos** que a Geral o põe.
+  **Estrutura › Cargos vagos**, ou em **Estrutura › Departamentos**, que a Geral o põe.
 - O que cada cargo vê se muda em **Estrutura › Perfis de acesso**, no módulo **Departamentos** (só a Geral). O do
   líder geral vem do papel **Líder geral pela Estrutura**, em **Permissões › Papéis**.
 
-Exemplo: o dirigente do Ipê abre **Estrutura › Diretoria e cargos**, põe a irmã Lia Exemplo como **Líder local da
-UMADESPA** e ela aceita o termo em **Minha vida**. Na mesma hora, o menu **Departamentos** aparece para ela.
+Exemplo: o dirigente do Ipê abre **Estrutura › Departamentos**, toca em **Pôr ›** na União de Mocidade, escolhe a irmã Lia
+Exemplo e ela aceita o termo em **Minha vida**. Na mesma hora, o menu **Departamentos** aparece para ela.
 
 ## 2. O caminho do mês
 

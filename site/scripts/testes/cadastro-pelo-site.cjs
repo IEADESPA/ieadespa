@@ -68,6 +68,7 @@ if (!ligada) {
   ok(politica.includes("Cadastro de membros (“Quero me cadastrar”)"), "a política de privacidade fala do cadastro de membros");
   for (const [frase, d] of [["O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes", "o que confere repetição"],
     ["Depois de aceito, a ficha é vista também pela liderança da sua congregação", "quem vê a ficha"], ["nos eventos, a igreja não coleta dado de criança diretamente", "criança, nos eventos"],
+    ["com 90 dias, o que a secretaria não aceitar ou que ficar sem resposta; com 30 dias, o de quem tem menos de 18 anos sem a autorização do responsável", "os prazos do envio não aceito (#291)"],
     ["todo envio fica guardado, sem virar ficha, até a secretaria da congregação aceitar", "a ficha só depois do aceite"], ["O envio de quem tem menos de 18 anos, ela só aceita depois de confirmar a autorização do responsável", "menor, no cadastro"]]) ok(politica.includes(frase), `a política, como o sistema faz: ${d}`);
   ok(!/localStorage/.test(/<script>\s*\(\(\) => \{\s*const form = document[\s\S]*?<\/script>/.exec(cadastro)?.[0] ?? "localStorage"), "a página do cadastro não guarda nada no navegador (como a política diz)");
   ok(cadastro.includes("a matrícula vem pela secretaria da sua congregação"), "a página diz por onde vem a matrícula");

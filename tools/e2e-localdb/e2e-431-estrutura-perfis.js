@@ -43,9 +43,9 @@ async function principal() {
 
   console.log("== a leitura: os 23 cargos; os da congregação e da área com as marcas da r36, os da Geral com o papel de cada um (#242) ==");
   const ler = await PERFIS(geral());
-  // os cargos e o módulo dos departamentos (a 508) têm o roteiro deles (e2e-508): aqui, só os da lista da r36, com a 508 no banco ou sem ela
+  // os departamentos (a 508) e as despesas (a 507) têm o roteiro deles (e2e-508 e e2e-218c): aqui, só a lista da r36, com as duas no banco ou sem elas
   const semDepartamentos = (r) => ((r.body && r.body.grupos) || []).map((g) => ({ ...g, cargos: g.cargos.filter((c) => !/ (local|de área|geral) da /.test(c.nome))
-    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => m !== "deptos") })) }));
+    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => !["deptos", "despesas", "despesas_ver"].includes(m)) })) }));
   const grupos = semDepartamentos(ler);
   const achar = (nome) => grupos.flatMap((g) => g.cargos).find((c) => c.nome === nome);
   ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,16",
@@ -83,7 +83,7 @@ async function principal() {
   const ac = await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(termo) }, token: e1.body.token,
     corpo: { frase: true, senha: "Senha da Sueli E2E431" }, headers: ip() });
   const s1 = ac.body.entrada ? sessao(ac.body.entrada.token) : null;
-  ok(posse.status === 201 && ac.status === 200 && doCargo(s1).length === 1 && JSON.stringify(doCargo(s1)[0].permissoes) === JSON.stringify(["financeiro"]),
+  ok(posse.status === 201 && ac.status === 200 && doCargo(s1).length === 1 && JSON.stringify(doCargo(s1)[0].permissoes.filter((p) => p !== "despesas")) === JSON.stringify(["financeiro"]),
     "a Sueli aceita o termo de 1ª tesoureira: o acesso do cargo com o financeiro", `${resumo(posse)} | ${resumo(ac)}`);
   const lerDeNovo = await PERFIS(geral());
   const tes = lerDeNovo.body.grupos.flatMap((g) => g.cargos).find((c) => c.nome === "Tesoureiro");

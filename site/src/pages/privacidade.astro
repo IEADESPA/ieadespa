@@ -9,7 +9,7 @@ import { getAllMensagens, visiblePosts } from "@/lib/posts";
 const allPosts = visiblePosts(await getAllMensagens());
 const config = await fetchConfiguracoes();
 
-const VIGENCIA = "23 de outubro de 2026";
+const VIGENCIA = "dezembro de 2026";
 
 interface Tratamento {
   dado: string;
@@ -69,7 +69,7 @@ const direitos = [
   { titulo: "Correção", texto: "Pedir a correção de dado incompleto, inexato ou desatualizado." },
   { titulo: "Anonimização, bloqueio ou eliminação", texto: "Pedir a exclusão de dado desnecessário, excessivo, ou tratado em desacordo com a lei." },
   { titulo: "Portabilidade", texto: "Pedir uma cópia dos seus dados, num formato de fácil leitura." },
-  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora do provedor de hospedagem — ver abaixo)." },
+  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora da Microsoft, que hospeda o site e o sistema — ver abaixo)." },
   { titulo: "Revogação do consentimento", texto: "Retirar, a qualquer momento, uma autorização que você deu antes (ex.: um pedido de oração)." },
 ];
 ---
@@ -159,10 +159,18 @@ const direitos = [
 
         <h2>Com quem compartilhamos seu dado</h2>
         <p>
-          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O único terceiro
-          envolvido é a infraestrutura técnica que hospeda o site e o banco de dados: servidores da
-          Microsoft Azure, na região Brazil South — seus dados ficam fisicamente armazenados em
-          território brasileiro, sem transferência internacional.
+          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O site e o sistema da
+          Igreja funcionam em servidores da Microsoft (Azure).
+        </p>
+
+        <h2>Onde seus dados ficam e por onde passam</h2>
+        <p>
+          Os dados que você envia pelo site ficam guardados no Brasil, nos bancos de dados da Igreja
+          em servidores da Microsoft. Para receber, conferir e gravar esses dados, o site e o sistema
+          usam outros servidores da Microsoft, que ficam nos Estados Unidos: no processamento, os seus
+          dados passam por eles. Pela LGPD (Art. 5º, XV, e Art. 33), isso é uma transferência
+          internacional de dados. Os registros técnicos de funcionamento, como a hora de um pedido e
+          os erros, ficam nos Estados Unidos.
         </p>
 
         <h2>Ferramenta de tradução em Libras (VLibras)</h2>

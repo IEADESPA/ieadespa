@@ -46,6 +46,9 @@ const cadastro = ler("quero-me-cadastrar/index.html");
 const inicio = ler("index.html");
 
 console.log(`== a chave está ${ligada ? "LIGADA" : "DESLIGADA"} (${paginas.length} páginas montadas) ==`);
+// a política, com a chave nos dois estados: por onde os dados passam (as funções do site e do sistema rodam em East US 2; os bancos, em Brazil South)
+const politica = ler("privacidade/index.html").replace(/\s+/g, " ");
+ok(politica.includes("ficam guardados no Brasil") && politica.includes("que ficam nos Estados Unidos") && !/sem transferência internacional/i.test(politica), "a política diz que os dados ficam no Brasil e passam pelos Estados Unidos");
 if (!ligada) {
   const comLink = paginas.filter((p) => fs.readFileSync(p, "utf8").includes(LINK)).map((p) => path.relative(dist, p));
   ok(comLink.length === 0, `nenhuma página tem o botão "Quero me cadastrar"${comLink.length ? ` (tem em ${comLink.length}: ${comLink.slice(0, 5).join(", ")})` : ""}`);

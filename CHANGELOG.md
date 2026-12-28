@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 28/12/2026
+
+- **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
+  Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.
+
 ## 23/12/2026
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na

@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -119,7 +119,7 @@ async function reenviarPendentes(headers, log, excetoId) {
 module.exports = async function (context, req) {
   const log = Object.assign((...a) => context.log(...a), { warn: (...a) => (context.log.warn || context.log)(...a), error: (...a) => (context.log.error || context.log)(...a) });
   const responder = (status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
-  if (!permitir(`enviar-pedido-mural:${ipDoPedido(req)}`, 10)) return responder(429, { erro: "Muitas tentativas. Aguarde alguns minutos." });
+  if (!permitir(`enviar-pedido-mural:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO / 2)) return responder(429, { erro: "Muitas tentativas. Aguarde alguns minutos." });
 
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN) {
     log.error("Configuração ausente (DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN).");

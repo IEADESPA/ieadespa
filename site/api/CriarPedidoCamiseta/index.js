@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { tentar, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { gerarHashAssincrono, chaveTelefone, cifrarTelefone } = require("../src/lib/telefone");
 const { avaliarJanela } = require("../src/lib/janela");
 const { limitesDoGrupo, temLimite, normalizarItens, avaliar, criarPedidoComLimite, erroDaRecusa, recusaPelaMemoria, umaVezPorChave } = require("../src/lib/limiteLote");
@@ -28,7 +28,6 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * pedidos isso dava 50 s por pedido, estourava o limite da função, e foi o
  * que travou o site no pico de 06/10/2026.
  */
-const LIMITE_PEDIDOS_POR_IP = 40; // 5 min; muita gente pede do mesmo Wi-Fi da igreja/evento
 
 function emailNormalizado(email) {
   const texto = email ? String(email).trim().toLowerCase() : "";
@@ -105,10 +104,16 @@ async function encontrarOuCriarLoteAberto(headers, grupoId, log) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`criar-pedido-camiseta:${ipDoPedido(req)}`, LIMITE_PEDIDOS_POR_IP)) {
+  const devolver = tentar([`criar-pedido-camiseta:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO]);
+  if (!devolver) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
+  await criar(context, req);
+  if (context.res.status === 503) devolver(); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
+};
+
+async function criar(context, req) {
 
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN || !process.env.TELEFONE_CHAVE_SEGREDO) {
     context.log.error("Configuração ausente (DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN/TELEFONE_CHAVE_SEGREDO).");
@@ -295,4 +300,4 @@ module.exports = async function (context, req) {
   const pedidoId = (await pedidoRes.json()).data.id;
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { pedidoId, lote: loteId } };
-};
+}

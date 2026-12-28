@@ -244,8 +244,8 @@ let IP, IPainel;
   eq(r.status, 503, "Directus sem os campos (ignora em silêncio): a função confere a resposta e diz 503, não finge que gravou");
   opcoes.semEsquema = false;
   const respostas = [];
-  for (let i = 0; i < 52; i++) respostas.push((await chamar("InformarPagamento", { tipo: "inscricao", evento: 9, codigo: "ZZZ999", telefone: TEL, pagamento: aviso }, {}, "10.9.9.9")).status);
-  eq([respostas.slice(0, 50).every((s) => s === 404), respostas.slice(50)], [true, [429, 429]], "[revisão 9] 50 tentativas por IP em 5 minutos (Wi-Fi do evento); a 51ª recebe 429");
+  for (let i = 0; i < 62; i++) respostas.push((await chamar("InformarPagamento", { tipo: "inscricao", evento: 9, codigo: `ZZ${1000 + i}`, telefone: TEL, pagamento: aviso }, {}, "10.9.9.9")).status);
+  eq([respostas.slice(0, 60).every((s) => s === 404), respostas.slice(60)], [true, [429, 429]], "[revisão 9] 60 erros por conexão em 5 minutos (Wi-Fi do evento); o 61º recebe 429");
 
   console.log("== PainelInscricao: quem e quando saem do token ==");
   const tok = { "x-painel-token": "token-da-maria" };

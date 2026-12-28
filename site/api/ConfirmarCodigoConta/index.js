@@ -1,4 +1,8 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { tentar, chaveDoAlvo, ipDoPedido, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+
+// Só os erros contam. 5 por conta em 15 minutos; por conexão, 30: 120 pessoas do culto entrando na Minha Conta e 1 em cada 4 errando uma vez.
+const ERROS_POR_CONTA = 5;
+const ERROS_POR_CONEXAO = 30;
 const { conferirCodigo, assinar } = require("../src/lib/contaToken");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
@@ -11,11 +15,6 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * pro navegador guardar em localStorage — essa é a "sessão" da Minha Conta.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`conta-confirmar:${ipDoPedido(req)}`)) {
-    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
-    return;
-  }
-
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN || !process.env.CONTA_TOKEN_SECRET) {
     context.log.error("Configuração ausente (DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN/CONTA_TOKEN_SECRET).");
     context.res = { status: 500, body: { erro: "Configuração ausente." } };
@@ -30,6 +29,12 @@ module.exports = async function (context, req) {
     return;
   }
 
+  const devolver = tentar([`conta-confirmar:${ipDoPedido(req)}`, ERROS_POR_CONEXAO], [chaveDoAlvo("conta-confirmar", email), ERROS_POR_CONTA, QUINZE_MINUTOS]);
+  if (!devolver) {
+    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
+    return;
+  }
+
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" };
 
   const codigosRes = await fetch(
@@ -37,6 +42,7 @@ module.exports = async function (context, req) {
     { headers },
   );
   if (!codigosRes.ok) {
+    devolver();
     context.log.error("Falha ao buscar código no Directus:", codigosRes.status);
     context.res = { status: 502, body: { erro: "Falha ao verificar código." } };
     return;
@@ -52,6 +58,8 @@ module.exports = async function (context, req) {
     context.res = { status: 401, body: { erro: "Código inválido ou expirado." } };
     return;
   }
+
+  devolver();
 
   await fetch(`${DIRECTUS_URL}/items/contas_codigos/${encontrado.id}`, {
     method: "PATCH",

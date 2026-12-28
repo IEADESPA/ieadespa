@@ -1,5 +1,5 @@
 const { EmailClient } = require("@azure/communication-email");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { renderEmailShell, renderCodigoBox, escaparHtml } = require("../src/lib/emailTemplate");
 
 const ACS_CONNECTION_STRING = process.env.ACS_CONNECTION_STRING;
@@ -96,7 +96,7 @@ function montarEmail(evento, pessoas) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`confirmacao:${ipDoPedido(req)}`)) {
+  if (!permitir(`confirmacao:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

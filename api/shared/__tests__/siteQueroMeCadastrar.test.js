@@ -61,7 +61,7 @@ describe("o repasse", () => {
     expect(Object.keys(enviado).sort()).toEqual(["congregacaoId", "consentimento", "cpf", "dataNascimento", "email", "envioId", "estadoCivil", "nome", "origemVisitante", "sexo"].sort());
     expect(enviado.congregacaoId).toBe(7);
     expect(enviado.envioId).toBe(ENVIO);
-    expect(enviado.origemVisitante).toMatch(/^177\.1\.1\.\d+:1000\|$/);
+    expect(enviado.origemVisitante).toMatch(/^177\.1\.1\.\d+\|$/);
     await chamar(pedido("POST", PREVIA, { ...corpoValido(), visitante: "a1b2c3d4-e5f6" }));
     expect(JSON.parse(chamadas[1].op.body).origemVisitante).toMatch(/\|a1b2c3d4-e5f6$/);
   });

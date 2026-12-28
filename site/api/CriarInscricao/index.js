@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { tentar, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { gerarHashAssincrono, chaveTelefone, cifrarTelefone } = require("../src/lib/telefone");
 const { avaliarJanela } = require("../src/lib/janela");
 const { gravarInscricoesComTrava, lerComRepeticao, FILTRO_LOTE } = require("../src/lib/vagasEvento");
@@ -41,7 +41,6 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * A resposta devolve, por pessoa, o código de check-in e a situação — o mesmo
  * que a tela já mostrava.
  */
-const LIMITE_POR_IP = 40; // 5 min
 const MAX_PESSOAS = 20;
 const MAX_POR_TELEFONE = 10;
 const ALFABETO_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sem 0/O, 1/I/L
@@ -153,10 +152,16 @@ function montarRegistros({ nomes, evento, eventoId, valorFaixa, faixa = null, co
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`criar-inscricao:${ipDoPedido(req)}`, LIMITE_POR_IP)) {
+  const devolver = tentar([`criar-inscricao:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO]);
+  if (!devolver) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
+  await criar(context, req);
+  if (context.res.status === 503) devolver(); // servidor ocupado: a página tenta de novo sozinha, e isso não gasta o limite
+};
+
+async function criar(context, req) {
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN || !process.env.TELEFONE_CHAVE_SEGREDO) {
     context.log.error("Configuração ausente (DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN/TELEFONE_CHAVE_SEGREDO).");
     context.res = { status: 500, body: { erro: "Configuração ausente." } };
@@ -312,6 +317,6 @@ module.exports = async function (context, req) {
     context.log.error("Falha ao preparar a inscrição:", err);
     context.res = { status: 502, body: { erro: "Falha ao registrar a inscrição." } };
   }
-};
+}
 
 module.exports.montarRegistros = montarRegistros; // para o teste de unidade

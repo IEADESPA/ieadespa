@@ -1,5 +1,9 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, tentar, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, ERROS_POR_CONEXAO, ERROS_POR_ALVO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+
+// Em 5 minutos, uma pessoa usa 2 páginas que conferem a inscrição (crachá, certificado, QR Code, pesquisa, pagamento) e faz até 3 buscas pelo nome.
+const CONFERENCIAS_POR_CONEXAO = PESSOAS_POR_CONEXAO * 2;
+const BUSCAS_POR_CONEXAO = PESSOAS_POR_CONEXAO * 3;
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { respostaParaCracha, perguntasDoCracha } = require("../src/lib/cracha");
 
@@ -65,7 +69,9 @@ async function detalhesDaInscricao(inscricaoId, eventoId) {
  * comparando o telefone contra um hash de verdade, não texto puro.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`verificar:${ipDoPedido(req)}`)) {
+  const conexao = ipDoPedido(req);
+  const { evento, modo, codigo, nome, id, telefone } = req.body || {};
+  if (!(modo === "nome" ? permitir(`verificar-nome:${conexao}`, BUSCAS_POR_CONEXAO) : permitir(`verificar:${conexao}`, CONFERENCIAS_POR_CONEXAO))) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -77,9 +83,18 @@ module.exports = async function (context, req) {
   }
 
   const body = req.body || {};
-  const { evento, modo, codigo, nome, id, telefone } = body;
   if (!evento || !modo) {
     context.res = { status: 400, body: { erro: "Parâmetros ausentes." } };
+    return;
+  }
+
+  // Os erros contam por conexão e pelo código (ou pela inscrição escolhida na busca), exista ele ou não. A conta do código é a mesma de `CancelarInscricao` e `InformarPagamento`.
+  const contas = [[`inscricao-erros:${conexao}`, ERROS_POR_CONEXAO]];
+  if (modo === "codigo") contas.push([chaveDoAlvo("inscricao", norm(codigo)), ERROS_POR_ALVO, QUINZE_MINUTOS]);
+  if (modo === "id") contas.push([chaveDoAlvo("inscricao-id", String(id)), ERROS_POR_ALVO, QUINZE_MINUTOS]);
+  const devolver = modo === "nome" ? () => {} : tentar(...contas);
+  if (!devolver) {
+    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
     return;
   }
 
@@ -88,6 +103,7 @@ module.exports = async function (context, req) {
     { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } },
   );
   if (!rosterRes.ok) {
+    devolver();
     context.log.error("Falha ao buscar roster no Directus:", rosterRes.status);
     context.res = { status: 502, body: { erro: "Falha ao consultar inscrições." } };
     return;
@@ -100,6 +116,7 @@ module.exports = async function (context, req) {
   // o QR Code, o certificado e a pesquisa não precisam disso e não pagam as leituras a mais.
   const querDetalhes = body.detalhes === true || body.cracha === true;
   const responder = async (registro) => {
+    devolver();
     const base = { encontrado: true, id: registro.id, nome: registro.nome, codigo: registro.codigo, presente: registro.presente, pago: registro.pago };
     if (!querDetalhes) return base;
     try {
@@ -157,6 +174,7 @@ module.exports = async function (context, req) {
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { autentico: false } };
       return;
     }
+    devolver();
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { autentico: true, nome: registro.nome } };
     return;
   }

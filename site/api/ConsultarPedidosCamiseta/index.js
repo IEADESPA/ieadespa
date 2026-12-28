@@ -1,5 +1,5 @@
 const { conferirHash, chaveTelefone, normalizarNome, cifrarTelefone } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, tentar, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, ERROS_POR_CONEXAO, ERROS_POR_ALVO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { pagamentoDosGrupos } = require("../src/lib/comoPagar");
 
@@ -121,7 +121,7 @@ async function pelosAntigosComNome(headers, telefone, nome, chave, log) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`camiseta:${ipDoPedido(req)}`)) {
+  if (!permitir(`camiseta:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 2)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -141,6 +141,13 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // 2 consultas por pessoa (o pedido antigo pede também o nome). As que não acham nada contam à parte, por conexão e pelo telefone.
+  const devolver = tentar([`camiseta-erros:${ipDoPedido(req)}`, ERROS_POR_CONEXAO], [chaveDoAlvo("camiseta", chave), ERROS_POR_ALVO, QUINZE_MINUTOS]);
+  if (!devolver) {
+    context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
+    return;
+  }
+
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
   let meusPedidos;
@@ -152,6 +159,7 @@ module.exports = async function (context, req) {
       else precisaNome = true;
     }
   } catch (err) {
+    devolver();
     context.log.error("Falha ao buscar pedidos no Directus:", err);
     context.res = { status: 502, body: { erro: "Falha ao consultar pedidos." } };
     return;
@@ -162,6 +170,7 @@ module.exports = async function (context, req) {
     return;
   }
 
+  devolver();
   const idsPedidos = meusPedidos.map((p) => p.id).join(",");
   const itensRes = await fetch(
     `${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_in]=${idsPedidos}&fields=id,pedido,tamanho,modelo,quantidade,quantidade_retirada&sort=id&limit=-1`,

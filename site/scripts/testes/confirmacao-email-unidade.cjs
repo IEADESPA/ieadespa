@@ -152,8 +152,8 @@ async function chamar(body, ipFixo) {
   await tentar("limite por IP", async () => {
     console.log("== limite por acesso ==");
     const res = [];
-    for (let i = 0; i < 22; i++) res.push((await chamar({ email: "x" }, "203.0.113.9")).status);
-    eq([res.slice(0, 20).every((s) => s === 400), res[20], res[21]], [true, 429, 429], "o mesmo acesso: 20 tentativas em 5 minutos, depois 429");
+    for (let i = 0; i < 242; i++) res.push((await chamar({ email: "x" }, "203.0.113.9")).status);
+    eq([res.slice(0, 240).every((s) => s === 400), res[240], res[241]], [true, 429, 429], "o mesmo acesso: 240 tentativas em 5 minutos (um culto inteiro), depois 429");
   });
 
   await tentar("a página", async () => {

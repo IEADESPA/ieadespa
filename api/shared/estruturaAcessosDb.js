@@ -29,13 +29,13 @@ async function lerCargos(pool) {
   return cargos;
 }
 
-// os mandatos dos lugares (deste ano e do anterior, para o "vago desde"), com o termo de cada um. F6e (migração 433): o 2º que subiu a 1º vale pelo termo
+// os mandatos dos lugares (deste ano, do anterior, para o "vago desde", e do ano que vem, já posto), com o termo de cada um. F6e (migração 433): o 2º que subiu a 1º vale pelo termo
 // de 2º já aceito até aceitar o de 1º ("subiu de 2ª em 01/02", r36-varios; shared/acessoPeloCargo.js)
 async function lerMandatos(pool, tipo, ids, hoje) {
   if (!ids.length) return [];
   const ano = anoDe(hoje);
   const r = await pool.request().input("tipo", sql.NVarChar(12), tipo).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
-    .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano)
+    .input("anoDe", sql.SmallInt, ano - 1).input("anoAte", sql.SmallInt, ano + 1)
     .query(`SELECT em.MandatoId, em.CargoId, em.Posicao, em.EscopoId, em.MembroId, m.Nome, m.CargoMinisterial, em.Inicio, em.Fim, em.EncerradoEm, em.Motivo,
         em.PostoEm, t.TermoId, t.AceitoEm, em.PerfilCargoId, pc.Nome AS Perfil, em.SubiuDeMandatoId, m.Sexo, ts.AceitoEm AS AceitoAntes
       FROM EstruturaMandatos em JOIN MembroReferencia m ON m.MembroId = em.MembroId
@@ -86,7 +86,8 @@ function linhasDoLugar({ cargos, mandatos, lugarTipo, lugar, nomesDoLugar, visao
   const nivelDoCargo = lugarTipo === "AREA" ? "AREA" : "CONGREGACAO";
   const dir = regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), nivelDoCargo, nomesDoLugar);
   const doCargo = dir.linhas.map((l) => {
-    const base = { cargoId: l.cargoId, posicao: l.posicao, rotulo: l.rotulo, cobrado: l.cobrado, lugarTipo, lugarId: lugar.id, lugarNome: lugar.nome };
+    const base = { cargoId: l.cargoId, posicao: l.posicao, rotulo: l.rotulo, cobrado: l.cobrado, lugarTipo, lugarId: lugar.id, lugarNome: lugar.nome,
+      ...(l.proximo ? { proximo: l.proximo } : {}) };
     if (l.vago) return { ...base, situacao: "vago", vagoDesde: l.vagoDesde || null, quemSaiu: l.quemSaiu || null, podePreencher: !!l.podePreencher };
     const m = porId.get(l.mandatoId) || {};
     const fora = (outros.get(l.membroId) || []).filter((o) => o.mandatoId !== l.mandatoId).map((o) => ({ nivel: o.escopoTipo, texto: o.texto }));

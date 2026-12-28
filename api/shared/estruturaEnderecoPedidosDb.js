@@ -8,13 +8,12 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const { ehGeral } = require("./escopoRotas");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
-const { criarNotificacao } = require("./notificacoes");
-const { enviarCanaisNotificacao } = require("./notificacaoMotor");
 const regras = require("./estrutura");
 const A = require("./estruturaAgenda");
 const agendaDb = require("./estruturaAgendaDb");
+const avisos = require("./estruturaPedidosAvisos");
 
-const REGRA_RESPOSTA = "ENDERECO_PEDIDO_RESPONDIDO"; // migração 225
+const TABELA = "EstruturaEnderecoPedidos";
 const DIAS_DA_RECUSA = 60; // como na recusa do pedido dos cultos: depois disso, some da ficha
 const recusa = (status, mensagem) => ({ erro: { status, body: { sucesso: false, mensagem } } });
 const quando = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -35,14 +34,15 @@ async function pedir(pool, visao, congregacaoId, corpo) {
   const x = A.validarPedidoDeEndereco(corpo);
   const { visto, erro } = x.erro ? x : A.validarVisto(corpo.visto);
   if (erro) return recusa(400, erro);
+  let r = null;
   try {
-    return await agendaDb.naTransacao(pool, async (t) => {
+    r = await agendaDb.naTransacao(pool, async (t) => {
       const ficha = await travarFicha(t, c.CongregacaoId);
       if (!ficha || !ficha.Ativa) return recusa(404, "Congregação não encontrada.");
       const atual = enderecoDe(ficha, "Hoje");
       if (visto && A.camposDoEndereco(atual, visto).length) return recusa(409, "A ficha mudou enquanto você escrevia. Confira o de hoje e mande de novo.");
       if (!A.camposDoEndereco(atual, x).length) return recusa(400, "Nada mudou: mude o endereço, o bairro, o CEP ou o telefone antes de mandar.");
-      const r = (await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("end", sql.NVarChar(300), x.endereco).input("b", sql.Int, x.bairroId)
+      const novo = (await new sql.Request(t).input("id", sql.Int, c.CongregacaoId).input("end", sql.NVarChar(300), x.endereco).input("b", sql.Int, x.bairroId)
         .input("cep", sql.NVarChar(10), x.cep).input("tel", sql.NVarChar(30), x.telefone).input("motivo", sql.NVarChar(500), x.motivo).input("por", sql.Int, visao.membroId || null)
         .input("aEnd", sql.NVarChar(300), atual.endereco).input("aB", sql.Int, atual.bairroId).input("aBairro", sql.NVarChar(150), atual.bairro)
         .input("aCep", sql.NVarChar(10), atual.cep).input("aTel", sql.NVarChar(30), atual.telefone)
@@ -50,15 +50,17 @@ async function pedir(pool, visao, congregacaoId, corpo) {
             Motivo, PedidoPor)
           OUTPUT INSERTED.PedidoId, INSERTED.Bairro
           SELECT @id, @end, BairroId, Nome, @cep, @tel, @aEnd, @aB, @aBairro, @aCep, @aTel, @motivo, @por FROM Bairros WHERE BairroId = @b AND Ativo = 1 AND Cidade = N'Parauapebas' AND UF = N'PA'`)).recordset[0];
-      if (!r) return recusa(400, "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral.");
-      await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaEnderecoPedidos", registroId: r.PedidoId, acao: "INSERT", usuarioId: visao.membroId || null,
-        dadosDepois: { congregacaoId: c.CongregacaoId, endereco: x.endereco, bairroId: x.bairroId, bairro: r.Bairro, cep: x.cep, telefone: x.telefone, motivo: x.motivo } });
-      return { status: 201, body: { sucesso: true, pedidoId: r.PedidoId } };
+      if (!novo) return recusa(400, "Escolha o bairro da lista. Se ele não estiver lá, peça à Geral.");
+      await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaEnderecoPedidos", registroId: novo.PedidoId, acao: "INSERT", usuarioId: visao.membroId || null,
+        dadosDepois: { congregacaoId: c.CongregacaoId, endereco: x.endereco, bairroId: x.bairroId, bairro: novo.Bairro, cep: x.cep, telefone: x.telefone, motivo: x.motivo } });
+      return { status: 201, body: { sucesso: true, pedidoId: novo.PedidoId } };
     });
   } catch (e) {
     if (e && (e.number === 2601 || e.number === 2627)) return recusa(409, "Já há um pedido de endereço desta congregação esperando a Geral.");
     throw e;
   }
+  if (!r.erro) await avisos.pedidoNovo(pool, visao, { tabela: TABELA, pedidoId: r.body.pedidoId, congNome: c.Nome, oQue: "É o endereço ou o contato que vai ao site" });
+  return r;
 }
 
 // GET endereco/{id}: o pedido que espera e a última recusa (o motivo da Geral), junto do formulário. A congregação já foi conferida no alcance por quem chama.
@@ -98,19 +100,6 @@ async function gravarResposta(t, visao, pedidoId, estado, motivo, extra = {}) {
     dadosAntes: { estado: "PENDENTE" }, dadosDepois: { estado, motivoRecusa: motivo, ...extra } });
 }
 
-// quem pediu fica sabendo (o sino e, se ligou os avisos, o celular); a falha do aviso não desfaz a resposta, que já está gravada
-// p = { PedidoId, PedidoPor, CongNome }; também quando a congregação fecha (shared/estruturaMudancasDb.js)
-async function avisarQuemPediu(pool, p, aceitou, motivo) {
-  if (!p.PedidoPor) return;
-  const aviso = aceitou ? { titulo: `O endereço de ${p.CongNome} mudou`, mensagem: `A Secretaria Geral atendeu o pedido: o endereço de ${p.CongNome} já mudou na ficha e no site.` }
-    : { titulo: `O pedido do endereço de ${p.CongNome} foi recusado`, mensagem: `A Secretaria Geral recusou a mudança do endereço de ${p.CongNome}: ${motivo}` };
-  const destino = { regraChave: REGRA_RESPOSTA, destinatarioMembroId: Number(p.PedidoPor), ...aviso, categoria: "ESTRUTURA" };
-  try {
-    const r = await criarNotificacao(pool, { ...destino, referenciaTabela: "EstruturaEnderecoPedidos", referenciaId: p.PedidoId });
-    if (r.criada) await enviarCanaisNotificacao(pool, { ...destino, notificacaoId: r.notificacaoId });
-  } catch (_) { /* melhor esforço */ }
-}
-
 // POST endereco/{id}: a Geral muda direto; a rota já recusa os outros antes do banco, e aqui de novo. Se a ficha ficou como um pedido que esperava, ele se
 // encerra como atendido
 async function mudarEndereco(pool, visao, congregacaoId, corpo) {
@@ -129,11 +118,11 @@ async function mudarEndereco(pool, visao, congregacaoId, corpo) {
       .query(`SELECT p.PedidoId, p.PedidoPor, ${DO_PEDIDO} FROM EstruturaEnderecoPedidos p WITH (UPDLOCK, ROWLOCK) WHERE p.CongregacaoId = @id AND p.Estado = N'PENDENTE'`)).recordset[0];
     if (p && ler(p, g.body).atendido) {
       await gravarResposta(t, visao, p.PedidoId, "ACEITO", null, { pelaMudancaDireta: true });
-      atendido = { ...p, CongNome: c.Nome };
+      atendido = { ...p, Tabela: TABELA, CongNome: c.Nome, RespondidoPor: visao.membroId };
     }
     return g;
   });
-  if (!r.erro && atendido) await avisarQuemPediu(pool, atendido, true);
+  if (!r.erro && atendido) await avisos.pedidoRespondido(pool, atendido, true);
   return r;
 }
 
@@ -167,8 +156,8 @@ async function responder(pool, visao, pedidoIdRota, corpo) {
     await gravarResposta(t, visao, id, estado, corpo.aceitar ? null : motivo);
     return { status: 200, body: { sucesso: true, estado } };
   });
-  if (!r.erro) await avisarQuemPediu(pool, p, corpo.aceitar, motivo);
+  if (!r.erro) await avisos.pedidoRespondido(pool, { ...p, Tabela: TABELA, RespondidoPor: visao.membroId }, corpo.aceitar, motivo);
   return r;
 }
 
-module.exports = { mudarEndereco, pedir, daCongregacao, pendentes, responder, avisarQuemPediu };
+module.exports = { mudarEndereco, pedir, daCongregacao, pendentes, responder };

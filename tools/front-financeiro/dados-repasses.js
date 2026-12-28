@@ -51,6 +51,8 @@ const AREA = [
 ].map(([id, nome, como, rep, sit, rec, com]) => ({ id, nome, comoRepassa: como, repasses: rep, situacao: { texto: sit[0], tom: sit[1] }, recebidoNoMes: c(rec), comEla: c(com) }));
 
 function apiRepasses(nivel, opcoes = {}) {
+  // #265: quem é da área e também é o tesoureiro de uma congregação dela manda o repasse dessa, e só o dela
+  const mandaPor = (id) => nivel !== "area" || (!!opcoes.tesoureiroDe && Number(id) === opcoes.tesoureiroDe);
   const caso = opcoes.repasse || "fim";
   const hoje = caso === "semana" ? "2026-11-20" : "2026-12-03";
   // o estado de Vila Nova no caso: os repasses do mês e o saldo
@@ -82,11 +84,11 @@ function apiRepasses(nivel, opcoes = {}) {
       if (!cg) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
       const zero = { numero: 1, de: "2026-12-01", ate: hoje, periodo: regra.periodoTexto("2026-12-01", hoje), dizimos: 0, ofertaCulto: 0, ofertaVoluntaria: 0, lancado: 0, pix: 0,
         nPix: 0, especie: 0, nFolhas: 0, primeiraFolha: null, ultimaFolha: null, seUltimo: regra.fechamentoDoMes(0) };
-      return { corpo: { sucesso: true, congregacao: { id: cg.id, nome: cg.nome, area: "Área 2" }, hoje, mes: "2026-12-01", podeMandar: nivel !== "area", podeReceber: geral,
+      return { corpo: { sucesso: true, congregacao: { id: cg.id, nome: cg.nome, area: "Área 2" }, hoje, mes: "2026-12-01", podeMandar: mandaPor(cg.id), podeReceber: geral,
         paraLigar: 0, naGeral: 0, comEla: 0, comoRepassa: cg.comoRepassa, repasses: [], fechado: false, esperando: null, proximo: zero } };
     }
     const e = esperando();
-    const corpo = { sucesso: true, congregacao: VN, hoje, mes: MES, podeMandar: nivel !== "area", podeReceber: geral, paraLigar: opcoes.paraLigar || 0, naGeral: estado.naGeral,
+    const corpo = { sucesso: true, congregacao: VN, hoje, mes: MES, podeMandar: mandaPor(2), podeReceber: geral, paraLigar: opcoes.paraLigar || 0, naGeral: estado.naGeral,
       comEla: estado.comEla, comoRepassa: "a cada 10 dias", repasses: estado.repasses, fechado: estado.repasses.some((r) => r.ultimo && r.situacao === "ACEITO"),
       esperando: null, proximo: null };
     if (e) {
@@ -115,7 +117,7 @@ function apiRepasses(nivel, opcoes = {}) {
         doMes: estado.repasses.map((x) => ({ numero: x.numero, periodo: x.periodo, recebido: x.recebido, recibo: x.recibo, situacao: x.situacao, ultimo: x.ultimo })) } };
     }
     if (p === "/api/financeiro/repasses/mandar" && metodo === "POST") {
-      if (nivel === "area") return { status: 403, corpo: { sucesso: false, mensagem: "Quem manda o repasse é a congregação (ou a Tesouraria Geral por ela); a área acompanha." } };
+      if (!mandaPor(corpo.congregacaoId)) return { status: 403, corpo: { sucesso: false, mensagem: "Quem manda o repasse é a congregação (ou a Tesouraria Geral por ela); a área acompanha." } };
       if (!estado.proximo) return { status: 409, corpo: { sucesso: false, mensagem: "O repasse anterior ainda espera a Tesouraria Geral conferir: o próximo vai depois que ele for aceito." } };
       const v = regra.validarMandar(corpo, { comEla: estado.comEla, congregacao: VN.nome });
       if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };

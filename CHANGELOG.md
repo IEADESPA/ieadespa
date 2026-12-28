@@ -4,6 +4,63 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 23/12/2026
+
+- **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
+  área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.
+
+- **Tesoureiro da congregação com cargo na área (#265):** quem tem os dois cargos lança, liga o dízimo por Pix e manda o repasse pela
+  congregação dele, e só por ela; nas outras da área, continua acompanhando.
+
+- **Acesso:** reforço da confirmação ao mudar permissões e cadeiras: o sistema pede que a pessoa confirme de novo quem é quando a
+  última confirmação já tem mais de 10 minutos.
+
+- **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na
+  hora. Ao renovar cargos em lote, quem tem medida cautelar fica de fora, e a lista diz por quê.
+
+- **Cartas (#226, PR #248):** a carta de trânsito mostra a situação certa, e o Atestado Supletivo não é mais pedido pelo
+  aplicativo: quem emite é o CEI. Os já emitidos continuam na lista.
+
+- **Endereço da congregação (#222, PR #231):** a congregação e a área pedem a mudança do endereço, com o porquê, e só a Secretaria
+  Geral aceita ou recusa. Quem pediu recebe a resposta no sino.
+
+- **Carta de Recomendação (#241, PR #263):** cada pessoa tira a sua na hora, pelo aplicativo, em qualquer situação e sempre que
+  precisar, sem esperar ninguém liberar nem assinar, com os botões de imprimir e baixar à vista também no celular. A carta diz a
+  situação de hoje; quem tem a ficha a completar sai com "cadastro em atualização".
+
+- **A diretoria da Geral e o Conselho Fiscal na Estrutura (#242):** o Presidente, os vices, os secretários e os tesoureiros da Geral, e os
+  titulares e suplentes do Conselho Fiscal, são postos na mesma tela "Preencher o cargo". O cargo já leva a cadeira (quem vota, quem é o
+  Presidente) e o acesso, com a chave do aparelho. Só põe quem também dá os acessos da Geral. Quando o cargo acaba, os dois acabam junto.
+  O cargo da Geral que já estava no sistema aparece no Painel da Estrutura com o "Confirmar": até lá, não dá o acesso nem a cadeira.
+
+- **Cargo posto no fim de dezembro (#251):** de 20 a 31 de dezembro, o "Começa em" já vem com 01/01 do ano seguinte, e dá para mudar. Se
+  a data escolhida for deste ano, a tela avisa: "Este cargo acaba em 31/12/2026". Vale para a congregação, a área e a Geral.
+
+- **Quem já foi posto para o ano que vem aparece (#255):** o cargo posto em dezembro para 01/01 mostra quem começa e quando ("Fulano
+  começa em 01/01/2027"), nas telas da diretoria, dos acessos, dos cargos vagos e no painel. O cargo e o acesso só começam no dia, e o
+  cargo que já tem o próximo escolhido sai da conta "para resolver".
+
+- **Os termos do ano que vem já em dezembro (#256):** "Termos de posse", "Aceite no balcão" e "Termos para assinar" mostram também os
+  termos de quem começa em 01/01, com o ano escrito em cada um. Aceitar ou assinar antes não adianta o começo do cargo.
+
+- **O cargo posto na Estrutura vale nas listas da congregação (#238):** o tesoureiro, o secretário e o dirigente postos na
+  Estrutura aparecem para receber o bloco, lançam pré-cadastro, recebem o aviso de transferência, assinam o mural, e o nome do
+  dirigente sai na lista de congregações e no site. Quem saiu do cargo não aparece mais.
+
+- **Congregação nova (#257, PR #262):** ao abrir uma congregação, o centro de custo dela já nasce junto.
+
+- **Pedidos de mudança (#235, PR #261):** a Secretaria Geral recebe um aviso no sino quando uma congregação pede para mudar o endereço ou um
+  culto, e o aviso some quando alguém responde; quem pediu a mudança do culto agora também recebe a resposta.
+
+- **Batismo (#247, PR #253):** a Secretaria Geral escolhe na tela os meses em que pode haver batismo (antes, só maio e outubro); o batismo que já
+  estava marcado continua valendo. E a lista das turmas mostra o dia certo (aparecia o dia anterior).
+
+- **Site e manual (#100, #94, #240, PRs #266, #267 e #269):** o aviso do "Quero me cadastrar" não traz mais uma data vencida, e o
+  manual foi acertado com o que está no ar.
+
+- **Por dentro (#230, #79, PRs #250 e #258):** os roteiros de teste valem em qualquer dia do ano, com o Financeiro provado em
+  janeiro; e o roteiro do lançamento, dia a dia, está pronto.
+
 ## 22/12/2026
 
 - **Lançamentos na virada do ano (#202, PR #209):** em janeiro, o mês que já não aceita lançamento abre só para consulta, em vez

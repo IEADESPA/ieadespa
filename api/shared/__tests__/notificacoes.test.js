@@ -50,7 +50,7 @@ describe("podeReceberEmail (opt-out por categoria)", () => {
 
 describe("resolverDestinatariosPorPermissao", () => {
   test("filtra por permissão sempre, e por nível só quando informado", async () => {
-    const { pool, chamadas } = criarPoolFalso([[{ membroId: 1, nome: "A", email: "a@x.com" }]]);
+    const { pool, chamadas } = criarPoolFalso([[{ membroId: 1, nome: "A", email: "a@x.com" }], []]);
     const destinatarios = await notificacoes.resolverDestinatariosPorPermissao(pool, { permissao: "financeiro", nivel: "GLOBAL" });
     expect(destinatarios).toHaveLength(1);
     expect(chamadas[0].inputs.permissao).toBe("%,financeiro,%");

@@ -251,4 +251,15 @@ async function dosDepartamentos(pool) {
   return c(x && x.Valor);
 }
 
-module.exports = { POR_PAGINA, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO };
+/** a congregação que nasce já tem o centro de custo dela, na transação de quem a abre (#257): a mesma regra da migração 200, que cria os que faltam */
+async function criarDaCongregacao(rq, congregacaoId) {
+  await rq().input("cg", sql.Int, congregacaoId).query(`
+    INSERT INTO FinCentrosCusto (Codigo, Nome, Tipo, CongregacaoId)
+    SELECT CONCAT(N'CONG_', c.CongregacaoId), LEFT(c.Nome, 150), 'CONGREGACAO', c.CongregacaoId
+    FROM Congregacoes c
+    WHERE NOT EXISTS (SELECT 1 FROM FinCentrosCusto f WHERE f.Tipo = 'CONGREGACAO' AND f.CongregacaoId = c.CongregacaoId)
+      AND NOT EXISTS (SELECT 1 FROM FinCentrosCusto f WHERE f.Codigo = CONCAT(N'CONG_', c.CongregacaoId))
+      AND c.CongregacaoId = @cg`);
+}
+
+module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO };

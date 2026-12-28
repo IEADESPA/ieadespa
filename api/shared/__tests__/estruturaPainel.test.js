@@ -185,7 +185,7 @@ describe("o painel do pastor de área", () => {
 
 describe("o painel da Geral", () => {
   const BS = { id: 9, nome: "Boa Sorte", numero: 44, areaId: 8, areaNome: "Área 7", conferidoEm: "2026-11-01" };
-  const GERAL = [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }];
+  const GERAL = [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }];
   const ms = () => [...mandatosArea(), ...cheia(9, [[1, 1]]), m("CONGREGACAO", 9, 1, 1, "Zé Lima", { encerradoEm: "2026-10-20", motivo: "TROCA" }),
     m("AREA", 8, 12, 1, "Ari Melo"), m("AREA", 8, 13, 1, "Ivo Melo"),
     m("GLOBAL", null, 21, 1, "Samuel Araújo", { cargoMinisterial: "PASTOR" }), m("GLOBAL", null, 22, 1, "João da Silva")];

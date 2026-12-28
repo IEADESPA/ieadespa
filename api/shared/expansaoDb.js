@@ -13,6 +13,7 @@ const { composicaoCME } = require("./comissoes");
 const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { reunioesEncerradas, lerReuniao } = require("./entidadesVinculadasDb");
+const { criarDaCongregacao } = require("./finCentrosDb");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -362,6 +363,7 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
     .query(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Endereco, Bairro, Cidade, Estado, FundacaoAno, Lat, Lng) OUTPUT inserted.CongregacaoId
             VALUES (@nome, 1, @area, @end, @bai, @cid, @uf, @ano, @lat, @lng)`);
   const congregacaoCriadaId = ins.recordset[0].CongregacaoId;
+  await criarDaCongregacao(rq, congregacaoCriadaId);
   // a JAI da congregação nova (o mesmo órgão que o cadastro de congregações cria — Regimento Art. 105), sem esperar o próximo deploy
   await rq().input("ref", sql.Int, congregacaoCriadaId).input("nome", sql.NVarChar(200), `Junta de Articulação Institucional — ${p.nome}`)
     .query(`IF NOT EXISTS (SELECT 1 FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @ref AND Sigla = N'JAI')

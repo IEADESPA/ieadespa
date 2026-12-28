@@ -167,6 +167,10 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
 
 - **Órgãos:** o cadastro dos órgãos gerais (o quórum e as faltas) e as cadeiras de quem participa deles. O Conselho
   Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
+  - **A cadeira que começa depois:** a pessoa só vota e só conta no órgão a partir do dia do início. Exemplo: a irmã Ana é
+    posta em 30/12, numa cadeira vaga, para começar em 01/01; até 31/12 ela não conta, e a cadeira fica guardada para ela.
+  - **Ao trocar quem tem cargo fixo** (o Conselho Fiscal, por exemplo), troque no próprio dia do começo: encerre a cadeira
+    antiga e ponha a nova. Se encerrar antes, o cargo fica sem ninguém até lá.
 - **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
   uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
 

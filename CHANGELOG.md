@@ -14,6 +14,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   conta, na presença e nas faltas, só quem tem cadeira valendo naquele dia. Quem foi posto para começar em 01/01 só entra na conta em
   01/01. Se ninguém estiver valendo, a reunião não abre, e o sistema diz onde pôr os nomes.
 
+- **Escolhido em dezembro, conta em janeiro (#295):** quem foi posto num órgão ou numa comissão para começar em 01/01 passa a contar nesse
+  dia, e não antes: no voto do Conselho Fiscal, nos pareceres das comissões e do Conselho Consultivo, no cargo de Presidente e em "Meus
+  órgãos". Para quem já está no cargo, nada muda. A cadeira de quem começa depois já fica guardada: ninguém mais é posto nela.
+
 - **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
   último dia, e não só até as 21h.
 

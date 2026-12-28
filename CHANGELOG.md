@@ -8,7 +8,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Vínculos de família até o 2º grau (#245):** a secretaria pode ligar também avô e neto, cunhado, padrasto e enteado, e o avô do
   cônjuge. Na ficha, cada parente aparece com o que ele é e o grau ("neto dela · 2º grau"). A Secretaria Geral vê a lista inteira, com
-  quantas ligações há de cada uma, no módulo novo **Configurações**. As ligações já feitas não mudam.
+  quantas ligações há de cada uma, no módulo novo **Configurações**. As ligações já feitas não mudam. Quem é o pai e quem é o filho sai do
+  nascimento e do responsável legal; quando isso falta, a ficha diz "pai/mãe ou filho(a)", sem adivinhar.
+
+- **Ligar um parente na ficha (#245):** a lista "Qual é o vínculo" aparecia com as opções em branco; agora mostra o nome de cada vínculo e
+  diz como escolher.
 
 ## 23/12/2026
 

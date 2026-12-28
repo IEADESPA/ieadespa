@@ -3,6 +3,7 @@
 //  - só o ESSENCIAL para não duplicar: nome, CPF, e-mail (para criar a senha), telefone (opcional), nascimento, sexo e estado civil; pelo site, a congregação.
 //    O DEPARTAMENTO não é pedido (sai da idade, do sexo e do estado civil);
 //  - quem chega com o mínimo obrigatório completo e SEM pendência ENTRA SOZINHO (aceite automático, com a matrícula gerada); na fila fica só quem tem pendência;
+//  - quem vem pelo SITE não entra sozinho (28/12/2026): completo e sem repetição, fica na fila com a pendência VEIO_DO_SITE até a secretaria aceitar;
 //  - a pessoa entra como CONGREGADO (ainda não é membro: a membresia vem pelo batismo/recepção, como sempre);
 //  - menor de 18 anos não entra sozinho: a secretaria confirma o consentimento do responsável (LGPD, art. 14) antes de aceitar.
 const ficha = require("./fichaMembro");
@@ -37,6 +38,7 @@ const PENDENCIAS = {
   POSSIVEL_REPETICAO: { rotulo: "Nome e nascimento parecidos com uma ficha que já existe: conferir se é a mesma pessoa", quem: "a secretaria local" },
   CPF_REPETIDO: { rotulo: "Este CPF já está numa ficha: corrigir junto com o cadastro mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
   CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
+  VEIO_DO_SITE: { rotulo: "Veio pelo site: confira os dados e aceite", quem: "a secretaria local" },
   // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular não repetem entre as fichas
   NOME_REPETIDO: { rotulo: "Este nome completo já é de uma ficha: se for a mesma pessoa, use a ficha que já existe; se não, corrija o nome", quem: "a secretaria local ou a Secretaria Geral" },
   EMAIL_REPETIDO: { rotulo: "Este e-mail já está numa ficha: corrija o e-mail (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" },

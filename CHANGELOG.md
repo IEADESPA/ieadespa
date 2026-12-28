@@ -7,7 +7,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 ## 28/12/2026
 
 - **Cadastro pelo site (#100):** o botão "Quero me cadastrar" e o formulário passam a aparecer no site, com as congregações na ordem do
-  número. A página diz que a matrícula vem pela secretaria, e o nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
+  número. Quem se cadastra pelo site espera na fila até a secretaria da congregação aceitar; a ficha
+  e a matrícula nascem nessa hora. O nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
   política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está aberto; fechado, quem
   enviar recebe o aviso para procurar a secretaria da congregação.
 

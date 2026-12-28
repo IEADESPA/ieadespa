@@ -4,7 +4,7 @@
  * Desenho aprovado: rodada 10, tela r10-site, opção "Formulário ao lado do convite" (à esquerda o convite e "como funciona" em 3 passos,
  * à direita o formulário; no celular, só o título e o formulário). Por decisão dele, o DEPARTAMENTO não é pedido: sai do nascimento,
  * do sexo e do estado civil, que por isso entram no lugar dele.
- * O navegador fala só com o site (/api/quero-me-cadastrar); o site repassa ao sistema, que confere tudo e põe na esteira da secretaria.
+ * O navegador fala só com o site (/api/quero-me-cadastrar); o site repassa ao sistema, que confere tudo e põe na esteira da secretaria; a ficha só nasce quando ela aceita.
  * Com a chave `cadastroPeloSite` desligada (src/config/site.ts, até a importação do cadastro), a página mostra só o aviso, sem o formulário;
  * o script abaixo para na primeira linha (não há formulário) e não chama nada.
  */
@@ -18,7 +18,7 @@ const allPosts = visiblePosts(await getAllMensagens());
 const passos = [
   ["Você manda os dados", "leva 2 minutos"],
   // o desenho dizia "recebe a matrícula por e-mail": esse e-mail não existe e, se existisse, contaria a quem digitou um CPF alheio que ele não tem ficha
-  ["O sistema confere", "se está tudo certo, a sua ficha é criada na hora; a matrícula vem pela secretaria da sua congregação"],
+  ["A secretaria confere", "a sua ficha é criada quando ela aceita, e a matrícula vem pela secretaria da sua congregação"],
   ["Se faltar algo", "a secretaria da sua congregação fala com você"],
 ];
 ---
@@ -119,7 +119,7 @@ const passos = [
             <div class="qc-pronto" data-qc-pronto tabindex="-1" hidden>
               <strong>Cadastro enviado</strong>
               <p data-qc-pronto-msg></p>
-              <p>A sua matrícula vem pela secretaria da sua congregação.</p>
+              <p>A sua ficha é criada quando a secretaria aceita, e a matrícula vem por ela.</p>
             </div>
           </div>
         </div>

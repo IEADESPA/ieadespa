@@ -228,6 +228,9 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
       if (candidatos.some((c) => regras.nomesParecidos(c.Nome, dados.nome))) pend.push("POSSIVEL_REPETICAO");
     }
 
+    // quem vem pelo site não entra sozinho (28/12/2026): sem outra pendência, espera a secretaria aceitar (porQuem: alguém dela está aceitando ou completando)
+    if (l.Origem === "SITE" && porQuem == null && !pend.length) pend.push("VEIO_DO_SITE");
+
     const gravarEstado = async (sit, pendencias, mr, pr) => {
       await rq().input("id", sql.Int, id).input("s", sql.NVarChar(12), sit).input("p", sql.NVarChar(300), pendencias.length ? pendencias.join(",") : null)
         .input("mr", sql.Int, mr).input("pr", sql.Int, pr).input("resp", sql.Bit, responsavel).input("rep", sql.Bit, repeticaoConferida)

@@ -22,7 +22,7 @@ interface Tratamento {
 const tratamentos: Tratamento[] = [
   {
     dado: "Cadastro de membros (“Quero me cadastrar”) — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
-    finalidade: "Fazer a sua ficha no cadastro da Igreja e permitir que a secretaria da congregação confira os dados e fale com você. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
+    finalidade: "Permitir que a secretaria da congregação confira os dados, fale com você e, se aceitar, faça a sua ficha no cadastro da Igreja. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
     baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
     retencao: "Sem prazo de exclusão automática hoje, nem para o envio que a secretaria não aceitar. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
     acesso: "Enquanto o envio espera na fila: a secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral. Depois de aceito, a ficha é vista também pela liderança da sua congregação, conforme o cargo de cada um. Nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
@@ -164,8 +164,9 @@ const direitos = [
           dado de criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
         </p>
         <p>
-          No cadastro de membros, o envio de quem tem menos de 18 anos fica guardado, sem virar ficha,
-          até a secretaria da congregação confirmar a autorização do responsável.
+          No cadastro de membros, todo envio fica guardado, sem virar ficha, até a secretaria da
+          congregação aceitar. O envio de quem tem menos de 18 anos, ela só aceita depois de confirmar
+          a autorização do responsável.
         </p>
 
         <h2>Com quem compartilhamos seu dado</h2>

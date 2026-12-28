@@ -11,7 +11,7 @@ de mentira.
 - **Em duas partes**, porque o próprio trimestre dá tempo entre elas:
   - **Parte 1, o pedido:** pedir, juntar e mandar à editora. Pronta até 31/01/2027, para o pedido de fevereiro.
   - **Parte 2, a entrega e o pagamento:** pronta até 20/03/2027, antes de as revistas chegarem.
-- **Custo a mais no Azure:** menos de R$ 0,50 por mês.
+- **Custo a mais no Azure:** menos de R$ 0,50 por mês no primeiro ano.
 - **Tempo:** de 12 a 15 horas de trabalho dos agentes, do desenho à produção.
 - **A ordem não muda:** os departamentos vêm primeiro, como o senhor decidiu em 18/12.
 - **Faltam 6 respostas** (Seção 5): 4 sobre o dinheiro e 2 sobre o pedido.
@@ -158,7 +158,8 @@ São só duas. Não há outras que mudem o desenho.
 ### 6.3 Técnica: viável
 
 - Nenhuma ferramenta nova. É o mesmo sistema, o mesmo banco e o mesmo jeito de fazer telas.
-- A foto do comprovante, a conferência da Tesouraria e o livro da EBD já existem (Seção 7).
+- A foto do comprovante e o livro da EBD já existem. A conferência da Tesouraria está pronta no ramo dos departamentos, ainda fora da produção
+  (Seção 7).
 - A Parte 1 não depende do módulo dos departamentos: o dirigente e o secretário já são cargos da Estrutura. A Parte 2 aproveita a conferência de
   comprovantes da #194 e por isso vem depois dela.
 
@@ -169,15 +170,16 @@ Contas feitas para 50 congregações, com folga.
 | Item | Conta | Custo |
 | --- | --- | --- |
 | O banco | até 50 pedidos por trimestre, com umas 10 linhas cada: cerca de 2.000 linhas por ano | nada a mais |
-| As fotos dos comprovantes | 50 congregações × 4 trimestres × 2 fotos × 5 MB (o máximo) = 2 GB por ano, a R$ 0,1914 por GB ao mês | cerca de R$ 0,38 por mês depois de um ano |
+| As fotos dos comprovantes | 50 congregações × 4 trimestres × 2 fotos × 5 MB (o máximo) = 2 GB por ano, a R$ 0,1914 por GB ao mês | cerca de R$ 0,38 por mês no fim do 1º ano; cresce o mesmo tanto a cada ano |
 | Programas e licenças | nenhum | R$ 0,00 |
 
 - **De onde vem o preço:** a [tabela pública de preços do Azure](https://prices.azure.com/api/retail/prices) (a explicação está na
   [página da Microsoft](https://learn.microsoft.com/en-us/rest/api/cost-management/retail-prices/azure-retail-prices)), consultada em 28/12/2026,
   em reais, para a região Sul do Brasil. O armazenamento de arquivos (Hot LRS) custa R$ 0,1914 por GB ao mês.
+  Falta conferir se os arquivos do sistema ficam nessa região; em outra, o preço muda em centavos.
 - **O banco de hoje** é o Basic, de preço fixo: R$ 1,1435 por dia na mesma tabela, cerca de R$ 34,00 por mês. As revistas não mudam esse valor.
 - **O teto** de R$ 450,00 por mês continua com folga. O Azure inteiro custou R$ 322,76 de 22/10 a 21/11/2026.
-- **Se o preço mudar:** o módulo não usa plano gratuito. Se a foto custar dez vezes mais, ainda serão menos de R$ 4,00 por mês.
+- **Se o preço mudar:** o módulo não usa plano gratuito. Se a foto custar dez vezes mais, ainda serão menos de R$ 4,00 por mês no 1º ano.
 - **Manter por ano:** cadastrar as revistas e os preços 4 vezes por ano, pela tela. Não precisa de programador.
 
 ### 6.5 Operacional: viável

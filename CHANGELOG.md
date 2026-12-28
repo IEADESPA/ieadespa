@@ -15,6 +15,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   do que a congregação arrecadou antes dos 60% e 40%. A conta se faz sozinha quando a Geral aceita o repasse e aparece no recibo, no
   caixa e no relatório do mês.
 
+- **O Conselho Fiscal confere as despesas das congregações (#218, PR #239):** cada conta que a Tesouraria Geral paga ou repõe entra na
+  fila do Conselho Fiscal, com a nota e o comprovante. A que está sem a nota espera; se a nota não chegar, o mês fecha com advertência.
+
 ## 23/12/2026
 
 - **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no

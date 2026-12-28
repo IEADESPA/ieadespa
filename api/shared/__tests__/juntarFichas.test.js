@@ -52,6 +52,19 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
       expect(R.podeEscolher(c, ctx({ papel: "GERAL" })).pode).toBe(true);
     }
   });
+  test("a situação, quando a ficha que fica ainda espera completar e a outra já foi completada (28/12/2026): sugere a completada, e quem junta escolhe", () => {
+    const fica = { SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" };
+    const sugere = (sai, f = fica) => R.situacaoDaCompletada(f, sai);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "CONGREGADO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: null, Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "SEM_COMUNHAO", Status: "DESLIGADO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" }, { SituacaoMembro: "SEM_COMUNHAO", Status: "ATIVO" })).toBe(false);
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true }))).toEqual({ pode: true, motivo: null });
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true, ehProprio: true })).pode).toBe(false);
+    expect(R.podeEscolher("status", ctx({ situacaoDaCompletada: true })).pode).toBe(false);
+  });
   test("contato, endereço, foto e congregação: a secretaria escolhe", () => {
     for (const c of ["telefone", "email", "endereco", "fotoUrl", "congregacao", "nomeMae"]) expect(R.podeEscolher(c, ctx()).pode).toBe(true);
   });

@@ -6,14 +6,17 @@
 --
 -- O que muda aqui:
 --  1. dbo.EstruturaCargos.DepartamentoId: o departamento de que o cargo cuida (vazio nos cargos de sempre). A concessão do cargo nasce presa a ele.
---  2. Os cargos dos departamentos na congregação e na área: "Líder local da UMADESPA", "Líder de área da UMADESPA"; na EBD, "Superintendente local da EBD" e
---     "Superintendente de área da EBD". Uma posição, fora da cobrança de vagos (quem está acima preenche o relatório do cargo vago) e com o termo de posse
+--  2. Os cargos dos departamentos na congregação, na área e na Geral: "Líder local da UMADESPA", "Líder de área da UMADESPA"; na EBD, "Superintendente local da EBD" e
+--     "Superintendente de área da EBD"; e "Líder geral da UMADESPA" ("Superintendente geral da EBD"). Uma posição, fora da cobrança de vagos (quem está acima preenche o relatório do cargo vago) e, na congregação e na área, com o termo de posse
 --     "Outras funções com acesso" (402, "EBD e departamentos"), que a Geral pode trocar por um modelo próprio (434).
 --  3. O perfil do cargo (430) aceita o módulo 'deptos' (na tela, "Departamentos"; a permissão "relatorios_departamentais"). A CHECK cresce UMA vez, guardando
---     o que já aceitava, e só nessa vez entram as marcas de partida: os cargos novos, o dirigente (preenche no local) e o pastor de área (só vê); na Geral, o
---     Presidente e o Secretário Geral, que já têm a permissão desde a 093 (a marca é da tela). O que a Geral mudar depois não volta numa reexecução.
+--     o que já aceitava, e só nessa vez entram as marcas de partida: os cargos novos da congregação e da área, o dirigente (preenche no local) e o
+--     pastor de área (só vê). O que a Geral mudar depois não volta numa reexecução.
+--  4. O LÍDER GERAL é um cargo da Geral como os da 226: posto por quem dá os acessos, com a chave do aparelho, sem termo de posse, e com o acesso vindo do PAPEL
+--     (Permissões > Papéis), que nasce aqui só com os relatórios. O departamento é o do cargo (api/shared/cargosDaGeral.js). O Presidente e o Secretário Geral já têm
+--     a permissão nos papéis deles desde a 093.
 --
--- O líder GERAL de cada departamento ainda não é cargo da Estrutura: segue por Permissões, até o acesso dos cargos da Geral pela Estrutura entrar.
+-- Quem já é líder geral por Permissões continua como está.
 --
 -- Número 508: DEPOIS da 507. Se as despesas da 507 ainda não estiverem no banco quando esta rodar, a 507 não consegue mais trocar a CHECK: a 507 vai primeiro.
 -- Idempotente: seguro para reexecutar.
@@ -29,6 +32,7 @@ IF EXISTS (SELECT 1 FROM dbo.EstruturaMandatos em JOIN dbo.EstruturaCargos c ON 
     THROW 50508, N'Já há gente nos cargos dos departamentos: a volta da 508 apagaria o cargo dela.', 1;
 DELETE FROM dbo.EstruturaPerfis WHERE Modulo = N'deptos' OR CargoId IN (SELECT CargoId FROM dbo.EstruturaCargos WHERE DepartamentoId IS NOT NULL);
 DELETE FROM dbo.EstruturaCargos WHERE DepartamentoId IS NOT NULL;
+DELETE p FROM dbo.Papeis p WHERE p.Nome = N'Líder geral pela Estrutura' AND NOT EXISTS (SELECT 1 FROM dbo.Lideranca l WHERE l.PapelId = p.PapelId);
 DECLARE @antes NVARCHAR(MAX) = CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo' AND definition LIKE N'%despesas_ver%')
     THEN N', N''despesas'', N''despesas_ver''' ELSE N'' END;
 ALTER TABLE dbo.EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
@@ -49,14 +53,20 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaCargos_Depar
     CREATE UNIQUE INDEX UX_EstruturaCargos_Departamento ON dbo.EstruturaCargos (Nivel, DepartamentoId) WHERE DepartamentoId IS NOT NULL;
 GO
 
--- ---- 2. os cargos dos 8, na congregação e na área (só o que ainda não existe) ----
+-- ---- 2. os cargos dos 8, na congregação, na área e na Geral (só o que ainda não existe) ----
 INSERT INTO dbo.EstruturaCargos (Nome, Nivel, Posicoes, Ordem, Cobrado, TermoModelo, DepartamentoId)
-SELECT CONCAT(CASE WHEN d.Sigla = N'EBD' THEN N'Superintendente' ELSE N'Líder' END, n.Alcance, s.Nome), n.Nivel, 1, 100 + 10 * s.Vez, 0, N'OUTRAS', d.DepartamentoId
+SELECT CONCAT(CASE WHEN d.Sigla = N'EBD' THEN N'Superintendente' ELSE N'Líder' END, n.Alcance, s.Nome), n.Nivel, 1, 100 + 10 * s.Vez, 0, CASE WHEN n.Nivel = N'GERAL' THEN NULL ELSE N'OUTRAS' END, d.DepartamentoId
 FROM (VALUES (N'UCADESPA', N'UCADESPA', 1), (N'UMADESPA', N'UMADESPA', 2), (N'USADESPA', N'USADESPA', 3), (N'UHADESPA', N'UHADESPA', 4),
              (N'SEMIADESPA', N'SEMIADESPA', 5), (N'ACAO_DA_FE', N'Ação da Fé', 6), (N'EBD', N'EBD', 7), (N'FAMILIA', N'Família', 8)) AS s(Sigla, Nome, Vez)
 JOIN dbo.Departamentos d ON d.Sigla = s.Sigla
-CROSS JOIN (VALUES (N'CONGREGACAO', N' local da '), (N'AREA', N' de área da ')) AS n(Nivel, Alcance)
+CROSS JOIN (VALUES (N'CONGREGACAO', N' local da '), (N'AREA', N' de área da '), (N'GERAL', N' geral da ')) AS n(Nivel, Alcance)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.EstruturaCargos c WHERE c.Nivel = n.Nivel AND c.DepartamentoId = d.DepartamentoId);
+GO
+
+-- o papel dos 8 líderes gerais (o nome é único em Papeis)
+INSERT INTO dbo.Papeis (Nome, Nivel, Permissoes)
+SELECT N'Líder geral pela Estrutura', N'DEPARTAMENTO', N'relatorios_departamentais'
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Papeis WHERE Nome = N'Líder geral pela Estrutura');
 GO
 
 -- ---- 3. o perfil do cargo aceita os departamentos, e as marcas de partida (uma vez só) ----
@@ -73,8 +83,7 @@ BEGIN
     EXEC (N'ALTER TABLE dbo.EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N''membros'', N''financeiro'', N''estrutura''' + @despesas + N', N''deptos''))');
     INSERT INTO dbo.EstruturaPerfis (CargoId, Modulo)
     SELECT c.CargoId, N'deptos' FROM dbo.EstruturaCargos c
-    WHERE c.DepartamentoId IS NOT NULL OR (c.Nivel = N'CONGREGACAO' AND c.Nome = N'Dirigente') OR (c.Nivel = N'AREA' AND c.Nome = N'Pastor de área')
-       OR (c.Nivel = N'GERAL' AND c.Nome IN (N'Presidente', N'Secretário Geral'));
+    WHERE (c.DepartamentoId IS NOT NULL AND c.Nivel <> N'GERAL') OR (c.Nivel = N'CONGREGACAO' AND c.Nome = N'Dirigente') OR (c.Nivel = N'AREA' AND c.Nome = N'Pastor de área');
     COMMIT TRANSACTION;
 END
 GO

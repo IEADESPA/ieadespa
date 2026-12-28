@@ -61,13 +61,14 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
   deptos: {
     CONGREGACAO: ["Preencher e enviar o relatório do mês", "A foto do comprovante", "O painel e os resultados da congregação", "O líder do departamento: só o dele"],
     AREA: ["O painel e os resultados da área", "O líder de área do departamento: conferir e corrigir, só o dele"],
-    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda"]
+    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda",
+      "O líder geral do departamento: confirmar e corrigir, só o dele"]
   }
 };
 
 /** o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" */
 export function cargoEmMinusculas(nome: string): string {
-  const m = /^(.+ (?:local|de área) da )(.+)$/.exec(nome);
+  const m = /^(.+ (?:local|de área|geral) da )(.+)$/.exec(nome);
   return m ? (m[1] ?? "").toLowerCase() + (m[2] ?? "") : nome.toLowerCase();
 }
 

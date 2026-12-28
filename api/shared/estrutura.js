@@ -21,7 +21,7 @@ function nivelDaVisao(visao) {
 
 // o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" (#194)
 function cargoEmMinusculas(nome) {
-  const doDepartamento = /^(.+ (?:local|de área) da )(.+)$/.exec(String(nome));
+  const doDepartamento = /^(.+ (?:local|de área|geral) da )(.+)$/.exec(String(nome));
   return doDepartamento ? doDepartamento[1].toLowerCase() + doDepartamento[2] : String(nome).toLowerCase();
 }
 

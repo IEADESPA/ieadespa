@@ -128,11 +128,13 @@ const SQL_DO_MANDATO = consulta(`em.MandatoId = @id`, "@id INT", "@id = @id");
 
 const NADA = () => ({ concessoes: [], tipo: null, nivel: null });
 
-// As concessões dos cargos da Geral da pessoa hoje (a igreja toda, até o fim do mandato), e o nome do primeiro para a sessão.
+// As concessões dos cargos da Geral da pessoa hoje (a igreja toda, até o fim do mandato; a do líder geral, só o departamento dele, #194), o nome do primeiro e o
+// maior nível para a sessão.
 async function lerAcessoDaGeral(executor, membroId, hoje) {
   const acessos = (await cargosDaGeral.acessosDaPessoa(executor, membroId, hoje)).filter((a) => regras.tempoDeMembro(a.admissao, hoje).pode);
-  return { tipo: acessos.length ? acessos[0].cargo : null, concessoes: acessos.map((a) => ({ origem: "CARGO", mandatoId: a.mandatoId, ate: a.fim, permissoes: a.permissoes,
-    nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null })) };
+  const daIgreja = acessos.find((a) => !a.departamentoId);
+  return { tipo: acessos.length ? (daIgreja || acessos[0]).cargo : null, nivel: daIgreja ? "GLOBAL" : acessos.length ? "DEPARTAMENTO" : null, concessoes: acessos.map((a) => ({ origem: "CARGO", mandatoId: a.mandatoId, ate: a.fim, permissoes: a.permissoes,
+    nivel: a.departamentoId ? "DEPARTAMENTO" : "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: a.departamentoId })) };
 }
 
 // As concessões do cargo da pessoa hoje, o nome do cargo para a sessão e o maior nível. `executor`: o pool (a entrada).
@@ -147,7 +149,7 @@ async function lerAcessoDoCargo(executor, membroId, hoje) {
   if (!ms.length && !daGeral.concessoes.length) return NADA();
   const escopos = await Promise.all(ms.map((m) => resolverEscopoCongregacoes(executor, m.escopoTipo, m.escopoId)));
   return { concessoes: [...daGeral.concessoes, ...ms.map((m, i) => concessaoDoMandato(m, escopos[i]))], tipo: daGeral.tipo || tipoDaSessao(ms),
-    nivel: daGeral.concessoes.length ? "GLOBAL" : nivelMaior(ms) };
+    nivel: daGeral.nivel || nivelMaior(ms) };
 }
 
 // O acesso que o aceite do termo deste mandato liga (a resposta do aceite).

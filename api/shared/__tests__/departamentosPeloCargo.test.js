@@ -35,7 +35,7 @@ describe("a concessão do cargo de departamento", () => {
   });
   test("a consulta só lê o departamento do cargo num banco que já tem a coluna (508)", async () => {
     let q = "";
-    const executor = { request: () => ({ input() { return this; }, query: async (t) => { q = t; return { recordset: [] }; } }) };
+    const executor = { request: () => ({ input() { return this; }, query: async (t) => { q += t; return { recordset: [] }; } }) };
     await a.lerAcessoDoCargo(executor, 5, HOJE);
     expect(q).toMatch(/COL_LENGTH\(N'dbo\.EstruturaCargos', N'DepartamentoId'\) IS NOT NULL\s+EXEC/);
     expect(q).toContain("ISNULL(pc.DepartamentoId, ec.DepartamentoId) AS DepartamentoId");
@@ -64,14 +64,68 @@ describe("quem cuida dos relatórios de uma congregação, pela Estrutura (os av
   });
 });
 
-test("a 508 cria os cargos da congregação e da área e não mexe no líder geral, que segue por Permissões", () => {
+describe("o líder GERAL de cada departamento: um cargo da Geral, preso ao departamento dele", () => {
+  const G = require("../cargosDaGeral");
+  const auth = require("../auth");
+  const LIDER = { MandatoId: 9, CargoDaGeral: "Líder geral da UMADESPA", Permissoes: "relatorios_departamentais", Fim: "2027-12-31", DataAdmissao: "2019-05-03", DepartamentoId: 2 };
+  const TESOUREIRO = { MandatoId: 5, CargoDaGeral: "2º Tesoureiro Geral", Permissoes: "financeiro", Fim: "2027-12-31", DataAdmissao: "2019-05-03", DepartamentoId: null };
+  const com = (linhas) => ({ request: () => ({ input() { return this; }, query: async (t) => ({ recordset: /AS CargoDaGeral/.test(t) ? linhas : [] }) }) });
+
+  test("os 8, com o mesmo papel, sem órgão nem cadeira, e fora da lista da Diretoria e do Conselho", () => {
+    expect(G.LIDERES_GERAIS.map((c) => c.cargo)).toEqual(["Líder geral da UCADESPA", "Líder geral da UMADESPA", "Líder geral da USADESPA", "Líder geral da UHADESPA",
+      "Líder geral da SEMIADESPA", "Líder geral da Ação da Fé", "Superintendente geral da EBD", "Líder geral da Família"]);
+    for (const c of G.LIDERES_GERAIS) expect(G.doCargo(c.cargo)).toMatchObject({ papel: G.PAPEL_DO_LIDER_GERAL, orgao: null, cadeira: null });
+    expect(G.CARGOS_DA_GERAL.some((c) => /geral da /.test(c.cargo))).toBe(false);
+    expect(G.PAPEIS_RESERVADOS).toContain(G.PAPEL_DO_LIDER_GERAL);
+  });
+  test("a concessão: a igreja toda, só o departamento dele; confere e nunca aceita", async () => {
+    const r = await a.lerAcessoDoCargo(com([LIDER]), 5, HOJE);
+    expect(r).toMatchObject({ tipo: "Líder geral da UMADESPA", nivel: "DEPARTAMENTO" });
+    expect(r.concessoes).toEqual([expect.objectContaining({ origem: "CARGO", nivel: "DEPARTAMENTO", departamentoId: 2, escopoCongregacoes: "TODAS", permissoes: ["relatorios_departamentais"], ate: "2027-12-31" })]);
+    const papeis = R.papeisDe(r.concessoes);
+    expect(papeis).toEqual([{ papel: "GERAL", departamentoId: 2, congregacoes: "TODAS" }]);
+    expect(R.papeisNoRelatorio(papeis, { departamentoId: 7, congregacaoNome: "Vila Nova" })).toHaveLength(0);
+  });
+  test("com outro cargo da Geral, um não alarga o outro, e a sessão é a da Geral", async () => {
+    const r = await a.lerAcessoDoCargo(com([TESOUREIRO, LIDER]), 5, HOJE);
+    expect(r).toMatchObject({ tipo: "2º Tesoureiro Geral", nivel: "GLOBAL" });
+    expect(r.concessoes.map((c) => [c.nivel, c.departamentoId, c.permissoes.join()])).toEqual([["GLOBAL", null, "financeiro"], ["DEPARTAMENTO", 2, "relatorios_departamentais"]]);
+  });
+  test("sem os 90 dias de membro, nada", async () => {
+    expect((await a.lerAcessoDoCargo(com([{ ...LIDER, DataAdmissao: "2027-02-20" }]), 5, HOJE)).concessoes).toEqual([]);
+  });
+  test("a confirmação dos atos sensíveis é com a chave do aparelho, como em todo cargo da Geral", async () => {
+    const { concessoes: daGeral } = await a.lerAcessoDoCargo(com([LIDER]), 5, HOJE);
+    expect(auth.confirmarCom({ concessoes: daGeral })).toBe("CHAVE");
+    expect(auth.confirmarCom({ concessoes: concessoes([linha()], ["Vila Nova"]) })).toBe("SENHA");
+  });
+  test("não é cadeira: a posse não passa pelas regras da Diretoria e do Conselho", async () => {
+    const pedir = () => { throw new Error("não devia consultar as cadeiras"); };
+    expect(await require("../diretoria").recusaDaCadeira(pedir, { cargo: "Líder geral da UMADESPA", membroId: 5, nome: "Lia", de: HOJE, ate: "2027-12-31" })).toBeNull();
+  });
+  test("o papel mostra o módulo Departamentos nos Perfis de acesso", () => {
+    expect(G.modulosDoPapel(["relatorios_departamentais"])).toEqual({ modulos: ["deptos"], soVe: [] });
+  });
+  test("o comprovante que não bate avisa a Secretaria Geral e o líder geral postos na Estrutura; o de outro departamento e o de menos de 90 dias, não", async () => {
+    const vistos = [];
+    const pedido = { input(k, _t, v) { vistos.push([k, v]); return pedido; }, query: async (t) => { pedido.q = t; return { recordset: [{ MembroId: 61, DataAdmissao: "2019-01-01" }, { MembroId: 62, DataAdmissao: "2027-03-01" }] }; } };
+    expect(await require("../depQuemCuida").donosNaGeral(pedido, 2, HOJE)).toEqual([61]);
+    expect(vistos).toEqual(expect.arrayContaining([["dep", 2], ["hoje", HOJE]]));
+    expect(pedido.q).toContain("d.DepartamentoId = @dep");
+    expect(pedido.q).toContain("ec.Nome <> N'Presidente'");
+  });
+});
+
+test("a 508 cria os cargos dos 8 nos três níveis, e o papel do líder geral só com os relatórios", () => {
+  const G = require("../cargosDaGeral");
   const s = fs.readFileSync(path.join(__dirname, "../../../sql/migrations/508_departamentos_acesso_pelo_cargo.sql"), "utf8");
-  expect(s).toMatch(/\(N'CONGREGACAO', N' local da '\), \(N'AREA', N' de área da '\)\) AS n/);
-  expect(s).not.toMatch(/N'GERAL', N' geral da '/);
+  expect(s).toMatch(/\(N'CONGREGACAO', N' local da '\), \(N'AREA', N' de área da '\), \(N'GERAL', N' geral da '\)\) AS n/);
+  for (const c of G.LIDERES_GERAIS) expect(s).toContain(`(N'${c.departamento}', N'${c.cargo.split(" geral da ")[1]}', `);
+  expect(s).toContain(`SELECT N'${G.PAPEL_DO_LIDER_GERAL}', N'DEPARTAMENTO', N'relatorios_departamentais'`);
 });
 
 test("no meio da frase, o cargo do departamento guarda o nome dele; os outros ficam como eram", () => {
   const { cargoEmMinusculas } = require("../estrutura");
-  expect(["Líder local da UMADESPA", "Líder de área da Ação da Fé", "Superintendente local da EBD", "Pastor de área", "Secretário da área", "Secretário Geral"].map(cargoEmMinusculas))
-    .toEqual(["líder local da UMADESPA", "líder de área da Ação da Fé", "superintendente local da EBD", "pastor de área", "secretário da área", "secretário geral"]);
+  expect(["Líder local da UMADESPA", "Líder de área da Ação da Fé", "Superintendente local da EBD", "Líder geral da Ação da Fé", "Pastor de área", "Secretário da área", "Secretário Geral"].map(cargoEmMinusculas))
+    .toEqual(["líder local da UMADESPA", "líder de área da Ação da Fé", "superintendente local da EBD", "líder geral da Ação da Fé", "pastor de área", "secretário da área", "secretário geral"]);
 });

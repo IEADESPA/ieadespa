@@ -128,7 +128,7 @@ async function cargoJaOcupado(pool, sql, orgaoIdDiretoria, cargoSigla, orgaoSigl
 const ROTULO_DO_ORGAO = { DIRETORIA_EXECUTIVA: "na Diretoria", CONSELHO_FISCAL: "no Conselho Fiscal", CEI: "no Conselho de Ética e Integridade", CONSELHO_CONSULTIVO_TECNICO: "no Conselho Consultivo Técnico" };
 async function recusaDaCadeira(pedirSql, { cargo, membroId, nome, de, ate }) {
   const alvo = cargosDaGeral.doCargo(cargo);
-  if (!alvo) return null;
+  if (!alvo || !alvo.orgao) return null;   // o líder geral de departamento (#194) não é cadeira
   const abertas = (await pedirSql().query(`
     SELECT a.MembroId AS membroId, m.Nome AS nome, o.Sigla AS sigla, a.CargoOuFuncao AS cargo
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId

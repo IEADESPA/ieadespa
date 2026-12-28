@@ -47,7 +47,7 @@ describe("a migração 226: só acrescenta os cargos e os papéis que faltam", (
     for (const papel of G.PAPEIS_DOS_CARGOS) expect([papel, new RegExp(`\\(N'${papel}', [01], `).test(segundo)]).toEqual([papel, true]);
     // o nome é único seja qual for o nível: nenhum INSERT olha só o nível da Geral
     expect(CODIGO).not.toMatch(/WHERE NOT EXISTS \(SELECT 1 FROM dbo\.Papeis p WHERE p\.Nome = v\.Nome AND p\.Nivel = N'GLOBAL'\)/);
-    expect([...G.PAPEIS_RESERVADOS].sort()).toEqual(G.PAPEIS_DOS_CARGOS.flatMap((p) => [p, `${p} (Geral)`]).sort());
+    expect([...G.PAPEIS_RESERVADOS].sort()).toEqual(G.PAPEIS_DOS_CARGOS.flatMap((p) => [p, `${p} (Geral)`]).concat(G.PAPEL_DO_LIDER_GERAL).sort());
   });
   test("a confirmação: a tabela nasce vazia, e o aviso do deploy diz só quantos esperam", () => {
     expect(CODIGO).toMatch(/CREATE TABLE dbo\.EstruturaAcessosConfirmados/);

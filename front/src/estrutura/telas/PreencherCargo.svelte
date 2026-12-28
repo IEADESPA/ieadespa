@@ -148,6 +148,7 @@
   const doNome = $derived(pessoa ? `${artigo(pessoa.nome) === "a" ? "da" : "do"} ${primeiroNome(semTitulo(pessoa.nome))}` : "");
   const doEle = $derived(pessoa && artigo(pessoa.nome) === "a" ? "dela" : "dele");
   // o cargo sem a posição e sem o nível: "pastor", "secretário" ("O acesso de pastor vale desde o aceite.")
+  const liderGeral = $derived(alvo.rotulo.includes(" geral da "));   // o de um departamento (#194): sem cadeira
   const cargoSemNivel = $derived(cargoEmMinusculas(alvo.rotulo.replace(/^\d+º /, "").replace(/ (da|de) área$/i, "")));
   const acessosQueFicam = $derived.by(() => {
     if (!jaTem) return "";
@@ -303,8 +304,8 @@
         <li><span class="ic"><Icone nome="doc" tam={15} traco={2.2} /></span><span>Aceito, o termo sai em PDF com o QR; o Presidente e o Secretário Geral assinam na página deles.</span></li>
       {/if}
     {:else}
-      <!-- #242: o cargo da Geral leva a cadeira e o acesso do papel, sem termo de posse -->
-      <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O cargo leva a cadeira na Geral e o acesso dele, a partir de {dataBr(inicio).slice(0, 5)}. Quem tem acesso da Geral entra com a senha e a chave do aparelho.</span></li>
+      <!-- #242: o cargo da Geral leva a cadeira e o acesso do papel, sem termo de posse; o do líder geral de departamento (#194), só os relatórios dele -->
+      <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>{liderGeral ? "O cargo leva os relatórios do departamento, na igreja toda" : "O cargo leva a cadeira na Geral e o acesso dele"}, a partir de {dataBr(inicio).slice(0, 5)}. Quem tem acesso da Geral entra com a senha e a chave do aparelho.</span></li>
     {/if}
     {#if !ehDirigente}
       <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>

@@ -9,7 +9,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Relatórios dos departamentos e das secretarias (#194):** o relatório do mês dos 8 (UCADESPA, UMADESPA, USADESPA, UHADESPA,
   SEMIADESPA, Ação da Fé, EBD e Família) ganha telas novas, no computador e no celular: o painel de quem mandou e quem falta, a
   conta do dinheiro feita pelo sistema, a foto do comprovante, a conferência da área e da Geral e os resultados mês a mês. O
-  acesso vem do cargo: o dirigente põe o líder de cada departamento na Estrutura, e ele só vê o que é dele.
+  acesso vem do cargo: o dirigente põe o líder local de cada departamento na Estrutura; o pastor de área, o da área; e a
+  Geral, o líder geral. Cada um só vê o que é dele.
 
 ## 28/12/2026
 

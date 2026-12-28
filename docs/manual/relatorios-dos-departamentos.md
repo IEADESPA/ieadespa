@@ -7,7 +7,8 @@ para consulta, no menu **Relatórios até 2026**. Os nomes, os números e os val
 ## 1. Quem entra e o que vê
 
 **O acesso vem do cargo posto na Estrutura.** Ninguém entra por lista de nomes: quem é posto no cargo e aceita o termo de
-posse passa a ver o menu **Departamentos**; quem sai do cargo deixa de ver.
+posse passa a ver o menu **Departamentos**; quem sai do cargo deixa de ver. O líder geral, como todo cargo da Geral, não tem
+termo de posse: ele entra com a senha e a chave do aparelho (a digital ou o rosto).
 
 | O cargo | Quem põe no cargo | O que faz |
 | --- | --- | --- |
@@ -15,13 +16,14 @@ posse passa a ver o menu **Departamentos**; quem sai do cargo deixa de ver.
 | Líder local (na EBD, Superintendente local) | o dirigente ou a Geral | preenche e envia o do seu departamento, na sua congregação |
 | Líder de área (na EBD, Superintendente de área) | o pastor de área ou a Geral | confere e corrige o do seu departamento, na sua área |
 | Pastor de área | a Geral | só vê: os 8 das congregações da área |
-| Líder geral do departamento | a Geral, em **Permissões** | confirma ou corrige o do seu departamento, na igreja toda |
+| Líder geral (na EBD, Superintendente geral) | o Presidente ou quem dá os acessos na Geral | confirma ou corrige o do seu departamento, na igreja toda |
 | Secretaria Geral | a Geral | aceita e trava; cuida dos campos, do rateio e dos prazos |
 
 - O líder da UMADESPA do Ipê vê só a UMADESPA do Ipê: nem a de outra congregação, nem outro departamento.
 - **O cargo vago não para o relatório:** quem está acima preenche. O Painel mostra "sem líder".
 - O cargo de departamento vago **não** entra na cobrança dos cargos vagos da Estrutura.
-- O que cada cargo vê se muda em **Estrutura › Perfis de acesso**, no módulo **Departamentos** (só a Geral).
+- O que cada cargo vê se muda em **Estrutura › Perfis de acesso**, no módulo **Departamentos** (só a Geral). O do
+  líder geral vem do papel **Líder geral pela Estrutura**, em **Permissões › Papéis**.
 
 Exemplo: o dirigente do Ipê abre **Estrutura › Diretoria e cargos**, põe a irmã Lia Exemplo como **Líder local da
 UMADESPA** e ela aceita o termo em **Minha vida**. Na mesma hora, o menu **Departamentos** aparece para ela.

@@ -9,6 +9,7 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
+const cargosDaGeral = require("./cargosDaGeral");
 const estruturaDb = require("./estruturaDb");
 const travaPermissoes = require("./travaPermissoes");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -45,6 +46,7 @@ async function tela(pool, visao, mandatoId, hoje) {
   if (p.erro) return p;
   const { m, rotulo, lugar } = p;
   const daGeral = lugar.tipo === "GLOBAL";
+  const comCadeira = daGeral && !!(cargosDaGeral.doCargo(m.CargoDoMandato) || {}).cadeira;   // o líder geral de departamento (#194) não tem
   const comecou = m.Inicio <= hoje;
   const situacao = daGeral && !Number(m.Confirmado) ? "espera a confirmação" : !comecou ? `começa em ${dataBr(m.Inicio)}`
     : m.TermoModelo && !m.AceitoEm ? "falta aceitar o termo" : `no cargo até ${dataBr(m.Fim)}`;
@@ -52,7 +54,7 @@ async function tela(pool, visao, mandatoId, hoje) {
     mandatoId: Number(m.MandatoId), pessoa: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), rotulo, lugar: { tipo: lugar.tipo, id: lugar.id, nome: lugar.nome }, situacao,
     vai: [
       !comecou ? { icone: "fechar", forte: "O cargo não chega a começar.", texto: " O que ele daria à pessoa também não vem." }
-        : { icone: "fechar", forte: daGeral ? "O acesso e a cadeira que vieram do cargo acabam na hora." : "O acesso que veio do cargo acaba na hora.",
+        : { icone: "fechar", forte: comCadeira ? "O acesso e a cadeira que vieram do cargo acabam na hora." : "O acesso que veio do cargo acaba na hora.",
           texto: " Se a pessoa estiver com o sistema aberto, ela entra de novo." },
       { icone: "cadeado", forte: "O que foi dado à parte em Permissões não muda.", texto: " A senha e o cadastro também ficam." },
       { icone: "maleta", forte: "O cargo volta a ficar vago.", texto: " Outra pessoa pode entrar no mesmo dia." },

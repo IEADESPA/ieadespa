@@ -107,7 +107,8 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.
 - **Os cargos dos departamentos:** cada um dos 8 (UMADESPA, EBD, Família e os outros) tem o líder local e o líder de área;
-  na EBD, o nome é Superintendente. O dirigente põe os locais, e o pastor de área põe os da área. Vagos, não entram na
+  na EBD, o nome é Superintendente. O dirigente põe os locais, e o pastor de área põe os da área. O **líder geral** é um
+  cargo da Geral: o Presidente ou quem dá os acessos na Geral põe, com a chave do aparelho. Vagos, não entram na
   cobrança. O que cada um faz está no [manual dos relatórios](../relatorios-dos-departamentos.md).
 - **O 2º passa a 1º:** quando o 1º secretário sai, por exemplo, o 2º assume o lugar com um botão só.
 - **A virada do ano:** em 31/12 os mandatos do ano acabam. A Geral prepara antes, na tela da virada, os dirigentes e

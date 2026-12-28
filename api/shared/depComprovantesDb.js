@@ -16,7 +16,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarNotificacao } = require("./notificacoes");
 const { registrarPasso, NOME_DO_DESTINO, anoEMes, regraDoBanco } = require("./depFichaDb");
-const { donosDosRelatorios } = require("./depQuemCuida");
+const { donosDosRelatorios, donosNaGeral } = require("./depQuemCuida");
 
 const nao = (mensagem, mais = {}) => ({ sucesso: false, mensagem, ...mais });
 const conflito = (mensagem) => nao(mensagem, { conflito: true });
@@ -161,7 +161,8 @@ async function quemAvisar(pool, { departamentoId, congregacaoId }) {
         OR (p.Nivel = N'DEPARTAMENTO' AND ((l.EscopoTipo = N'DEPARTAMENTO' AND l.EscopoId = @dep) OR ((l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId = @dep)))
         OR (p.Nivel = N'GLOBAL' AND (l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId IS NULL AND p.Nome <> N'Presidente'))`);
   const daEstrutura = (await donosDosRelatorios(pool.request(), [congregacaoId])).filter((x) => !x.departamentoId || x.departamentoId === departamentoId);
-  return [...new Set([...r.recordset.map((x) => Number(x.MembroId)), ...daEstrutura.map((x) => x.membroId)])];
+  const naGeral = await donosNaGeral(pool.request(), departamentoId, datas.hojeBrasilia());
+  return [...new Set([...r.recordset.map((x) => Number(x.MembroId)), ...daEstrutura.map((x) => x.membroId), ...naGeral])];
 }
 
 /** a foto não bate: nada entra; o motivo, o valor visto e o aviso (que sai depois da transação: a falha dele não desfaz a marca) */

@@ -43,7 +43,10 @@ async function principal() {
 
   console.log("== a leitura: os 10 cargos, com as marcas da r36 ==");
   const ler = await PERFIS(geral());
-  const grupos = (ler.body && ler.body.grupos) || [];
+  // os cargos e o módulo dos departamentos (a 508) têm o roteiro deles (e2e-508): aqui, só os da lista da r36, com a 508 no banco ou sem ela
+  const semDepartamentos = (r) => ((r.body && r.body.grupos) || []).map((g) => ({ ...g, cargos: g.cargos.filter((c) => !/ (local|de área) da /.test(c.nome))
+    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => m !== "deptos") })) }));
+  const grupos = semDepartamentos(ler);
   const achar = (nome) => grupos.flatMap((g) => g.cargos).find((c) => c.nome === nome);
   ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,3",
     "os 10 cargos da lista fixa em 3 níveis (4, 3 e 3), na ordem da tela", resumo(ler));
@@ -56,7 +59,7 @@ async function principal() {
   JSON.stringify(grupos.flatMap((g) => g.cargos).map((c) => [c.nome, c.soVe])));
   const secgFin = await PERFIS(geral(), "POST", K.secg, { modulos: ["membros", "financeiro", "estrutura"] });
   const secgDepois = await PERFIS(geral());
-  const secgAinda = ((secgDepois.body && secgDepois.body.grupos) || []).flatMap((g) => g.cargos).find((c) => c.nome === "Secretário Geral");
+  const secgAinda = semDepartamentos(secgDepois).flatMap((g) => g.cargos).find((c) => c.nome === "Secretário Geral");
   ok(secgFin.status === 409 && /só vê o Financeiro/.test(secgFin.body.mensagem) && secgAinda && secgAinda.modulos.join(",") === "membros,estrutura",
     "pôr o Financeiro inteiro no Secretário Geral: 409, nada muda", resumo(secgFin));
 

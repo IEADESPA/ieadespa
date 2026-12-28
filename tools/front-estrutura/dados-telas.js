@@ -111,7 +111,8 @@ const acessosArea2 = (nivel) => Object.assign({ tipo: "area", hoje: HOJE, nivel,
 /** o GET estrutura/perfis (Perfis; só a Geral) e o "Quem tem este cargo" */
 const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe: [] });
 const PERFIS = { hoje: HOJE, grupos: [
-  { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81)] },
+  { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81),
+    perfil(12, "Líder local da UMADESPA", "CONGREGACAO", 1, ["deptos"], 38)] },   // o cargo de um departamento (#194)
   { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
   { nivel: "GERAL", cargos: [perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1)] }] };
 const QUEM = { cargo: { cargoId: 11, nome: "Secretário" }, pessoas: [

@@ -559,3 +559,8 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **O acesso aos departamentos pelo cargo (#194, migração 508)**, sobre a `cenario-prod`: `e2e-508-departamentos-pelo-cargo` (a 220 a 222 e a 508 duas vezes,
+  com a volta, com e sem as despesas na regra do banco; a posse por quem é da esfera; sem o termo, nada; cada cargo só no alcance dele, e o resto é o mesmo
+  404, em todas as rotas; o líder local envia, o de área confirma, o pastor de área só vê; o lembrete e o nome no painel; o perfil desligado, o acesso sem
+  cargo e o mandato que acaba): **52/52**. Deixa a 508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com
+  ela. O `e2e-434` não roda no mesmo banco depois do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).

@@ -104,7 +104,7 @@ async function menu(s, item) {
   return r;
 }
 async function foto(s, nome, inteira = false) {
-  if (!FOTOS || (s.largura !== 390 && s.largura < 700)) return;
+  if (!FOTOS || (![360, 390].includes(s.largura) && s.largura < 700)) return;
   if (inteira) { const h = await s.page.evaluate(() => { const c = document.querySelector(".conteudo"); return c ? c.scrollHeight - c.clientHeight : 0; }); if (h > 0) { const v = s.page.viewport(); await s.page.setViewport({ ...v, height: v.height + h + 10 }); await pausa(150); await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${s.largura}.png`) }); await s.page.setViewport(v); await pausa(60); return; } }
   await s.page.screenshot({ path: path.join(FOTOS, `${nome}-${s.largura}.png`) });
 }

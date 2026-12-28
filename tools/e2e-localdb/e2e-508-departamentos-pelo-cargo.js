@@ -1,0 +1,216 @@
+// e2e-508-departamentos-pelo-cargo.js — issue #194 (28/12/2026): O ACESSO AOS RELATÓRIOS DOS DEPARTAMENTOS VEM DO CARGO POSTO NA ESTRUTURA (migração 508),
+// pelas rotas de verdade contra o SQL Server de verdade. Base: cenario-prod. Banco próprio:
+//   E2E_INSTANCIA=psc8 E2E_BANCO=ieadespa_deptos194 E2E_CS='Server=(localdb)\psc8;Database=ieadespa_deptos194;Integrated Security=true;Connect Timeout=30' \
+//   BASE=cenario-prod bash rodar.sh roteiro e2e-508-departamentos-pelo-cargo.js
+// Cobre:
+// - as migrações 220 a 222 e a 508 duas vezes, a volta da 508 e de novo; a marca que a Geral tira não volta; com e sem as despesas na regra do banco;
+// - a posse por quem é da esfera; sem o termo aceito, nada; aceito, cada cargo só no alcance dele;
+// - outra congregação, outra área e outro departamento: o mesmo 404 de um relatório que não existe, em todas as rotas;
+// - o líder local preenche e envia, o de área confirma, o pastor de área só vê; o acesso sem cargo fica preso ao departamento;
+// - o nome do líder no painel e o lembrete; o perfil que a Geral desliga e o mandato que acaba tiram o acesso.
+// O dia é o do relogio.js. Dados de mentira.
+process.env.AUTH_SECRET = "segredo-do-roteiro-dos-departamentos-" + "x".repeat(24);
+const RELOGIO = require("./relogio");
+RELOGIO.fixar("2027-02-03T15:00:00Z");
+const L = require("./lib");
+const { ok, q, um, escalar, path, API, GET, POST, aplicarMigracao } = L;
+const fs = require("fs");
+require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "notificacaoEmail-falso", loaded: true,
+  exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
+const { chamarRota } = require("./lib-afm");
+const H = require(path.join(API, "DepRelatorios/index.js"));
+const HC = require(path.join(API, "DepComprovantes/index.js"));
+const comprovantes = require(path.join(API, "shared/depComprovantesDb.js"));
+
+const IPE = "Ipê E2E508", JATOBA = "Jatobá E2E508", CEDRO = "Cedro E2E508", MES = "2027-01";
+const M = { samuel: 998001, pastor: 998002, davi: 998003, lia: 998004, ari: 998005, edna: 998006, caio: 998007, hugo: 998008, pastorB: 998009 };
+const senhaDe = (m) => `Senha de mentira ${m} 2027`;
+const GERAL = () => L.GERAL(M.samuel, ["estrutura"]);
+let ipSeq = 0;
+const ip = () => ({ "x-forwarded-for": `177.44.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`, "user-agent": "Roteiro E2E508" });
+const resumo = (r) => `${r && r.status} ${JSON.stringify((r && r.body) || {}).slice(0, 260)}`;
+const ESTRUTURA = (token, metodo, acao, corpo, id) => chamarRota("Estrutura/index.js", { metodo, binding: { acao, ...(id ? { id: String(id) } : {}) }, token, corpo });
+const entrar = (m) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: m, senha: senhaDe(m) }, headers: ip() });
+const tokenDe = async (m) => (await entrar(m)).body.token;
+const aceitar = async (m, mandatoId) => chamarRota("EstruturaTermos/index.js", { metodo: "POST", token: await tokenDe(m), headers: ip(), corpo: { frase: true, senha: senhaDe(m) },
+  binding: { acao: "meu", id: String(await escalar("SELECT TermoId FROM EstruturaTermos WHERE MandatoId = @m", { m: mandatoId })) } });
+async function voltar() {
+  const pasta = path.join(API, "..", "sql", "migrations"), nome = fs.readdirSync(pasta).find((n) => n.startsWith("508_"));
+  await q(/\/\* VOLTA-508([\s\S]*?)VOLTA-508 \*\//.exec(fs.readFileSync(path.join(pasta, nome), "utf8"))[1]);
+}
+const recusa = async (fn) => { try { await fn(); return null; } catch (e) { return String(e.message); } };
+const regraDoBanco = () => escalar("SELECT definition FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo'");
+const retrato = async () => JSON.stringify([await q("SELECT CargoId, Nome, Nivel, Posicoes, Ordem, Cobrado, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT CargoId, Modulo FROM EstruturaPerfis ORDER BY CargoId, Modulo"),
+  await regraDoBanco(), await q("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.EstruturaCargos') ORDER BY name")]);
+
+async function principal() {
+  const pool = await L.obterPool();
+  const senhas = require(path.join(API, "shared/senhaPessoa"));
+
+  console.log("== a 508: duas vezes, a volta e de novo ==");
+  for (let i = 0; i < 2; i++) for (const n of [220, 221, 222, 225, 227, 228, 229]) await aplicarMigracao(n);
+  const antes = await retrato();
+  await aplicarMigracao(508);
+  const uma = await retrato();
+  await aplicarMigracao(508);
+  ok(await retrato() === uma && uma !== antes, "a 508 duas vezes deixa o banco igual à primeira");
+  const novos = await q("SELECT c.CargoId, c.Nome, c.Nivel, c.Posicoes, c.Cobrado, d.Sigla FROM EstruturaCargos c JOIN Departamentos d ON d.DepartamentoId = c.DepartamentoId");
+  ok(novos.length === 16 && ["CONGREGACAO", "AREA"].every((n) => new Set(novos.filter((c) => c.Nivel === n).map((c) => c.Sigla)).size === 8) && novos.every((c) => c.Posicoes === 1 && !c.Cobrado),
+    "os 16 cargos: os 8 departamentos, na congregação e na área", novos.map((c) => c.Nome));
+  const marcados = (await q("SELECT c.Nome, c.DepartamentoId FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId WHERE p.Modulo = N'deptos'"));
+  ok(marcados.length === 20 && marcados.filter((c) => !c.DepartamentoId).map((c) => c.Nome).sort().join() === "Dirigente,Pastor de área,Presidente,Secretário Geral",
+    "as marcas de partida: os 16, o dirigente, o pastor de área, o Presidente e o Secretário Geral", marcados.map((c) => c.Nome));
+  await voltar();
+  ok(await retrato() === antes, "a volta da 508 deixa o banco como era");
+  // a regra do banco já com as despesas (a 507 na frente): a 508 guarda o que ela aceitava, e a volta também
+  await q(`ALTER TABLE EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
+    ALTER TABLE EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N'membros', N'financeiro', N'estrutura', N'despesas', N'despesas_ver'))`);
+  await aplicarMigracao(508); await aplicarMigracao(508);
+  const comDespesas = await regraDoBanco();
+  await voltar();
+  const depoisDaVolta = await regraDoBanco();
+  ok(["deptos", "'despesas'", "despesas_ver", "membros"].every((m) => comDespesas.includes(m)) && depoisDaVolta.includes("despesas_ver") && !depoisDaVolta.includes("deptos"),
+    "com as despesas já na regra, elas continuam (na ida e na volta)", { comDespesas, depoisDaVolta });
+  await q(`ALTER TABLE EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
+    ALTER TABLE EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N'membros', N'financeiro', N'estrutura'))`);
+  await aplicarMigracao(508); await aplicarMigracao(508);
+
+  // ---- o cenário: a Área Alfa (Ipê e Jatobá) e a Beta (Cedro) ----
+  const novo = async (t, p) => Number((await um(`${t}; SELECT CAST(SCOPE_IDENTITY() AS INT) AS id`, p)).id);
+  const alfa = await novo("INSERT INTO Areas (Nome, Ativa) VALUES (N'Área Alfa E2E508', 1)"), beta = await novo("INSERT INTO Areas (Nome, Ativa) VALUES (N'Área Beta E2E508', 1)");
+  const cong = (n, a, num) => novo("INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero) VALUES (@n, 1, @a, @num)", { n, a, num });
+  const ipe = await cong(IPE, alfa, 71), jatoba = await cong(JATOBA, alfa, 72), cedro = await cong(CEDRO, beta, 73);
+  const pessoa = async (id, nome, c, cargo = null, sexo = "M") => {
+    await q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, Sexo, DataNascimento, DataAdmissao, CargoMinisterial)
+      VALUES (@id, @n, N'ATIVO', N'EM_COMUNHAO', @c, @s, '1990-01-01', '2015-01-01', @cm)`, { id, n: `${nome} E2E508`, c, s: sexo, cm: cargo });
+    await senhas.gravarSenha(pool, id, senhaDe(id));
+  };
+  await pessoa(M.samuel, "Samuel Geral", ipe, "PASTOR"); await pessoa(M.pastor, "Pedro Pastor", jatoba, "PASTOR"); await pessoa(M.davi, "Davi Dirigente", ipe, "PASTOR");
+  await pessoa(M.lia, "Lia Líder", ipe, null, "F"); await pessoa(M.ari, "Ari da Área", jatoba); await pessoa(M.edna, "Edna da EBD", ipe, null, "F");
+  await pessoa(M.caio, "Caio do Cedro", cedro); await pessoa(M.hugo, "Hugo Ajudante", jatoba); await pessoa(M.pastorB, "Bento Pastor", cedro, "PASTOR");
+  const dep = async (s) => Number(await escalar("SELECT DepartamentoId FROM Departamentos WHERE Sigla = @s", { s }));
+  const UMA = await dep("UMADESPA"), UCA = await dep("UCADESPA"), EBD = await dep("EBD");
+  const cargo = (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
+  const K = { dir: await cargo("CONGREGACAO", "Dirigente"), pastor: await cargo("AREA", "Pastor de área"), local: await cargo("CONGREGACAO", "Líder local da UMADESPA"),
+    area: await cargo("AREA", "Líder de área da UMADESPA"), ebd: await cargo("CONGREGACAO", "Superintendente local da EBD") };
+  ok(Object.values(K).every((x) => x > 0), "os cargos pelo nome da tela", K);
+  const hoje = L.hojeBr();
+  const por = (token, cargoId, tipo, id, membroId) => ESTRUTURA(token, "POST", "mandatos", { cargoId, posicao: 1, lugar: { tipo, id }, membroId, inicio: hoje });
+  const chave = (d, c) => ({ departamento: d, congregacao: c, mes: MES });
+  const ver = (t, d, c) => GET(H, "relatorio", t, chave(d, c));
+  const fazer = (t, acao, d, c, mais = {}) => POST(H, acao, t, { ...chave(d, c), ...mais });
+  const painel = (t, mais = {}) => GET(H, "painel", t, { mes: MES, itens: 1, ...mais });
+  const pares = (r) => ((r.body && r.body.itens) || []).map((i) => `${i.sigla}/${i.congregacaoNome.split(" ")[0]}`).sort();
+  const doDep = (s) => (((s && s.concessoes) || []).filter((c) => c.permissoes.includes("relatorios_departamentais")));
+
+  console.log("== a posse, cada um na sua esfera ==");
+  let r = await por(GERAL(), K.pastor, "AREA", alfa, M.pastor);
+  ok(r.status === 201, "a Geral põe o pastor de área", resumo(r));
+  await aceitar(M.pastor, r.body.mandatoId);
+  const tPastor = await tokenDe(M.pastor);
+  r = await por(tPastor, K.dir, "CONGREGACAO", ipe, M.davi);
+  ok(r.status === 201, "o pastor de área, pelo cargo dele, põe o dirigente do Ipê", resumo(r));
+  await aceitar(M.davi, r.body.mandatoId);
+  const tDavi = await tokenDe(M.davi);
+  const fora = [await por(tDavi, K.local, "CONGREGACAO", cedro, M.caio), await por(tDavi, K.area, "AREA", alfa, M.ari), await por(tPastor, K.area, "AREA", beta, M.ari)];
+  ok(fora.every((x) => [403, 404].includes(x.status)) && !Number(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId IN (@a, @b)", { a: M.caio, b: M.ari })),
+    "o dirigente não põe no Cedro nem na área, e o pastor não põe na outra área", fora.map(resumo));
+  r = await por(tDavi, K.local, "CONGREGACAO", ipe, M.lia);
+  const mLia = r.body.mandatoId;
+  ok(r.status === 201, "o dirigente põe a líder local da UMADESPA", resumo(r));
+  const tSem = await tokenDe(M.lia);
+  ok(!doDep(L.auth.getSessao(tSem)).length && (await ver(tSem, UMA, ipe)).status === 403 && (await painel(tSem)).status === 403, "sem o termo aceito, nenhum acesso aos relatórios (403)");
+  const aLia = await aceitar(M.lia, mLia);
+  ok(aLia.status === 200 && aLia.body.acesso && aLia.body.acesso.vale === true && aLia.body.acesso.rotulo === "Líder local da UMADESPA", "o termo aceito liga o acesso na hora", resumo(aLia));
+  const tLia = aLia.body.entrada.token, cLia = doDep(L.auth.getSessao(tLia));
+  ok(cLia.length === 1 && Number(cLia[0].departamentoId) === UMA && JSON.stringify(cLia[0].escopoCongregacoes) === JSON.stringify([IPE]) && JSON.stringify(cLia[0].permissoes) === JSON.stringify(["relatorios_departamentais"]),
+    "a concessão da Lia: só os relatórios, só a UMADESPA, só o Ipê", cLia);
+  r = await por(tPastor, K.area, "AREA", alfa, M.ari);
+  ok(r.status === 201, "o pastor põe o líder de área da UMADESPA", resumo(r));
+  await aceitar(M.ari, r.body.mandatoId);
+  const tAri = await tokenDe(M.ari);
+  r = await por(tDavi, K.ebd, "CONGREGACAO", ipe, M.edna);
+  await aceitar(M.edna, r.body.mandatoId);
+  const tEdna = await tokenDe(M.edna);
+  r = await por(GERAL(), K.local, "CONGREGACAO", cedro, M.caio);
+  await aceitar(M.caio, r.body.mandatoId);
+  const tCaio = await tokenDe(M.caio);
+
+  console.log("== o alcance de cada cargo ==");
+  const p = { lia: await painel(tLia), davi: await painel(tDavi), ari: await painel(tAri), pastor: await painel(tPastor), edna: await painel(tEdna), caio: await painel(tCaio) };
+  ok(pares(p.lia).join() === "UMADESPA/Ipê" && p.lia.body.papel === "LOCAL", "a líder local: um relatório, o dela", pares(p.lia));
+  ok(pares(p.edna).join() === "EBD/Ipê" && pares(p.caio).join() === "UMADESPA/Cedro", "a superintendente local da EBD e o líder local do Cedro: só o de cada um", [pares(p.edna), pares(p.caio)]);
+  ok(pares(p.davi).length === 8 && pares(p.davi).every((x) => x.endsWith("/Ipê")) && p.davi.body.papel === "LOCAL", "o dirigente: os 8 do Ipê", pares(p.davi));
+  ok(pares(p.ari).join() === "UMADESPA/Ipê,UMADESPA/Jatobá" && p.ari.body.papel === "AREA", "o líder de área: a UMADESPA nas congregações da Área Alfa", pares(p.ari));
+  ok(pares(p.pastor).length === 16 && !pares(p.pastor).some((x) => x.endsWith("/Cedro")) && p.pastor.body.papel === "VE", "o pastor de área: vê os 8 nas duas congregações da área dele", pares(p.pastor));
+  const lider = (x, d, c) => x.body.itens.find((i) => i.departamento === d && i.congregacao === c).lider;
+  ok(lider(p.pastor, UMA, ipe) === "Lia Líder E2E508" && lider(p.pastor, UMA, jatoba) === null && lider(p.pastor, EBD, ipe) === "Edna da EBD E2E508" && lider(p.pastor, UCA, ipe) === null,
+    "o painel mostra o nome de quem tem o cargo na Estrutura, e o cargo vago", p.pastor.body.itens.map((i) => [i.sigla, i.congregacaoNome, i.lider]));
+
+  console.log("== outra congregação, outra área, outro departamento: o mesmo 404 ==");
+  const foraDoAlcance = { lia: [tLia, [[UMA, jatoba], [UMA, cedro], [UCA, ipe], [EBD, ipe]]], davi: [tDavi, [[UMA, jatoba], [EBD, cedro]]], ari: [tAri, [[UMA, cedro], [UCA, ipe], [EBD, jatoba]]],
+    pastor: [tPastor, [[UMA, cedro], [EBD, cedro]]], edna: [tEdna, [[UMA, ipe], [EBD, jatoba]]], caio: [tCaio, [[UMA, ipe], [UCA, cedro]]] };
+  const conta = async () => JSON.stringify(await um("SELECT (SELECT COUNT(*) FROM RelatoriosDepartamentais) a, (SELECT COUNT(*) FROM ValoresCampoRelatorioDepartamental) b, (SELECT COUNT(*) FROM DepComprovantes) c, (SELECT COUNT(*) FROM Notificacoes) d"));
+  for (const [quem, [t, lista]] of Object.entries(foraDoAlcance)) {
+    const n0 = await conta(), diferentes = [];
+    for (const [acao, mais] of Object.entries({ relatorio: null, guardar: { valores: { casasVisitadas: 99 } }, enviar: {}, confirmar: {}, corrigir: { motivo: "Um motivo de mentira", valores: { casasVisitadas: 1 } },
+      devolver: { motivo: "Um motivo de mentira" }, aceitar: {}, comprovante: { destino: "GERAL", comprovante: { tipo: "image/png", base64: "AAAA", nome: "x.png" } }, lembrar: {} })) {
+      const pedir = (d, c) => (mais ? fazer(t, acao, d, c, mais) : ver(t, d, c));
+      const naoExiste = await pedir(99999901, 99999902);
+      for (const [d, c] of lista) { const x = await pedir(d, c); if (x.status !== 404 || JSON.stringify(x.body) !== JSON.stringify(naoExiste.body) || naoExiste.status !== 404) diferentes.push([acao, d, c, x.status, x.body && x.body.mensagem]); }
+    }
+    ok(!diferentes.length && await conta() === n0, `${quem}: ${lista.length} relatórios de fora, nas 9 rotas, o mesmo 404 de um que não existe, e nada gravado`, diferentes);
+  }
+  for (const [quem, t] of Object.entries({ lia: tLia, davi: tDavi, ari: tAri, pastor: tPastor })) {
+    const filtros = [await painel(t, { congregacao: cedro }), await GET(H, "consolidado", t, { mes: MES, congregacao: cedro }), await GET(H, "fila", t, { mes: MES, area: beta }), await GET(H, "meses", t, { ate: MES, congregacao: cedro })];
+    ok(!filtros.some((x) => JSON.stringify(x.body).includes("Cedro")), `${quem}: os filtros de outra congregação e de outra área não trazem o Cedro`, filtros.map(resumo));
+    const regras = [await POST(H, "rateio", t, { departamento: UMA, tipo: "TUDO_NO_LOCAL" }), await POST(H, "prazos", t, { local: 5, area: 6, geral: 7, secretaria: 8 }), await GET(HC, undefined, t, { mes: MES })];
+    ok(regras.every((x) => x.status === 403), `${quem}: não muda as regras nem confere comprovante (403)`, regras.map(resumo));
+  }
+
+  console.log("== o caminho do relatório pelos cargos ==");
+  r = await fazer(tPastor, "guardar", UMA, ipe, { valores: { casasVisitadas: 1 } });
+  ok(r.status !== 200 && !Number(await escalar("SELECT COUNT(*) FROM RelatoriosDepartamentais WHERE CongregacaoId = @c", { c: ipe })), "o pastor de área só vê: não guarda", resumo(r));
+  r = await fazer(tAri, "lembrar", UMA, ipe);
+  const avisos = await q("SELECT DestinatarioMembroId AS M FROM Notificacoes WHERE ReferenciaTabela LIKE @r", { r: `DepLembrete:%${ipe}/${MES}` });
+  ok(r.status === 200 && r.body.mensagem === "Lembrete enviado: Lia Líder E2E508." && avisos.length === 1 && Number(avisos[0].M) === M.lia, "o lembrete do líder de área chega à líder local da Estrutura", [resumo(r), avisos]);
+  r = await fazer(tAri, "lembrar", UMA, jatoba);
+  ok(r.status === 409 && /sem líder local/.test(r.body.mensagem), "o cargo vago: não há a quem lembrar", resumo(r));
+  r = await fazer(tLia, "guardar", UMA, ipe, { valores: { casasVisitadas: 12, jovensEvangelizados: 5, oracoesNormais: 4, eventosLocal: 2 }, naContaDaIgreja: false });
+  const guardou = r;
+  r = await fazer(tLia, "enviar", UMA, ipe);
+  ok(guardou.status === 200 && r.status === 200 && r.body.relatorio.situacao === "NA_AREA", "a líder local preenche e envia: o relatório vai à área", [resumo(guardou), resumo(r)]);
+  r = await fazer(tLia, "confirmar", UMA, ipe);
+  ok(r.status !== 200, "a líder local não confirma o próprio relatório", resumo(r));
+  r = await fazer(tPastor, "confirmar", UMA, ipe);
+  ok(r.status !== 200, "o pastor de área não confirma", resumo(r));
+  r = await fazer(tAri, "confirmar", UMA, ipe);
+  ok(r.status === 200, "o líder de área confere e confirma", resumo(r));
+  const quem = (await comprovantes.quemAvisar(pool, { departamentoId: UMA, congregacaoId: ipe })).map(Number).sort();
+  ok(quem.includes(M.lia) && quem.includes(M.davi) && ![M.edna, M.caio, M.pastor].some((x) => quem.includes(x)), "o comprovante que não bate avisa a líder local e o dirigente, e mais ninguém dos outros", quem);
+
+  console.log("== os perfis de acesso, o acesso sem cargo e o fim do mandato ==");
+  const marcaDoLocal = async () => (await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE CargoId = @c AND Modulo = N'deptos'", { c: K.local }));
+  r = await ESTRUTURA(GERAL(), "POST", "perfis", { modulos: ["estrutura", "relatorios"] }, K.local);
+  ok(r.status === 400 && await marcaDoLocal() === 1, "um módulo que não existe: 400", resumo(r));
+  r = await ESTRUTURA(tDavi, "POST", "perfis", { modulos: ["membros", "deptos"] }, K.local);
+  ok(r.status === 403 && await marcaDoLocal() === 1, "o dirigente não mexe nos perfis (403)", resumo(r));
+  r = await ESTRUTURA(GERAL(), "POST", "perfis", { modulos: [] }, K.local);
+  await aplicarMigracao(508);
+  ok(r.status === 200 && await marcaDoLocal() === 0, "a Geral desliga o módulo no cargo, e a 508 de novo não o traz de volta", resumo(r));
+  ok(!doDep(L.auth.getSessao(await tokenDe(M.lia))).length, "a entrada seguinte da Lia já vem sem o acesso");
+  r = await ESTRUTURA(GERAL(), "POST", "perfis", { modulos: ["deptos"] }, K.local);
+  ok(r.status === 200 && doDep(L.auth.getSessao(await tokenDe(M.lia))).length === 1, "ligado de novo, volta", resumo(r));
+  r = await ESTRUTURA(GERAL(), "POST", "sem-cargo", { membroId: M.hugo, perfilCargoId: K.local, lugar: { tipo: "CONGREGACAO", id: jatoba }, fim: "2027-06-30", motivo: "Ajuda no relatório dos jovens do Jatobá enquanto o cargo está vago." });
+  ok(r.status === 201, "a Geral dá o acesso sem cargo, como líder local da UMADESPA no Jatobá", resumo(r));
+  await aceitar(M.hugo, r.body.mandatoId);
+  const tHugo = await tokenDe(M.hugo);
+  ok(pares(await painel(tHugo)).join() === "UMADESPA/Jatobá" && (await ver(tHugo, UCA, jatoba)).status === 404 && (await ver(tHugo, UMA, ipe)).status === 404, "o acesso sem cargo também fica preso ao departamento e à congregação");
+  const ficha = await ESTRUTURA(tDavi, "GET", "congregacoes", undefined, ipe);
+  ok(ficha.status === 200 && !/"vagos":\[[^\]]*(UCADESPA|Família)/.test(JSON.stringify(ficha.body)), "a ficha do Ipê abre, e os departamentos sem líder não entram nos vagos cobrados", resumo(ficha));
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = @h, Motivo = N'TROCA' WHERE MandatoId = @m", { h: hoje, m: mLia });
+  ok(!doDep(L.auth.getSessao(await tokenDe(M.lia))).length && lider(await painel(tPastor), UMA, ipe) === null, "o mandato que acaba tira o acesso, e o painel mostra o cargo vago");
+  ok(/50508|Já há gente/.test(await recusa(voltar) || ""), "a volta da 508 se recusa quando já há gente nos cargos");
+}
+
+principal().then(() => L.fim("e2e-508 (os departamentos pelo cargo)")).catch((e) => { ok(false, "o roteiro parou no meio", e && e.stack); L.fim("e2e-508 (os departamentos pelo cargo)"); });

@@ -228,6 +228,22 @@ async function perfis(largura) {
   await foto(s, "perfis-quem");
   await fecha(s, rot);
 }
+/** o cargo de um departamento (#194): o quarto módulo, ligado, com as funções; e o "Departamentos" desligado no secretário */
+async function perfilDoDepartamento(largura) {
+  const rot = `perfis ${largura} (o cargo de um departamento)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Perfis de acesso"), `${rot}: o menu abre os perfis de acesso`);
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  const modulos = () => s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .perfis .mod")].filter((x) => x.offsetParent !== null)
+    .map((x) => `${x.querySelector(".mod-nome").textContent.trim()}:${x.getAttribute("aria-checked")}`).join());
+  ok(await clicar(s.page, ".sv.estrutura .perfis button.linha", "Líder local da UMADESPA"), `${rot}: toca no líder local da UMADESPA`);
+  await calmo(s.page);
+  ok(await modulos() === "Membros:false,Financeiro:false,Estrutura:false,Departamentos:true", `${rot}: só o módulo Departamentos ligado`, await modulos());
+  const t = limpo(await textoTela(s.page));
+  ok(t.includes("Preencher e enviar o relatório do mês") && t.includes("só o dele"), `${rot}: as funções do módulo, só do departamento dele`, t.slice(-500));
+  await foto(s, "perfis-departamento");
+  await fecha(s, rot);
+}
 async function semCargo(largura) {
   const rot = `sem cargo ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -957,6 +973,7 @@ async function notebook() {
   await s.page.waitForSelector(".sv.estrutura .sem-cargo .hoje", { timeout: 10000 }).catch(() => null);
   ok(await visivel(s.page, ".sv.estrutura .sem-cargo .hoje li", "~Lia Teste"), "notebook (sem cargo): a lista de hoje continua à direita");
   await fim(s, "notebook (sem cargo)");
+  await perfilDoDepartamento(L);
   s = await abre("area", L);
   ok(await menu(s.page, "Acessos dos cargos"), "notebook (área): o menu abre os acessos");
   await s.page.waitForSelector(".sv.estrutura .acessos .tab", { timeout: 10000 }).catch(() => null);
@@ -991,7 +1008,7 @@ async function notebook() {
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   cultos: [cultosLocal, cultosGeral, cultosArea],
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
-  acessos: [acessosLocal, acessosArea, perfis, semCargo],
+  acessos: [acessosLocal, acessosArea, perfis, perfilDoDepartamento, semCargo],
   geralPoe: [geralPoe],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   endereco: [enderecoPedido, enderecoGeral],

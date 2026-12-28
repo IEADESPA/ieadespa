@@ -58,9 +58,10 @@ async function principal() {
 
   console.log("== o esquema da 430 ==");
   ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'EstruturaPerfis'")) === 1, "a tabela dos perfis dos cargos existe");
-  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
+  // (o módulo dos departamentos, da 508, tem o roteiro dele: e2e-508)
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo <> N'deptos'")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
   const perfil = async (nivel, nome) => (await q(`SELECT p.Modulo FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
-    WHERE c.Nivel = @n AND c.Nome = @c ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
+    WHERE c.Nivel = @n AND c.Nome = @c AND p.Modulo <> N'deptos' ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
   ok(await perfil("CONGREGACAO", "Dirigente") === "estrutura,membros" && await perfil("CONGREGACAO", "Secretário") === "estrutura,membros"
     && await perfil("CONGREGACAO", "Tesoureiro") === "financeiro" && await perfil("AREA", "Pastor de área") === "estrutura,membros"
     && await perfil("GERAL", "Presidente") === "estrutura,financeiro,membros" && await perfil("GERAL", "Tesoureiro Geral") === "financeiro"
@@ -147,7 +148,7 @@ async function principal() {
   ok(aAbel.status === 200 && aAbel.body.acesso && aAbel.body.acesso.vale === true && aAbel.body.acesso.rotulo === "Dirigente" && !!novaAbel,
     "o Abel aceita o termo: a resposta diz que o acesso de dirigente já vale e traz a sessão nova", resumo(aAbel));
   const cAbelCargo = doCargo(novaAbel);
-  ok(!!novaAbel && novaAbel.sid === sAbel.sid && cAbelCargo.length === 1 && JSON.stringify(cAbelCargo[0].permissoes) === JSON.stringify(["pessoas", "estrutura"])
+  ok(!!novaAbel && novaAbel.sid === sAbel.sid && cAbelCargo.length === 1 && cAbelCargo[0].permissoes.filter((p) => p !== "relatorios_departamentais").join() === "pessoas,estrutura"
     && cAbelCargo[0].nivel === "CONGREGACAO" && JSON.stringify(cAbelCargo[0].escopoCongregacoes) === JSON.stringify([VN]) && cAbelCargo[0].ate === `${hoje.slice(0, 4)}-12-31`,
   "a MESMA sessão (o mesmo sid), com a concessão do cargo: membros e estrutura, só Vila Nova, até o fim do mandato", JSON.stringify(cAbelCargo));
   ok(aAbel.body.entrada.tipo === `Dirigente · ${VN}` && aAbel.body.entrada.nivel === "CONGREGACAO" && (aAbel.body.entrada.termosPendentes || []).length === 0,

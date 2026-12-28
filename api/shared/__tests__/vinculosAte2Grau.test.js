@@ -1,6 +1,7 @@
 // #245 (rodada 41, aprovada em 22/12/2026) — os vínculos de família até o 2º grau: a migração 232 (o grau e os 4 vínculos novos, sem mudar o que já está gravado),
 // a conta do parentesco (o vínculo novo de 2º grau conta dois passos), o "neto dela" da ficha e a lista das Configurações (só a Geral).
-// A prova contra o SQL Server de verdade: tools/e2e-localdb/e2e-245-vinculos-ate-2-grau.js.
+// A migração roda no SQL Server de verdade (a ida, a ida de novo, a volta e a ida depois da volta) em tools/e2e-localdb/e2e-245-vinculos-ate-2-grau.js; aqui fica
+// só a guarda do texto, que o CI sem banco consegue ler.
 const fs = require("fs");
 const path = require("path");
 
@@ -14,7 +15,7 @@ jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn() }));
 
 const auth = require("../auth");
 const { existeParentescoAte2Grau } = require("../parentesco");
-const { parentescoNaFicha } = require("../vinculosFamiliares");
+const { naFicha } = require("../vinculosFamiliares");
 const rota = require("../../VinculosTipos/index.js");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "sql", "migrations");
@@ -28,11 +29,11 @@ describe("migração 232", () => {
     expect(codigo).not.toMatch(/VinculosFamiliares\b/);
     expect(codigo).not.toMatch(/\bDROP\b|\bDELETE\b|\bMERGE\b/);
   });
-  test("o grau e os nomes novos entram uma vez só, com a coluna; o nome que a Geral mudou fica", () => {
+  test("os nomes novos entram uma vez só, com a coluna; o nome que a Geral mudou fica", () => {
     const guarda = codigo.indexOf("IF COL_LENGTH(N'dbo.TiposVinculoFamiliar', N'Grau') IS NULL BEGIN");
     const fim = codigo.indexOf("COMMIT TRANSACTION; END");
     expect(guarda).toBeGreaterThanOrEqual(0);
-    for (const m of codigo.matchAll(/UPDATE /g)) { expect(m.index).toBeGreaterThan(guarda); expect(m.index).toBeLessThan(fim); }
+    for (const m of codigo.matchAll(/SET RotuloDireto/g)) { expect(m.index).toBeGreaterThan(guarda); expect(m.index).toBeLessThan(fim); }
     expect(codigo).toMatch(/t\.RotuloDireto = v\.DiretoAntes/);
   });
   test("tio, sobrinho e primo ficam de fora", () => {
@@ -68,17 +69,56 @@ describe("a conta do parentesco", () => {
   });
 });
 
+// O sentido gravado não é confiável (o portão de 28/12/2026, B1): o lado sai do responsável legal e das datas de nascimento, nunca de quem é MembroId.
 describe("como fica na ficha", () => {
-  test("a Rute (avó) vê o neto; o Pedro vê a avó, sem ligar de novo", () => {
-    expect(parentescoNaFicha({ tipoCodigo: "AVO_NETO", donoEhMembro: true, sexoOutra: "M", sexoDono: "F" })).toBe("neto dela");
-    expect(parentescoNaFicha({ tipoCodigo: "AVO_NETO", donoEhMembro: false, sexoOutra: "F", sexoDono: "M" })).toBe("avó dele");
-    expect(parentescoNaFicha({ tipoCodigo: "PAI_FILHO", donoEhMembro: true, sexoOutra: "F", sexoDono: "F" })).toBe("filha dela");
-    expect(parentescoNaFicha({ tipoCodigo: "CUNHADO", donoEhMembro: false, sexoOutra: "M", sexoDono: "F" })).toBe("cunhado dela");
+  const ANO = 365;
+  const T = { CONJUGE: ["Cônjuge de", null], PAI_FILHO: ["Pai ou mãe de", "Filho(a) de"], AVO_NETO: ["Avô ou avó de", "Neto(a) de"], PADRASTO_ENTEADO: ["Padrasto ou madrasta de", "Enteado(a) de"],
+    SOGRO_GENRO_NORA: ["Sogro(a) de", "Genro ou nora de"], CUNHADO: ["Cunhado(a) de", null], IRMAO: ["Irmão ou irmã de", null], PADRINHO: ["Padrinho de", "Afilhado(a) de"] };
+  // a linha como o banco a devolve para a ficha de alguém. `maisVelha`: quantos dias a outra pessoa nasceu antes da dona da ficha (null = falta um nascimento)
+  const linha = (tipoCodigo, donoEhMembro, extra = {}) => ({ vinculoId: 1, outraPessoaId: 2, outraPessoaNome: "Teste", tipoCodigo, grau: 1, donoEhMembro: donoEhMembro ? 1 : 0, sexoOutra: "F", sexoDono: "M",
+    rotuloDireto: T[tipoCodigo][0], rotuloInverso: T[tipoCodigo][1], responsavelLegal: 0, maisVelha: null, outraPessoaEhResponsavel: 0, ...extra });
+  const ver = (...a) => { const { rotulo, parentesco } = naFicha(linha(...a)); return [rotulo, parentesco]; };
+
+  test("a mãe e o filho pequeno, gravados nos dois sentidos: a data de nascimento diz quem é quem, nas duas fichas", () => {
+    for (const donoEhMembro of [true, false]) {
+      expect(ver("PAI_FILHO", donoEhMembro, { maisVelha: 25 * ANO })).toEqual(["Pai ou mãe de", "mãe dele"]);
+      expect(ver("PAI_FILHO", donoEhMembro, { maisVelha: -25 * ANO })).toEqual(["Filho(a) de", "filha dele"]);
+      expect(ver("AVO_NETO", donoEhMembro, { maisVelha: 60 * ANO })).toEqual(["Avô ou avó de", "avó dele"]);
+      expect(ver("AVO_NETO", donoEhMembro, { maisVelha: -60 * ANO, sexoOutra: "M", sexoDono: "F" })).toEqual(["Neto(a) de", "neto dela"]);
+    }
   });
-  test("sem o sexo na ficha, os dois jeitos; vínculo criado à mão, sem frase (a tela mostra o nome do vínculo)", () => {
-    expect(parentescoNaFicha({ tipoCodigo: "IRMAO", donoEhMembro: true, sexoOutra: null, sexoDono: null })).toBe("irmão ou irmã");
-    expect(parentescoNaFicha({ tipoCodigo: "PADRINHO", donoEhMembro: true, sexoOutra: "M", sexoDono: "M" })).toBeNull();
-    expect(parentescoNaFicha({ tipoCodigo: "constructor", donoEhMembro: true, sexoOutra: "M", sexoDono: "M" })).toBeNull();
+  test("sem as datas, vale o responsável legal, que é sempre a ponta MembroParenteId", () => {
+    expect(ver("PAI_FILHO", true, { responsavelLegal: 1 })).toEqual(["Pai ou mãe de", "mãe dele"]);
+    expect(ver("PAI_FILHO", false, { responsavelLegal: 1 })).toEqual(["Filho(a) de", "filha dele"]);
+    expect(ver("AVO_NETO", true, { responsavelLegal: 1 })).toEqual(["Avô ou avó de", "avó dele"]);
+    expect(ver("PADRASTO_ENTEADO", true, { responsavelLegal: 1 })).toEqual(["Padrasto ou madrasta de", "madrasta dele"]);
+  });
+  test("sem sinal nenhum, o rótulo neutro nos dois sentidos, nunca um palpite", () => {
+    for (const donoEhMembro of [true, false]) {
+      expect(ver("PAI_FILHO", donoEhMembro)).toEqual(["Pai ou mãe de / Filho(a) de", "pai/mãe ou filho(a)"]);
+      expect(ver("AVO_NETO", donoEhMembro)).toEqual(["Avô ou avó de / Neto(a) de", "avô/avó ou neto(a)"]);
+      expect(ver("PADRASTO_ENTEADO", donoEhMembro)[1]).toBe("padrasto/madrasta ou enteado(a)");
+      // a idade não prova quem é o sogro nem o padrasto
+      expect(ver("SOGRO_GENRO_NORA", donoEhMembro, { maisVelha: 30 * ANO })[1]).toBe("sogro(a) ou genro/nora");
+      expect(ver("PADRASTO_ENTEADO", donoEhMembro, { maisVelha: 30 * ANO })[1]).toBe("padrasto/madrasta ou enteado(a)");
+    }
+  });
+  test("os sinais que se contradizem, ou datas que não cabem no parentesco: neutro", () => {
+    expect(ver("PAI_FILHO", true, { responsavelLegal: 1, maisVelha: -30 * ANO })[1]).toBe("pai/mãe ou filho(a)");   // o filho é o curador do pai idoso
+    expect(ver("PAI_FILHO", false, { responsavelLegal: 1, maisVelha: 30 * ANO })[1]).toBe("pai/mãe ou filho(a)");
+    expect(ver("PADRASTO_ENTEADO", true, { responsavelLegal: 1, maisVelha: -5 * ANO })[1]).toBe("padrasto/madrasta ou enteado(a)");
+    for (const maisVelha of [0, 3 * ANO, -3 * ANO]) expect(ver("PAI_FILHO", true, { maisVelha })[1]).toBe("pai/mãe ou filho(a)");
+    expect(ver("AVO_NETO", true, { maisVelha: 12 * ANO })[1]).toBe("avô/avó ou neto(a)");
+  });
+  test("o vínculo igual dos dois lados não precisa de sinal; sem o sexo, os dois jeitos; o criado à mão fica com o nome dele", () => {
+    expect(ver("CUNHADO", false, { sexoOutra: "M", sexoDono: "F" })).toEqual(["Cunhado(a) de", "cunhado dela"]);
+    expect(ver("IRMAO", true, { sexoOutra: null, sexoDono: null })).toEqual(["Irmão ou irmã de", "irmão ou irmã"]);
+    expect(ver("PADRINHO", true)).toEqual(["Padrinho de", null]);
+    expect(ver("PADRINHO", false)).toEqual(["Afilhado(a) de", null]);
+  });
+  test("a resposta não leva o sexo, a diferença de idade nem os sinais usados", () => {
+    expect(Object.keys(naFicha(linha("PAI_FILHO", true, { maisVelha: 25 * ANO }))).sort())
+      .toEqual(["grau", "outraPessoaEhResponsavel", "outraPessoaId", "outraPessoaNome", "parentesco", "rotulo", "tipoCodigo", "vinculoId"]);
   });
 });
 

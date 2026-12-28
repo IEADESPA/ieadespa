@@ -26,6 +26,7 @@ const comunicacaoDb = require("../shared/comunicacaoDb");
 const identidadeDb = require("../shared/identidadeVisualDb");
 const criseSegurancaDb = require("../shared/criseSegurancaDb");
 const voluntarioPagamentoDb = require("../shared/voluntarioPagamentoDb");
+const { rotuloDaOutra } = require("../shared/vinculosFamiliares");
 
 module.exports = async function (context, req) {
   const matricula = context.bindingData.matricula;
@@ -96,9 +97,12 @@ module.exports = async function (context, req) {
       LEFT JOIN OrgaosLocais ol ON ol.OrgaoLocalId = p.OrgaoLocalId
       WHERE p.MembroId = @mat`),
     pool.request().input("mat", sql.Int, matricula).query(`
-      SELECT m2.Nome AS parente, t.RotuloDireto AS vinculo, v.ResponsavelLegal AS responsavelLegal
+      SELECT m2.Nome AS parente, v.ResponsavelLegal AS responsavelLegal,
+             t.Codigo AS tipoCodigo, t.RotuloDireto AS rotuloDireto, t.RotuloInverso AS rotuloInverso, 1 AS donoEhMembro,
+             DATEDIFF(DAY, m2.DataNascimento, dono.DataNascimento) AS maisVelha
       FROM VinculosFamiliares v
       JOIN MembroReferencia m2 ON m2.MembroId = v.MembroParenteId
+      JOIN MembroReferencia dono ON dono.MembroId = v.MembroId
       JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId
       WHERE v.MembroId = @mat`),
     pool.request().input("mat", sql.Int, matricula).query(`
@@ -184,7 +188,7 @@ module.exports = async function (context, req) {
       liderancas: lideranca.recordset,
       assentos: assentos.recordset,
       processosDisciplinares: processos.recordset,
-      vinculosFamiliares: vinculos.recordset,
+      vinculosFamiliares: vinculos.recordset.map((v) => ({ parente: v.parente, vinculo: rotuloDaOutra(v), responsavelLegal: v.responsavelLegal })),
       consentimentos: consentimentos.recordset,
       solicitacoesLgpd: solicitacoes.recordset,
       casamentos: casamentos.recordset,

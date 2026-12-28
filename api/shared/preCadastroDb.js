@@ -87,7 +87,7 @@ async function travar(rq, recurso, esperaMs = matriculaNova.ESPERA_TRAVA_MS, { c
   if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 
-// O hash truncado de quem enviou pelo site (o site manda um identificador do visitante; aqui guardamos só 16 letras do hash, nunca o valor em claro).
+// O hash truncado da conexão de quem enviou pelo site (o site manda o endereço; aqui guardamos só 16 letras do hash, nunca o valor em claro).
 // HMAC com o segredo do servidor (revisão de 20/11/2026): o hash simples de um IP se desfaz testando os 2^32 endereços
 const hashOrigem = (v) => (typeof v === "string" && v.trim() ? crypto.createHmac("sha256", String(process.env.AUTH_SECRET || "")).update(`precad:${v.trim().slice(0, 128)}`).digest("hex").slice(0, 16) : null);
 
@@ -322,15 +322,15 @@ const TRAVA_DO_SITE = "precad-site:limites";
 
 // Grava o pré-cadastro do site NUMA transação, debaixo de uma trava só do formulário público (sp_getapplock, dona a transação), na ordem:
 //  1. o mesmo envio já gravado (EnvioId)? devolve ele, sem contar nem gravar de novo (o reenvio depois de um prazo esgotado não duplica);
-//  2. a contagem da última hora (de quem enviou, e no total) — o limite mora no banco e vale para todas as instâncias;
+//  2. a contagem da última hora (da conexão, e no total) — o limite mora no banco e vale para todas as instâncias;
 //  3. a gravação.
 // Revisão de 20/11/2026: a contagem e a gravação andavam separadas e uma rajada passava dos limites. A trava serializa só os envios do site (alguns
-// milissegundos cada; o limite é de 200 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
+// milissegundos cada; o limite é de 600 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
 // UX_PreCadastros_Envio (migração 184) é a última trava do envio repetido.
 // ate: o PRAZO (o fim do tempo fixo da resposta menos a folga). A gravação que não couber nele é desfeita e sai PrazoEsgotado: nada gravado, e a rota
 // responde "envie de novo" no mesmo tempo fixo (o reenvio do mesmo envio não duplica, se a confirmação tiver chegado ao banco no último instante).
 // Devolve { id, repetido, avaliado } (avaliado: o processamento já passou por ele — não está PENDENTE sem pendência) ou { limite: true }.
-async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, porVisitanteHora, totalHora, esperaMs = 10000, ate = null }) {
+async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, porConexaoHora, totalHora, esperaMs = 10000, ate = null }) {
   if (typeof envioId !== "string" || !ENVIO_ID.test(envioId)) throw new Error("inserirDoSite: envioId inválido");
   const lerRepetido = async (rq) => {
     const l = (await rq().input("e", sql.Char(32), envioId).query("SELECT PreCadastroId, Situacao, Pendencias FROM PreCadastros WHERE EnvioId = @e")).recordset[0];
@@ -344,7 +344,7 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
       const c = (await rq().input("h", sql.Char(16), origemHash).query(`
         SELECT COUNT(*) AS total, SUM(CASE WHEN @h IS NOT NULL AND OrigemHash = @h THEN 1 ELSE 0 END) AS daOrigem
         FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())`)).recordset[0];
-      if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porVisitanteHora)) return { limite: true };
+      if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porConexaoHora)) return { limite: true };
       const r = await rq().input("c", sql.Int, dados.congregacaoId)
         .input("nome", sql.NVarChar(200), dados.nome).input("cpf", sql.Char(11), dados.cpf).input("email", sql.NVarChar(150), dados.email)
         .input("tel", sql.NVarChar(20), dados.telefone).input("nasc", sql.Date, dados.dataNascimento).input("sexo", sql.NChar(1), dados.sexo)

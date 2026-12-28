@@ -35,7 +35,7 @@ const pool = { request: (o) => new (require("../db").sql.Request)(null, o) };
 
 const ENVIO = "0123456789abcdef0123456789abcdef";
 const dados = { nome: "Maria Nova Teste", cpf: "52998224725", email: "maria@example.org", telefone: null, dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 };
-const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porVisitanteHora: 3, totalHora: 200, ...extra });
+const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, totalHora: 200, ...extra });
 // o banco simulado: a trava concedida; o envio não existe; a contagem; a gravação devolve o id 501
 const banco = ({ envio = null, total = 0, daOrigem = 0, trava = 0 } = {}) => (texto) => {
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
@@ -64,13 +64,13 @@ describe("(b) a contagem e a gravação na mesma transação, depois da trava do
     expect(grava.inputs).toMatchObject({ e: ENVIO, h: "abcdef0123456789", cv: "2026-11", cb: "CONSENTIMENTO", cpf: "52998224725" });
     expect(grava.sql).toMatch(/VALUES \(N'SITE'/);
   });
-  test("passou do limite (3 por visitante, 200 no total): nada é gravado", async () => {
+  test("passou do limite (da conexão ou do total): nada é gravado", async () => {
     mockResponder = banco({ total: 10, daOrigem: 3 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     mockResponder = banco({ total: 200, daOrigem: 0 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     expect(passos().filter((p) => p === "GRAVA")).toHaveLength(0);
-    // sem identificador de visitante, só o total conta
+    // sem a conexão, só o total conta
     mockResponder = banco({ total: 10, daOrigem: 9 });
     expect((await pdb.inserirDoSite(pool, dados, opcoes({ origemHash: null }))).id).toBe(501);
   });

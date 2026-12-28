@@ -11,7 +11,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   transferido pela Secretaria Geral, e o cargo continua.
 
 - **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
-  data continua podendo recebê-la da secretaria, e a falta dela não impede de assumir cargo.
+  data continua podendo recebê-la da secretaria.
 
 - **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
   completada. Quem tem cargo numa congregação fica nela ao juntar.

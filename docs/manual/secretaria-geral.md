@@ -24,7 +24,6 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
 - **O pedido de antes do cargo:** se a pessoa ganhou cargo depois do pedido, o aceite também avisa. Tire do cargo e
   aceite, ou recuse o pedido.
 - **"Membro desde":** só a Geral apaga a data que já está na ficha ou põe uma anterior. A vazia, a secretaria preenche.
-- **Membro sem a data de entrada** pode assumir cargo, desde que esteja em comunhão.
 
 ## Os meses do batismo
 

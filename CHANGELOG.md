@@ -10,6 +10,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   na enquete e enviar pedido de oração ao mesmo tempo. Quem erra várias vezes o código ou o telefone recebe o aviso para esperar 15
   minutos, em vez de "não confere", e a Minha Conta só pede para entrar de novo quando a entrada venceu.
 
+- **Site, Minha Conta:** vale só o último código enviado ao e-mail, uma vez e por até 5 tentativas. Depois disso, é só pedir outro.
+
 ## 23/12/2026
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na

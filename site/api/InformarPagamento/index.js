@@ -1,4 +1,5 @@
 const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 const { conferirHashAssincrono, chaveTelefone } = require("../src/lib/telefone");
 const { verificar } = require("../src/lib/contaToken");
 const { validarPagamentoInformado, camposDoAviso, avisoDoRegistro } = require("../src/lib/pagamentoInformado");
@@ -45,7 +46,7 @@ async function telefoneConfere(telefone, registro) {
 const NAO_ACHOU = "Não encontramos esse registro com os dados informados. Confira e tente de novo.";
 
 async function lerUm(colecao, id, campos) {
-  const r = await fetch(`${DIRECTUS_URL}/items/${colecao}/${id}?fields=${campos}`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+  const r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${id}?fields=${campos}`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
   if (r.status === 404 || r.status === 403) return { naoAchou: true };
   if (!r.ok) return { falhou: r.status };
   return { item: (await r.json()).data };
@@ -76,7 +77,7 @@ async function acharRegistro(body) {
     const evento = Number(body.evento);
     const codigo = String(body.codigo || "").trim().toUpperCase();
     if (!Number.isInteger(evento) || evento <= 0 || !/^[A-Z0-9]{4,12}$/.test(codigo)) return { invalido: "Informe o código da inscrição e o telefone." };
-    const r = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${evento}&filter[codigo][_eq]=${encodeURIComponent(codigo)}&fields=${campos}&limit=2`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+    const r = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${evento}&filter[codigo][_eq]=${encodeURIComponent(codigo)}&fields=${campos}&limit=2`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
     if (!r.ok) return { falhou: r.status };
     const linhas = (await r.json()).data || [];
     for (const l of linhas) if (await telefoneConfere(body.telefone, l)) return { colecao: "inscricoes_eventos", item: l };
@@ -137,7 +138,7 @@ async function informar(context, responder, body, pagamento) {
     if (!(Number(item.valor) > 0)) return responder(409, { erro: "Esta inscrição não tem valor a pagar." });
   } else {
     if (item.avulso === true) return responder(409, { erro: "Venda de balcão: o pagamento é acertado direto com a equipe." });
-    const itens = await fetch(`${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_eq]=${item.id}&fields=tamanho,quantidade&limit=-1`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+    const itens = await fetchComPrazo(`${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_eq]=${item.id}&fields=tamanho,quantidade&limit=-1`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
     if (!itens.ok) return responder(502, { erro: "Não foi possível conferir agora. Tente de novo em instantes." });
     const total = ((await itens.json()).data || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * precoTamanho(item.grupo, i.tamanho), 0);
     if (!(total > 0)) return responder(409, { erro: "Este pedido não tem valor a pagar." });
@@ -145,7 +146,7 @@ async function informar(context, responder, body, pagamento) {
   }
 
   const campos = camposDoAviso(pagamento);
-  const r = await fetch(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
+  const r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify(campos),

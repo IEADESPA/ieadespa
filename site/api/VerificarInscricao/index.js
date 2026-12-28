@@ -1,5 +1,6 @@
 const { conferirHash } = require("../src/lib/telefone");
 const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 
 // Em 5 minutos, uma pessoa usa 2 páginas que conferem a inscrição (crachá, certificado, QR Code, pesquisa, pagamento) e faz até 3 buscas pelo nome.
 const CONFERENCIAS_POR_CONEXAO = PESSOAS_POR_CONEXAO * 2;
@@ -18,7 +19,7 @@ const norm = (v) => String(v || "").trim().toLowerCase();
  */
 async function detalhesDaInscricao(inscricaoId, eventoId) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
-  const r = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${inscricaoId}?fields=*`, { headers });
+  const r = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${inscricaoId}?fields=*`, { headers });
   if (!r.ok) throw new Error(`leitura da inscrição falhou (${r.status})`);
   const i = (await r.json()).data || {};
   const saida = {
@@ -30,7 +31,7 @@ async function detalhesDaInscricao(inscricaoId, eventoId) {
     pagamentoInformado: avisoDoRegistro(i),
   };
   if (eventoId) {
-    const re = await fetch(`${DIRECTUS_URL}/items/eventos/${encodeURIComponent(eventoId)}?fields=*`, { headers });
+    const re = await fetchComPrazo(`${DIRECTUS_URL}/items/eventos/${encodeURIComponent(eventoId)}?fields=*`, { headers });
     const evento = re.ok ? (await re.json()).data || {} : {};
     let config = evento.cracha_config;
     if (typeof config === "string") { try { config = JSON.parse(config); } catch { config = null; } }
@@ -43,8 +44,8 @@ async function detalhesDaInscricao(inscricaoId, eventoId) {
     let validas = new Set();
     if (ids.length) {
       const [rr, rp] = await Promise.all([
-        fetch(`${DIRECTUS_URL}/items/respostas_inscricao?filter[inscricao][_eq]=${inscricaoId}&filter[pergunta][_in]=${ids.join(",")}&fields=*&sort=id&limit=50`, { headers }),
-        fetch(`${DIRECTUS_URL}/items/perguntas_evento?filter[id][_in]=${ids.join(",")}&fields=id,evento,momento&limit=10`, { headers }),
+        fetchComPrazo(`${DIRECTUS_URL}/items/respostas_inscricao?filter[inscricao][_eq]=${inscricaoId}&filter[pergunta][_in]=${ids.join(",")}&fields=*&sort=id&limit=50`, { headers }),
+        fetchComPrazo(`${DIRECTUS_URL}/items/perguntas_evento?filter[id][_in]=${ids.join(",")}&fields=id,evento,momento&limit=10`, { headers }),
       ]);
       respostas = rr.ok ? (await rr.json()).data || [] : [];
       validas = perguntasDoCracha(rp.ok ? (await rp.json()).data || [] : [], eventoId);
@@ -96,7 +97,7 @@ module.exports = async function (context, req) {
 
 async function verificar(context, body) {
   const { evento, modo, codigo, nome, id, telefone } = body;
-  const rosterRes = await fetch(
+  const rosterRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${encodeURIComponent(evento)}&fields=id,nome,codigo,presente,pago,telefone&limit=-1`,
     { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } },
   );

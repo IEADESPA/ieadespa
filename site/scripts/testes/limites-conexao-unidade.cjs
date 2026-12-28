@@ -59,6 +59,7 @@ global.fetch = async (url, op = {}) => {
   if (eventoFora && u.pathname.startsWith("/items/eventos")) return resposta(500, null);
   if (op.method === "PATCH" || op.method === "DELETE") return resposta(200, {});
   const f = (campo) => u.searchParams.get(`filter[${campo}][_eq]`);
+  if (u.pathname === "/items/contas_codigos" && (op.method === "POST" || u.searchParams.has("aggregate[count]"))) return resposta(200, [{ count: { id: "1" } }]); // o limite do próprio código: conta-codigo-unidade
   if (u.pathname === "/items/contas_codigos") return resposta(200, /^(maria|p\d+)@/.test(f("email")) ? [{ id: 1, codigo_hash: hashCodigo("123456"), expira_em: new Date(relogio + 600000).toISOString() }] : []);
   if (u.pathname === "/items/inscricoes_eventos") return resposta(200, inscricoes.filter((i) => !f("codigo") || i.codigo === f("codigo")));
   if (u.pathname === "/items/camiseta_pedidos") {
@@ -159,7 +160,7 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
   enviados = 0;
   eq([await repetir(7, () => chamar("SolicitarCodigoConta", { email: "joao@exemplo.org" })), enviados], [[200, 200, 200, 200, 200, 429, 429], 5], "5 códigos por e-mail em 15 minutos");
   eq((await chamar("SolicitarCodigoConta", { email: "ana@exemplo.org" })).status, 200, "outro e-mail não espera");
-  const { chaveDoAlvo, permitir } = require(`${API}/src/lib/rateLimit.js`);
+  const { chaveDoAlvo, contarErros, permitir, QUINZE_MINUTOS } = require(`${API}/src/lib/rateLimit.js`);
   eq(/^conta:[0-9a-f]{64}$/.test(chaveDoAlvo("conta", "joao@exemplo.org")), true, "a chave do limite não guarda o e-mail, o código nem o telefone");
 
   console.log("== servidor ocupado (503): a página repete sozinha, e isso não gasta o limite ==");
@@ -170,10 +171,19 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
 
   console.log("== a memória tem teto ==");
   permitir("antiga", 1);
-  for (let i = 0; i < 19000; i++) permitir(`outra:${i}`, 1);
+  for (let i = 0; i < 19000; i++) permitir(`outra:${i}`, 2);
   eq(permitir("antiga", 1), false, "19 mil chaves depois, a antiga continua contada");
-  for (let i = 0; i < 20000; i++) permitir(`mais:${i}`, 1);
-  eq(permitir("antiga", 1), true, "acima do teto, sai a mais antiga");
+  for (let i = 0; i < 20000; i++) permitir(`mais:${i}`, 2);
+  eq(permitir("antiga", 1), false, "acima do teto, quem chegou ao limite continua contado");
+  permitir("no meio", 2);
+  for (let i = 0; i < 20000; i++) permitir(`folga:${i}`, 2);
+  eq([permitir("no meio", 2), permitir("no meio", 2), permitir("no meio", 2)], [true, true, false], "e sai a mais antiga das que não chegaram");
+  const errado = (chave) => { const c = {}; return contarErros(c, chave, async () => { c.res = { status: 401 }; }, (r) => r.status === 401, 5).then(() => c.res.status); };
+  for (let i = 0; i < 5; i++) await errado("alvo");
+  for (let i = 0; i < 20001; i++) permitir(`nova:${i}`);
+  eq(await errado("alvo"), 429, "o alvo com 5 erros também continua");
+  relogio += QUINZE_MINUTOS + 1000;
+  eq([permitir("antiga", 1), await errado("alvo")], [true, 401], "e volta quando o tempo passa");
 
   console.log("== as páginas quando o limite chega ==");
   const pagina = (p) => fs.readFileSync(path.join(__dirname, "../../src/pages", p), "utf8");

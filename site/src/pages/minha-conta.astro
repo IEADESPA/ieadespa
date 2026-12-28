@@ -311,6 +311,8 @@ const config = await fetchConfiguracoes();
       const codigo = (document.getElementById("conta-codigo") as HTMLInputElement).value.trim();
       if (!email || !codigo) return;
 
+      const botao = formCodigo.querySelector<HTMLButtonElement>("button")!;
+      botao.disabled = true;
       avisoCodigo.textContent = "Verificando…";
       try {
         const res = await fetch(confirmarUrl, {
@@ -328,6 +330,8 @@ const config = await fetchConfiguracoes();
         await carregarConta(json.token, json.email);
       } catch {
         avisoCodigo.textContent = "Não foi possível verificar agora. Tente novamente em instantes.";
+      } finally {
+        botao.disabled = false;
       }
     });
 

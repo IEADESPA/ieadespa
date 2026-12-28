@@ -11,6 +11,7 @@ const net = require("node:net");
  * confirmadamente sem efeito nenhum (ver README, Fase 6).
  */
 const tentativas = new Map();
+const noLimite = new Map(); // as chaves que chegaram ao limite ficam à parte: chave nova não tira nenhuma delas
 
 const JANELA_MS = 5 * 60 * 1000;
 const QUINZE_MINUTOS = 15 * 60 * 1000;
@@ -21,7 +22,12 @@ const LIMITE = 20;
 const PESSOAS_POR_CONEXAO = 240;
 // Onde se confere um código ou um telefone, contam os ERROS no mesmo código, telefone ou conta, em 15 minutos.
 const ERROS_POR_ALVO = 10;
-const MAXIMO_DE_CHAVES = 20000; // uns 5 MB; acima disso, sai a mais antiga
+const MAXIMO_DE_CHAVES = 20000; // em cada mapa, uns 5 MB; acima disso, sai a mais antiga dele
+
+function guardar(mapa, chave, registro) {
+  if (mapa.size >= MAXIMO_DE_CHAVES) mapa.delete(mapa.keys().next().value);
+  mapa.set(chave, registro);
+}
 
 /**
  * true = pode seguir; false = bloqueado por excesso de tentativas.
@@ -30,21 +36,22 @@ const MAXIMO_DE_CHAVES = 20000; // uns 5 MB; acima disso, sai a mais antiga
  */
 function permitir(chave, limite = LIMITE, janelaMs = JANELA_MS) {
   const agora = Date.now();
-  const registro = tentativas.get(chave);
+  let registro = noLimite.get(chave) ?? tentativas.get(chave);
   if (!registro || agora > registro.fim) {
+    noLimite.delete(chave);
     tentativas.delete(chave); // a chave renovada vai para o fim da fila
-    if (tentativas.size >= MAXIMO_DE_CHAVES) tentativas.delete(tentativas.keys().next().value);
-    tentativas.set(chave, { fim: agora + janelaMs, contagem: 1 });
-    return true;
+    registro = { fim: agora + janelaMs, contagem: 0 };
+    guardar(tentativas, chave, registro);
   }
 
   registro.contagem += 1;
+  if (registro.contagem >= limite && tentativas.delete(chave)) guardar(noLimite, chave, registro);
   return registro.contagem <= limite;
 }
 
 /** Tira da conta uma chamada que `permitir` contou. */
 function devolver(chave) {
-  const registro = tentativas.get(chave);
+  const registro = noLimite.get(chave) ?? tentativas.get(chave);
   if (registro && registro.contagem > 0) registro.contagem -= 1;
 }
 

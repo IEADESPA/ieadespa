@@ -1,5 +1,6 @@
 const { conferirHash } = require("../src/lib/telefone");
 const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -42,7 +43,7 @@ module.exports = async function (context, req) {
 async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
-  const rosterRes = await fetch(
+  const rosterRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${encodeURIComponent(evento)}&fields=id,codigo,telefone,aguardando_vaga&limit=-1`,
     { headers },
   );
@@ -59,20 +60,20 @@ async function cancelar(context, { evento, codigo, telefone }) {
     return;
   }
 
-  const respostasRes = await fetch(
+  const respostasRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/respostas_inscricao?filter[inscricao][_eq]=${registro.id}&fields=id`,
     { headers },
   );
   const respostas = respostasRes.ok ? (await respostasRes.json()).data || [] : [];
   if (respostas.length) {
-    await fetch(`${DIRECTUS_URL}/items/respostas_inscricao`, {
+    await fetchComPrazo(`${DIRECTUS_URL}/items/respostas_inscricao`, {
       method: "DELETE",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(respostas.map((r) => r.id)),
     });
   }
 
-  const delRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
+  const delRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
     method: "DELETE",
     headers,
   });
@@ -88,13 +89,13 @@ async function cancelar(context, { evento, codigo, telefone }) {
   // CONFIRMADA de verdade, nunca quando quem cancelou já estava na fila.
   let promovido = false;
   if (!registro.aguardando_vaga) {
-    const esperaRes = await fetch(
+    const esperaRes = await fetchComPrazo(
       `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${encodeURIComponent(evento)}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
       { headers },
     );
     const espera = esperaRes.ok ? (await esperaRes.json()).data || [] : [];
     if (espera.length) {
-      const promoRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
+      const promoRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
         method: "PATCH",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ aguardando_vaga: false }),

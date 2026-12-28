@@ -136,9 +136,12 @@
 // lados mudaram a casca (o style.css da main; o index.html do ramo). Acima da v122 do ramo, para não colidir.
 // v124 (22/12/2026): #196, os restos do sistema antigo saíram da Estrutura (o botão antigo, os órgãos locais, os níveis e o formulário grande das
 // congregações): index.html, script.js, casca.js, catalogos-estrutura.js, meus-dados.js, reunioes.js, distritos.js e territorio.js mudaram junto.
-// v130 (22/12/2026): os Departamentos novos (#194): o index.html, o script.js, o style.css, o casca.js e o meus-dados.js. Só no ramo
-// deptos-relatorios-194; bem acima da v124 da main e dos outros ramos em construção, para não colidir.
-const CACHE_NOME = "ieadespa-app-shell-v130";
+// v125 (22/12/2026): as cartas do membro (#226) mudam o index.html, o script.js e o pessoas.js. Acima da v124 do ramo da Estrutura, para não colidir.
+// v126 (22/12/2026): a Carta de Recomendação sem empecilho (#241) muda o index.html, o script.js, o pessoas.js e o style.css. Acima da v125 do ramo das cartas (#226).
+// v127 (22/12/2026): os meses do batismo (#247): o index.html e o consagracoes.js. Acima da v126 da Carta (#241), para não colidir.
+// v135 (28/12/2026): os Departamentos novos (#194): o index.html, o script.js, o style.css, o casca.js e o meus-dados.js. A v130 a v134 são dos
+// outros ramos em construção, para não colidir.
+const CACHE_NOME = "ieadespa-app-shell-v135";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

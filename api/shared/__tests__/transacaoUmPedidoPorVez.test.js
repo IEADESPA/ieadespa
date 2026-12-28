@@ -35,7 +35,7 @@ class Request {
       t._activeRequest = this;
     }
     // a resposta chega depois (como a do banco); só então a transação aceita outro pedido
-    return new Promise((ok) => setImmediate(() => { if (t) t._activeRequest = null; const linhas = responder(texto); ok({ recordset: linhas, recordsets: [linhas], rowsAffected: [linhas.length] }); }));
+    return new Promise((ok) => setImmediate(() => { if (t) t._activeRequest = null; const linhas = responder(texto); ok({ recordset: linhas, recordsets: [linhas, []], rowsAffected: [linhas.length] }); }));
   }
 }
 const tipo = () => ({});

@@ -21,9 +21,14 @@ function escaparHtml(texto) {
 // Trava 7-C: o cliente SEM novas tentativas (o mesmo da comunicação, abaixo): o padrão do SDK repete o 429 esperando o Retry-After (minutos, com o limite da hora estourado) e a
 // rodada das 7h passava do tempo da função, atrasando as retenções e o aviso de risco. O 429 volta na hora como "não enviado": a notificação fica com EnviadaEmail = 0 e o
 // reenvio das regras obrigatórias (protecaoDb.reenviarEmailsPendentes) a manda depois.
-async function enviarEmailNotificacao({ email, titulo, mensagem, aguardarEntrega = true }) {
+// `prazoMs` (22/12/2026): o tempo máximo do envio, para quem precisa terminar antes de responder. O SDK não tem limite próprio: passou o prazo, o corte fecha a
+// conexão. Cortado antes de o serviço aceitar: false. O serviço aceita no 1º pedido (o envio) e o SDK ainda faz uma consulta: aceito e cortado nela, é true.
+async function enviarEmailNotificacao({ email, titulo, mensagem, aguardarEntrega = true, prazoMs = null }) {
   const emailClient = getClienteComunicado();
-  if (!emailClient || !email) return false;
+  if (!emailClient || !email || (prazoMs !== null && prazoMs <= 0)) return false;
+  let aceito = false;
+  const comPrazo = prazoMs === null ? undefined
+    : { abortSignal: AbortSignal.timeout(Math.ceil(prazoMs)), onResponse: (r) => { if (r.status >= 200 && r.status < 300) aceito = true; } };
   try {
     const poller = await emailClient.beginSend({
       senderAddress: REMETENTE,
@@ -33,11 +38,13 @@ async function enviarEmailNotificacao({ email, titulo, mensagem, aguardarEntrega
         html: `<p>${escaparHtml(mensagem).replace(/\n/g, "<br>")}</p>`
       },
       recipients: { to: [{ address: email }] }
-    });
+    }, comPrazo);
     if (aguardarEntrega) await poller.pollUntilDone();
     return true;
   } catch (e) {
-    console.error("[NOTIFICACOES] falha ao enviar e-mail:", e.message);
+    if (aceito) return true;
+    // só o código e o status: a mensagem do serviço pode conter o endereço de quem recebe
+    console.error("[NOTIFICACOES] falha ao enviar e-mail:", (e && (e.code || e.name)) || "erro", (e && e.statusCode) || "");
     return false;
   }
 }

@@ -18,7 +18,8 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { obterTrava } = require("./financeiroSeguro");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const regra = require("./finBlocos");
-const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
+const { hojeBrasilia } = require("./dataBrasilia");
+const { quemTemOCargo } = require("./quemTemOCargo");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const dataBr = (d) => iso(d).split("-").reverse().join("/");
@@ -484,15 +485,11 @@ async function lotesDaGrafica(pool, { loteId }) {
   };
 }
 
-// A liderança ativa da congregação @c (quem pode receber ou devolver o bloco): a mesma lista no rastreio da entrada e no "Entregue a" da saída,
-// e a mesma conferência quando a saída ou a entrada se grava (pessoaNaLista): o mesmo filtro, sobre "l" (Lideranca) junto de "m" (MembroReferencia).
-const LIDERANCA_ATIVA = `l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND ${acessoVigente("l")}`;
+// A liderança da congregação hoje (quem pode receber ou devolver o bloco), pela Estrutura e pelo cadastro antigo (shared/quemTemOCargo.js, a #238): a
+// mesma lista no rastreio da entrada e no "Entregue a" da saída, e a mesma conferência quando a saída ou a entrada se grava (pessoaNaLista).
 async function liderancaDaCongregacao(pool, congregacaoId) {
-  return (await pool.request().input("c", sql.Int, congregacaoId).query(`
-    SELECT m.MembroId, m.Nome, MIN(p.Nome) AS Papel
-    FROM Lideranca l JOIN MembroReferencia m ON m.MembroId = l.MembroId LEFT JOIN Papeis p ON p.PapelId = l.PapelId
-    WHERE ${LIDERANCA_ATIVA}
-    GROUP BY m.MembroId, m.Nome ORDER BY m.Nome`)).recordset.map((l) => ({ membroId: Number(l.MembroId), nome: l.Nome, papel: l.Papel || "" }));
+  return (await quemTemOCargo(pool.request(), { lugarId: congregacaoId })).map(({ membroId, nome, papel }) => ({ membroId, nome, papel }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 // A pessoa escolhida na saída ou na entrada é uma das que a tela oferece: o nome escrito, sempre; a matrícula, só se é da liderança ativa da
@@ -500,9 +497,7 @@ async function liderancaDaCongregacao(pool, congregacaoId) {
 // depois de achar o bloco, com a mesma recusa para a matrícula de fora da lista e para a que não existe (nada diz se a pessoa existe).
 async function pessoaNaLista(t, { membroId, congregacaoId, quemLevou = null }) {
   if (membroId === null || (quemLevou !== null && membroId === quemLevou)) return true;
-  const r = await pedidoNaTransacao(t).input("c", sql.Int, congregacaoId).input("m", sql.Int, membroId)
-    .query(`SELECT TOP 1 1 AS ok FROM Lideranca l JOIN MembroReferencia m ON m.MembroId = l.MembroId WHERE ${LIDERANCA_ATIVA} AND l.MembroId = @m`);
-  return !!r.recordset[0];
+  return (await quemTemOCargo(pedidoNaTransacao(t), { lugarId: congregacaoId, membroId })).length > 0;
 }
 const PESSOA_NAO_CONFERE = "A pessoa escolhida não confere.";
 
@@ -737,21 +732,17 @@ async function folhasDoBloco(pool, usuario, { geral, blocoId }) {
 // O bloco fica travado na transação: a devolução e a exceção da mesma folha nunca se cruzam. Regra de 24/11/2026 com o detalhe da r30: só as folhas
 // da entrega em curso (da primeira folha da saída ao fim); quem recebe o bloco que voltou em parte não marca as folhas de quem devolveu.
 // O papel de quem age, NA HORA do ato, para o histórico da folha (portão da parte 2, I2; migração 205): a sessão da Tesouraria Geral é a
-// "Tesouraria Geral"; a da congregação ou da área, o papel da liderança ativa da pessoa lá (uma por pessoa; se houver mais de uma, a da congregação
-// do bloco, depois a da área dela). Sem liderança na congregação nem na área, nenhum papel: o histórico mostra só o nome.
+// "Tesouraria Geral"; a da congregação ou da área, o cargo da pessoa lá hoje (shared/quemTemOCargo.js; com mais de um, o da congregação do bloco,
+// depois o da área dela). Sem cargo na congregação nem na área, nenhum papel: o histórico mostra só o nome.
 async function papelNaHora(t, { geral, membroId, congregacaoId }) {
   if (geral) return regra.papelNoHistorico({ geral: true });
-  const l = (await pedidoNaTransacao(t).input("m", sql.Int, membroId).input("c", sql.Int, congregacaoId || null).input("hoje", sql.Date, hojeBrasilia()).query(`
-    SELECT TOP 1 l.EscopoTipo, p.Nome AS Papel, cl.Nome AS Congregacao, al.Nome AS Area
-    FROM Lideranca l
-    LEFT JOIN Papeis p ON p.PapelId = l.PapelId
-    LEFT JOIN Congregacoes cl ON l.EscopoTipo = 'CONGREGACAO' AND cl.CongregacaoId = l.EscopoId
-    LEFT JOIN Areas al ON l.EscopoTipo = 'AREA' AND al.AreaId = l.EscopoId
-    WHERE l.MembroId = @m AND l.EscopoTipo IN ('CONGREGACAO', 'AREA') AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
-    ORDER BY CASE WHEN l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c THEN 0
-                  WHEN l.EscopoTipo = 'AREA' AND l.EscopoId = (SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c) THEN 1
-                  WHEN l.EscopoTipo = 'CONGREGACAO' THEN 2 ELSE 3 END, l.LiderancaId`)).recordset[0];
-  return l ? regra.papelNoHistorico({ escopoTipo: l.EscopoTipo, papel: l.Papel, congregacao: l.Congregacao, area: l.Area }) : null;
+  const cargos = await quemTemOCargo(pedidoNaTransacao(t), { tipo: null, membroId });
+  if (!cargos.length) return null;
+  const area = (await pedidoNaTransacao(t).input("c", sql.Int, congregacaoId || null).query("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c")).recordset[0];
+  const daCongregacao = (x) => x.tipo === "CONGREGACAO";
+  const x = cargos.find((y) => daCongregacao(y) && y.lugarId === Number(congregacaoId)) || cargos.find((y) => !daCongregacao(y) && area && y.lugarId === Number(area.AreaId))
+    || cargos.find(daCongregacao) || cargos[0];
+  return regra.papelNoHistorico({ escopoTipo: x.tipo, papel: x.papel, congregacao: x.lugar, area: x.lugar });
 }
 
 // A exceção da folha dentro de uma transação já aberta: a aba Folhas (registrarFolha) e a planilha de lançamentos (finLancamentosDb.salvar)

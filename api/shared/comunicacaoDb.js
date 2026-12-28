@@ -11,6 +11,7 @@ const { registrarAuditoria } = require("./auditoria");
 const cm = require("./comunicacao");
 const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { lerPrazoDias } = require("./canaisDb");
+const { temMedidaSql } = require("./medidaCautelar");
 const { obterTrava } = require("./financeiroSeguro");
 const { enviarEmailComunicado } = require("./notificacaoEmail");
 const { enviarPushNotificacao } = require("./notificacaoPush");
@@ -41,9 +42,9 @@ const doSistema = (categoria) => cm.CATEGORIAS_DO_SISTEMA.includes(categoria);
 const SEM_SISTEMA = (coluna) => `${coluna} NOT IN (${cm.CATEGORIAS_DO_SISTEMA.map((c) => `'${c}'`).join(", ") || "''"})`;
 const COM_SISTEMA = (coluna) => `${coluna} IN (${cm.CATEGORIAS_DO_SISTEMA.map((c) => `'${c}'`).join(", ") || "''"})`;
 const LISTA_DE_PROVA = cm.CATEGORIAS_DE_PROVA.map((c) => `'${c}'`).join(", ");
-// (Trava 7-C) A liderança da pessoa AGORA, para o aviso da crise: LiderAtivo (alguma Liderança vigente) e Suspenso (medida cautelar de suspensão do acesso, sem Liderança vigente).
+// (Trava 7-C) A liderança da pessoa AGORA, para o aviso da crise: LiderAtivo (alguma Liderança vigente) e Suspenso (medida cautelar que vale, shared/medidaCautelar.js, sem Liderança vigente).
 const LIDERANCA_DA_PESSOA_SQL = (a) => `CASE WHEN EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}) THEN 1 ELSE 0 END AS LiderAtivo,
-      CASE WHEN EXISTS (SELECT 1 FROM MedidasCautelares mc WHERE mc.MembroId = ${a}.MembroId AND mc.SuspenderAcessoSistema = 1)
+      CASE WHEN ${temMedidaSql(a)}
         AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}) THEN 1 ELSE 0 END AS Suspenso`;
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;

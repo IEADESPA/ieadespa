@@ -4,6 +4,7 @@
 // SQL Server de verdade está no roteiro ponta a ponta. O que importa aqui: a resposta de falha é UMA só, a tentativa é reservada antes de conferir, a sessão do
 // membro sem cargo não tem permissão, e o e-mail só serve ao "esqueci".
 process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
+process.env.PEDIR_CODIGO_MS = "0";   // e o prazo do pedido do código, o dele: respostaUniforme.test.js
 let mockRegras = [];
 let mockConsultas = [];
 let mockTransacoes = [];

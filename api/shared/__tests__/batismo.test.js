@@ -1,19 +1,8 @@
 // Testes da esteira de batismo (vB.11) — a aptidão (Art. 80 §2º) precisa
-// ser calculada certo nos 4 itens, e as duas vedações do §3º (mês da turma,
-// tipo de local) nunca podem passar quando a regra bloqueia.
+// ser calculada certo nos 4 itens, e a vedação do §3º (tipo de local)
+// nunca pode passar quando a regra bloqueia (os meses da turma: batismoMeses.test.js).
 const { criarPoolFalso } = require("./testUtils");
 const batismo = require("../batismo");
-
-describe("mesValidoParaTurma (Art. 80 §3º, I — só maio e outubro)", () => {
-  test("maio e outubro passam", () => {
-    expect(batismo.mesValidoParaTurma("2026-05-15")).toBe(true);
-    expect(batismo.mesValidoParaTurma("2026-10-03")).toBe(true);
-  });
-  test("qualquer outro mês é recusado", () => {
-    expect(batismo.mesValidoParaTurma("2026-03-01")).toBe(false);
-    expect(batismo.mesValidoParaTurma("2026-12-25")).toBe(false);
-  });
-});
 
 describe("localPermitido (Art. 80 §3º, II-III — vedação de rio/represa)", () => {
   test("templo e outro local aprovado passam", () => {

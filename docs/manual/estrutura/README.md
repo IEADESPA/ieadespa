@@ -26,12 +26,28 @@ virada do ano e os cultos para conferir. O filtro "Só o que eu preciso resolver
 
 ## 2. A ficha e os cultos
 
-A ficha mostra o nome, o número, o endereço e quem dirige. Na aba **Endereço e site**, a congregação guarda o
-endereço, o bairro (da lista da cidade), o CEP e o telefone, e vê como o site mostra. O lugar no mapa (o link do Google
-Maps) só a Secretaria Geral põe ou muda.
+A ficha mostra o nome, o número, o endereço e quem dirige. A aba **Endereço e site** tem o
+endereço, o bairro (da lista da cidade), o CEP, o telefone e como o site mostra.
+
+- **Quem muda é a Secretaria Geral**, porque o endereço vai ao site. O lugar no mapa (o link do Google Maps) também é só
+  dela.
+- **A congregação e a área pedem a mudança:** mudam os campos, escrevem o porquê e tocam em "Mandar o pedido à Geral".
+  Nada muda na ficha nem no site até a resposta. Só um pedido por vez.
+- **A Geral responde** em Agenda padrão, "Pedidos de mudança", com o endereço de hoje e o sugerido lado a lado. A ficha
+  também avisa ("Ver o pedido"). Aceito, a ficha e o site mudam. Para recusar, ela escreve o motivo.
+- **O pedido vale só para o que foi mudado.** Se pediram só o telefone, o endereço fica como estiver no dia da resposta. Se
+  a Geral mudou o mesmo campo depois do pedido, o sistema avisa e mostra o de hoje, e ela decide de novo.
+- **Se a Geral mudar direto na ficha** o que foi pedido, o pedido se encerra sozinho, como atendido.
+- **A Geral recebe um aviso no sino** a cada pedido novo. O aviso some sozinho, para todos da Geral, quando um deles
+  responde.
+- **Quem pediu recebe um aviso** no sino, com a resposta. Se a congregação fechar antes, também.
+
+Exemplo: a Congregação Vila Exemplo mudou de casa. A secretária escreve a rua nova e o porquê e manda o pedido. A Geral
+confere, aceita e muda também o link do Google Maps, porque o lugar no mapa não muda junto.
 
 Em **Cultos e pontos** ficam os cultos e os pontos de culto. A congregação segue a agenda padrão da Geral; para mudar
-um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Um ponto que parou de acontecer
+um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Os avisos no sino são os mesmos do endereço: a Geral
+é avisada do pedido, e quem pediu recebe a resposta, aceita ou recusada com o motivo. Um ponto que parou de acontecer
 sai pelo botão **Encerrar este ponto**: ele sai do site e da agenda, e os membros continuam na congregação.
 
 ## 3. O mapa
@@ -92,9 +108,15 @@ acesso ao sistema. Um aceite só vale para as três.
   cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
-  pessoa não entra mais pelo cargo. Ela continua a entrar como membro, para ver os próprios dados. Enquanto a medida
-  existir, **só a Geral** pode pôr essa pessoa num cargo de novo; o dirigente e a área veem "Só a Geral pode pôr esta
-  pessoa em cargo.".
+  pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios
+  dados. Quem tinha acesso dado em **Permissões** não entra até a Geral pôr a pessoa num cargo de novo.
+  - Enquanto a medida valer, **só a Geral** pode pôr essa pessoa num cargo; o dirigente e a área veem "Só a Geral pode pôr
+    esta pessoa em cargo.".
+  - **Quando a Geral põe de volta num cargo**, a medida deixa de valer e a pessoa volta a entrar na hora, com a mesma
+    senha. O acesso do cargo segue a regra de sempre: vale depois do termo aceito, na data em que o cargo começa. Se vier
+    uma medida nova, ela fecha de novo.
+  - **Em Permissões › Conceder em lote** (o mesmo acesso a várias pessoas de uma vez), quem tem a medida fica
+    de fora, e a lista diz o motivo. Para repor, a Geral dá o cargo só a essa pessoa.
 - Cada pessoa vê os próprios cargos em **Minha vida › O meu acesso no sistema**: onde vê cada módulo e por qual cargo,
   e o que ainda falta para um cargo valer.
 

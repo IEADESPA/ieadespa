@@ -41,7 +41,7 @@ function ficha(id, semDirigente = false) {
 function endereco(id, nivel) {
   const c = CONGS[id];
   return Object.assign({ endereco: "Rua Sete, 410", bairroId: c.bairroId, bairro: c.bairro, cidade: "Parauapebas", estado: "PA", cep: "68515-000", telefone: "(94) 90000-0007",
-    mapsUrl: "https://www.google.com/maps/@-6.0600,-49.9000,17z", temLugar: true, podeMudarLink: nivel === "geral" },
+    mapsUrl: "https://www.google.com/maps/@-6.0600,-49.9000,17z", temLugar: true, podeMudarLink: nivel === "geral", pedido: null, recusa: null },
   nivel === "geral" ? { quemMudou: [{ quando: "2026-09-20", quem: "Débora Teste", oQue: "o telefone" }, { quando: "2026-08-02", quem: "Secretaria Geral", oQue: "o link do mapa" }] } : {});
 }
 const BAIRROS = Object.values(CONGS).map((c) => ({ bairroId: c.bairroId, nome: c.bairro, rural: false }));
@@ -153,4 +153,4 @@ function responder(estado, metodo, u, corpo) {
   return null;
 }
 
-module.exports = { novoEstado, responder, HOJE, CONGS, MUDANCAS };
+module.exports = { endereco, novoEstado, responder, HOJE, CONGS, MUDANCAS };

@@ -59,11 +59,14 @@ async function principal() {
   const hoje = L.hojeBr(), ano = Number(hoje.slice(0, 4));
   const mand = (cargoId, pos, tipo, id, membro, ini, fimD, enc, mot) => q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, EncerradoEm, Motivo)
     VALUES (@c, @p, @t, @i, @m, @ini, @fim, @enc, @mot)`, { c: cargoId, p: pos, t: tipo, i: id, m: membro, ini, fim: fimD, enc: enc || null, mot: mot || null });
-  const jan = `${ano}-01-05`, dez = `${ano}-12-31`;
+  // a #230: a diretoria do ano começa em 1º de janeiro e o Carlos sai em 20/01, ou hoje, se 20/01 ainda não chegou (com 05/01 e 20/01 fixos, na primeira
+  // semana do ano ninguém tinha tomado posse, e até 20/01 a saída estava no futuro)
+  const jan = `${ano}-01-01`, dez = `${ano}-12-31`;
+  const saida = hoje < `${ano}-01-20` ? hoje : `${ano}-01-20`;
   await mand(dir, 1, "CONGREGACAO", vn, M.abel, jan, dez);
   await mand(sec, 1, "CONGREGACAO", vn, M.debora, jan, dez);
   await mand(sec, 2, "CONGREGACAO", vn, M.paulo, jan, dez);
-  await mand(tes, 1, "CONGREGACAO", vn, M.carlos, jan, dez, `${ano}-01-20`, "SAIDA_DO_ROL");
+  await mand(tes, 1, "CONGREGACAO", vn, M.carlos, jan, dez, saida, "SAIDA_DO_ROL");
   await mand(tes, 2, "CONGREGACAO", vn, M.sueli, jan, dez);
   await mand(dir, 1, "CONGREGACAO", cj, M.ivan, jan, dez);
   await mand(dir, 1, "CONGREGACAO", ms, M.ivan, `${ano - 1}-01-05`, `${ano - 1}-12-31`);   // o de Monte Sião venceu em 31/12 do ano passado
@@ -102,7 +105,7 @@ async function principal() {
   ok(JSON.stringify(rot) === JSON.stringify(["Dirigente", "Vice-dirigente", "1º secretário", "2º secretário", "1º tesoureiro", "2º tesoureiro"]), "a diretoria na ordem da lista fixa", rot);
   ok(b.diretoria.linhas[0].nome === "Pr. Abel Nogueira E2E400" && b.diretoria.linhas[0].ate === dez, "o dirigente com o título e o fim do mandato", b.diretoria.linhas[0]);
   const tes1 = b.diretoria.linhas[4];
-  ok(tes1.vago && tes1.vagoDesde === `${ano}-01-20` && tes1.quemSaiu === "Carlos", "o 1º tesoureiro vago desde o dia em que o Carlos saiu", tes1);
+  ok(tes1.vago && tes1.vagoDesde === saida && tes1.quemSaiu === "Carlos", "o 1º tesoureiro vago desde o dia em que o Carlos saiu", tes1);
   ok(b.diretoria.linhas[1].vago && b.diretoria.linhas[1].vagoDesde === null, "o vice que nunca teve ninguém: vago sem data");
   ok(b.diretoria.vagos === 2, "2 vagos (o vice e o 1º tesoureiro)", b.diretoria.vagos);
   ok(b.pontos.length === 2 && b.pontos[0].nome === "Altamira E2E400" && b.pontos[0].hora === "19:30" && b.pontos[0].diaSemana === 4

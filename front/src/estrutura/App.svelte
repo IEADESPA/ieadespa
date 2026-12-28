@@ -246,7 +246,7 @@
         {:else if nav.rota.tela === "agenda"}<AgendaPadrao celular={tela.celular} />
         {:else if nav.rota.tela === "agendaDomingos"}<AgendaDomingos celular={tela.celular} />
         {:else if nav.rota.tela === "ceias"}<CeiasGerais celular={tela.celular} />
-        {:else if nav.rota.tela === "pedidosAgenda"}{@const r = nav.rota}<PedidosAgenda pedidoId={r.pedidoId} celular={tela.celular} />
+        {:else if nav.rota.tela === "pedidosAgenda"}{@const r = nav.rota}<PedidosAgenda pedidoId={r.pedidoId} enderecoId={r.enderecoId ?? null} celular={tela.celular} />
         {:else if nav.rota.tela === "mapa"}<Mapa celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "bairros"}<BairrosCidade celular={tela.celular} />
         {:else if nav.rota.tela === "areas"}<AreasNumeros celular={tela.celular} />

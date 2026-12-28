@@ -4,10 +4,12 @@
 // com a congregação da pessoa no escopo.
 const consultas = [];
 let respostas = [];
-jest.mock("../db", () => ({
-  getPool: async () => ({ request: () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => { mockConsultas.push({ sql: texto, inputs: { ...inputs } }); return { recordset: mockRespostas.length ? mockRespostas.shift() : [], rowsAffected: [0] }; } }; return r; } }),
-  sql: new Proxy({}, { get: () => () => undefined })
-}));
+jest.mock("../db", () => {
+  const novaRequisicao = () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => { mockConsultas.push({ sql: texto, inputs: { ...inputs } }); return { recordset: mockRespostas.length ? mockRespostas.shift() : [], rowsAffected: [0] }; } }; return r; };
+  class Transaction { async begin() {} async commit() {} async rollback() {} }
+  class Request { constructor() { return novaRequisicao(); } }
+  return { getPool: async () => ({ request: novaRequisicao }), sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
+});
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../storage", () => ({ urlComSas: (u) => u, salvarFoto: jest.fn(async () => "u"), salvarDocumento: jest.fn(async () => "u") }));
 jest.mock("../directusContas", () => ({ garantirContaSite: jest.fn(async () => true) }));

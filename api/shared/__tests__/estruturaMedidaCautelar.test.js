@@ -24,6 +24,7 @@ const vagoDb = require("../estruturaVagoDb");
 
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const gravou = () => mockConsultas.filter((c) => /INSERT INTO EstruturaMandatos|UPDATE EstruturaMandatos/.test(c.sql));
+const marcou = () => mockConsultas.filter((c) => /UPDATE MedidasCautelares SET RepostaEm/.test(c.sql));
 const daMedida = () => mockConsultas.filter((c) => /FROM MedidasCautelares/.test(c.sql));
 beforeEach(() => { mockRegras = []; mockConsultas = []; });
 
@@ -53,12 +54,13 @@ describe("o \"Dar a posse\" de quem tem medida cautelar que suspende o acesso", 
     expect(r.erro).toEqual({ status: 403, body: { sucesso: false, mensagem: SO_A_GERAL } });
     expect(r.erro.body.mensagem).not.toMatch(/medida|cautelar|suspens/i);
     expect(gravou()).toHaveLength(0);
+    expect(marcou()).toHaveLength(0);
   });
   test("a consulta olha só a medida que suspende o acesso, daquela pessoa", async () => {
     banco({ suspensa: true });
     await estruturaDb.porNoCargo(await getPool(), DIRIGENTE, posse(), HOJE);
     expect(daMedida()).toHaveLength(1);
-    expect(daMedida()[0].sql).toMatch(/WHERE MembroId = @m AND SuspenderAcessoSistema = 1/);
+    expect(daMedida()[0].sql).toMatch(/WHERE MembroId = @m AND SuspenderAcessoSistema = 1 AND RepostaEm IS NULL/);
     expect(daMedida()[0].inputs.m).toBe(31);
   });
   test("sem a medida (ou com a medida só das chaves e das contas), o dirigente põe como sempre", async () => {
@@ -66,6 +68,7 @@ describe("o \"Dar a posse\" de quem tem medida cautelar que suspende o acesso", 
     const r = await estruturaDb.porNoCargo(await getPool(), DIRIGENTE, posse(), HOJE);
     expect(r.erro).toBeUndefined();
     expect(gravou().length).toBeGreaterThan(0);
+    expect(marcou()).toHaveLength(0);   // só a Geral repõe: quem não é da Geral nunca marca (#224)
   });
   test("a Geral põe a pessoa suspensa (a Geral decide quando repor): passa, sem nem consultar a medida", async () => {
     banco({ suspensa: true });
@@ -73,6 +76,8 @@ describe("o \"Dar a posse\" de quem tem medida cautelar que suspende o acesso", 
     expect(r.erro).toBeUndefined();
     expect(gravou().length).toBeGreaterThan(0);
     expect(daMedida()).toHaveLength(0);
+    expect(marcou()).toHaveLength(1);   // e a medida deixa de valer, daquela pessoa (#224)
+    expect(marcou()[0].inputs).toEqual({ m: 31 });
   });
 });
 

@@ -37,6 +37,8 @@ const { comConflito, violouUnicidade } = require("../shared/violacaoUnica");
 const distritosDb = require("../shared/distritosDb");
 const { lerPrazo } = require("../shared/prazoAcesso");
 const { HOJE_BRASILIA_SQL } = require("../shared/dataBrasilia");
+const { temMedidaQueVale, marcarReposicao } = require("../shared/medidaCautelar");
+const { emTransacao } = require("../shared/transacaoCurta");
 
 // v7.3 — quem sai da liderança de uma congregação/Área/departamento obriga a troca de senha dos canais
 // oficiais dele (Regimento Art. 160, §4º, I). Falha aqui nunca derruba a operação de liderança: a próxima
@@ -98,7 +100,9 @@ async function escopoExiste(pool, escopoTipo, escopoId) {
 
 // Concede ou atualiza a liderança de UMA pessoa — usado tanto pelo POST
 // individual quanto, em loop, pelo POST em lote. Retorna { sucesso, mensagem }.
-async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
+// Quem tem medida cautelar que vale (#224): sozinha, a Geral a repõe, e a medida deixa de valer na mesma transação do cargo; no lote ela fica de fora.
+const NO_LOTE_COM_MEDIDA = "Ficou de fora: tem medida cautelar com o acesso suspenso. Para repor, dê o cargo só a esta pessoa.";
+async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = false } = {}) {
   const { escopoTipo } = dados;
   // #148: o prazo em meses OU por data exata (shared/prazoAcesso.js); a data no passado, os dois juntos e o que não é número nem data voltam com a mensagem
   const prazo = lerPrazo(dados);
@@ -121,6 +125,13 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   if (papel.recordset.length === 0) {
     return { sucesso: false, mensagem: "Papel inválido." };
   }
+  const comMedida = await temMedidaQueVale(pool, membroId);
+  if (emLote && comMedida) return { sucesso: false, mensagem: NO_LOTE_COM_MEDIDA };
+  // grava o cargo; com a medida, numa transação só com a marca da reposição (se o cargo passou a valer)
+  const gravarCargo = (gravar) => (!comMedida ? gravar(pool) : emTransacao(pool, async ({ executor, transacao }) => {
+    await gravar(executor);
+    if (await distritosDb.linhaVigente(executor, membroId)) await marcarReposicao(transacao, membroId, usuarioId);
+  }));
   const existente = await pool.request().input("id", sql.Int, membroId).query(`SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id`);
   const jaTemAcesso = existente.recordset.length > 0;
 
@@ -163,22 +174,23 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
   }
 
   if (jaTemAcesso) {
-    const request = pool.request()
-      .input("id", sql.Int, membroId)
-      .input("papelId", sql.Int, papelId)
-      .input("escopoTipo", sql.NVarChar(30), escopoTipo)
-      .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null);
-    let query = `UPDATE Lideranca SET PapelId = @papelId, EscopoTipo = @escopoTipo, EscopoId = @escopoId`;
-    if (ativoAte) {
-      request.input("ativoAte", sql.Date, ativoAte);
-      query += `, AtivoAte = @ativoAte`;
-    } else if (duracaoMeses) {
-      request.input("duracaoMeses", sql.Int, duracaoMeses);
-      query += `, AtivoAte = DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL})`;
-    }
-    query += ` WHERE MembroId = @id`;
     const delegados = await delegadosAtivosDoMembro(pool, membroId);
-    await request.query(query);
+    await gravarCargo((executor) => {
+      const request = executor.request()
+        .input("id", sql.Int, membroId)
+        .input("papelId", sql.Int, papelId)
+        .input("escopoTipo", sql.NVarChar(30), escopoTipo)
+        .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null);
+      let query = `UPDATE Lideranca SET PapelId = @papelId, EscopoTipo = @escopoTipo, EscopoId = @escopoId`;
+      if (ativoAte) {
+        request.input("ativoAte", sql.Date, ativoAte);
+        query += `, AtivoAte = @ativoAte`;
+      } else if (duracaoMeses) {
+        request.input("duracaoMeses", sql.Int, duracaoMeses);
+        query += `, AtivoAte = DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL})`;
+      }
+      return request.query(`${query} WHERE MembroId = @id`);
+    });
     if (mudaPapelOuEscopo && delegados.length > 0) {
       await pool.request().input("id", sql.Int, membroId).query(`
         UPDATE DelegacoesAcesso SET Status = 'CANCELADA'
@@ -187,19 +199,19 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId) {
     // cargo ALTERADO: as sessões abertas (dela e dos delegados) caem na hora; no login seguinte a sessão já nasce com o cargo novo
     await derrubarAcessos(pool, membroId, { delegados });
   } else {
-    const request = pool.request()
-      .input("membroId", sql.Int, membroId)
-      .input("papelId", sql.Int, papelId)
-      .input("escopoTipo", sql.NVarChar(30), escopoTipo)
-      .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null)
-      .input("duracaoMeses", sql.Int, duracaoMeses || null)
-      .input("ativoAte", sql.Date, ativoAte || null);
     try {
-      await request.query(`
+      await gravarCargo((executor) => executor.request()
+        .input("membroId", sql.Int, membroId)
+        .input("papelId", sql.Int, papelId)
+        .input("escopoTipo", sql.NVarChar(30), escopoTipo)
+        .input("escopoId", sql.Int, escopoId ? auth.idDeRota(escopoId) : null)
+        .input("duracaoMeses", sql.Int, duracaoMeses || null)
+        .input("ativoAte", sql.Date, ativoAte || null)
+        .query(`
         INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte)
         VALUES (@membroId, @papelId, @escopoTipo, @escopoId,
                 CASE WHEN @ativoAte IS NOT NULL THEN @ativoAte WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL}) END)
-      `);
+      `));
     } catch (erro) {
       // UX_Lideranca_Membro (migração 124): outro pedido concedeu acesso à MESMA pessoa entre a conferência acima e a gravação. Num lote, só esta pessoa é recusada.
       if (!violouUnicidade(erro)) throw erro;
@@ -341,7 +353,7 @@ module.exports = comConflito(async function (context, req) {
       }
 
       const resultado = await concederOuAtualizarLideranca(
-        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, duracaoMeses, ativoAte }, usuarioId
+        pool, { membroId, papelId, escopoTipo, escopoId: escopoIdEfetivo, duracaoMeses, ativoAte }, usuarioId, { emLote: true }
       );
       resultados.push(Object.assign({ membroId }, resultado));
     }

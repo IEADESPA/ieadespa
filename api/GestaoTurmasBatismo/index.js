@@ -14,7 +14,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
-const { mesValidoParaTurma, localPermitido, efetivarTurma, turmaNoEscopo } = require("../shared/batismo");
+const { lerMeses, textoDosMeses, mesValidoParaTurma, localPermitido, efetivarTurma, turmaNoEscopo } = require("../shared/batismo");
 const { exigirGeral, ehGeral, pessoaAlcancavel, congregacaoNoEscopo, FORA_DO_ESCOPO } = require("../shared/escopoRotas");
 const afmDb = require("../shared/afmDb");
 
@@ -68,8 +68,9 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe dataBatismo, local e tipoLocal." } };
       return;
     }
-    if (!mesValidoParaTurma(dataBatismo)) {
-      context.res = { status: 400, body: { sucesso: false, mensagem: "Batismo só pode ser marcado pra maio ou outubro (Regimento, Art. 80 §3º, I)." } };
+    const meses = await lerMeses(pool.request());
+    if (!mesValidoParaTurma(dataBatismo, meses)) {
+      context.res = { status: 400, body: { sucesso: false, mensagem: `O batismo só pode ser marcado nos meses que a Secretaria Geral escolheu: ${textoDosMeses(meses)}.` } };
       return;
     }
     if (!localPermitido(tipoLocal)) {

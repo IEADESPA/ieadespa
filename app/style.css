@@ -668,6 +668,19 @@ h3 { text-align: left; color: var(--cor-primaria); margin: 0 0 12px; font-weight
   .rolagem-tabela { max-width: 100%; }
 }
 
+/* As cartas de trânsito (#241): no telefone cada carta é uma linha da lista, com os botões embaixo, sem rolar para o lado. O cabeçalho some da vista e o rótulo
+   vem do data-rotulo de cada célula. No notebook continua a tabela. */
+@media (max-width: 640px) {
+  .tabela-frequencia.tabela-cartas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabela-cartas tbody { display: block; }
+  .tabela-cartas tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px; }
+  .tabela-cartas tbody tr + tr { border-top: 1px solid var(--cor-linha); }
+  .tabela-frequencia.tabela-cartas tbody tr:nth-child(n) td { padding: 0; border: none; background: transparent; white-space: normal; }
+  .tabela-cartas td[data-rotulo]::before { content: attr(data-rotulo) ": "; color: var(--cor-texto-suave); }
+  .tabela-cartas td.acoes-inline { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .tabela-cartas .acoes-inline .btn-link { min-height: 44px; }
+}
+
 @media (max-width: 640px) {
   .cal-grade-mes { gap: 2px; }
   .cal-dia { min-height: 52px; padding: 3px 4px; }

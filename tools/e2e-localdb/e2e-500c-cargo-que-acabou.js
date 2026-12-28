@@ -10,6 +10,10 @@
 //   5. a medida cautelar (pela rota de verdade, a Geral): a senha certa recebe "Acesso suspenso", sem sessão; o aparelho lembrado não abre; a senha errada
 //      recebe a resposta de sempre (não conta da medida); a Geral repõe o cargo e ele volta a entrar com o cargo; o prazo do cargo reposto vence e ele entra como
 //      membro, com a mesma senha (#212); uma medida nova volta a barrar; a medida SEM a suspensão do acesso não barra o cargo que acabou;
+//   5b. (#224) quem a Geral repõe pela ESTRUTURA entra, aceita o termo e recebe o acesso; o pastor de área não repõe (e nada muda); o acesso sem cargo dado
+//      pela Geral também repõe; a medida, a reposição e o fim do cargo no MESMO dia: entra como membro; o cargo que não gravou não deixa a marca; o lote deixa
+//      de fora quem tem a medida e diz na lista; reposta e depois sem cargo, a pessoa volta a ser posta também pelo pastor de área (a regra é uma só);
+//      medida nova depois da reposição barra de novo. E a migração 230 sobre dados antigos: preenche pela regra do dia, e o que não dá para decidir fica barrado;
 //   6. a 2ª etapa da Geral: o cargo acaba entre a senha e a chave — a etapa não abre sessão ("entre de novo"); a senha de novo entra como membro, sem a chave;
 //      a medida aplicada depois barra, com a mesma mensagem;
 //   7. a resposta errada é a MESMA para quem teve cargo, quem nunca teve, quem tem a medida e quem não existe; lixo e injeção: nunca 500, nunca sessão.
@@ -175,6 +179,108 @@ async function principal() {
   ok(leve.status === 201 && ehMembro(eTiago), "#212: a medida que não suspende o acesso (só as chaves do templo) não barra quem teve o cargo vencido", resumo(eTiago));
 
   // ------------------------------------------------------------------------------------------------------------------
+  console.log("== 5b. #224: a Geral repõe pela Estrutura; o mesmo dia; o lote ==");
+  const GERAL = () => L.GERAL(samuel, ["pessoas", "permissoes", "estrutura"]);
+  const PASTOR = () => L.LIDER(davi, ["estrutura"], [VN], "AREA");
+  const POSSE = (token, membroId, posicao, extra = {}) => chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "mandatos" }, token,
+    corpo: { cargoId: sec, posicao, lugar: { tipo: "CONGREGACAO", id: vn }, membroId, inicio: hoje, ...extra } });
+  const sec = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Secretário'");
+  const dir = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Dirigente'");   // na congregação, a Geral só põe o dirigente (r36)
+  const REPOR = (membroId, extra = {}) => chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: GERAL(),
+    corpo: { membroId, papelId: dirigente, escopoTipo: "CONGREGACAO", escopoId: vn, duracaoMeses: 12, ...extra } });
+  const marcadas = (m) => escalar("SELECT COUNT(*) FROM MedidasCautelares WHERE MembroId = @m AND RepostaEm IS NOT NULL", { m });
+  const caio = await pessoa("Caio dirigente reposto pela Estrutura");
+  await cargo(caio, dirigente, "CONGREGACAO", vn, null);
+  const mCaio = await MEDIDA(caio);
+  ok(mCaio.status === 201 && barrado(await entrar(caio, SENHA)), "o Caio, dirigente, recebe a medida: a entrada barra", resumo(mCaio));
+  const pPastor = await POSSE(PASTOR(), caio, 1);
+  ok(pPastor.status === 403 && pPastor.body.mensagem === "Só a Geral pode pôr esta pessoa em cargo." && (await marcadas(caio)) === 0 && barrado(await entrar(caio, SENHA)),
+    "o pastor de área não repõe: 403, a medida segue sem a marca e a entrada continua barrada", resumo(pPastor));
+  const pFalha = await POSSE(GERAL(), caio, 9, { cargoId: dir });
+  ok(pFalha.status >= 400 && (await marcadas(caio)) === 0, "a posse da Geral que não grava (a posição que não existe) não deixa a marca", resumo(pFalha));
+  // a gravação cai no meio (a trilha falha, por um gatilho do roteiro): nem o cargo nem a marca ficam, pela Estrutura e pela Liderança
+  const caindo = async (fazer) => {
+    await q(`CREATE TRIGGER TR_E2E500C_cai ON AuditLog AFTER INSERT AS IF EXISTS (SELECT 1 FROM inserted WHERE Tabela IN (N'EstruturaMandatos', N'MedidasCautelares')) THROW 51000, 'caiu no meio (roteiro)', 1`);
+    try { return await fazer(); } catch (e) { return { status: 500, body: { sucesso: false, mensagem: String(e && e.message) } }; } finally { await q("DROP TRIGGER TR_E2E500C_cai"); }
+  };
+  const cEstrutura = await caindo(() => POSSE(GERAL(), caio, 1, { cargoId: dir }));
+  const cLideranca = await caindo(() => REPOR(caio));
+  ok(cEstrutura.status >= 500 && cLideranca.status >= 500 && (await marcadas(caio)) === 0 && Number(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE MembroId = @m", { m: caio })) === 0
+    && (await escalar("SELECT CONVERT(char(10), AtivoAte, 23) FROM Lideranca WHERE MembroId = @m", { m: caio })) === ontem && barrado(await entrar(caio, SENHA)),
+  "a gravação que cai no meio desfaz o cargo E a marca: ele continua barrado", `${resumo(cEstrutura)} | ${resumo(cLideranca)}`);
+  const pGeral = await POSSE(GERAL(), caio, 1, { cargoId: dir });
+  ok(pGeral.status === 201 && Number.isInteger(pGeral.body.termoId) && (await marcadas(caio)) === 1, "a Geral dá a posse de dirigente pela Estrutura, e a medida fica marcada como reposta", resumo(pGeral));
+  const eCaio = await entrar(caio, SENHA);
+  ok(ehMembro(eCaio), "#224: reposto pela Estrutura, ele entra com a mesma senha (antes: \"Acesso suspenso\")", resumo(eCaio));
+  const aCaio = eCaio.body.token ? await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(pGeral.body.termoId) }, token: eCaio.body.token,
+    corpo: { frase: true, senha: SENHA }, headers: { ...ip(), ...UA } }) : { status: 0, body: {} };
+  ok(aCaio.status === 200 && aCaio.body.entrada && aCaio.body.entrada.sucesso === true, "#224: e aceita o termo de posse", resumo(aCaio));
+  const sCaio = sessaoDe(await entrar(caio, SENHA));
+  ok(!!sCaio && sCaio.via === "SENHA" && (sCaio.concessoes || []).some((c) => c.origem === "CARGO"), "#224: a entrada seguinte já vem com o acesso do cargo", JSON.stringify(sCaio && sCaio.concessoes));
+  await q("UPDATE EstruturaMandatos SET EncerradoEm = @h, Motivo = N'TIRADO' WHERE MembroId = @m AND EncerradoEm IS NULL", { h: hoje, m: caio });
+  ok(ehMembro(await entrar(caio, SENHA)), "M-1: medida, reposição e fim do cargo da Estrutura no mesmo dia: entra como membro");
+  const pPastor2 = await POSSE(PASTOR(), caio, 1);
+  ok(pPastor2.status === 201, "M-2: a medida que já não vale também não impede o pastor de área de pôr em cargo", resumo(pPastor2));
+  const mCaio2 = await MEDIDA(caio);
+  ok(mCaio2.status === 201 && barrado(await entrar(caio, SENHA)) && (await POSSE(PASTOR(), caio, 1)).status === 403, "a medida NOVA depois da reposição barra de novo, na entrada e na posse", resumo(mCaio2));
+
+  const nilo = await pessoa("Nilo reposto no mesmo dia");
+  await cargo(nilo, dirigente, "CONGREGACAO", vn, null);
+  await MEDIDA(nilo);
+  const semPrazo = await REPOR(nilo, { duracaoMeses: undefined });
+  ok(semPrazo.body.sucesso === true && (await marcadas(nilo)) === 0 && barrado(await entrar(nilo, SENHA)), "mexer no cargo sem dar prazo novo (o fim continua no passado) não repõe: segue barrado", resumo(semPrazo));
+  const rNilo = await REPOR(nilo);
+  ok(rNilo.body.sucesso === true && (await marcadas(nilo)) === 1, "a Geral repõe pela tela de Liderança: a medida fica marcada", resumo(rNilo));
+  await q("UPDATE Lideranca SET AtivoAte = @o WHERE MembroId = @m", { o: ontem, m: nilo });
+  ok(ehMembro(await entrar(nilo, SENHA)), "M-1: medida, reposição e fim do cargo de Liderança no mesmo dia: entra como membro (antes: barrado)");
+
+  const ivo = await pessoa("Ivo com medida no lote"), raul = await pessoa("Raul do lote");
+  for (const m of [ivo, raul]) await cargo(m, dirigente, "CONGREGACAO", vn, null);
+  await MEDIDA(ivo);
+  const lote = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", binding: { membroId: "lote" }, token: GERAL(),
+    corpo: { membroIds: [ivo, raul], papelId: dirigente, escopoTipo: "CONGREGACAO", escopoId: vn, duracaoMeses: 12 } });
+  const doLote = (m) => ((lote.body && lote.body.resultados) || []).find((x) => x.membroId === m) || {};
+  ok(doLote(raul).sucesso === true && doLote(ivo).sucesso === false && /medida cautelar/i.test(String(doLote(ivo).mensagem)),
+    "o lote renova o Raul, deixa o Ivo de fora e diz por quê na lista", resumo(lote));
+  ok((await marcadas(ivo)) === 0 && barrado(await entrar(ivo, SENHA)) && (await escalar("SELECT CONVERT(char(10), AtivoAte, 23) FROM Lideranca WHERE MembroId = @m", { m: ivo })) === ontem,
+    "o Ivo continua barrado, com o cargo dele como estava");
+
+  const lia = await pessoa("Lia com acesso sem cargo", { sexo: "F" });
+  await cargo(lia, dirigente, "CONGREGACAO", vn, null);
+  await MEDIDA(lia);
+  const daqui30 = await escalar("SELECT CONVERT(char(10), DATEADD(day, 5, CAST(@h AS date)), 23)", { h: hoje });
+  const semCargo = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "sem-cargo" }, token: GERAL(),
+    corpo: { membroId: lia, perfilCargoId: sec, lugar: { tipo: "CONGREGACAO", id: vn }, fim: daqui30, motivo: "Ajuda na secretaria (roteiro, dado de mentira)" } });
+  ok(semCargo.status === 201 && ehMembro(await entrar(lia, SENHA)), "o acesso sem cargo dado pela Geral também repõe", resumo(semCargo));
+
+  // a migração 230 sobre dados de ANTES dela: a coluna some e a migração roda de novo, duas vezes
+  const antigos = {};
+  for (const [k, rotulo] of [["reposto", "Antigo reposto"], ["barrado", "Antigo barrado"], ["mesmoDia", "Antigo do mesmo dia"], ["estrutura", "Antigo reposto na Estrutura"], ["virada", "Antigo renovado na virada"]]) antigos[k] = await pessoa(rotulo);
+  const dia = (n) => escalar("SELECT CONVERT(char(10), DATEADD(day, @n, CAST(@h AS date)), 23)", { n, h: hoje });
+  await q("ALTER TABLE MedidasCautelares DROP COLUMN RepostaEm");
+  const medidaAntiga = (m, d) => q("INSERT INTO MedidasCautelares (MembroId, Motivo, SuspenderAcessoSistema, DataAplicacao) VALUES (@m, N'antiga (dado de mentira)', 1, @d)", { m, d });
+  const mandatoAntigo = (m, pos, postoEm) => q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoEm, EncerradoEm, Motivo)
+    VALUES (@c, @p, N'CONGREGACAO', @l, @m, @i, @f, @pe, @f, N'TIRADO')`, { c: sec, p: pos, l: vn, m, i: postoEm, f: ontem, pe: `${postoEm}T15:00:00` });
+  const [d30, d10] = [await dia(-30), await dia(-10)];
+  await cargo(antigos.reposto, dirigente, "CONGREGACAO", vn, d10); await medidaAntiga(antigos.reposto, d30);
+  await cargo(antigos.barrado, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.barrado, d30);
+  await cargo(antigos.mesmoDia, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.mesmoDia, d30); await mandatoAntigo(antigos.mesmoDia, 1, d30);
+  await cargo(antigos.estrutura, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.estrutura, d30); await mandatoAntigo(antigos.estrutura, 2, d10);
+  // a virada do ano: o mandato do ano que vem num dia depois da medida, com o registro do lote na trilha, como estruturaViradaDb.mandar grava
+  await cargo(antigos.virada, dirigente, "CONGREGACAO", vn, await dia(-31)); await medidaAntiga(antigos.virada, d30);
+  const anoQueVem = Number(String(hoje).slice(0, 4)) + 1;
+  const daVirada = await escalar(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, PostoEm) OUTPUT INSERTED.MandatoId
+    VALUES (@c, 1, N'CONGREGACAO', @l, @m, @i, @f, @pe)`, { c: dir, l: vn, m: antigos.virada, i: `${anoQueVem}-01-01`, f: `${anoQueVem}-12-31`, pe: `${d10}T15:00:00` });
+  await q("INSERT INTO AuditLog (Tabela, RegistroId, Acao, DadosDepois) VALUES (N'EstruturaMandatos', 0, N'INSERT', @d), (N'EstruturaMandatos', 0, N'INSERT', N'texto que não é JSON')",
+    { d: JSON.stringify({ virada: anoQueVem, inicio: `${anoQueVem}-01-01`, fim: `${anoQueVem}-12-31`, lote: [{ de: 1, mandatoId: daVirada, termoId: null }] }) });
+  await L.aplicarMigracao(230); await L.aplicarMigracao(230);
+  ok(barrado(await entrar(antigos.virada, SENHA)) && (await marcadas(antigos.virada)) === 0, "a migração 230: a renovação em lote da virada não conta como reposição, segue barrado");
+  ok(ehMembro(await entrar(antigos.reposto, SENHA)), "a migração 230: quem já tinha sido reposto antes dela entra (a regra do dia)");
+  ok(ehMembro(await entrar(antigos.estrutura, SENHA)), "a migração 230: o reposto pela Estrutura num dia depois da medida também");
+  ok(barrado(await entrar(antigos.barrado, SENHA)), "a migração 230: quem não foi reposto continua barrado");
+  ok(barrado(await entrar(antigos.mesmoDia, SENHA)), "a migração 230: o caso que os dados antigos não decidem (o mesmo dia) continua barrado");
+
+  // ------------------------------------------------------------------------------------------------------------------
   console.log("== 6. a 2ª etapa da Geral ==");
   const rita = await pessoa("Rita tesoureira geral", { sexo: "F" });
   await cargo(rita, tesGeral, "GLOBAL", null, null);
@@ -211,7 +317,7 @@ async function principal() {
     if (r && r.body && r.body.token && String(matricula) !== String(joao)) abriu++;
   }
   ok(quebrou === 0 && abriu === 0, `lixo e injeção na matrícula e na senha (${lixos.length} pedidos): nunca 500, nunca sessão de outra pessoa`);
-  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 7, "a tabela de cargos continua inteira");
+  ok(Number(await escalar("SELECT COUNT(*) FROM Lideranca WHERE MembroId BETWEEN @a AND @b", { a: BASE_ID, b: BASE_ID + 999 })) === 17, "a tabela de cargos continua inteira");
 }
 
 principal().then(() => fim("e2e-500c (#207: o cargo que acabou não derruba a entrada)")).catch((e) => { console.log("ERRO:", e && e.stack); L.shimEncerrar(); process.exitCode = 1; });

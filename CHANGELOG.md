@@ -9,7 +9,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na
   ordem do número, e só aparecem no site quando o cadastro for aberto. Quem se cadastra pelo site espera na fila até a secretaria da
   congregação aceitar; a ficha e a matrícula nascem nessa hora. O nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
-  política de privacidade explica o que é guardado, por quanto tempo e quem vê. O servidor do site também confere se o cadastro está
+  política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está
   aberto; fechado, quem enviar recebe o aviso para procurar a secretaria da congregação.
 
 - **Conferir e aceitar quem vem pelo site (#100):** ao abrir o cadastro na fila, a secretaria vê o nascimento com a idade, o celular, o
@@ -20,7 +20,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Quem veio pelo site não some, e o descarte por engano se acha (#100):** quem a secretaria aceita continua por 7 dias na coluna da
   direita, que passa a se chamar "Entraram sozinhos ou pelo site em 7 dias", com a matrícula para passar à pessoa. O aviso com a
   matrícula é lido em voz alta pelo leitor de tela. No fim da página, "Descartados em 7 dias" mostra quem foi descartado, o motivo, o dia
-  e quem descartou. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido".
+  e quem descartou, com o **Ver mais** quando passa de 50. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido". O descartado
+  menor de idade aparece sem o celular e sem o e-mail.
+
+- **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
+  Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.
 
 - **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
   verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem

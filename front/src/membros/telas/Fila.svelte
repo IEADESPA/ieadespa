@@ -27,7 +27,7 @@
   const PASSO = 50, TETO = 1000;   // o teto é o do servidor (api/shared/preCadastroDb.js)
   let limite = $state(PASSO);
   let limiteSozinhos = $state(PASSO);
-  let trazendo = $state<"" | "fila" | "sozinhos">("");
+  let trazendo = $state<"" | "fila" | "sozinhos" | "descartados">("");
   let raiz = $state<HTMLElement>();
   let painel = $state<HTMLElement>();
   let fila = $state<PreCadastro[]>([]);
@@ -41,10 +41,22 @@
   let verDescartados = $state(false);
   let descartados = $state<PaginaPreCadastros | null>(null);
   let falhouDescartados = $state(false);
+  let limiteDescartados = $state(PASSO);
   async function lerDescartados() {
-    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: PASSO }));
+    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: limiteDescartados }));
     falhouDescartados = !x.ok;
     descartados = x.ok ? x.dados : null;
+  }
+  // "Ver mais", como na fila: se falha, a lista fica e o botão continua (com o foco); se traz, o foco vai para o primeiro que chegou
+  async function maisDescartados() {
+    if (trazendo) return;
+    const tinha = descartados?.itens.length ?? 0;
+    trazendo = "descartados";
+    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: limiteDescartados + PASSO }));
+    if (x.ok) { limiteDescartados += PASSO; descartados = x.dados; }
+    trazendo = "";
+    await tick();
+    (raiz?.querySelectorAll<HTMLElement>(".descartados li")[tinha] ?? raiz?.querySelector<HTMLElement>('[data-mais="descartados"] button'))?.focus();
   }
   function alternarDescartados() {
     verDescartados = !verDescartados;
@@ -277,10 +289,11 @@
         <p class="nota">{descartados.total ? 'Foi engano? Faça de novo pelo "Cadastro rápido".' : "Ninguém nos últimos 7 dias."}{descartados.total > descartados.itens.length ? ` Mostrando os ${numero(descartados.itens.length)} mais novos de ${numero(descartados.total)}.` : ""}</p>
         <ul>
           {#each descartados.itens as p (p.preCadastroId)}
-            <li><strong>{nomeComIdade(p)}</strong><span>{p.motivoDescarte || "sem motivo escrito"} · {haQuanto(p.decididoEm)}{p.descartadoPor ? `, por ${p.descartadoPor}` : ""}</span>
+            <li tabindex="-1"><strong>{nomeComIdade(p)}</strong><span>{p.motivoDescarte || "sem motivo escrito"} · {haQuanto(p.decididoEm)}{p.descartadoPor ? `, por ${p.descartadoPor}` : ""}</span>
               <small>{[origemDe(p.origem).texto, p.dataNascimento ? `nascimento ${dataBr(p.dataNascimento)}` : "", telefoneBr(p.telefone), p.email, p.congregacao].filter(Boolean).join(" · ")}</small></li>
           {/each}
         </ul>
+        {#if limiteDescartados < Math.min(descartados.total, TETO)}<div data-mais="descartados"><Botao tipo="linha" largo ocupado={trazendo === "descartados"} onclick={() => void maisDescartados()}>Ver mais {numero(Math.min(PASSO, descartados.total - limiteDescartados))}</Botao></div>{/if}
       {/if}
     {/if}
   </section>

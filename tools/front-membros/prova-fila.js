@@ -265,7 +265,8 @@ async function provarDescartados(disp) {
   const doSite = (id, nome, extra) => ({ ...cartao(id, nome, "1"), origem: "SITE", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", ...extra });
   const fora = (id, nome, motivoDescarte, descartadoPor, decididoEm = "2026-10-04T13:00:00Z") => doSite(id, nome, { situacao: "DESCARTADO", pendencias: [], podeResolver: false, motivoDescarte, descartadoPor, decididoEm });
   const estado = { pedidos: [], perfil: "local", falha: "descartados", fila: [doSite(701, "Alice Teste do Site", { pendencias: regras.pendenciasComRotulo(["VEIO_DO_SITE"]) })],
-    descartados: [fora(720, "Nair Teste Engano", "Cadastro falso", "Rute Teste Secretária"), ...Array.from({ length: 54 }, (_, i) => fora(730 + i, `Pessoa Teste ${i + 1}`, "Em dobro", null, "2026-10-02T13:00:00Z"))] };
+    descartados: [fora(720, "Nair Teste Engano", "Cadastro falso", "Rute Teste Secretária"), { ...fora(721, "Caio Teste Menor", "Sem a autorização", "Rute Teste Secretária"), dataNascimento: "2013-03-03", email: null, telefone: null },
+      ...Array.from({ length: 53 }, (_, i) => fora(730 + i, `Pessoa Teste ${i + 1}`, "Em dobro", null, "2026-10-02T13:00:00Z"))] };
   estado.completar = (id, corpo) => {
     estado.fila = [];
     estado.descartados = [fora(id, "Alice Teste do Site", corpo.motivo, "Paulo Teste Local"), ...estado.descartados];
@@ -280,13 +281,19 @@ async function provarDescartados(disp) {
   await clicarTexto(s.page, "Tentar de novo", ".fila .descartados");
   const v = await ler();
   ok(v.itens.length === 50 && /^Nair Teste Engano.*Cadastro falso · hoje, por Rute Teste Secretária.*nascimento 12\/04\/1988 · \(91\) 98888-1234 · pessoa\.teste@example\.org/.test(v.itens[0] || ""), `${disp}: o motivo, o dia, quem descartou e o contato`, v.itens[0]);
-  ok(/Em dobro · há 2 dias pelo site/.test(v.itens[1] || ""), `${disp}: sem o nome de quem descartou, a linha não inventa`, v.itens[1]);
+  ok(/^Caio Teste Menor \(13 anos\).*nascimento 03\/03\/2013 · Vila Nova$/.test(v.itens[1] || ""), `${disp}: o menor de idade, sem o celular e sem o e-mail`, v.itens[1]);
+  ok(/Em dobro · há 2 dias pelo site/.test(v.itens[2] || ""), `${disp}: sem o nome de quem descartou, a linha não inventa`, v.itens[2]);
   ok(v.texto.includes("Mostrando os 50 mais novos de 55.") && v.texto.includes('Faça de novo pelo "Cadastro rápido".'), `${disp}: diz quantos são e como refazer`);
-  ok(v.botoes.length === 1, `${disp}: só leitura: nenhum botão além do de esconder`, v.botoes);
+  ok(v.botoes.join("|") === "Esconder os descartados|Ver mais 5", `${disp}: só leitura: nenhum botão além do de esconder e do "Ver mais"`, v.botoes);
   ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${disp}: a página não rola para o lado`);
   if (process.env.FOTOS) await new Promise((r) => setTimeout(r, 5000));   // o aviso da falha sai da foto
   await s.page.evaluate(() => { document.querySelector(".fila .descartados")?.scrollIntoView({ block: "start" }); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop -= 110; }); });
   if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `descartados-${disp.replace(/ /g, "-")}.png`) });
+  estado.falha = "descartados"; await clicarTexto(s.page, "Ver mais 5", ".fila .descartados"); await calmo(s.page);
+  ok((await ler()).itens.length === 50 && (await ler()).botoes.includes("Ver mais 5"), `${disp}: se o "Ver mais" falha, a lista fica e o botão continua`);
+  estado.falha = ""; await clicarTexto(s.page, "Ver mais 5", ".fila .descartados"); await calmo(s.page);
+  const t2 = await ler(), foco = await s.page.evaluate(() => [...document.querySelectorAll(".fila .descartados li")].indexOf(document.activeElement));
+  ok(t2.itens.length === 55 && new Set(t2.itens).size === 55 && t2.botoes.length === 1 && !/Mostrando os/.test(t2.texto) && foco === 50, `${disp}: "Ver mais 5" traz o resto, com o foco no primeiro que chegou, e o botão sai`, [t2.itens.length, t2.botoes, foco]);
   for (const t of ["Alice Teste do Site"]) await clicarTexto(s.page, t, ".fila .card, .fila");
   for (const t of ["É cadastro falso", "Descartar"]) { await clicarTexto(s.page, t, "section.resolver"); await new Promise((r) => setTimeout(r, 400)); await calmo(s.page); }
   ok(/^Alice Teste do Site.*Cadastro falso · hoje, por Paulo Teste Local/.test((await ler()).itens[0] || ""), `${disp}: quem acaba de ser descartado aparece na lista aberta`, (await ler()).itens[0]);
@@ -445,7 +452,7 @@ async function provarDoSite(disp, perfil) {
       await provarSozinhos(disp);
       await provarFalhaDosSozinhos(disp);
     }
-    for (const disp of ["notebook", "celular de 360"]) {
+    for (const disp of ["notebook", "celular", "celular de 360"]) {
       console.log(`Os descartados dos últimos 7 dias (${disp})`);
       await provarDescartados(disp);
     }

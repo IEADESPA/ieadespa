@@ -225,6 +225,10 @@ const config = await fetchConfiguracoes();
           location.reload();
           return;
         }
+        if (res.status === 429) {
+          conteudo.innerHTML = `<p class="text-sm text-muted-foreground">${escapeHtml((await res.json()).erro)}</p>`;
+          return;
+        }
         if (!res.ok) throw new Error(`resposta ${res.status}`);
         const json = await res.json();
         const inscricoes: Inscricao[] = json?.inscricoes ?? [];

@@ -9,6 +9,7 @@
 // - Um saldo por centro de custo (o que espera o Conselho ou o que já vale). Depois de valer, um erro só se corrige com estorno (fora desta tela).
 // Valores em centavos.
 const L = require("./finLancamentos");
+const { minutoBrasilia } = require("./dataBrasilia");
 
 const SALDO_EM = "31/12/2026";
 /** o dia em que o saldo de abertura entra no extrato (o 1º do ano novo): o da virada, em shared/finLancamentos.js */
@@ -157,11 +158,10 @@ function noSistemaTexto(x) {
   return x && (x.situacao === "VALE" || x.situacao === "CONSELHO") ? `começou em ${dm(x.lancadoEm)}` : "ainda sem data";
 }
 
-const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 /** o dia e a hora de Brasília de um instante em UTC: { dia: "2027-01-05", hora: "10h05" } */
 function diaEHora(em) {
-  const d = new Date(new Date(em).getTime() - DESLOCAMENTO_BRASILIA_MS);
-  return { dia: d.toISOString().slice(0, 10), hora: `${String(d.getUTCHours()).padStart(2, "0")}h${String(d.getUTCMinutes()).padStart(2, "0")}` };
+  const [dia, hora] = minutoBrasilia(em).split("T");
+  return { dia, hora: hora.replace(":", "h") };
 }
 /** quando foi lançado, na lista do conselheiro: "lançado hoje, 10h05" ou "lançado em 04/01" */
 function lancadoTexto(em, hoje) {

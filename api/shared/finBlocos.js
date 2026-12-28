@@ -8,6 +8,8 @@
 // - A folha tem um destino só: lançada na planilha, cancelada, arrancada, extraviada ou inexistente (as quatro últimas com a observação). A
 //   inexistente (decisão dele de 24/11/2026) é a folha que a gráfica não imprimiu: a numeração não pode pular, então ela se cataloga como as outras.
 
+const { minutoBrasilia } = require("./dataBrasilia");
+
 const FOLHAS_POR_BLOCO = 50;
 const MAX_BLOCOS_POR_LOTE = 1000;        // 50.000 folhas num lote: a gráfica manda uns 200 blocos por ano
 const MAX_FOLHA = 999999999;             // cabe no INT da tabela, com folga
@@ -233,11 +235,8 @@ function mensagemJaVoltouParcial(numero, data, de, ate, menos) {
 
 // ---- o histórico da folha (r30-blocos-desfazer): quem marcou, quem desfez, quando e por quê ----
 
-/** a hora do histórico em Brasília (UTC-3, sem horário de verão; o banco guarda UTC): "aaaa-mm-ddThh:mm" (a tela escreve "12/11 09h40") */
-function horaBrasilia(d) {
-  if (!d) return null;
-  return new Date(new Date(d).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
-}
+/** a hora do histórico em Brasília (o banco guarda UTC): "aaaa-mm-ddThh:mm" (a tela escreve "12/11 09h40") */
+const horaBrasilia = minutoBrasilia;
 
 /** o papel de quem marcou ou desfez, entre parênteses no histórico, como fica gravado NA HORA do ato (portão da parte 2, I2): a sessão da
  *  Tesouraria Geral (ou a liderança no nível geral) é a "Tesouraria Geral"; fora dela, o papel da liderança da pessoa (uma por pessoa) na

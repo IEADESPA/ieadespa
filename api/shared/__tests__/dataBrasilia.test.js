@@ -61,13 +61,12 @@ describe("no SQL", () => {
   });
 });
 
-// A guarda da #161: a conta de Belém (o −3 h, o "-03:00") só no dataBrasilia.js. O Financeiro (shared/fin*.js) fica para depois da 2ª leva, que está
-// na conferência em outros ramos (producao-financeiro-2a e fin-lote-155).
+// A guarda da #161: a conta de Belém (o −3 h, o "-03:00") só no dataBrasilia.js. Desde a #167 (28/12/2026), também no Financeiro (shared/fin*.js).
 describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
   const API = path.join(__dirname, "..", "..");
   // sem diferenciar maiúscula de minúscula: o SQL aceita DATEADD(hour, -3, …) e ele passava pela guarda (o I-1 do portão de 15/12)
   const COPIA = /3 \* 3600|3 \* 60 \* 60|DATEADD\(HOUR, *-3\b|-03:00/i;
-  const FICA = (rel) => /^shared\/fin[A-Z]/.test(rel) || rel === "shared/dataBrasilia.js";
+  const FICA = (rel) => rel === "shared/dataBrasilia.js";
   function arquivos(dir, rel = "") {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
       if (e.name === "node_modules" || e.name === "__tests__") return [];
@@ -76,10 +75,15 @@ describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
       return e.name.endsWith(".js") ? [r] : [];
     });
   }
-  test("nenhum arquivo da api (fora o Financeiro) refaz a conta", () => {
-    const achados = arquivos(API).filter((rel) => !FICA(rel)).flatMap((rel) =>
-      fs.readFileSync(path.join(API, rel), "utf8").split("\n").map((linha, i) => (COPIA.test(linha) ? `${rel}:${i + 1}` : null)).filter(Boolean));
-    expect(achados).toEqual([]);
+  const ondeAcha = (rx, quais) => arquivos(API).filter(quais).flatMap((rel) =>
+    fs.readFileSync(path.join(API, rel), "utf8").split("\n").map((linha, i) => (rx.test(linha) ? `${rel}:${i + 1}` : null)).filter(Boolean));
+  test("nenhum arquivo da api refaz a conta", () => {
+    expect(ondeAcha(COPIA, (rel) => !FICA(rel))).toEqual([]);
+  });
+  test("o Financeiro também não escreve à mão a meia-noite de Belém em UTC (T03:00:00) nem corta o dia em UTC", () => {
+    const FINANCEIRO = (rel) => /^(shared\/fin[A-Z]|Fin[A-Z])/.test(rel);
+    expect(arquivos(API).filter(FINANCEIRO).length).toBeGreaterThan(30);
+    expect(ondeAcha(/T03:00:00|CAST\((SYSUTCDATETIME|GETUTCDATE|GETDATE)\(\) AS DATE\)|new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/i, FINANCEIRO)).toEqual([]);
   });
   test("o MENOR_SQL da crise e o mandato da GestaoAssentos não contam o dia em UTC", () => {
     const UTC = /CAST\(SYSUTCDATETIME\(\) AS DATE\)|new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/;
@@ -87,9 +91,9 @@ describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
       expect(fs.readFileSync(path.join(API, rel), "utf8")).not.toMatch(UTC);
     }
   });
-  test("quem lê a cadeira (as comissões e a AFM) conta o fim do mandato no dia de Belém, como a tela das cadeiras", () => {
+  test("quem lê a cadeira (as comissões, a AFM, a composição da CLI e o universo do órgão) conta o fim do mandato no dia de Belém, como a tela das cadeiras", () => {
     const UTC = /CAST\(SYSUTCDATETIME\(\) AS DATE\)/i;
-    for (const rel of ["shared/comissoes.js", "shared/afmDb.js"]) {
+    for (const rel of ["shared/comissoes.js", "shared/afmDb.js", "shared/universo.js"]) {
       const linhas = fs.readFileSync(path.join(API, rel), "utf8").split("\n").filter((l) => /DataTerminoPrevisao >=/.test(l));
       expect(linhas.length).toBeGreaterThan(0);
       for (const l of linhas) expect(l).not.toMatch(UTC);

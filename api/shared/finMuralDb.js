@@ -6,6 +6,7 @@
 // - mural(pool, {congregacaoId, mes}): o mural do mês pedido (ou do último mês fechado); { vazio: true } antes do fechamento.
 // - conferir(pool, {codigo, folha}): o que a página pública mostra do recibo ou da folha do mural; null quando não existe (a rota: o mesmo 404).
 const { sql } = require("./db");
+const { diaBrasiliaSql } = require("./dataBrasilia");
 const L = require("./finLancamentos");
 const R = require("./finRepasses");
 const regra = require("./finMural");
@@ -68,7 +69,7 @@ async function mural(pool, { congregacaoId, mes }) {
 async function conferir(pool, { codigo, folha }) {
   const coluna = folha === null ? "Codigo" : "CodigoMural";   // um dos dois nomes fixos, nunca o que veio de fora
   const r = (await pool.request().input("cod", sql.NVarChar(9), codigo).query(`
-    SELECT r.CongregacaoId, r.Mes, r.Ultimo, r.ReciboAno, r.ReciboNumero, r.Entregue, CONVERT(char(10), DATEADD(HOUR, -3, r.AceitoEm), 23) AS AceitoDia,
+    SELECT r.CongregacaoId, r.Mes, r.Ultimo, r.ReciboAno, r.ReciboNumero, r.Entregue, ${diaBrasiliaSql("r.AceitoEm")} AS AceitoDia,
            cg.Nome AS Congregacao
     FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
     WHERE r.${coluna} = @cod AND r.Situacao = 'ACEITO'`)).recordset[0];

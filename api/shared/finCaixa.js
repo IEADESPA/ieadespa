@@ -8,20 +8,18 @@
 // de Vila Nova · Luz" no livro do dia, com a espécie que desceu.
 // A espécie no caixa não tem dia: o que não virou Pix ontem continua lá. "Hoje" é o dia de Brasília. Valores em centavos.
 const L = require("./finLancamentos");
+const { minutoBrasilia, instanteDeBrasilia } = require("./dataBrasilia");
 
-const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 const COMO = { BANCO: "levada ao banco", PIX: "um Pix feito com ela" };
 
 /** "15h42" (Brasília) de um instante em UTC */
 function horaBrasilia(em) {
-  if (!em) return "";
-  const d = new Date(new Date(em).getTime() - DESLOCAMENTO_BRASILIA_MS);
-  return `${String(d.getUTCHours()).padStart(2, "0")}h${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return em ? minutoBrasilia(em).slice(11).replace(":", "h") : "";
 }
 /** o dia de Brasília ("2026-11-20") como o intervalo em UTC [de, ate) */
 function diaEmUtc(dia) {
-  const de = new Date(`${dia}T00:00:00.000Z`).getTime() + DESLOCAMENTO_BRASILIA_MS;
-  return { de: new Date(de).toISOString(), ate: new Date(de + 24 * 3600 * 1000).toISOString() };
+  const de = instanteDeBrasilia(`${dia}T00:00`);
+  return { de: de.toISOString(), ate: new Date(de.getTime() + 24 * 3600 * 1000).toISOString() };
 }
 
 /** o repasse aceito no livro: quem trouxe (ou "repassou por Pix"), o recibo, o retido (a espécie lançada que ficou com a congregação) */

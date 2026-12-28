@@ -15,7 +15,7 @@
 const { sql } = require("./db");
 const { desfazerTransacao, fecharTransacao } = require("./transacao");
 const auth = require("./auth");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, relogioBrasiliaSql } = require("./dataBrasilia");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoNaTransacao } = require("./finBlocosDb");
 const { obterTrava } = require("./financeiroSeguro");
@@ -244,7 +244,7 @@ async function ver(pool, usuario, id) {
     LEFT JOIN MembroReferencia mp ON mp.MembroId = d.PresidentePor LEFT JOIN MembroReferencia mg ON mg.MembroId = d.PagoPor
     OUTER APPLY (SELECT TOP 1 ec.Nome AS Cargo FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
       WHERE d.PelaArea = 0 AND em.MembroId = d.CriadoPor AND em.EscopoTipo = N'CONGREGACAO' AND em.EscopoId = d.CongregacaoId
-        AND CAST(DATEADD(HOUR, -3, d.CriadoEm) AS DATE) BETWEEN em.Inicio AND ISNULL(em.EncerradoEm, em.Fim) ORDER BY ec.Ordem) cc
+        AND CAST(${relogioBrasiliaSql("d.CriadoEm")} AS DATE) BETWEEN em.Inicio AND ISNULL(em.EncerradoEm, em.Fim) ORDER BY ec.Ordem) cc
     WHERE d.DespesaId = @id;
     SELECT TOP 1 f.CriadoEm, m.Nome AS CriadoPorNome FROM FinDespesas f LEFT JOIN MembroReferencia m ON m.MembroId = f.CriadoPor
     WHERE f.SerieId = (SELECT SerieId FROM FinDespesas WHERE DespesaId = @id) ORDER BY f.SerieMes, f.DespesaId;`);

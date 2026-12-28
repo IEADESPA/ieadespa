@@ -689,7 +689,7 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
     expect(r.body).toEqual({ sucesso: true, proximaFolha: 75001, lotes: [{ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 0,
       pulados: 100, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1, cadastro: "2026-01-10" }] });
     // o dia do cadastro em Belém (a chegada não vem antes dele)
-    expect(mockConsultas.find((c) => /FROM FinLotesGrafica l/.test(c.sql)).sql).toMatch(/CONVERT\(char\(10\), DATEADD\(HOUR, -3, l\.CriadoEm\), 23\) AS Cadastro/);
+    expect(mockConsultas.find((c) => /FROM FinLotesGrafica l/.test(c.sql)).sql).toMatch(/CONVERT\(varchar\(10\), DATEADD\(HOUR, -3, l\.CriadoEm\), 120\) AS Cadastro/);
   });
   test("o quadro do lote na lista (m1 do portão): o pedido, o que chegou, o que ainda espera e os pulados (a chegada por faixas)", async () => {
     mockRegras.push([/FROM FinLotesGrafica l ORDER BY l\.LoteId DESC/, [{ LoteId: 3, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000, FolhasPorBloco: 50,

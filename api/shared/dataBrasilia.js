@@ -7,8 +7,8 @@
 // de data da FASE 6 passa a perguntar o dia aqui.
 // Desde a #161 (15/12/2026), também o dia e a hora de Belém de um instante
 // gravado e o instante da hora que a tela manda: nenhum outro arquivo da api
-// refaz a conta, fora o Financeiro (shared/fin*.js, na #167); a guarda, com
-// maiúscula ou minúscula, está em __tests__/dataBrasilia.test.js.
+// refaz a conta, nem o Financeiro (#167, 28/12/2026); a guarda, com maiúscula
+// ou minúscula, está em __tests__/dataBrasilia.test.js.
 const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 const HORAS = DESLOCAMENTO_BRASILIA_MS / 3600000;
 

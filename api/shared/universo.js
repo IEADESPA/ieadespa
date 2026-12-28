@@ -24,7 +24,7 @@ const estatuto = require("./estatuto");
 const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
-const { acessoVigente } = require("./dataBrasilia");
+const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO
 // (ainda não é membro) "não votam em nada e não contam em nada" — saem de todo universo, também da presença e do quórum das reuniões de todo órgão ("não
@@ -90,7 +90,7 @@ async function composicaoCLI(pool, orgaoIdCLI) {
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     JOIN Orgaos o2 ON o2.OrgaoId = a.OrgaoId
     WHERE a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND (
         a.OrgaoId = @orgaoId
         OR a.OrgaoId IN (SELECT OrgaoId FROM Orgaos WHERE Sigla IN ('DIRETORIA_EXECUTIVA', 'CONSELHO_FISCAL', 'CEI'))
@@ -263,7 +263,7 @@ async function universoDoOrgao(pool, orgao, opcoes = {}) {
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
   `);
   const universoAssento = porAssento.recordset.filter(m => emComunhaoAtiva(m, idsSobDisciplina));
   if (universoAssento.length > 0) return universoAssento;

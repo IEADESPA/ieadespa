@@ -574,4 +574,4 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   aplicam a 228.
 - **Os vínculos de família até o 2º grau (#245, migração 232)**, sobre a `cenario-prod` (ou a `cenario-242`): `e2e-245-vinculos-ate-2-grau` (a 232 duas vezes, com
   ligações já gravadas, que ficam idênticas; os 8 vínculos com o grau; o nome que a Geral mudou fica; a lista das Configurações, só da Geral; "neto dela" e
-  "avó dele"; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **33/33**. O `e2e-109` e o `e2e-144` aplicam a 232.
+  "avó dele", nos dois sentidos gravados, com e sem nascimento, na ficha, na lista do membro e no "Meus dados"; a volta da 232 e a ida de novo; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **47/47**. O `e2e-109` e o `e2e-144` aplicam a 232.

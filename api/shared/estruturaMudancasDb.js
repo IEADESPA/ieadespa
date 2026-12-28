@@ -23,6 +23,7 @@ const { moverDeArea } = require("./estruturaAreasDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
+const { TERRITORIO_PARADO, congregacaoPresa } = require("./distritoIntervencao");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const E_MEMBRO = "m.SituacaoMembro IN (N'EM_COMUNHAO', N'SEM_COMUNHAO', N'ARROLAMENTO')";
@@ -78,6 +79,8 @@ async function aplicarArea(t, mu, { exceto, via }) {
   const cong = await congregacaoAberta(rq, mu.congregacaoId, { travar: true });
   const area = (await rq().input("a", sql.Int, mu.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0] || null;
   if (!cong || !area) return naoAplicada(t, mu, !cong ? "A congregação não está mais aberta." : "A área não está mais ativa.");
+  // marcada antes, com o Distrito hoje sob intervenção (#233): o território não muda
+  if (await congregacaoPresa(rq, [mu.congregacaoId], mu.areaId)) return naoAplicada(t, mu, TERRITORIO_PARADO);
   await moverDeArea(rq, [mu.congregacaoId], mu.areaId, mu.em);
   const resultado = { aplicada: true, areaDe: cong.AreaNome || null, area: area.Nome };
   await rq().input("id", sql.Int, mu.mudancaId).input("res", sql.NVarChar(2000), JSON.stringify(resultado))
@@ -89,7 +92,7 @@ async function aplicarArea(t, mu, { exceto, via }) {
   return { aplicada: true, tipo: "AREA", sessoesEncerradas };
 }
 
-// a mudança que não pôde valer (a congregação ou a área deixou de existir no caminho): sai da fila, com o porquê, e fica na trilha
+// a mudança que não pôde valer (a congregação ou a área deixou de existir no caminho, ou o Distrito está sob intervenção): sai da fila, com o porquê, e fica na trilha
 async function naoAplicada(t, mu, motivo) {
   await new sql.Request(t).input("id", sql.Int, mu.mudancaId).input("res", sql.NVarChar(2000), JSON.stringify({ aplicada: false, motivo }))
     .query(`UPDATE EstruturaMudancas SET AplicadaEm = SYSUTCDATETIME(), Resultado = @res WHERE MudancaId = @id`);
@@ -277,6 +280,7 @@ async function marcarMudanca(pool, visao, idRota, corpo, hoje) {
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
       if (!area) return recusa(400, "Escolha a área da lista.");
       if (area.AreaId === cong.AreaId) return recusa(400, `${cong.Nome} já está na ${area.Nome}.`);
+      if (await congregacaoPresa(rq, [id], area.AreaId)) return recusa(409, TERRITORIO_PARADO);
       const antes = await tirarMarcada(rq, id);
       const mudancaId = await marcar(rq, { tipo: "AREA", congregacaoId: id, areaDeId: cong.AreaId, areaId: area.AreaId, em: d.desde, motivo: d.motivo, por: visao.membroId });
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "MUDANCA_DE_AREA_MARCADA", usuarioId: visao.membroId || null,

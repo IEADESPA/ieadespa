@@ -312,19 +312,20 @@ async function principal() {
   ok(pior < 2700, "o pior processamento medido (sem o tempo fixo) cabe com folga nos 3.000 ms", `${pior} ms`);
 
   console.log("-- (b) rajadas em vários processos: a contagem e a gravação na mesma trava");
-  const visitanteRajada = `rajada-${Date.now()}`;
+  const conexaoRajada = `rajada-${Date.now()}`;
+  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao, OrigemHash) SELECT TOP (297) N'SITE', N'Volume E2E95', N'DESCARTADO', @h FROM sys.all_objects", { h: pdbPre.hashOrigem(conexaoRajada) });
   const rb1 = await disparar(Array.from({ length: 8 }, (_, i) => ({ corpo: corpoSite({ nome: `Rajada Visitante ${NOMES[i]} E2E95`, cpf: cpfDe(950000500 + i), dataNascimento: DATAS[i],
-    origemVisitante: visitanteRajada }) }))).promessa;
-  const doVisitante = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE OrigemHash = @h", { h: pdbPre.hashOrigem(visitanteRajada) });
-  ok(rb1.every((r) => r.ok) && rb1.filter((r) => r.status === 200).length === 3 && rb1.filter((r) => r.status === 429).length === 5 && doVisitante === 3,
-    "8 envios do MESMO visitante ao mesmo tempo: exatamente 3 gravados e 5 recusados (429)", `${rb1.map((r) => r.status).join(",")} / gravados ${doVisitante}`);
+    origemVisitante: conexaoRajada }) }))).promessa;
+  const daConexao = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE OrigemHash = @h", { h: pdbPre.hashOrigem(conexaoRajada) });
+  ok(rb1.every((r) => r.ok) && rb1.filter((r) => r.status === 200).length === 3 && rb1.filter((r) => r.status === 429).length === 5 && daConexao === 300,
+    "297 na hora e 8 envios da MESMA conexão ao mesmo tempo: exatamente 3 gravados (a conexão para em 300) e 5 recusados (429)", `${rb1.map((r) => r.status).join(",")} / da conexão ${daConexao}`);
   const naHora = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())");
-  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP (@n) N'SITE', N'Volume E2E95', N'DESCARTADO' FROM sys.all_objects", { n: 196 - naHora });
+  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP (@n) N'SITE', N'Volume E2E95', N'DESCARTADO' FROM sys.all_objects", { n: 596 - naHora });
   const rb2 = await disparar(Array.from({ length: 8 }, (_, i) => ({ corpo: corpoSite({ nome: `Rajada Total ${NOMES[i]} E2E95`, cpf: cpfDe(950000600 + i), dataNascimento: DATAS[i] }) }))).promessa;
   const doTotal = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome LIKE N'Rajada Total % E2E95'");
   const totalHora = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())");
-  ok(rb2.every((r) => r.ok) && rb2.filter((r) => r.status === 200).length === 4 && rb2.filter((r) => r.status === 429).length === 4 && doTotal === 4 && totalHora === 200,
-    "196 na hora e 8 envios de visitantes diferentes ao mesmo tempo: exatamente 4 gravados (o total para em 200) e 4 recusados", `${rb2.map((r) => r.status).join(",")} / gravados ${doTotal} / total ${totalHora}`);
+  ok(rb2.every((r) => r.ok) && rb2.filter((r) => r.status === 200).length === 4 && rb2.filter((r) => r.status === 429).length === 4 && doTotal === 4 && totalHora === 600,
+    "596 na hora e 8 envios de conexões diferentes ao mesmo tempo: exatamente 4 gravados (o total para em 600) e 4 recusados", `${rb2.map((r) => r.status).join(",")} / gravados ${doTotal} / total ${totalHora}`);
   await q("DELETE FROM PreCadastros WHERE Nome = N'Volume E2E95'");
 
   console.log("-- (c) o mesmo envio repetido não grava dois");

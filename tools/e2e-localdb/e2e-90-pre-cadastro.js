@@ -247,12 +247,14 @@ async function principal() {
   ok(await escalar("SELECT Situacao FROM CasosCadastroGeral WHERE CasoId = @c", { c: caso.casoId }) === "RESOLVIDO", "o caso ficou RESOLVIDO");
 
   console.log("== limites do site ==");
-  const visitante = "visitante-limite-" + Date.now();
+  const conexao = "conexao-limite-" + Date.now();
   const rs = [];
-  for (let i = 0; i < 4; i++) rs.push(await site(corpoSite({ nome: `Limite ${i} E2E90`, cpf: cpfDe(900000700 + i), email: `l${i}@example.org`, origemVisitante: visitante })));
-  ok(rs.slice(0, 3).every((r) => r.status === 200) && rs[3].status === 429, "3 por hora do mesmo visitante; o 4º é 429", JSON.stringify(rs.map((r) => r.status)));
-  await q(`INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP 200 N'SITE', N'Volume E2E90', N'DESCARTADO' FROM sys.all_objects`);
-  ok((await site(corpoSite({ cpf: cpfDe(900000800), origemVisitante: "outro-" + Date.now() }))).status === 429, "200 por hora no total: 429");
+  await q(`INSERT INTO PreCadastros (Origem, Nome, Situacao, OrigemHash) SELECT TOP 297 N'SITE', N'Volume E2E90', N'DESCARTADO', @h FROM sys.all_objects`,
+    { h: require("../../api/shared/preCadastroDb").hashOrigem(conexao) });
+  for (let i = 0; i < 4; i++) rs.push(await site(corpoSite({ nome: `Limite ${i} E2E90`, cpf: cpfDe(900000700 + i), email: `l${i}@example.org`, origemVisitante: conexao })));
+  ok(rs.slice(0, 3).every((r) => r.status === 200) && rs[3].status === 429, "300 por hora da mesma conexão (297 e mais 3); o seguinte é 429", JSON.stringify(rs.map((r) => r.status)));
+  await q(`INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP 300 N'SITE', N'Volume E2E90', N'DESCARTADO' FROM sys.all_objects`);
+  ok((await site(corpoSite({ cpf: cpfDe(900000800), origemVisitante: "outro-" + Date.now() }))).status === 429, "600 por hora no total: 429");
   await q("DELETE FROM PreCadastros WHERE Nome = N'Volume E2E90'");
 
   console.log("== corridas com vários processos ==");

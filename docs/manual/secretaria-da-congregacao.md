@@ -111,24 +111,32 @@ fila**, sem matrícula, até alguém da secretaria completar. Se a pessoa está 
 
 | 1. A Fila de cadastros | 2. O Cadastro rápido |
 | --- | --- |
-| ![No celular, a Fila de cadastros, com quem entra sozinho, os números, o botão Cadastro rápido e os cartões de quem espera](imagens/fila-360.webp) | ![No celular, o Cadastro rápido, com nome, nascimento, CPF, e-mail, celular, congregação, a autorização e o botão Enviar para a fila](imagens/rapido-360.webp) |
+| ![No celular, a Fila de cadastros, com quem entra sozinho, os números, o botão Cadastro rápido e os cartões de quem espera, o primeiro vindo do site](imagens/fila-360.webp) | ![No celular, o Cadastro rápido, com nome, nascimento, CPF, e-mail, celular, congregação, a autorização e o botão Enviar para a fila](imagens/rapido-360.webp) |
 
 No computador, o menu desta tela começa fechado; o **☰** abre, como nas fotos:
 
-![No computador, a Fila de cadastros com o menu Membros aberto e as quatro colunas, a última com quem entrou sozinho em 7 dias](imagens/fila-1280.webp)
+![No computador, a Fila de cadastros com o menu Membros aberto e as quatro colunas, a última com quem entrou sozinho ou pelo site em 7 dias](imagens/fila-1280.webp)
 
 ![No computador, o Cadastro rápido com o menu Membros aberto e o botão Enviar para a fila](imagens/rapido-1280.webp)
 
 - **Para completar:** abra o cartão, preencha o que falta e toque em **Completar e aceitar**: aí sai a matrícula, e você
   a passa à pessoa. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é dela num link que vale 7 dias) ou
   descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que completa.
-- **Quem entra sozinho:** quem se cadastra pelo link do site, tem 18 anos ou mais, preenche o mínimo (nome, CPF, e-mail,
-  nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém. A matrícula sai na hora, sem passar
-  pela fila. Os outros esperam você completar ou conferir.
-- **Entraram sozinhos em 7 dias:** é a lista de quem entrou assim, com a matrícula de cada um. **O sistema não avisa a
-  pessoa: é a secretaria que passa a matrícula**, para ela criar a senha em **Primeiro acesso**. Olhe esta lista pelo
-  menos uma vez por semana: depois de 7 dias, o nome sai dela e se acha em **Pessoas**. Se houver mais gente do que
-  aparece, toque em **+ N mais em 7 dias**.
+- **Quem vem pelo site espera você:** o cartão diz "confira os dados e aceite". Abra o cartão, confira os dados com a
+  pessoa ou com quem a conhece e toque em **Aceitar**: a matrícula aparece, e você a passa à pessoa. Se for menor de 18
+  anos, confirme antes com o responsável. Se for falso, toque em **É cadastro falso** e em **Descartar**.
+
+  ![No celular, o cadastro de quem veio pelo site aberto, com os dados para conferir, É cadastro falso, Descartar e Aceitar](imagens/aceitar-site-360.webp)
+
+- **Quem entra sozinho:** só quem **não** veio pelo site, tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail,
+  nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém, como quem completa pelo e-mail o que
+  faltava. A matrícula sai na hora. Os outros esperam você completar ou conferir.
+- **Entraram sozinhos ou pelo site em 7 dias:** é a lista de quem entrou assim e de quem veio pelo site e você aceitou,
+  com a matrícula de cada um. **O sistema não avisa a pessoa: é a secretaria que passa a matrícula**, para ela criar a
+  senha em **Primeiro acesso**. Olhe esta lista pelo menos uma vez por semana: depois de 7 dias, o nome sai dela e se
+  acha em **Pessoas**. Se houver mais gente do que aparece, toque em **+ N mais em 7 dias**.
+- **Descartou por engano?** No fim da tela, **Descartados em 7 dias** mostra quem foi descartado, o motivo, o dia, quem
+  descartou e o contato. É só para ler: faça o cadastro de novo pelo **Cadastro rápido**.
 - **Muita gente na fila:** a tela mostra 50 de cada vez e avisa, por exemplo, "Mostrando 50 de 210". O **Ver mais**, no
   fim da lista, traz os seguintes. Primeiro vêm os que repetem outro cadastro; depois, os que esperam há mais tempo.
 

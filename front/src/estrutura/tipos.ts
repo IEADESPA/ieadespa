@@ -473,7 +473,7 @@ export interface ModeloSalvo {
 }
 
 /** os módulos que um cargo pode ter no perfil (os três do lançamento) */
-export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura";
+export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura" | "deptos";
 export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 /** o perfil de acesso de um cargo (r36-perfis; só a Geral): GET /api/estrutura/perfis. `pessoas`: quantas estão no cargo hoje. */
 export interface PerfilDoCargo {

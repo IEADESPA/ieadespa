@@ -1,0 +1,80 @@
+-- ============================================================
+-- Migração 508 — os relatórios dos departamentos e das secretarias (#194): O ACESSO PELO CARGO.
+--
+-- A regra dele: o acesso vem do cargo posto na Estrutura, nunca de uma lista de pessoas (a tela aprovada "Quem faz cada passo", r39: "ninguém ganha acesso
+-- pelo nome"). Cada um põe os da sua esfera: o líder local, quem tem a Estrutura na congregação; o de área, quem a tem na área; e a Geral, qualquer um.
+--
+-- O que muda aqui:
+--  1. dbo.EstruturaCargos.DepartamentoId: o departamento de que o cargo cuida (vazio nos cargos de sempre). A concessão do cargo nasce presa a ele.
+--  2. Os cargos dos departamentos na congregação e na área: "Líder local da UMADESPA", "Líder de área da UMADESPA"; na EBD, "Superintendente local da EBD" e
+--     "Superintendente de área da EBD". Uma posição, fora da cobrança de vagos (quem está acima preenche o relatório do cargo vago) e com o termo de posse
+--     "Outras funções com acesso" (402, "EBD e departamentos"), que a Geral pode trocar por um modelo próprio (434).
+--  3. O perfil do cargo (430) aceita o módulo 'deptos' (na tela, "Departamentos"; a permissão "relatorios_departamentais"). A CHECK cresce UMA vez, guardando
+--     o que já aceitava, e só nessa vez entram as marcas de partida: os cargos novos, o dirigente (preenche no local) e o pastor de área (só vê); na Geral, o
+--     Presidente e o Secretário Geral, que já têm a permissão desde a 093 (a marca é da tela). O que a Geral mudar depois não volta numa reexecução.
+--
+-- O líder GERAL de cada departamento ainda não é cargo da Estrutura: segue por Permissões, até o acesso dos cargos da Geral pela Estrutura entrar.
+--
+-- Número 508: DEPOIS da 507. Se as despesas da 507 ainda não estiverem no banco quando esta rodar, a 507 não consegue mais trocar a CHECK: a 507 vai primeiro.
+-- Idempotente: seguro para reexecutar.
+--
+-- O PLANO DE VOLTA (vai no pull request da produção, com a cópia do banco tirada antes do deploy):
+--  A. Só o código (o normal): reverter a mescla. A 508 fica no banco; o código de antes ignora o módulo que não conhece, e os cargos novos aparecem na
+--     diretoria sem dar acesso nenhum.
+--  B. O banco (só se a própria 508 der defeito): a volta A e depois o bloco abaixo, uma vez. Ele se recusa quando alguém já foi posto num dos cargos novos.
+/* VOLTA-508
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM dbo.EstruturaMandatos em JOIN dbo.EstruturaCargos c ON c.CargoId IN (em.CargoId, em.PerfilCargoId) WHERE c.DepartamentoId IS NOT NULL)
+    THROW 50508, N'Já há gente nos cargos dos departamentos: a volta da 508 apagaria o cargo dela.', 1;
+DELETE FROM dbo.EstruturaPerfis WHERE Modulo = N'deptos' OR CargoId IN (SELECT CargoId FROM dbo.EstruturaCargos WHERE DepartamentoId IS NOT NULL);
+DELETE FROM dbo.EstruturaCargos WHERE DepartamentoId IS NOT NULL;
+DECLARE @antes NVARCHAR(MAX) = CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo' AND definition LIKE N'%despesas_ver%')
+    THEN N', N''despesas'', N''despesas_ver''' ELSE N'' END;
+ALTER TABLE dbo.EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
+EXEC (N'ALTER TABLE dbo.EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N''membros'', N''financeiro'', N''estrutura''' + @antes + N'))');
+DROP INDEX UX_EstruturaCargos_Departamento ON dbo.EstruturaCargos;
+ALTER TABLE dbo.EstruturaCargos DROP CONSTRAINT FK_EstruturaCargos_Departamento;
+ALTER TABLE dbo.EstruturaCargos DROP COLUMN DepartamentoId;
+COMMIT TRANSACTION;
+VOLTA-508 */
+-- ============================================================
+
+-- ---- 1. o departamento do cargo ----
+IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.EstruturaCargos') AND name = N'DepartamentoId')
+    ALTER TABLE dbo.EstruturaCargos ADD DepartamentoId INT NULL CONSTRAINT FK_EstruturaCargos_Departamento REFERENCES dbo.Departamentos(DepartamentoId);
+GO
+-- um cargo por departamento em cada nível
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_EstruturaCargos_Departamento' AND object_id = OBJECT_ID(N'dbo.EstruturaCargos'))
+    CREATE UNIQUE INDEX UX_EstruturaCargos_Departamento ON dbo.EstruturaCargos (Nivel, DepartamentoId) WHERE DepartamentoId IS NOT NULL;
+GO
+
+-- ---- 2. os cargos dos 8, na congregação e na área (só o que ainda não existe) ----
+INSERT INTO dbo.EstruturaCargos (Nome, Nivel, Posicoes, Ordem, Cobrado, TermoModelo, DepartamentoId)
+SELECT CONCAT(CASE WHEN d.Sigla = N'EBD' THEN N'Superintendente' ELSE N'Líder' END, n.Alcance, s.Nome), n.Nivel, 1, 100 + 10 * s.Vez, 0, N'OUTRAS', d.DepartamentoId
+FROM (VALUES (N'UCADESPA', N'UCADESPA', 1), (N'UMADESPA', N'UMADESPA', 2), (N'USADESPA', N'USADESPA', 3), (N'UHADESPA', N'UHADESPA', 4),
+             (N'SEMIADESPA', N'SEMIADESPA', 5), (N'ACAO_DA_FE', N'Ação da Fé', 6), (N'EBD', N'EBD', 7), (N'FAMILIA', N'Família', 8)) AS s(Sigla, Nome, Vez)
+JOIN dbo.Departamentos d ON d.Sigla = s.Sigla
+CROSS JOIN (VALUES (N'CONGREGACAO', N' local da '), (N'AREA', N' de área da ')) AS n(Nivel, Alcance)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.EstruturaCargos c WHERE c.Nivel = n.Nivel AND c.DepartamentoId = d.DepartamentoId);
+GO
+
+-- ---- 3. o perfil do cargo aceita os departamentos, e as marcas de partida (uma vez só) ----
+SET XACT_ABORT ON;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaPerfis')
+               AND definition LIKE N'%deptos%')
+BEGIN
+    BEGIN TRANSACTION;
+    -- o que a CHECK já aceitava fica: com as despesas (507) ou sem elas
+    DECLARE @despesas NVARCHAR(100) = CASE WHEN EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo'
+        AND parent_object_id = OBJECT_ID(N'dbo.EstruturaPerfis') AND definition LIKE N'%despesas_ver%') THEN N', N''despesas'', N''despesas_ver''' ELSE N'' END;
+    IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo' AND parent_object_id = OBJECT_ID(N'dbo.EstruturaPerfis'))
+        ALTER TABLE dbo.EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
+    EXEC (N'ALTER TABLE dbo.EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N''membros'', N''financeiro'', N''estrutura''' + @despesas + N', N''deptos''))');
+    INSERT INTO dbo.EstruturaPerfis (CargoId, Modulo)
+    SELECT c.CargoId, N'deptos' FROM dbo.EstruturaCargos c
+    WHERE c.DepartamentoId IS NOT NULL OR (c.Nivel = N'CONGREGACAO' AND c.Nome = N'Dirigente') OR (c.Nivel = N'AREA' AND c.Nome = N'Pastor de área')
+       OR (c.Nivel = N'GERAL' AND c.Nome IN (N'Presidente', N'Secretário Geral'));
+    COMMIT TRANSACTION;
+END
+GO

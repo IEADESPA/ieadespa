@@ -11,7 +11,8 @@ const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
+// "deptos": os relatórios dos departamentos e das secretarias (#194, migração 508)
+const MODULOS = ["membros", "financeiro", "estrutura", "deptos"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const NIVEIS_COM_ACESSO_PELO_CARGO = new Set(["CONGREGACAO", "AREA"]);
 // o Secretário Geral só VÊ o Financeiro (decisão dele de 09/12/2026, #142: a permissão de ver vem da tela de Permissões): o módulo inteiro não entra no

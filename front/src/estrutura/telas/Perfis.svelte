@@ -1,5 +1,5 @@
-<!-- O PERFIL DE CADA CARGO (r36-perfis; só a Secretaria Geral). À esquerda, os 10 cargos da lista fixa por nível, com quantas pessoas estão no cargo e os
-     módulos; à direita, o cargo escolhido: o alcance (vem do nível), o 1º e o 2º (o mesmo perfil) ou de quando vale, o que exige, os 3 módulos com a chave
+<!-- O PERFIL DE CADA CARGO (r36-perfis; só a Secretaria Geral). À esquerda, os cargos da lista fixa por nível, com quantas pessoas estão no cargo e os
+     módulos; à direita, o cargo escolhido: o alcance (vem do nível), o 1º e o 2º (o mesmo perfil) ou de quando vale, o que exige, os módulos com a chave
      de ligar e, só para ler, as funções que cada módulo ligado traz no nível do cargo. "Salvar o perfil" vale na hora (o servidor derruba as sessões de
      quem está no cargo, que entra de novo com o perfil novo e a mesma senha); "Quem tem este cargo" abre a lista ali mesmo. No celular: a lista e, ao
      tocar, o cargo; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também "Quem tem este cargo", o que o cargo não vê
@@ -90,7 +90,7 @@
     else { erroQuem = r.mensagem; avisarFalha(r); }
   }
 
-  const SEM_PERFIL_NOVO = "Os 10 cargos da lista fixa já têm o perfil deles: é só abrir o cargo e ligar ou desligar os módulos.";
+  const SEM_PERFIL_NOVO = "Os cargos da lista fixa já têm o perfil deles: é só abrir o cargo e ligar ou desligar os módulos.";
 </script>
 
 {#snippet linhaDoCargo(c: PerfilDoCargo)}
@@ -272,7 +272,7 @@
   .novo { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .novo:disabled { cursor: not-allowed; opacity: .55; }
   .subtit { font-size: 12.5px; font-weight: 700; color: var(--sv-titulo); padding-top: 2px; }
-  .modulos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .modulos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mod { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--sv-borda); background: var(--sv-sup); font: inherit;
     text-align: left; cursor: pointer; color: var(--sv-texto); min-width: 0; }
   .mod.on { border-color: #86B89A; background: #F0FAF3; }

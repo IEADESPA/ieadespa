@@ -8,6 +8,7 @@
 const crypto = require("crypto");
 const { minutoBrasilia } = require("./dataBrasilia");
 const { mascararCpf, soDigitos } = require("./fichaMembro");
+const { cargoEmMinusculas } = require("./estrutura");
 
 // O nome e o CNPJ da igreja: o Estatuto, Art. 1º (app/documentos/estatuto.txt). O Art. 117 do Regimento é transcrição obrigatória: não se muda uma palavra.
 const IGREJA = "IGREJA EVANGÉLICA ASSEMBLEIA DE DEUS – MINISTÉRIO DO SETA EM PARAUAPEBAS (IEADESPA)";
@@ -92,7 +93,7 @@ function parte1(x) {
 
 // A parte 2 (LGPD) e a parte 3 (o acesso): iguais para todos, com o nome, a função e o lugar (os textos da r34; o acesso com a senha: a resposta de 03/12).
 const parte2 = (x) => `Eu, ${x.nome}, sei que, na função, posso ver dados pessoais de membros e congregados: nome, telefone, endereço, a situação na igreja e, às vezes, dados de crianças e de saúde. Comprometo-me a: (a) usar esses dados só para o trabalho da igreja e da minha função; (b) não copiar, fotografar, imprimir nem passar a ninguém sem necessidade do trabalho; (c) guardar segredo do que souber, também depois de deixar a função; (d) avisar a Secretaria Geral na hora se um dado vazar ou se eu perder o celular. Sei que a IEADESPA trata os dados pela Lei nº 13.709/2018 (LGPD).`;
-const parte3 = (x) => `Recebo o acesso de ${funcaoNoTermo(x.cargo, x.posicao).toLowerCase()} ${lugarCurto(x.lugar)} no sistema da IEADESPA. Sei que: (a) o acesso é pessoal: a minha senha não se empresta a ninguém; (b) vejo e mudo só o que a função permite, e o sistema registra quem fez o quê e quando; (c) o acesso acaba sozinho em 31/12 ou quando outro for posto no meu lugar; (d) o uso errado pode tirar o acesso na hora, além do que diz o Regimento.`;
+const parte3 = (x) => `Recebo o acesso de ${cargoEmMinusculas(funcaoNoTermo(x.cargo, x.posicao))} ${lugarCurto(x.lugar)} no sistema da IEADESPA. Sei que: (a) o acesso é pessoal: a minha senha não se empresta a ninguém; (b) vejo e mudo só o que a função permite, e o sistema registra quem fez o quê e quando; (c) o acesso acaba sozinho em 31/12 ou quando outro for posto no meu lugar; (d) o uso errado pode tirar o acesso na hora, além do que diz o Regimento.`;
 
 const SECOES = ["PARTE 1 DE 3 · O SERVIÇO DO CARGO", "PARTE 2 DE 3 · PROTEÇÃO DE DADOS PESSOAIS (LGPD)", "PARTE 3 DE 3 · ACESSO AO SISTEMA"];
 // O texto que a pessoa assina, numa forma só (é dele que sai o resumo): o título, as três partes e a frase.

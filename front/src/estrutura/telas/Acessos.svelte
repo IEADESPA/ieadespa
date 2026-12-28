@@ -18,6 +18,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, plural } from "../../comum/formato";
   import { ir } from "../estado.svelte";
+  import { cargoEmMinusculas } from "../perfis";
   import type { AcessosDaArea, AcessosDaCongregacao, AcessosDosCargos, Lembrado, LinhaDoAcesso, SituacaoDoAcesso } from "../tipos";
   import type { TomChip } from "../../comum/tipos";
 
@@ -50,7 +51,7 @@
     geral: { texto: "dado pela Geral", curto: "Geral", tom: "roxo" }
   };
   const chave = (l: LinhaDoAcesso) => (l.semCargo ? `s${l.mandatoId}` : `${l.cargoId}-${l.posicao}`);
-  const doPerfil = (l: LinhaDoAcesso) => (l.semCargo && l.perfil ? `com o perfil de ${l.perfil.toLowerCase()}` : undefined);
+  const doPerfil = (l: LinhaDoAcesso) => (l.semCargo && l.perfil ? `com o perfil de ${cargoEmMinusculas(l.perfil)}` : undefined);
   const curta = (iso: string | null | undefined) => (iso ? dataBr(iso).slice(0, 5) : "");
   function desde(l: LinhaDoAcesso): string {
     // F6e: quem subiu de 2º a 1º vale pelo termo de 2º já aceito até aceitar o de 1º

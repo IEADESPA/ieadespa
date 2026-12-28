@@ -11,6 +11,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const { CAMPOS_AUTOMATICOS_AFILIACAO } = require("./relatoriosDepartamentais");
 const { criarNotificacao } = require("./notificacoes");
 const { anoEMes, prazoDoBanco, valorDoBanco } = require("./depFichaDb");
+const { donosDosRelatorios } = require("./depQuemCuida");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const centavos = (v) => L.centavosDoBanco(v) || 0;
@@ -70,7 +71,7 @@ async function doMes(pedir, a, mes, { travar = false } = {}) {
 }
 const VAZIO = { status: "RASCUNHO", preenchidoNivel: null, devolvidoAte: null, naoBate: false };
 
-/** quem são os líderes locais de cada par (o cargo vago aparece na tela): Map "dep/cong" → [{ id, nome }] */
+/** quem são os líderes locais de cada par, pela Estrutura e por Permissões (o cargo vago aparece na tela): Map "dep/cong" → [{ id, nome }] */
 async function lideresLocais(pedir, a, hoje) {
   const r = await pedir().input("pares", sql.NVarChar(sql.MAX), a.json).input("hoje", sql.Date, hoje).query(`
     SELECT DISTINCT l.DepartamentoId, l.EscopoId, m.MembroId, m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
@@ -78,7 +79,12 @@ async function lideresLocais(pedir, a, hoje) {
     WHERE l.EscopoTipo = N'CONGREGACAO' AND p.Nivel = N'CONGREGACAO' AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
       AND (',' + p.Permissoes + ',') LIKE N'%,relatorios_departamentais,%' ORDER BY m.Nome`);
   const mapa = new Map();
-  for (const x of r.recordset) { const k = chaveDe(x.DepartamentoId, x.EscopoId); mapa.set(k, [...(mapa.get(k) || []), { id: Number(x.MembroId), nome: x.Nome }]); }
+  const juntar = (k, id, nome) => { const l = mapa.get(k) || []; if (!l.some((y) => y.id === id)) mapa.set(k, [...l, { id, nome }]); };
+  for (const x of await donosDosRelatorios(pedir(), [...new Set([...a.pares.values()].map((p) => p.cong.id))])) {
+    const k = chaveDe(x.departamentoId, x.congregacaoId);
+    if (x.departamentoId && a.pares.has(k)) juntar(k, x.membroId, x.nome);
+  }
+  for (const x of r.recordset) juntar(chaveDe(x.DepartamentoId, x.EscopoId), Number(x.MembroId), x.Nome);
   return mapa;
 }
 

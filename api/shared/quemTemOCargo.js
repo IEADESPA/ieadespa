@@ -72,7 +72,7 @@ function permissoesDaLinha(l) {
 }
 function papelDaLinha(l) {
   if (!l.DaEstrutura) return l.Papel || "";
-  return l.Perfil ? `Sem cargo, perfil de ${l.Perfil.toLowerCase()}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao));
+  return l.Perfil ? `Sem cargo, perfil de ${regras.cargoEmMinusculas(l.Perfil)}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao));
 }
 
 /** Quem tem cargo hoje: [{ tipo, lugarId, lugar, membroId, nome, sexo, cargoMinisterial, papel, permissoes }], uma linha por pessoa e lugar.
@@ -98,4 +98,4 @@ async function dirigentesDeHoje(pool) {
   return nomes;
 }
 
-module.exports = { quemTemOCargo, dirigentesDeHoje };
+module.exports = { quemTemOCargo, dirigentesDeHoje, DONOS };

@@ -16,6 +16,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarNotificacao } = require("./notificacoes");
 const { registrarPasso, NOME_DO_DESTINO, anoEMes, regraDoBanco } = require("./depFichaDb");
+const { donosDosRelatorios } = require("./depQuemCuida");
 
 const nao = (mensagem, mais = {}) => ({ sucesso: false, mensagem, ...mais });
 const conflito = (mensagem) => nao(mensagem, { conflito: true });
@@ -150,7 +151,8 @@ async function conferir(pool, { id, por }) {
 }
 
 /** quem recebe o aviso do que não bate (P7): o líder local, o dirigente, o líder geral do departamento e a Secretaria Geral (o Presidente vê
- *  tudo no painel, mas não recebe cada aviso); do cargo, nunca de lista de nomes */
+ *  tudo no painel, mas não recebe cada aviso); do cargo (o da Estrutura e o de
+ *  Permissões), nunca de lista de nomes */
 async function quemAvisar(pool, { departamentoId, congregacaoId }) {
   const r = await pool.request().input("dep", sql.Int, departamentoId).input("cong", sql.Int, congregacaoId).input("hoje", sql.Date, datas.hojeBrasilia()).query(`
     SELECT DISTINCT l.MembroId FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
@@ -158,7 +160,8 @@ async function quemAvisar(pool, { departamentoId, congregacaoId }) {
       AND ((p.Nivel = N'CONGREGACAO' AND l.EscopoTipo = N'CONGREGACAO' AND l.EscopoId = @cong AND (l.DepartamentoId IS NULL OR l.DepartamentoId = @dep))
         OR (p.Nivel = N'DEPARTAMENTO' AND ((l.EscopoTipo = N'DEPARTAMENTO' AND l.EscopoId = @dep) OR ((l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId = @dep)))
         OR (p.Nivel = N'GLOBAL' AND (l.EscopoTipo IS NULL OR l.EscopoTipo = N'GLOBAL') AND l.DepartamentoId IS NULL AND p.Nome <> N'Presidente'))`);
-  return r.recordset.map((x) => Number(x.MembroId));
+  const daEstrutura = (await donosDosRelatorios(pool.request(), [congregacaoId])).filter((x) => !x.departamentoId || x.departamentoId === departamentoId);
+  return [...new Set([...r.recordset.map((x) => Number(x.MembroId)), ...daEstrutura.map((x) => x.membroId)])];
 }
 
 /** a foto não bate: nada entra; o motivo, o valor visto e o aviso (que sai depois da transação: a falha dele não desfaz a marca) */

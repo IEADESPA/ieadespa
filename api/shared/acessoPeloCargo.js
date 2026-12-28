@@ -3,7 +3,7 @@
 // O cargo da congregação ou da área carrega o acesso: o mandato que vale hoje (o início já chegou, o fim não passou, não foi encerrado), com o termo de posse
 // ACEITO pela pessoa e 90 dias de membro (contados da admissão, seja qual for a forma; sem a data no cadastro, não trava — a mesma regra da posse, em
 // shared/estrutura.tempoDeMembro), dá UMA concessão por mandato, no nível do lugar do cargo e com o escopo dele, com os módulos do PERFIL do cargo
-// (EstruturaPerfis, migração 430; r36: membros, financeiro, estrutura). Várias por pessoa (o 2º tesoureiro de Vila Nova e o secretário da Área 2), sem
+// (EstruturaPerfis, migração 430; r36: membros, financeiro, estrutura; e os departamentos, 508: o cargo de um departamento só alcança o dele). Várias por pessoa (o 2º tesoureiro de Vila Nova e o secretário da Área 2), sem
 // uma alargar a outra: a visão por permissão do auth (auth.visaoDaPermissao) só junta as concessões que têm aquela permissão.
 //
 // O ACESSO SEM CARGO (F6c, migração 432; shared/estruturaSemCargoDb.js) é um mandato do cargo "Outras funções com acesso", fora da lista: vale do mesmo
@@ -16,9 +16,10 @@ const { sql } = require("./db");
 const { resolverEscopoCongregacoes } = require("./escopo");
 const regras = require("./estrutura");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
+// "deptos" (#194, migração 508): os relatórios dos departamentos e das secretarias
+const MODULOS = ["membros", "financeiro", "estrutura", "deptos"];
 // o módulo da tela (r36) e a chave de acesso de hoje que as rotas conferem
-const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura" };
+const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura", deptos: "relatorios_departamentais" };
 const NIVEIS_COM_ACESSO = new Set(["CONGREGACAO", "AREA"]);
 const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 
@@ -40,8 +41,8 @@ function juntarPorMandato(linhas) {
     if (!m) {
       m = { mandatoId: Number(l.MandatoId), escopoTipo: l.EscopoTipo, escopoId: l.EscopoId == null ? null : Number(l.EscopoId), inicio: dia(l.Inicio), fim: dia(l.Fim),
         encerradoEm: dia(l.EncerradoEm), aceito: !!l.AceitoEm, admissao: dia(l.DataAdmissao), ordem: Number(l.Ordem) || 0, lugar: l.Lugar || "",
-        rotulo: l.Perfil ? `Sem cargo, perfil de ${String(l.Perfil).toLowerCase()}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao)),
-        modulos: [], soVe: soVeOCadastro(l.Perfil || l.Cargo, l.Nivel) };
+        rotulo: l.Perfil ? `Sem cargo, perfil de ${regras.cargoEmMinusculas(l.Perfil)}` : regras.rotuloDoCargo({ nome: l.Cargo, posicoes: Number(l.Posicoes) }, Number(l.Posicao)),
+        departamentoId: Number(l.DepartamentoId) || null, modulos: [], soVe: soVeOCadastro(l.Perfil || l.Cargo, l.Nivel) };
       porId.set(l.MandatoId, m);
     }
     if (l.Modulo) m.modulos.push(l.Modulo);
@@ -62,7 +63,7 @@ function mandatosQueValem(linhas, hoje) {
 // resolve para nenhuma congregação fica vazio (nunca "TODAS": o cargo da congregação e o da área não são a igreja toda).
 function concessaoDoMandato(m, escopoCongregacoes) {
   return { origem: "CARGO", mandatoId: m.mandatoId, ate: m.fim, permissoes: [...m.permissoes], nivel: m.escopoTipo,
-    escopoCongregacoes: Array.isArray(escopoCongregacoes) ? [...escopoCongregacoes] : [], escopoExtensaoNome: null, departamentoId: null };
+    escopoCongregacoes: Array.isArray(escopoCongregacoes) ? [...escopoCongregacoes] : [], escopoExtensaoNome: null, departamentoId: m.departamentoId };
 }
 
 // O de maior alcance primeiro (a área antes da congregação); no mesmo nível, a ordem do cargo (o dirigente antes do tesoureiro).
@@ -89,19 +90,23 @@ function acessoDoAceite(linhas, hoje) {
 }
 
 // A consulta: os mandatos com o cargo, o lugar, a admissão, o aceite do termo e os módulos do perfil (uma linha por módulo; o do acesso sem cargo vem do
-// cargo escolhido). Só roda com as tabelas da Estrutura no banco (a 402 e a 430); sem elas, ninguém ganha acesso pelo cargo (a resposta vem sem
+// cargo escolhido; o departamento, do cargo ou desse perfil, 508). Só roda com as tabelas da Estrutura no banco (a 402 e a 430); sem elas, ninguém ganha acesso pelo cargo (a resposta vem sem
 // recordset). A consulta vai por sp_executesql, compilada só quando roda: num banco sem a coluna PerfilCargoId (a 432), o SQL Server recusaria o lote
 // inteiro mesmo com o IF (visto no e2e-402, na base de antes da 430); ali também ninguém ganha acesso pelo cargo. Os roteiros da F5 e da F6: cenario-433.
 // F6e (r36-vago, migração 433): "o acesso dela não muda" — o 2º que subiu a 1º continua com o acesso pelo termo de 2º que já aceitou, até aceitar o de 1º
 // (SubiuDeMandatoId: o aceite do mandato de onde subiu conta). Sem a coluna (a base de antes da 433), ninguém ganha acesso pelo cargo, como acima.
 const ACEITE = "(SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = em.MandatoId OR (em.SubiuDeMandatoId IS NOT NULL AND t.MandatoId = em.SubiuDeMandatoId))";
+const COM_DEPARTAMENTO = "COL_LENGTH(N'dbo.EstruturaCargos', N'DepartamentoId') IS NOT NULL";
 const consulta = (filtro, parametros, valores) => `IF OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
     AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL AND COL_LENGTH(N'dbo.EstruturaMandatos', N'SubiuDeMandatoId') IS NOT NULL
-  EXEC sp_executesql N'${`SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
+  IF ${COM_DEPARTAMENTO}
+  ${executar("ISNULL(pc.DepartamentoId, ec.DepartamentoId)", filtro, parametros, valores)}
+  ELSE ${executar("NULL", filtro, parametros, valores)}`;
+const executar = (departamento, filtro, parametros, valores) => `EXEC sp_executesql N'${`SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, CONVERT(char(10), em.Inicio, 23) AS Inicio, CONVERT(char(10), em.Fim, 23) AS Fim,
          CONVERT(char(10), em.EncerradoEm, 23) AS EncerradoEm, em.Posicao, ec.Nome AS Cargo, ec.Posicoes, ec.Nivel, ec.Ordem,
          CONVERT(char(10), m.DataAdmissao, 23) AS DataAdmissao,
          ${ACEITE} AS AceitoEm,
-         p.Modulo, CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN c.Nome WHEN N'AREA' THEN a.Nome END AS Lugar, pc.Nome AS Perfil
+         p.Modulo, CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN c.Nome WHEN N'AREA' THEN a.Nome END AS Lugar, pc.Nome AS Perfil, ${departamento} AS DepartamentoId
   FROM EstruturaMandatos em
   JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
   JOIN MembroReferencia m ON m.MembroId = em.MembroId

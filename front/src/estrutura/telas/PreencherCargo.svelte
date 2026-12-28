@@ -24,6 +24,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, primeiroNome } from "../../comum/formato";
   import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
+  import { cargoEmMinusculas } from "../perfis";
   import type { AlvoPosse, Candidato, JaTem, PosseFeita } from "../tipos";
 
   interface Props { alvo: AlvoPosse; celular: boolean; onnome?: (nome: string) => void }
@@ -40,7 +41,7 @@
   const cargoDoLugarMinusculo = $derived(cargoDoLugar.charAt(0).toLowerCase() + cargoDoLugar.slice(1));
   // F5 (r32-posse): o acesso que o cargo leva — "de dirigente de Monte Sião", "da tesouraria de Vila Nova", "da secretaria da Área 2"
   const acessoDe = $derived.by(() => {
-    const funcao = alvo.rotulo.replace(/^\d+º /, "").toLowerCase().replace(/ (da|de) área$/, "");
+    const funcao = cargoEmMinusculas(alvo.rotulo.replace(/^\d+º /, "").replace(/ (da|de) área$/i, ""));
     const de = /^secretári/.test(funcao) ? "da secretaria" : /^tesoureir/.test(funcao) ? "da tesouraria" : `de ${funcao}`;
     return `${de} ${alvo.lugarTipo === "AREA" ? "da" : "de"} ${alvo.lugarNome}`;
   });
@@ -142,7 +143,7 @@
   const doNome = $derived(pessoa ? `${artigo(pessoa.nome) === "a" ? "da" : "do"} ${primeiroNome(semTitulo(pessoa.nome))}` : "");
   const doEle = $derived(pessoa && artigo(pessoa.nome) === "a" ? "dela" : "dele");
   // o cargo sem a posição e sem o nível: "pastor", "secretário" ("O acesso de pastor vale desde o aceite.")
-  const cargoSemNivel = $derived(alvo.rotulo.replace(/^\d+º /, "").replace(/ (da|de) área$/i, "").toLowerCase());
+  const cargoSemNivel = $derived(cargoEmMinusculas(alvo.rotulo.replace(/^\d+º /, "").replace(/ (da|de) área$/i, "")));
   const acessosQueFicam = $derived.by(() => {
     if (!jaTem) return "";
     const l = jaTem.cargos.map((c) => c.acessoDe);

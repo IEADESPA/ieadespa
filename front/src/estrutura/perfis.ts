@@ -3,7 +3,8 @@
 import type { ModuloDoPerfil, NivelDoCargo } from "./tipos";
 
 export const MODULOS: readonly { readonly chave: ModuloDoPerfil; readonly nome: string }[] = [
-  { chave: "membros", nome: "Membros" }, { chave: "financeiro", nome: "Financeiro" }, { chave: "estrutura", nome: "Estrutura" }
+  { chave: "membros", nome: "Membros" }, { chave: "financeiro", nome: "Financeiro" }, { chave: "estrutura", nome: "Estrutura" },
+  { chave: "deptos", nome: "Departamentos" }
 ];
 export const nomeDoModulo = (m: ModuloDoPerfil): string => MODULOS.find((x) => x.chave === m)?.nome ?? m;
 
@@ -34,8 +35,20 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
     CONGREGACAO: ["A ficha da congregação", "Os cultos e os pontos de culto", "A diretoria e os cargos", "Os termos de posse da congregação"],
     AREA: ["A ficha da área", "As congregações da área", "Pôr o dirigente", "Os acessos dos cargos da área"],
     GERAL: ["A agenda padrão", "Os modelos do termo", "Os perfis de acesso", "As áreas e os números", "Os bairros da cidade", "Os termos para assinar"]
+  },
+  // os relatórios dos departamentos e das secretarias (#194); o cargo de um departamento só alcança o dele
+  deptos: {
+    CONGREGACAO: ["Preencher e enviar o relatório do mês", "A foto do comprovante", "O painel e os resultados da congregação", "O líder do departamento: só o dele"],
+    AREA: ["O painel e os resultados da área", "O líder de área do departamento: conferir e corrigir, só o dele"],
+    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda"]
   }
 };
+
+/** o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" */
+export function cargoEmMinusculas(nome: string): string {
+  const m = /^(.+ (?:local|de área) da )(.+)$/.exec(nome);
+  return m ? (m[1] ?? "").toLowerCase() + (m[2] ?? "") : nome.toLowerCase();
+}
 
 /** a linha do que o cargo NÃO vê do dinheiro (o mesmo módulo, de outro nível). As três do desenho (o tesoureiro da congregação, o tesoureiro geral e o
  *  pastor de área); as outras três seguem o mesmo jeito. */

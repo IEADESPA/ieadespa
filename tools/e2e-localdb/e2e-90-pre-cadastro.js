@@ -176,6 +176,13 @@ async function principal() {
   const prof = await fila("professor", { corpo: { nome: "Aluno Novo E2E90", cpf: cpfDe(900000005), email: "aluno@example.org", dataNascimento: "1999-09-09", sexo: "M", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimentoDaPessoa: true } });
   ok(prof.body.sucesso === true && prof.body.situacao === "ACEITO" && prof.body.matricula > 0, "o professor ativo da EBD lança completo: entra sozinho, com a matrícula", JSON.stringify(prof.body));
   ok((await pre(prof.body.preCadastroId)).Origem === "LIDER" && (await pre(prof.body.preCadastroId)).CriadoPor === 9006, "origem LIDER, lançado pelo professor");
+  // #278: o corpo que a tela "Cadastro rápido" envia com tudo preenchido (front/src/membros/telas/CadastroRapido.svelte): sem o sexo e o estado civil
+  const CPF_RAPIDO = cpfDe(900000011);
+  const rap = await fila("vn", { corpo: { nome: "Rita Rápida E2E90", dataNascimento: "1990-05-10", cpf: CPF_RAPIDO, email: "rapida@example.org", telefone: "00988890011", congregacaoId: VN, consentimentoDaPessoa: true } });
+  ok(rap.body.situacao === "PENDENTE" && rap.body.matricula === null && rap.body.preCadastro.pendencias.map((p) => p.codigo).join() === "FALTA_SEXO,FALTA_ESTADO_CIVIL"
+    && (await fichaDoCpf(CPF_RAPIDO)).length === 0, "o cadastro rápido com tudo preenchido: fica na fila, sem ficha, faltando o sexo e o estado civil (#278)", JSON.stringify(rap.body));
+  const rapCompleto = await fila("vn", { id: rap.body.preCadastroId, acao: "completar", corpo: { campos: { sexo: "F", estadoCivil: "SOLTEIRO" }, versao: rap.body.preCadastro.versao } });
+  ok(rapCompleto.body.situacao === "ACEITO" && rapCompleto.body.matricula > 0 && (await fichaDoCpf(CPF_RAPIDO)).length === 1, "…e, completado na fila, entra com a matrícula (#278)", JSON.stringify(rapCompleto.body));
   const lid = await fila("lider", { corpo: { nome: "Visitante Sem Email E2E90", cpf: cpfDe(900000006), dataNascimento: "1990-01-01", sexo: "M", estadoCivil: "CASADO", congregacaoId: VN, consentimentoDaPessoa: true } });
   ok(lid.body.situacao === "NA_FILA" && lid.body.pendencias.map((p) => p.codigo).join() === "FALTA_EMAIL", "o líder lança sem e-mail: na fila, faltando o e-mail", JSON.stringify(lid.body));
   const lidRep = await fila("lider", { corpo: { nome: "Bruno Outro E2E90", cpf: CPF_CJ, email: "b@example.org", dataNascimento: "1990-01-01", sexo: "M", estadoCivil: "CASADO", congregacaoId: VN, consentimentoDaPessoa: true } });
@@ -294,6 +301,67 @@ async function principal() {
   ok(rd.every((r) => r.ok && r.status !== 500) && rd.filter((r) => r.sucesso === true).length === 1, "aceitar × descartar: um só vence, o outro é recusado (sem erro 500)", JSON.stringify(rd));
   const pD2 = await pre(pD.PreCadastroId); const fichasD = (await fichaDoCpf(cpfDe(900000903))).length;
   ok((pD2.Situacao === "ACEITO" && fichasD === 1) || (pD2.Situacao === "DESCARTADO" && fichasD === 0 && pD2.DecididoComo === "GERAL"), "o estado final é coerente com a ficha", `${pD2.Situacao} / fichas ${fichasD}`);
+
+  console.log("== quem entrou sozinho (#281): os 7 dias de Belém, os mais novos primeiro, no escopo ==");
+  const { desde, hoje } = require(path.join(L.API, "shared/preCadastro")).janelaDosSozinhos();
+  const aceito = async (nome, em, { como = "AUTOMATICO", n = 1 } = {}) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, MembroIdResultado, DecididoEm, DecididoComo, CriadoEm)
+    SELECT TOP (@n) N'SITE', @c, @nome, N'ACEITO', 9012, @em, @como, @em FROM sys.all_objects`, { n, c: CJ, nome, em, como });
+  const segundos = (d, s) => new Date(d.getTime() + s * 1000);
+  await aceito("Antiga E2E90", segundos(desde, -3 * 86400), { n: 40 });
+  await aceito("Fora por um segundo E2E90", segundos(desde, -1));
+  await aceito("Primeiro instante E2E90", desde);
+  await aceito("Ontem 23h59 E2E90", segundos(hoje, -1));
+  await aceito("Hoje 0h E2E90", hoje);
+  await aceito("Pela secretaria E2E90", hoje, { como: "LOCAL" });
+  const sozinhos = (quem, query = {}) => fila(quem, { metodo: "GET", query: { caixa: "sozinhos", porPagina: "50", ...query } });
+  const nomes = (r) => (r.body.itens || []).map((i) => i.nome).join("|");
+  const sCj = await sozinhos("cj");
+  ok(nomes(sCj) === "Hoje 0h E2E90|Ontem 23h59 E2E90|Primeiro instante E2E90" && sCj.body.total === 3 && sCj.body.hoje === 1,
+    "a local vê os 3 dos 7 dias, do mais novo ao mais antigo, e 1 de hoje; o de antes e o que a secretaria aceitou ficam fora", JSON.stringify([nomes(sCj), sCj.body.total, sCj.body.hoje]));
+  ok(!/Hoje 0h|Ontem/.test(nomes(await fila("cj", { metodo: "GET", query: { caixa: "aceitos", porPagina: "30" } }))), "(o defeito de antes: com 30 mais antigos, a caixa 'aceitos' não trazia os novos)");
+  const sPg2 = await sozinhos("cj", { porPagina: "2", pagina: "2" });
+  ok(nomes(sPg2) === "Primeiro instante E2E90" && sPg2.body.total === 3 && sPg2.body.hoje === 1, "a conta é do banco: não muda com a página", nomes(sPg2));
+  const sVn = await sozinhos("vn"), sArea = await sozinhos("area1"), sGeral = await sozinhos("geral"), sBp = await sozinhos("bp");
+  ok(congregacoesDe(sVn) === C.VN && sVn.body.itens.some((i) => i.matricula === LIVRE), "Vila Nova vê só os seus (com a matrícula 9050)", congregacoesDe(sVn));
+  ok(sArea.body.total === sVn.body.total + 3 && sGeral.body.total === sArea.body.total && sBp.body.total === 0 && sBp.body.hoje === 0, "a área e a Geral somam; Bairro da Paz, nada",
+    JSON.stringify([sVn.body.total, sArea.body.total, sGeral.body.total, sBp.body.total]));
+  ok((await sozinhos("professor")).status === 403 && (await sozinhos("membro")).status === 403, "o professor e o membro: 403");
+  // o que a faixa diz: com a matrícula, o "Primeiro acesso" gera o código (que vai ao e-mail do cadastro)
+  process.env.PEDIR_CODIGO_MS = "0";
+  const pa = await chamarRota("SolicitarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: LIVRE } });
+  ok(pa.status === 200 && await escalar("SELECT COUNT(*) FROM CodigosAcessoMembro WHERE MembroId = @m", { m: LIVRE }) === 1, "com a matrícula 9050, o Primeiro acesso gera o código de quem entrou sozinho");
+
+  console.log("== a fila com mais de 50 (o I-2 do portão da #281): ninguém pulado nem repetido, no escopo ==");
+  const pendentes = (n, prefixo, congId) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, Pendencias, CriadoEm)
+    SELECT N'SITE', @c, CONCAT(@p, N' ', RIGHT(CONCAT('000', n), 3)), N'PENDENTE', N'FALTA_CPF', DATEADD(SECOND, n, '2026-01-01') FROM (SELECT TOP (@n) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) x`,
+    { n, c: congId, p: prefixo });
+  const lerFila = async (quem, porPagina) => (await fila(quem, { metodo: "GET", query: { caixa: "fila", porPagina: String(porPagina) } })).body;
+  const ids = (b) => b.itens.map((i) => i.preCadastroId);
+  const abertos = (congs) => escalar(`SELECT COUNT(*) FROM PreCadastros WHERE Situacao IN (N'PENDENTE', N'CORRECAO') AND CongregacaoId IN (${congs.join(",")})`);
+  for (const [n, prefixo] of [[60, "Sessenta E2E90"], [150, "Duzentos e dez E2E90"]]) {   // 60 e, com mais 150, 210
+    await pendentes(n, prefixo, CJ);
+    for (const [quem, congs] of [["cj", [CJ]], ["area1", [VN, CJ]], ["geral", [VN, CJ, BP]]]) {
+      const total = quem === "geral" ? await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Situacao IN (N'PENDENTE', N'CORRECAO')") : await abertos(congs);
+      const menu = await lerFila(quem, 1), um = await lerFila(quem, 50);
+      ok(total > 50 && menu.total === total && um.total === total && um.itens.length === 50, `${quem}: o menu e a tela com o mesmo total (${total}), 50 na primeira leitura`, JSON.stringify([menu.total, um.total, um.itens.length]));
+      let tem = ids(um), certo = true;
+      for (let t = 100; tem.length < total; t += 50) {
+        const mais = await lerFila(quem, t);
+        certo = certo && mais.itens.length === Math.min(t, total) && ids(mais).slice(0, tem.length).join() === tem.join();
+        if (mais.itens.length <= tem.length) break;
+        tem = ids(mais);
+      }
+      ok(certo && tem.length === total && new Set(tem).size === total, `${quem}: "Ver mais" traz os seguintes até o fim, sem repetir nem pular`, JSON.stringify([tem.length, total]));
+    }
+  }
+  const antesDeAtender = await lerFila("cj", 50);
+  for (const id of ids(antesDeAtender).slice(0, 3)) await fila("cj", { id, acao: "descartar", corpo: { motivo: "Atendido no meio (teste)." } });
+  const depoisDeAtender = await lerFila("cj", 100);
+  ok(depoisDeAtender.total === 207 && ids(depoisDeAtender).slice(0, 47).join() === ids(antesDeAtender).slice(3).join() && new Set(ids(depoisDeAtender)).size === 100,
+    "3 atendidos no meio: os 47 que já se viam continuam, e o seguinte (o 51º) vem logo depois, sem ninguém pulado", JSON.stringify([depoisDeAtender.total, depoisDeAtender.itens.length]));
+  ok(!ids(antesDeAtender).includes(depoisDeAtender.itens[47].preCadastroId), "o 48º da lista nova é gente que ainda não se via", depoisDeAtender.itens[47].nome);
+  ok((await lerFila("bp", 1000)).itens.every((i) => i.congregacao === C.BP), "Bairro da Paz continua sem ver a fila dos outros, com qualquer tamanho");
+  ok((await lerFila("geral", 999999)).porPagina === 1000 && (await fila("professor", { metodo: "GET", query: { caixa: "fila", porPagina: "1000" } })).status === 403, "o tamanho tem teto (1.000), e o professor continua sem a fila (403)");
 
   console.log("== entradas estranhas (sem erro 500) ==");
   let quinhentos = 0;

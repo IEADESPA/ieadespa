@@ -34,8 +34,9 @@ const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80))
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** abre a casca como `nivel` (local, area, geral), na `largura` px, e entra na Estrutura (o painel). `extra` vai para o estado dos dados de mentira
- *  (ex.: { presidente: true }); `responder` troca as respostas (o padrão é o de dados-celular.js). */
-async function abrir(nivel, largura, { extra = {}, responder = dados.responder } = {}) {
+ *  (ex.: { presidente: true }); `responder` troca as respostas (o padrão é o de dados-celular.js); `permissoes` troca as da sessão; `pelosCartoes`
+ *  para no Início, sem entrar na Estrutura (a prova entra pelo cartão, como quem usa). */
+async function abrir(nivel, largura, { extra = {}, responder = dados.responder, permissoes = null, pelosCartoes = false } = {}) {
   const estado = Object.assign(dados.novoEstado(nivel), extra);
   const ctx = await nav.createBrowserContext();
   const page = await ctx.newPage();
@@ -57,9 +58,10 @@ async function abrir(nivel, largura, { extra = {}, responder = dados.responder }
   await page.evaluateOnNewDocument((x) => {
     try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
     if (!sessionStorage.getItem("__p")) { for (const k in x) if (x[k]) sessionStorage.setItem(k, x[k]); sessionStorage.setItem("__p", "1"); }
-  }, PERFIS[nivel]);
+  }, permissoes ? { ...PERFIS[nivel], authPermissoes: JSON.stringify(permissoes) } : PERFIS[nivel]);
   await page.goto(srv.url + "/index.html", { waitUntil: "load" });
   await calmo(page);
+  if (pelosCartoes) return { page, ctx, erros, estado, nivel, largura };
   await page.evaluate(() => entrarModulo("territorio"));
   await page.waitForSelector(".sv.estrutura .painel", { timeout: 15000 }).catch(() => null);
   await calmo(page);

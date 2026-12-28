@@ -426,19 +426,30 @@ async function descartar(pool, { id, papel, por, motivo, versaoLida }) {
 
 // ---------------------------------------------------------------- a fila (listar), no escopo
 const POR_PAGINA_MAX = 50;
+// A tela da fila pede sempre do começo, com o "Ver mais" aumentando o tamanho (50, 100, 150...): numa leitura só, quem sai da fila no meio não faz ninguém
+// ser pulado nem repetido (com páginas separadas, faria). O teto é o que a esteira mostra de uma vez.
+const TETO = { fila: 1000, sozinhos: 1000 };
 async function listar(pool, visao, { caixa = "fila", pagina = 1, porPagina = 30 } = {}) {
   const pg = Math.min(Math.max(parseInt(pagina, 10) || 1, 1), 100000);
-  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), POR_PAGINA_MAX);
+  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), TETO[caixa] || POR_PAGINA_MAX);
   const pedido = pool.request();
   const condEscopo = ehGeral(visao) ? null : await condicaoSqlEscopoCongregacao(pool, visao, pedido, "p.CongregacaoId");
   if (condEscopo === "") return { itens: [], total: 0, pagina: pg, porPagina: pp };
-  const situacoes = caixa === "aceitos" ? "N'ACEITO'" : caixa === "descartados" ? "N'DESCARTADO'" : ABERTAS;
-  const onde = `WHERE p.Situacao IN (${situacoes})${condEscopo ? ` AND ${condEscopo}` : ""}`;
+  // #281: "sozinhos" = o aceite automático dos últimos 7 dias, os mais novos primeiro, e quantos deles são de hoje (contados aqui: a página tem teto)
+  const sozinhos = caixa === "sozinhos";
+  const situacoes = sozinhos || caixa === "aceitos" ? "N'ACEITO'" : caixa === "descartados" ? "N'DESCARTADO'" : ABERTAS;
+  const onde = `WHERE p.Situacao IN (${situacoes})${sozinhos ? " AND p.DecididoComo = N'AUTOMATICO' AND p.DecididoEm >= @desde" : ""}${condEscopo ? ` AND ${condEscopo}` : ""}`;
+  const ordem = sozinhos ? "p.DecididoEm DESC, p.PreCadastroId DESC" : "CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId";
+  if (sozinhos) {
+    const janela = regras.janelaDosSozinhos();
+    pedido.input("desde", sql.DateTime2, janela.desde).input("hoje", sql.DateTime2, janela.hoje);
+  }
   pedido.input("pular", sql.Int, (pg - 1) * pp).input("trazer", sql.Int, pp);
-  const r = await pedido.query(`SELECT COUNT(*) AS total FROM PreCadastros p ${onde};
-    SELECT ${COLUNAS} ${DE} ${onde} ORDER BY CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
+  const r = await pedido.query(`SELECT COUNT(*) AS total${sozinhos ? ", COUNT(CASE WHEN p.DecididoEm >= @hoje THEN 1 END) AS hoje" : ""} FROM PreCadastros p ${onde};
+    SELECT ${COLUNAS} ${DE} ${onde} ORDER BY ${ordem} OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
   const itens = r.recordsets[1].filter((l) => visivelPara(visao, l)).map((l) => mapear(l, visao));   // segunda trava (o banco filtrou pela união dos escopos)
-  return { itens, total: Number(r.recordsets[0][0].total), pagina: pg, porPagina: pp };
+  const { total, hoje } = r.recordsets[0][0];
+  return { itens, total: Number(total), pagina: pg, porPagina: pp, ...(sozinhos ? { hoje: Number(hoje) } : {}) };
 }
 // Os que EU lancei (o professor/líder acompanha só os seus: o nome e a situação — sem CPF nem contato).
 async function meus(pool, membroId) {

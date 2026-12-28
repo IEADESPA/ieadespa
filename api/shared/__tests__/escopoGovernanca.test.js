@@ -68,7 +68,7 @@ const nada = () => mockConsultas.length;
 
 // ---- sessões ----
 const tokenDe = (membroId, extra = {}) => auth.reassinarSessao({ membroId, permissoes: [], escopoCongregacoes: [], termosPendentes: [], ...extra });
-const GERAL = (permissoes, membroId = 1) => tokenDe(membroId, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes });
+const GERAL = (permissoes, membroId = 1) => tokenDe(membroId, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes });
 const LOCAL = (permissoes, nomes = ["A"], membroId = 5, nivel = "CONGREGACAO") => tokenDe(membroId, { via: "SENHA", nivel, escopoCongregacoes: nomes, permissoes });
 const GLOBAL_COM_LISTA = (permissoes) => tokenDe(6, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: ["A"], permissoes });             // papel Global concedido com escopo de uma congregação
 const LIDER_DEPARTAMENTO = (permissoes) => tokenDe(7, { via: "SENHA", nivel: "DEPARTAMENTO", escopoCongregacoes: "TODAS", permissoes });     // escopo TODAS, mas não é o geral

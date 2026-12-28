@@ -76,6 +76,15 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
     expect(pdb.mapear({ ...linha, Situacao: "DESCARTADO" }, GERAL)).toMatchObject({ motivoDescarte: "Cadastro falso", descartadoPor: "Rute Teste", podeResolver: false });
     expect(pdb.mapear({ ...linha, Situacao: "ACEITO" }, GERAL)).not.toHaveProperty("descartadoPor");
   });
+  test("o descartado menor de 18 anos vem do servidor sem o celular e sem o e-mail; o adulto e quem está na fila, com eles", () => {
+    const { hojeBrasilia } = require("../dataBrasilia");
+    const [a, resto] = [Number(hojeBrasilia().slice(0, 4)), hojeBrasilia().slice(4)];
+    const linha = (DataNascimento, Situacao) => pdb.mapear({ PreCadastroId: 1, Origem: "SITE", Nome: "Ana Teste", Email: "ana@example.org", Telefone: "91988881234", DataNascimento, Situacao }, GERAL);
+    const contato = (l) => [l.email, l.telefone];
+    expect(contato(linha(`${a - 10}-01-01`, "DESCARTADO"))).toEqual([null, null]);
+    if (resto !== "-02-29") expect(contato(linha(`${a - 18}${resto}`, "DESCARTADO"))).toEqual(["ana@example.org", "91988881234"]);   // faz 18 hoje
+    expect(contato(linha(`${a - 10}-01-01`, "PENDENTE"))).toEqual(["ana@example.org", "91988881234"]);   // na fila, a secretaria fala com o responsável
+  });
   test("a tela mostra os descartados só para ler: nenhum botão de reabrir, e a lista só é pedida quando a pessoa abre", () => {
     expect(tela).toContain('caixa: "descartados"');
     expect(visivel).toContain("Descartados em 7 dias");
@@ -96,7 +105,7 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
   test("a fila com mais de 50 (o I-2 do portão da #281): o servidor lê até 1.000 do começo, numa leitura só; a tela cresce de 50 em 50, até o mesmo teto", async () => {
     const lidos = async (caixa, porPagina) => { const { visto, pool } = banco(); await pdb.listar(pool, GERAL, { caixa, porPagina }); return visto.entradas.trazer; };
     expect([await lidos("fila", 100), await lidos("fila", 999999), await lidos("sozinhos", 100)]).toEqual([100, 1000, 100]);
-    expect([await lidos("aceitos", 999999), await lidos("descartados", 100), await lidos("fila", undefined)]).toEqual([50, 50, 30]);
+    expect([await lidos("aceitos", 999999), await lidos("descartados", 999999), await lidos("fila", undefined)]).toEqual([50, 1000, 30]);
     expect(tela).toMatch(/const PASSO = 50, TETO = 1000;/);
     expect(tela).toContain('caixa: "fila", porPagina: limite');
   });

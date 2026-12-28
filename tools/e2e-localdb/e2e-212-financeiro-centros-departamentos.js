@@ -561,12 +561,12 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   const umaF = r.body.centros.find((x) => x.id === UMA), miF = r.body.centros.find((x) => x.id === MISSOES);
   ok(umaF && miF && umaF.ativo === false && umaF.sub === "UMADESPA · departamento · fechado" && miF.ativo === false && !ids.includes(SEC_NOVA),
     "M3: os fechados com saldo ficam na lista, marcados \"fechado\"; o fechado sem saldo nem movimento no mês (a secretaria nova) não", { umaF, miF, ids });
-  // M1: excluir no catálogo o departamento que tem o centro de custo: a recusa clara, não 500; nada excluído
+  // M1: excluir no catálogo o departamento que tem o centro de custo: a recusa clara, não 500; nada excluído (desde a #244, o catálogo só muda o nome)
   const HCat = require(path.join(API, "GestaoCatalogos/index.js"));
   const depAcao = Number(await escalar(`SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'ACAO_DA_FE'`));
   const ctx = { bindingData: { catalogo: "departamentos", id: String(depAcao) }, log: Object.assign(() => {}, { error() {}, warn() {}, info() {} }) };
   await HCat(ctx, { method: "DELETE", query: {}, body: {}, headers: { "x-auth-token": geralSemFinanceiro } });
-  ok(ctx.res && ctx.res.status === 200 && ctx.res.body.sucesso === false && ctx.res.body.mensagem === "Não é possível excluir: registro em uso. Desative em vez de excluir."
+  ok(ctx.res && ctx.res.status === 409 && ctx.res.body.sucesso === false && /em Configurações › Departamentos/.test(ctx.res.body.mensagem)
     && Number(await escalar(`SELECT COUNT(*) FROM Departamentos WHERE DepartamentoId = ${depAcao}`)) === 1
     && Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'Departamentos' AND RegistroId = ${depAcao} AND Acao = N'Excluiu registro'`)) === 0,
   "M1: excluir a secretaria que tem o centro de custo: a recusa clara (não 500), nada excluído nem auditado como excluído", ctx.res);

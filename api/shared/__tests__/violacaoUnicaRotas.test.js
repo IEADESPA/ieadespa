@@ -235,7 +235,6 @@ describe("GestaoCatalogos — nome/sigla/código repetido (UX_Congregacoes_Nome 
   test("cada índice dos cadastros tem a SUA frase; um índice desconhecido (ou chave primária) cai na frase genérica, ainda 409", async () => {
     const casos = [
       ["cargosMinisteriais", "INSERT INTO CargosMinisteriais", "UX_CargosMinisteriais_Sigla", /cargo ministerial com essa sigla/],
-      ["departamentos", "INSERT INTO Departamentos", "UX_Departamentos_Sigla", /departamento com essa sigla/],
       ["papeis", "INSERT INTO Papeis", "UX_Papeis_Nome", /papel com esse nome/],
       ["situacoes", "INSERT INTO SituacoesMembro", "UX_SituacoesMembro_Sigla", /situação de membro com essa sigla/],
       ["statuses", "INSERT INTO StatusMembro", "UX_StatusMembro_Sigla", /status de membro com essa sigla/],
@@ -268,9 +267,9 @@ describe("GestaoCatalogos — nome/sigla/código repetido (UX_Congregacoes_Nome 
     await expect(criar("regioes", { nome: "Nova" })).rejects.toThrow("Timeout expired");
   });
   test("o caminho comum não muda: cadastro novo grava e responde 200", async () => {
-    quando(/INSERT INTO Departamentos/, [{ DepartamentoId: 4 }]);
-    quando(/SELECT \* FROM Departamentos WHERE DepartamentoId = @id/, [{ DepartamentoId: 4, Sigla: "NOVO", Nome: "Novo" }]);
-    const r = await criar("departamentos", { sigla: "NOVO", nome: "Novo" });
+    quando(/INSERT INTO CargosMinisteriais/, [{ CargoMinisterialId: 4 }]);
+    quando(/SELECT \* FROM CargosMinisteriais WHERE/, [{ CargoMinisterialId: 4, Sigla: "NOVO", Nome: "Novo" }]);
+    const r = await criar("cargosMinisteriais", { sigla: "NOVO", nome: "Novo" });
     expect(r.status).toBe(200);
     expect(r.body.sucesso).toBe(true);
   });

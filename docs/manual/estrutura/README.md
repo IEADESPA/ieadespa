@@ -71,6 +71,9 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.
+- **Os cargos dos departamentos:** cada um dos 8 (UMADESPA, EBD, Família e os outros) tem o líder local e o líder de área;
+  na EBD, o nome é Superintendente. O dirigente põe os locais, e o pastor de área põe os da área. Vagos, não entram na
+  cobrança. O que cada um faz está no [manual dos relatórios](../relatorios-dos-departamentos.md).
 - **O 2º passa a 1º:** quando o 1º secretário sai, por exemplo, o 2º assume o lugar com um botão só.
 - **A virada do ano:** em 31/12 os mandatos do ano acabam. A Geral prepara antes, na tela da virada, os dirigentes e
   os pastores de área do ano novo (quem continua e quem entra) e manda os termos de uma vez.
@@ -103,7 +106,8 @@ acesso ao sistema. Um aceite só vale para as três.
 - Em **Acessos dos cargos** cada lugar vê o que cada cargo dá: por exemplo, o tesoureiro vê e lança o Financeiro da
   congregação.
 - Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
-  novo na próxima entrada.
+  novo na próxima entrada. São quatro módulos: Membros, Financeiro, Estrutura e Departamentos.
+- O cargo de um **departamento** só dá acesso aos relatórios daquele departamento, naquela congregação ou área.
 - O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
   cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.

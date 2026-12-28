@@ -4,6 +4,13 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Em preparação (vai ao ar em janeiro de 2027)
+
+- **Relatórios dos departamentos e das secretarias (#194):** o relatório do mês dos 8 (UCADESPA, UMADESPA, USADESPA, UHADESPA,
+  SEMIADESPA, Ação da Fé, EBD e Família) ganha telas novas, no computador e no celular: o painel de quem mandou e quem falta, a
+  conta do dinheiro feita pelo sistema, a foto do comprovante, a conferência da área e da Geral e os resultados mês a mês. O
+  acesso vem do cargo: o dirigente põe o líder de cada departamento na Estrutura, e ele só vê o que é dele.
+
 ## 23/12/2026
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na

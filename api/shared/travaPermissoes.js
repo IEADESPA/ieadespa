@@ -3,7 +3,12 @@
 // (nem para desfazer o próprio ato). Conta só quem entra de verdade com ela: cargo vigente pelo dia de Brasília, ATIVO no rol, com senha (a própria, do login
 // novo de 03/12/2026, ou a do cargo de antes, que a passagem aceita), papel do nível geral
 // (GestaoLideranca só aceita o geral) e sem a recertificação da permissão vencida (o login a tira da sessão). Usado pela medida cautelar e pelo cadastro.
+// Conta também quem administra só pelo cargo da Geral posto na Estrutura (#242), enquanto o mandato vale.
+const { COM_OS_CARGOS, MANDATOS_COM_PAPEL } = require("./cargosDaGeral");
 
+const SEM_RECERTIFICACAO_VENCIDA = (membro) => `NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
+                    WHERE r.MembroId = ${membro} AND r.Permissao = N'permissoes' AND r.Status = 'EXPIRADA'
+                      AND r.RecertificacaoId = (SELECT MAX(r2.RecertificacaoId) FROM RecertificacoesAcesso r2 WHERE r2.MembroId = ${membro} AND r2.Permissao = N'permissoes'))`;
 const PODE_ADMINISTRAR = `
   SELECT DISTINCT l.MembroId
   FROM Lideranca l
@@ -14,9 +19,14 @@ const PODE_ADMINISTRAR = `
     AND (l.EscopoTipo IS NULL OR l.EscopoTipo IN ('GLOBAL', 'DEPARTAMENTO'))
     AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
     AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
-    AND NOT EXISTS (SELECT 1 FROM RecertificacoesAcesso r
-                    WHERE r.MembroId = l.MembroId AND r.Permissao = N'permissoes' AND r.Status = 'EXPIRADA'
-                      AND r.RecertificacaoId = (SELECT MAX(r2.RecertificacaoId) FROM RecertificacoesAcesso r2 WHERE r2.MembroId = l.MembroId AND r2.Permissao = N'permissoes'))`;
+    AND ${SEM_RECERTIFICACAO_VENCIDA("l.MembroId")}`;
+// quem administra só pelo mandato (quem já administra por Permissões está na conta de cima)
+const ADMINISTRAM_PELO_MANDATO = `${COM_OS_CARGOS}
+  SELECT DISTINCT em.MembroId ${MANDATOS_COM_PAPEL}
+    AND (',' + REPLACE(p.Permissoes, ' ', '') + ',') LIKE '%,permissoes,%'
+    AND EXISTS (SELECT 1 FROM SenhasPessoa s WHERE s.MembroId = em.MembroId AND s.Provisoria = 0)
+    AND ${SEM_RECERTIFICACAO_VENCIDA("em.MembroId")}
+    AND em.MembroId NOT IN (${PODE_ADMINISTRAR})`;
 
 // Numa consulta só: se a pessoa tem cargo de liderança vigente, se ela é uma das que administram os acessos e quantas outras administram.
 // `executor`: o pool ou a transação de quem chama; `hoje`: o dia de Brasília (AAAA-MM-DD).
@@ -27,7 +37,11 @@ async function situacaoDoCargo(executor, sql, membroId, hoje) {
            CASE WHEN EXISTS (SELECT 1 FROM Administram WHERE MembroId = @id) THEN 1 ELSE 0 END AS AlvoAdministra,
            (SELECT COUNT(*) FROM Administram WHERE MembroId <> @id) AS Outros`);
   const l = (r.recordset && r.recordset[0]) || {};
-  return { temCargoVigente: Number(l.TemCargoVigente) === 1, alvoAdministra: Number(l.AlvoAdministra) === 1, outros: Number(l.Outros) || 0 };
+  const m = await executor.request().input("hoje", sql.Date, hoje).query(ADMINISTRAM_PELO_MANDATO);
+  const peloMandato = ((m && m.recordset) || []).map((x) => Number(x.MembroId));
+  const alvo = Number(membroId);
+  return { temCargoVigente: Number(l.TemCargoVigente) === 1, alvoAdministra: Number(l.AlvoAdministra) === 1 || peloMandato.includes(alvo),
+    outros: (Number(l.Outros) || 0) + peloMandato.filter((id) => id !== alvo).length };
 }
 
 const ficariaSemAdministrador = (s) => !!s && s.alvoAdministra && s.outros === 0;

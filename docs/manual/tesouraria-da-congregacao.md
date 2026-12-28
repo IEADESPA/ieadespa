@@ -11,8 +11,13 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 
 - Entra-se com a **matrícula** e a **senha**, como todo mundo: o primeiro acesso, o "Esqueci a senha" e o bloqueio estão
   no [manual da secretaria](secretaria-da-congregacao.md), seção 1. A senha é uma só, para sempre.
+- **O Financeiro só abre depois do termo de posse.** Em **Minha vida**, no cartão **Termo de posse para aceitar**, toque em
+  **Ler e aceitar**, leia as três partes, marque a frase, digite a sua senha e toque em **Assinar as 3 partes**. Quem foi
+  posto no cargo em dezembro para o ano novo tem o acesso a partir de **01/01/2027**.
 - No menu, **Finanças** abre o módulo. No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
   celular também faz.
+- **Tem também um cargo na área?** Escolha a sua congregação na lista da área: só nela você lança, liga o Pix e manda o
+  repasse; as outras, você acompanha.
 - A tesouraria da congregação vê só a congregação dela. As telas do dia a dia são **Lançamentos**, **Blocos de recibo**,
   **Saídas** e **Fechamento do mês** (em Tesouraria do dia a dia), **Caixa da congregação** (em Contas e bancos),
   **Repasses** (em Pessoas e repasses) e **Relatório do mês** (em Relatórios). Os itens que

@@ -64,7 +64,7 @@
     if (c.ate) partes.push(`até ${dataBr(c.ate)}`);
     return partes.join(" · ");
   }
-  const faltaDoCargo = (c: CargoDoMeuAcesso) => (c.vale ? "" : c.falta === "termo" ? "falta aceitar o termo" : c.aPartirDe ? `vale a partir de ${dataBr(c.aPartirDe)}` : "ainda não vale");
+  const faltaDoCargo = (c: CargoDoMeuAcesso) => (c.vale ? "" : c.falta === "termo" ? "falta aceitar o termo" : c.falta === "confirmacao" ? "espera a confirmação da Geral" : c.aPartirDe ? `vale a partir de ${dataBr(c.aPartirDe)}` : "ainda não vale");
   const soCargos = $derived(!!dados && dados.cargos.every((c) => c.nivel !== "SEM_CARGO"));
   const quantos = $derived.by(() => {
     const n = dados?.cargos.length ?? 0;

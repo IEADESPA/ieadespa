@@ -106,6 +106,7 @@ async function principal() {
   // ---------- a migração ----------
   console.log("== a migração 225 (duas vezes) ==");
   for (let i = 0; i < 2; i++) await L.aplicarMigracao(225);
+  await L.aplicarMigracao(228);   // os avisos dos pedidos (#235)
   ok(await escalar("SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.EstruturaEnderecoPedidos') AND name IN (N'UX_EstruturaEnderecoPedidos_Aberto', N'IX_EstruturaEnderecoPedidos_Congregacao')") === 2
     && await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave = N'ENDERECO_PEDIDO_RESPONDIDO'") === 1, "a tabela, os dois índices e uma regra de aviso só");
   ok(await escalar(`SELECT COUNT(*) FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fc ON fc.constraint_object_id = fk.object_id
@@ -268,7 +269,7 @@ async function principal() {
     r = await G("geral", "POST", "responder-endereco", p, { aceitar: true });
     ok(r.status === 409 && /a ficha mudou depois deste pedido: o endereço/i.test(r.body.mensagem) && (await fichaMs()).Endereco === "Rua Corrigida, 99" && (await estadoDe(p)).Estado === "PENDENTE",
       "o endereço pedido mudou depois: 409, nada gravado, o pedido continua esperando", JSON.stringify(r.body));
-    ok((await escalar("SELECT COUNT(*) FROM Notificacoes WHERE ReferenciaTabela = N'EstruturaEnderecoPedidos' AND ReferenciaId = @p", { p })) === 0, "e ninguém é avisado de nada");
+    ok((await escalar("SELECT COUNT(*) FROM Notificacoes WHERE RegraChave = N'ENDERECO_PEDIDO_RESPONDIDO' AND ReferenciaId = @p", { p })) === 0, "e quem pediu não é avisado de nada");
     l = await naLista(p);
     ok(l && l.hoje.endereco === "Rua Corrigida, 99" && l.sugerido.endereco === "Rua Pedida, 9", "a lista mostra o de hoje, já mudado, e o pedido", JSON.stringify(l));
     const visto = l ? l.hoje : { ...base, bairro: null };
@@ -460,7 +461,7 @@ async function principal() {
   ok(st.join(",") === "200,404", "um encerra; o outro recebe 404 (já não está na lista)", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'ExtensoesTenda' AND RegistroId = @id AND Acao = N'PONTO_ENCERRADO'", { id: pt.Corrida }) === 1, "uma trilha só");
 
-  L.fim();
+  L.fim("e2e-413 (o endereço, o site e o ponto de culto)");
 }
 
 if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.error(e); process.exit(1); });

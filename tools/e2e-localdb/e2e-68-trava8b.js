@@ -34,6 +34,7 @@ const sem = (acao, corpo, token) => chamarRota("GestaoSeminario/index.js", { met
   ok(!/LIDERANCA/.test(await escalar("SELECT definition FROM sys.check_constraints WHERE name = 'CK_AFMDisciplinaRequisitos_Contexto'")), "o requisito de disciplina só na consagração");
 
   console.log("== Art. 78 §1º: só Pastores, Evangelistas e Presbíteros celebram ==");
+  await L.aplicarMigracao(227);   // os meses do batismo (#247), que a rota da turma lê; a base é de antes dela
   const lDiac = await licenca(P.nomeado);
   ok(lDiac.podeOficiar && !lDiac.celebraOficios, "o Diácono está com a credencial em dia, mas não celebra", lDiac);
   ok((await licenca(P.presbitero)).celebraOficios && (await licenca(P.pastor1)).celebraOficios, "o Presbítero e o Pastor celebram");

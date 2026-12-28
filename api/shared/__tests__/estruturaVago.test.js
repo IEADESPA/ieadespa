@@ -50,6 +50,27 @@ function depoisDeSubir(ms) {
     .concat([m("CONGREGACAO", 2, 4, 1, "Sueli Rocha", { sexo: "F", membroId: sueli.membroId, inicio: HOJE, termoPendente: true, subiuDe: sueli.mandatoId })]);
 }
 
+describe("#242: o cargo da Geral que espera a confirmação, no painel da Geral", () => {
+  const presidente = m("GLOBAL", null, 21, 1, "Samuel Araújo", { cargoMinisterial: "PASTOR", membroId: 900 });
+  const avisoDe = (permissoes, quemVe) => montarPainel({ nivel: "geral", hoje: HOJE, concessoes: [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes }], cargos: CARGOS, mandatos: [presidente],
+    congregacoes: [], areas: [], paraConfirmar: [presidente], quemVe }).precisa.find((a) => a.chave === `confirmar:${presidente.mandatoId}`);
+  test("quem dá os acessos tem o \"Confirmar ›\"; quem só tem a Estrutura e a própria pessoa só veem o aviso", () => {
+    expect(avisoDe(["estrutura", "permissoes"], 1)).toEqual({ chave: `confirmar:${presidente.mandatoId}`, icone: "chave", tom: "verm", titulo: "Presidente: Pr. Samuel Araújo", sub: "espera a confirmação de quem dá os acessos",
+      meu: true, acao: { rotulo: "Confirmar", tela: "confirmar", mandatoId: presidente.mandatoId }, etiqueta: null, depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
+    for (const a of [avisoDe(["estrutura"], 1), avisoDe(["estrutura", "permissoes"], 900)]) expect(a).toMatchObject({ meu: false, acao: null });
+  });
+});
+
+describe("#255: os cargos vagos com quem já começa depois", () => {
+  test("não contam em \"para resolver\", e a linha diz que falta só até lá; os outros seguem como eram", () => {
+    const linha = (cargoId, rotulo, extra) => ({ cargoId, posicao: 1, rotulo, cobrado: true, vago: true, vagoDesde: null, quemSaiu: null, podePreencher: true, ...extra });
+    const r = vago.listaDeVagos({ comCausa: true, hoje: "2026-12-30", alvoDe: () => ({}), lugares: [{ tipo: "GLOBAL", id: null, nome: "a Geral", numero: null, temArea: false, cargos: CARGOS.GERAL, mandatos: [],
+      diretoria: { linhas: [linha(21, "Presidente", { proximo: { nome: "Pr. Samuel", inicio: "2027-01-01", texto: "Pr. Samuel começa em 01/01/2027" } }), linha(22, "Secretário Geral")] } }] });
+    expect(r.numeros).toMatchObject({ vagos: 2, daGeral: 1, seus: 1 });
+    expect(r.linhas.map((l) => [l.cargo, l.oQueFalta, l.oQueFaltaGeral, l.depois])).toEqual([["Presidente", "pôr alguém até lá", "pôr alguém até lá", "Pr. Samuel começa em 01/01/2027"], ["Secretário Geral", "a Geral põe outro", "a Geral põe outro", undefined]]);
+  });
+});
+
 describe("o painel do dirigente com o 1º vago (r36-vago, local)", () => {
   const ms = mandatosVN();
   const p = montarPainel({ nivel: "local", hoje: HOJE, concessoes: LOCAL_VN, cargos: CARGOS, mandatos: ms, congregacoes: [VN], areas: [] });

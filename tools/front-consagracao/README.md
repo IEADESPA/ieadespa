@@ -7,6 +7,7 @@ Rodar da pasta `tools/front-consagracao`:
 | --- | --- |
 | `node roteiro.js` | A tela contra o front de verdade em DOM simulado, com as respostas **reais** do servidor (`contrato-real.json`) e texto de ataque (`<img src=x onerror=...>`) em todo campo de texto que vem dele. |
 | `MUTAR=1 node roteiro.js` | O mesmo, e depois a prova inteira de novo com cada mutação do módulo: cada uma precisa ser acusada. |
+| `node prova-meses.js` | Os meses do batismo (#247) no Edge de verdade, a 360, 390, 412 e 1280 px, com o equipamento de `tools/front-estrutura` (`PUPPETEER_CORE` e `FOTOS` opcionais): 40/40. |
 
 O `contrato-real.json` é gravado pelo roteiro do banco local, com os handlers e o banco de verdade:
 `E2E_CONTRATO=1 BASE=cenario-escada bash rodar.sh roteiro e2e-55-consagracao-fluxos.js` (em `tools/e2e-localdb`). O link assinado da foto

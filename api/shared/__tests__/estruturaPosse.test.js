@@ -77,7 +77,10 @@ describe("quem põe cada cargo", () => {
     expect(e.podePor([AREA2], area("Secretário da área", []))).toBe(false);   // área sem congregação: ninguém de área alcança
   });
   test("os cargos da Geral: só a Geral", () => {
-    expect(e.podePor([GERAL], geral("Presidente"))).toBe(true);
+    // #242: o cargo da Geral dá o acesso da Geral; a Estrutura sozinha não põe
+    expect(e.podePor([{ ...GERAL, permissoes: ["estrutura", "permissoes"] }], geral("Presidente"))).toBe(true);
+    expect(e.podePor([{ ...GERAL, permissoes: ["estrutura"] }], geral("Presidente"))).toBe(false);
+    expect(e.podePor([GERAL], geral("1º Titular do Conselho Fiscal"))).toBe(false);
     expect(e.podePor([AREA2, LOCAL_VN], geral("Tesoureiro Geral"))).toBe(false);
     expect(e.podePor([GLOBAL_DE_UMA], geral("Secretário Geral"))).toBe(false);
   });

@@ -66,6 +66,7 @@ async function principal() {
     { metodo, binding: { acao, id: id === undefined ? undefined : String(id) }, token: typeof quem === "function" ? quem() : TOKENS[quem](), corpo });
   const hoje = L.hojeBr();
 
+  await L.aplicarMigracao(228);   // os avisos dos pedidos (#235)
   console.log("== o esquema da 410 ==");
   for (const t of ["EstruturaAgendaVersoes", "EstruturaAgendaCultos", "EstruturaAgendaDomingos", "EstruturaCeiasGerais", "EstruturaAgendaPedidos", "EstruturaCultosAcrescentados"]) {
     ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = @t", { t })) === 1, `a tabela ${t} existe (a 410 rodou duas vezes)`);

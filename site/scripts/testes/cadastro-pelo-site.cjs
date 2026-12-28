@@ -1,7 +1,8 @@
 // A chave `cadastroPeloSite` (src/config/site.ts) contra o site MONTADO (01/12/2026): o "Quero me cadastrar" fica desligado até a importação do
 // cadastro, porque até lá o sistema recusa todo envio (a trava das matrículas). Lê a chave e confere o `dist/` no estado que ela pede:
 // - desligada: nenhuma página tem o botão (nem o do computador nem o do celular) e a página do cadastro mostra só o aviso, sem formulário;
-// - ligada: o botão do computador e o do celular aparecem como foram aprovados (as mesmas classes) e a página tem o formulário, sem o aviso.
+// - ligada: o botão do computador e o do celular aparecem como foram aprovados (as mesmas classes), a página tem o formulário, sem o aviso, e a política
+//   de privacidade (que o texto da autorização manda ler) fala deste cadastro.
 // Como rodar (de dentro de site/), depois de montar:  npm run build && node scripts/testes/cadastro-pelo-site.cjs
 // Para provar o estado ligado: troque a chave para true, monte, rode e volte a chave para false.
 const fs = require("fs");
@@ -37,7 +38,7 @@ const paginas = [];
 const ler = (rel) => fs.readFileSync(path.join(dist, rel), "utf8");
 
 const LINK = 'href="/quero-me-cadastrar/"';
-const BOTAO_COMPUTADOR = `${LINK} class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-4 text-sm font-extrabold text-[#0a2342] xl:inline-flex"`;
+const BOTAO_COMPUTADOR = `${LINK} class="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#ffb800] px-3 text-sm font-extrabold text-[#0a2342] topo:inline-flex"`;
 const BOTAO_CELULAR = `${LINK} class="mb-2 flex h-12 items-center justify-center rounded-xl bg-[#ffb800] text-lg font-extrabold text-[#0a2342]"`;
 const AVISO = "O cadastro pelo site abre em breve.";
 // o formulário do cadastro (o cabeçalho de toda página tem outro <form>, o da busca; e o script da página cita [data-qc-form] mesmo sem formulário)
@@ -59,6 +60,8 @@ if (!ligada) {
   }
   ok(FORMULARIO.test(cadastro) && cadastro.includes('name="cpf"'), "a página do cadastro tem o formulário");
   ok(!cadastro.includes(AVISO), "a página do cadastro não mostra o aviso");
+  // o texto da autorização manda ler a política: ela tem de falar deste cadastro (#100, 28/12/2026)
+  ok(ler("privacidade/index.html").includes("Cadastro de membros (“Quero me cadastrar”)"), "a política de privacidade fala do cadastro de membros");
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");

@@ -21,6 +21,13 @@ interface Tratamento {
 
 const tratamentos: Tratamento[] = [
   {
+    dado: "Cadastro de membros (“Quero me cadastrar”) — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
+    finalidade: "Fazer a sua ficha no cadastro da Igreja e permitir que a secretaria da congregação confira os dados e fale com você. O CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, fica guardado ainda um código feito a partir da sua conexão, que não mostra o endereço dela.",
+    baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
+    retencao: "Sem prazo de exclusão automática hoje, nem para o envio que a secretaria não aceitar. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
+    acesso: "A secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral — nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
+  },
+  {
     dado: "Mural de oração — pedido de oração (texto), nome (opcional), marcação de confidencial",
     finalidade: "Publicar o pedido para a comunidade orar, ou encaminhar só para a liderança pastoral quando marcado como confidencial. Todo texto enviado passa, na hora, por uma lista de palavras que indicam risco (por exemplo, vontade de se machucar ou violência), conferida no sistema interno da Igreja: o pedido comum não fica guardado lá; o confidencial e o que tiver sinal de risco são copiados para o sistema interno de cuidado pastoral, para que a liderança possa cuidar de quem pediu.",
     baseLegal: "Consentimento específico (Art. 11, I, LGPD) — dado sobre convicção religiosa é categoria especial, e por isso o formulário tem um checkbox de autorização próprio, separado de qualquer outro. Quando o texto tem sinal de risco, o aviso à Diretoria se apoia também na proteção da vida (Art. 11, II, \"e\", LGPD).",
@@ -155,6 +162,10 @@ const direitos = [
           (nome, e o telefone do próprio responsável) segue as mesmas regras acima, sempre com base
           no consentimento do responsável legal (Art. 14, LGPD) — a igreja não coleta dado de
           criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
+        </p>
+        <p>
+          No cadastro de membros, quem tem menos de 18 anos não entra sozinho: a secretaria da
+          congregação só aceita depois de confirmar a autorização do responsável.
         </p>
 
         <h2>Com quem compartilhamos seu dado</h2>

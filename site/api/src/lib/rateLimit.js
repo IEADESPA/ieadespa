@@ -7,6 +7,8 @@
  * mesma conexão — bem melhor que o rate limiter do Directus, que está
  * confirmadamente sem efeito nenhum (ver README, Fase 6).
  */
+const net = require("node:net");
+
 const tentativas = new Map();
 
 const JANELA_MS = 5 * 60 * 1000;
@@ -51,11 +53,27 @@ function header(req, nome) {
 // valor inventado de primeira entrada o limite nunca barrava): a esquerda pode ser escrita por quem chama, então o IP real é o PENÚLTIMO (o último é o proxy do Azure).
 // Com uma só entrada, ela é o próprio par da conexão. Sem o cabeçalho, todos caem no mesmo balde "desconhecido" (barra junto em vez de deixar passar): o
 // x-azure-clientip chega como o cliente escreveu e não vale como critério.
+//
+// O limite conta pela CONEXÃO (28/12/2026), com a mesma leitura do sistema (api/shared/limiteTaxa.js, chaveDeRede): ver `conexaoDe`.
 function ipDoPedido(req) {
   const encaminhado = header(req, "x-forwarded-for");
   const entradas = String(encaminhado == null ? "" : Array.isArray(encaminhado) ? encaminhado.join(",") : encaminhado).split(",").map((s) => s.trim()).filter(Boolean);
   if (entradas.length === 0) return "desconhecido";
-  return (entradas.length === 1 ? entradas[0] : entradas[entradas.length - 2]).slice(0, 64);
+  return conexaoDe(entradas.length === 1 ? entradas[0] : entradas[entradas.length - 2]);
+}
+
+// "1.2.3.4:5678" -> "1.2.3.4". No IPv6 valem os quatro primeiros grupos, a rede que o provedor entrega a uma casa ("[2804:14d:1:2::9]:443" -> "2804:14d:1:2::").
+// IPv4 escrito dentro de IPv6 (::ffff:a.b.c.d) é o próprio IPv4. O que não for endereço: "desconhecido".
+function conexaoDe(entrada) {
+  const [, v4] = /^(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/.exec(entrada) || [];
+  if (v4) return net.isIPv4(v4) ? v4 : "desconhecido";
+  const v6 = entrada.replace(/^\[([^\]]*)\](?::\d+)?$/, "$1");
+  if (!net.isIPv6(v6) || v6.includes("%")) return "desconhecido";
+  // o URL do Node escreve o endereço de um jeito só: minúsculas, sem zeros à esquerda e com o IPv4 de dentro em hexadecimal
+  const [antes, depois = []] = new URL(`http://[${v6}]`).hostname.slice(1, -1).split("::").map((p) => p.split(":").filter(Boolean));
+  const grupos = [...antes, ...Array(8 - antes.length - depois.length).fill("0"), ...depois];
+  if (grupos.slice(0, 6).join(":") === "0:0:0:0:0:ffff") return grupos.slice(6).flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]).join(".");
+  return `${grupos.slice(0, 4).join(":")}::`;
 }
 
 module.exports = { permitir, ipDoPedido };

@@ -1,8 +1,8 @@
 # Manual curto da secretaria da congregação
 
-Para a secretária ou o secretário de uma congregação, no módulo **Membros**, que vai ao ar em dezembro de 2026 para o
-lançamento de 01/01/2027. O manual fala só do que já está construído; o que ainda não está no sistema aparece como "ainda
-não". Os nomes e a senha dos exemplos são de mentira.
+Para a secretária ou o secretário de uma congregação, no módulo **Membros**, que já está no ar. As
+congregações começam a usar no lançamento, em 01/01/2027. O manual fala só do que já está
+construído; o que ainda não está no sistema aparece como "ainda não". Os nomes e a senha dos exemplos são de mentira.
 
 Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../processos/POP-cadastro-de-pessoa.md) e
 [senha provisória](../processos/POP-senha-provisoria.md).
@@ -23,10 +23,21 @@ toque em **Confirmar** e aparece **Crie a sua senha**:
 - pode ser uma frase fácil de lembrar, que só você saiba.
 
 Toque em **Salvar a senha e entrar**. Sem e-mail na ficha, o código não tem para onde ir: peça a **senha provisória**
-(seção 6). A sua, como você tem cargo na congregação, quem gera é a secretaria da sua área.
+(seção 6). A sua, como você tem cargo na congregação, quem gera é a secretaria da sua área. **No lançamento, é a Secretaria
+Geral**, porque a área ainda não tem o acesso.
 
-**Errou a senha 5 vezes:** o acesso fica bloqueado por 15 minutos (e por mais tempo se continuar errando). Espere ou use
-**Esqueci a senha**.
+**O cargo só abre o módulo depois do termo de posse.** Quem é posto num cargo entra com a senha e vê, em **Minha vida**, o
+cartão **Termo de posse para aceitar**:
+
+1. Toque em **Ler e aceitar** e leia as três partes.
+2. Marque a frase, digite a sua senha e toque em **Assinar as 3 partes**.
+3. A tela diz desde quando o acesso vale. Quem foi posto em dezembro para o ano novo tem o acesso a partir de
+   **01/01/2027**. Se nesse dia o módulo não aparecer, saia e entre de novo.
+
+Sem aceitar o termo, você entra, mas só vê o que é seu, como membro.
+
+**Errou a senha 5 vezes:** o acesso fica bloqueado por 15 minutos. Se continuar errando, a espera cresce: 1 hora, depois 4
+horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a senha provisória.
 
 **A senha é uma só, para sempre.** Ganhar, trocar ou deixar um cargo não muda a sua senha. Para trocar quando quiser:
 **Meu Perfil › Segurança › Trocar a minha senha** (as outras sessões se encerram).
@@ -121,9 +132,9 @@ senha" sozinho, e a tela avisa isso.
    ela recebe um aviso.
 5. A pessoa entra com a matrícula e a provisória (com ou sem o traço) e cria a senha dela, que só ela sabe.
 
-**Quem gera:** o membro sem cargo (e o cargo de uma Extensão), a secretaria da congregação; o cargo da congregação, a área; o cargo da área, a
-Secretaria Geral; o cargo da Geral, outra pessoa da Secretaria Geral, e o Presidente é avisado. Ninguém gera a própria. A
-provisória também desbloqueia quem errou a senha muitas vezes.
+**Quem gera:** o membro sem cargo (e o cargo de uma Extensão), a secretaria da congregação; o cargo da congregação, a área (no
+lançamento, a Secretaria Geral); o cargo da área, a Secretaria Geral; o cargo da Geral, outra pessoa da Secretaria
+Geral, e o Presidente é avisado. Ninguém gera a própria. A provisória também desbloqueia quem errou a senha muitas vezes.
 
 ## 7. Quem sai do rol (até a tela nova)
 
@@ -146,5 +157,6 @@ Até a tela nova chegar, a ficha continua no rol, e a tela **Desligamentos** diz
   Geral, que confere e corrige.
 - **A irmã Maria Exemplo aparece duas vezes**, uma como "Maria Exemplo" e outra como "Maria Exemplo da Silva", as duas na
   sua congregação: em "Parecem a mesma pessoa", toque em Comparar, escolha o certo de cada linha e junte.
-- **A mensagem "Matrícula ou senha incorreta, ou acesso bloqueado por muitas tentativas":** confira a matrícula; se
-  errou muitas vezes, espere 15 minutos ou use "Esqueci a senha".
+- **A mensagem "Matrícula ou senha incorreta, ou acesso bloqueado por muitas tentativas":** confira a matrícula e
+  pare de tentar. Use "Esqueci a senha" ou peça a senha provisória. Se preferir esperar, são 15 minutos na primeira vez; a
+  cada novo bloqueio, a espera cresce: 1 hora, 4 horas, 24 horas.

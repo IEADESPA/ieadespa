@@ -315,6 +315,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
+  congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
   não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
   (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o

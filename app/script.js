@@ -1555,7 +1555,9 @@ const ABA_PERMISSOES_ALT = {
   reunioes: ["reunioes", "assembleia", "cli"],
   membros: ["pessoas", "pessoas_ver"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte); #147 (10/12/2026): quem só vê o cadastro também abre
   financas: ["financeiro", "conselho_fiscal", "financeiro_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
-  congregacoes: ["pessoas"], orgaos: ["pessoas"], estrutura: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
+  // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
+  estrutura: ["estrutura"],
+  congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
   abandono: ["disciplina"],
   consagracoes: ["consagracoes", "cei", "financeiro"],   // v8.3: o CEI chega à aba para dar o parecer (Regimento Art. 74, III); Trava 8-A: a tesouraria, para a taxa
   enquetes: ["reunioes", "assembleia"],
@@ -1673,7 +1675,8 @@ function permissoesDaAba(nome) {
 // backend já o deixava lançar chamada/resposta/pedido da própria turma desde
 // a v6.2, mas ele nunca via a tela (ebdTurmasProfessor: junto do estado de sessão).
 // Abas cujo servidor agora só atende o nível GERAL (catálogos e permissões: quem cadastra congregações, cargos e papéis): para os demais nem aparecem.
-const ABAS_SO_DO_GERAL = new Set(["catalogos", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
+// #264: e a aba antiga Órgãos, que o menu da Estrutura já mostrava só à Geral (so-geral).
+const ABAS_SO_DO_GERAL = new Set(["orgaos", "catalogos", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
 function temPermissaoDaAba(nome) {
   if (ABAS_SO_DO_GERAL.has(nome) && !authGeral) return false;
   if (permissoesDaAba(nome).some(chave => authPermissoes.includes(chave))) return true;

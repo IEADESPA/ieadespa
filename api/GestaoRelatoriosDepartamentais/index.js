@@ -266,9 +266,20 @@ function ehDoCaminhoNovo(context, ano) {
   return true;
 }
 
+// Os cargos dos departamentos postos pela Estrutura (a 508: a congregação, a área e o líder geral) nascem com o caminho novo: por aqui, só leem (18/12/2026:
+// ninguém lança os totais de 2026). O Presidente e o Secretário Geral, também postos por lá, seguem como antes.
+const soLe = (c) => c.origem === "CARGO" && c.nivel !== "GLOBAL";
+
 module.exports = async function (context, req) {
-  const usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
+  let usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
   if (!usuario) return;
+  if (req.method !== "GET") {
+    usuario = auth.restringirVisao(usuario, (c) => !soLe(c));
+    if (!usuario) {
+      context.res = { status: 403, body: { sucesso: false, mensagem: "Os relatórios se fazem em Relatórios dos departamentos, de janeiro de 2027 em diante. Os de antes ficam só para ler." } };
+      return;
+    }
+  }
 
   const idRota = context.bindingData.id;
   const pool = await getPool();

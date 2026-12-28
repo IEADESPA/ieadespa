@@ -115,8 +115,8 @@ async function principal() {
   }
 
   console.log("== 5. a composição da CLI e o universo do órgão (universo.js): o mandato que termina em 31/12 conta até as 23h59 e sai à 00h00 ==");
-  // o M-4 da reconferência da #161: os dois liam a cadeira no dia UTC. O líder adulto ganha uma cadeira no CEI que continua em 2028: sem nenhuma
-  // cadeira valendo, o universo do órgão seria a igreja inteira, e a prova não diria nada
+  // o M-4 da reconferência da #161: os dois liam a cadeira no dia UTC. O líder adulto ganha uma cadeira no CEI que continua em 2028, para o
+  // órgão não ficar vazio depois da virada
   const universo = require(path.join(API, "shared/universo.js"));
   RELOGIO.fixar(AS_21H);
   const fica = await chamarRota("GestaoAssentos/index.js", { metodo: "POST", token: geral(), corpo: { membroId: ID.adulto, orgaoId: cei, tipoAssento: "FUNCAO", cargoOuFuncao: "TITULAR_2", dataInicio: "2026-12-31", duracaoMeses: 24 } });

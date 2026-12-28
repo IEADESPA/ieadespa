@@ -139,6 +139,7 @@ const enquetes = await fetchItems<Enquete>("enquetes", "sort=-date_created&filte
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ enqueteId: id, token }),
         });
+        if (!res.ok) throw new Error(`resposta ${res.status}`);
         const json: Resultado = await res.json();
 
         if (json.jaVotou || json.encerrada) {

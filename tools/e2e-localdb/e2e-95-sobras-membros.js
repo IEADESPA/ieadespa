@@ -211,12 +211,12 @@ async function principal() {
     JSON.stringify([pFalta.status, pCpf.status, pFuturo.status]));
   ok((await Cc(ped.token)).status === 200, "depois dos erros, o link ainda abre");
   const pBom = await Cc(ped.token, "POST", { cpf: cpfDe(950000099), dataNascimento: "1995-05-05", sexo: "M", nome: "Outro Nome", congregacaoId: cong.CJ, email: "outro@x.org" });
-  const preDepois = (await q("SELECT Situacao, Nome, Sexo, CongregacaoId, Email, MembroIdResultado, PedidoPessoaTokenHash, PedidoPessoaRespondidoEm FROM PreCadastros WHERE PreCadastroId = @id", { id: pre1 }))[0];
+  const preDepois = (await q("SELECT Situacao, Pendencias, Nome, Sexo, CongregacaoId, Email, MembroIdResultado, PedidoPessoaTokenHash, PedidoPessoaRespondidoEm FROM PreCadastros WHERE PreCadastroId = @id", { id: pre1 }))[0];
   ok(pBom.status === 200 && /Recebemos/.test(pBom.body.mensagem) && preDepois.PedidoPessoaTokenHash === null && preDepois.PedidoPessoaRespondidoEm,
     "a pessoa completa: resposta de sucesso e o link deixa de valer", JSON.stringify(pBom.body));
   ok(preDepois.Nome === "Fernanda Completa Sozinha" && preDepois.Sexo === "F" && preDepois.CongregacaoId === cong.VN && preDepois.Email === "pessoa@exemplo.org",
     "ela só muda o que faltava: o nome, o sexo, a congregação e o e-mail que mandou a mais foram ignorados", JSON.stringify(preDepois));
-  ok(preDepois.Situacao === "ACEITO" && preDepois.MembroIdResultado, "completo e sem repetição: entrou sozinho na hora (a matrícula nasceu)", JSON.stringify([depois.Situacao, preDepois.MembroIdResultado]));
+  ok(preDepois.Situacao === "PENDENTE" && preDepois.Pendencias === "VEIO_DO_SITE" && preDepois.MembroIdResultado === null, "completo e sem repetição, vindo do site: espera a secretaria aceitar (sem matrícula)", JSON.stringify([preDepois.Situacao, preDepois.Pendencias, preDepois.MembroIdResultado]));
   ok((await Cc(ped.token, "POST", { cpf: cpfDe(950000098), dataNascimento: "1995-05-05" })).status === 404 && (await Cc(ped.token)).status === 404, "o link usado não vale de novo (404)");
   // o vencido
   // #146 (10/12/2026): cada pessoa com o seu e-mail (desde a #124 o e-mail de outra ficha, aqui o da Fernanda, manda para a CORREÇÃO)

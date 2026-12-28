@@ -11,7 +11,35 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   conta do dinheiro feita pelo sistema, a foto do comprovante, a conferência da área e da Geral e os resultados mês a mês. O
   acesso vem do cargo: o dirigente põe o líder de cada departamento na Estrutura, e ele só vê o que é dele.
 
+## 28/12/2026
+
+- **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
+  com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
+  mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
+  o pagamento. A Geral escolhe, em Perfis de acesso, quem cadastra e quem só vê.
+
+- **O aluguel sai antes de dividir (#217, PR #237):** a despesa fixa que a Tesouraria Geral paga (o aluguel, a parcela do lote) é tirada
+  do que a congregação arrecadou antes dos 60% e 40%. A conta se faz sozinha quando a Geral aceita o repasse e aparece no recibo, no
+  caixa e no relatório do mês.
+
+- **O Conselho Fiscal confere as despesas das congregações (#218, PR #239):** cada conta que a Tesouraria Geral paga ou repõe entra na
+  fila do Conselho Fiscal, com a nota e o comprovante. A que está sem a nota espera; se a nota não chegar, o mês fecha com advertência.
+
 ## 23/12/2026
+
+- **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no
+  computador e no celular, com o motivo escrito. O acesso que veio do cargo acaba na hora, o cargo fica vago e outra pessoa pode entrar
+  no mesmo dia. Vale para a congregação, a área e a Geral, também para quem ainda espera a confirmação ou começa em 01/01. Só tira quem
+  pode pôr aquele cargo, e ninguém tira a si mesmo.
+
+- **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
+  área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.
+
+- **Tesoureiro da congregação com cargo na área (#265):** quem tem os dois cargos lança, liga o dízimo por Pix e manda o repasse pela
+  congregação dele, e só por ela; nas outras da área, continua acompanhando.
+
+- **Acesso:** reforço da confirmação ao mudar permissões e cadeiras: o sistema pede que a pessoa confirme de novo quem é quando a
+  última confirmação já tem mais de 10 minutos.
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na
   hora. Ao renovar cargos em lote, quem tem medida cautelar fica de fora, e a lista diz por quê.
@@ -25,6 +53,21 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Carta de Recomendação (#241, PR #263):** cada pessoa tira a sua na hora, pelo aplicativo, em qualquer situação e sempre que
   precisar, sem esperar ninguém liberar nem assinar, com os botões de imprimir e baixar à vista também no celular. A carta diz a
   situação de hoje; quem tem a ficha a completar sai com "cadastro em atualização".
+
+- **A diretoria da Geral e o Conselho Fiscal na Estrutura (#242):** o Presidente, os vices, os secretários e os tesoureiros da Geral, e os
+  titulares e suplentes do Conselho Fiscal, são postos na mesma tela "Preencher o cargo". O cargo já leva a cadeira (quem vota, quem é o
+  Presidente) e o acesso, com a chave do aparelho. Só põe quem também dá os acessos da Geral. Quando o cargo acaba, os dois acabam junto.
+  O cargo da Geral que já estava no sistema aparece no Painel da Estrutura com o "Confirmar": até lá, não dá o acesso nem a cadeira.
+
+- **Cargo posto no fim de dezembro (#251):** de 20 a 31 de dezembro, o "Começa em" já vem com 01/01 do ano seguinte, e dá para mudar. Se
+  a data escolhida for deste ano, a tela avisa: "Este cargo acaba em 31/12/2026". Vale para a congregação, a área e a Geral.
+
+- **Quem já foi posto para o ano que vem aparece (#255):** o cargo posto em dezembro para 01/01 mostra quem começa e quando ("Fulano
+  começa em 01/01/2027"), nas telas da diretoria, dos acessos, dos cargos vagos e no painel. O cargo e o acesso só começam no dia, e o
+  cargo que já tem o próximo escolhido sai da conta "para resolver".
+
+- **Os termos do ano que vem já em dezembro (#256):** "Termos de posse", "Aceite no balcão" e "Termos para assinar" mostram também os
+  termos de quem começa em 01/01, com o ano escrito em cada um. Aceitar ou assinar antes não adianta o começo do cargo.
 
 - **O cargo posto na Estrutura vale nas listas da congregação (#238):** o tesoureiro, o secretário e o dirigente postos na
   Estrutura aparecem para receber o bloco, lançam pré-cadastro, recebem o aviso de transferência, assinam o mural, e o nome do

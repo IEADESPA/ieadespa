@@ -20,7 +20,13 @@ O **Presidente** continua lançando. [Voltar ao índice](README.md).
 | Blocos de recibo | os blocos, as folhas e o livro de entrada e saída | Cadastrar lote, Registrar saída e entrada, marcar a folha |
 | Caixa único | o livro do caixa e o fim do dia | Anotar: virou Pix |
 | Saldos e saldos de abertura | os extratos e os saldos de abertura, com o comprovante | Lançar um saldo de abertura |
+| Saídas (as despesas) | a fila das despesas de todas as congregações | Aceitar, Não aceitar, Anotar o pagamento |
 | Deptos. e secretarias | o painel e o livro de cada um | Lançar, Estornar |
+
+## Se quem consulta também cuida de uma congregação
+
+Quem é dirigente, da tesouraria ou da secretaria de uma congregação cadastra as despesas dela: em **Saídas**, toque em **As
+despesas de Vila Exemplo**. Veja [despesas-da-congregacao.md](despesas-da-congregacao.md).
 
 ## Exemplo
 

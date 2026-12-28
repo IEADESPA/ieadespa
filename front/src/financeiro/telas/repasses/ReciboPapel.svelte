@@ -48,7 +48,7 @@
         {#if d.fechamento.provisorio}<span class="prov"><strong>Fechamento provisório:</strong> as despesas congregacionais ainda não entram no sistema; ele é refeito quando entrarem.</span>{/if}
       </div>
     {:else}
-      <p class="rel nota">O relatório de {d.mesNome} ainda não fecha: fecha no último repasse do mês. A parte da Geral deste repasse (60% do que ele trouxe) saiu do saldo de {d.congregacao} na conferência.</p>
+      <p class="rel nota">O relatório de {d.mesNome} ainda não fecha: fecha no último repasse do mês. {#if d.fixas}Antes de dividir, saíram deste repasse {emReais(d.fixas)} de despesas congregacionais.{" "}{/if}A parte da Geral deste repasse (60% do que {d.fixas ? "sobrou" : "ele trouxe"}) saiu do saldo de {d.congregacao} na conferência.</p>
     {/if}
     <div class="mes">
       <strong>{d.mesTitulo} de {d.congregacao}</strong>

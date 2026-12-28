@@ -24,6 +24,7 @@ const TOKENS = {
   local: () => L.LIDER(995090, ["estrutura"], [VN]),
   pastor: () => L.LIDER(995091, ["estrutura"], [VN, MS], "AREA"),
   geral: () => L.GERAL(995092, ["estrutura"]),
+  geralQueDaAcesso: () => L.GERAL(995092, ["estrutura", "permissoes"]),
   semEstrutura: () => L.GERAL(995093, ["pessoas"])
 };
 const M = { abel: 995001, marcos: 995002, rui: 995003, ze: 995004, saiu: 995005, lia: 995006, beto: 995007, tito: 995008, lucas: 995009, sara: 995010,
@@ -154,7 +155,7 @@ async function principal() {
   r = await GET("pastor", "candidatos", { cargoId: K.dir, lugarTipo: "CONGREGACAO", lugarId: ms, busca: "E2E401" });
   ok(r.status === 200 && nomes(r).includes("Lia Moura E2E401") && nomes(r).includes("Rui Sales E2E401") && !nomes(r).some((n) => /Beto/.test(n)),
     "o dirigente, pelo pastor: da área dele inteira (não de outra área)", nomes(r));
-  r = await GET("geral", "candidatos", { cargoId: K.pres, lugarTipo: "GLOBAL", busca: "E2E401" });
+  r = await GET("geralQueDaAcesso", "candidatos", { cargoId: K.pres, lugarTipo: "GLOBAL", busca: "E2E401" });
   ok(r.status === 200 && nomes(r).some((n) => /Beto/.test(n)) && nomes(r).length === 12, "o cargo da Geral, pela Geral: de todas as congregações (12: a Noemi, de Monte Sião, entrou com a pergunta 14)", nomes(r));
   ok((await GET("local", "candidatos", { cargoId: K.dir, lugarTipo: "CONGREGACAO", lugarId: vn, busca: "E2E401" })).status === 403, "a local não busca para o dirigente: 403");
   const foraB = await GET("local", "candidatos", { ...alvoTes, lugarId: be, busca: "E2E401" });
@@ -255,6 +256,8 @@ async function principal() {
   r = await POR("geral", pedido(K.pastor, 1, "AREA", areaB, M.beto));
   ok(r.status === 201 && r.body.nome === "Pb. Beto Araújo E2E401", "a Geral põe o pastor da outra área", r.body);
   r = await POR("geral", pedido(K.pres, 1, "GLOBAL", null, M.davi));
+  ok(r.status === 403 && /Permissões/.test(r.body.mensagem), "a Geral sem as Permissões não põe o Presidente (o cargo dá o acesso, #242): 403", r.body);
+  r = await POR("geralQueDaAcesso", pedido(K.pres, 1, "GLOBAL", null, M.davi));
   ok(r.status === 201 && r.body.lugar === "a Geral", "a Geral põe o Presidente (sem lugar)", r.body);
   ok((await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EscopoTipo = N'GLOBAL' AND EscopoId IS NULL AND MembroId = @m", { m: M.davi })) === 1, "o mandato da Geral sem lugar");
   ok((await POR("geral", pedido(K.pres, 1, "GLOBAL", 5, M.davi))).status === 400, "o cargo da Geral com lugar: 400");

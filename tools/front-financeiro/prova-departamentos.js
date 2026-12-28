@@ -311,7 +311,7 @@ module.exports = async function provarDepartamentos(f) {
   for (const nivel of ["area", "local"]) {
     s = await abrir(nivel, "notebook", agora);
     await abrirGrupo(s.page);
-    ok(!(await temItem(s.page, "Deptos. e secretarias")) && !(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldos de abertura" : "Saldo na Geral")), `${nivel}: sem "Departamentos e secretarias" no menu`);
+    ok(!(await temItem(s.page, "Deptos. e secretarias")) && !(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldos de abertura" : "Caixa da congregação")), `${nivel}: sem "Departamentos e secretarias" no menu`);
     // a tela pedida de fora (a casca abre o módulo numa rota): o servidor recusa (403) e a tela mostra a recusa, sem nenhum dado
     const n = pedidos(s.api, LIVRO).length;
     await s.page.evaluate(() => abrirFinanceiroSvelte({ tela: "departamentos", centro: 32 }));

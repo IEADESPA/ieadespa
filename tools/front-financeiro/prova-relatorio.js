@@ -47,8 +47,8 @@ module.exports = async function provarRelatorio(f) {
   const depoisDaImpressao = (page) => page.evaluate(() => ({ impressoes: window.__impressoes, sobrou: document.querySelectorAll(".sv-impressao").length, classe: document.body.classList.contains("sv-imprimindo") }));
 
   const DINHEIRO = ["Dízimos 158 folhas lançadas no mês R$ 15.380,00", "Oferta de culto 9 lançamentos R$ 1.260,00", "Oferta voluntária junto do dízimo, 14 folhas R$ 280,00",
-    "Arrecadado em janeiro nos 3 repasses R$ 16.920,00", "Despesas congregacionais descontadas antes da parte da Geral – R$ 1.250,00", "Líquido R$ 15.670,00",
-    "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral a cada repasse conferido R$ 9.402,00", "O resto, de Vila Nova 40% do líquido e o dinheiro das despesas congregacionais R$ 7.518,00"];
+    "Arrecadado em janeiro nos 3 repasses R$ 16.920,00", "Despesas congregacionais saem antes de dividir – R$ 1.250,00", "Líquido R$ 15.670,00",
+    "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral a cada repasse conferido R$ 9.402,00", "O resto, de Vila Nova 40% do líquido R$ 6.268,00"];
 
   // ===== a congregação (notebook): o relatório dela =====
   let s = await abrir("local", "notebook");
@@ -92,7 +92,7 @@ module.exports = async function provarRelatorio(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("Sistema Mural Parâmetros Vila Nova · janeiro de 2027 fechado em 17/02 O dinheiro de janeiro fechado"), "local celular: as abas, a cabeça e o cartão do dinheiro", t.slice(0, 200));
   ok(JSON.stringify(await contas(s.page)) === JSON.stringify(["Dízimos R$ 15.380,00", "Oferta de culto R$ 1.260,00", "Oferta voluntária R$ 280,00", "Arrecadado em janeiro R$ 16.920,00",
-    "Despesas congregacionais – R$ 1.250,00", "Líquido R$ 15.670,00", "A parte da Geral (60% do líquido) R$ 9.402,00", "O resto, de Vila Nova R$ 7.518,00"]), "local celular: o dinheiro sem as linhas de baixo",
+    "Despesas congregacionais – R$ 1.250,00", "Líquido R$ 15.670,00", "A parte da Geral (60% do líquido) R$ 9.402,00", "O resto, de Vila Nova R$ 6.268,00"]), "local celular: o dinheiro sem as linhas de baixo",
   await contas(s.page));
   ok(t.endsWith("Baixar para a prestação de contas Fechado: nada mais muda em janeiro.") && !t.includes("Como fechou"), "local celular: o botão grande e a nota (sem os repasses nem como fechou)", t.slice(-120));
   ok(await tituloCelular(s.page) === "Relatório do mês", "local celular: o título da barra", await tituloCelular(s.page));
@@ -211,7 +211,7 @@ module.exports = async function provarRelatorio(f) {
   ok(JSON.stringify(await contas(s.page)) === JSON.stringify(["Dízimos 158 folhas lançadas no mês R$ 15.320,00", DINHEIRO[1], DINHEIRO[2],
     "Arrecadado em janeiro refeito pelas folhas na reabertura R$ 16.860,00", DINHEIRO[4], "Líquido R$ 15.610,00",
     "A parte da Geral (60% do líquido) saiu do saldo de Vila Nova na Geral nos repasses; a diferença, no acerto da reabertura R$ 9.366,00",
-    "O resto, de Vila Nova 40% do líquido e o dinheiro das despesas congregacionais R$ 7.494,00"]), "refeito local: o dinheiro refeito pelas folhas e a parte com o acerto", await contas(s.page));
+    "O resto, de Vila Nova 40% do líquido R$ 6.244,00"]), "refeito local: o dinheiro refeito pelas folhas e a parte com o acerto", await contas(s.page));
   ok(JSON.stringify(await linhas(s.page, ".rep")) === JSON.stringify(["1º repasse · 01 a 10/01 aceito em 11/01 · recibo 0512 R$ 5.840,00", "2º repasse · 11 a 20/01 aceito em 21/01 · recibo 0538 R$ 6.110,00",
     "3º repasse · 21 a 31/01 aceito em 01/02 · recibo 0571 R$ 4.970,00"]), "refeito local: os recibos dos repasses não mudam", await linhas(s.page, ".rep"));
   const corRefeito = await s.page.$eval("#financeiroRaiz .dinheiro .refeito", (e) => getComputedStyle(e).color).catch(() => "");

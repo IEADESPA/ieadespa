@@ -329,7 +329,9 @@ function restringirVisao(usuario, filtro) {
 // lançar e pagar não.
 // O cadastro de membros só para VER (#147, decisão do responsável de 10/12/2026): "pessoas_ver" vale como "pessoas" do mesmo jeito (o Pastor de Área vê o
 // cadastro do lugar dele; a Geral liga o editar na tela, em Catálogos › Papéis, marcando "pessoas"). O GET que é ato pede a permissão de verdade (visaoParaAgir).
-const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver" };
+// As despesas da congregação só para VER (#137, a resposta de 18/12/2026): "despesas_ver" vale como "despesas" do mesmo jeito; a Geral liga uma ou outra no
+// perfil do cargo (a tela "Perfis de acesso") ou nas caixinhas de Catálogos › Papéis (migração 507).
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver", despesas: "despesas_ver" };
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
 function comAPermissaoDeVer(usuario, lista) {
   if (!usuario._leitura) return lista;
@@ -628,7 +630,9 @@ function exigirNivelGlobal(req, context) {
 // As permissões que pedem a chave do aparelho como a Geral, seja qual for o nível do cargo (decisão do Presidente de 04/12/2026: o Conselho Fiscal vê os
 // livros e as fotos das notas). Valem para a entrada (shared/entradaPessoa.pedeChave) e para a confirmação reforçada.
 const PERMISSOES_COM_CHAVE = Object.freeze(["conselho_fiscal"]);
-const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
+// O cargo da Geral posto na Estrutura (#242) é um cargo da Geral como o de Permissões.
+const temCargoDaGeral = (sessao) => nivelDoCargoProprio(sessao) === "GLOBAL" || concessoesVigentes(sessao).some((c) => c.origem === "CARGO" && c.nivel === "GLOBAL");
+const confirmarCom = (sessao) => (temCargoDaGeral(sessao) || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
 
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));

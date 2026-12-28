@@ -1,7 +1,7 @@
 # Para o contador
 
 Em **Finanças › Relatórios › Para o contador**. A **Tesouraria Geral** manda o pacote do ano ao escritório de
-contabilidade; a **área** e a **congregação** veem o que falta delas no ano. [Voltar ao índice](README.md).
+contabilidade. **Só a Tesouraria Geral** vê esta tela: a área e a congregação não têm nada a mandar ao contador. [Voltar ao índice](README.md).
 
 ## A Tesouraria Geral
 
@@ -30,13 +30,8 @@ mandado e um mês dele foi refeito depois (vale a hora: no mesmo dia do envio ta
 o pacote de novo."** Os 3 movimentos do acerto nos centros da Geral entram no mês do novo fechamento (como o rateio): no
 pacote só até o mês refeito, a linha do diário vem, e os 3 movimentos só quando o mês do voto fechar.
 
-Fica fora do pacote o que ainda não está no sistema: os gastos das congregações com os 40% delas, os extratos, os
+Fica fora do pacote o que ainda não está nele: os gastos das congregações com os 40% delas, os extratos, os
 comprovantes e o patrimônio. O balanço, as mutações, os fluxos e as notas dizem "ainda não no sistema".
-
-## A área e a congregação
-
-A congregação vê o que falta dela no ano (os relatórios de cada mês e os repasses aceitos). A área vê cada congregação
-dela; a linha (ou o seletor) abre uma (**Ver ›**).
 
 ## Exemplo
 

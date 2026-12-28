@@ -62,12 +62,22 @@ const vigente = (m, hoje) => !m.encerradoEm && m.inicio <= hoje && m.fim >= hoje
 function ultimaSaida(doLugar, hoje) {
   const saidas = (doLugar || [])
     .map((m) => ({ m, saiu: m.encerradoEm ? m.encerradoEm : m.fim < hoje ? diaSeguinte(m.fim) : null }))
-    .filter((x) => x.saiu && x.saiu <= hoje)
+    .filter((x) => x.saiu && x.saiu <= hoje && !(x.m.inicio > x.saiu))   // o desfeito antes de começar nunca esteve no cargo
     .sort((a, b) => (a.saiu < b.saiu ? 1 : a.saiu > b.saiu ? -1 : 0));
   return saidas[0] || null;
 }
 
-// A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu).
+// Quem já foi posto e ainda não começou (#255: em dezembro se põe o cargo de 01/01), o mais próximo: { nome, inicio, texto } ou null. É só informação da
+// linha: não dá o cargo antes da hora nem tira quem está hoje. `atual`: o mandato de quem está.
+function proximoNoCargo(doLugar, atual, hoje) {
+  const m = doLugar.filter((x) => !x.encerradoEm && x.inicio > hoje).sort((a, b) => (a.inicio < b.inicio ? -1 : 1))[0];
+  if (!m) return null;
+  const nome = nomeComTitulo(m.nome, m.cargoMinisterial);
+  const dia = `${dataCurta(m.inicio)}/${m.inicio.slice(0, 4)}`;
+  return { mandatoId: m.mandatoId ?? null, membroId: m.membroId, nome, inicio: m.inicio, texto: atual && atual.membroId === m.membroId ? `continua a partir de ${dia}` : `${nome} começa em ${dia}` };
+}
+
+// A diretoria: uma linha por cargo e posição (na ordem da lista), com quem está hoje ou o vago (desde quando e quem saiu) e, se já houver, quem começa depois.
 // `cargos`: [{ cargoId, nome, posicoes, ordem, cobrado }]; `mandatos`: os do lugar, de qualquer ano, [{ cargoId, posicao, membroId, nome, inicio, fim, encerradoEm, motivo }].
 function montarDiretoria(cargos, mandatos, hoje) {
   const linhas = [];
@@ -77,7 +87,8 @@ function montarDiretoria(cargos, mandatos, hoje) {
     for (let posicao = 1; posicao <= Math.max(1, Number(c.posicoes) || 1); posicao++) {
       const doLugar = (mandatos || []).filter((m) => m.cargoId === c.cargoId && Number(m.posicao) === posicao);
       const atual = doLugar.find((m) => vigente(m, hoje));
-      const base = { cargoId: c.cargoId, posicao, rotulo: rotuloDoCargo(c, posicao), cobrado: !!c.cobrado };
+      const proximo = proximoNoCargo(doLugar, atual, hoje);
+      const base = { cargoId: c.cargoId, posicao, rotulo: rotuloDoCargo(c, posicao), cobrado: !!c.cobrado, ...(proximo ? { proximo } : {}) };
       if (atual) {
         linhas.push({ ...base, vago: false, mandatoId: atual.mandatoId ?? null, membroId: atual.membroId, nome: nomeComTitulo(atual.nome, atual.cargoMinisterial), ate: atual.fim });
         continue;
@@ -172,6 +183,9 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
 const CARGO_DIRIGENTE = "Dirigente";
 const CARGO_PASTOR_DE_AREA = "Pastor de área";
 const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
+// OS CARGOS DA GERAL DÃO O ACESSO DA GERAL (#242, 22/12/2026): só põe quem, na mesma concessão da Geral, também tem a permissão de dar acesso ("permissoes").
+// Só com a Estrutura, a pessoa daria a outra um acesso maior que o dela.
+const daAcessoDaGeral = (c) => concessaoGeral(c) && Array.isArray(c.permissoes) && c.permissoes.includes("permissoes");
 const alcanca = (c, nomes) => {
   if (!c || !Array.isArray(nomes) || !nomes.length) return false;
   if (c.escopoCongregacoes === "TODAS") return true;
@@ -190,7 +204,7 @@ function concessoesQuePoem(concessoes, alvo) {
     return alvo.semDirigente === true ? [...daGeral, ...doLocal, ...daArea] : [...daGeral, ...doLocal];
   }
   if (alvo.nivelDoCargo === "AREA") return alvo.cargo === CARGO_PASTOR_DE_AREA ? daGeral : [...daGeral, ...daArea];
-  if (alvo.nivelDoCargo === "GERAL") return daGeral;
+  if (alvo.nivelDoCargo === "GERAL") return daGeral.filter(daAcessoDaGeral);
   return [];
 }
 // A pessoa de OUTRA congregação (22/12/2026): a diretoria da congregação é só de membro dela, também quando é a Geral que põe. A recusa diz onde a pessoa é
@@ -258,6 +272,13 @@ function validarPosse(corpo, hoje) {
 // acesso pelo cargo não existe na Geral); vale de hoje até a data marcada, no máximo 31/12 do ano de hoje; o motivo fica guardado (de 10 a 500 letras, com
 // os espaços juntados). O perfil (um cargo da lista, do nível do lugar), o lugar e a pessoa de verdade são conferidos no banco (shared/estruturaSemCargoDb.js).
 const MOTIVO_MINIMO = 10, MOTIVO_MAXIMO = 500;
+// o motivo escrito (aqui e no "Tirar do cargo", #271): { motivo } ou { erro }
+function lerMotivo(texto) {
+  const motivo = typeof texto === "string" ? texto.trim().split(/\s+/).join(" ") : "";
+  if (motivo.length < MOTIVO_MINIMO) return { erro: "Escreva o motivo (fica guardado)." };
+  if (motivo.length > MOTIVO_MAXIMO) return { erro: `O motivo passa de ${MOTIVO_MAXIMO} letras.` };
+  return { motivo };
+}
 function validarSemCargo(corpo, hoje) {
   if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { erro: "Pedido inválido." };
   const membroId = idPositivo(corpo.membroId);
@@ -270,9 +291,8 @@ function validarSemCargo(corpo, hoje) {
   const fim = typeof corpo.fim === "string" ? corpo.fim : "";
   const ano = String(hoje).slice(0, 4);
   if (!dataValida(fim) || fim < hoje || fim > `${ano}-12-31`) return { erro: `"Até" precisa ser de hoje a 31/12/${ano}.` };
-  const motivo = typeof corpo.motivo === "string" ? corpo.motivo.trim().split(/\s+/).join(" ") : "";
-  if (motivo.length < MOTIVO_MINIMO) return { erro: "Escreva o motivo (fica guardado)." };
-  if (motivo.length > MOTIVO_MAXIMO) return { erro: `O motivo passa de ${MOTIVO_MAXIMO} letras.` };
+  const { motivo, erro } = lerMotivo(corpo.motivo);
+  if (erro) return { erro };
   return { membroId, perfilCargoId, lugarTipo: l.lugarTipo, lugarId: l.lugarId, fim, motivo };
 }
 
@@ -286,5 +306,18 @@ function marcarQuemPreenche(diretoria, cargos, concessoes, nivelDoCargo, congreg
     : l)) };
 }
 
-module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+// O "Tirar ›" da ficha (#271): em cada linha com alguém, e no próximo já posto, `podeTirar` quando quem vê põe aquele cargo e não é ele mesmo quem está nele
+// (`quemVe`: a matrícula). O servidor confere de novo ao tirar (shared/estruturaTirarDb.js).
+function marcarQuemTira(diretoria, cargos, concessoes, nivelDoCargo, congregacoesDoLugar, quemVe) {
+  const nomes = new Map((cargos || []).map((c) => [c.cargoId, c.nome]));
+  const semDirigente = nivelDoCargo === "CONGREGACAO" && diretoria.linhas.some((l) => l.vago && nomes.get(l.cargoId) === CARGO_DIRIGENTE);
+  const marcar = (x, cargo) => (x.membroId != null && !poeASiMesmo({ membroId: quemVe }, x.membroId)
+    && podePor(concessoes, { nivelDoCargo, cargo, congregacoesDoLugar, semDirigente }) ? { ...x, podeTirar: true } : x);
+  return { ...diretoria, linhas: diretoria.linhas.map((l) => {
+    const linha = marcar(l, nomes.get(l.cargoId));
+    return linha.proximo ? { ...linha, proximo: marcar(linha.proximo, nomes.get(l.cargoId)) } : linha;
+  }) };
+}
+
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   cargoEmMinusculas, podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

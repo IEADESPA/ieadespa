@@ -58,10 +58,10 @@ describe("a chave de aberto ou fechado, no servidor (28/12/2026)", () => {
   });
 });
 
-describe("o cadastro pelo site no repositório: fechado", () => {
-  test("a página e o servidor, fechados: abrir é um pull request só das duas chaves e desta linha, com o OK do responsável (#100)", () => {
+describe("o cadastro pelo site no repositório: aberto", () => {
+  test("a página e o servidor, abertos juntos: fechar é um pull request só das duas chaves e desta linha (#100)", () => {
     const pagina = /\bcadastroPeloSite:\s*(true|false)\b/.exec(require("fs").readFileSync(require("path").join(__dirname, "../../../site/src/config/site.ts"), "utf8"))[1];
-    expect({ pagina, servidor: NO_REPOSITORIO }).toEqual({ pagina: "false", servidor: false });
+    expect({ pagina, servidor: NO_REPOSITORIO }).toEqual({ pagina: "true", servidor: true });
   });
 });
 

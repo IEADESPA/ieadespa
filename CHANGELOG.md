@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 01/01/2027
+
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar.
+
 ## 28/12/2026
 
 - **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na

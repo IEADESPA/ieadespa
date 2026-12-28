@@ -57,7 +57,7 @@ export const siteConfig = {
    * mostra só um aviso; quem já estava com o formulário aberto recebe a recusa ao enviar.
    * Teste: `node scripts/testes/cadastro-pelo-site.cjs` depois do `npm run build`.
    */
-  cadastroPeloSite: false,
+  cadastroPeloSite: true,
   /** Só entram aqui redes que a igreja realmente usa — não deixe link de rede que não existe ainda. */
   socials: [
     { label: "Instagram", href: "https://instagram.com/adseta.parauapebas" },

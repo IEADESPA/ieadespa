@@ -61,6 +61,21 @@ describe("no SQL", () => {
   });
 });
 
+// #167: as horas do Financeiro nas viradas (o fim do ano e o fim do mês). O que se gravou às 21h e às 23h59 é do dia que está acabando em Belém
+describe("o Financeiro nas viradas do dia: 21h, 23h59 e meia-noite", () => {
+  const abertura = require("../finAbertura"), caixa = require("../finCaixa"), blocos = require("../finBlocos");
+  test.each([["2026-12-31", "2027-01-01"], ["2027-01-31", "2027-02-01"], ["2027-02-28", "2027-03-01"], ["2028-02-29", "2028-03-01"]])("de %s para %s", (dia, seguinte) => {
+    for (const [instante, d, h] of [[`${seguinte}T00:00:00Z`, dia, "21h00"], [`${seguinte}T02:59:59Z`, dia, "23h59"], [`${seguinte}T03:00:00Z`, seguinte, "00h00"]]) {
+      expect(abertura.diaEHora(new Date(instante))).toEqual({ dia: d, hora: h });
+      expect(caixa.horaBrasilia(new Date(instante))).toBe(h);
+      expect(blocos.horaBrasilia(new Date(instante))).toBe(`${d}T${h.replace("h", ":")}`);
+      // o livro do caixa: o instante está no intervalo do dia dele, e só nele
+      const doDia = (x) => { const { de, ate } = caixa.diaEmUtc(x), i = Date.parse(instante); return Date.parse(de) <= i && i < Date.parse(ate); };
+      expect([doDia(dia), doDia(seguinte)]).toEqual([d === dia, d === seguinte]);
+    }
+  });
+});
+
 // A guarda da #161: a conta de Belém (o −3 h, o "-03:00") só no dataBrasilia.js. Desde a #167 (28/12/2026), também no Financeiro (shared/fin*.js).
 describe("nenhuma cópia da conta de Belém fora do dataBrasilia", () => {
   const API = path.join(__dirname, "..", "..");

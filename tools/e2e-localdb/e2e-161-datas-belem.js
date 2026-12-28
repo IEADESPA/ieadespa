@@ -7,7 +7,8 @@
 //      31/12/2028 (no dia UTC seria 01/01/2028 e 01/01/2029); o mandato que termina em 31/12 ainda vale às 23h59 e vence à 00h00; a cadeira
 //      encerrada às 23h59 de 31/12 fecha em 31/12.
 //   3. a conta de Belém dentro do SQL (diaBrasiliaSql);
-//   4. quem lê a cadeira (comissoes.js e afmDb.js): o mandato que termina em 31/12 conta até as 23h59 de Belém e sai à 00h00.
+//   4. quem lê a cadeira (comissoes.js e afmDb.js): o mandato que termina em 31/12 conta até as 23h59 de Belém e sai à 00h00;
+//   5. o mesmo na composição da CLI e no universo do órgão (universo.js, a #167): quem entra na reunião e no quórum.
 process.env.AUTH_SECRET = "segredo-do-roteiro-datas-belem-161-" + "x".repeat(24);
 const RELOGIO = require("./relogio");   // antes do lib.js: o relógio do Node e o do banco andam juntos
 const L = require("./lib");
@@ -111,6 +112,22 @@ async function principal() {
     const caminhos = (await afm.caminhosNaCLI(pool, ID.conselheiro)).filter((c) => c.via === "ASSENTO").map((c) => c.orgaoSigla).sort();
     const esperado = conta ? ["CEI", "CLI"] : [];
     ok(JSON.stringify(caminhos) === JSON.stringify(esperado), `${hora}: nos caminhos da CLI (afmDb.js) as cadeiras ${conta ? "ainda contam" : "já não contam"}`, caminhos);
+  }
+
+  console.log("== 5. a composição da CLI e o universo do órgão (universo.js): o mandato que termina em 31/12 conta até as 23h59 e sai à 00h00 ==");
+  // o M-4 da reconferência da #161: os dois liam a cadeira no dia UTC. O líder adulto ganha uma cadeira no CEI que continua em 2028: sem nenhuma
+  // cadeira valendo, o universo do órgão seria a igreja inteira, e a prova não diria nada
+  const universo = require(path.join(API, "shared/universo.js"));
+  RELOGIO.fixar(AS_21H);
+  const fica = await chamarRota("GestaoAssentos/index.js", { metodo: "POST", token: geral(), corpo: { membroId: ID.adulto, orgaoId: cei, tipoAssento: "FUNCAO", cargoOuFuncao: "TITULAR_2", dataInicio: "2026-12-31", duracaoMeses: 24 } });
+  ok(fica.status === 201, "o líder adulto ganha uma cadeira no CEI até 31/12/2028", resumo(fica));
+  for (const [hora, iso, conta] of [["12h00 de 31/12", MEIO_DIA, true], ["21h00 de 31/12", AS_21H, true], ["23h59 de 31/12", AS_23H59, true], ["00h00 de 01/01", A_MEIA_NOITE, false]]) {
+    RELOGIO.fixar(iso);
+    const naCli = (await universo.composicaoCLI(pool, cli)).map((m) => Number(m.membroId));
+    ok(naCli.includes(ID.conselheiro) === conta, `${hora}: na composição da CLI o mandato ${conta ? "ainda conta" : "já não conta"}`, naCli.length);
+    ok(naCli.includes(ID.adulto), `${hora}: quem tem a cadeira até 2028 continua na CLI`);
+    const doCei = (await universo.universoDoOrgao(pool, { orgaoId: cei, sigla: "CEI" })).map((m) => Number(m.membroId)).filter((m) => m > BASE_ID && m < BASE_ID + 100).sort();
+    ok(JSON.stringify(doCei) === JSON.stringify(conta ? [ID.adulto, ID.conselheiro] : [ID.adulto]), `${hora}: no universo do CEI ${conta ? "os dois" : "só quem continua"}`, doCei);
   }
 }
 

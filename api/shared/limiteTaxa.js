@@ -46,9 +46,7 @@ function criarContagem({ janelaMs, maxChaves = 5000, maxPorChave = 5000 }) {
     if (lista.length) vezes.set(chave, lista); else vezes.delete(chave);
     return lista;
   }
-  function quantas(chave, { ultimosMs = janelaMs, agora = Date.now() } = {}) {
-    return vivas(chave, agora).filter((em) => agora - em < ultimosMs).length;
-  }
+  const quantas = (chave, agora = Date.now()) => vivas(chave, agora).length;
   function somar(chave, agora = Date.now()) {
     if (vezes.size >= maxChaves) for (const k of [...vezes.keys()]) vivas(k, agora);
     if (vezes.size >= maxChaves && !vezes.has(chave)) vezes.delete(vezes.keys().next().value);

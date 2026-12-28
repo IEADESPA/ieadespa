@@ -34,7 +34,7 @@ const res = (r) => `${r.status} ${JSON.stringify(r.body)}`;
   console.log("== 1. o teto geral, a conexão e o Catálogo ==");
   const primeiros = []; for (let n = 1; n <= 12; n++) primeiros.push(await pedir(id(n)));
   ok(emails.length === 10 && (await naHora()) === 10, "12 pedidos no mesmo minuto: 10 códigos saem", emails.length);
-  ok(primeiros.slice(0, 10).every((r) => /chega em poucos minutos/.test(r.body.mensagem)) && /Muita gente/.test(primeiros[11].body.mensagem), "a frase de cada um", primeiros.map(res)[11]);
+  ok(new Set(primeiros.map(res)).size === 1 && /deve chegar em poucos minutos/.test(primeiros[11].body.mensagem), "a mesma frase para os 12", primeiros.map(res)[11]);
   await envelhecer(2);
   await pedir(id(11));
   ok(emails.length === 11, "quem ficou de fora pede de novo no minuto seguinte e recebe");

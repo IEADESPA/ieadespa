@@ -1,5 +1,5 @@
-// O teto dos códigos de acesso por e-mail (28/12/2026): quantos saem por minuto e por hora ao todo (Catálogos → Prazos) e por conexão. A resposta do pedido não muda com
-// a pessoa; ela muda só com o volume de pedidos. O banco simulado guarda os códigos e faz a conta que o comando faz; o comando de verdade está no
+// O teto dos códigos de acesso por e-mail (28/12/2026): quantos saem por minuto e por hora ao todo (Catálogos → Prazos) e por conexão. A resposta do pedido é uma
+// só. O banco simulado guarda os códigos e faz a conta que o comando faz; o comando de verdade está no
 // tools/e2e-localdb/e2e-500e-codigo-por-email.js.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-o-teto-do-codigo-0123456789";
 process.env.PEDIR_CODIGO_MS = "0";
@@ -32,7 +32,7 @@ jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async 
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true) }));
 let enviar, auditar, pedir;
 beforeEach(() => {
-  jest.resetModules();   // as contas por conexão e de pedidos ficam na memória da rota
+  jest.resetModules();   // as contas por conexão ficam na memória da rota
   mockAgora = Date.parse("2027-01-01T12:00:00Z"); mockPrazos = {}; mockCodigos = []; mockSaiu = true; mockSql.length = 0;
   jest.spyOn(Date, "now").mockImplementation(() => mockAgora);
   enviar = require("../notificacaoEmail").enviarEmailNotificacao; enviar.mockClear();
@@ -48,8 +48,7 @@ async function chamar(matricula, ip = `177.63.${porta >> 8}.${++porta & 255}`) {
   return context.res;
 }
 const frase = (r) => r.body.mensagem;
-const NORMAL = /código chega em poucos minutos.*Não chegou\?.*senha provisória/;
-const MUITA_GENTE = /Muita gente está pedindo o código agora.*alguns minutos.*senha provisória/;
+const FRASE = /^Se a matrícula existir e tiver e-mail cadastrado, o código deve chegar em poucos minutos\. Não chegou\?.*spam.*mais tarde.*senha provisória/;
 
 test("no máximo 10 por minuto e 50 por hora ao todo; quem ficou de fora não gasta o pedido dele", async () => {
   for (let m = 1; m <= 12; m++) await chamar(m);
@@ -92,16 +91,19 @@ test("uma conexão leva até 60% dos códigos da hora, em qualquer janela; as ou
   expect(enviar).toHaveBeenCalledTimes(30);
 });
 
-test("o aviso de muita gente sai pelo volume de pedidos, igual para qualquer matrícula", async () => {
-  const sequencia = async (matriculas) => { const r = []; for (const m of matriculas) r.push(await chamar(m)); return r; };
-  const existem = await sequencia(Array.from({ length: 14 }, (_, k) => 1 + k));
-  mockAgora += 120 * MINUTO;
-  const naoExistem = await sequencia(Array.from({ length: 14 }, (_, k) => 5000 + k));
-  expect(naoExistem).toEqual(existem);
-  expect(existem.map((r) => r.status)).toEqual(Array(14).fill(200));
-  existem.slice(0, 10).forEach((r) => expect(frase(r)).toMatch(NORMAL));
-  existem.slice(10).forEach((r) => expect(frase(r)).toMatch(MUITA_GENTE));
-  existem.forEach((r) => expect(frase(r)).not.toMatch(/enviado/));
+test("a resposta é uma só: com qualquer matrícula, qualquer número de pedidos, o total alcançado ou o serviço recusando", async () => {
+  const respostas = [];
+  for (let k = 0; k < 40; k++) respostas.push(await chamar(5000 + k));   // não existem: não gastam nada e não mudam a tela de ninguém
+  respostas.push(await chamar(1));
+  expect(enviar).toHaveBeenCalledTimes(1);
+  for (let m = 2; m <= 14; m++) respostas.push(await chamar(m));
+  expect(enviar).toHaveBeenCalledTimes(10);
+  mockSaiu = false; mockAgora += MINUTO;
+  respostas.push(await chamar(20));
+  expect(new Set(respostas.map((r) => JSON.stringify(r))).size).toBe(1);
+  expect(respostas[0].status).toBe(200);
+  expect(frase(respostas[0])).toMatch(FRASE);
+  expect(frase(respostas[0])).not.toMatch(/enviado/);
 });
 
 test("o serviço recusou: a pessoa pode pedir de novo na hora, o código antigo dela continua valendo, e o minuto não insiste", async () => {
@@ -109,7 +111,7 @@ test("o serviço recusou: a pessoa pode pedir de novo na hora, o código antigo 
   mockAgora += 2 * MINUTO;
   mockSaiu = false;
   const r = await chamar(7);
-  expect(frase(r)).toMatch(NORMAL);
+  expect(frase(r)).toMatch(FRASE);
   expect(mockCodigos.map((c) => c.usado)).toEqual([false, true]);
   expect(auditar.mock.calls.map((c) => c[0].dadosDepois.motivo)).toEqual(["SERVICO"]);
   mockSaiu = true;

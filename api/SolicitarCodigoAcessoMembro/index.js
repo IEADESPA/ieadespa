@@ -21,18 +21,11 @@ const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 // provisória. Com o teto maior em Catálogos → Prazos, a parte cresce junto.
 const UMA_HORA = 3600000;
 const enviosDaRede = criarContagem({ janelaMs: UMA_HORA });
-const pedidos = criarContagem({ janelaMs: UMA_HORA });
 const parteDaRede = (porHora) => Math.max(1, Math.floor(porHora * 0.6));
 
-// A frase nunca diz que o código foi enviado, e só muda com o VOLUME de pedidos, de quaisquer matrículas: o teto alcançado e o e-mail que não saiu ficam na trilha.
-const MENSAGEM_NORMAL = "Se a matrícula existir e tiver e-mail cadastrado, o código chega em poucos minutos. Não chegou? Olhe a caixa de spam. "
+// Uma frase só, para qualquer matrícula e qualquer número de pedidos. Ela não diz que o código foi enviado: o teto alcançado e o e-mail que não saiu ficam na trilha.
+const MENSAGEM = "Se a matrícula existir e tiver e-mail cadastrado, o código deve chegar em poucos minutos. Não chegou? Olhe a caixa de spam. "
   + "Se não estiver lá, tente de novo mais tarde ou peça uma senha provisória à secretaria da sua congregação.";
-const MENSAGEM_MUITA_GENTE = "Muita gente está pedindo o código agora, e ele pode não chegar. Tente de novo em alguns minutos, "
-  + "ou peça uma senha provisória à secretaria da sua congregação. Se o código chegar, digite-o abaixo.";
-function mensagemDoVolume({ porHora, porMinuto }) {
-  pedidos.somar("todos");
-  return pedidos.quantas("todos", { ultimosMs: 60000 }) > porMinuto || pedidos.quantas("todos") > parteDaRede(porHora) ? MENSAGEM_MUITA_GENTE : MENSAGEM_NORMAL;
-}
 
 // Na trilha, uma linha por motivo a cada 10 minutos: basta para o suporte ver, e muitos pedidos não a enchem.
 const avisosDoTeto = criarLimitador({ janelaMs: 600000, maximo: 1 });
@@ -104,7 +97,6 @@ module.exports = async function (context, req) {
     pool.request().input("id", sql.Int, matricula).query(`SELECT MembroId, Nome, Email FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)
   ]);
   const membro = ficha.recordset[0];
-  const mensagem = mensagemDoVolume(tetos);
 
   const prazo = prazoMs();
   const respostaEm = performance.now() + prazo;
@@ -112,5 +104,5 @@ module.exports = async function (context, req) {
   const trabalho = membro && membro.Email ? mandarCodigo(context, pool, membro, ate, { tetos, rede }) : null;
   await (prazo === 0 ? trabalho : esperarAte(respostaEm));
 
-  context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem } };
+  context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: MENSAGEM } };
 };

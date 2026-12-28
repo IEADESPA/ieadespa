@@ -3,18 +3,23 @@
 // companheiros ou parentes consanguíneos ou afins até o 2º grau... de
 // membros da Diretoria Executiva ou de Tesoureiros de Departamentos".
 //
-// VinculosFamiliares (migração 011) hoje só tem 4 tipos — CONJUGE, PAI_FILHO,
+// VinculosFamiliares nasceu (migração 011) com 4 tipos — CONJUGE, PAI_FILHO,
 // IRMAO, SOGRO_GENRO_NORA — todos já exatamente até 2º grau isoladamente.
 // BFS profundidade 2 sobre esse grafo (tratado como NÃO-DIRECIONADO: cada
 // linha vale nos dois sentidos, independente de quem é MembroId/
 // MembroParenteId) cobre também combinações que não têm um tipo próprio no
 // catálogo — ex: avô/neto (2x PAI_FILHO em cadeia), cunhado (CONJUGE+IRMAO).
 //
+// #245 (migração 232): os vínculos de avô, cunhado e avô do cônjuge resumem num
+// só o que antes eram dois passos da cadeia, e contam 2 (senão a avó ligada
+// direto levaria ao tio, que é 3º grau). Os 4 de antes contam 1, como sempre.
+//
 // Limitação real, documentada: a vedação também cita "Tesoureiros de
 // Departamentos" — mas esse cargo não é rastreado em lugar nenhum do sistema
 // hoje (não é Assento, não é Lideranca), então só a parte "membros da
 // Diretoria Executiva" é verificável aqui.
 const PROFUNDIDADE_MAXIMA = 2;
+const TIPOS_DE_DOIS_PASSOS = ["AVO_NETO", "CUNHADO", "AVO_CONJUGE"];
 
 async function vizinhos(pool, sql, membroIds) {
   // Nunca interpola texto cru: só inteiros válidos entram no IN (...) — a
@@ -24,45 +29,48 @@ async function vizinhos(pool, sql, membroIds) {
   if (idsValidos.length === 0) return new Map();
   const lista = idsValidos.join(",");
   const result = await pool.request().query(`
-    SELECT MembroId AS a, MembroParenteId AS b FROM VinculosFamiliares
-    WHERE MembroId IN (${lista}) OR MembroParenteId IN (${lista})
+    SELECT v.MembroId AS a, v.MembroParenteId AS b,
+           CASE WHEN t.Codigo IN ('${TIPOS_DE_DOIS_PASSOS.join("','")}') THEN 2 ELSE 1 END AS passos
+    FROM VinculosFamiliares v JOIN TiposVinculoFamiliar t ON t.TipoVinculoId = v.TipoVinculoId
+    WHERE v.MembroId IN (${lista}) OR v.MembroParenteId IN (${lista})
   `);
   const mapa = new Map();
+  const ligar = (de, para, passos) => {
+    if (!mapa.has(de)) mapa.set(de, []);
+    mapa.get(de).push({ id: para, passos });
+  };
   for (const row of result.recordset) {
-    if (!mapa.has(row.a)) mapa.set(row.a, new Set());
-    if (!mapa.has(row.b)) mapa.set(row.b, new Set());
-    mapa.get(row.a).add(row.b);
-    mapa.get(row.b).add(row.a);
+    ligar(row.a, row.b, row.passos || 1);
+    ligar(row.b, row.a, row.passos || 1);
   }
   return mapa;
 }
 
 // idsAlvo: Set<number> — retorna { encontrado, comMembroId } se existir
-// caminho de até `profundidadeMaxima` arestas entre membroId e algum de
+// caminho de até `profundidadeMaxima` passos entre membroId e algum de
 // idsAlvo (default 2, Art. 43 §3º/Estatuto Art. 38 §2º — Conselho Fiscal e
 // CEI). v3.2 passa 3 pra suspeição de relator de Processo Disciplinar
 // (Regimento Art. 91).
 async function existeParentescoAte2Grau(pool, sql, membroId, idsAlvo, profundidadeMaxima = PROFUNDIDADE_MAXIMA) {
   const origem = Number(membroId);
-  if (idsAlvo.has(origem)) return { encontrado: true, comMembroId: origem };
+  // quem se alcança com cada número de passos; a pessoa vale na primeira (menor) vez em que aparece
+  const aPassos = Array.from({ length: profundidadeMaxima + 1 }, () => new Set());
+  aPassos[0].add(origem);
+  const visitados = new Set();
 
-  let fronteira = new Set([origem]);
-  const visitados = new Set([origem]);
-
-  for (let profundidade = 1; profundidade <= profundidadeMaxima; profundidade++) {
+  for (let passos = 0; passos <= profundidadeMaxima; passos++) {
+    const fronteira = new Set([...aPassos[passos]].filter((id) => !visitados.has(id)));
+    for (const id of fronteira) {
+      if (idsAlvo.has(id)) return { encontrado: true, comMembroId: id };
+      visitados.add(id);
+    }
+    if (passos === profundidadeMaxima || fronteira.size === 0) continue;
     const adjacencias = await vizinhos(pool, sql, fronteira);
-    const proximaFronteira = new Set();
-    for (const nodo of fronteira) {
-      const conectados = adjacencias.get(nodo) || new Set();
-      for (const vizinho of conectados) {
-        if (visitados.has(vizinho)) continue;
-        if (idsAlvo.has(vizinho)) return { encontrado: true, comMembroId: vizinho };
-        proximaFronteira.add(vizinho);
-        visitados.add(vizinho);
+    for (const id of fronteira) {
+      for (const vizinho of adjacencias.get(id) || []) {
+        if (passos + vizinho.passos <= profundidadeMaxima) aPassos[passos + vizinho.passos].add(vizinho.id);
       }
     }
-    if (proximaFronteira.size === 0) break;
-    fronteira = proximaFronteira;
   }
 
   return { encontrado: false, comMembroId: null };

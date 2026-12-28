@@ -294,6 +294,11 @@ function expRestaurarCampos(v) {
   }
 }
 
+// #284: quem vai com a Extensão e tem cargo na Mãe deixa o cargo (o servidor manda a lista só a quem decide)
+function expQuemDeixaOCargo(p) {
+  const lista = Array.isArray(p.deixamOCargo) ? p.deixamOCargo : [];
+  return lista.length ? ` Deixa(m) o cargo na Congregação-Mãe: ${lista.map((x) => `${x.nome}, ${x.cargo}`).join("; ")}.` : "";
+}
 // As especificações de cada ato. Campos: id, rotulo, tipo (texto, area, select, check, reuniaoCLI), max, desde. `confirmar(corpo)`: a pergunta do ato que não se desfaz.
 function expEspec(chave) {
   const p = expFicha || {};
@@ -316,7 +321,7 @@ function expEspec(chave) {
         conferir: (c) => (semParecer && !c.urgencia ? "Sem o parecer da CME, marque a urgência (2/3) — ou espere o parecer." : (c.resultado === "REJEITADO" && !c.motivo ? "Na recusa, escreva o motivo." : null)),
         confirmar: (c) => {
           if (c.resultado !== "APROVADO") return "Registrar a RECUSA da CLI? Isto não se desfaz.";
-          if (p.tipo === "EMANCIPACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora, os membros da Extensão passam para ela, a Extensão fica emancipada, o acesso de quem tinha o escopo dela termina e todas as sessões abertas no sistema caem (cada um entra de novo). Isto não se desfaz.`;
+          if (p.tipo === "EMANCIPACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora, os membros da Extensão passam para ela, a Extensão fica emancipada, o acesso de quem tinha o escopo dela termina e todas as sessões abertas no sistema caem (cada um entra de novo).${expQuemDeixaOCargo(p)} Isto não se desfaz.`;
           if (p.tipo === "NOVA_CONGREGACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora. Isto não se desfaz.`;
           return `Registrar a APROVAÇÃO? A Extensão "${p.nome}" é aberta agora, com o Encarregado. Isto não se desfaz.`;
         } };

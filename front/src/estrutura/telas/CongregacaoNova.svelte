@@ -14,7 +14,7 @@
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
   import type { BairroParaEscolher } from "../mapa";
-  import type { FormNova, NovaCadastrada } from "../igrejas";
+  import { quemDeixaOCargo, type FormNova, type NovaCadastrada } from "../igrejas";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -63,11 +63,13 @@
   const pronto = $derived(nome.trim().length >= 2 && areaId !== null && /^\d{4}-\d{2}-\d{2}$/.test(abertaEm) && cepOk && senha.length > 0);
 
   const vai = $derived.by(() => {
-    const itens = [
+    const itens: { icone: string; forte?: string; texto: string }[] = [
       { icone: "calendario", texto: "Recebe a agenda padrão da Geral sozinha, e entra no site e no mapa." },
       { icone: "maleta", texto: `A diretoria começa vaga: o pastor da ${area?.nome ?? "área"} põe o dirigente, e o painel cobra.` }
     ];
     if (ponto) itens.push({ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}.` });
+    const deixam = ponto && quemDeixaOCargo(ponto);
+    if (deixam) itens.push(deixam);
     return itens;
   });
 
@@ -89,7 +91,7 @@
     }
     senha = "";
     const n = r.dados;
-    ponte().avisar(`${n.nome} (nº ${n.numero}) cadastrada na ${n.area}${n.membrosDoPonto ? `, com ${n.membrosDoPonto === 1 ? "1 membro" : `${n.membrosDoPonto} membros`} do ponto de culto` : ""}. Já está no site e no mapa.`, "sucesso");
+    ponte().avisar(`${n.nome} (nº ${n.numero}) cadastrada na ${n.area}${n.membrosDoPonto ? `, com ${n.membrosDoPonto === 1 ? "1 membro" : `${n.membrosDoPonto} membros`} do ponto de culto` : ""}. Já está no site e no mapa.${n.cargosEncerrados ? ` ${n.cargosEncerrados === 1 ? "1 cargo" : `${n.cargosEncerrados} cargos`} em ${n.mae} ${n.cargosEncerrados === 1 ? "terminou" : "terminaram"}.` : ""}`, "sucesso");
     ir({ tela: "areas" }, true);
   }
 </script>

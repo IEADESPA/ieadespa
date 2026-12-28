@@ -30,6 +30,8 @@ export interface PontoQuePodeVirar {
   readonly bairroId: number | null;
   readonly congregacao: { readonly id: number; readonly nome: string };
   readonly areaId: number | null;
+  /** #284: quem vai com o ponto de culto e deixa o cargo que tem na congregação dele ("Dc. José", "2º secretário (2026)") */
+  readonly deixam: readonly { readonly nome: string; readonly cargo: string }[];
 }
 export interface FormNova {
   readonly hoje: string;
@@ -44,6 +46,7 @@ export interface NovaCadastrada {
   readonly slug: string;
   readonly area: string;
   readonly membrosDoPonto: number;
+  readonly cargosEncerrados: number;
   readonly mae: string | null;
 }
 
@@ -79,6 +82,14 @@ export interface AvisosDaArea {
   readonly novas: readonly NovaNaArea[];
   /** a que chega numa mudança de área marcada (r35MuArea, F10b) */
   readonly chegando?: readonly Chegando[];
+}
+
+/** #284, em "O que vai acontecer": quem deixa o cargo quando o ponto de culto vira congregação; ninguém deixa = null */
+export function quemDeixaOCargo(ponto: PontoQuePodeVirar): { readonly icone: string; readonly forte: string; readonly texto: string } | null {
+  if (!ponto.deixam.length) return null;
+  const quem = ponto.deixam.map((x) => `${x.nome}, ${x.cargo}`).join("; ");
+  return { icone: "pessoas", forte: `${new Set(ponto.deixam.map((x) => x.nome)).size === 1 ? "Deixa" : "Deixam"} o cargo em ${ponto.congregacao.nome}:`,
+    texto: `${quem}. O cargo da área ou da Geral continua.` };
 }
 
 /** "1 congregação" / "12 congregações" */

@@ -4,7 +4,7 @@
 //   1. a cadeira posta em 31/12 para começar em 01/01: fora da CLI e do órgão às 12h, 21h e 23h59; dentro à 00h00; a que acaba em 31/12, o contrário;
 //   2. a reunião do Conselho Fiscal aberta em 31/12 e encerrada em 01/01, com os mandatos já vencidos: encerra, sem falta para ninguém;
 //   3. em janeiro, sem ninguém valendo: não abre, diz onde pôr os nomes e não grava reunião; com os nomes postos, abre, e as faltas são só dos conselheiros;
-//   4. a CLI, o Colégio de Dirigentes, o órgão da congregação e a Assembleia continuam como estão.
+//   4. a CLI, o Colégio de Dirigentes e a Assembleia continuam como estão.
 process.env.AUTH_SECRET = "segredo-do-roteiro-universo-282-" + "x".repeat(28);
 const RELOGIO = require("./relogio");   // antes do lib.js: o relógio do Node e o do banco andam juntos
 const L = require("./lib");
@@ -99,7 +99,7 @@ async function principal() {
   const fimNova = await encerrar(nova.body.sessaoId);
   ok(igual(await faltas(nova.body.sessaoId), [ID.novo2]), "ao encerrar, a falta é só do outro titular", resumo(fimNova));
 
-  console.log("== 4. a CLI, o Colégio, o órgão da congregação e a Assembleia: como estão ==");
+  console.log("== 4. a CLI, o Colégio e a Assembleia: como estão ==");
   const abreEFecha = async (nome, corpo) => {
     const r = await abrir(corpo);
     ok(r.status === 201, `${nome}: abre`, resumo(r));

@@ -10,6 +10,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   tela de lançar volta a dizer "está sem bloco de recibo agora", com o caminho para receber um novo, no computador e no celular. A
   folha em branco que tenha sobrado do bloco devolvido continua podendo ser lançada.
 
+- **A reunião conta só quem é do órgão (#282):** a reunião da Diretoria, do Conselho Fiscal, do Conselho de Ética e do Conselho Consultivo
+  conta, na presença e nas faltas, só quem tem cadeira valendo naquele dia. Quem foi posto para começar em 01/01 só entra na conta em
+  01/01. Se ninguém estiver valendo, a reunião não abre, e o sistema diz onde pôr os nomes.
+
 - **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
   último dia, e não só até as 21h.
 

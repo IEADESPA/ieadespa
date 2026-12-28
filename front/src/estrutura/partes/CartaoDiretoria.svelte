@@ -28,11 +28,11 @@
       <li class:vago={l.vago}>
         {#if l.vago}
           <span class="ic-vago" aria-hidden="true"><Icone nome="maleta" tam={17} traco={2} /></span>
-          <span class="txt"><strong>{l.rotulo}</strong><small>{l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago"}{l.quemSaiu && !semQuem ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : ""}</small></span>
+          <span class="txt"><strong>{l.rotulo}</strong><small>{l.vagoDesde ? `vago desde ${dataCurta(l.vagoDesde)}` : "vago"}{l.quemSaiu && !semQuem ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : ""}</small>{#if l.proximo}<small>{l.proximo.texto}</small>{/if}</span>
           {#if onpreencher && l.podePreencher}<button type="button" class="preencher" onclick={() => onpreencher(l)}>Preencher ›</button>{/if}
         {:else}
           <Avatar nome={semTitulo(l.nome ?? "")} tam={celular ? 30 : 32} cor="#15803D" />
-          <span class="txt"><strong>{l.nome}</strong><small>{l.rotulo}{celular && l.ate ? ` · até ${dataBr(l.ate)}` : ""}</small></span>
+          <span class="txt"><strong>{l.nome}</strong><small>{l.rotulo}{celular && l.ate ? ` · até ${dataBr(l.ate)}` : ""}</small>{#if l.proximo}<small>{l.proximo.texto}</small>{/if}</span>
           {#if !celular && l.ate}<span class="ate">até {dataBr(l.ate)}</span>{/if}
         {/if}
       </li>

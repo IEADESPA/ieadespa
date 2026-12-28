@@ -9,7 +9,7 @@ na versão anterior tem motivo escrito aqui. Este arquivo é a referência para 
 | --- | --- | --- | --- |
 | Node.js das Functions do sistema e do site | **22** (runtime Functions 4), fixado em `apiRuntime: node:22` | 24 | O Azure Static Web Apps só aceita **20 e 22** nas Functions gerenciadas (doc de 02/10/2026); o 22 é o mais novo. O 24 exigiria Function App próprio (custo e deploy separado). |
 | Node.js do CI (testes) | **22** (igual à produção) | 24 | Antes testava em 24 e rodava em 22: agora igual. |
-| Node.js que monta o site (Astro) | 24 (escolhido pelo Oryx a partir de `engines >=22.12`) | 26 (vira LTS em outubro) | Ok. |
+| Node.js que monta o site (Astro) | 24 (escolhido pelo Oryx a partir de `engines >=22.23.4`, o mínimo do Astro 7.5) | 26 (vira LTS em outubro) | Ok. |
 | Modelo de programação das Functions | v3 (`function.json`) | v4 (`app.http()`) | v3 está em manutenção, não descontinuado. Migrar são ~200 funções: projeto próprio, só se o Azure anunciar fim de suporte. |
 | Pacote de extensões das Functions | `[4.*, 5.0.0)` | 4.x | Ok. |
 | Ações do GitHub | `checkout@v7`, `setup-node@v7`, `static-web-apps-deploy@v1` | iguais | Ok (os fluxos do site estavam em v3/v4). |
@@ -29,13 +29,14 @@ na versão anterior tem motivo escrito aqui. Este arquivo é a referência para 
 
 | Pacote | Versão | Observação |
 | --- | --- | --- |
-| `astro` | 7.3.5 | Última. |
-| `vite` | 8.3.2 | Última. |
+| `astro` | 7.5.2 | Conferido em 23/12/2026. |
+| `@astrojs/astro2tsx` | **0.1.5**, travado no `overrides` | A 0.1.6 quebra o `astro check` em todos os arquivos (withastro/compiler-rs#258, ainda aberto em 23/12/2026). Só o `astro check` usa. Tirar a trava quando a correção for publicada. |
+| `vite` | 8.4.4 | Conferido em 23/12/2026. |
 | `typescript` | **6.0.3** | A 7.0 existe, mas o `@astrojs/check` só aceita 5 ou 6 (peer). Subir quando o Astro liberar. |
 | `@types/node` | 22.x | Fica na linha 22 **de propósito**: tipa a API do Node que de fato roda (22); a 26 descreveria recursos que o servidor não tem. |
 | `@azure/communication-email` (site/api e notificações) | 1.1.0 | Última. |
 | `sharp` | 0.35.5 | Última. |
-| `npm audit` | 3 altas, **uma só raiz**: `http-cache-semantics` (via Astro) | Sem correção em nenhuma versão. Só é usada na montagem do site (cache de imagens remotas), nunca no que chega ao visitante. Antes eram 7 (devalue e dompurify corrigidos). |
+| `npm audit` (23/12/2026) | 6 avisos (2 altos, 4 moderados), **duas raízes**: `css-what` e `domutils`, os dois pelo `svgo` do Astro | A correção só existe em versões maiores que o `svgo` 4.1.0 (o último) ainda não aceita; o `npm audit fix --force` voltaria o Astro para a 5. O Astro só carrega o `svgo` quando o `svgoOptimizer` é ligado, e aqui não é: não roda nem na montagem, e nunca chega ao visitante. Rever em janeiro. Corrigidos nesta data: `dompurify`, `parse5` e `hast-util-raw`; na `site/api`, `semver` (0 avisos). |
 
 ## Bibliotecas que o navegador carrega
 

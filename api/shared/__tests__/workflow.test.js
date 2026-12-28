@@ -106,10 +106,10 @@ describe("avancarEtapa (aprovar/rejeitar/devolver)", () => {
 
 describe("resolverResponsaveisEtapa", () => {
   test("nível GLOBAL (ou sem congregação) não passa pela hierarquia territorial", async () => {
-    const { pool, chamadas } = criarPoolFalso([[{ membroId: 1, nome: "A", email: "a@x.com" }]]);
+    const { pool, chamadas } = criarPoolFalso([[{ membroId: 1, nome: "A", email: "a@x.com" }], []]);
     const r = await workflow.resolverResponsaveisEtapa(pool, { permissao: "financeiro", nivel: "GLOBAL", congregacaoId: 9 });
     expect(r).toHaveLength(1);
-    expect(chamadas).toHaveLength(1); // só a query de destinatários por permissão, sem ancestraisTerritoriais
+    expect(chamadas).toHaveLength(2); // só quem tem a permissão (em Permissões e pelo cargo da Geral), sem ancestraisTerritoriais
   });
 
   test("nível territorial sem ancestral resolvido (ex: sem Área) não retorna 'todo mundo' — retorna vazio", async () => {

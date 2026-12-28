@@ -31,7 +31,7 @@ const TOKENS = {
   local: () => L.LIDER(M.abel, ["estrutura"], [VN]),
   localMS: () => L.LIDER(M.lia, ["estrutura"], [MS]),
   pastor: () => L.LIDER(M.davi, ["estrutura"], [VN, MS], "AREA"),
-  geral: () => L.GERAL(M.samuel, ["estrutura"]),
+  geral: () => L.GERAL(M.samuel, ["estrutura", "permissoes"]),   // os cargos da Geral só põe quem também dá o acesso (#242)
   secVN: () => L.LIDER(M.secVN, ["pessoas"], [VN]),
   secArea: () => L.LIDER(M.secArea, ["pessoas"], [VN, MS], "AREA")
 };
@@ -232,13 +232,13 @@ async function principal() {
   ok(p3.status === 403 && /nível de cima/.test(String(p3.body.mensagem)), "com o cargo da área, nem a secretaria da área gera a provisória dela (só a Geral)", resumo(p3));
   void mSueli;
 
-  console.log("== o cargo da Geral: a senha fica (o acesso dele segue pela tela de Permissões) ==");
+  console.log("== o cargo da Geral: a senha fica, e a entrada passa a pedir a chave do aparelho (#242) ==");
   await senhas.gravarSenha(pool, M.jonas, "Senha do Jonas de antes 1");
   const emailsAntesJonas = EMAILS.length;
   r = await POR("geral", pedido(K.tesGeral, 1, "GLOBAL", null, M.jonas));
   ok(r.status === 201 && r.body.acessoDeAntes === undefined && EMAILS.length === emailsAntesJonas, "a Geral põe o Tesoureiro Geral: nenhum e-mail", resumo(r));
-  const eJonas = await entrar(M.jonas, "Senha do Jonas de antes 1");
-  ok(eJonas.body.sucesso === true && doCargo(sessao(eJonas.body.token) || {}).length === 0, "a senha dele continua e o cargo da Geral não vira concessão por aqui",
+  const eJonas = await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M.jonas, senha: "Senha do Jonas de antes 1" }, headers: { ...ip(), origin: "http://localhost:4280" } });
+  ok(eJonas.body.sucesso === true && eJonas.body.segundoFator === "cadastrar" && !eJonas.body.token, "a senha dele continua e abre só a etapa da chave (a sessão da Geral: e2e-226)",
     resumo(eJonas));
 
   console.log("== os 90 dias de membro ==");

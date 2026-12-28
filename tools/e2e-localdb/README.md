@@ -180,6 +180,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   parecer da CME e a decisão da CLI movendo os membros, encerrando o acesso e derrubando as sessões; a nova congregação com a urgência e o parecer vencido;
   desistência e recusa; o que muda entre o pedido e a decisão; os CHECK e os índices; Meus Dados, Comissões e Projetos; lixo em cada campo; `E2E_CONTRATO=1` grava
   `tools/front-expansao/contrato-real.json`) e `e2e-72` (corridas; `E2E_RCSI=1` liga o READ_COMMITTED_SNAPSHOT do Azure SQL).
+  Desde a #257 a congregação nova nasce com o centro de custo, e os roteiros que abrem congregação pedem uma base com a migração 200. As bases que o
+  `rodar.sh preparar` refaz a têm (ele roda o executor inteiro). Uma `.bak` guardada de antes dela para em "Invalid object name 'FinCentrosCusto'":
+  refaça as bases, ou rode o roteiro sozinho com `BASE=cenario-prod`. Na `tudo.sh` nada muda, porque ela refaz todas antes de começar.
 - **v9.3** (Distrito, migração 167), base `cenario-distritos` (`bash rodar.sh preparar-distritos`: a `cenario-expansao` com a 167 aplicada duas vezes).
   `e2e-73` (o período legado da migração; o cadastro que não liga nem desliga; o decreto da CLI com o gatilho; o Pastor Distrital só pelo Presidente em Liderança;
   as cadeiras da CLI; o repasse do território fora do Rateio Geral e da situação do Tesouro; o Dízimo Institucional calculado e creditado no Tesouro Geral; o
@@ -317,6 +320,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
+  congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
   não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
   (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o
@@ -496,12 +501,40 @@ Cada versão parte da base da anterior (`BASE=...`):
   antigo) e uma à outra, juntadas antes da 191; a 191 duas vezes; o desfazer funciona, os vínculos voltam como eram, a linha que a própria pessoa
   ligou volta escondida e a da secretaria à vista, e o "Meus vínculos" da ficha que voltou mostra só a da secretaria; o controle: a junção feita e
   desfeita depois da 191 devolve a marca que tinha. Resultado de referência (15/12/2026): **18/18**; sem a correção, 12/18 (o erro do NULL).
+- **O cargo posto na Estrutura vale nas listas da congregação** (issue #238, 22/12/2026; sem migração), base `cenario-prod` (com a 218, que o
+  roteiro aplica): o `e2e-238-cargos-nas-listas.js` põe os cargos **só pela Estrutura**, pelas rotas, e confere cada leitor de
+  `shared/quemTemOCargo.js`: a lista, a entrega, a devolução e o papel na folha do bloco; o pré-cadastro lançado pela liderança; o aviso de
+  transferência; as assinaturas do mural; o dirigente na lista, no catálogo e no site (os mesmos campos de antes, só o nome). Os negativos:
+  quem está nos dois cadastros (uma vez), o termo por aceitar, o mandato que não começou, venceu ou foi trocado, a medida cautelar, a licença,
+  menos de 90 dias, fora do rol ativo e a outra congregação. E o papel antigo que só começa com
+  "Secretári" (o dos jovens, o das reuniões), que não some, e a linha dada de novo depois da saída, que conta. Resultado de referência:
+  **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
+
+- **A diretoria da Geral e o Conselho Fiscal pela Estrutura** (#242, 22/12/2026; migração 226). O `e2e-226-diretoria-geral.js` roda na `cenario-prod`
+  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
+  aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
+  cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
+  parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
+  Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
+  já é de um papel de outro nível, a confirmação do cargo que já estava no banco (quem confirma, quem não, e o que muda), a cadeira só de quem está ativo e tem 90
+  dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
+  confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
+  cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
+
+- **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o
+  relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os
+  saldos de abertura, a meia-noite, a primeira tarefa de cada perfil e o primeiro repasse. O passo que não dá certo e já tem issue sai na lista "AS
+  TRAVAS CONHECIDAS" do fim, sem derrubar o roteiro, que segue pelo contorno; consertado, vira "resolvida". Na prova final, `E2E79_FINAL=1` faz de cada
+  trava uma falha. O `lib-chave.js` é a chave do aparelho de mentira. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
+  trava (#238, #242, #251, #255, #256 e #257). A #251 se confere no código da tela: numa cópia sem a pasta `front/src`, o roteiro segue e avisa que
+  ela não foi conferida; com `E2E79_FINAL=1`, a falta da pasta é falha.
 
 ## Armadilhas já pagas
 
@@ -537,3 +570,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   (`ok(false, "o roteiro parou no meio", e.message)`) antes do `fim()`. Sem isso o `e2e-216` parava na 7ª verificação e dizia "6/6 ok" com o
   código 0 (issue #181). E o roteiro aplica as migrações que o código de hoje lê e a base não tem, como o deploy (o `e2e-216` aplica a 213 a 215).
 - Quem indicou ou aprovou a pessoa não registra a ficha dela em setor com poder: registre com outra pessoa da Diretoria (`GERAL(1002, TUDO)`).
+- **Os meses do batismo (#247, migração 227)**, sobre a `cenario-prod`: `e2e-227-batismo-meses` (a 227 duas vezes, com a volta; maio e outubro até a Geral
+  mudar; só a Geral grava, com a permissão das consagrações; o lixo recusado; a turma no mês novo e no mês que saiu; o batismo já marcado fica como está;
+  a Auditoria): **36/36**. O `e2e-47` e o `e2e-68` (base `cenario-escada`) criam turma e aplicam a 227 antes.
+- **Os avisos dos pedidos de mudança (#235, migração 228)**, sobre a `cenario-225`: `e2e-228-avisos-dos-pedidos` (o pedido do culto e o do endereço no sino
+  de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
+  sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
+  aplicam a 228.

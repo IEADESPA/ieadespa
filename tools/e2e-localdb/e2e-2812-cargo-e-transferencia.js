@@ -107,18 +107,18 @@ async function juntos() {
   console.log("== 3. a posse e a transferência no mesmo instante ==");
   const token = { tipo: "GERAL", membroId: M.adm, permissoes: ["estrutura", "permissoes", "pessoas"] };
   const placar = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await q("UPDATE MembroReferencia SET CongregacaoId = @c WHERE MembroId = @m", { c: cong.VN, m: M.corrida });
     const t0 = Date.now() + 9000;
     const [posse, transf] = await Promise.all([
       processo({ handler: "estrutura", acao: "mandatos", token, t0, corpo: { cargoId: await cargoId("Tesoureiro", "CONGREGACAO"), posicao: 2, lugar: { tipo: "CONGREGACAO", id: cong.VN }, membroId: M.corrida, inicio: L.hojeBr() } }),
-      processo({ handler: "transferencias", token, t0: t0 + (i % 2) * 15, corpo: { membroId: M.corrida, congregacaoDestinoId: cong.MS, motivo: MOTIVO } })]);
+      processo({ handler: "transferencias", token, t0: t0 + [0, 40, 80, 120, 160, 400][i], corpo: { membroId: M.corrida, congregacaoDestinoId: cong.MS, motivo: MOTIVO } })]);
     const [ficou, cargos] = [await congDe("corrida"), await abertos("corrida")];
     const coerente = (posse.status === 201 && transf.status === 409 && ficou === cong.VN && cargos === 1) || ([404, 409].includes(posse.status) && transf.status === 200 && ficou === cong.MS && cargos === 0);
     placar.push(`${posse.status}/${transf.status} ${coerente}`);
     if (cargos) await q("UPDATE EstruturaMandatos SET EncerradoEm = '2026-12-30', Motivo = N'TIRADO' WHERE MembroId = @m AND EncerradoEm IS NULL", { m: M.corrida });
   }
-  ok(placar.every((x) => x.endsWith("true")), "em 4 corridas, ou a posse ou a transferência, nunca as duas", placar);
+  ok(placar.every((x) => x.endsWith("true")) && new Set(placar).size > 1, "em 6 corridas, ora vale a posse, ora a transferência, nunca as duas", placar);
   console.log("   ", placar.join(" | "));
 }
 

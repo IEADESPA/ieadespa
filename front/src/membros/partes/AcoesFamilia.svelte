@@ -15,8 +15,8 @@
   let { membroId, podeEditar, parte, onmudou }: Props = $props();
 
   // ---- vínculos ----
-  let tipos = $state<{ tipoVinculoId: number; nome: string }[]>([]);
-  void pedir<{ tipoVinculoId: number; nome: string; ativo?: boolean }[] | { itens: { tipoVinculoId: number; nome: string; ativo?: boolean }[] }>("/catalogos/tiposVinculoFamiliar").then((r) => {
+  let tipos = $state<{ tipoVinculoId: number; rotuloDireto: string }[]>([]);
+  void pedir<{ tipoVinculoId: number; rotuloDireto: string; ativo?: boolean }[] | { itens: { tipoVinculoId: number; rotuloDireto: string; ativo?: boolean }[] }>("/catalogos/tiposVinculoFamiliar").then((r) => {
     if (!r.ok) return;
     const lista = Array.isArray(r.dados) ? r.dados : r.dados.itens ?? [];
     tipos = lista.filter((t) => t.ativo !== false);
@@ -85,7 +85,8 @@
     <h4 class="sub">Ligar um parente do cadastro</h4>
     {#if parente}
       <p class="escolhido"><strong>{parente.nome}</strong> <span class="sv-num">({parente.membroId})</span> <button type="button" class="link" onclick={() => (parente = null)}>trocar</button></p>
-      <Escolha rotulo="Qual é o vínculo" estilo="campo" larga valor={tipoId} opcoes={tipos.map((t) => ({ valor: t.tipoVinculoId, rotulo: t.nome }))} onescolher={(v) => (tipoId = v)} />
+      <p class="nada">O que essa pessoa é de quem está nesta ficha? Exemplo: na ficha do neto, escolha "Avô ou avó de".</p>
+      <Escolha rotulo="Qual é o vínculo" estilo="campo" larga valor={tipoId} opcoes={tipos.map((t) => ({ valor: t.tipoVinculoId, rotulo: t.rotuloDireto }))} onescolher={(v) => (tipoId = v)} />
       <div class="botoes"><Botao tipo="texto" onclick={() => { parente = null; tipoId = null; }}>Cancelar</Botao><Botao tipo="linha" icone="mais" desligado={tipoId === null} ocupado={enviando} onclick={ligar}>Ligar à ficha</Botao></div>
     {:else}<BuscaPessoa rotulo="Procure o parente" excluir={membroId} onescolher={(p) => (parente = p)} />{/if}
   </div>

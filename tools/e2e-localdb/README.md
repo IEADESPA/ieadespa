@@ -590,3 +590,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   tirar; a 507 antes da 508; nas telas de antes de 2027, cada um vê o consolidado do seu departamento, e os cargos novos só leem): **81/81**. Deixa a
   508 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com ela. O `e2e-434` não roda no mesmo banco depois
   do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).
+- **Os vínculos de família até o 2º grau (#245, migração 232)**, sobre a `cenario-prod` (ou a `cenario-242`): `e2e-245-vinculos-ate-2-grau` (a 232 duas vezes, com
+  ligações já gravadas, que ficam idênticas; os 8 vínculos com o grau; o nome que a Geral mudou fica; a lista das Configurações, só da Geral; "neto dela" e
+  "avó dele", nos dois sentidos gravados, com e sem nascimento, na ficha, na lista do membro e no "Meus dados"; a volta da 232 e a ida de novo; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **47/47**. O `e2e-109` e o `e2e-144` aplicam a 232.

@@ -144,7 +144,9 @@
 // v132 (23/12/2026): o "Tirar do cargo" na Estrutura (#271), sobre a v131 do acesso (#264, #265).
 // v134 (28/12/2026): as despesas da congregação (#137): o ícone do clipe (modulos/casca.js) e o script.js. Sobre a v132; a 133 é de outro ramo.
 // v138 (28/12/2026): os Departamentos novos (#194): o index.html, o script.js, o style.css, o casca.js e o meus-dados.js. Sobre a v134; a 135 a 137 são de outros ramos.
-const CACHE_NOME = "ieadespa-app-shell-v138";
+// v136 (28/12/2026): as Configurações, com os vínculos de família até o 2º grau (#245). A 132 a 135 são de outros ramos.
+// v146 (28/12/2026): os departamentos pela idade e quem lidera cada um (#244), com as Configurações da #245 (a v136). Sobre a v138; as outras até a 145 são de outros ramos.
+const CACHE_NOME = "ieadespa-app-shell-v146";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

@@ -1407,7 +1407,7 @@ h1, h2, h3, h4 { color: var(--cor-titulo); }
 .card-modulo[data-modulo="expansao"], .card-modulo[data-modulo="entidades"] { --cor-modulo: #C2410C; --cor-modulo-fundo: #FDEBDD; }
 .card-modulo[data-modulo="territorio"] { --cor-modulo: #15803D; --cor-modulo-fundo: #DCFCE7; }
 .card-modulo[data-modulo="calendario"], .card-modulo[data-modulo="eventos"] { --cor-modulo: #A21CAF; --cor-modulo-fundo: #FBE7FB; }
-.card-modulo[data-modulo="orgaosCentrais"], .card-modulo[data-modulo="orgaosRegionais"], .card-modulo[data-modulo="conformidade"], .card-modulo[data-modulo="acesso"] { --cor-modulo: #7A5800; --cor-modulo-fundo: #FFF4D6; }
+.card-modulo[data-modulo="orgaosCentrais"], .card-modulo[data-modulo="orgaosRegionais"], .card-modulo[data-modulo="conformidade"], .card-modulo[data-modulo="acesso"], .card-modulo[data-modulo="configuracoes"] { --cor-modulo: #7A5800; --cor-modulo-fundo: #FFF4D6; }
 .card-modulo[data-modulo="disciplina"], .card-modulo[data-modulo="crise"] { --cor-modulo: #B91C1C; --cor-modulo-fundo: #FEE2E2; }
 .card-modulo[data-modulo="canais"] { --cor-modulo: #4338CA; --cor-modulo-fundo: #E8EAFD; }
 .card-modulo[data-modulo="cuidadopastoral"], .card-modulo[data-modulo="assistenciasocial"], .card-modulo[data-modulo="psc"], .card-modulo[data-modulo="setores"] { --cor-modulo: #B45309; --cor-modulo-fundo: #FEF3C7; }
@@ -1421,7 +1421,7 @@ html[data-tema="escuro"] .card-modulo[data-modulo="ebd"] { --cor-modulo: #7DD3FC
 html[data-tema="escuro"] .card-modulo[data-modulo="expansao"], html[data-tema="escuro"] .card-modulo[data-modulo="entidades"] { --cor-modulo: #FDBA74; }
 html[data-tema="escuro"] .card-modulo[data-modulo="territorio"] { --cor-modulo: #86EFAC; }
 html[data-tema="escuro"] .card-modulo[data-modulo="calendario"], html[data-tema="escuro"] .card-modulo[data-modulo="eventos"] { --cor-modulo: #F0ABFC; }
-html[data-tema="escuro"] .card-modulo[data-modulo="orgaosCentrais"], html[data-tema="escuro"] .card-modulo[data-modulo="orgaosRegionais"], html[data-tema="escuro"] .card-modulo[data-modulo="conformidade"], html[data-tema="escuro"] .card-modulo[data-modulo="acesso"] { --cor-modulo: #FFC933; }
+html[data-tema="escuro"] .card-modulo[data-modulo="orgaosCentrais"], html[data-tema="escuro"] .card-modulo[data-modulo="orgaosRegionais"], html[data-tema="escuro"] .card-modulo[data-modulo="conformidade"], html[data-tema="escuro"] .card-modulo[data-modulo="acesso"], html[data-tema="escuro"] .card-modulo[data-modulo="configuracoes"] { --cor-modulo: #FFC933; }
 html[data-tema="escuro"] .card-modulo[data-modulo="disciplina"], html[data-tema="escuro"] .card-modulo[data-modulo="crise"] { --cor-modulo: #FCA5A5; }
 html[data-tema="escuro"] .card-modulo[data-modulo="canais"] { --cor-modulo: #A5B4FC; }
 html[data-tema="escuro"] .card-modulo[data-modulo="cuidadopastoral"], html[data-tema="escuro"] .card-modulo[data-modulo="assistenciasocial"], html[data-tema="escuro"] .card-modulo[data-modulo="psc"], html[data-tema="escuro"] .card-modulo[data-modulo="setores"] { --cor-modulo: #FCD34D; }
@@ -1791,7 +1791,7 @@ html[data-tema="escuro"] .btn-presenca-offline.ativo-presente { background: #158
 .painel-layout[data-modulo="expansao"], .painel-layout[data-modulo="entidades"] { --cor-menu: #6A2309; --cor-menu-ativo: #8C330F; --cor-menu-texto-suave: #F8D3BA; --cor-modulo: #C2410C; }
 .painel-layout[data-modulo="territorio"] { --cor-menu: #0D4A24; --cor-menu-ativo: #156433; --cor-menu-texto-suave: #C2EDD0; --cor-modulo: #15803D; }
 .painel-layout[data-modulo="calendario"], .painel-layout[data-modulo="eventos"] { --cor-menu: #5C0F63; --cor-menu-ativo: #7A1683; --cor-menu-texto-suave: #F2CCF5; --cor-modulo: #A21CAF; }
-.painel-layout[data-modulo="orgaosCentrais"], .painel-layout[data-modulo="orgaosRegionais"], .painel-layout[data-modulo="conformidade"], .painel-layout[data-modulo="acesso"] { --cor-menu: #5A4100; --cor-menu-ativo: #73550A; --cor-menu-texto-suave: #F0DFA8; --cor-modulo: #7A5800; }
+.painel-layout[data-modulo="orgaosCentrais"], .painel-layout[data-modulo="orgaosRegionais"], .painel-layout[data-modulo="conformidade"], .painel-layout[data-modulo="acesso"], .painel-layout[data-modulo="configuracoes"] { --cor-menu: #5A4100; --cor-menu-ativo: #73550A; --cor-menu-texto-suave: #F0DFA8; --cor-modulo: #7A5800; }
 .painel-layout[data-modulo="disciplina"], .painel-layout[data-modulo="crise"] { --cor-menu: #6E1010; --cor-menu-ativo: #8E1C1C; --cor-menu-texto-suave: #F7CACA; --cor-modulo: #B91C1C; }
 .painel-layout[data-modulo="canais"] { --cor-menu: #26206E; --cor-menu-ativo: #362F96; --cor-menu-texto-suave: #CED1F8; --cor-modulo: #4338CA; }
 .painel-layout[data-modulo="cuidadopastoral"], .painel-layout[data-modulo="assistenciasocial"], .painel-layout[data-modulo="psc"], .painel-layout[data-modulo="setores"] { --cor-menu: #5E2D05; --cor-menu-ativo: #7A3D08; --cor-menu-texto-suave: #F7DDB0; --cor-modulo: #B45309; }
@@ -1804,7 +1804,7 @@ html[data-tema="escuro"] .painel-layout[data-modulo="ebd"] { --cor-menu: #06243A
 html[data-tema="escuro"] .painel-layout[data-modulo="expansao"], html[data-tema="escuro"] .painel-layout[data-modulo="entidades"] { --cor-menu: #2E1608; --cor-menu-ativo: #4A2410; --cor-modulo: #FDBA74; }
 html[data-tema="escuro"] .painel-layout[data-modulo="territorio"] { --cor-menu: #072A15; --cor-menu-ativo: #14532D; --cor-modulo: #86EFAC; }
 html[data-tema="escuro"] .painel-layout[data-modulo="calendario"], html[data-tema="escuro"] .painel-layout[data-modulo="eventos"] { --cor-menu: #2D0A31; --cor-menu-ativo: #4A1650; --cor-modulo: #F0ABFC; }
-html[data-tema="escuro"] .painel-layout[data-modulo="orgaosCentrais"], html[data-tema="escuro"] .painel-layout[data-modulo="orgaosRegionais"], html[data-tema="escuro"] .painel-layout[data-modulo="conformidade"], html[data-tema="escuro"] .painel-layout[data-modulo="acesso"] { --cor-menu: #2E2405; --cor-menu-ativo: #45370A; --cor-modulo: #FFC933; }
+html[data-tema="escuro"] .painel-layout[data-modulo="orgaosCentrais"], html[data-tema="escuro"] .painel-layout[data-modulo="orgaosRegionais"], html[data-tema="escuro"] .painel-layout[data-modulo="conformidade"], html[data-tema="escuro"] .painel-layout[data-modulo="acesso"], html[data-tema="escuro"] .painel-layout[data-modulo="configuracoes"] { --cor-menu: #2E2405; --cor-menu-ativo: #45370A; --cor-modulo: #FFC933; }
 html[data-tema="escuro"] .painel-layout[data-modulo="disciplina"], html[data-tema="escuro"] .painel-layout[data-modulo="crise"] { --cor-menu: #330A0A; --cor-menu-ativo: #4C1717; --cor-modulo: #FCA5A5; }
 html[data-tema="escuro"] .painel-layout[data-modulo="canais"] { --cor-menu: #15133A; --cor-menu-ativo: #26265E; --cor-modulo: #A5B4FC; }
 html[data-tema="escuro"] .painel-layout[data-modulo="cuidadopastoral"], html[data-tema="escuro"] .painel-layout[data-modulo="assistenciasocial"], html[data-tema="escuro"] .painel-layout[data-modulo="psc"], html[data-tema="escuro"] .painel-layout[data-modulo="setores"] { --cor-menu: #2E1A04; --cor-menu-ativo: #3D2A05; --cor-modulo: #FCD34D; }
@@ -1862,7 +1862,7 @@ html[data-tema="escuro"] { --cor-icone-topo: #FFC933; --cor-menu-cartao: #0E2748
 [data-cor="expansao"], [data-cor="entidades"] { --cor-modulo: #C2410C; --cor-modulo-fundo: #FDEBDD; }
 [data-cor="territorio"] { --cor-modulo: #15803D; --cor-modulo-fundo: #DCFCE7; }
 [data-cor="calendario"], [data-cor="eventos"] { --cor-modulo: #A21CAF; --cor-modulo-fundo: #FBE7FB; }
-[data-cor="orgaosCentrais"], [data-cor="orgaosRegionais"], [data-cor="conformidade"], [data-cor="acesso"] { --cor-modulo: #7A5800; --cor-modulo-fundo: #FFF4D6; }
+[data-cor="orgaosCentrais"], [data-cor="orgaosRegionais"], [data-cor="conformidade"], [data-cor="acesso"], [data-cor="configuracoes"] { --cor-modulo: #7A5800; --cor-modulo-fundo: #FFF4D6; }
 [data-cor="disciplina"], [data-cor="crise"] { --cor-modulo: #B91C1C; --cor-modulo-fundo: #FEE2E2; }
 [data-cor="canais"] { --cor-modulo: #4338CA; --cor-modulo-fundo: #E8EAFD; }
 [data-cor="cuidadopastoral"], [data-cor="assistenciasocial"], [data-cor="psc"], [data-cor="setores"] { --cor-modulo: #B45309; --cor-modulo-fundo: #FEF3C7; }
@@ -1876,7 +1876,7 @@ html[data-tema="escuro"] [data-cor="ebd"] { --cor-modulo: #7DD3FC; --cor-modulo-
 html[data-tema="escuro"] [data-cor="expansao"], html[data-tema="escuro"] [data-cor="entidades"] { --cor-modulo: #FDBA74; --cor-modulo-fundo: #4A2410; }
 html[data-tema="escuro"] [data-cor="territorio"] { --cor-modulo: #86EFAC; --cor-modulo-fundo: #14532D; }
 html[data-tema="escuro"] [data-cor="calendario"], html[data-tema="escuro"] [data-cor="eventos"] { --cor-modulo: #F0ABFC; --cor-modulo-fundo: #4A1650; }
-html[data-tema="escuro"] [data-cor="orgaosCentrais"], html[data-tema="escuro"] [data-cor="orgaosRegionais"], html[data-tema="escuro"] [data-cor="conformidade"], html[data-tema="escuro"] [data-cor="acesso"] { --cor-modulo: #FFC933; --cor-modulo-fundo: #3D2E05; }
+html[data-tema="escuro"] [data-cor="orgaosCentrais"], html[data-tema="escuro"] [data-cor="orgaosRegionais"], html[data-tema="escuro"] [data-cor="conformidade"], html[data-tema="escuro"] [data-cor="acesso"], html[data-tema="escuro"] [data-cor="configuracoes"] { --cor-modulo: #FFC933; --cor-modulo-fundo: #3D2E05; }
 html[data-tema="escuro"] [data-cor="disciplina"], html[data-tema="escuro"] [data-cor="crise"] { --cor-modulo: #FCA5A5; --cor-modulo-fundo: #4C1717; }
 html[data-tema="escuro"] [data-cor="canais"] { --cor-modulo: #A5B4FC; --cor-modulo-fundo: #26265E; }
 html[data-tema="escuro"] [data-cor="cuidadopastoral"], html[data-tema="escuro"] [data-cor="assistenciasocial"], html[data-tema="escuro"] [data-cor="psc"], html[data-tema="escuro"] [data-cor="setores"] { --cor-modulo: #FCD34D; --cor-modulo-fundo: #3D2A05; }
@@ -2355,6 +2355,16 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-sino,
   .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout[data-modulo="financeiro"]:has(#abaFinancas[style*="block"]) .faixa-modulo-casca { display: none; }
+}
+/* #245 (28/12/2026): as Configurações no celular — a barra do alto no ouro escuro do módulo (rodada 41) */
+@media (max-width: 640px) {
+  .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria { background: #5A4100; border-bottom-color: #5A4100; }
+  html[data-tema="escuro"] .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria { background: #2E2405; border-bottom-color: #2E2405; }
+  .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria #tituloModulo,
+  .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria .btn-icon,
+  .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria .btn-sino,
+  .painel-layout[data-modulo="configuracoes"] .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
+  .painel-layout[data-modulo="configuracoes"] .faixa-modulo-casca { display: none; }
 }
 
 /* #194 (22/12/2026): os Departamentos novos no celular — a barra do alto na cor do módulo, como no desenho da r39 */

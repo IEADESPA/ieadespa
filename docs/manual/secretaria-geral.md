@@ -29,3 +29,13 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
   de hoje em diante, em outro mês, a tela da Geral avisa, com a data e o local. Exemplo: há um batismo marcado para 09/05/2027 e a Geral
   escolhe março e novembro; o de maio continua marcado, e o aviso lembra dele.
 - **Fica registrado** na Auditoria quem mudou, quando, e os meses de antes e de depois.
+
+## Os vínculos de família
+
+- **Onde:** em **Configurações › Vínculos de família**. Só a Secretaria Geral vê esse módulo.
+- **O que mostra:** os vínculos que a secretaria pode ligar na ficha, os dois lados de cada um ("Avô ou avó de" e "Neto(a) de"), o
+  grau (casal, 1º ou 2º) e quantas ligações há na Igreja toda.
+- **Só para consultar:** nessa tela nada se muda. Quem liga um parente a outro é a secretaria, na ficha da pessoa, em **Família**.
+- **Para que serve o grau:** quem vai para o Conselho Fiscal ou para a Ética não pode ser parente até o 2º grau de alguém da Diretoria.
+  O sistema confere pelas ligações da ficha: parente que ninguém ligou, ele não conhece.
+- **Tio, sobrinho e primo** passam do 2º grau e não entram.

@@ -315,6 +315,12 @@
             <button class="btn-aba so-geral" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
           </div>
 
+          <!-- MÓDULO: CONFIGURAÇÕES (#245, 28/12/2026; rodadas 40 e 41): só a Secretaria Geral. O menu e as telas vêm de app/svelte/configuracoes.js
+               (modulos/casca.js, abrirConfiguracoesSvelte). -->
+          <div class="grupo-modulo" id="grupoModuloConfiguracoes" style="display:none;">
+            <div id="configuracoesMenuRaiz" class="menu-svelte"></div>
+          </div>
+
           <!-- v4.2.3 — Reuniões deixou de ter botão/submenu próprio aqui: a
                escolha de qual órgão tratar agora é a PORTA DE ENTRADA de dois
                módulos dedicados (Órgãos Centrais / Órgãos Regionais, logo
@@ -2567,7 +2573,7 @@
 
           <div id="tabPerfilVinculos" class="tab-conteudo-perfil" style="display:none;">
             <div class="barra-lista">
-              <select id="vinculoTipo"></select>
+              <label>A outra pessoa é: <select id="vinculoTipo"></select></label>
               <input type="number" id="vinculoMatriculaParente" placeholder="Matrícula da outra pessoa" style="min-width:180px;" />
               <label style="display:flex;align-items:center;gap:4px;">
                 <input type="checkbox" id="vinculoResponsavelLegal" /> A outra pessoa é Responsável Legal (menor de idade)
@@ -2650,6 +2656,8 @@
       <!-- ABA: ESTRUTURA (Hierarquia de 6 níveis) -->
       <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo -->
       <div id="abaEstrutura" class="aba-secretaria aba-svelte" style="display:none;"><div id="estruturaRaiz"></div></div>
+      <!-- #245 — as CONFIGURAÇÕES (front/ -> app/svelte/configuracoes.js), só a Secretaria Geral -->
+      <div id="abaConfiguracoes" class="aba-secretaria aba-svelte" style="display:none;"><div id="configuracoesRaiz"></div></div>
 
       <!-- ABA: CATÁLOGOS -->
       <div id="abaCatalogos" class="aba-secretaria" style="display:none;">

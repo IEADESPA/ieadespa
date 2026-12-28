@@ -132,6 +132,24 @@ async function principal() {
   const conteudo = saida.montarConteudoDaCarta(fontes, { dia: "2026-11-25", destino: "Belém - PA", protocolo: "CARTA-2026-9999", codigo: "K7P4M2", pedido: { como: "PROPRIO" } });
   ok(conteudo.curto.cargos.length === 1 && /^Dirigente/.test(conteudo.curto.cargos[0].nome) && conteudo.curto.funcao.nome === "Diácono", "a fotografia sai da leitura de verdade", conteudo.curto);
 
+  // 10b2. os cargos da Estrutura: o posto para depois e tirado antes de começar (o fim no próprio dia do começo) nunca foi exercido e não entra na carta;
+  // o tirado depois de começar entra, com o fim. O Lucas foi tesoureiro em 2026, saiu da secretaria em junho, e o cargo de tesoureiro de 2027 foi tirado antes
+  await q(`DELETE FROM EstruturaMandatos WHERE MembroId = ${LUCAS}`);
+  const cargoDe = (nome) => escalar("SELECT TOP 1 CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = @n ORDER BY CargoId", { n: nome });
+  const mandato = (cargo, inicio, fim, encerrado) => q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, EncerradoEm, Motivo)
+    VALUES (@cargo, 1, N'CONGREGACAO', @c, ${LUCAS}, @i, @f, @e, N'TIRADO')`, { cargo, c: c1.CongregacaoId, i: inicio, f: fim, e: encerrado });
+  const cargosDoLucas = async () => (await require(L.path.join(L.API, "shared/saidaRolDb.js")).lerFontesDaCarta(await obterPool(), L.sql, LUCAS, "2027-03-10"))
+    .cargos.map((x) => `${x.nome.replace(/ \(.*/, "")} ${x.inicio} a ${x.fim}`).sort().join("; ");
+  const [tesoureiro, secretario] = [await cargoDe("Tesoureiro"), await cargoDe("Secretário")];
+  await mandato(tesoureiro, "2027-01-01", "2027-12-31", "2027-01-01");
+  const soTirado = await cargosDoLucas();
+  ok(soTirado === "", "o cargo tirado antes de começar não aparece na carta", soTirado);
+  await mandato(tesoureiro, "2026-01-01", "2026-12-31", "2026-12-31");
+  await mandato(secretario, "2026-01-01", "2026-12-31", "2026-06-10");
+  const doLucas = await cargosDoLucas();
+  ok(doLucas === "1º secretário 2026-01-01 a 2026-06-10; 1º tesoureiro 2026-01-01 a 2026-12-31", "os exercidos aparecem com o fim deles, sem esticar pelo tirado", doLucas);
+  await q(`DELETE FROM EstruturaMandatos WHERE MembroId = ${LUCAS}`);
+
   // 10c. a situação e o tratamento na carta (as respostas dele de 26/11), da ficha e dos processos de verdade: a Débora, adulta, sem o sexo na ficha
   const carta = async () => {
     const f = await require(L.path.join(L.API, "shared/saidaRolDb.js")).lerFontesDaCarta(await obterPool(), L.sql, DEBORA, "2026-11-25");

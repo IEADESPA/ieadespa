@@ -27,14 +27,16 @@ const SQL_DISCIPLINA = `SELECT TOP 1 p.Status, p.Resultado, ${DIA("p.DataConclus
                     AND ISNULL(p.DataConclusao, '99991231') < ISNULL(mr.DataAdmissao, '19000101'))
   ORDER BY p.DataAbertura DESC`;
 
-// os cargos da Estrutura que a pessoa teve ou tem até o dia da saída. Fora: o posto por engano (ERRO), o acesso sem cargo (PerfilCargoId) e o do ano que vem
+// os cargos da Estrutura que a pessoa teve ou tem até o dia da saída. Fora: o posto por engano (ERRO), o acesso sem cargo (PerfilCargoId), o do ano que vem e o
+// tirado antes de começar (acaba no próprio dia em que começaria: nunca foi exercido)
 const SQL_MANDATOS = `SELECT ec.Nome AS Cargo, ec.Posicoes, em.Posicao, em.EscopoTipo,
          CASE em.EscopoTipo WHEN N'CONGREGACAO' THEN cg.Nome WHEN N'AREA' THEN ar.Nome END AS Escopo,
          ${DIA("em.Inicio")} AS Inicio, ${DIA("em.Fim")} AS Fim, ${DIA("em.EncerradoEm")} AS EncerradoEm
   FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
   LEFT JOIN Congregacoes cg ON em.EscopoTipo = N'CONGREGACAO' AND cg.CongregacaoId = em.EscopoId
   LEFT JOIN Areas ar ON em.EscopoTipo = N'AREA' AND ar.AreaId = em.EscopoId
-  WHERE em.MembroId = @id AND em.PerfilCargoId IS NULL AND ISNULL(em.Motivo, N'') <> N'ERRO' AND em.Inicio <= @dia`;
+  WHERE em.MembroId = @id AND em.PerfilCargoId IS NULL AND ISNULL(em.Motivo, N'') <> N'ERRO' AND em.Inicio <= @dia
+    AND (em.EncerradoEm IS NULL OR em.EncerradoEm > em.Inicio)`;
 
 // o mesmo cargo nos dois cadastros: "Dirigente de Congregação (Vila Nova)" (o acesso antigo) é o "Dirigente (Vila Nova)" da Estrutura
 const chaveDoCargo = (c) => c.nome.replace(/^Dirigente de Congregação/, CARGO_DIRIGENTE).toLowerCase();

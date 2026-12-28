@@ -48,6 +48,12 @@ describe("os cargos da Estrutura na carta", () => {
     expect(texto).toMatch(/Motivo, N''\) <> N'ERRO'/);
     expect(texto).toMatch(/em\.Inicio <= @dia/);
   });
+  test("o tirado antes de começar (encerrado no próprio dia do começo) fica fora na consulta: a pessoa nunca exerceu o cargo", async () => {
+    const ex = executor([[MEMBRO]]);
+    await lerFontesDaCarta(ex, sql, 7, DIA);
+    const texto = ex.pedidos[0].slice(ex.pedidos[0].indexOf("FROM EstruturaMandatos"));
+    expect(texto).toMatch(/\(em\.EncerradoEm IS NULL OR em\.EncerradoEm > em\.Inicio\)/);
+  });
 });
 
 describe("quem assina a carta", () => {

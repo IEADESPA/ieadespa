@@ -791,7 +791,11 @@ A moderação e os relatórios são **só da Diretoria** (funções "Semi-admini
   [Backlog](#backlog--ideias-registradas-para-o-futuro) sobre a fase "SSO" registrada para o
   futuro. O pedido do código tem uma resposta só, no mesmo prazo (8 s), para qualquer e-mail válido; quem
   já é membro recebe por e-mail o caminho do acesso de membro. Saem até 30 e-mails por hora ao todo
-  (`CONTA_CODIGOS_POR_HORA`, nas configurações do aplicativo do site no Azure, muda sem publicar).
+  (`CONTA_CODIGOS_POR_HORA`, nas configurações do aplicativo do site no Azure, muda sem publicar), e até 60%
+  deles (18) por conexão; no IPv6, a conexão é a rede /64, a mesma conta do sistema. As duas contas são de cada
+  instância da API. Vale só o último código pedido, uma vez e por até 5 tentativas: a API grava cada tentativa em
+  `contas_codigos` e conta as que já existem, e por isso **o cache de dados do Directus fica desligado**
+  (`CACHE_ENABLED` ausente ou `false` nas configurações do servidor do Directus).
 
 ### Mapas (Google Maps Platform)
 

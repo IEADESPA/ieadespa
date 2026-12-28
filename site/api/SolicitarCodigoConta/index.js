@@ -1,10 +1,13 @@
 const crypto = require("node:crypto");
 const { EmailClient } = require("@azure/communication-email");
-const { permitir, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+const { permitir, devolver, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
 
 const CODIGOS_POR_EMAIL = 5; // em 15 minutos
 // O total da hora, por instância: o serviço de e-mail aceita 100 por hora para o site e o sistema juntos, e o sistema usa até 50 nos códigos dele.
 const CODIGOS_POR_HORA = Number.parseInt(process.env.CONTA_CODIGOS_POR_HORA, 10) || 30;
+// A parte de cada conexão é 60% do total, como no sistema: o Wi-Fi de um culto leva 18 na hora (a entrada vale 90 dias, então poucos pedem no mesmo dia), e as outras
+// conexões seguem recebendo. Com o total maior, a parte cresce junto.
+const CODIGOS_POR_CONEXAO = Math.max(1, Math.floor(CODIGOS_POR_HORA * 0.6));
 const UMA_HORA = 60 * 60 * 1000;
 // A resposta sai sempre neste prazo; o trabalho (conferir, gravar e mandar) acaba antes dela, e o que não coube é cortado e dado como não enviado.
 const PRAZO_MS = Number.parseInt(process.env.CONTA_CODIGO_MS, 10) || 8000;
@@ -37,21 +40,23 @@ const SISTEMA_API_URL = `${SISTEMA_URL}/api`;
  * criação da conta segue), então um 401 aqui é logado como aviso.
  */
 async function ehMembroAtivo(email, sinal, log) {
+  let ocupado = false;
   try {
     const chave = process.env.CHAVE_SITE_SISTEMA;
     const res = await fetch(`${SISTEMA_API_URL}/verificar-conta-membro?email=${encodeURIComponent(email)}`, {
       headers: chave ? { "x-site-key": chave } : {},
       signal: sinal,
     });
-    if (!res.ok) {
+    ocupado = res.status === 429;
+    if (!res.ok && !ocupado) {
       if (res.status === 401 && log) log.warn("O sistema recusou a chave do site (CHAVE_SITE_SISTEMA diferente nos dois aplicativos do Azure?): a verificação de membro não funcionou.");
       return false;
     }
-    const data = await res.json();
-    return !!data.ehMembroAtivo;
+    if (!ocupado) return !!(await res.json()).ehMembroAtivo;
   } catch {
     return false;
   }
+  throw new Error("o sistema pediu para esperar"); // sem saber, não se cria a conta: a pessoa tenta de novo em alguns minutos
 }
 
 const emailDoCodigo = (email, codigo) => ({
@@ -146,7 +151,13 @@ module.exports = async function (context, req) {
     return;
   }
 
+  const daConexao = `conta-codigo-hora:${ipDoPedido(req)}`;
+  if (!permitir(daConexao, CODIGOS_POR_CONEXAO, UMA_HORA)) {
+    context.res = { status: 429, body: { erro: "Muitos códigos já foram pedidos por esta internet. Tente de novo mais tarde ou use a internet do celular." } };
+    return;
+  }
   if (!permitir("conta-codigo-total", CODIGOS_POR_HORA, UMA_HORA)) {
+    devolver(daConexao);
     context.res = { status: 429, body: { erro: "Muita gente está pedindo o código agora. Tente de novo mais tarde." } };
     return;
   }

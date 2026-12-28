@@ -52,6 +52,7 @@ let lentidao = 0; // ms por resposta do Directus
 let foraDoAr = false;
 let eventoFora = false;
 let semRede = false;
+let caiDepoisDeApagar = false;
 const resposta = (status, data) => ({ ok: status < 400, status, json: async () => ({ data }) });
 global.fetch = async (url, op = {}) => {
   const u = new URL(url);
@@ -59,6 +60,7 @@ global.fetch = async (url, op = {}) => {
   if (semRede) throw new Error("sem rede");
   if (foraDoAr) return resposta(500, null);
   if (eventoFora && u.pathname.startsWith("/items/eventos")) return resposta(500, null);
+  if (caiDepoisDeApagar && op.method === "DELETE" && u.pathname.startsWith("/items/inscricoes_eventos/")) semRede = true;
   if (op.method === "PATCH" || op.method === "DELETE") return resposta(200, {});
   const f = (campo) => u.searchParams.get(`filter[${campo}][_eq]`);
   if (u.pathname === "/items/contas_codigos" && (op.method === "POST" || u.searchParams.has("aggregate[count]"))) return resposta(200, [{ count: { id: "1" } }]); // o limite do próprio código: conta-codigo-unidade
@@ -152,8 +154,15 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
   eq(barradas(await repetir(12, () => chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "123456" }))), 0, "12 falhas do servidor");
   foraDoAr = false;
   semRede = true;
-  for (let i = 0; i < 12; i++) await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL }).catch(() => {});
+  for (let i = 0; i < 12; i++) await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL });
+  const semDirectus = [];
+  for (const [rota, corpo] of [["VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL }], ["VerificarInscricao", { evento: 9, modo: "nome", nome: "Maria" }], ["CancelarInscricao", { evento: 9, codigo: "ABC234", telefone: TEL }]])
+    semDirectus.push(await chamar(rota, corpo));
   semRede = false;
+  eq(semDirectus.map((r) => [r.status, /tente de novo/i.test(r.body.erro)]), [[502, true], [502, true], [502, true]], "sem resposta do Directus, a pessoa lê que deve tentar de novo");
+  caiDepoisDeApagar = true;
+  eq((await chamar("CancelarInscricao", { evento: 9, codigo: "ABC234", telefone: TEL })).body, { cancelado: true, promovido: false }, "cancelou, e a rede caiu antes de chamar a lista de espera: a pessoa lê que cancelou");
+  caiDepoisDeApagar = semRede = false;
   eq((await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL })).body.encontrado, true, "12 falhas de rede também não");
   eq((await chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "123456" })).status, 200, "e quem acerta entra");
 

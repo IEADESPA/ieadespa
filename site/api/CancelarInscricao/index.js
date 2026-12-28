@@ -87,8 +87,9 @@ async function cancelar(context, { evento, codigo, telefone }) {
   // esgotada (é a única forma de `aguardando_vaga` virar true no cadastro)
   // — então só faz sentido promover quando a vaga cancelada era uma vaga
   // CONFIRMADA de verdade, nunca quando quem cancelou já estava na fila.
+  // A inscrição já saiu: uma falha aqui não muda a resposta, e o registro avisa a equipe.
   let promovido = false;
-  if (!registro.aguardando_vaga) {
+  if (!registro.aguardando_vaga) try {
     const esperaRes = await fetchComPrazo(
       `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${encodeURIComponent(evento)}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
       { headers },
@@ -102,6 +103,8 @@ async function cancelar(context, { evento, codigo, telefone }) {
       });
       promovido = promoRes.ok;
     }
+  } catch (erro) {
+    context.log.error(`Inscrição cancelada, mas a lista de espera do evento ${evento} não andou:`, erro?.name, erro?.message);
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: true, promovido } };

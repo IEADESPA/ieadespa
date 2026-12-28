@@ -1,5 +1,5 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const { permitir, contarErros, comAviso, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const fetchComPrazo = require("../src/lib/fetchComPrazo");
 
 // Em 5 minutos, uma pessoa usa 2 páginas que conferem a inscrição (crachá, certificado, QR Code, pesquisa, pagamento) e faz até 3 buscas pelo nome.
@@ -91,7 +91,7 @@ module.exports = async function (context, req) {
 
   // Os erros contam pelo código (ou pela inscrição escolhida na busca), exista ele ou não. A conta do código é a mesma de `CancelarInscricao` e `InformarPagamento`.
   const alvo = modo === "codigo" ? chaveDoAlvo("inscricao", norm(codigo)) : modo === "id" ? chaveDoAlvo("inscricao-id", String(id)) : null;
-  if (!alvo) return verificar(context, body);
+  if (!alvo) return comAviso(context, () => verificar(context, body));
   await contarErros(context, alvo, () => verificar(context, body), (res) => res.body.encontrado === false);
 };
 

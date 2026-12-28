@@ -65,12 +65,17 @@ async function contarErros(context, chave, conferir, errou, limite = ERROS_POR_A
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde 15 minutos e tente de novo." } };
     return;
   }
-  let conta = false;
+  await comAviso(context, conferir);
+  if (!errou(context.res)) devolver(chave);
+}
+
+/** Roda `conferir`; se ela falhar (o Directus não respondeu), a pessoa lê que deve tentar de novo. */
+async function comAviso(context, conferir) {
   try {
     await conferir();
-    conta = errou(context.res);
-  } finally {
-    if (!conta) devolver(chave);
+  } catch (erro) {
+    context.log.error("Falha ao falar com o Directus:", erro?.name, erro?.message);
+    context.res = { status: 502, body: { erro: "Não foi possível conferir agora. Tente de novo em instantes." } };
   }
 }
 
@@ -115,4 +120,4 @@ function conexaoDe(entrada) {
   return `${grupos.slice(0, 4).join(":")}::`;
 }
 
-module.exports = { permitir, devolver, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS };
+module.exports = { permitir, devolver, contarErros, comAviso, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS };

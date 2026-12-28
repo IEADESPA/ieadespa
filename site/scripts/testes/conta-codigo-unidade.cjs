@@ -109,7 +109,9 @@ const status = (lista) => lista.map((r) => r.status);
     const respostas = await Promise.all(varias(12).flatMap((x) => Array.from({ length: 4 }, () => x(email, "000000"))));
     if (LOCAL) { console.log(`        respostas: ${[...new Set(status(respostas))]}`); await dormir(1500); } // o Directus recusa (503) enquanto se recupera da rajada
     eq(conferidos <= 5, true, `48 erros ao mesmo tempo em 12 instâncias: ${conferidos} conferidos (até 5)`);
-    eq((await instancia()(email, "111111")).status, 401, "e o código morreu");
+    // 401 = a tentativa foi gravada. Sobrecarregado, o Directus local pode recusar quase todas (502): com menos de 5 gravadas, o código continua valendo.
+    if (respostas.filter((r) => r.status === 401).length >= 5) eq((await instancia()(email, "111111")).status, 401, "e o código morreu");
+    else eq([LOCAL !== "", conferidos], [true, 0], "o Directus recusou a rajada: nenhuma conferida");
   }
 
   console.log("== uso único ==");

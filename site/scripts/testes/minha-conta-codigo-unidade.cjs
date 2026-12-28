@@ -32,16 +32,17 @@ Module._load = function (nome, ...resto) { return nome === "@azure/communication
 
 let gravados = [];
 let sistemaMs = 0;
+let sistemaOcupado = false;
 global.fetch = async (url, op = {}) => {
   const u = new URL(url);
   const resposta = (data, extra) => ({ ok: true, status: 200, json: async () => extra ?? { data } });
-  if (u.pathname.endsWith("/verificar-conta-membro")) { await dorme(sistemaMs, op.signal); return resposta(null, { ehMembroAtivo: u.searchParams.get("email").startsWith("membro") }); }
+  if (u.pathname.endsWith("/verificar-conta-membro")) { await dorme(sistemaMs, op.signal); if (sistemaOcupado) return { ok: false, status: 429 }; return resposta(null, { ehMembroAtivo: u.searchParams.get("email").startsWith("membro") }); }
   await dorme(5, op.signal);
   if (op.method === "POST") { gravados.push({ onde: u.pathname.split("/").pop(), ...JSON.parse(op.body) }); return resposta({}); }
   return resposta(u.searchParams.get("filter[email][_eq]").startsWith("conta") ? [{ id: 1 }] : []);
 };
 const { conferirCodigo } = require(`${API}/src/lib/contaToken.js`);
-const pedir = require(`${API}/SolicitarCodigoConta/index.js`);
+let pedir = require(`${API}/SolicitarCodigoConta/index.js`);
 
 let falhas = 0;
 let total = 0;
@@ -53,12 +54,12 @@ const eq = (a, b, d) => {
 };
 const registro = [];
 let n = 0;
-async function chamar(email) {
+async function chamar(email, ip = `177.20.0.${++n}`) {
   gravados = []; emails.length = 0;
   const guardar = (...m) => registro.push(m.map((x) => x?.stack ?? String(x)).join(" "));
   const context = { log: { error: guardar, warn: guardar } };
   const inicio = performance.now();
-  await pedir(context, { method: "POST", headers: { "x-forwarded-for": `177.20.0.${++n}:1, 40.70.146.136:2` }, body: { email } });
+  await pedir(context, { method: "POST", headers: { "x-forwarded-for": `${ip}:1, 40.70.146.136:2` }, body: { email } });
   return { res: context.res, ms: performance.now() - inicio, gravados: gravados.map((g) => g.onde), linha: gravados.find((g) => g.onde === "contas_codigos"), email: emails[0], enviados: emails.length };
 }
 
@@ -95,18 +96,35 @@ async function chamar(email) {
   const semResposta = await chamar("membro3@exemplo.invalid");
   eq([semResposta.res.status, semResposta.gravados, semResposta.ms < PRAZO + 120], [502, [], true], "o sistema não respondeu a tempo: nada se grava, e a pessoa tenta de novo");
   sistemaMs = 0;
+  sistemaOcupado = true;
+  const ocupado = await chamar("membro4@exemplo.invalid");
+  eq([ocupado.res, ocupado.gravados], [semResposta.res, []], "o sistema pediu para esperar: também não");
+  sistemaOcupado = false;
   eq(/exemplo\.invalid/.test(registro.join(" ")), false, "o registro não guarda o e-mail de ninguém");
 
   console.log("== o teto da hora ==");
   const lote = await Promise.all(Array.from({ length: 45 }, (_, i) => chamar(`${i % 2 ? "membro" : "novo"}lote${i}@exemplo.invalid`)));
   const barrados = lote.filter((r) => r.res.status === 429);
-  eq([lote.filter((r) => r.res.status === 200).length, barrados.length], [30, 15], "40 por hora ao todo (10 já usados acima): 30 saem e 15 esperam");
+  eq([lote.filter((r) => r.res.status === 200).length, barrados.length], [29, 16], "40 por hora ao todo (11 já usados acima): 29 saem e 16 esperam");
   eq(new Set(barrados.map((r) => JSON.stringify(r.res))).size, 1, "a mesma frase para todos");
   eq(/muita gente/i.test(barrados[0].res.body.erro), true, "a frase diz que muita gente está pedindo");
+
+  console.log("== a parte de cada conexão ==");
+  delete process.env.CONTA_CODIGOS_POR_HORA;
+  for (const k of Object.keys(require.cache)) if (k.startsWith(API) && !k.includes("node_modules")) delete require.cache[k];
+  pedir = require(`${API}/SolicitarCodigoConta/index.js`); // uma instância nova, com o total padrão (30)
+  const daRede = await Promise.all(Array.from({ length: 45 }, (_, i) => chamar(`${["membro", "novo", "conta"][i % 3]}rede${i}@exemplo.invalid`, "177.21.0.1")));
+  const esperam = daRede.filter((r) => r.res.status === 429);
+  eq([daRede.filter((r) => r.res.status === 200).length, esperam.length], [18, 27], "45 pedidos de uma conexão: 18 na hora, para caber mais de um lugar no total");
+  eq([new Set(esperam.map((r) => JSON.stringify(r.res))).size, /internet do celular/.test(esperam[0].res.body.erro)], [1, true], "quem espera lê a mesma frase, que aponta a internet do celular");
+  const deFora = await chamar("conta5@exemplo.invalid", "177.21.0.2");
+  eq([deFora.res.status, conferirCodigo(/\b\d{6}\b/.exec(deFora.email?.content.plainText)?.[0] ?? "", deFora.linha?.codigo_hash ?? "")], [200, true], "depois disso, quem tem conta pede de outra conexão e recebe o código");
 
   console.log("== a página ==");
   const pagina = fs.readFileSync(path.join(__dirname, "../../src/pages/minha-conta.astro"), "utf8").replace(/\s+/g, " ");
   eq(/Enviamos um e-mail para <strong data-codigo-email><\/strong>\. Se ele trouxer um código, digite-o abaixo\. Se você já é membro, ele mostra como entrar/.test(pagina), true, "o texto serve a quem recebe o código e a quem já é membro");
+  const envio = pagina.slice(pagina.indexOf('formEmail.addEventListener("submit"'), pagina.indexOf('formCodigo.addEventListener("submit"'));
+  eq(/botao\.disabled = true;.*fetch\(solicitarUrl.*finally \{ botao\.disabled = false; \}/.test(envio), true, "enquanto envia, o botão fica desligado: um toque, um e-mail");
 
   console.log(falhas ? `${falhas} FALHA(S) em ${total}` : `código da Minha Conta: ${total}/${total} verificações ok`);
   process.exit(falhas ? 1 : 0);

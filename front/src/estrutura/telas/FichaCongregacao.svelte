@@ -84,6 +84,8 @@
     ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: "CONGREGACAO", lugarId: ficha.congregacao.id, rotulo: l.rotulo,
       lugarNome: ficha.congregacao.nome, vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   };
+  // #271: o "Tirar ›" de quem está no cargo ou vai começar
+  const tirar = (mandatoId: number) => ir({ tela: "tirar", mandatoId, de: "ficha" });
   const resumoPontos = $derived(ficha ? ficha.pontos.map((p) => p.bairro ?? p.nome).join(" e ") : "");
   // F2: a linha curta do celular (r32-ficha): "5 por semana · domingo, terça, quinta e sábado", dos cultos da agenda; sem agenda, o texto antigo
   const resumoCultos = $derived.by(() => {
@@ -146,7 +148,7 @@
       <TrocaDaArea congregacaoId={c.id} titulo={`${c.nome}${c.numero ? ` (nº ${c.numero})` : ""}`} {celular} />
       <AvisoChegaram congregacaoId={c.id} />
       {#if celular}
-        <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} />
+        <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} ontirar={tirar} />
         <Cartao pad="justo">
           <ul class="lista-cel">
             <li><button type="button" onclick={() => irAba("cultos")}><span><strong>Cultos</strong><small>{resumoCultos}</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
@@ -167,7 +169,7 @@
       {:else}
         <div class="grade">
           <div class="col">
-            <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher}
+            <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} ontirar={tirar}
               nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
           </div>
           <div class="col">
@@ -226,7 +228,7 @@
     {:else if aba === "endereco"}
       <EnderecoESite {ficha} {celular} onguardado={() => (tentativa += 1)} />
     {:else if aba === "diretoria"}
-      <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
+      <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} ontirar={tirar} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}
       <EmConstrucao titulo={abas.find((a) => a.chave === aba)?.rotulo ?? "Esta parte"} texto="Esta parte da ficha já foi aprovada e está sendo construída. Até lá, o que estava nas telas de hoje continua valendo." />
     {/if}

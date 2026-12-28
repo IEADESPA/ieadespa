@@ -4,7 +4,19 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 28/12/2026
+
+- **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
+  com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
+  mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
+  o pagamento. A Geral escolhe, em Perfis de acesso, quem cadastra e quem só vê.
+
 ## 23/12/2026
+
+- **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no
+  computador e no celular, com o motivo escrito. O acesso que veio do cargo acaba na hora, o cargo fica vago e outra pessoa pode entrar
+  no mesmo dia. Vale para a congregação, a área e a Geral, também para quem ainda espera a confirmação ou começa em 01/01. Só tira quem
+  pode pôr aquele cargo, e ninguém tira a si mesmo.
 
 - **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
   área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.

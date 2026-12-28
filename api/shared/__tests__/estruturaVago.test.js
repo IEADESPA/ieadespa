@@ -56,8 +56,8 @@ describe("#242: o cargo da Geral que espera a confirmação, no painel da Geral"
     congregacoes: [], areas: [], paraConfirmar: [presidente], quemVe }).precisa.find((a) => a.chave === `confirmar:${presidente.mandatoId}`);
   test("quem dá os acessos tem o \"Confirmar ›\"; quem só tem a Estrutura e a própria pessoa só veem o aviso", () => {
     expect(avisoDe(["estrutura", "permissoes"], 1)).toEqual({ chave: `confirmar:${presidente.mandatoId}`, icone: "chave", tom: "verm", titulo: "Presidente: Pr. Samuel Araújo", sub: "espera a confirmação de quem dá os acessos",
-      meu: true, acao: { rotulo: "Confirmar", tela: "confirmar", mandatoId: presidente.mandatoId }, etiqueta: null, depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
-    for (const a of [avisoDe(["estrutura"], 1), avisoDe(["estrutura", "permissoes"], 900)]) expect(a).toMatchObject({ meu: false, acao: null });
+      meu: true, acao: { rotulo: "Confirmar", tela: "confirmar", mandatoId: presidente.mandatoId }, etiqueta: null, depois: "até confirmar, o cargo não dá o acesso nem a cadeira", tirar: presidente.mandatoId });
+    for (const a of [avisoDe(["estrutura"], 1), avisoDe(["estrutura", "permissoes"], 900)]) { expect(a).toMatchObject({ meu: false, acao: null }); expect(a.tirar).toBeUndefined(); }
   });
 });
 

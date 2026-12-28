@@ -67,14 +67,15 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
   });
 
-  test("as despesas (#137) não entram no cargo da Geral (a Tesouraria Geral aceita e paga pelo Financeiro): 409, nada se grava", async () => {
-    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 9, Nome: "Tesoureiro Geral", Nivel: "GERAL", Posicoes: 1 }]];
+  // o cargo sem papel não existe hoje: ele prova que a recusa é a do nível, e não a de ter um papel (o m-1 do portão de 28/12)
+  test.each(["Tesoureiro Geral", "Cargo da Geral sem papel"])("as despesas (#137) não entram em cargo nenhum da Geral, com papel ou sem (%s): 409, nada se grava e nenhuma sessão cai", async (nome) => {
+    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 9, Nome: nome, Nivel: "GERAL", Posicoes: 1 }]];
     for (const m of ["despesas", "despesas_ver"]) {
       const r = await salvarPerfil(pool, visao, 9, ["financeiro", m], "2026-12-16");
-      expect(r.erro.status).toBe(409);
-      expect(r.erro.body.mensagem).toMatch(/^O acesso de Tesoureiro Geral vem do papel/);   // a recusa de todo perfil da Geral (#242)
+      expect(r.erro && r.erro.status).toBe(409);
     }
     expect(mockConsultas.some((c) => /DELETE FROM EstruturaPerfis|INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
+    expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
   });
 
   test("as despesas no cargo da congregação: gravam com os outros módulos", async () => {

@@ -98,6 +98,8 @@ Antes de digitar qualquer coisa, a tela avisa:
 - **"Vila Exemplo está sem bloco de recibo agora."** A planilha nasce das folhas do bloco entregue à congregação: sem
   bloco (ou com o bloco acabado), não há folha para digitar. Enquanto o bloco tiver folha em branco, mesmo uma que ficou
   para trás (por exemplo, quando a última folha foi marcada antes das outras), o aviso não aparece e a folha se lança.
+  Com o bloco já devolvido à Tesouraria Geral, o aviso aparece mesmo que tenha sobrado uma folha em branco dele na
+  planilha: essa folha ainda se lança, mas, para continuar, é preciso receber outro bloco.
   O caminho de cada um:
   - **a congregação:** fale com a Tesouraria Geral;
   - **a Tesouraria Geral:** entregue o bloco em **Blocos de recibo › Livro de entrada e saída › Registrar saída**

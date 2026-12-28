@@ -6,6 +6,13 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **O aviso de que falta bloco (#211):** quando o bloco de recibo já voltou para a Tesouraria Geral e a congregação ficou sem outro, a
+  tela de lançar volta a dizer "está sem bloco de recibo agora", com o caminho para receber um novo, no computador e no celular. A
+  folha em branco que tenha sobrado do bloco devolvido continua podendo ser lançada.
+
+- **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
+  último dia, e não só até as 21h.
+
 - **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
   com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
   mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota

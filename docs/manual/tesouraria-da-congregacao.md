@@ -7,13 +7,16 @@ aparece como "ainda não". Os nomes, os números e os valores dos exemplos são 
 
 O passo a passo com os controles está no POP: [lançar e repassar](../processos/POP-lancar-e-repassar.md).
 
+**Para imprimir**, uma página cada: [Primeiro acesso](folha-primeiro-acesso.md) e
+[Tesouraria: o dia a dia](folha-tesouraria.md).
+
 ## 1. Entrar e achar o Financeiro
 
 - Entra-se com a **matrícula** e a **senha**, como todo mundo: o primeiro acesso, o "Esqueci a senha" e o bloqueio estão
   no [manual da secretaria](secretaria-da-congregacao.md), seção 1. A senha é uma só, para sempre.
 - **O Financeiro só abre depois do termo de posse.** Em **Minha vida**, no cartão **Termo de posse para aceitar**, toque em
-  **Ler e aceitar**, leia as três partes, marque a frase, digite a sua senha e toque em **Assinar as 3 partes**. Quem foi
-  posto no cargo em dezembro para o ano novo tem o acesso a partir de **01/01/2027**.
+  **Ler e aceitar**, leia as três partes (o botão **Li. Próxima** leva de uma à outra), marque a frase, digite a sua senha
+  e toque em **Assinar as 3 partes**. Quem foi posto no cargo em dezembro para o ano novo tem o acesso a partir de **01/01/2027**.
 - No menu, **Finanças** abre o módulo. No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
   celular também faz.
 - **Tem também um cargo na área?** Escolha a sua congregação na lista da área: só nela você lança, liga o Pix e manda o
@@ -35,18 +38,25 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 1. **O bloco de recibo.** A Tesouraria Geral entrega o bloco e registra a entrega; a congregação vê os blocos dela em
    **Blocos de recibo › Seus blocos**. Acabou o bloco? Peça outro à Tesouraria Geral.
    ([blocos-e-folhas.md](financeiro/blocos-e-folhas.md))
-2. **Depois de cada culto, lance as folhas** em **Lançamentos**: quem deu, o tipo (dízimo, oferta de culto ou oferta
-   voluntária), a forma (Pix ou espécie) e o valor, na ordem do papel. Toque em **Salvar (Ctrl + S)**.
+2. **Depois de cada culto, lance as folhas** em **Lançamentos**, na ordem do papel: o valor, o tipo (dízimo, oferta de
+   culto ou oferta voluntária), a forma (Pix ou espécie) e quem deu.
    ([lancar-dizimos-e-ofertas.md](financeiro/lancar-dizimos-e-ofertas.md))
-3. **O dízimo por Pix que o membro informou:** com o aviso amarelo, toque em **Ligar agora**, escreva o recibo na
-   próxima folha em branco do bloco e ligue o Pix a ela. Enquanto houver Pix para ligar, a planilha não salva e o
-   repasse não sai. ([dizimo-por-pix.md](financeiro/dizimo-por-pix.md))
-4. **A folha que não foi usada** (cancelada, arrancada ou que a gráfica não imprimiu) se marca na própria planilha, com o
-   motivo; a que sumiu, como extraviada, em Blocos de recibo › Folhas do bloco. Marcou errado? Só a Tesouraria Geral
+   - **No celular, uma folha de cada vez:** o cartão já vem com o número da próxima folha. Preencha e toque em **Lançar a
+     70.054** (o botão diz o número). Vem o cartão da folha seguinte.
+   - **No computador, a planilha:** digite todas as folhas e toque em **Salvar (Ctrl + S)**. Quem prefere uma de cada
+     vez usa **Linha de lançar**, no alto.
+   - Em **Quem deu**, digite o começo do nome e toque na pessoa da lista. Quem não é do cadastro fica como "nome digitado".
+3. **O dízimo por Pix que o membro informou:** com o aviso amarelo "Há 1 dízimo digital para ligar", toque em **Ligar**
+   (no computador, **Ligar agora**). Escreva o recibo na próxima folha em branco do bloco, digite o número dela e toque em
+   **Ligar à folha 70.054**. Enquanto houver Pix para ligar, não se lança outra folha e o repasse não sai. ([dizimo-por-pix.md](financeiro/dizimo-por-pix.md))
+4. **A folha que não foi usada** se marca ali mesmo, com o motivo: no celular, em **Folha não usada**; no computador, na
+   coluna **Tipo**. São três: **cancelada** (preenchida errado e anulada), **arrancada** (tirada do bloco) e **inexistente**
+   (a gráfica não imprimiu). A que sumiu, como extraviada, em Blocos de recibo › Folhas do bloco. Marcou errado? Só a Tesouraria Geral
    desfaz.
 5. **Mande o repasse** em **Repasses**, quantas vezes quiser no mês. O sistema faz a conta do período; você digita
    quanto da espécie vai levar à Geral e toca em **Mandar para a Geral conferir**. No **último** repasse do mês,
-   responda **Sim: mandar o relatório junto**. ([repasse-e-recibo.md](financeiro/repasse-e-recibo.md))
+   em "É o último repasse de janeiro?", responda **Sim: o relatório vai junto** (no computador, **Sim: mandar o relatório
+   de janeiro junto**). ([repasse-e-recibo.md](financeiro/repasse-e-recibo.md))
 6. **Leve a espécie à Tesouraria Geral.** Ela conta o dinheiro na hora, confere o Pix no extrato do banco e dá o
    **recibo**, numa via só, com o código e o QR. O recibo fica em Repasses › Os repasses do mês › **Ver**, com o botão
    **Imprimir**.
@@ -59,12 +69,28 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 9. **Acompanhe o saldo** em **Saldo na Geral**: o que é da congregação guardado na Geral e a espécie que ainda está com
    a congregação. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
 
+As telas no celular:
+
+| Lançar uma folha (passo 2) | Mandar o repasse (passo 5) |
+| --- | --- |
+| ![No celular, a folha 70.054 com R$ 150,00 de dízimo em espécie do irmão inventado Pedro Exemplo e o botão Lançar a 70.054](imagens/lancar-360.webp) | ![No celular, a conta do repasse de janeiro, a espécie que vai à Geral, a pergunta do último repasse e o botão Mandar para a Geral conferir](imagens/repasse-360.webp) |
+
+| O aviso do Pix (passo 3) | Ligar o Pix à folha (passo 3) |
+| --- | --- |
+| ![No celular, o aviso amarelo Há 1 dízimo digital para ligar, com o botão Ligar](imagens/pix-aviso-360.webp) | ![No celular, o Pix do irmão inventado José Exemplo, o número da folha digitado e o botão Ligar à folha 70.054](imagens/pix-ligar-360.webp) |
+
+A planilha no computador:
+
+![No computador, a planilha Lançar dízimos e ofertas com três folhas lançadas, a próxima folha em branco e o botão Salvar](imagens/lancar-1280.webp)
+
 ## 4. Errou?
 
-- **Uma folha lançada errada:** toque nela, em **Corrigir**, mude o que estiver errado e escreva o **Motivo da
-  correção**. Nada se apaga: o histórico guarda o antes, o depois, o motivo e quem corrigiu.
-- **Ligou o Pix na folha errada:** **Desligar com o motivo** e ligue de novo na folha certa.
-- **O membro fez o Pix e também entregou em espécie:** exclua o Pix com o motivo.
+- **Uma folha lançada errada:** toque nela, em **Corrigir**, mude o que estiver errado, escreva o **Motivo da correção** e
+  toque em **Salvar a correção**. Nada se apaga: o histórico guarda o antes, o depois, o motivo e quem corrigiu.
+- **Ligou o Pix na folha errada:** toque em "Ligou na folha errada? Desligar com o motivo", escreva o motivo e toque em
+  **Desligar o Pix**. Depois, ligue de novo na folha certa.
+- **O membro fez o Pix e também entregou em espécie:** toque em "O membro entregou também em espécie? Excluir com o
+  motivo", escreva o motivo e toque em **Excluir o Pix**.
 - **Mandou o relatório do mês e ficou uma folha para trás:** depois do último repasse, o mês anterior não recebe mais
   lançamento, e a tela diz "O relatório de janeiro já foi mandado: lance em fevereiro". Lance a folha no mês de agora.
 
@@ -76,7 +102,7 @@ Na congregação **Vila Exemplo**, a tesoureira **Ana Modelo**:
   Joana Exemplo informou;
 - na segunda, **11/01/2027**, manda o 1º repasse (de 01 a 10/01) e leva R$ 1.180,00 em espécie; o caixa da Geral conta,
   a tela diz "Bate", e Ana recebe o recibo;
-- no último domingo, **31/01/2027**, manda o 3º repasse com "Sim: mandar o relatório junto";
+- no último domingo, **31/01/2027**, manda o 3º repasse com "Sim: o relatório vai junto";
 - em **04/02/2027**, com o último repasse aceito, baixa o relatório de janeiro e imprime a folha do mural.
 
 ## 6. O que ainda não está no sistema

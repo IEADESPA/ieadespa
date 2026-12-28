@@ -8,7 +8,8 @@ construído; o que ainda não está no sistema aparece como "ainda não". Os nom
 
 **A tesouraria da congregação** tem o caminho do mês, do culto ao recibo, no [manual curto da tesouraria da
 congregação](../tesouraria-da-congregacao.md), e o passo a passo com os controles no POP de
-[lançar e repassar](../../processos/POP-lancar-e-repassar.md).
+[lançar e repassar](../../processos/POP-lancar-e-repassar.md). As fotos das telas estão no manual curto, e a folha de uma
+página para imprimir é [Tesouraria: o dia a dia](../folha-tesouraria.md).
 
 ## Onde fica
 

@@ -295,3 +295,16 @@ describe("sem a permissão de ALTER (o erro 1088): a mensagem clara e a transaç
     expect(daJuncao.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe("a congregação sugerida acompanha o cargo que é só dela (28/12/2026)", () => {
+  const { congregacaoDoCargoDaQueSai: sugere } = require("../juntarFichas");
+  const cargo = (congregacaoId) => ({ congregacaoId, congregacaoNome: "Vila Nova", rotulo: "1º tesoureiro (2027)" });
+  const fica = { CongregacaoId: 1 }, sai = { CongregacaoId: 2 };
+  test("o cargo só na ficha que sai: a sugerida é a dela", () => expect(sugere(fica, sai, [], [cargo(2)])).toBe(true));
+  test("sem cargo, com cargo na que fica ou nas duas: a da que fica continua sugerida", () => {
+    expect(sugere(fica, sai, [], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [cargo(2)])).toBe(false);
+  });
+  test("o cargo que não é da congregação da ficha não muda a sugestão", () => expect(sugere(fica, sai, [], [cargo(3)])).toBe(false));
+});

@@ -116,7 +116,7 @@ Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
 fichas**. **Fica a matrícula mais antiga**; a outra ficha deixa de existir e o histórico das duas fica na que sobra. Fica
 registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. Se a ficha que fica ainda
 espera completar e a outra já foi completada, a situação da completada vem sugerida, e você pode trocar. Quem tem cargo na
-diretoria de uma congregação fica nela: escolha essa congregação, ou tire do cargo primeiro. A data de admissão:
+diretoria de uma congregação fica nela: escolha essa congregação (ela costuma vir sugerida), ou tire do cargo primeiro. A data de admissão:
 se só uma das fichas tem, ela vai sozinha para a que fica; se as duas têm datas diferentes, quem junta é a Geral. Se não for a mesma
 pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 

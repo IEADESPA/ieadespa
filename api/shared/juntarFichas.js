@@ -82,6 +82,9 @@ const admissaoSoDaGeral = (campo) => !!(campo && campo.soDaGeral);
 // duas foram gravadas por atos já feitos). A ficha que saiu do rol não conta como completada.
 const situacaoDaCompletada = (fica, sai) => fica.SituacaoMembro === "ARROLAMENTO" && !semValor(sai.SituacaoMembro) && sai.SituacaoMembro !== "ARROLAMENTO"
   && !["DESLIGADO", "FALECIDO"].includes(sai.Status);
+// O cargo que é só da congregação está na ficha que sai, e a que fica não tem nenhum: a congregação sugerida é a do cargo (a outra seria recusada ao juntar).
+const congregacaoDoCargoDaQueSai = (fica, sai, cargosFica, cargosSai) => cargosFica.length === 0 && cargosSai.length > 0
+  && cargosSai.every((c) => Number(c.congregacaoId) === Number(sai.CongregacaoId)) && Number(fica.CongregacaoId) !== Number(sai.CongregacaoId);
 function podeEscolher(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: "Campo desconhecido." };
   const c = CAMPOS[chave];
@@ -401,4 +404,4 @@ function comoFicaAoDesfazer(voltam, antes, perdidas) {
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
   dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
-  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral, situacaoDaCompletada };
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral, situacaoDaCompletada, congregacaoDoCargoDaQueSai };

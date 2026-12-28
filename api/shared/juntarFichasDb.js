@@ -283,6 +283,9 @@ async function avaliar(rq, usuario, idA, idB) {
   if (!geral && emProcessoDeCargo) bloqueios.push("Uma das fichas tem um processo de cargo em andamento: só a Secretaria Geral junta.");
 
   const situacaoDaCompletada = R.situacaoDaCompletada(fica, sai);
+  const hoje = hojeBrasilia();
+  const cargosFica = await cargosSoDaCongregacao(rq, fica.MembroId, hoje), cargosSai = await cargosSoDaCongregacao(rq, sai.MembroId, hoje);
+  const sugeridoDaQueSai = { situacaoMembro: situacaoDaCompletada, congregacao: R.congregacaoDoCargoDaQueSai(fica, sai, cargosFica, cargosSai) };
 
   // os campos: só os diferentes vão para a tela (os iguais só contados)
   const nomes = await nomesDosCampos(rq, [fica, sai]);
@@ -294,7 +297,7 @@ async function avaliar(rq, usuario, idA, idB) {
     // o CPF: os dois preenchidos e diferentes = um deles está errado; quem escolhe é a Geral (o vazio, qualquer secretaria preenche — a regra do passo 5)
     campos.push({ campo: chave, rotulo: R.CAMPOS[chave].rotulo, grupo: R.CAMPOS[chave].grupo,
       fica: R.valorParaTela(chave, fica, { podeDisciplina, nomes }), sai: R.valorParaTela(chave, sai, { podeDisciplina, nomes }),
-      sugerido: (R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null) || (chave === "situacaoMembro" && situacaoDaCompletada) ? "SAI" : "FICA",
+      sugerido: (R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null) || sugeridoDaQueSai[chave] ? "SAI" : "FICA",
       pode: p.pode, motivo: p.motivo, ...(p.automatico ? { automatico: true } : {}), ...(p.soDaGeral ? { soDaGeral: true } : {}) });
   }
   // as duas datas de admissão diferentes, fora da Geral: a dupla é da Geral, e a tela diz antes do clique (a decisão do responsável de 17/12/2026)
@@ -332,7 +335,7 @@ async function avaliar(rq, usuario, idA, idB) {
   const arquivadas = conflitos.filter((c) => c.politica === "ARQUIVAR").reduce((s, c) => s + c.linhas.length, 0);
   const descartadas = conflitos.filter((c) => c.politica === "DESCARTAR").reduce((s, c) => s + c.linhas.length, 0);
   return {
-    fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, campos, iguais, bloqueios, mapa, contagens, conflitos,
+    fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, cargosLocais: [...cargosFica, ...cargosSai], campos, iguais, bloqueios, mapa, contagens, conflitos,
     // fora da Geral, só a conta do que tem nome: o reservado e o sensível vão junto sem entrar nela (#141; shared/juntarFichas.js, soComNome)
     previa: R.previaParaTela((geral ? (x) => x : R.soComNome)([...porTabela.entries()].map(([t, n]) => ({ t, n })))), arquivadas, descartadas,
     versao: versaoDaDupla(fica, sai)
@@ -442,8 +445,7 @@ async function juntarUmaVez(pool, usuario, corpo) {
     }
     // o cargo que é só da congregação fica na congregação dele: a ficha que resulta não muda de congregação com o cargo aberto (a regra da transferência)
     const congregacaoFinal = Number((escolhas.congregacao === "SAI" ? av.sai : av.fica).CongregacaoId || 0);
-    const hoje = hojeBrasilia();
-    const deFora = [...await cargosSoDaCongregacao(rq, fica, hoje), ...await cargosSoDaCongregacao(rq, sai, hoje)].filter((x) => x.congregacaoId !== congregacaoFinal);
+    const deFora = av.cargosLocais.filter((x) => x.congregacaoId !== congregacaoFinal);
     if (deFora.length) {
       await desfazerTransacao(t);
       return { sucesso: false, status: 422, mensagem: `Esta pessoa tem cargo em ${deFora[0].congregacaoNome}: ${deFora[0].rotulo}. Ao juntar, escolha a congregação ${deFora[0].congregacaoNome}, ou tire do cargo primeiro, na Estrutura.` };

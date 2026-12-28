@@ -188,8 +188,8 @@ async function fichas() {
   const cc = await F(ADM(), "comparar", { query: { a: M.f5, b: M.f6 } });
   const juntar = (lado) => F(ADM(), "juntar", { metodo: "POST", corpo: { a: M.f5, b: M.f6, escolhas: { ...sugeridas(cc), congregacao: lado }, versao: cc.body.versao } });
   const nao = await juntar("FICA"), sim = await juntar("SAI");
-  ok(po.status === 201 && nao.status === 422 && nao.body.mensagem.includes(MS) && sim.status === 200 && await congDe("f5") === cong.MS && await abertos("f5") === 1,
-    "o cargo da ficha que sai é de Monte Sião: juntar em Vila Nova é recusado; em Monte Sião, junta com o cargo", [res(po), res(nao), res(sim)]);
+  ok(po.status === 201 && sugeridas(cc).congregacao === "SAI" && nao.status === 422 && nao.body.mensagem.includes(MS) && sim.status === 200 && await congDe("f5") === cong.MS && await abertos("f5") === 1,
+    "o cargo da ficha que sai é de Monte Sião: Monte Sião vem sugerida, e junta com o cargo; em Vila Nova é recusado", [res(po), res(nao), res(sim)]);
 }
 
 async function principal() {

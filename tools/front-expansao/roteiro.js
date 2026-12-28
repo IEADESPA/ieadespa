@@ -347,7 +347,7 @@ const MUTACOES = [
   ["deixar o duplo clique gravar duas vezes", ["  if (expOcupado) { expMensagem(alvoMsg, \"Aguarde: a gravação anterior ainda está em andamento.\"); return null; }", ""]],
   ["esquecer o pedido no ato", ["const corpo = { pedidoId: Number(expFicha.pedidoId) };", "const corpo = {};"]],
   ["mandar a urgência como texto", ["corpo[c.id] = c.tipo === \"check\" ? !!el.checked : String(el.value || \"\").trim();", "corpo[c.id] = String(el.value || \"\").trim();"]],
-  ["atos sem volta sem confirmar", ["    try { sim = await confirmarAcao(pergunta, \"Confirmar\"); } finally { expConfirmando = false; }", "    try { sim = true; } finally { expConfirmando = false; }"]],
+  ["atos sem volta sem confirmar", ["    try { sim = await confirmarAcao(pergunta, \"Confirmar\", true); } finally { expConfirmando = false; }", "    try { sim = true; } finally { expConfirmando = false; }"]],
   ["mostrar todas as reuniões", ["const validas = expReunioes.filter((s) => !desde || s.data >= desde);", "const validas = expReunioes;"]],
   ["recusa fora do formulário", ["expMensagem(\"expMsgForm\", msg);\n    const el = expEl(\"expMsgForm\");", "expMensagem(\"expMsgFicha\", msg);\n    const el = expEl(\"expMsgForm\");"]],
   ["a resposta da ficha anterior na nova", ["  if (ficha !== expPedidoFicha) {\n    // trocou", "  if (false) {\n    // trocou"]],

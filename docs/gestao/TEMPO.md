@@ -83,3 +83,4 @@
 | 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
 | 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
 | 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |
+| 28/12/2026 | #284 | O cargo de quem muda de congregação com o ponto de culto e a data de entrada, aprovado no portão; para janeiro, à espera do OK do responsável | 2,0 | ~1,7 | −0,3 |

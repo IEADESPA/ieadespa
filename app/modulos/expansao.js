@@ -395,7 +395,7 @@ async function expEnviarFormAcao() {
     if (expConfirmando) return;
     expConfirmando = true;
     let sim;
-    try { sim = await confirmarAcao(pergunta, "Confirmar"); } finally { expConfirmando = false; }
+    try { sim = await confirmarAcao(pergunta, "Confirmar", true); } finally { expConfirmando = false; }
     if (!sim) return;
   }
   if (ficha !== expPedidoFicha || !expForm) return;   // trocou de ficha (ou saiu) enquanto a pergunta estava aberta

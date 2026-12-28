@@ -15,6 +15,7 @@
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
+  import { ir } from "../estado.svelte";
   import { DIAS, horaBr, dataBr, qualDomingo, type PedidoDaGeral, type PedidoDeEndereco, type PedidosDaGeral } from "../agenda";
 
   interface Props { pedidoId: number | null; enderecoId: number | null; celular: boolean }
@@ -56,7 +57,7 @@
     ["Pedido por", [p.pedidoPor ?? "—", p.papel, p.pedidoEm ? `em ${dataBr(p.pedidoEm.slice(0, 10), true)}` : ""].filter(Boolean).join(", ")]
   ];
   const notaDe = (p: Item) => p.end
-    ? `Aceito, o endereço muda na ficha e no site. O lugar no mapa não muda junto: se a igreja mudou de casa, mude também o link do Google Maps na ficha. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`
+    ? `Aceito, o endereço muda na ficha e no site. O lugar no mapa não muda junto: se a rua ou o bairro mudou, a ficha abre em seguida para você conferir. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`
     : `Aceito, só ${p.congregacao.nome} muda${p.oQue === "TIPO_DOMINGO" && p.domingo ? ` no ${qualDomingo(p.domingo)}` : ""}; as outras igrejas continuam no padrão, e o site muda sozinho. “Recusar” pede o motivo, que a secretaria de ${p.congregacao.nome} vê.`;
 
   let recusando = $state(false);
@@ -81,6 +82,11 @@
       return;
     }
     ponte().avisar(aceitar && p.end ? `Aceito: o endereço de ${p.congregacao.nome} mudou na ficha e no site.` : aceitar ? `Aceito: só ${p.congregacao.nome} muda, e o site acompanha.` : `Recusado. A secretaria de ${p.congregacao.nome} vê o motivo.`, "sucesso");
+    // a rua ou o bairro mudou: a Geral vai à ficha conferir o lugar no mapa, que não muda junto (#233); o "voltar" traz aos pedidos
+    if (aceitar && p.end && (p.end.hoje.endereco !== p.end.sugerido.endereco || p.end.hoje.bairroId !== p.end.sugerido.bairroId)) {
+      ir({ tela: "ficha", congregacaoId: p.congregacao.id, aba: "endereco", conferirMapa: true });
+      return;
+    }
     escolhido = null;
     tentativa += 1;
   }

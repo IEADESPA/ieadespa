@@ -5,7 +5,8 @@
      A observação dele (08/12): NÃO há alfinete da igreja. O lugar é o LINK do Google Maps, e só a Secretaria Geral põe ou muda; a congregação e a área
      só veem e abrem. O lugar (para o site achar a congregação mais perto) sai do link, no servidor, quando a Geral guarda.
      #222 (decisão dele, 22/12/2026): o endereço vai ao site, então SÓ A GERAL guarda. A congregação e a área mudam os mesmos campos, escrevem o porquê e
-     mandam o PEDIDO, como nos cultos (PedirMudanca.svelte); a ficha e o site ficam com o de hoje até a Geral aceitar, em "Pedidos de mudança". -->
+     mandam o PEDIDO, como nos cultos (PedirMudanca.svelte); a ficha e o site ficam com o de hoje até a Geral aceitar, em "Pedidos de mudança".
+     #233: aceito um endereço novo, a Geral cai aqui (`conferirMapa`), com o aviso para conferir o lugar no mapa, que não muda junto. -->
 <script lang="ts">
   import Cartao from "../../comum/Cartao.svelte";
   import Botao from "../../comum/Botao.svelte";
@@ -33,8 +34,8 @@
     readonly pedido: (EnderecoNoPedido & { readonly id: number; readonly motivo: string; readonly pedidoPor: string | null; readonly pedidoEm: string | null }) | null;
     readonly recusa: { readonly motivo: string; readonly em: string | null } | null;
   }
-  interface Props { ficha: FichaCongregacao; celular: boolean; onguardado: () => void }
-  let { ficha, celular, onguardado }: Props = $props();
+  interface Props { ficha: FichaCongregacao; conferirMapa: boolean; celular: boolean; onguardado: () => void }
+  let { ficha, conferirMapa, celular, onguardado }: Props = $props();
 
   const c = $derived(ficha.congregacao);
   const nivel = $derived(inicio.dados?.nivel ?? "local");
@@ -53,6 +54,7 @@
   let link = $state("");
   let mudandoLink = $state(false);
   let motivo = $state("");
+  let conferido = $state(false);   // guardou depois do aviso do mapa: ele não volta
   // o servidor diz quem é a Geral (a mesma conta que recusa a gravação dos outros)
   const geral = $derived(!!form?.podeMudarLink);
   $effect(() => {
@@ -119,7 +121,7 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) tentativa += 1; return; }
     ponte().avisar(foiGeral ? `Guardado. O site de ${c.nome} muda sozinho.` : "Pedido mandado. A Secretaria Geral responde, e você vê aqui.", "sucesso");
     tentativa += 1;
-    if (foiGeral) onguardado();
+    if (foiGeral) { conferido = true; onguardado(); }
   }
 
   // fora da Geral, o site continua com o de hoje até ela aceitar: a prévia mostra o de hoje
@@ -210,6 +212,9 @@
           {@const pedidoId = f.pedido.id}
           <Aviso tom="alerta"><strong>A congregação pediu para mudar o endereço.</strong> O pedido espera a sua resposta.
             {#snippet acao()}<Mais onclick={() => ir({ tela: "pedidosAgenda", pedidoId: null, enderecoId: pedidoId })}>Ver o pedido ›</Mais>{/snippet}</Aviso>
+        {:else if geral && conferirMapa && !conferido}
+          <Aviso tom="alerta"><strong>O endereço mudou. Confira o lugar no mapa.</strong> {f.mapsUrl ? "Abra o mapa: se ainda mostra a casa antiga, mude o link aqui embaixo." : "Esta congregação ainda não tem o link do Google Maps: ponha aqui embaixo."}
+            {#snippet acao()}{#if f.mapsUrl}<a class="abrir" href={f.mapsUrl} target="_blank" rel="noopener noreferrer">Abrir no mapa ›</a>{/if}{/snippet}</Aviso>
         {:else if !geral && f.recusa}
           <Aviso tom="alerta"><strong>A Geral recusou o último pedido{f.recusa.em ? `, em ${dataBr(f.recusa.em.slice(0, 10), true)}` : ""}:</strong> {f.recusa.motivo}</Aviso>
         {/if}

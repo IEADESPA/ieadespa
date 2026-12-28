@@ -6,7 +6,8 @@ import type { AlvoPosse, Inicio, ModeloSalvo } from "./tipos";
 /** as telas do módulo (o menu aprovado na rodada 35: r35Grupos) */
 export type Rota =
   | { readonly tela: "painel" }
-  | { readonly tela: "ficha"; readonly congregacaoId: number | null; readonly aba: AbaFicha }
+  | { readonly tela: "ficha"; readonly congregacaoId: number | null; readonly aba: AbaFicha;
+      /** só por dentro (a Geral aceitou um endereço novo, #233): a aba do endereço pede para conferir o lugar no mapa */ readonly conferirMapa?: boolean }
   | { readonly tela: "area"; readonly areaId: number | null }
   /** "Preencher o cargo" / "Pôr o dirigente" (r32-posse): só por dentro (o "Preencher ›" da diretoria), nunca pela rota de fora */
   | { readonly tela: "preencher"; readonly alvo: AlvoPosse }

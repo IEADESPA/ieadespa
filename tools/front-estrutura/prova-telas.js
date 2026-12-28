@@ -502,10 +502,41 @@ async function enderecoGeral(largura) {
   await calmo(s.page);
   const foi = mandou(s.estado, "/estrutura-agenda/responder-endereco/71");
   ok(foi.length === 1 && foi[0].corpo.aceitar === true && mandou(s.estado, "/estrutura-agenda/responder/71").length === 0, `${rot}: a resposta vai ao pedido de endereço`, foi);
-  await s.page.waitForFunction(() => !document.querySelector(".sv.estrutura .pedidos .hp"), { timeout: 10000 }).catch(() => null);
+  // #233: aceito, a ficha abre no endereço, com o aviso para conferir o lugar no mapa
+  await s.page.waitForSelector(END, { timeout: 10000 }).catch(() => null);
   t = limpo(await textoTela(s.page));
-  ok(!t.includes("Avenida das Mangueiras") && t.includes("às 19h"), `${rot}: respondido, sai da lista; o dos cultos fica`, t.slice(0, 500));
+  const aviso = () => s.page.evaluate((q) => { const a = [...document.querySelectorAll(`${q} .aviso`)].find((x) => /Confira o lugar no mapa/.test(x.textContent)); return a ? { texto: a.textContent.trim(), link: a.querySelector("a")?.getAttribute("href") ?? null } : null; }, END);
+  let av = await aviso();
+  ok(!!av && /^https:/.test(av.link ?? "") && t.includes("Vila Nova") && await s.page.evaluate(() => document.querySelector("#en-rua")?.value) === "Avenida das Mangueiras, 1.250, ao lado da escola municipal",
+    `${rot}: aceito, abre a ficha no endereço novo, com o aviso e o link para conferir o mapa`, av);
+  await calmo(s.page);
+  await foto(s, "endereco-conferir-mapa");
+  ok(await clicar(s.page, `${END} button`, "Mudar o link ›"), `${rot}: dali mesmo muda o link do mapa`);
+  await trocar(s.page, "en-link", "https://www.google.com/maps/place/Igreja/@-6.0712345,-49.9012345,17z");
+  await clicar(s.page, `${END} button`, "Guardar");
+  await calmo(s.page);
+  const guardou = mandou(s.estado, "/estrutura-agenda/endereco/7");
+  ok(guardou.length === 1 && /@-6\.0712345/.test(guardou[0].corpo.mapsUrl ?? "") && !(await aviso()), `${rot}: guardado o link, o aviso some`, guardou);
   await fecha(s, `${rot} (aceitar)`);
+  // sem o link do mapa, o aviso manda pôr; o "voltar" traz aos pedidos, já sem o respondido
+  s = await abreEndereco("geral", largura, { pedidoEndereco: true, semLink: true });
+  await clicar(s.page, `${END} button`, "Ver o pedido ›");
+  await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .pedidos button", "Aceitar");
+  await s.page.waitForSelector(END, { timeout: 10000 }).catch(() => null);
+  av = await aviso();
+  ok(!!av && av.link === null && /ainda não tem o link/.test(av.texto) && await visivel(s.page, `${END} button`, "Pôr o link ›"), `${rot}: sem o link, o aviso manda pôr`, av);
+  await fecha(s, `${rot} (sem o link)`);
+  // só o telefone: o lugar é o mesmo, e a Geral continua nos pedidos
+  s = await abreEndereco("geral", largura, { pedidoEndereco: true, soTelefone: true });
+  await clicar(s.page, `${END} button`, "Ver o pedido ›");
+  await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .pedidos button", "Aceitar");
+  await s.page.waitForFunction(() => !document.querySelector(".sv.estrutura .pedidos .hp"), { timeout: 10000 }).catch(() => null);
+  await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(!t.includes("(94) 90000-0070") && t.includes("às 19h") && await s.page.evaluate(() => !!document.querySelector(".sv.estrutura .pedidos")), `${rot}: só o telefone: fica nos pedidos, e o respondido sai da lista`, t.slice(0, 500));
+  await fecha(s, `${rot} (só o telefone)`);
   s = await abreEndereco("geral", largura, { pedidoEndereco: true });
   await clicar(s.page, `${END} button`, "Ver o pedido ›");
   await s.page.waitForSelector(".sv.estrutura .pedidos .hp", { timeout: 10000 }).catch(() => null);

@@ -132,6 +132,9 @@ passar na frente. O desenho pede reativar o desenhista, parado desde a r36.
 
 ## 4. Estudo de viabilidade: pedidos de revistas da EBD (#195)
 
+> Em 28/12/2026 as revistas ganharam estudo próprio, com o caminho, as horas e as perguntas de hoje:
+> [Pedidos de revistas da EBD](2026-12-28-pedidos-de-revistas-da-ebd.md). Onde os dois divergirem, vale o novo.
+
 ### 4.1 Como é hoje (AS-IS, rascunho a confirmar com quem faz)
 
 Tirado do protótipo antigo da EBD (`chamada-ebd/README.md`, só para ideias):

@@ -43,7 +43,9 @@ endereço, o bairro (da lista da cidade), o CEP, o telefone e como o site mostra
 - **Quem pediu recebe um aviso** no sino, com a resposta. Se a congregação fechar antes, também.
 
 Exemplo: a Congregação Vila Exemplo mudou de casa. A secretária escreve a rua nova e o porquê e manda o pedido. A Geral
-confere, aceita e muda também o link do Google Maps, porque o lugar no mapa não muda junto.
+confere e aceita. Como o lugar no mapa não muda junto, a ficha abre em seguida no endereço, com o aviso "Confira o lugar no
+mapa": ela toca em "Abrir no mapa" e, se ele ainda mostra a casa antiga, muda o link do Google Maps ali mesmo. Se mudou só o
+telefone ou o CEP, a Geral continua nos pedidos.
 
 Em **Cultos e pontos** ficam os cultos e os pontos de culto. A congregação segue a agenda padrão da Geral; para mudar
 um culto do padrão, ela **pede** a mudança com o porquê, e a Secretaria Geral decide. Os avisos no sino são os mesmos do endereço: a Geral
@@ -173,6 +175,9 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
 Para trocar o nome, por exemplo, de Vila Nova: em Catálogos, escolha a congregação, escreva o nome novo e toque em
 "Salvar a congregação". Quem estiver com o sistema aberto entra de novo, para o nome novo valer. Para abrir uma
 congregação, mudá-la de área ou fechá-la, use **Áreas e números** e a ficha dela.
+
+Enquanto um Distrito está sob intervenção, nenhuma congregação entra nele nem sai: "Mudar de área" e "Área nova" recusam e
+dizem por quê. A mudança que já estava marcada também não vale no dia: depois de encerrada a intervenção, marque de novo.
 
 ## 8. A LGPD
 

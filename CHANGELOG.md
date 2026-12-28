@@ -4,6 +4,14 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 28/12/2026
+
+- **O lugar no mapa (#233):** quando a Secretaria Geral aceita um endereço novo, a ficha da congregação abre em seguida, com o
+  aviso para conferir o lugar no Google Maps, que não muda sozinho.
+
+- **Distrito sob intervenção (#233):** enquanto dura a intervenção, nenhuma congregação entra no Distrito nem sai dele, também pela
+  tela nova de mudar de área e pela área nova.
+
 ## 23/12/2026
 
 - **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no

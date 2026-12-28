@@ -54,7 +54,6 @@
   let link = $state("");
   let mudandoLink = $state(false);
   let motivo = $state("");
-  let conferido = $state(false);   // guardou depois do aviso do mapa: ele não volta
   // o servidor diz quem é a Geral (a mesma conta que recusa a gravação dos outros)
   const geral = $derived(!!form?.podeMudarLink);
   $effect(() => {
@@ -121,7 +120,7 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); if (r.status === 409) tentativa += 1; return; }
     ponte().avisar(foiGeral ? `Guardado. O site de ${c.nome} muda sozinho.` : "Pedido mandado. A Secretaria Geral responde, e você vê aqui.", "sucesso");
     tentativa += 1;
-    if (foiGeral) { conferido = true; onguardado(); }
+    if (foiGeral) onguardado();
   }
 
   // fora da Geral, o site continua com o de hoje até ela aceitar: a prévia mostra o de hoje
@@ -212,8 +211,8 @@
           {@const pedidoId = f.pedido.id}
           <Aviso tom="alerta"><strong>A congregação pediu para mudar o endereço.</strong> O pedido espera a sua resposta.
             {#snippet acao()}<Mais onclick={() => ir({ tela: "pedidosAgenda", pedidoId: null, enderecoId: pedidoId })}>Ver o pedido ›</Mais>{/snippet}</Aviso>
-        {:else if geral && conferirMapa && !conferido}
-          <Aviso tom="alerta"><strong>O endereço mudou. Confira o lugar no mapa.</strong> {f.mapsUrl ? "Abra o mapa: se ainda mostra a casa antiga, mude o link aqui embaixo." : "Esta congregação ainda não tem o link do Google Maps: ponha aqui embaixo."}
+        {:else if geral && conferirMapa}
+          <Aviso tom="alerta"><strong>O endereço mudou. Confira o lugar no mapa.</strong> {f.mapsUrl ? "Se ele ainda mostra a casa antiga, mude o link aqui embaixo." : "Esta congregação ainda não tem o link do Google Maps: ponha aqui embaixo."}
             {#snippet acao()}{#if f.mapsUrl}<a class="abrir" href={f.mapsUrl} target="_blank" rel="noopener noreferrer">Abrir no mapa ›</a>{/if}{/snippet}</Aviso>
         {:else if !geral && f.recusa}
           <Aviso tom="alerta"><strong>A Geral recusou o último pedido{f.recusa.em ? `, em ${dataBr(f.recusa.em.slice(0, 10), true)}` : ""}:</strong> {f.recusa.motivo}</Aviso>

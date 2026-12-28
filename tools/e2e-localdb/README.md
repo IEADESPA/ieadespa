@@ -577,3 +577,5 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **A trava do Distrito sob intervenção na Estrutura (#233)**, no `e2e-75-trava9a` (também sobre a `cenario-prod` com as migrações de hoje): "Mudar de área"
+  (hoje, para depois e a marcada antes, na rotina) e a "Área nova" recusam com 409, e quem não é a Geral recebe o mesmo 403: **51/51**; no código de antes, 45/51.

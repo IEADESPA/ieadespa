@@ -35,6 +35,7 @@
   let ficha = $state<FichaCongregacao | null>(null);
   let erro = $state("");
   let tentativa = $state(0);
+  let mapaConferido = $state(false);   // guardou depois do aviso do mapa (#233): ele não volta, e a ficha se lê de novo
   $effect(() => {
     const id = alvo;
     void tentativa;
@@ -226,7 +227,7 @@
         </div>
       {/if}
     {:else if aba === "endereco"}
-      <EnderecoESite {ficha} {conferirMapa} {celular} onguardado={() => (tentativa += 1)} />
+      <EnderecoESite {ficha} conferirMapa={conferirMapa && !mapaConferido} {celular} onguardado={() => { mapaConferido = true; tentativa += 1; }} />
     {:else if aba === "diretoria"}
       <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} ontirar={tirar} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}

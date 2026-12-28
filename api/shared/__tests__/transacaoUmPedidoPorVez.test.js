@@ -56,6 +56,7 @@ const VILA = { CongregacaoId: 8, Nome: "Vila Nova Teste", Numero: 13, AreaId: 1,
 function bancoDeMentira({ fila = [] } = {}) {
   return (texto) => {
     if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\) WHERE CongregacaoId IN/.test(texto)) return [MONTE, VILA];
+    if (/DistritoIntervencoes/.test(texto)) return [];   // nenhum Distrito sob intervenção (#233)
     if (/FROM Congregacoes c/.test(texto)) return [MONTE];
     if (/FROM Areas WHERE AreaId = @a/.test(texto)) return [{ AreaId: 2, Nome: "Área Dois Teste" }];
     if (/^\s*DELETE FROM EstruturaMudancas/.test(texto)) return [];

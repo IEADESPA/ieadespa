@@ -28,21 +28,29 @@ describe("encerrarCargosDeQuemMudou (o ponto de culto que vira congregação e a
   const rq = () => new sql.Request();
   const mudar = (membros) => tdb.encerrarCargosDeQuemMudou({}, rq, { membros, origemId: 1, hoje: "2027-02-07", por: 9, porque: "O ponto de culto virou congregação." });
   test("os mandatos só da congregação acabam no dia (o de depois, no dia em que começaria), cada um com a trilha", async () => {
-    quando(FIM_DO_MANDATO, [{ MandatoId: 5, MembroId: 31, EncerradoEm: "2027-02-07" }, { MandatoId: 6, MembroId: 32, EncerradoEm: "2027-03-01" }]);
+    quando(FIM_DO_MANDATO, [{ MandatoId: 5, MembroId: 31, EncerradoEm: "2027-02-07", Pessoa: "José Exemplo", CargoMinisterial: "DIACONO", Nome: "Secretário", Posicoes: 2, Posicao: 2, Ano: 2027 },
+      { MandatoId: 6, MembroId: 32, EncerradoEm: "2027-03-01", Pessoa: "Ana Exemplo", CargoMinisterial: null, Nome: "Tesoureiro", Posicoes: 2, Posicao: 1, Ano: 2027 }]);
     quando(FIM_DO_ANTIGO, [{ LiderancaId: 7, MembroId: 33 }]);
-    expect(await mudar([31, 32, 33])).toEqual({ cargos: 2, acessos: 1 });
+    expect(await mudar([31, 32, 33])).toEqual({ deixaram: [{ nome: "Ana Exemplo", cargo: "1º tesoureiro (2027)" }, { nome: "Dc. José Exemplo", cargo: "2º secretário (2027)" }], acessos: 1 });
     const c = consulta(FIM_DO_MANDATO);
     expect(c.sql).toMatch(/CASE WHEN em\.Inicio > @hoje THEN em\.Inicio ELSE @hoje END/);
     expect(c.sql).toMatch(/em\.EscopoTipo = N'CONGREGACAO'[\s\S]*em\.EncerradoEm IS NULL AND em\.Fim >= @hoje AND ec\.Ativo = 1 AND ec\.Nome <> @dirigente/);
     expect(c.inputs).toMatchObject({ hoje: "2027-02-07", por: 9, origem: 1, dirigente: "Dirigente" });
     expect(JSON.parse(c.inputs.membros)).toEqual([31, 32, 33]);
     expect(consulta(FIM_DO_ANTIGO).sql).toMatch(/EscopoTipo = 'CONGREGACAO' AND EscopoId = @origem/);
+    expect(consulta(FIM_DO_ANTIGO).sql).not.toMatch(/EXTENSAO/);   // o acesso do ponto de culto acaba à parte, com o ponto
     expect(mockTrilha.mock.calls.map((x) => [x[1].tabela, x[1].registroId, x[1].usuarioId])).toEqual([["EstruturaMandatos", 5, 9], ["EstruturaMandatos", 6, 9], ["Lideranca", 7, 9]]);
     expect(mockTrilha.mock.calls[0][1].dadosDepois).toMatchObject({ encerradoEm: "2027-02-07", porque: "O ponto de culto virou congregação." });
   });
   test("ninguém mudou: nada se consulta", async () => {
-    expect(await mudar([])).toEqual({ cargos: 0, acessos: 0 });
+    expect(await mudar([])).toEqual({ deixaram: [], acessos: 0 });
     expect(mockConsultas).toHaveLength(0);
+  });
+  test("antes de confirmar: quem deixa o cargo e, à parte, o dirigente, que continua", async () => {
+    const linha = { ExtensaoId: 7, Pessoa: "José Exemplo", CargoMinisterial: "DIACONO", Nome: "Secretário", Posicoes: 2, Posicao: 2, Ano: 2027 };
+    const dirigente = { ...linha, Pessoa: "Caio Exemplo", CargoMinisterial: "EVANGELISTA", Nome: "Dirigente", Posicoes: 1, Posicao: 1 };
+    quando(/FROM EstruturaMandatos em/, [linha, dirigente, { ...dirigente, Ano: 2028 }]);
+    expect((await tdb.quemDeixaOCargoPorPonto(rq, "2027-02-07")).get(7)).toEqual({ deixam: [{ nome: "Dc. José Exemplo", cargo: "2º secretário (2027)" }], dirigentes: ["Ev. Caio Exemplo"] });
   });
 });
 
@@ -63,6 +71,7 @@ describe("a transferência e o cargo antigo de nível congregação", () => {
     expect(r).toMatchObject({ sucesso: true, situacao: "CONCLUIDA", acessoEncerrado: true });
     expect(r.mensagem).toMatch(/O acesso que tinha em Vila Nova acabou\.$/);
     expect(consulta(FIM_DO_ANTIGO).inputs).toMatchObject({ origem: 1 });
+    expect(consulta(FIM_DO_ANTIGO).sql).toMatch(/EscopoTipo = 'EXTENSAO' AND EscopoId IN \(SELECT ExtensaoId FROM ExtensoesTenda WHERE CongregacaoMaeId = @origem\)/);
     expect(consulta(/UPDATE SessoesAtivas/).inputs.membroId).toBe(31);
     expect(mockTrilha.mock.calls.some((x) => x[1].tabela === "Lideranca" && x[1].registroId === 7)).toBe(true);
     expect(consulta(FIM_DO_MANDATO)).toBeUndefined();

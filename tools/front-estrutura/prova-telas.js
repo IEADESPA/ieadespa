@@ -596,12 +596,29 @@ async function congregacaoNova(largura) {
   ok(await clicar(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: abre a congregação nova`);
   await s.page.waitForSelector("#nova-ponto", { timeout: 10000 }).catch(() => null);
   const vai = async (ponto) => { await s.page.select("#nova-ponto", ponto); await calmo(s.page); return limpo(await textoTela(s.page)); };
-  ok(!(await vai("52")).includes("o cargo em Vila Nova"), `${rot}: o ponto sem ninguém da diretoria não traz o aviso`);
+  const semNinguem = await vai("52");
+  ok(!semNinguem.includes("o cargo em Vila Nova") && !semNinguem.includes("dirigente de Vila Nova"), `${rot}: o ponto sem ninguém da diretoria não traz o aviso`);
   const t = await vai("51");
   ok(t.includes("Deixam o cargo em Vila Nova: Dc. Otávio Moreira dos Santos Teste, 2º secretário (2026); Ir. Joana Teste, 1º tesoureiro (2027). O cargo da área ou da Geral continua."),
     `${rot}: o aviso diz quem deixa o cargo, e qual`, t.slice(-700));
+  ok(t.includes("Continua dirigente de Vila Nova: Ev. Jonas Teste, até outra pessoa ser posta no cargo."), `${rot}: e quem continua dirigente da mãe`, t.slice(-700));
   await rolarPara(s.page, ".sv.estrutura .nova *", "Deixam o cargo");
   await foto(s, "congregacao-nova-cargos");
+  // o caminho inteiro: cadastrar com a senha; o fim fica na tela, com os nomes de quem deixou o cargo
+  const cadastrar = async (ponto) => {
+    await s.page.select("#nova-ponto", ponto);
+    await s.page.type("#nova-nome", "Altamira Teste"); await s.page.type("#nova-senha", "senha-de-mentira");
+    return clicar(s.page, ".sv.estrutura .nova button", "Cadastrar com a minha senha");
+  };
+  ok(await cadastrar("51"), `${rot}: cadastra com a senha`);
+  const fimDaTela = limpo(await textoTela(s.page));
+  ok(fimDaTela.includes("Altamira Teste (nº 41) cadastrada") && fimDaTela.includes("Deixaram o cargo em Vila Nova: Dc. Otávio Moreira dos Santos Teste, 2º secretário (2026); Ir. Joana Teste, 1º tesoureiro (2027); Lúcia Teste, 1º secretário (2026).")
+    && fimDaTela.includes("Continua dirigente de Vila Nova: Ev. Jonas Teste"), `${rot}: o fim diz os nomes de quem deixou o cargo e do dirigente que continua`, fimDaTela.slice(-700));
+  await foto(s, "congregacao-nova-feito");
+  ok(await clicar(s.page, ".sv.estrutura .nova button", "Ver as áreas e os números") && await visivel(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: e volta às áreas`);
+  await clicar(s.page, ".sv.estrutura .areas button", "Congregação nova");
+  await s.page.waitForSelector("#nova-ponto", { timeout: 10000 }).catch(() => null);
+  ok(await cadastrar("52") && await visivel(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: sem ninguém com cargo, vai direto às áreas, como antes`);
   await fecha(s, rot);
 }
 async function areaNova(largura) {

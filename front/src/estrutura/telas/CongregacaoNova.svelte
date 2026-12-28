@@ -1,5 +1,6 @@
 <!-- A CONGREGAÇÃO NOVA (rodada 35, r35Nova, aprovada; só a Geral): o formulário simples — o nome, o número (o próximo, sozinho), a área, a abertura,
      o CEP e o número, o bairro da lista e "Veio de um ponto de culto?" — e "O que vai acontecer". Cadastra direto, quando o Presidente decide.
+     Se alguém do ponto de culto tinha cargo na mãe, o fim da gravação fica na tela com os nomes (#284), em vez do aviso que some.
      "Com o meu PIN" virou "com a minha senha" (a senha própria substituiu o PIN em 03/12, como no termo de posse): o campo da senha vem antes do botão. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -9,12 +10,13 @@
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import CampoSenha from "../partes/CampoSenha.svelte";
   import Vai from "../partes/Vai.svelte";
+  import CaixaFeito from "../partes/CaixaFeito.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
   import type { BairroParaEscolher } from "../mapa";
-  import { quemDeixaOCargo, type FormNova, type NovaCadastrada } from "../igrejas";
+  import { cargosDaMae, type FormNova, type NovaCadastrada } from "../igrejas";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -67,12 +69,12 @@
       { icone: "calendario", texto: "Recebe a agenda padrão da Geral sozinha, e entra no site e no mapa." },
       { icone: "maleta", texto: `A diretoria começa vaga: o pastor da ${area?.nome ?? "área"} põe o dirigente, e o painel cobra.` }
     ];
-    if (ponto) itens.push({ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}.` });
-    const deixam = ponto && quemDeixaOCargo(ponto);
-    if (deixam) itens.push(deixam);
+    if (ponto) itens.push({ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}.` },
+      ...cargosDaMae(ponto.congregacao.nome, ponto.deixam, ponto.dirigentes));
     return itens;
   });
 
+  let feito = $state<{ readonly titulo: string; readonly sub: string; readonly cargos: ReturnType<typeof cargosDaMae> } | null>(null);
   let enviando = $state(false);
   let falha = $state("");
   let erroSenha = $state("");
@@ -91,7 +93,11 @@
     }
     senha = "";
     const n = r.dados;
-    ponte().avisar(`${n.nome} (nº ${n.numero}) cadastrada na ${n.area}${n.membrosDoPonto ? `, com ${n.membrosDoPonto === 1 ? "1 membro" : `${n.membrosDoPonto} membros`} do ponto de culto` : ""}. Já está no site e no mapa.${n.cargosEncerrados ? ` ${n.cargosEncerrados === 1 ? "1 cargo" : `${n.cargosEncerrados} cargos`} em ${n.mae} ${n.cargosEncerrados === 1 ? "terminou" : "terminaram"}.` : ""}`, "sucesso");
+    const titulo = `${n.nome} (nº ${n.numero}) cadastrada`;
+    const sub = `na ${n.area}${n.membrosDoPonto ? `, com ${n.membrosDoPonto === 1 ? "1 membro" : `${n.membrosDoPonto} membros`} do ponto de culto` : ""}. Já está no site e no mapa.`;
+    const cargos = cargosDaMae(n.mae ?? "", n.deixaram, ponto?.dirigentes ?? [], true);
+    if (cargos.length) { feito = { titulo, sub, cargos }; return; }
+    ponte().avisar(`${titulo} ${sub}`, "sucesso");
     ir({ tela: "areas" }, true);
   }
 </script>
@@ -144,6 +150,12 @@
 
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
+{:else if feito}
+  <div class="nova" class:celular>
+    <CaixaFeito titulo={feito.titulo} sub={feito.sub} />
+    <Cartao titulo="Os cargos de quem veio do ponto de culto"><Vai itens={feito.cargos} {celular} /></Cartao>
+    <div><Botao tipo="ouro" icone="igreja" tam={celular ? "grande" : "normal"} largo={celular} onclick={() => ir({ tela: "areas" }, true)}>Ver as áreas e os números</Botao></div>
+  </div>
 {:else if !form}
   <Estado tipo="carregando" linhas={5} />
 {:else}

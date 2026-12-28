@@ -23,6 +23,7 @@ export interface AreasDaGeral {
   readonly niveisAcima: { readonly ligados: number };
 }
 
+export interface QuemEoCargo { readonly nome: string; readonly cargo: string }
 export interface PontoQuePodeVirar {
   readonly id: number;
   readonly nome: string;
@@ -31,7 +32,9 @@ export interface PontoQuePodeVirar {
   readonly congregacao: { readonly id: number; readonly nome: string };
   readonly areaId: number | null;
   /** #284: quem vai com o ponto de culto e deixa o cargo que tem na congregação dele ("Dc. José", "2º secretário (2026)") */
-  readonly deixam: readonly { readonly nome: string; readonly cargo: string }[];
+  readonly deixam: readonly QuemEoCargo[];
+  /** e quem vai com ele e continua dirigente da congregação dele (só o nome) */
+  readonly dirigentes: readonly string[];
 }
 export interface FormNova {
   readonly hoje: string;
@@ -46,7 +49,7 @@ export interface NovaCadastrada {
   readonly slug: string;
   readonly area: string;
   readonly membrosDoPonto: number;
-  readonly cargosEncerrados: number;
+  readonly deixaram: readonly QuemEoCargo[];
   readonly mae: string | null;
 }
 
@@ -84,12 +87,15 @@ export interface AvisosDaArea {
   readonly chegando?: readonly Chegando[];
 }
 
-/** #284, em "O que vai acontecer": quem deixa o cargo quando o ponto de culto vira congregação; ninguém deixa = null */
-export function quemDeixaOCargo(ponto: PontoQuePodeVirar): { readonly icone: string; readonly forte: string; readonly texto: string } | null {
-  if (!ponto.deixam.length) return null;
-  const quem = ponto.deixam.map((x) => `${x.nome}, ${x.cargo}`).join("; ");
-  return { icone: "pessoas", forte: `${new Set(ponto.deixam.map((x) => x.nome)).size === 1 ? "Deixa" : "Deixam"} o cargo em ${ponto.congregacao.nome}:`,
-    texto: `${quem}. O cargo da área ou da Geral continua.` };
+/** #284: as linhas de quem vai com o ponto de culto que vira congregação e tinha cargo na Mãe: quem deixa o cargo e quem continua dirigente dela. `feito` = depois
+ *  de cadastrar. A pergunta da Expansão diz o mesmo (app/modulos/expansao.js, expCargosDaMae). */
+export function cargosDaMae(mae: string, deixam: readonly QuemEoCargo[], dirigentes: readonly string[], feito = false): { icone: string; forte: string; texto: string }[] {
+  const um = (nomes: readonly string[], singular: string, plural: string) => (new Set(nomes).size === 1 ? singular : plural);
+  const itens = [];
+  if (deixam.length) itens.push({ icone: "pessoas", forte: `${um(deixam.map((x) => x.nome), feito ? "Deixou" : "Deixa", feito ? "Deixaram" : "Deixam")} o cargo em ${mae}:`,
+    texto: `${deixam.map((x) => `${x.nome}, ${x.cargo}`).join("; ")}. O cargo da área ou da Geral continua.` });
+  if (dirigentes.length) itens.push({ icone: "pessoa", forte: `${um(dirigentes, "Continua", "Continuam")} dirigente de ${mae}:`, texto: `${dirigentes.join("; ")}, até outra pessoa ser posta no cargo.` });
+  return itens;
 }
 
 /** "1 congregação" / "12 congregações" */

@@ -77,7 +77,7 @@ async function areasDaGeral(pool, hoje) {
 // o que o formulário precisa: as áreas (pelo número), o próximo número e os pontos de culto que podem virar congregação. Os bairros vêm da lista do mapa
 // (GET /api/estrutura-mapa/escolher), sem repetir aqui.
 async function formNova(pool, hoje) {
-  const [areas, numeros, deixam, pontos] = await Promise.all([
+  const [areas, numeros, naMae, pontos] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
     pool.request().query(`SELECT MAX(Numero) AS Maior FROM Congregacoes WHERE Ativa = 1`),
     quemDeixaOCargoPorPonto(() => pool.request(), hoje),
@@ -91,7 +91,7 @@ async function formNova(pool, hoje) {
     areas: areas.recordset.map((a) => ({ id: a.AreaId, nome: a.Nome, numero: num(a.Numero) })).sort(porNumero),
     proximoNumero: R.proximoNumero(maior ? [maior] : []),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
-      congregacao: { id: e.CongregacaoId, nome: e.MaeNome }, areaId: e.MaeAreaId || null, deixam: deixam.get(e.ExtensaoId) || [] }))
+      congregacao: { id: e.CongregacaoId, nome: e.MaeNome }, areaId: e.MaeAreaId || null, ...(naMae.get(e.ExtensaoId) || { deixam: [], dirigentes: [] }) }))
       .sort((a, b) => String(a.bairro || a.nome).localeCompare(String(b.bairro || b.nome), "pt-BR"))
   };
 }
@@ -147,14 +147,14 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
 
       // o ponto de culto que virou congregação (o caminho da emancipação da v9.2): sai da lista da mãe; os membros ligados a ele passam (quem saiu do rol
       // fica onde estava), o dízimo deles também; o encarregado e o acesso com o escopo dele acabam; e o cargo que eles tinham na mãe também (#284)
-      let membrosDoPonto = 0, cargosEncerrados = 0;
+      let membrosDoPonto = 0, deixaram = [];
       if (ponto) {
         const mov = await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, id)
           .query(`UPDATE MembroReferencia SET CongregacaoId = @nova, ExtensaoId = NULL OUTPUT INSERTED.MembroId
                   WHERE ExtensaoId = @ext AND ISNULL(Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')`);
         membrosDoPonto = mov.recordset.length;
-        cargosEncerrados = (await encerrarCargosDeQuemMudou(t, rq, { membros: mov.recordset.map((l) => l.MembroId), origemId: ponto.CongregacaoMaeId, hoje,
-          por: visao.membroId || null, porque: "O ponto de culto virou congregação." })).cargos;
+        ({ deixaram } = await encerrarCargosDeQuemMudou(t, rq, { membros: mov.recordset.map((l) => l.MembroId), origemId: ponto.CongregacaoMaeId, hoje,
+          por: visao.membroId || null, porque: "O ponto de culto virou congregação." }));
         await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, id).input("mae", sql.Int, ponto.CongregacaoMaeId)
           .input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId || null)
           .query(`UPDATE d SET CongregacaoId = @nova FROM Dizimistas d JOIN MembroReferencia m ON m.MembroId = d.MembroId
@@ -166,10 +166,10 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
       }
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_CRIADA", usuarioId: visao.membroId || null,
         dadosDepois: { nome: d.nome, numero, areaId: area.AreaId, abertaEm: d.abertaEm, bairroId: d.bairroId, slug, via: conferida.via,
-          ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto, cargosEncerrados } : {}) } });
+          ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto, cargosEncerrados: deixaram.length } : {}) } });
       // o bilhete de cada sessão guarda os nomes das congregações do escopo: todas caem, menos a de quem cadastrou (a Geral vê tudo)
       await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
-      return { status: 201, body: { sucesso: true, congregacaoId: id, nome: d.nome, numero, slug, area: area.Nome, membrosDoPonto, cargosEncerrados,
+      return { status: 201, body: { sucesso: true, congregacaoId: id, nome: d.nome, numero, slug, area: area.Nome, membrosDoPonto, deixaram,
         mae: ponto ? ponto.MaeNome : null } };
     });
   } catch (e) {

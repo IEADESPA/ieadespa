@@ -17,7 +17,7 @@ const A = (f) => require(path.join(API, f));
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 
 const HOJE = "2027-02-07", SENHA = "Senha-Do-Roteiro-284";
-const NOMES = ["adm", "sec", "sec1", "tes2", "pastor", "dgeral", "dirig", "fica", "tenda", "antigo", "antigo2", "comum", "semdata"];
+const NOMES = ["adm", "sec", "sec1", "tes2", "pastor", "dgeral", "dirig", "fica", "tenda", "antigo", "antigo2", "antigo3", "comum", "semdata", "volta"];
 const M = Object.fromEntries(NOMES.map((k, i) => [k, 996300 + i]));
 const VN = "Vila Nova E2E284", MS = "Monte Sião E2E284";
 const cong = {}, ponto = {};
@@ -46,12 +46,14 @@ async function pontoDeCulto() {
   const p = (f.body.pontos || []).find((x) => x.id === ponto.Altamira);
   ok(p && JSON.stringify((p.deixam || []).map((x) => x.cargo).sort()) === JSON.stringify(["2º secretário (2027)", "2º tesoureiro (2027)"]) && p.deixam.every((x) => /E2E284/.test(x.nome)),
     "o formulário diz quem deixa o cargo: os dois da diretoria, sem o dirigente, o da área, o da Geral e o que não vai", p || res(f));
+  ok(p && JSON.stringify(p.dirigentes) === JSON.stringify(["Pessoa dirig E2E284"]), "e diz, à parte, quem continua dirigente da mãe", p && p.dirigentes);
   ok((f.body.pontos.find((x) => x.id === ponto.Tenda) || {}).deixam?.length === 1, "o outro ponto de culto tem a lista dele");
   const corpo = { nome: "Altamira Nova E2E284", areaId: area, abertaEm: HOJE, pontoId: ponto.Altamira, senha: SENHA };
   const ruim = await rota("EstruturaIgrejas", { acao: "nova", token: ADM(), metodo: "POST", corpo: { ...corpo, nome: MS } });
   ok(ruim.status === 409 && !(await mandato("sec1")).Fim, "a recusa (o nome já existe) não termina cargo nenhum", res(ruim));
   const r = await rota("EstruturaIgrejas", { acao: "nova", token: ADM(), metodo: "POST", corpo });
-  ok(r.status === 201 && r.body.membrosDoPonto === 5 && r.body.cargosEncerrados === 2, "cadastrada: 5 pessoas passaram e 2 cargos terminaram", res(r));
+  ok(r.status === 201 && r.body.membrosDoPonto === 5 && JSON.stringify(r.body.deixaram.map((x) => `${x.nome}, ${x.cargo}`)) === JSON.stringify(["Pessoa sec1 E2E284, 2º secretário (2027)", "Pessoa tes2 E2E284, 2º tesoureiro (2027)"]),
+    "cadastrada: 5 pessoas passaram e 2 cargos terminaram, com os nomes na resposta", res(r));
   const s = await mandato("sec1"), t = await mandato("tes2");
   ok(s.Fim === HOJE && t.Fim === "2027-03-01" && [s, t].every((x) => x.Motivo === "TIRADO" && x.EncerradoPor === M.adm) && await congDe("sec1") === r.body.congregacaoId,
     "o de hoje termina hoje; o de março, no dia em que começaria", [s, t]);
@@ -72,12 +74,12 @@ async function emancipacao() {
   const pedidoId = pedido.body.pedidoId;
   const ficha = await rota("GestaoExpansao", { acao: "pedido", token: ADM(), query: { pedidoId: String(pedidoId) } });
   const doPedido = await rota("GestaoExpansao", { acao: "pedido", token: SEC(), query: { pedidoId: String(pedidoId) } });
-  const lista = ficha.body.pedido && ficha.body.pedido.deixamOCargo;
-  ok(lista && lista.length === 1 && lista[0].cargo === "1º tesoureiro (2027)" && doPedido.status === 200 && doPedido.body.pedido.deixamOCargo === undefined,
+  const lista = ficha.body.pedido && ficha.body.pedido.naMae && ficha.body.pedido.naMae.deixam;
+  ok(lista && lista.length === 1 && lista[0].cargo === "1º tesoureiro (2027)" && doPedido.status === 200 && doPedido.body.pedido.naMae === undefined,
     "quem decide vê quem deixa o cargo; quem pediu, não", [lista, res(doPedido)]);
   const d = await rota("GestaoExpansao", { acao: "decidir", token: ADM(), metodo: "POST", corpo: { pedidoId, sessaoId: sessao, resultado: "APROVADO", urgencia: true } });
   const m = await mandato("tenda");
-  ok(d.status === 200 && d.body.membrosTransferidos === 1 && m.Fim === HOJE && m.Motivo === "TIRADO" && await trilhas("EstruturaMandatos", m.MandatoId) === 1, "aprovada: o cargo na mãe termina no dia, com a trilha", [res(d), m]);
+  ok(d.status === 200 && d.body.membrosTransferidos === 1 && /Deixou o cargo em Vila Nova E2E284: Pessoa tenda E2E284, 1º tesoureiro \(2027\)\./.test(d.body.mensagem) && m.Fim === HOJE && m.Motivo === "TIRADO" && await trilhas("EstruturaMandatos", m.MandatoId) === 1, "aprovada: o cargo na mãe termina no dia, com a trilha", [res(d), m]);
 }
 
 async function cargoAntigo() {
@@ -92,6 +94,10 @@ async function cargoAntigo() {
   ok(await escalar("SELECT CAST(Encerrada AS INT) FROM SessoesAtivas WHERE SessaoId = @s", { s: sid }) === 1, "a sessão aberta da pessoa cai");
   const p = await rota("MinhaTransferencia", { token: L.PIN(M.antigo2), metodo: "POST", ligado: { matricula: String(M.antigo2) }, corpo: { congregacaoDestinoId: cong.MS } });
   ok(p.status === 200 && p.body.sucesso && /O acesso que você tinha em Vila Nova E2E284 acabou/.test(p.body.mensagem) && await aberto("antigo2") === 0, "a própria pessoa: o mesmo", res(p));
+  const doPonto = await escalar("SELECT ExtensaoId FROM ExtensoesTenda WHERE Nome = N'Porto E2E284'");
+  await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (@m, @p, 'EXTENSAO', @e)", { m: M.antigo3, p: papel, e: doPonto });
+  const e = await rota("GestaoTransferencias", { token: ADM(), metodo: "POST", corpo: { membroId: M.antigo3, congregacaoDestinoId: cong.MS } });
+  ok(e.body.sucesso && /acabou/.test(e.body.mensagem) && await aberto("antigo3") === 0, "o cargo antigo de um ponto de culto da origem: também acaba", res(e));
   const c = await rota("GestaoTransferencias", { token: ADM(), metodo: "POST", corpo: { membroId: M.pastor, congregacaoDestinoId: cong.MS } });
   ok(c.body.sucesso && !/acabou/.test(c.body.mensagem) && !(await mandato("pastor")).Fim, "o pastor de área, transferido pela Geral: o cargo continua", res(c));
 }
@@ -109,6 +115,20 @@ async function dataDeEntrada() {
   const corpo = { membroId: M.semdata, nome: "Pessoa semdata E2E284", congregacaoId: cong.VN, status: "ATIVO", situacaoMembro: "EM_COMUNHAO", dataNascimento: "1980-01-01", sexo: "M", telefone: "91988880284" };
   const edita = await rota("GestaoPessoas", { token: SEC(), metodo: "POST", corpo });
   const cargo = await por("Tesoureiro", "CONGREGACAO", cong.VN, "semdata", { posicao: 2 });
+  // quem volta ao rol em comunhão: a mesma regra; quem já tinha a data fica com ela
+  const congregada = cong1.body.membro.membroId;
+  const base = { nome: "Marta Tres E2E284", congregacaoId: cong.VN, dataNascimento: "1985-05-05", sexo: "F", status: "ATIVO" };
+  const desliga = async (id) => rota("GestaoPessoas", { token: SEC(), metodo: "DELETE", ligado: { membroId: String(id) } });
+  const inativa = await rota("GestaoPessoas", { token: SEC(), metodo: "POST", corpo: { ...base, membroId: congregada, status: "INATIVO", situacaoMembro: "CONGREGADO" } });
+  const d1 = await desliga(congregada), d2 = await desliga(M.volta);
+  const volta = (id, extra) => rota("GestaoPessoas", { token: SEC(), metodo: "POST", corpo: { ...base, membroId: id, situacaoMembro: "EM_COMUNHAO", ...extra } });
+  const semData = await volta(congregada), comData = await volta(congregada, { dataAdmissao: "2027-02-01" });
+  const daVolta = { nome: "Pessoa volta E2E284", dataNascimento: "1980-01-01", sexo: "M" };
+  const apagando = await volta(M.volta, daVolta), mantendo = await volta(M.volta, { ...daVolta, dataAdmissao: "2020-01-01" });
+  const guardada = await escalar("SELECT CONVERT(char(10), DataAdmissao, 23) FROM MembroReferencia WHERE MembroId = @m AND Status = N'ATIVO'", { m: M.volta });
+  ok(inativa.body.sucesso && d1.body.sucesso && d2.body.sucesso, "o congregado fica inativo; as duas saídas do rol", [res(inativa), res(d1), res(d2)]);
+  ok(semData.status === 400 && semData.body.mensagem === "Informe a data de entrada." && comData.body.sucesso, "quem volta em comunhão: com a data", [res(semData), res(comData)]);
+  ok(apagando.status === 403 && mantendo.body.sucesso && guardada === "2020-01-01", "quem foi membro com data e volta: a data fica", [res(apagando), res(mantendo), guardada]);
   ok(edita.body.sucesso && cargo.status === 201, "o membro que já está sem a data: a ficha se edita, e ele recebe o cargo", [res(edita), res(cargo)]);
 }
 
@@ -119,7 +139,7 @@ async function principal() {
     await q("INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero) VALUES (@n, 1, @a, @num)", { n: nome, a: area, num });
     cong[chave] = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: nome });
   }
-  for (const n of ["Altamira", "Tenda"]) {
+  for (const n of ["Altamira", "Tenda", "Porto"]) {
     await q("INSERT INTO ExtensoesTenda (Nome, CongregacaoMaeId, Ativa, AbertaEm) VALUES (@n, @m, 1, '2025-01-01')", { n: `${n} E2E284`, m: cong.VN });
     ponto[n] = await escalar("SELECT ExtensaoId FROM ExtensoesTenda WHERE Nome = @n", { n: `${n} E2E284` });
   }

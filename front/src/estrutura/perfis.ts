@@ -25,7 +25,7 @@ export const ALCANCE: Record<NivelDoCargo, string> = {
 };
 
 /** as funções de cada módulo em cada nível, só para ler */
-export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly string[]>> = {
+const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly string[]>> = {
   financeiro: {
     CONGREGACAO: ["Lançar os dízimos e as ofertas (as folhas do bloco)", "Ligar o dízimo digital a um recibo", "Lançar as saídas da congregação", "Mandar o repasse à Geral",
       "O mural dos dizimistas", "Os relatórios da congregação", "Para onde foram os 60% da congregação"],
@@ -61,10 +61,13 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
   deptos: {
     CONGREGACAO: ["Preencher e enviar o relatório do mês", "A foto do comprovante", "O painel e os resultados da congregação", "O líder do departamento: só o dele"],
     AREA: ["O painel e os resultados da área", "O líder de área do departamento: conferir e corrigir, só o dele"],
-    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda",
-      "O líder geral do departamento: confirmar e corrigir, só o dele"]
+    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda"]
   }
 };
+/** o líder geral de um departamento (#194) tem o papel próprio: só o departamento dele, e quem aceita é a Secretaria Geral */
+const DO_LIDER_GERAL: readonly string[] = ["Confirmar ou corrigir os relatórios, só do departamento dele", "O painel e os resultados do departamento, na igreja toda"];
+export const funcoesDoCargo = (m: ModuloDoPerfil, nivel: NivelDoCargo, papel: string | null): readonly string[] =>
+  (m === "deptos" && papel === "Líder geral pela Estrutura" ? DO_LIDER_GERAL : FUNCOES[m][nivel]);
 
 /** o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" */
 export function cargoEmMinusculas(nome: string): string {

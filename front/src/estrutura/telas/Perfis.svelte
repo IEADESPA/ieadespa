@@ -21,7 +21,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
   import { ir } from "../estado.svelte";
-  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, ORDEM, despesasDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
+  import { MODULOS, funcoesDoCargo, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, ORDEM, despesasDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
     from "../perfis";
   import type { DespesasDoPerfil } from "../perfis";
   import type { ModuloDoPerfil, PerfilDoCargo, PerfisDosCargos, PerfilSalvo, QuemTemOCargo } from "../tipos";
@@ -131,7 +131,7 @@
 {/snippet}
 
 {#snippet funcoes(c: PerfilDoCargo, m: ModuloDoPerfil, max: number)}
-  {@const L = FUNCOES[m][c.nivel]}
+  {@const L = funcoesDoCargo(m, c.nivel, c.papel)}
   {@const V = max && !todasFuncoes ? L.slice(0, max) : L}
   <div class="caixa">
     <div class="caixa-topo">

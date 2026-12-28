@@ -238,7 +238,7 @@ async function perfilDoDepartamento(largura) {
     .map((x) => `${x.querySelector(".mod-nome").textContent.trim()}:${x.getAttribute("aria-checked")}`).join());
   ok(await clicar(s.page, ".sv.estrutura .perfis button.linha", "Líder local da UMADESPA"), `${rot}: toca no líder local da UMADESPA`);
   await calmo(s.page);
-  ok(await modulos() === "Membros:false,Financeiro:false,Estrutura:false,Departamentos:true", `${rot}: só o módulo Departamentos ligado`, await modulos());
+  ok(await modulos() === "Membros:false,Financeiro:false,Estrutura:false,Departamentos:true,Despesas:false", `${rot}: só o módulo Departamentos ligado`, await modulos());
   const t = limpo(await textoTela(s.page));
   ok(t.includes("Preencher e enviar o relatório do mês") && t.includes("só o dele"), `${rot}: as funções do módulo, só do departamento dele`, t.slice(-500));
   await foto(s, "perfis-departamento");
@@ -247,7 +247,7 @@ async function perfilDoDepartamento(largura) {
   ok(await clicar(s.page, ".sv.estrutura .perfis button.linha", "Líder geral da UMADESPA"), `${rot}: toca no líder geral da UMADESPA`);
   await calmo(s.page);
   const g = limpo(await textoTela(s.page));
-  ok(g.includes("Líder geral pela Estrutura") && g.includes("O líder geral do departamento: confirmar e corrigir, só o dele"), `${rot}: o papel e as funções do líder geral`, g.slice(-700));
+  ok(g.includes("Líder geral pela Estrutura") && g.includes("Confirmar ou corrigir os relatórios, só do departamento dele") && !g.includes("Conferir, aceitar") && !g.includes("os prazos"), `${rot}: o papel e as funções do líder geral`, g.slice(-700));
   const c = await cortes(s.page);
   ok(!c.length, `${rot}: nada cortado`, c);
   await foto(s, "perfis-lider-geral");

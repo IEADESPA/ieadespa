@@ -12,7 +12,8 @@ const VINCULOS = [["CONJUGE", "Cônjuge de", null, null, 1204], ["PAI_FILHO", "P
 const TIPOS = VINCULOS.map(([codigo, umLado, outroLado, grau, ligacoes], i) => ({ tipoVinculoId: i + 1, codigo, umLado, outroLado, grau, ligacoes }));
 const parente = (vinculoId, outraPessoaId, outraPessoaNome, tipoCodigo, rotulo, parentesco, grau) => ({ vinculoId, outraPessoaId, outraPessoaNome, tipoCodigo, rotulo, parentesco, grau, responsavelLegal: false });
 const PARENTES = [parente(1, 4102, "Pedro Alencar Teste", "AVO_NETO", "Neto(a) de", "neto dela", 2), parente(2, 4103, "Sônia Alencar Teste", "PAI_FILHO", "Filho(a) de", "filha dela", 1),
-  parente(3, 4104, "Gerson Brito Teste", "CUNHADO", "Cunhado(a) de", "cunhado dela", 2), parente(4, 4105, "Osmar Alencar Teste", "CONJUGE", "Cônjuge de", "cônjuge dela", null)];
+  parente(3, 4104, "Gerson Brito Teste", "CUNHADO", "Cunhado(a) de", "cunhado dela", 2), parente(4, 4105, "Osmar Alencar Teste", "CONJUGE", "Cônjuge de", "cônjuge dela", null),
+  parente(5, 4106, "Noé Alencar Teste", "PAI_FILHO", "Pai ou mãe de / Filho(a) de", "pai/mãe ou filho(a)", 1)];
 
 function responder(estado, metodo, u, corpo) {
   const p = u.pathname.replace(/^\/api/, "");
@@ -98,11 +99,24 @@ async function aFicha(largura) {
   await s.page.waitForSelector("ul.parentes li", { timeout: 15000 }).catch(() => null);
   await calmo(s.page);
   const linhas = await s.page.evaluate(() => [...document.querySelectorAll("ul.parentes li")].map((l) => l.innerText.replace(/\s+/g, " ").trim().toLowerCase()));
-  const esperado = [["neto dela", "2º grau"], ["filha dela", "1º grau"], ["cunhado dela", "2º grau"], ["cônjuge dela", "casal"]];
-  ok(linhas.length === 4 && esperado.every((e, i) => e.every((t) => linhas[i].includes(t))), `${rot}: o parentesco e o grau de cada um`, linhas);
+  const esperado = [["neto dela", "2º grau"], ["filha dela", "1º grau"], ["cunhado dela", "2º grau"], ["cônjuge dela", "casal"], ["pai/mãe ou filho(a)", "1º grau"]];
+  ok(linhas.length === 5 && esperado.every((e, i) => e.every((t) => linhas[i].includes(t))), `${rot}: o parentesco e o grau de cada um`, linhas);
   await s.page.evaluate(() => document.querySelector("ul.parentes").scrollIntoView({ block: "center" }));
   await pausa(200);
   await foto(s, "construido-ficha");
+  // ligar: as opções têm nome, e a tela diz de quem é o rótulo
+  const campo = await s.page.evaluateHandle(() => [...document.querySelectorAll(".acao input")].find((x) => x.offsetParent !== null));
+  await campo.asElement().type("Bruno");
+  await pausa(900); await calmo(s.page);
+  await clicar(s.page, ".acao button", "~Bruno Teste Lima");
+  await clicar(s.page, ".acao button", "Qual é o vínculo");
+  const acao = await s.page.evaluate(() => [...document.querySelectorAll(".acao")].find((x) => x.offsetParent !== null).innerText.replace(/\s+/g, " "));
+  ok(TIPOS.every((t) => acao.includes(t.umLado)) && acao.includes("O que essa pessoa é de quem está nesta ficha?"), `${rot}: ligar mostra as 8 opções com nome e como escolher`, acao);
+  await foto(s, "construido-ligar");
+  await clicar(s.page, ".acao [role=option]", "Avô ou avó de");
+  await clicar(s.page, ".acao button", "Ligar à ficha");
+  const pedido = s.estado.pedidos.find((p) => p.caminho === "/vinculos-familiares" && p.metodo === "POST");
+  ok(pedido && pedido.corpo.membroId === 4101 && pedido.corpo.membroParenteId === 4102 && pedido.corpo.tipoVinculoId === 6, `${rot}: vai a pessoa da ficha, a outra e o vínculo`, pedido);
   const c = await s.page.evaluate(() => [...document.querySelectorAll("ul.parentes *")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length);
   ok(c === 0 && (await semRolagemLado(s.page)), `${rot}: nada sai da tela`);
   ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);

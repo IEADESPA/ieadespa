@@ -79,9 +79,23 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
   - **O cargo da Geral que já estava no sistema** aparece no alto do Painel: "Presidente: Fulano, espera a confirmação".
     Até confirmar, ele não dá o acesso nem a cadeira. Quem confirma é quem poderia pôr no cargo, e nunca a própria
-    pessoa: confira o nome, toque na linha e toque de novo em **Sim**. Se a pessoa não for a certa, não confirme e
-    avise quem cuida do sistema. O cargo posto por esta tela já nasce confirmado.
+    pessoa: confira o nome, toque na linha e toque de novo em **Sim**. Se a pessoa não for a certa, não confirme: toque
+    em **Não é esta pessoa? Tirar do cargo**, logo embaixo. O cargo posto por esta tela já nasce confirmado.
   - Quem precisa agir já em dezembro é posto duas vezes no mesmo cargo: primeiro com 01/01, depois com a data de hoje.
+- **Tirar do cargo:** para quem foi posto por engano ou precisa sair antes do fim. Quem pode pôr aquele cargo também pode
+  tirar; ninguém tira a si mesmo.
+  1. Toque em **Tirar ›** ao lado do nome: na diretoria da ficha da congregação ou da área; ou, na Geral, em Perfis de
+     acesso › o cargo › **Quem tem este cargo** (é onde estão os cargos da Geral).
+  2. Confira o nome e o cargo, escreva o motivo e toque em **Tirar do cargo**. A tela pergunta de novo: **Sim, tirar do
+     cargo**. O sistema pode pedir a confirmação reforçada.
+  - O acesso e a cadeira que vieram do cargo acabam na hora, e quem estava com o sistema aberto entra de novo. O que foi
+    dado à parte em Permissões, a senha e o cadastro não mudam.
+  - O cargo volta a ficar vago, e outra pessoa pode entrar no mesmo dia. O termo já aceito e o histórico continuam
+    guardados, com quem tirou, quando e o motivo.
+  - Vale também para quem ainda espera a confirmação, para quem não aceitou o termo e para quem foi posto para 01/01.
+  - A última pessoa que administra os acessos não sai: antes, dê a permissão a outra.
+  - Exemplo: em 30/12 a Geral põe o irmão errado como Tesoureiro Geral. Ela tira, escreve "posto por engano", e põe o
+    certo no mesmo dia.
 - **De 20 a 31 de dezembro,** o "Começa em" já vem com 01/01 do ano seguinte, em todo cargo (congregação, área e Geral). Dá para
   mudar; com uma data deste ano, um aviso diz "Este cargo acaba em 31/12". Enquanto o dia não chega, a pessoa entra com a senha
   dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
@@ -132,9 +146,15 @@ acesso ao sistema. Um aceite só vale para as três.
   cargo: quem cadastra e corrige é a secretaria.
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
-  pessoa não entra mais pelo cargo. Ela continua a entrar como membro, para ver os próprios dados. Enquanto a medida
-  existir, **só a Geral** pode pôr essa pessoa num cargo de novo; o dirigente e a área veem "Só a Geral pode pôr esta
-  pessoa em cargo.".
+  pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios
+  dados. Quem tinha acesso dado em **Permissões** não entra até a Geral pôr a pessoa num cargo de novo.
+  - Enquanto a medida valer, **só a Geral** pode pôr essa pessoa num cargo; o dirigente e a área veem "Só a Geral pode pôr
+    esta pessoa em cargo.".
+  - **Quando a Geral põe de volta num cargo**, a medida deixa de valer e a pessoa volta a entrar na hora, com a mesma
+    senha. O acesso do cargo segue a regra de sempre: vale depois do termo aceito, na data em que o cargo começa. Se vier
+    uma medida nova, ela fecha de novo.
+  - **Em Permissões › Conceder em lote** (o mesmo acesso a várias pessoas de uma vez), quem tem a medida fica
+    de fora, e a lista diz o motivo. Para repor, a Geral dá o cargo só a essa pessoa.
 - Cada pessoa vê os próprios cargos em **Minha vida › O meu acesso no sistema**: onde vê cada módulo e por qual cargo,
   e o que ainda falta para um cargo valer.
 

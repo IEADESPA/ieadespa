@@ -962,6 +962,110 @@ async function confirmarCargo(largura) {
   ok(l && !l.botao && l.cabe, `${rot}: e em "Tudo" vê o aviso, sem o botão`, l);
   await fecha(s, `${rot} (sem as Permissões)`);
 }
+// #271: "Tirar do cargo", das três entradas (a diretoria da ficha, "Quem tem este cargo" e o aviso do painel), com o motivo, a pergunta e a recusa.
+async function tirarDoCargo(largura) {
+  const notebook = largura >= 1000, NOME = "Pr. João Batista dos Santos Albuquerque Teste", MOTIVO = "Posto por engano: era outro irmão com o mesmo nome.";
+  const telaDe = (id) => ({ sucesso: true, hoje: "2026-12-30", mandatoId: id, pessoa: NOME, rotulo: id === 9201 ? "1º secretário" : "Tesoureiro Geral",
+    lugar: id === 9201 ? { tipo: "CONGREGACAO", id: 7, nome: "Vila Nova" } : { tipo: "GLOBAL", id: null, nome: "a Geral" }, situacao: id === 9201 ? "no cargo até 31/12/2026" : "espera a confirmação",
+    vai: [{ icone: "fechar", forte: id === 9201 ? "O acesso que veio do cargo acaba na hora." : "O acesso e a cadeira que vieram do cargo acabam na hora.", texto: " Se a pessoa estiver com o sistema aberto, ela entra de novo." },
+      { icone: "cadeado", forte: "O que foi dado à parte em Permissões não muda.", texto: " A senha e o cadastro também ficam." },
+      { icone: "maleta", forte: "O cargo volta a ficar vago.", texto: " Outra pessoa pode entrar no mesmo dia." },
+      { icone: "doc", forte: "Fica guardado quem tirou, quando e o motivo.", texto: " O termo já assinado e o histórico não se apagam." }] });
+  const responderAqui = ({ pode = true, recusa = null } = {}) => (estado, metodo, u, corpo) => {
+    const p = u.pathname.replace(/^\/api/, ""), t = /^\/estrutura\/tirar\/(\d+)$/.exec(p);
+    if (t) {
+      estado.pedidos.push({ caminho: p, metodo, corpo });
+      if (metodo === "GET") return { status: 200, corpo: telaDe(Number(t[1])) };
+      if (recusa) return { status: 409, corpo: { sucesso: false, mensagem: recusa } };
+      estado.tirado = true;
+      const x = telaDe(Number(t[1]));
+      return { status: 200, corpo: { sucesso: true, mandatoId: x.mandatoId, rotulo: x.rotulo, lugar: x.lugar.nome, nome: NOME } };
+    }
+    const r = responder(estado, metodo, u, corpo);
+    if (!r || !r.corpo || r.status !== 200) return r;
+    if (p === "/estrutura/painel") r.corpo = { ...r.corpo, precisa: [...(estado.tirado ? [] : [{ chave: "confirmar:9101", icone: "chave", tom: "verm", titulo: `Tesoureiro Geral: ${NOME}`, sub: "espera a confirmação de quem dá os acessos", meu: true,
+      acao: { rotulo: "Confirmar", tela: "confirmar", mandatoId: 9101 }, etiqueta: null, depois: "até confirmar, o cargo não dá o acesso nem a cadeira", tirar: 9101 }]), ...r.corpo.precisa] };
+    if (/^\/estrutura\/(congregacoes|areas)\/\d+$/.test(p)) {
+      let n = 0;
+      r.corpo = { ...r.corpo, diretoria: { ...r.corpo.diretoria, linhas: r.corpo.diretoria.linhas.map((l) => (l.vago ? { ...l, proximo: { mandatoId: 9202, nome: NOME, inicio: "2027-01-01", texto: `${NOME} começa em 01/01/2027`, ...(pode ? { podeTirar: true } : {}) } }
+        : { ...l, mandatoId: n ? 9300 + n : 9201, ...(n++ ? {} : { nome: NOME }), ...(pode ? { podeTirar: true } : {}) })) } };
+    }
+    if (/^\/estrutura\/perfis\/\d+$/.test(p) && metodo === "GET") r.corpo = { ...r.corpo, pessoas: [...r.corpo.pessoas.map((x, i) => ({ ...x, mandatoId: 9401 + i, ...(i ? {} : { podeTirar: true }) })),
+      { mandatoId: 9450, nome: NOME, rotulo: "Presidente", lugar: "a Geral", numero: null, valendo: true, comeca: "2027-01-01", podeTirar: true }] };
+    return r;
+  };
+  const pedidos = (s, metodo) => s.estado.pedidos.filter((x) => /^\/estrutura\/tirar\//.test(x.caminho) && x.metodo === metodo);
+  const TELA = ".sv.estrutura .tirar";
+  const abriu = (s) => s.page.waitForSelector("#tirar-motivo", { timeout: 10000 }).then(() => true).catch(() => false);
+  const escrever = async (s, texto) => { await s.page.evaluate((v) => { const e = document.querySelector("#tirar-motivo"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, texto); await calmo(s.page); };
+  // o "Tirar ›" tem o nome de quem sai para o leitor de tela e, no celular, a altura do dedo
+  const botoes = (page) => page.evaluate(() => [...document.querySelectorAll(".sv.estrutura button.tirar")].filter((b) => b.offsetParent !== null).map((b) => ({ rotulo: b.getAttribute("aria-label"), alto: Math.round(b.getBoundingClientRect().height), cabe: b.getBoundingClientRect().right <= document.documentElement.clientWidth + 1 })));
+
+  // 1. a diretoria da congregação: quem está e quem ainda vai começar
+  let rot = `tirar ${largura} (ficha)`;
+  let s = await abrir("local", largura, { responder: responderAqui() });
+  await menu(s.page, "Ficha da congregação");
+  await s.page.waitForSelector(".sv.estrutura .ficha .linhas", { timeout: 10000 }).catch(() => null);
+  const bs = await botoes(s.page);
+  ok(bs.length > 1 && bs.every((b) => b.cabe && /^Tirar .+ do cargo \(.+\)$/.test(b.rotulo) && (notebook || b.alto >= 44)), `${rot}: o "Tirar ›" em cada um, inteiro, com o nome para o leitor de tela`, bs);
+  await rolarPara(s.page, ".sv.estrutura .linhas li", "");
+  await foto(s, "271-1-diretoria");
+  await clicar(s.page, ".sv.estrutura .linhas button.tirar", "Tirar");
+  ok(await abriu(s), `${rot}: abre a tela`);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes(NOME) && t.includes("1º secretário · Vila Nova") && t.includes("O que vai acontecer") && t.includes("não se apagam"), `${rot}: diz quem sai, de que cargo e o que vai acontecer`, t.slice(0, 500));
+  await clicar(s.page, `${TELA} button`, "Tirar do cargo");
+  ok(limpo(await textoTela(s.page)).includes("Escreva o motivo") && !pedidos(s, "POST").length, `${rot}: sem o motivo, não pergunta nem manda`);
+  await escrever(s, MOTIVO);
+  await foto(s, "271-2-tela");
+  await clicar(s.page, `${TELA} button`, "Tirar do cargo");
+  t = limpo(await textoTela(s.page));
+  ok(t.includes(`Tirar ${NOME} do cargo (1º secretário, Vila Nova)?`) && !pedidos(s, "POST").length, `${rot}: o 1º toque pergunta e não manda nada`, t.slice(-300));
+  await rolarPara(s.page, `${TELA} .pergunta button`, "Não");
+  await foto(s, "271-3-pergunta");
+  await clicar(s.page, `${TELA} button`, "Não");
+  ok(!(await visivel(s.page, `${TELA} button`, "Sim, tirar")) && !pedidos(s, "POST").length, `${rot}: o "Não" desfaz a pergunta`);
+  await clicar(s.page, `${TELA} button`, "Tirar do cargo"); await clicar(s.page, `${TELA} button`, "Sim, tirar do cargo");
+  await s.page.waitForSelector(".sv.estrutura .ficha .linhas", { timeout: 10000 }).catch(() => null);
+  const posts = pedidos(s, "POST");
+  ok(posts.length === 1 && posts[0].caminho === "/estrutura/tirar/9201" && posts[0].corpo.motivo === MOTIVO && (await visivel(s.page, ".sv.estrutura .linhas li", "")), `${rot}: o "Sim" manda uma vez, com o motivo, e volta para a diretoria`, posts);
+  await fim(s, rot, { medirCortes: true });
+
+  // quem não põe o cargo não vê o "Tirar"
+  s = await abrir("local", largura, { responder: responderAqui({ pode: false }) });
+  await menu(s.page, "Ficha da congregação");
+  await s.page.waitForSelector(".sv.estrutura .ficha .linhas", { timeout: 10000 }).catch(() => null);
+  ok(!(await botoes(s.page)).length, `${rot}: quem não pode não vê o "Tirar"`);
+  await fim(s, `${rot} (não pode)`);
+
+  // 2. o aviso do painel de quem espera a confirmação, e a recusa do servidor
+  rot = `tirar ${largura} (painel)`;
+  s = await abrir("geral", largura, { responder: responderAqui({ recusa: "Este cargo já acabou." }) });
+  await s.page.waitForSelector(".sv.estrutura .avisos .aviso", { timeout: 10000 }).catch(() => null);
+  await foto(s, "271-4-painel");
+  ok(await clicar(s.page, ".sv.estrutura .avisos button", "Não é esta pessoa? Tirar do cargo"), `${rot}: o aviso leva ao "Tirar do cargo"`);
+  ok(await abriu(s) && limpo(await textoTela(s.page)).includes("espera a confirmação"), `${rot}: abre a tela com a situação`);
+  ok(!s.estado.pedidos.some((x) => /confirmar/.test(x.caminho)), `${rot}: sem confirmar ninguém no caminho`);
+  await escrever(s, MOTIVO);
+  await clicar(s.page, `${TELA} button`, "Tirar do cargo"); await clicar(s.page, `${TELA} button`, "Sim, tirar do cargo");
+  ok(limpo(await textoTela(s.page)).includes("Este cargo já acabou.") && (await s.page.evaluate(() => document.querySelector("#tirar-motivo").value)) === MOTIVO, `${rot}: a recusa aparece e o motivo escrito fica`);
+  await fim(s, rot, { medirCortes: true });
+
+  // 3. "Quem tem este cargo", com quem ainda vai começar
+  rot = `tirar ${largura} (perfis)`;
+  s = await abrir("geral", largura, { responder: responderAqui() });
+  await menu(s.page, "Perfis de acesso");
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .perfis button", "~Presidente");
+  await clicar(s.page, ".sv.estrutura .perfis button", "Quem tem este cargo");
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Quem está no cargo hoje (2)") && t.includes("começa em 01/01/2027") && (await botoes(s.page)).length === 2, `${rot}: a conta é só de quem está hoje; quem vai começar vem com o dia; o "Tirar ›" só onde pode`, [t.slice(-400), await botoes(s.page)]);
+  await rolarPara(s.page, ".sv.estrutura .perfis .quem li", "Pr. João");
+  await foto(s, "271-5-quem-tem");
+  await clicar(s.page, ".sv.estrutura .perfis button.tirar", "Tirar");
+  ok(await abriu(s) && pedidos(s, "GET").some((x) => x.caminho === "/estrutura/tirar/9401"), `${rot}: abre a tela da pessoa tocada`);
+  await fim(s, rot, { medirCortes: true });
+}
 async function anoSeguinte(largura) {
   const HOJE = "2026-12-30", notebook = largura >= 1000;
   const NOVO = "Pr. João Batista dos Santos Teste começa em 01/01/2027", DE_NOVO = "continua a partir de 01/01/2027";
@@ -1266,6 +1370,7 @@ async function notebook() {
   await cargosDaGeral(L);
   await fimDoAno(L);
   await confirmarCargo(L);
+  await tirarDoCargo(L);
   await anoSeguinte(L);
   await termosDosDoisAnos(L);
   s = await abre("area", L);
@@ -1292,6 +1397,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
   confirmar: [confirmarCargo],
+  tirar: [tirarDoCargo],
   fimDoAno: [fimDoAno],
   anoSeguinte: [anoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],

@@ -15,6 +15,9 @@
 // POST /api/estrutura/lembrar/{mandatoId} -> "Lembrar": o aviso no sino de quem foi posto no cargo e ainda não aceitou o termo
 // POST /api/estrutura/confirmar/{mandatoId} -> #242: confirmar o cargo da Geral que já existia (o acesso e a cadeira; só quem o poria, com a confirmação
 //                                            reforçada: 428 até a chave do aparelho; shared/estruturaConfirmarDb.js)
+// GET  /api/estrutura/tirar/{mandatoId}  -> #271 "Tirar do cargo": quem é, a situação do cargo e o que vai acontecer (quem pode pôr aquele cargo, nunca a si mesmo)
+// POST /api/estrutura/tirar/{mandatoId}  -> { motivo } o cargo acaba hoje, com o acesso, a cadeira e as sessões; o porquê fica na trilha (a confirmação
+//                                            reforçada: 428 até a chave do aparelho; shared/estruturaTirarDb.js)
 // GET  /api/estrutura/sem-cargo           -> F6c (r36-varios "dar"): os acessos sem cargo de hoje, os perfis que se podem dar, os lugares e o máximo (só a Geral)
 // GET  /api/estrutura/sem-cargo/quem?busca= -> a busca de "Quem" (só a Geral)
 // POST /api/estrutura/sem-cargo           -> { membroId, perfilCargoId, lugar, fim, motivo } dar o acesso sem cargo, a exceção (só a Geral, com a confirmação
@@ -46,14 +49,15 @@ const semCargoDb = require("../shared/estruturaSemCargoDb");
 const variosDb = require("../shared/estruturaVariosCargos");
 const vagoDb = require("../shared/estruturaVagoDb");
 const confirmarDb = require("../shared/estruturaConfirmarDb");
+const tirarDb = require("../shared/estruturaTirarDb");
 const viradaRegras = require("../shared/estruturaVirada");
 const viradaDb = require("../shared/estruturaViradaDb");
 const anoDb = require("../shared/estruturaDiretoriaDoAnoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "virada", "diretoria-do-ano"],
-  POST: ["mandatos", "perfis", "lembrar", "confirmar", "sem-cargo", "subir", "virada"] };
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "tirar", "virada", "diretoria-do-ano"],
+  POST: ["mandatos", "perfis", "lembrar", "confirmar", "sem-cargo", "subir", "tirar", "virada"] };
 const MODULOS = ["membros", "financeiro", "estrutura"];
 // os módulos do perfil: uma lista só com os três, sem repetir (vai na ordem da tela); qualquer outra coisa é null
 function lerModulos(corpo) {
@@ -167,6 +171,23 @@ module.exports = async function (context, req) {
       responder(r.status, r.body);
       return;
     }
+    if (acao === "tirar") {
+      const mandatoId = auth.idDeRota(dados.id);
+      if (!mandatoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
+      if (metodo === "GET") {
+        const r = await tirarDb.tela(await getPool(), visao, mandatoId, hoje);
+        if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+        responder(200, { sucesso: true, hoje, ...r.tela });
+        return;
+      }
+      const { motivo, erro } = regras.lerMotivo(req.body && typeof req.body === "object" ? req.body.motivo : undefined);
+      if (erro) { responder(400, { sucesso: false, mensagem: erro }); return; }
+      if (!auth.exigirFatorRecente(req, context)) return;
+      const r = await tirarDb.tirar(await getPool(), visao, mandatoId, motivo, hoje);
+      if (r.erro) { responder(r.erro.status, r.erro.body); return; }
+      responder(r.status, r.body);
+      return;
+    }
     if (acao === "perfis") {
       // só a Secretaria Geral cuida dos perfis (r35/r36); GET sem id: os perfis; GET com id: quem tem o cargo; POST com o id do cargo: salvar
       if (regras.nivelDaVisao(visao) !== "geral") { responder(403, { sucesso: false, mensagem: "Os perfis de acesso, só a Secretaria Geral cuida." }); return; }
@@ -176,7 +197,7 @@ module.exports = async function (context, req) {
       const cargoId = auth.idDeRota(dados.id);
       if (metodo === "GET") {
         if (!cargoId) { responder(400, { sucesso: false, mensagem: "Cargo inválido." }); return; }
-        const quem = await perfisDb.quemTem(await getPool(), cargoId, hoje);
+        const quem = await perfisDb.quemTem(await getPool(), visao, cargoId, hoje);
         if (!quem) { responder(404, { sucesso: false, mensagem: "Cargo não encontrado." }); return; }
         responder(200, { sucesso: true, ...quem });
         return;
@@ -272,7 +293,7 @@ module.exports = async function (context, req) {
     responder(200, { sucesso: true, ...ficha });
   } catch (e) {
     context.log.error("[Estrutura]", acao, e && e.message);
-    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "confirmar" || (acao === "subir" && metodo === "POST") ? "Não deu para confirmar agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
+    const falha = acao === "mandatos" ? "Não deu para dar a posse agora." : acao === "confirmar" || (acao === "subir" && metodo === "POST") ? "Não deu para confirmar agora." : acao === "tirar" && metodo === "POST" ? "Não deu para tirar do cargo agora." : acao === "perfis" && metodo === "POST" ? "Não deu para salvar o perfil agora." : acao === "lembrar" ? "Não deu para lembrar agora."
       : acao === "sem-cargo" && metodo === "POST" ? (dados.id ? "Não deu para tirar o acesso agora." : "Não deu para dar o acesso agora.")
       : acao === "virada" && metodo === "POST" ? (dados.id ? "Não deu para marcar agora." : "Não deu para mandar os termos agora.") : "Não deu para abrir a Estrutura agora.";
     responder(500, { sucesso: false, mensagem: `${falha} Tente de novo em instantes.` });

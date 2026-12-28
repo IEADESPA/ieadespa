@@ -51,7 +51,7 @@ console.log(`== a chave está ${ligada ? "LIGADA" : "DESLIGADA"} (${paginas.leng
 const politica = ler("privacidade/index.html").replace(/\s+/g, " ");
 ok(politica.includes("ficam guardados no Brasil") && politica.includes("que ficam nos Estados Unidos") && !/sem transferência internacional/i.test(politica), "a política diz que os dados ficam no Brasil e passam pelos Estados Unidos");
 if (!ligada) {
-  ok(politica.includes("(“Quero me cadastrar”, que hoje está fechado)") && !/janeiro de 2027/.test(politica), "a política, com o cadastro fechado: diz que está fechado, sem data nem prazo de janeiro");
+  ok(politica.includes("(“Quero me cadastrar”, que hoje está fechado)"), "a política, com o cadastro fechado: diz que está fechado");
   const comLink = paginas.filter((p) => fs.readFileSync(p, "utf8").includes(LINK)).map((p) => path.relative(dist, p));
   ok(comLink.length === 0, `nenhuma página tem o botão "Quero me cadastrar"${comLink.length ? ` (tem em ${comLink.length}: ${comLink.slice(0, 5).join(", ")})` : ""}`);
   ok(cadastro.includes(AVISO), "a página do cadastro mostra o aviso");

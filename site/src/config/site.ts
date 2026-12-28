@@ -52,9 +52,10 @@ export const siteConfig = {
   /**
    * "Quero me cadastrar" (o cadastro de membros pelo site, #100). São DUAS chaves, que andam juntas no mesmo pull request para a main: esta (o
    * botão do cabeçalho e o formulário) e a do servidor (site/api/src/lib/cadastroPeloSite.js, que aceita ou recusa o envio). Para abrir, as duas
-   * em `true`; para fechar, as duas em `false`. Se não combinarem, o site não monta (scripts/testes/cadastro-chaves-unidade.cjs, no `npm run
-   * build`). Só se abre com a importação do cadastro de membros concluída e as secretarias com acesso à fila. Fechado, o botão some e a página
-   * mostra só um aviso; quem já estava com o formulário aberto recebe a recusa ao enviar.
+   * em `true`; para fechar, as duas em `false`, sem mexer no teste (ele aceita as duas abertas ou as duas fechadas). Reverter o pull request que
+   * abriu também fecha, mas tira da política a data e os prazos do que já chegou. Se não combinarem, o site não monta
+   * (scripts/testes/cadastro-chaves-unidade.cjs, no `npm run build`). Só se abre com a importação do cadastro de membros concluída e as
+   * secretarias com acesso à fila. Fechado, o botão some e a página mostra só um aviso; quem já estava com o formulário aberto recebe a recusa ao enviar.
    * Teste: `node scripts/testes/cadastro-pelo-site.cjs` depois do `npm run build`.
    */
   cadastroPeloSite: true,

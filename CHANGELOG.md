@@ -7,7 +7,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 ## 01/01/2027
 
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
-  secretaria da congregação conferir e aceitar.
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 
 ## 28/12/2026
 

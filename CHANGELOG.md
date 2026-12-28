@@ -11,6 +11,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
   o pagamento. A Geral escolhe, em Perfis de acesso, quem cadastra e quem só vê.
 
+- **O aluguel sai antes de dividir (#217, PR #237):** a despesa fixa que a Tesouraria Geral paga (o aluguel, a parcela do lote) é tirada
+  do que a congregação arrecadou antes dos 60% e 40%. A conta se faz sozinha quando a Geral aceita o repasse e aparece no recibo, no
+  caixa e no relatório do mês.
+
 ## 23/12/2026
 
 - **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no

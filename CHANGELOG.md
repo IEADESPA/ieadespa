@@ -4,6 +4,12 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Para janeiro de 2027 (depois do lançamento)
+
+- **Vínculos de família até o 2º grau (#245):** a secretaria pode ligar também avô e neto, cunhado, padrasto e enteado, e o avô do
+  cônjuge. Na ficha, cada parente aparece com o que ele é e o grau ("neto dela · 2º grau"). A Secretaria Geral vê a lista inteira, com
+  quantas ligações há de cada uma, no módulo novo **Configurações**. As ligações já feitas não mudam.
+
 ## 23/12/2026
 
 - **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de

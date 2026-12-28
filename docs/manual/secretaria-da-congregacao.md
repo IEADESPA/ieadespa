@@ -51,6 +51,11 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   pílulas do alto).
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
+- **Para ligar um parente:** na ficha, abra **Família › Parentes no cadastro**, procure o parente, escolha o vínculo e toque em
+  **Ligar à ficha**. O vínculo se lê **a partir da pessoa da ficha**. Exemplo: na ficha da Rute, avó do Pedro, procure o Pedro e
+  escolha "Avô ou avó de". Liga-se de um lado só: na ficha do Pedro, a Rute aparece sozinha como "avó dele". Confira na lista;
+  se saiu ao contrário, toque em **Desligar** e ligue de novo.
+- **O grau** aparece ao lado de cada parente (casal, 1º ou 2º grau). Tio, sobrinho e primo não entram: passam do 2º grau.
 - **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e

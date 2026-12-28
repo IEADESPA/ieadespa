@@ -12,6 +12,7 @@ const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
+const { nomeNosCargos } = require("../shared/departamentosIgreja");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
@@ -58,7 +59,10 @@ const CATALOGOS = {
   },
   departamentos: {
     tabela: "Departamentos", chave: "DepartamentoId", idField: "departamentoId",
-    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit }
+    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
+    // #244: o departamento novo nasce, com a idade e o porquê, em Configurações (api/DepartamentosIgreja); aqui, só o nome
+    soEdita: ["nome"], caminho: "O departamento ou a secretaria se cria, e se exclui enquanto está vazio, em Configurações › Departamentos. Aqui só se muda o nome.",
+    aposAtualizar: (pool, antes, depois) => nomeNosCargos(pool, depois.departamentoId, depois.nome)
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.

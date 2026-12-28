@@ -7,6 +7,8 @@
 //        CPF que já está numa ficha NÃO deixa concluir: no escopo de quem cadastra, devolve a ficha (matrícula e nome, para ir até ela); FORA do escopo, só
 //        "já tem cadastro" e o caso vai à Secretaria Geral (sem nome, congregação ou matrícula da outra ficha). Nome + nascimento parecidos: só aviso, e só das
 //        fichas que quem cadastra alcança. Com limite por pessoa (a conferência não pode virar um buscador de quem é da Igreja).
+//   GET  /api/cadastro/departamento?nascimento=&sexo=&estadoCivil=   (permissão "pessoas") → { departamento: { departamentoId, idade } | null }: o departamento
+//        que a idade diz (#244, shared/departamentoDaIdade.js), que a tela sugere e a secretaria pode trocar.
 //   GET  /api/cadastro/casos?situacao=ABERTO|RESOLVIDO   — os casos (só a Secretaria Geral)
 //   POST /api/cadastro/resolver-caso/{id}  { nota }       — dar o caso por resolvido (só a Secretaria Geral)
 const auth = require("../shared/auth");
@@ -16,6 +18,8 @@ const { criarLimitador } = require("../shared/limiteTaxa");
 const pdb = require("../shared/preCadastroDb");
 const { conferirDatasDaFicha } = require("../shared/fichaEntrada");
 const { hojeBrasilia } = require("../shared/dataBrasilia");
+const daIdade = require("../shared/departamentoDaIdade");
+const { ESTADOS_CIVIS } = require("../shared/edicaoFicha");
 
 // 40 conferências por minuto por pessoa (a tela confere ao terminar de digitar cada campo; mais que isso é varredura)
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 40 });
@@ -42,6 +46,13 @@ module.exports = async function (context, req) {
       email: textoOuNulo(corpo.email), telefone: typeof corpo.telefone === "string" || typeof corpo.telefone === "number" ? String(corpo.telefone) : null
     });
     return responder(context, 200, { sucesso: true, ...r });
+  }
+
+  if (acao === "departamento" && req.method === "GET") {
+    const { nascimento, sexo, estadoCivil } = req.query || {}, hoje = hojeBrasilia();
+    if (typeof nascimento !== "string" || !nascimento || conferirDatasDaFicha({ dataNascimento: nascimento }, hoje)) return responder(context, 400, { sucesso: false, mensagem: "Data de nascimento inválida." });
+    const departamento = await daIdade.sugerir(pool, { nascimento, sexo: sexo === "M" || sexo === "F" ? sexo : null, estadoCivil: ESTADOS_CIVIS.includes(estadoCivil) ? estadoCivil : null }, hoje);
+    return responder(context, 200, { sucesso: true, departamento });
   }
 
   if (acao === "casos" || acao === "resolver-caso") {

@@ -93,10 +93,10 @@ describe("ESCRITA: só o nível GERAL", () => {
     expect(mockConsultas.filter(q => /INSERT|UPDATE|DELETE/.test(q))).toHaveLength(0);
   });
   test.each([["congregacoes", "ativa", false], ["congregacoes", "areaId", 4], ["congregacoes", "endereco", "Rua A"], ["congregacoes", "mapsUrl", "https://x"], ["congregacoes", "slug", "x"],
-    ["areas", "regiaoId", 2], ["areas", "ativa", false]])("%s: \"%s\" não se muda pelo catálogo (409, nada gravado), nem junto com o nome", async (c, campo, valor) => {
+    ["areas", "regiaoId", 2], ["areas", "ativa", false], ["departamentos", "sigla", "X"], ["departamentos", "tipo", "DEPARTAMENTO"]])("%s: \"%s\" não se muda pelo catálogo (409, nada gravado), nem junto com o nome", async (c, campo, valor) => {
     const r = await chamar(c, { metodo: "POST", tk: GERAL(["pessoas"]), corpo: { id: 3, nome: "Betel", [campo]: valor } });
     expect(r.status).toBe(409);
-    expect(r.body.mensagem).toMatch(/Estrutura/);
+    expect(r.body.mensagem).toMatch(c === "departamentos" ? /Configurações/ : /Estrutura/);
     expect(mockConsultas.filter(q => /INSERT|UPDATE|DELETE/.test(q))).toHaveLength(0);
   });
   test("o que a Estrutura nova ainda não tem continua: o nome, como chegar, o perfil do Google e o ano de fundação", async () => {
@@ -112,7 +112,7 @@ describe("ESCRITA: só o nível GERAL", () => {
     const audit = require("../auditoria").registrarAuditoria;
     audit.mockClear();
     try {
-      const r = await chamar("departamentos", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" });
+      const r = await chamar("cargosMinisteriais", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" });
       expect(r.status).toBe(200);
       expect(r.body).toEqual({ sucesso: false, mensagem: "Não é possível excluir: registro em uso. Desative em vez de excluir." });
       expect(audit).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("ESCRITA: só o nível GERAL", () => {
   test("outro erro do banco ao excluir não é escondido", async () => {
     mockErroNoDelete = Object.assign(new Error("deadlock"), { number: 1205 });
     try {
-      await expect(chamar("departamentos", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" })).rejects.toThrow("deadlock");
+      await expect(chamar("cargosMinisteriais", { metodo: "DELETE", tk: GERAL(["pessoas"]), id: "6" })).rejects.toThrow("deadlock");
     } finally { mockErroNoDelete = null; }
   });
 });

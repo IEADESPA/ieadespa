@@ -34,6 +34,8 @@
 // POST /api/estrutura/virada/{mandatoId} -> { continua } a marca da linha ("não continua · sai em 31/12"); só a Geral, até o termo do ano que vem sair
 // GET  /api/estrutura/diretoria-do-ano/{id} -> a diretoria de janeiro (r33-posse "janeiro"): o dirigente cadastra a do ano novo, cargo por cargo; ?tipo=area,
 //                                          a da área (o pastor de área). Fora do escopo e o que não existe: o mesmo 404
+// GET  /api/estrutura/departamentos[?departamento=][&area=|&congregacao=] -> #244 (r41-deptos): quem lidera cada departamento e secretaria, no nível de quem
+//                                          vê, e se a tela mostra "Pôr" ou "Trocar" (shared/estruturaDepartamentosDb.js). Fora do escopo: o mesmo 404
 // ESCOPO: a permissão "estrutura" (auth.exigirPermissao devolve a VISÃO dela) e o lugar no alcance (shared/estruturaDb.js). A congregação ou a área que não
 // existe e a que está fora do escopo recebem a MESMA resposta (404): a rota não serve de sonda. Quem põe cada cargo: shared/estrutura.js (podePor).
 // Id malformado ou pedido lixo: 400, sem ir ao banco.
@@ -52,11 +54,12 @@ const confirmarDb = require("../shared/estruturaConfirmarDb");
 const tirarDb = require("../shared/estruturaTirarDb");
 const viradaRegras = require("../shared/estruturaVirada");
 const viradaDb = require("../shared/estruturaViradaDb");
+const deptosDb = require("../shared/estruturaDepartamentosDb");
 const anoDb = require("../shared/estruturaDiretoriaDoAnoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
-const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "tirar", "virada", "diretoria-do-ano"],
+const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "tirar", "virada", "diretoria-do-ano", "departamentos"],
   POST: ["mandatos", "perfis", "lembrar", "confirmar", "sem-cargo", "subir", "tirar", "virada"] };
 const MODULOS = ["membros", "financeiro", "estrutura", "deptos", "despesas", "despesas_ver"];
 // os módulos do perfil: uma lista só com os três, os departamentos (#194) e as despesas (#137: "despesas" ou "despesas_ver", nunca os dois), sem repetir (vai na ordem da tela);
@@ -127,6 +130,18 @@ module.exports = async function (context, req) {
       }
       const r = await acessosDb.acessos(await getPool(), visao, pedido, hoje);
       if (!r) { responder(404, { sucesso: false, mensagem: "Lugar não encontrado." }); return; }
+      responder(200, { sucesso: true, hoje, ...r });
+      return;
+    }
+    if (acao === "departamentos") {
+      const q = req.query || {}, pedido = {};
+      for (const k of ["departamento", "area", "congregacao"]) {
+        if (q[k] === undefined || q[k] === "") continue;
+        pedido[k] = typeof q[k] === "string" ? auth.idDeRota(q[k]) : null;
+        if (!pedido[k]) { responder(400, { sucesso: false, mensagem: "Pedido inválido." }); return; }
+      }
+      const r = await deptosDb.departamentos(await getPool(), visao, pedido, hoje);
+      if (!r) { responder(404, { sucesso: false, mensagem: "Não encontrado." }); return; }
       responder(200, { sucesso: true, hoje, ...r });
       return;
     }

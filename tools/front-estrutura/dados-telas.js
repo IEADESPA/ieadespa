@@ -116,7 +116,8 @@ const PERFIS = { hoje: HOJE, grupos: [
   { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
   { nivel: "GERAL", cargos: [perfil(29, "Presidente", "GERAL", 1, ["membros", "financeiro", "estrutura"], 1, "Presidente"), perfil(28, "1º Vice-Presidente", "GERAL", 1, [], 0, "Vice-Presidente"),
     perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1, "Secretário Geral", ["financeiro"]),
-    perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"])] }] };
+    perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"]),
+    perfil(34, "Líder geral da UMADESPA", "GERAL", 1, ["deptos"], 1, "Líder geral pela Estrutura")] }] };
 const QUEM = { cargo: { cargoId: 11, nome: "Secretário" }, pessoas: [
   { mandatoId: 8803, nome: "Débora Teste", rotulo: "1ª secretária", lugar: "Vila Nova", numero: 7, valendo: true },
   { mandatoId: 8802, nome: "Paulo Teste", rotulo: "2º secretário", lugar: "Vila Nova", numero: 7, valendo: false }] };
@@ -150,11 +151,12 @@ const VAGOS_IMPORTADOS = { ...VAGOS_GERAL, numeros: { vagos: 3, semDirigente: 0,
   linhas: [vago("n1", "outro", "Vice-dirigente", "Vila Nova · Área 2", null, null, null, por(12, 1, "CONGREGACAO", 7, "Vice-dirigente", "Vila Nova")),
     vago("n2", "primeiro", "Tesoureiro da área", "Área 2", null, null, null, por(21, 1, "AREA", 2, "Tesoureiro da área", "Área 2")),
     vago("n3", "pastor", "Pastor de área", "Área 2", null, null, null, por(20, 1, "AREA", 2, "Pastor de área", "Área 2"))] };
-// a diretoria da Geral e o Conselho Fiscal (#242), antes da 1ª posse: os 16 cargos, todos vagos
+// a diretoria da Geral e o Conselho Fiscal (#242), antes da 1ª posse, e os líderes gerais dos departamentos (#194): os 24 cargos, todos vagos
 const CARGOS_DA_GERAL = ["Presidente", "1º Vice-Presidente", "2º Vice-Presidente", "3º Vice-Presidente", "4º Vice-Presidente", "Secretário Geral", "2º Secretário Geral", "3º Secretário Geral",
-  "Tesoureiro Geral", "2º Tesoureiro Geral", ...[1, 2, 3].map((n) => `${n}º Titular do Conselho Fiscal`), ...[1, 2, 3].map((n) => `${n}º Suplente do Conselho Fiscal`)];
+  "Tesoureiro Geral", "2º Tesoureiro Geral", ...[1, 2, 3].map((n) => `${n}º Titular do Conselho Fiscal`), ...[1, 2, 3].map((n) => `${n}º Suplente do Conselho Fiscal`),
+  ...["UCADESPA", "UMADESPA", "USADESPA", "UHADESPA", "SEMIADESPA", "Ação da Fé"].map((d) => `Líder geral da ${d}`), "Superintendente geral da EBD", "Líder geral da Família"];   // os 8 líderes gerais (#194)
 const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-const VAGOS_DA_GERAL = { ...VAGOS_GERAL, numeros: { vagos: 16, semDirigente: 0, esperandoSubir: 0, seus: 16, daGeral: 16 },
+const VAGOS_DA_GERAL = { ...VAGOS_GERAL, numeros: { vagos: 24, semDirigente: 0, esperandoSubir: 0, seus: 24, daGeral: 24 },
   linhas: CARGOS_DA_GERAL.map((c, i) => ({ ...vago(`g${i}`, "outro", minuscula(c), "a Geral", null, null, null, por(60 + i, 1, "GLOBAL", null, c, "a Geral")),
     lugarTipo: "GLOBAL", lugarId: null, congregacao: "a Geral", daGeral: true })) };
 // a área vê os mesmos, sem poder pôr

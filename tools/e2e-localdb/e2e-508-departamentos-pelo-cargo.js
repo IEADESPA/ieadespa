@@ -23,11 +23,11 @@ const HC = require(path.join(API, "DepComprovantes/index.js"));
 const comprovantes = require(path.join(API, "shared/depComprovantesDb.js"));
 
 const IPE = "Ipê E2E508", JATOBA = "Jatobá E2E508", CEDRO = "Cedro E2E508", MES = "2027-01";
-const M = { samuel: 998001, pastor: 998002, davi: 998003, lia: 998004, ari: 998005, edna: 998006, caio: 998007, hugo: 998008, pastorB: 998009 };
+const M = { samuel: 998001, pastor: 998002, davi: 998003, lia: 998004, ari: 998005, edna: 998006, caio: 998007, hugo: 998008, pastorB: 998009, gil: 998010, eva: 998011, rui: 998012 };
 const senhaDe = (m) => `Senha de mentira ${m} 2027`;
 const GERAL = () => L.GERAL(M.samuel, ["estrutura"]);
 let ipSeq = 0;
-const ip = () => ({ "x-forwarded-for": `177.44.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`, "user-agent": "Roteiro E2E508" });
+const ip = () => ({ "x-forwarded-for": `177.44.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}`, "user-agent": "Roteiro E2E508", origin: require("./lib-chave").ORIGEM });
 const resumo = (r) => `${r && r.status} ${JSON.stringify((r && r.body) || {}).slice(0, 260)}`;
 const ESTRUTURA = (token, metodo, acao, corpo, id) => chamarRota("Estrutura/index.js", { metodo, binding: { acao, ...(id ? { id: String(id) } : {}) }, token, corpo });
 const entrar = (m) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: m, senha: senhaDe(m) }, headers: ip() });
@@ -40,7 +40,7 @@ async function voltar() {
 }
 const recusa = async (fn) => { try { await fn(); return null; } catch (e) { return String(e.message); } };
 const regraDoBanco = () => escalar("SELECT definition FROM sys.check_constraints WHERE name = N'CK_EstruturaPerfis_Modulo'");
-const retrato = async () => JSON.stringify([await q("SELECT CargoId, Nome, Nivel, Posicoes, Ordem, Cobrado, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT CargoId, Modulo FROM EstruturaPerfis ORDER BY CargoId, Modulo"),
+const retrato = async () => JSON.stringify([await q("SELECT CargoId, Nome, Nivel, Posicoes, Ordem, Cobrado, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT CargoId, Modulo FROM EstruturaPerfis ORDER BY CargoId, Modulo"), await q("SELECT Nome, Nivel, Permissoes FROM Papeis ORDER BY Nome"),
   await regraDoBanco(), await q("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'dbo.EstruturaCargos') ORDER BY name")]);
 
 async function principal() {
@@ -48,32 +48,32 @@ async function principal() {
   const senhas = require(path.join(API, "shared/senhaPessoa"));
 
   console.log("== a 508: duas vezes, a volta e de novo ==");
-  for (let i = 0; i < 2; i++) for (const n of [220, 221, 222, 225, 227, 228, 229]) await aplicarMigracao(n);
+  for (let i = 0; i < 2; i++) for (const n of [220, 221, 222, 225, 226, 227, 228, 229]) await aplicarMigracao(n);
   const antes = await retrato();
   await aplicarMigracao(508);
   const uma = await retrato();
   await aplicarMigracao(508);
   ok(await retrato() === uma && uma !== antes, "a 508 duas vezes deixa o banco igual à primeira");
   const novos = await q("SELECT c.CargoId, c.Nome, c.Nivel, c.Posicoes, c.Cobrado, d.Sigla FROM EstruturaCargos c JOIN Departamentos d ON d.DepartamentoId = c.DepartamentoId");
-  ok(novos.length === 16 && ["CONGREGACAO", "AREA"].every((n) => new Set(novos.filter((c) => c.Nivel === n).map((c) => c.Sigla)).size === 8) && novos.every((c) => c.Posicoes === 1 && !c.Cobrado),
-    "os 16 cargos: os 8 departamentos, na congregação e na área", novos.map((c) => c.Nome));
+  ok(novos.length === 24 && ["CONGREGACAO", "AREA", "GERAL"].every((n) => new Set(novos.filter((c) => c.Nivel === n).map((c) => c.Sigla)).size === 8) && novos.every((c) => c.Posicoes === 1 && !!c.Cobrado === (c.Nivel === "GERAL")),
+    "os 24 cargos: os 8 departamentos, na congregação, na área e na Geral", novos.map((c) => c.Nome));
   const marcados = (await q("SELECT c.Nome, c.DepartamentoId FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId WHERE p.Modulo = N'deptos'"));
-  ok(marcados.length === 20 && marcados.filter((c) => !c.DepartamentoId).map((c) => c.Nome).sort().join() === "Dirigente,Pastor de área,Presidente,Secretário Geral",
-    "as marcas de partida: os 16, o dirigente, o pastor de área, o Presidente e o Secretário Geral", marcados.map((c) => c.Nome));
+  ok(marcados.length === 18 && marcados.filter((c) => !c.DepartamentoId).map((c) => c.Nome).sort().join() === "Dirigente,Pastor de área",
+    "as marcas de partida: os 16 da congregação e da área, o dirigente e o pastor de área (na Geral, o acesso vem do papel)", marcados.map((c) => c.Nome));
   await voltar();
   ok(await retrato() === antes, "a volta da 508 deixa o banco como era");
-  // a regra do banco já com as despesas (a 507 na frente): a 508 guarda o que ela aceitava, e a volta também
-  await q(`ALTER TABLE EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
-    ALTER TABLE EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N'membros', N'financeiro', N'estrutura', N'despesas', N'despesas_ver'))`);
+  // a ordem da produção: a 507 (as despesas) antes, as duas vezes; a 508 guarda o que ela aceitava, e a volta também
+  await aplicarMigracao(507); await aplicarMigracao(507);
+  const com507 = await retrato();
   await aplicarMigracao(508); await aplicarMigracao(508);
   const comDespesas = await regraDoBanco();
   await voltar();
+  ok(await retrato() === com507, "com a 507 na frente, a volta da 508 deixa o banco como a 507 o deixou");
   const depoisDaVolta = await regraDoBanco();
   ok(["deptos", "'despesas'", "despesas_ver", "membros"].every((m) => comDespesas.includes(m)) && depoisDaVolta.includes("despesas_ver") && !depoisDaVolta.includes("deptos"),
     "com as despesas já na regra, elas continuam (na ida e na volta)", { comDespesas, depoisDaVolta });
-  await q(`ALTER TABLE EstruturaPerfis DROP CONSTRAINT CK_EstruturaPerfis_Modulo;
-    ALTER TABLE EstruturaPerfis ADD CONSTRAINT CK_EstruturaPerfis_Modulo CHECK (Modulo IN (N'membros', N'financeiro', N'estrutura'))`);
-  await aplicarMigracao(508); await aplicarMigracao(508);
+  for (const n of [507, 508, 507, 508]) await aplicarMigracao(n);   // e as duas em ordem, duas vezes, como o deploy faz
+  ok(Number(await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo IN (N'despesas', N'despesas_ver')")) === 4 && (await regraDoBanco()) === comDespesas, "a 507 e a 508 em ordem, duas vezes: as marcas das despesas não se repetem nem somem");
 
   // ---- o cenário: a Área Alfa (Ipê e Jatobá) e a Beta (Cedro) ----
   const novo = async (t, p) => Number((await um(`${t}; SELECT CAST(SCOPE_IDENTITY() AS INT) AS id`, p)).id);
@@ -88,6 +88,7 @@ async function principal() {
   await pessoa(M.samuel, "Samuel Geral", ipe, "PASTOR"); await pessoa(M.pastor, "Pedro Pastor", jatoba, "PASTOR"); await pessoa(M.davi, "Davi Dirigente", ipe, "PASTOR");
   await pessoa(M.lia, "Lia Líder", ipe, null, "F"); await pessoa(M.ari, "Ari da Área", jatoba); await pessoa(M.edna, "Edna da EBD", ipe, null, "F");
   await pessoa(M.caio, "Caio do Cedro", cedro); await pessoa(M.hugo, "Hugo Ajudante", jatoba); await pessoa(M.pastorB, "Bento Pastor", cedro, "PASTOR");
+  await pessoa(M.gil, "Gil Geral", jatoba); await pessoa(M.eva, "Eva Geral", cedro, null, "F"); await pessoa(M.rui, "Rui Reserva", cedro);
   const dep = async (s) => Number(await escalar("SELECT DepartamentoId FROM Departamentos WHERE Sigla = @s", { s }));
   const UMA = await dep("UMADESPA"), UCA = await dep("UCADESPA"), EBD = await dep("EBD");
   const cargo = (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
@@ -188,6 +189,66 @@ async function principal() {
   ok(r.status === 200, "o líder de área confere e confirma", resumo(r));
   const quem = (await comprovantes.quemAvisar(pool, { departamentoId: UMA, congregacaoId: ipe })).map(Number).sort();
   ok(quem.includes(M.lia) && quem.includes(M.davi) && ![M.edna, M.caio, M.pastor].some((x) => quem.includes(x)), "o comprovante que não bate avisa a líder local e o dirigente, e mais ninguém dos outros", quem);
+
+  console.log("== o líder GERAL de cada departamento: um cargo da Geral ==");
+  const kGeral = await cargo("GERAL", "Líder geral da UMADESPA"), kEbd = await cargo("GERAL", "Superintendente geral da EBD");
+  const naGeral = (token, cargoId, membroId) => por(token, cargoId, "GLOBAL", undefined, membroId);
+  const COM_ACESSOS = () => L.GERAL(M.samuel, ["estrutura", "permissoes"]);
+  const semChave = L.auth.reassinarSessao({ membroId: M.samuel, via: "SENHA", fator: { via: "SENHA", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", termosPendentes: [],
+    concessoes: [{ origem: "PROPRIA", permissoes: ["estrutura", "permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" }] });
+  const recusados = [await naGeral(tDavi, kGeral, M.gil), await naGeral(tPastor, kGeral, M.gil), await naGeral(tAri, kGeral, M.gil), await naGeral(GERAL(), kGeral, M.gil)];
+  ok(recusados.every((x) => x.status === 403), "o dirigente, o pastor de área, o líder de área e a Geral sem as Permissões não põem o líder geral (403)", recusados.map(resumo));
+  r = await naGeral(semChave, kGeral, M.gil);
+  ok(r.status === 428 && r.body.confirmarCom === "CHAVE", "quem dá os acessos põe só com a chave do aparelho (428 sem ela)", resumo(r));
+  r = await naGeral(COM_ACESSOS(), kGeral, M.samuel);
+  ok(r.status === 403, "ninguém põe a si mesmo", resumo(r));
+  ok(!Number(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE CargoId = @c", { c: kGeral })), "nada gravado até aqui");
+  const vagosDaGeral = async () => ((await ESTRUTURA(COM_ACESSOS(), "GET", "vagos")).body.linhas || []).filter((l) => / geral da /.test(l.cargo));
+  const vagos = await vagosDaGeral();
+  ok(vagos.length === 8 && vagos.every((l) => l.voce && l.acao.tela === "preencher" && l.acao.alvo.lugarTipo === "GLOBAL"), "os cargos vagos da Geral mostram os 8, cada um com o caminho para pôr", vagos.map((l) => [l.cargo, l.acao]));
+  r = await naGeral(COM_ACESSOS(), kGeral, M.gil);
+  const mGil = r.body.mandatoId;
+  ok(r.status === 201 && r.body.termoId === null && r.body.rotulo === "Líder geral da UMADESPA", "quem dá os acessos põe o líder geral da UMADESPA, sem termo de posse", resumo(r));
+  r = await naGeral(COM_ACESSOS(), kEbd, M.eva);
+  ok(r.status === 201, "e a superintendente geral da EBD", resumo(r));
+  const semAChave = await entrar(M.gil);
+  ok(!semAChave.body.token && semAChave.body.segundoFator, "a entrada do líder geral pede a chave do aparelho depois da senha", resumo(semAChave));
+  const acesso = async (m) => require(path.join(API, "shared/acessoPeloCargo.js")).lerAcessoDoCargo(pool, m, hoje);
+  const tokenDaGeral = async (m) => { const x = await acesso(m); return L.auth.reassinarSessao({ membroId: m, nome: "E2E508", tipo: x.tipo, via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, termosPendentes: [], concessoes: x.concessoes }); };
+  const aGil = await acesso(M.gil);
+  ok(aGil.nivel === "DEPARTAMENTO" && aGil.concessoes.length === 1 && aGil.concessoes[0].departamentoId === UMA && aGil.concessoes[0].permissoes.join() === "relatorios_departamentais" && aGil.concessoes[0].escopoCongregacoes === "TODAS",
+    "a concessão do líder geral: só os relatórios, só a UMADESPA, na igreja toda", aGil);
+  const tGil = await tokenDaGeral(M.gil), tEva = await tokenDaGeral(M.eva);
+  const pGil = await painel(tGil), pEva = await painel(tEva);
+  ok(pGil.body.papel === "GERAL" && pares(pGil).filter((x) => /Ipê|Jatobá|Cedro/.test(x)).join() === "UMADESPA/Cedro,UMADESPA/Ipê,UMADESPA/Jatobá" && pares(pGil).every((x) => x.startsWith("UMADESPA/")),
+    "o painel do líder geral: a UMADESPA em todas as congregações, e mais nenhum departamento", pares(pGil).slice(0, 8));
+  ok(pares(pEva).length > 0 && pares(pEva).every((x) => x.startsWith("EBD/")), "o da superintendente geral: só a EBD", pares(pEva).slice(0, 8));
+  {
+    const n0 = await conta(), diferentes = [];
+    for (const [acao, mais] of Object.entries({ relatorio: null, guardar: { valores: { casasVisitadas: 99 } }, enviar: {}, confirmar: {}, corrigir: { motivo: "Um motivo de mentira", valores: { casasVisitadas: 1 } }, devolver: { motivo: "Um motivo de mentira" }, aceitar: {}, lembrar: {} })) {
+      const pedir = (t, d, c) => (mais ? fazer(t, acao, d, c, mais) : ver(t, d, c));
+      const naoExiste = await pedir(tGil, 99999901, 99999902);
+      for (const [t, d, c] of [[tGil, UCA, ipe], [tGil, EBD, cedro], [tEva, UMA, ipe]]) { const x = await pedir(t, d, c); if (x.status !== 404 || JSON.stringify(x.body) !== JSON.stringify(naoExiste.body)) diferentes.push([acao, d, c, x.status]); }
+    }
+    ok(!diferentes.length && await conta() === n0, "o líder geral no relatório de outro departamento: o mesmo 404 de um que não existe, nas 8 rotas, e nada gravado", diferentes);
+  }
+  const proibidas = [await POST(H, "rateio", tGil, { departamento: UMA, tipo: "TUDO_NO_LOCAL" }), await POST(H, "prazos", tGil, { local: 5, area: 6, geral: 7, secretaria: 8 }), await GET(HC, undefined, tGil, { mes: MES }),
+    await ESTRUTURA(tGil, "GET", "painel"), await ESTRUTURA(tGil, "POST", "perfis", { modulos: [] }, K.local), await naGeral(tGil, kEbd, M.rui)];
+  ok(proibidas.every((x) => x.status === 403), "o líder geral não muda o rateio nem os prazos, não confere comprovante e não entra na Estrutura (403)", proibidas.map(resumo));
+  r = await fazer(tGil, "aceitar", UMA, ipe);
+  ok(r.status !== 200, "o líder geral não aceita: quem trava é a Secretaria Geral", resumo(r));
+  r = await fazer(tGil, "confirmar", UMA, ipe);
+  ok(r.status === 200 && r.body.relatorio.situacao === "NA_SECRETARIA", "o líder geral confirma, e o relatório vai à Secretaria Geral", resumo(r));
+  const avisados = (await comprovantes.quemAvisar(pool, { departamentoId: UMA, congregacaoId: ipe })).map(Number);
+  ok(avisados.includes(M.gil) && !avisados.includes(M.eva), "o comprovante que não bate avisa também o líder geral da UMADESPA, e não a da EBD", avisados);
+  const doPapel = ((await ESTRUTURA(COM_ACESSOS(), "GET", "perfis")).body.grupos || []).find((g) => g.nivel === "GERAL").cargos;
+  ok(doPapel.filter((c) => c.papel === "Líder geral pela Estrutura" && c.modulos.join() === "deptos").length === 8 && doPapel.find((c) => c.nome === "Secretário Geral").modulos.includes("deptos"),
+    "os Perfis de acesso mostram os 8 líderes gerais e o Secretário Geral com os Departamentos, vindos do papel", doPapel.map((c) => [c.nome, c.modulos]));
+  r = await ESTRUTURA(COM_ACESSOS(), "POST", "perfis", { modulos: ["financeiro"] }, kGeral);
+  ok(r.status === 409, "o perfil do líder geral não se muda por ali (409)", resumo(r));
+  await naGeral(COM_ACESSOS(), kGeral, M.rui).then((x) => ok(x.status === 409, "o cargo já preenchido não recebe outra pessoa (409)", resumo(x)));
+  r = await ESTRUTURA(COM_ACESSOS(), "POST", "tirar", { motivo: "Posto por engano, de mentira." }, mGil);
+  ok(r.status === 200 && !(await acesso(M.gil)).concessoes.length, "tirado do cargo, o acesso acaba na hora", resumo(r));
 
   console.log("== os perfis de acesso, o acesso sem cargo e o fim do mandato ==");
   const marcaDoLocal = async () => (await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE CargoId = @c AND Modulo = N'deptos'", { c: K.local }));

@@ -242,6 +242,15 @@ async function perfilDoDepartamento(largura) {
   const t = limpo(await textoTela(s.page));
   ok(t.includes("Preencher e enviar o relatório do mês") && t.includes("só o dele"), `${rot}: as funções do módulo, só do departamento dele`, t.slice(-500));
   await foto(s, "perfis-departamento");
+  // o líder geral: um cargo da Geral, com o acesso do papel dele, só para ler
+  if (largura < 700) ok(await clicar(s.page, ".sv.estrutura .perfis button.link", "‹ Voltar aos perfis"), `${rot}: volta aos perfis`);
+  ok(await clicar(s.page, ".sv.estrutura .perfis button.linha", "Líder geral da UMADESPA"), `${rot}: toca no líder geral da UMADESPA`);
+  await calmo(s.page);
+  const g = limpo(await textoTela(s.page));
+  ok(g.includes("Líder geral pela Estrutura") && g.includes("O líder geral do departamento: confirmar e corrigir, só o dele"), `${rot}: o papel e as funções do líder geral`, g.slice(-700));
+  const c = await cortes(s.page);
+  ok(!c.length, `${rot}: nada cortado`, c);
+  await foto(s, "perfis-lider-geral");
   await fecha(s, rot);
 }
 // as despesas no perfil (#137, a resposta de 18/12/2026): a chave própria abaixo dos módulos, "Cadastra e acompanha" ou "Só vê"; nunca no cargo da Geral
@@ -377,17 +386,17 @@ async function cargosDaGeral(largura) {
     const s = await abre("geral", largura, { daGeral: true, ...extra });
     await clicar(s.page, ".sv.estrutura .painel button.abre", "");
     await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
-    await clicar(s.page, ".sv.estrutura .vagos button.mais", "Ver todos (16)");
+    await clicar(s.page, ".sv.estrutura .vagos button.mais", "Ver todos (24)");
     return s;
   };
-  const noTitular = async (s) => {
-    const abriu = await s.page.evaluate((nb) => {
+  const noTitular = async (s, cargo = "1º titular do conselho fiscal") => {
+    const abriu = await s.page.evaluate((nb, nome) => {
       const alvo = [...document.querySelectorAll(nb ? ".sv.estrutura .vagos .tab tr" : ".sv.estrutura .vagos .lista-cel button")]
-        .find((x) => x.offsetParent !== null && /1º titular do conselho fiscal/i.test(x.textContent));
+        .find((x) => x.offsetParent !== null && x.textContent.toLowerCase().includes(nome));
       const b = alvo && (nb ? alvo.querySelector(".resolve") : alvo);
       if (b) b.click();
       return !!b;
-    }, noNotebook);
+    }, noNotebook, cargo.toLowerCase());
     await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
     await s.page.click("#posse-quem"); await s.page.keyboard.type("Ana");
     await s.page.waitForFunction(() => /Ana Teste/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
@@ -395,7 +404,7 @@ async function cargosDaGeral(largura) {
     return abriu && escolheu;
   };
   let s = await preencher();
-  ok(await linhasVisiveis(s.page, linha) >= 16, `${rot}: os 16 cargos da Geral aparecem, cada um com o caminho para pôr`, await linhasVisiveis(s.page, linha));
+  ok(await linhasVisiveis(s.page, linha) >= 24, `${rot}: os 24 cargos da Geral aparecem, cada um com o caminho para pôr`, await linhasVisiveis(s.page, linha));
   await foto(s, "geral-242-vagos");
   ok(await noTitular(s), `${rot}: abre "Preencher o cargo" do 1º titular e escolhe a pessoa`);
   let t = limpo(await textoDaPosse(s.page));
@@ -415,6 +424,19 @@ async function cargosDaGeral(largura) {
   ok(!!pedido && pedido.corpo.cargoId === 70 && pedido.corpo.lugar.tipo === "GLOBAL" && pedido.corpo.membroId === 620 && pedido.corpo.inicio === jan, `${rot}: o pedido leva o cargo, a Geral, a pessoa e a data`, pedido && pedido.corpo);
   await foto(s, "geral-242-pronto");
   await fecha(s, `${rot} (pôr)`);
+  // o líder geral de um departamento (#194): o mesmo caminho; o que o cargo leva são os relatórios, sem cadeira
+  s = await preencher();
+  ok(await noTitular(s, "líder geral da UMADESPA"), `${rot}: abre "Preencher o cargo" do líder geral da UMADESPA e escolhe a pessoa`);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Líder geral da UMADESPA") && t.includes("O cargo leva os relatórios do departamento, na igreja toda") && t.includes("a chave do aparelho") && !t.includes("cadeira") && !t.includes("termo de posse"),
+    `${rot}: o líder geral leva os relatórios do departamento, sem cadeira nem termo de posse`, t.slice(-700));
+  const cLider = await cortes(s.page);
+  ok(!cLider.length, `${rot}: nada cortado no líder geral`, cLider);
+  await foto(s, "lider-geral-preencher");
+  ok(await clicar(s.page, ".sv.estrutura .posse button", "Dar a posse"), `${rot}: "Dar a posse" ao líder geral`);
+  const doLider = s.estado.pedidos.find((x) => x.caminho === "/estrutura/mandatos" && x.metodo === "POST");
+  ok(!!doLider && doLider.corpo.cargoId === 77 && doLider.corpo.lugar.tipo === "GLOBAL" && doLider.corpo.membroId === 620, `${rot}: o pedido leva o cargo do líder geral, a Geral e a pessoa`, doLider && doLider.corpo);
+  await fecha(s, `${rot} (o líder geral)`);
   // quem não tem as Permissões da Geral: a recusa do servidor aparece na tela, e nada se perde
   s = await preencher({ semPermissoes: true });
   await noTitular(s);

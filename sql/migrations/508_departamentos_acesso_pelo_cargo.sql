@@ -7,13 +7,13 @@
 -- O que muda aqui:
 --  1. dbo.EstruturaCargos.DepartamentoId: o departamento de que o cargo cuida (vazio nos cargos de sempre). A concessão do cargo nasce presa a ele.
 --  2. Os cargos dos departamentos na congregação, na área e na Geral: "Líder local da UMADESPA", "Líder de área da UMADESPA"; na EBD, "Superintendente local da EBD" e
---     "Superintendente de área da EBD"; e "Líder geral da UMADESPA" ("Superintendente geral da EBD"). Uma posição, fora da cobrança de vagos (quem está acima preenche o relatório do cargo vago) e, na congregação e na área, com o termo de posse
+--     "Superintendente de área da EBD"; e "Líder geral da UMADESPA" ("Superintendente geral da EBD"). Uma posição; os da congregação e da área, fora da cobrança de vagos (quem está acima preenche o relatório do cargo vago) e, na congregação e na área, com o termo de posse
 --     "Outras funções com acesso" (402, "EBD e departamentos"), que a Geral pode trocar por um modelo próprio (434).
 --  3. O perfil do cargo (430) aceita o módulo 'deptos' (na tela, "Departamentos"; a permissão "relatorios_departamentais"). A CHECK cresce UMA vez, guardando
 --     o que já aceitava, e só nessa vez entram as marcas de partida: os cargos novos da congregação e da área, o dirigente (preenche no local) e o
 --     pastor de área (só vê). O que a Geral mudar depois não volta numa reexecução.
 --  4. O LÍDER GERAL é um cargo da Geral como os da 226: posto por quem dá os acessos, com a chave do aparelho, sem termo de posse, e com o acesso vindo do PAPEL
---     (Permissões > Papéis), que nasce aqui só com os relatórios. O departamento é o do cargo (api/shared/cargosDaGeral.js). O Presidente e o Secretário Geral já têm
+--     (Permissões > Papéis). Aparece nos cargos vagos, que é por onde a Geral põe os dela (os locais e os de área, não). O papel nasce aqui só com os relatórios; o departamento é o do cargo (api/shared/cargosDaGeral.js). O Presidente e o Secretário Geral já têm
 --     a permissão nos papéis deles desde a 093.
 --
 -- Quem já é líder geral por Permissões continua como está.
@@ -55,7 +55,7 @@ GO
 
 -- ---- 2. os cargos dos 8, na congregação, na área e na Geral (só o que ainda não existe) ----
 INSERT INTO dbo.EstruturaCargos (Nome, Nivel, Posicoes, Ordem, Cobrado, TermoModelo, DepartamentoId)
-SELECT CONCAT(CASE WHEN d.Sigla = N'EBD' THEN N'Superintendente' ELSE N'Líder' END, n.Alcance, s.Nome), n.Nivel, 1, 100 + 10 * s.Vez, 0, CASE WHEN n.Nivel = N'GERAL' THEN NULL ELSE N'OUTRAS' END, d.DepartamentoId
+SELECT CONCAT(CASE WHEN d.Sigla = N'EBD' THEN N'Superintendente' ELSE N'Líder' END, n.Alcance, s.Nome), n.Nivel, 1, 100 + 10 * s.Vez, CASE WHEN n.Nivel = N'GERAL' THEN 1 ELSE 0 END, CASE WHEN n.Nivel = N'GERAL' THEN NULL ELSE N'OUTRAS' END, d.DepartamentoId
 FROM (VALUES (N'UCADESPA', N'UCADESPA', 1), (N'UMADESPA', N'UMADESPA', 2), (N'USADESPA', N'USADESPA', 3), (N'UHADESPA', N'UHADESPA', 4),
              (N'SEMIADESPA', N'SEMIADESPA', 5), (N'ACAO_DA_FE', N'Ação da Fé', 6), (N'EBD', N'EBD', 7), (N'FAMILIA', N'Família', 8)) AS s(Sigla, Nome, Vez)
 JOIN dbo.Departamentos d ON d.Sigla = s.Sigla

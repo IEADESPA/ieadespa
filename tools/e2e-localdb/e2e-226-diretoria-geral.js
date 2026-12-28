@@ -96,6 +96,8 @@ async function principal() {
   ok((await retratoDaLista()) === antes, "a 226 roda de novo, duas vezes, e nada muda");
   const lista = await q("SELECT Nome, Posicoes FROM EstruturaCargos WHERE Nivel = N'GERAL' AND Ativo = 1 ORDER BY Ordem");
   ok(lista.map((x) => x.Nome).join("|") === CARGOS_DA_GERAL.map((c) => c.cargo).join("|") && lista.every((x) => Number(x.Posicoes) === 1), "os 16 cargos da Geral, na ordem, um lugar em cada", lista);
+  // o que veio depois da base: as despesas (o fechamento e o caixa as leem, #137 e #217) e os departamentos (#194), na ordem do deploy
+  for (const n of [219, 220, 221, 222, 235, 236, 507, 508]) await L.aplicarMigracao(n);
   const p = Object.fromEntries((await q("SELECT Nome, Permissoes FROM Papeis WHERE Nivel = N'GLOBAL' AND Nome IN (N'Vice-Presidente', N'Conselho Fiscal', N'Suplente do Conselho Fiscal')")).map((x) => [x.Nome, x.Permissoes]));
   ok(p["Conselho Fiscal"] === "conselho_fiscal" && !p["Vice-Presidente"] && !p["Suplente do Conselho Fiscal"], "os papéis novos: o titular vota; o vice e o suplente começam só com a cadeira", p);
 

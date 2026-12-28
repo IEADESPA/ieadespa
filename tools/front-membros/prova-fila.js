@@ -11,6 +11,8 @@
 //     leitura falha, a tela não diz zero e oferece tentar de novo.
 //  5. a fila com 60 e com 210 pendentes (o I-2 do portão da #281), na Geral, na área e na local, em 1280 e 360 px: o menu e a tela com o mesmo número, o
 //     "Ver mais" de 50 em 50 pelo teclado, com o foco no primeiro que chegou, sem repetir nem pular quando alguém é atendido no meio.
+//  6. quem vem pelo site (#100) espera o aceite, na Geral, na área e na local, em 1280 e 360 px: o cartão abre à vista com os dados para conferir (o CPF
+//     mascarado), o "Aceitar" sem campo para completar, o cadastro falso recusado em três toques e o foco no próximo da lista.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos; APP=<pasta app/ de outra versão>)
 "use strict";
@@ -37,7 +39,7 @@ const ok = (c, d, det) => {
 // a Secretaria Geral de mentira (a mesma sessão simulada da casca)
 const PERFIL = { authToken: "tok-geral-simulado", authNome: "João da Silva", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700002", authNivel: "GLOBAL", authGeral: "1" };
 const PERFIS = { geral: PERFIL, area: { ...PERFIL, authNome: "Marta Teste Área", authNivel: "AREA", authGeral: "0" }, local: { ...PERFIL, authNome: "Paulo Teste Local", authNivel: "CONGREGACAO", authGeral: "0" } };
-const TETO = process.env.APP ? 50 : 1000;   // o da api/shared/preCadastroDb.js; antes do I-2, 50
+const TETO = Number(process.env.TETO) || 1000;   // o da api/shared/preCadastroDb.js; antes do I-2, 50
 const cartao = (id, nome, versao) => ({
   preCadastroId: id, origem: "SECRETARIA", congregacaoId: 7, congregacao: "Vila Nova", nome, cpfMascarado: "***.456.789-**", email: null, telefone: null,
   dataNascimento: null, sexo: "F", situacao: "PENDENTE", pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }],
@@ -63,8 +65,8 @@ function apiFila(estado) {
       if (estado.lider) return { corpo: { sucesso: true, preCadastroId: 903, situacao: "NA_FILA", pendencias, mensagem: "O pré-cadastro foi para a fila da secretaria da congregação." } };
       return { corpo: { sucesso: true, preCadastroId: 903, situacao: pendencias.length ? "PENDENTE" : "ACEITO", matricula: pendencias.length ? null : 4321, preCadastro: { pendencias } } };
     }
-    const m = /^\/api\/pre-cadastros\/(\d+)\/completar$/.exec(u.pathname);
-    if (metodo === "POST" && m) return estado.completar(Number(m[1]), corpo);
+    const m = /^\/api\/pre-cadastros\/(\d+)\/(completar|aceitar|descartar)$/.exec(u.pathname);
+    if (metodo === "POST" && m) return estado.completar(Number(m[1]), corpo, m[2]);
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
   };
 }
@@ -279,7 +281,7 @@ async function provarMuitos(disp, perfil, n) {
   await foto("topo");
   ok(v.menu === n && v.tela === n, `${rot}: o menu e a tela dizem ${n}`, [v.menu, v.tela]);
   ok(v.ids.length === 50 && v.quantos === `Mostrando 50 de ${n}: primeiro os que repetem outro cadastro, depois os mais antigos.` && v.mais === `Ver mais ${Math.min(50, n - 50)}`, `${rot}: diz que mostra 50 e oferece o resto`, [v.ids.length, v.quantos, v.mais]);
-  if (disp === "notebook") ok(v.colunas[0] === "Falta dado: você completa 45+" && v.colunas[2] === "Parecida com outra ficha 5+", `${rot}: a conta da coluna diz que há mais`, v.colunas);
+  if (disp === "notebook") ok(v.colunas[0] === "Você confere e aceita 45+" && v.colunas[2] === "Parecida com outra ficha 5+", `${rot}: a conta da coluna diz que há mais`, v.colunas);
   if (n === 60) {
     estado.falha = "fila";
     await enter();
@@ -311,6 +313,80 @@ async function provarMuitos(disp, perfil, n) {
   await s.ctx.close();
 }
 
+async function provarDoSite(disp, perfil) {
+  const rot = `do site, ${perfil}, ${disp}`, daArea = perfil === "area";
+  const doSite = (id, nome, codigos, extra = {}) => ({ ...cartao(id, nome, "1"), origem: "SITE", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", sexo: "F", estadoCivil: "SOLTEIRO",
+    pendencias: regras.pendenciasComRotulo(codigos), podeResolver: !daArea, ...extra });
+  const estado = { pedidos: [], perfil, fila: [doSite(701, "Alice Teste do Site", ["VEIO_DO_SITE"]), doSite(702, "Bruna Teste Falsa", ["VEIO_DO_SITE"]),
+    doSite(703, "Caio Teste Menor", ["MENOR_DE_IDADE"], { dataNascimento: "2013-03-03", sexo: "M" }), doSite(704, "Dora Teste do Site", ["VEIO_DO_SITE"]), { ...cartao(705, "Eva Teste da Secretaria", "1"), podeResolver: !daArea },
+    ...Array.from({ length: 45 }, (_, i) => doSite(710 + i, `Pessoa Teste ${String(i + 1).padStart(2, "0")}`, ["VEIO_DO_SITE"]))] };
+  let recusar = false;
+  estado.completar = (id, corpo, acao) => {
+    if (recusar) {
+      recusar = false;
+      estado.fila = estado.fila.map((p) => (p.preCadastroId === id ? { ...p, versao: "2", pendencias: regras.pendenciasComRotulo(["EMAIL_REPETIDO"]) } : p));
+      return { corpo: { sucesso: false, mensagem: MSG.SEM_PENDENCIA_PARA_ACEITAR } };
+    }
+    estado.fila = estado.fila.filter((p) => p.preCadastroId !== id);
+    return { corpo: { sucesso: true, situacao: acao === "descartar" ? "DESCARTADO" : "ACEITO", matricula: acao === "descartar" ? null : 4500 + id } };
+  };
+  const s = await abrir(disp, estado);
+  const foto = async (nome) => { if (process.env.FOTOS && perfil !== "geral") await s.page.screenshot({ path: path.join(process.env.FOTOS, `site-${nome}-${perfil}-${disp.replace(/ /g, "-")}.png`) }); };
+  const ver = () => s.page.evaluate(() => {
+    const limpo = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : ""), painel = document.querySelector("section.resolver"), c = painel && painel.getBoundingClientRect(), f = document.activeElement, cf = f.getBoundingClientRect();
+    return { painel: limpo(painel), aVista: !!c && c.top >= 50 && (c.top < innerHeight / 2 || c.bottom <= innerHeight), foco: painel && painel.contains(f) ? "painel" : f.matches(".card") ? Number(f.dataset.id) : f.tagName, focoAVista: cf.top >= 0 && cf.bottom <= innerHeight,
+      botoes: painel ? [...painel.querySelectorAll("button")].map(limpo).filter(Boolean) : [], campos: painel ? painel.querySelectorAll(".r-campos input").length : 0, dados: !!(painel && painel.querySelector(".r-dados")), fila: limpo(document.querySelector(".fila")),
+      cartao: limpo(document.querySelector('.card[data-id="701"]')), colunas: [...document.querySelectorAll(".fila .quadro h2")].map(limpo), largura: document.documentElement.scrollWidth <= innerWidth };
+  });
+  const passo = async (texto2, dentro = "section.resolver") => { const foi = await clicarTexto(s.page, texto2, dentro); await new Promise((r) => setTimeout(r, 400)); await calmo(s.page); return foi; };
+  const enviados = () => estado.pedidos.filter((p) => p.metodo === "POST").map((p) => [p.caminho.replace("/api/pre-cadastros/", ""), p.corpo]);
+
+  const v = await ver();
+  await foto("fila");
+  ok(v.fila.includes("Quem vem pelo site espera a secretaria aceitar."), `${rot}: a faixa diz que quem vem pelo site espera o aceite`);
+  ok(v.cartao.includes("confira os dados e aceite") && !/falta/i.test(v.cartao), `${rot}: o cartão diz o que fazer`, v.cartao);
+  if (disp === "notebook") ok(v.colunas[0] === "Você confere e aceita 50", `${rot}: o título da coluna`, v.colunas[0]);
+  await passo("Alice Teste do Site", ".fila");
+  const a = await ver();
+  await foto("aberto");
+  ok(a.aVista && a.foco === "painel", `${rot}: com 50 na lista, o cadastro abre à vista, com o foco nele`, [a.aVista, a.foco]);
+  const dados = ["12/04/1988 · 38 anos", "***.456.789-**", "pessoa.teste@example.org", "(91) 98888-1234", "Feminino", "Solteira", "Vila Nova"];
+  ok(dados.every((d) => a.painel.includes(d)), `${rot}: os dados para conferir`, dados.filter((d) => !a.painel.includes(d)));
+  ok(a.largura, `${rot}: a página não rola para o lado`);
+  if (daArea) {
+    ok(!a.botoes.some((b) => /Aceitar|Descartar|falso/i.test(b)) && a.painel.includes("quem completa é a secretaria de lá"), `${rot}: a área confere, mas não aceita nem descarta`, a.botoes);
+    ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);
+    await s.ctx.close(); return;
+  }
+  ok(a.botoes.includes("Aceitar") && !a.botoes.includes("Completar e aceitar") && a.campos === 0, `${rot}: o botão "Aceitar", sem campo para completar`, a.botoes);
+  await s.page.evaluate(() => document.querySelector("section.resolver .fechar").click()); await calmo(s.page);
+  const f = await ver();
+  ok(f.foco === 701 && f.focoAVista, `${rot}: fechar volta ao cartão`, [f.foco, f.focoAVista]);
+  await passo("Alice Teste do Site", ".fila"); await passo("Aceitar");
+  const b = await ver();
+  ok(JSON.stringify(enviados().pop()) === JSON.stringify(["701/aceitar", { versao: "1" }]) && (await texto(s.page)).includes("matrícula 5201"), `${rot}: aceita, e a matrícula aparece`, enviados().pop());
+  ok(b.painel === "" && b.foco === 702 && b.focoAVista, `${rot}: depois de aceitar, o foco vai ao próximo da lista`, [b.foco, b.focoAVista]);
+  await passo("Bruna Teste Falsa", ".fila"); await passo("É cadastro falso");
+  await foto("falso");
+  await passo("Descartar");
+  ok(JSON.stringify(enviados().pop()) === JSON.stringify(["702/descartar", { motivo: "Cadastro falso", versao: "1" }]), `${rot}: o cadastro falso é recusado em três toques, sem abrir ficha`, enviados().pop());
+  await passo("Caio Teste Menor", ".fila");
+  const m = await ver();
+  await foto("menor");
+  ok(m.painel.includes("03/03/2013 · 13 anos") && m.painel.includes("O responsável pela criança consentiu."), `${rot}: o menor pede o consentimento do responsável`, m.painel.slice(0, 200));
+  await s.page.evaluate(() => { const i = document.querySelector("section.resolver .conf input"); if (i) i.click(); }); await passo("Aceitar");
+  ok(JSON.stringify(enviados().pop()) === JSON.stringify(["703/aceitar", { versao: "1", responsavelConfirmado: true }]), `${rot}: e a confirmação vai com o aceite`, enviados().pop());
+  recusar = true;
+  await passo("Dora Teste do Site", ".fila"); await passo("Aceitar");
+  const d = await ver();
+  ok(d.painel.includes(MSG.SEM_PENDENCIA_PARA_ACEITAR) && d.painel.includes("Este e-mail já está numa ficha"), `${rot}: se surge uma repetição na hora do aceite, o cartão continua aberto e diz qual`, d.painel.slice(0, 260));
+  await passo("Eva Teste da Secretaria", ".fila");
+  const e = await ver();
+  ok(!e.dados && e.botoes.includes("Completar e aceitar") && e.campos === 1 && !e.botoes.includes("É cadastro falso"), `${rot}: o cadastro da secretaria continua como era`, e.botoes);
+  ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -338,12 +414,16 @@ async function provarMuitos(disp, perfil, n) {
       console.log(`A fila com ${n} pendentes (${perfil}, ${disp})`);
       await provarMuitos(disp, perfil, n);
     }
+    for (const perfil of ["local", "area", "geral"]) for (const disp of ["notebook", "celular de 360"]) {
+      console.log(`Quem vem pelo site espera o aceite (${perfil}, ${disp})`);
+      await provarDoSite(disp, perfil);
+    }
   } catch (e) {
     falhas++; console.log("ERRO no roteiro:", e && e.stack ? e.stack : e);
   } finally {
     await nav.close();
     await srv.fechar();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho e a fila com mais de 50): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, a fila com mais de 50 e quem vem pelo site): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
   process.exitCode = falhas ? 1 : 0;
 })();

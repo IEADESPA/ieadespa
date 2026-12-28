@@ -12,6 +12,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está aberto; fechado, quem
   enviar recebe o aviso para procurar a secretaria da congregação.
 
+- **Conferir e aceitar quem vem pelo site (#100):** ao abrir o cadastro na fila, a secretaria vê o nascimento com a idade, o celular, o
+  e-mail, o sexo, o estado civil e a congregação, com o CPF mascarado, e toca em **Aceitar**. Se for cadastro falso, toca em **É cadastro
+  falso** e em **Descartar**, sem abrir ficha. O cadastro abre à vista mesmo com a lista cheia e, resolvido um, a tela vai ao próximo. A
+  primeira coluna passa a se chamar "Você confere e aceita".
+
 - **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
   verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem
   repetir ninguém, mesmo que outra pessoa atenda alguém no meio. Se a lista de quem entrou sozinho não abrir, a tela diz isso, em vez de

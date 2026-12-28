@@ -113,6 +113,22 @@ async function principal() {
   const envio1 = corpoSite();
   const r1 = await site(envio1);
   ok(r1.status === 200 && r1.body.sucesso === true && /Recebemos/.test(r1.body.mensagem), "envio válido: 200 'recebemos'", JSON.stringify(r1.body));
+  // os dados para a secretaria conferir vêm na linha da fila, no mesmo escopo, com o CPF mascarado; e o cadastro falso sai com o motivo, sem ficha
+  const naFila = async (quem, nome) => ((await fila(quem, { metodo: "GET", query: { caixa: "fila", porPagina: "50" } })).body.itens || []).find((i) => i.nome === nome);
+  for (const quem of ["vn", "area1", "geral"]) {
+    const l = await naFila(quem, "Pessoa Site E2E90");
+    ok(l && l.email === "site@example.org" && l.dataNascimento === "1991-04-20" && l.sexo === "F" && l.estadoCivil === "SOLTEIRO" && !!l.telefone && l.congregacao === C.VN && /\*/.test(l.cpfMascarado) && !JSON.stringify(l).includes(cpfDe(900000001))
+      && l.podeResolver === (quem !== "area1"), `${quem}: os dados para conferir na linha da fila, com o CPF mascarado`, JSON.stringify(l));
+  }
+  ok(!(await naFila("bp", "Pessoa Site E2E90")) && !(await naFila("cj", "Pessoa Site E2E90")), "as secretarias das outras congregações não veem essa pessoa");
+  await site(corpoSite({ nome: "Falsa do Site E2E90", cpf: cpfDe(900000012), email: "falsa@example.org" }));
+  const falsa = await naFila("vn", "Falsa do Site E2E90");
+  const fora = await fila("bp", { id: falsa.preCadastroId, acao: "descartar", corpo: { motivo: "Cadastro falso", versao: falsa.versao } });
+  ok(fora.body.sucesso === false && fora.body.mensagem === (await fila("bp", { id: 99999999, acao: "descartar", corpo: { motivo: "x" } })).body.mensagem, "outra congregação não descarta: a mesma resposta de quem não existe");
+  const fora2 = await fila("vn", { id: falsa.preCadastroId, acao: "descartar", corpo: { motivo: "Cadastro falso", versao: falsa.versao } });
+  const depoisFalsa = await pre(falsa.preCadastroId);
+  ok(fora2.body.sucesso === true && depoisFalsa.Situacao === "DESCARTADO" && depoisFalsa.MotivoDescarte === "Cadastro falso" && (await fichaDoCpf(cpfDe(900000012))).length === 0 && !(await naFila("vn", "Falsa do Site E2E90")),
+    "o cadastro falso: a secretaria descarta com o motivo, sai da fila e não vira ficha", JSON.stringify(fora2.body).slice(0, 200));
   // desde 28/12/2026, quem vem pelo site não entra sozinho: fica na fila até a secretaria aceitar
   const aceitarDoSite = async (cpf, oque) => {
     const p = await ultimoPreDoCpf(cpf);
@@ -322,14 +338,15 @@ async function principal() {
   const sPg2 = await sozinhos("cj", { porPagina: "2", pagina: "2" });
   ok(nomes(sPg2) === "Primeiro instante E2E90" && sPg2.body.total === 3 && sPg2.body.hoje === 1, "a conta é do banco: não muda com a página", nomes(sPg2));
   const sVn = await sozinhos("vn"), sArea = await sozinhos("area1"), sGeral = await sozinhos("geral"), sBp = await sozinhos("bp");
-  ok(congregacoesDe(sVn) === C.VN && sVn.body.itens.some((i) => i.matricula === LIVRE), "Vila Nova vê só os seus (com a matrícula 9050)", congregacoesDe(sVn));
+  ok(congregacoesDe(sVn) === C.VN && sVn.body.itens.some((i) => i.matricula === prof.body.matricula), "Vila Nova vê só os seus (com o que o professor lançou completo)", congregacoesDe(sVn));
+  ok(!sVn.body.itens.some((i) => i.matricula === LIVRE || i.origem === "SITE"), "quem veio pelo site (a matrícula 9050) não entrou sozinho: a secretaria aceitou (#100)", nomes(sVn));
   ok(sArea.body.total === sVn.body.total + 3 && sGeral.body.total === sArea.body.total && sBp.body.total === 0 && sBp.body.hoje === 0, "a área e a Geral somam; Bairro da Paz, nada",
     JSON.stringify([sVn.body.total, sArea.body.total, sGeral.body.total, sBp.body.total]));
   ok((await sozinhos("professor")).status === 403 && (await sozinhos("membro")).status === 403, "o professor e o membro: 403");
   // o que a faixa diz: com a matrícula, o "Primeiro acesso" gera o código (que vai ao e-mail do cadastro)
   process.env.PEDIR_CODIGO_MS = "0";
   const pa = await chamarRota("SolicitarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: LIVRE } });
-  ok(pa.status === 200 && await escalar("SELECT COUNT(*) FROM CodigosAcessoMembro WHERE MembroId = @m", { m: LIVRE }) === 1, "com a matrícula 9050, o Primeiro acesso gera o código de quem entrou sozinho");
+  ok(pa.status === 200 && await escalar("SELECT COUNT(*) FROM CodigosAcessoMembro WHERE MembroId = @m", { m: LIVRE }) === 1, "com a matrícula 9050, o Primeiro acesso gera o código de quem a secretaria aceitou");
 
   console.log("== a fila com mais de 50 (o I-2 do portão da #281): ninguém pulado nem repetido, no escopo ==");
   const pendentes = (n, prefixo, congId) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, Pendencias, CriadoEm)

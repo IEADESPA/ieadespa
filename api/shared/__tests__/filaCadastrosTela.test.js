@@ -29,6 +29,19 @@ describe("o que se diz de quem entra sozinho", () => {
     const menor = { nome: "Ana Teste", cpf: "52998224725", email: "ana@exemplo.invalid", dataNascimento: "2015-01-01", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 7 };
     expect(regras.pendenciasSemBanco(menor, { hojeISO: "2026-12-28" })).toEqual(["MENOR_DE_IDADE"]);
   });
+  test("quem vem pelo site espera o aceite (#100): a faixa, o título da coluna e o cartão dizem isso, como o servidor faz", () => {
+    expect(faixa).toContain("Quem vem pelo site espera a secretaria aceitar.");
+    expect(visivel).toContain("Você confere e aceita");
+    expect(tela).not.toContain("Falta dado: você completa");
+    expect(tela).toContain('"confira os dados e aceite"');
+    expect(regras.lerPendencias("VEIO_DO_SITE")).toEqual(["VEIO_DO_SITE"]);
+  });
+  test("os dados para conferir já vêm na linha da fila, com o CPF mascarado, e só esses", () => {
+    const linha = pdb.mapear({ PreCadastroId: 1, Origem: "SITE", CongregacaoNome: "Vila Nova", Nome: "Ana Teste", CpfMascarado: "***.456.789-**", Cpf: "52998224725", Email: "ana@example.org", Telefone: "91988881234",
+      DataNascimento: "1988-04-12", Sexo: "F", EstadoCivil: "SOLTEIRO", Situacao: "PENDENTE", Pendencias: "VEIO_DO_SITE", OrigemHash: "0123456789abcdef" }, null);
+    expect(linha).toMatchObject({ cpfMascarado: "***.456.789-**", email: "ana@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", sexo: "F", estadoCivil: "SOLTEIRO", podeResolver: false });
+    expect(JSON.stringify(linha)).not.toMatch(/52998224725|0123456789abcdef/);
+  });
   test("a resposta a quem completou pelo link: sem e-mail prometido, e uma só para todos (não revela quem já é da Igreja)", () => {
     const fonte = ler("api", "shared", "preCadastroPessoa.js");
     const respostas = [...fonte.matchAll(/sucesso: true, mensagem: (?:"([^"]+)"|([\w.]+))/g)].map((m) => m[1] || m[2]);

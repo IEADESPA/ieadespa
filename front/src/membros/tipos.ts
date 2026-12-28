@@ -194,6 +194,7 @@ export interface PreCadastro {
   readonly telefone?: string | null;
   readonly dataNascimento?: string | null;
   readonly sexo?: string | null;
+  readonly estadoCivil?: string | null;
   readonly situacao: string;
   readonly pendencias?: readonly Pendencia[];
   readonly matricula?: number | null;

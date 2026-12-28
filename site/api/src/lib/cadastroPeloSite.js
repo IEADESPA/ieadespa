@@ -7,4 +7,4 @@
  * Anda junto com `cadastroPeloSite`, em site/src/config/site.ts (o botão e o formulário): mude as duas no mesmo pull request.
  * Só vale para a produção: a prévia do site fala com a homologação e aceita envio sempre, para os testes.
  */
-module.exports = { ABERTO_NA_PRODUCAO: false };
+module.exports = { ABERTO_NA_PRODUCAO: true };

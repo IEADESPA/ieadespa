@@ -80,7 +80,7 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (850094, 850095) AND Cpf IS NULL") === 2, "duas fichas sem CPF convivem (o índice só olha quem tem)");
 
   console.log("== cadastrar pela rota: CPF, filiação e escolaridade; a resposta só com o CPF mascarado ==");
-  const cad = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataNascimento: "1990-03-14",
+  const cad = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", dataNascimento: "1990-03-14",
     cpf: CPF_A_FMT, nomeMae: "Lúcia  Moreira", nomePai: "José Moreira", escolaridade: "SUPERIOR_COMPLETO" });
   ok(cad.status === 200 && cad.body.sucesso === true, "a secretaria local cadastra com CPF, mãe, pai e escolaridade", JSON.stringify(cad.body).slice(0, 300));
   ok(cad.body.membro && cad.body.membro.cpfMascarado === "***.982.247-**" && cad.body.membro.nomeMae === "Lúcia Moreira", "a ficha volta com o CPF mascarado e a mãe com os espaços arrumados", JSON.stringify(cad.body.membro));
@@ -115,13 +115,13 @@ async function principal() {
   ok((await verCpf(tokenGeral(), 899999)).status === 403, "matrícula que não existe: a mesma recusa, sem dizer quem tem cadastro");
 
   console.log("== quem troca o CPF; a tela antiga não apaga ==");
-  const troca = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataNascimento: "1990-03-14", cpf: CPF_B });
+  const troca = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", dataNascimento: "1990-03-14", cpf: CPF_B });
   ok(troca.status === 403 && (await cpfDe(850001)) === CPF_A, "a secretaria local não troca um CPF já gravado");
-  const apaga = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataNascimento: "1990-03-14", cpf: "" });
+  const apaga = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", dataNascimento: "1990-03-14", cpf: "" });
   ok(apaga.status === 403 && (await cpfDe(850001)) === CPF_A, "nem apaga");
-  const antiga = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataNascimento: "1990-03-14", telefone: "00999990000" });
+  const antiga = await pessoas(tokenLocalA(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", dataNascimento: "1990-03-14", telefone: "00999990000" });
   ok(antiga.body.sucesso === true && (await cpfDe(850001)) === CPF_A && (await escalar("SELECT NomeMae FROM MembroReferencia WHERE MembroId = 850001")) === "Lúcia Moreira", "salvar sem os campos novos (a tela antiga) mantém o CPF e a filiação");
-  const geralTroca = await pessoas(tokenGeral(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataNascimento: "1990-03-14", cpf: CPF_B });
+  const geralTroca = await pessoas(tokenGeral(), { membroId: 850001, nome: "Ana Ficha E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", dataNascimento: "1990-03-14", cpf: CPF_B });
   ok(geralTroca.body.sucesso === true && (await cpfDe(850001)) === CPF_B, "a Secretaria Geral troca");
   ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE RegistroId = 850001 AND ISNULL(DadosDepois, '') LIKE N'%cpfAlterado%' AND ISNULL(DadosDepois, '') LIKE N'%***.456.789-**%'")) >= 1, "a troca entra na trilha, só mascarada");
 
@@ -143,14 +143,14 @@ async function principal() {
 
   console.log("== a matrícula gerada: o número liberado primeiro, senão a maior + 1 ==");
   await q("INSERT INTO MatriculasLivres (MembroId) VALUES (850001), (850050), (850051)");   // 850001 está em uso: precisa ser pulado
-  const g1 = await pessoas(tokenLocalA(), { nome: "Gerada 1 E2E85", congregacaoId: congA, status: "ATIVO", gerarMatricula: true });
+  const g1 = await pessoas(tokenLocalA(), { nome: "Gerada 1 E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", gerarMatricula: true });
   ok(g1.body.sucesso === true && g1.body.membro.membroId === 850050 && /850050/.test(g1.body.mensagem), "sem matrícula: recebe a menor livre que ninguém usa (850050, pulando a 850001)", JSON.stringify(g1.body).slice(0, 200));
   ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 850050")) === 0, "e o número sai da lista de livres");
   await q("DELETE FROM MatriculasLivres WHERE MembroId IN (850001, 850051)");
   const maior = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
-  const g2 = await pessoas(tokenLocalA(), { nome: "Gerada 2 E2E85", congregacaoId: congA, status: "ATIVO", gerarMatricula: true });
+  const g2 = await pessoas(tokenLocalA(), { nome: "Gerada 2 E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", gerarMatricula: true });
   ok(g2.body.sucesso === true && g2.body.membro.membroId === maior + 1, `sem número livre: a maior + 1 (${maior + 1})`, JSON.stringify(g2.body).slice(0, 200));
-  const digitada = await pessoas(tokenLocalA(), { membroId: "850070", nome: "Digitada E2E85", congregacaoId: congA, status: "ATIVO" });
+  const digitada = await pessoas(tokenLocalA(), { membroId: "850070", nome: "Digitada E2E85", congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(digitada.body.sucesso === true && digitada.body.membro.membroId === 850070, "a matrícula digitada continua valendo");
   const semPedir = await pessoas(tokenLocalA(), { nome: "Sem Pedir E2E85", congregacaoId: congA, status: "ATIVO" });
   ok(semPedir.status === 400 && (await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = N'Sem Pedir E2E85'")) === 0, "sem matrícula e sem pedir para gerar: recusado (uma tela que mandasse vazio por engano não cria ninguém)");
@@ -159,7 +159,7 @@ async function principal() {
   console.log("== corrida: 6 cadastros sem matrícula ao mesmo tempo, com 2 números livres ==");
   await q("INSERT INTO MatriculasLivres (MembroId) VALUES (850060), (850061)");
   const maiorAntes = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
-  const res = await disparar(Array.from({ length: 6 }, (_, i) => ({ nome: `Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", gerarMatricula: true })));
+  const res = await disparar(Array.from({ length: 6 }, (_, i) => ({ nome: `Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", gerarMatricula: true })));
   const bons = res.filter((r) => r.ok && r.status === 200 && r.sucesso);
   ok(bons.length === 6, "os 6 cadastros simultâneos gravam (nenhum erro por matrícula repetida)", JSON.stringify(res.map((r) => ({ s: r.status, ok: r.sucesso, id: r.id, m: r.mensagem || r.erro }))));
   const ids = bons.map((r) => r.id).sort((a, b) => a - b);
@@ -169,7 +169,7 @@ async function principal() {
   ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId IN (850060, 850061)")) === 0, "os números livres saíram da lista");
 
   console.log("== corrida: 4 cadastros com o MESMO CPF ao mesmo tempo ==");
-  const resCpf = await disparar(Array.from({ length: 4 }, (_, i) => ({ nome: `Cpf Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", cpf: CPF_CORRIDA, gerarMatricula: true })));
+  const resCpf = await disparar(Array.from({ length: 4 }, (_, i) => ({ nome: `Cpf Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", dataAdmissao: "2020-01-01", cpf: CPF_CORRIDA, gerarMatricula: true })));
   const gravaram = resCpf.filter((r) => r.ok && r.sucesso === true);
   const recusados = resCpf.filter((r) => r.ok && r.sucesso === false && /outra pessoa|já está na ficha/.test(r.mensagem || ""));
   ok(gravaram.length === 1 && recusados.length === 3, "exatamente 1 grava; os outros 3 recebem a mensagem do CPF repetido (nenhum erro 500)", JSON.stringify(resCpf.map((r) => ({ s: r.status, ok: r.sucesso, m: r.mensagem || r.erro }))));

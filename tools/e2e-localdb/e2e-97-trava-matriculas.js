@@ -67,9 +67,9 @@ async function principal() {
   // ------------------------------------------------------------------------------------------------ 1. TRAVADA
   console.log("== 1. travada: nenhuma importação ==");
   const f0 = await fichas(), p0 = await preCadastros();
-  const g = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true });
+  const g = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true, dataAdmissao: "2020-01-01" });
   ok(recusada(g), "o Cadastrar com a matrícula gerada: 409 com a mensagem", g);
-  const d = await pessoas(tok.local(), { membroId: 3, nome: "Pessoa Nova Digitada", congregacaoId: cong.VN, status: "ATIVO" });
+  const d = await pessoas(tok.local(), { membroId: 3, nome: "Pessoa Nova Digitada", congregacaoId: cong.VN, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(recusada(d), "o Cadastrar com a matrícula DIGITADA de ficha que não existe (a tela antiga): 409", d);
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = 3") === 0, "a matrícula 3 continua livre para a importação");
   const fora = await pessoas(tok.local(), { membroId: 4, nome: "Fora do Escopo", congregacaoId: cong.OU, status: "ATIVO" });
@@ -105,7 +105,7 @@ async function principal() {
   const cv = await imp(tok.geral(), "confirmar", { importacaoId: vazia.body.importacaoId });
   ok(cv.status === 409 && /nenhuma pessoa/i.test(cv.body.mensagem || ""), "confirmar sem ninguém para entrar: 409", cv);
   ok(await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @id", { id: vazia.body.importacaoId }) === "PREVIA", "continua prévia (não gastou a importação única)");
-  ok(recusada(await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true })), "continua travada");
+  ok(recusada(await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true, dataAdmissao: "2020-01-01" })), "continua travada");
 
   // ------------------------------------------------------------------------------------------------ 3. PARADA NO MEIO
   console.log("== 3. a importação parada no meio ==");
@@ -123,7 +123,7 @@ async function principal() {
   ok(await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @id", { id }) === "IMPORTANDO", "no banco: IMPORTANDO");
   const meio = await imp(tok.geral(), "", {}, "GET");
   ok(meio.body && meio.body.emAndamento === true && meio.body.feita === false, "a tela mostra 'Continuar a importação'", meio.body && { feita: meio.body.feita, emAndamento: meio.body.emAndamento });
-  ok(recusada(await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true })), "parada no meio: continua travada (o Cadastrar)");
+  ok(recusada(await pessoas(tok.local(), { nome: "Pessoa Nova Gerada", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true, dataAdmissao: "2020-01-01" })), "parada no meio: continua travada (o Cadastrar)");
   ok(recusada(await site(corpoSite())), "parada no meio: continua travada (o site)");
   ok(recusada(await lancar(tok.local(), { nome: "Pessoa Lancada Exemplo", congregacaoId: cong.VN, consentimentoDaPessoa: true })), "parada no meio: continua travada (a fila)");
 
@@ -133,11 +133,11 @@ async function principal() {
   ok(b2.status === 200 && b2.body.concluida === true, "o lote pela rota termina a importação", b2.body);
   ok(await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @id", { id }) === "CONCLUIDA", "no banco: CONCLUIDA");
   const maiorImportada = await escalar("SELECT MAX(MatriculaFinal) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id", { id });
-  const g2 = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada Depois", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true });
+  const g2 = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada Depois", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true, dataAdmissao: "2020-01-01" });
   const nova = g2.body && g2.body.membro && g2.body.membro.membroId;
   ok(g2.status === 200 && g2.body.sucesso === true && nova > 0, "o Cadastrar com a matrícula gerada: grava", g2.body);
   ok(nova > maiorImportada, "a matrícula nova vem depois das importadas", { nova, maiorImportada });
-  const d2 = await pessoas(tok.local(), { membroId: 970200, nome: "Pessoa Nova Digitada Depois", congregacaoId: cong.VN, status: "ATIVO" });
+  const d2 = await pessoas(tok.local(), { membroId: 970200, nome: "Pessoa Nova Digitada Depois", congregacaoId: cong.VN, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(d2.status === 200 && d2.body.sucesso === true, "o Cadastrar com a matrícula digitada: grava", d2.body);
   const ia3 = await importarAntigo(tok.geral(), [{ membroId: 970050, nome: "Nova Pela Planilha" }]);
   ok(ia3.status === 200 && ia3.body.resumo && ia3.body.resumo.criados === 1, "o importador antigo cria a linha nova", ia3.body);

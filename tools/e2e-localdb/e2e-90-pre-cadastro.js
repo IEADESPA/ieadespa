@@ -107,21 +107,30 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = @m", { m: LIVRE }) === 0, "o número 9050 está livre");
   await q("DELETE FROM MatriculasLivres; INSERT INTO MatriculasLivres (MembroId) VALUES (@m)", { m: LIVRE });
 
-  console.log("== o site: sem a chave, 401; completo e sem pendência, entra sozinho (com a matrícula reaproveitada) ==");
+  console.log("== o site: sem a chave, 401; completo e sem pendência, espera a secretaria aceitar (e entra com a matrícula reaproveitada) ==");
   ok((await site(corpoSite(), {})).status === 401, "sem a chave combinada: 401");
   ok((await site(corpoSite(), { "x-site-key": "errada" })).status === 401, "com a chave errada: 401");
   const envio1 = corpoSite();
   const r1 = await site(envio1);
   ok(r1.status === 200 && r1.body.sucesso === true && /Recebemos/.test(r1.body.mensagem), "envio válido: 200 'recebemos'", JSON.stringify(r1.body));
-  const p1 = await ultimoPreDoCpf(cpfDe(900000001));
-  ok(p1 && p1.Situacao === "ACEITO" && p1.MembroIdResultado === LIVRE && p1.DecididoComo === "AUTOMATICO", "entrou sozinho, com a matrícula 9050 (reaproveitada)", JSON.stringify(p1 && { s: p1.Situacao, m: p1.MembroIdResultado, como: p1.DecididoComo, pend: p1.Pendencias }));
+  // desde 28/12/2026, quem vem pelo site não entra sozinho: fica na fila até a secretaria aceitar
+  const aceitarDoSite = async (cpf, oque) => {
+    const p = await ultimoPreDoCpf(cpf);
+    ok(p && p.Situacao === "PENDENTE" && p.Pendencias === "VEIO_DO_SITE" && p.MembroIdResultado == null && (await fichaDoCpf(cpf)).length === 0, `${oque}: na fila, "Veio pelo site", sem ficha`, JSON.stringify(p && { s: p.Situacao, pend: p.Pendencias }));
+    ok((await fila("area1", { id: p.PreCadastroId, acao: "aceitar", corpo: {} })).status === 403 && (await fichaDoCpf(cpf)).length === 0, "…a área acompanha, mas não aceita (403)");
+    const a = await fila("vn", { id: p.PreCadastroId, acao: "aceitar", corpo: {} });
+    ok(a.status === 200 && a.body.situacao === "ACEITO", "…a secretaria local aceita", JSON.stringify(a.body).slice(0, 200));
+    return ultimoPreDoCpf(cpf);
+  };
+  const p1 = await aceitarDoSite(cpfDe(900000001), "completo e sem repetição");
+  ok(p1 && p1.Situacao === "ACEITO" && p1.MembroIdResultado === LIVRE && p1.DecididoComo === "LOCAL", "entrou, com a matrícula 9050 (reaproveitada)", JSON.stringify(p1 && { s: p1.Situacao, m: p1.MembroIdResultado, como: p1.DecididoComo, pend: p1.Pendencias }));
   const f1 = (await fichaDoCpf(cpfDe(900000001)))[0];
   ok(f1 && f1.MembroId === LIVRE && f1.SituacaoMembro === "CONGREGADO" && f1.CongregacaoId === VN && f1.Email === "site@example.org", "a ficha nasce como CONGREGADO, na congregação escolhida, com o e-mail");
   ok(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = @m", { m: LIVRE }) === 0, "o 9050 saiu da lista de livres");
   ok(p1.ConsentimentoVersao === "2026-11" && p1.ConsentimentoBase === "CONSENTIMENTO" && p1.ConsentimentoEm != null, "o consentimento ficou registrado (versão, base legal, quando)");
   const maior = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
   const r2 = await site(corpoSite({ nome: "Outra Pessoa Site E2E90", cpf: cpfDe(900000002), email: "outra@example.org" }));
-  const p2 = await ultimoPreDoCpf(cpfDe(900000002));
+  const p2 = await aceitarDoSite(cpfDe(900000002), "a segunda pessoa");
   ok(r2.body.sucesso === true && p2.Situacao === "ACEITO" && p2.MembroIdResultado === maior + 1, "sem número livre, a próxima matrícula é a maior + 1", JSON.stringify({ m: p2.MembroIdResultado, maior }));
 
   console.log("== o site: a resposta é a MESMA com o CPF que já tem ficha (vai para correção, sem revelar nada) ==");
@@ -247,13 +256,13 @@ async function principal() {
   await q("DELETE FROM PreCadastros WHERE Nome = N'Volume E2E90'");
 
   console.log("== corridas com vários processos ==");
-  // (a) 4 envios do site com o MESMO CPF ao mesmo tempo: exatamente uma ficha; os outros em correção; nenhum erro
+  // (a) 4 envios do site com o MESMO CPF ao mesmo tempo: nenhuma ficha; o mais antigo espera a secretaria e os outros vão à correção; nenhum erro
   const CPF_CORRIDA = cpfDe(900000900);
   const ra = await disparar([0, 1, 2, 3].map((i) => ({ rota: "PreCadastroSite/index.js", site: true, corpo: corpoSite({ nome: `Corrida ${i} E2E90`, cpf: CPF_CORRIDA, email: `c${i}@example.org` }) })));
   ok(ra.every((r) => r.ok && r.status === 200 && r.sucesso === true), "os 4 recebem a mesma resposta (nenhum erro)", JSON.stringify(ra));
-  ok((await fichaDoCpf(CPF_CORRIDA)).length === 1, "exatamente UMA ficha com o CPF");
+  ok((await fichaDoCpf(CPF_CORRIDA)).length === 0, "nenhuma ficha com o CPF antes de a secretaria aceitar");
   const situacoesA = (await q("SELECT Situacao, COUNT(*) AS n FROM PreCadastros WHERE Cpf = @c GROUP BY Situacao", { c: CPF_CORRIDA })).map((x) => `${x.Situacao}:${x.n}`).sort().join(",");
-  ok(situacoesA === "ACEITO:1,CORRECAO:3", "1 aceito e 3 em correção", situacoesA);
+  ok(situacoesA === "CORRECAO:3,PENDENTE:1", "1 esperando a secretaria e 3 em correção", situacoesA);
   // (b) completar (vai aceitar) × o cadastro de hoje com o mesmo CPF: uma ficha só, e o pré-cadastro coerente (aceito, ou em correção)
   const CPF_B = cpfDe(900000901);
   await fila("lider", { corpo: { nome: "Corrida B E2E90", cpf: CPF_B, dataNascimento: "1990-02-02", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimentoDaPessoa: true } });

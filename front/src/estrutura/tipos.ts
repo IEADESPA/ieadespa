@@ -662,3 +662,29 @@ export interface DiretoriaDoAno {
   /** o exemplo do aviso: o primeiro tesoureiro vago ("o 2º tesoureiro não entra na tesouraria"), ou null */
   readonly tesoureiroVago: string | null;
 }
+
+/** #244: quem lidera cada departamento e secretaria (GET estrutura/departamentos), no nível de quem vê */
+export interface DepartamentoCurto { readonly id: number; readonly nome: string; readonly curto: string; readonly tipo: "DEPARTAMENTO" | "SECRETARIA_ADJUNTA" }
+export interface LiderancaDoLugar {
+  readonly cargoId: number | null;
+  /** "Líder local" */
+  readonly cargo: string;
+  /** "Líder local da UMADESPA" */
+  readonly cargoNome: string | null;
+  readonly lider: { readonly mandatoId: number; readonly nome: string; readonly inicio: string; readonly fim: string; readonly comecou: boolean } | null;
+  /** o que quem vê pode fazer aqui */
+  readonly acao: "POR" | "TROCAR" | null;
+}
+interface Lugar { readonly id: number; readonly nome: string }
+interface UmDepartamento {
+  readonly hoje: string;
+  readonly pilulas: readonly DepartamentoCurto[];
+  readonly departamento: DepartamentoCurto & { readonly sigla: string; readonly gente: string; readonly quem: string };
+  readonly pessoas: number;
+  readonly lider: LiderancaDoLugar;
+}
+export interface DepartamentosDaCongregacao { readonly nivel: "local"; readonly hoje: string; readonly lugar: Lugar; readonly lugares: readonly Lugar[]; readonly linhas: readonly (DepartamentoCurto & LiderancaDoLugar & { readonly pessoas: number })[] }
+export interface DepartamentosDaArea extends UmDepartamento { readonly nivel: "area"; readonly area: Lugar; readonly linhas: readonly (Lugar & LiderancaDoLugar & { readonly pessoas: number })[] }
+export interface DepartamentosDaGeral extends UmDepartamento { readonly nivel: "geral"; readonly comLider: number; readonly congregacoes: number;
+  readonly linhas: readonly (Lugar & LiderancaDoLugar & { readonly comLider: number; readonly congregacoes: number })[] }
+export type DepartamentosDoNivel = DepartamentosDaCongregacao | DepartamentosDaArea | DepartamentosDaGeral;

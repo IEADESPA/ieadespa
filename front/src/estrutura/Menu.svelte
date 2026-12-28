@@ -10,7 +10,7 @@
   // r32 a r35: só o grupo da tela de agora aberto; os outros fechados, com o número de funções ("IGREJAS 3", "DIRETORIA 2"). Na primeira vez neste
   // aparelho; depois vale o que a pessoa abriu e fechou (o MenuModulo guarda).
   const GUARDADO = "ieadespaEstruturaGruposFechados";
-  try { if (localStorage.getItem(GUARDADO) === null) localStorage.setItem(GUARDADO, JSON.stringify(["Painel", "Igrejas", "Diretoria", "Só a Geral"])); } catch { /* sem o armazenamento, abre tudo */ }
+  try { if (localStorage.getItem(GUARDADO) === null) localStorage.setItem(GUARDADO, JSON.stringify(["Painel", "Igrejas", "Diretoria", "Quem serve", "Só a Geral"])); } catch { /* sem o armazenamento, abre tudo */ }
   const grupos = $derived([
     { nome: "Painel", icone: "grafico", itens: [{ chave: "painel" as ChaveMenu, rotulo: "Painel da estrutura", icone: "grafico" }] },
     { nome: "Igrejas", icone: "igreja", itens: [
@@ -25,6 +25,8 @@
       // r34Grupos: só o Presidente e o Secretário Geral (o mandato vigente; o servidor confere de novo)
       ...(inicio.dados?.assinante ? [{ chave: "assinar" as ChaveMenu, rotulo: "Termos para assinar", icone: "chave" }] : [])
     ] },
+    // r41: os departamentos e as secretarias; as equipes (#243) entram neste grupo
+    { nome: "Quem serve", icone: "pessoas", itens: [{ chave: "departamentos" as ChaveMenu, rotulo: "Departamentos", icone: "pasta" }] },
     ...(nivel === "geral" ? [{ nome: "Só a Geral", icone: "escudo", itens: [
       { chave: "agenda" as ChaveMenu, rotulo: "Agenda padrão", icone: "calendario" },
       { chave: "modelos" as ChaveMenu, rotulo: "Modelos do termo", icone: "doc" },
@@ -46,6 +48,7 @@
         : nivel === "area" ? { tela: "area", areaId: null } : { tela: "ficha", congregacaoId: null, aba: "diretoria" };
     }
     else if (k === "cultos") r = { tela: "cultos", congregacaoId: null };
+    else if (k === "departamentos") r = { tela: "departamentos", departamentoId: null, areaId: null, congregacaoId: null };
     else r = { tela: k };
     ir(r, true);
     if (nav.fora) ponte().abrirAba?.("estrutura");   // das abas antigas (Órgãos, Catálogos), a casca volta às telas novas, já na escolhida

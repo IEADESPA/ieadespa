@@ -42,6 +42,8 @@ export interface Ponte {
   abrirMembros(rota: unknown): void;
   /** abre o módulo Estrutura já numa tela. Opcional: a casca antiga não tem, e o botão não aparece */
   abrirEstrutura?(rota: unknown): void;
+  /** #244: abre o módulo Configurações na lista dos departamentos (o "Voltar" da ficha). Opcional: a casca antiga não tem, e o botão não aparece */
+  abrirConfiguracoes?(rota: "departamentos"): void;
   /** no celular, fecha a gaveta do menu (☰) depois de escolher uma função */
   fecharGavetaCelular(): void;
   /** abre uma aba da casca fora do módulo: "orgaos" (o aviso das cadeiras antigas da Geral) ou "estrutura" (das abas antigas de volta às telas novas).

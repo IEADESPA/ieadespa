@@ -38,14 +38,14 @@ async function departamentos(pool, visao, pedido, hoje) {
 
   const concessoes = auth.concessoesDaVisao(visao), dirigentes = new Set(comDirigente.map((x) => Number(x.EscopoId)));
   const pessoas = (depId, congId) => gente.filter((x) => Number(x.DepartamentoId) === depId && (!congId || Number(x.Lugar) === congId)).reduce((s, x) => s + Number(x.N), 0);
-  // a liderança de um departamento num lugar: { cargoId, cargo, lider, acao: "POR" | "TROCAR" | null }
+  // a liderança de um departamento num lugar: { cargoId, cargo ("Líder local"), cargoNome ("Líder local da UMADESPA"), lider, acao: "POR" | "TROCAR" | null }
   const linha = (d, nivelDoCargo, lugarId, congregacoes) => {
     const cargo = cargos.find((c) => c.Nivel === nivelDoCargo && Number(c.DepartamentoId) === d.id);
-    if (!cargo) return { cargoId: null, cargo: cargoDoNivel(d.codigo, nivelDoCargo), lider: null, acao: null };
+    if (!cargo) return { cargoId: null, cargo: cargoDoNivel(d.codigo, nivelDoCargo), cargoNome: null, lider: null, acao: null };
     const m = mandatos.find((x) => x.CargoId === cargo.CargoId && (x.EscopoId ?? null) === lugarId);
     const pode = regras.podePor(concessoes, { nivelDoCargo, cargo: cargo.Nome, congregacoesDoLugar: congregacoes.map((c) => c.nome), semDirigente: nivelDoCargo === "CONGREGACAO" && !dirigentes.has(lugarId) })
       && !(m && regras.poeASiMesmo(visao, m.MembroId));
-    return { cargoId: cargo.CargoId, cargo: cargoDoNivel(d.codigo, nivelDoCargo), acao: !pode ? null : m ? "TROCAR" : "POR",
+    return { cargoId: cargo.CargoId, cargo: cargoDoNivel(d.codigo, nivelDoCargo), cargoNome: cargo.Nome, acao: !pode ? null : m ? "TROCAR" : "POR",
       lider: m ? { mandatoId: m.MandatoId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), inicio: iso(m.Inicio), fim: iso(m.Fim), comecou: iso(m.Inicio) <= hoje } : null };
   };
   const curto = (d) => ({ id: d.id, nome: d.nome, curto: d.curto, tipo: d.tipo });

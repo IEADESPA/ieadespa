@@ -1,16 +1,32 @@
-<!-- O módulo Configurações: o caminho no topo ("Configurações › Listas do sistema › Vínculos de família") e a tela. No celular, o ← sai do módulo. -->
+<!-- O módulo Configurações: o caminho no topo ("Configurações › Listas do sistema › Departamentos › Criar outro") e a tela. No celular, o ← volta uma tela
+     ou sai do módulo. -->
 <script lang="ts">
   import { ponte } from "../comum/ponte";
   import { tela } from "../comum/tela.svelte";
+  import { nav, ir } from "./estado.svelte";
+  import CriarDepartamento from "./telas/CriarDepartamento.svelte";
+  import Departamentos from "./telas/Departamentos.svelte";
   import VinculosFamilia from "./telas/VinculosFamilia.svelte";
 
   const p = ponte();
   p.escopoDoModulo("Só a Secretaria Geral");
-  p.trilha([{ rotulo: "Configurações" }, { rotulo: "Listas do sistema" }, { rotulo: "Vínculos de família" }], "Vínculos de família", () => p.sairDoModulo());
+  const lista = () => ir("departamentos");
+  $effect(() => {
+    const raiz = [{ rotulo: "Configurações" }, { rotulo: "Listas do sistema" }], sair = () => p.sairDoModulo();
+    if (nav.tela === "criar") p.trilha([...raiz, { rotulo: "Departamentos", ir: lista }, { rotulo: "Criar outro" }], "Criar outro", lista);
+    else if (nav.tela === "departamentos") p.trilha([...raiz, { rotulo: "Departamentos" }], "Departamentos", sair);
+    else p.trilha([...raiz, { rotulo: "Vínculos de família" }], "Vínculos de família", sair);
+  });
 </script>
 
 <div class="sv configuracoes" class:celular={tela.celular}>
-  <div class="tela"><VinculosFamilia celular={tela.celular} /></div>
+  {#key nav.tela}
+    <div class="tela">
+      {#if nav.tela === "criar"}<CriarDepartamento celular={tela.celular} />
+      {:else if nav.tela === "departamentos"}<Departamentos celular={tela.celular} />
+      {:else}<VinculosFamilia celular={tela.celular} />{/if}
+    </div>
+  {/key}
 </div>
 
 <style>

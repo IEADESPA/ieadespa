@@ -894,6 +894,8 @@ function ponteSvelteCasca(contexto) {
     abrirMembros: (rota) => abrirMembrosCasca(rota),
     // #194: "Quem faz cada passo" leva aos perfis de acesso (a rota é conferida na chegada: estrutura/estado.svelte.ts, lerRota)
     abrirEstrutura: (rota) => comTransicaoCasca(() => { entrarModulo("territorio"); abrirEstruturaSvelte(rota || null); }),
+    // #244: o "Voltar" da ficha de um departamento, na Estrutura, leva à lista em Configurações
+    abrirConfiguracoes: (rota) => comTransicaoCasca(() => { entrarModulo("configuracoes"); abrirConfiguracoesSvelte(rota); }),
     // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; #196: o menu novo, nas
     // abas antigas Órgãos e Catálogos, volta às telas novas; só essas duas
     abrirAba: (aba) => {
@@ -983,7 +985,7 @@ function fecharFinanceiroSvelte() {
 }
 // #245 (28/12/2026): o módulo Configurações (as "Listas do sistema" das rodadas 40 e 41, só para a Secretaria Geral), em Svelte: app/svelte/configuracoes.js
 let configuracoesSvelteMontado = false;
-function abrirConfiguracoesSvelte() {
+function abrirConfiguracoesSvelte(rota) {
   const menu = document.getElementById("configuracoesMenuRaiz");
   const conteudo = document.getElementById("configuracoesRaiz");
   if (!menu || !conteudo) return;
@@ -992,7 +994,7 @@ function abrirConfiguracoesSvelte() {
     if (typeof moduloAtual === "undefined" || moduloAtual !== "configuracoes") return;   // a pessoa saiu antes de baixar
     if (!configuracoesSvelteMontado) conteudo.innerHTML = "";
     try {
-      m.montar({ menu, conteudo }, ponteSvelteCasca("configuracoes"));
+      m.montar({ menu, conteudo }, ponteSvelteCasca("configuracoes"), rota);
       configuracoesSvelteMontado = true;
     } catch (e) {
       console.error("Configurações (Svelte) não montou:", e);

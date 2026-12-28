@@ -59,8 +59,13 @@ nome e o ponto. Quem não vê o cadastro de membros vê só **quantas** casas h�
 
 Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 
-- **Pôr no cargo:** escolha o cargo, procure a pessoa e confirme. O sistema pode pedir que você confirme de novo quem
-  é (a confirmação reforçada, quando a última passou de 10 minutos).
+- **Pôr no cargo:**
+  1. No cargo vago, toque em **Preencher ›**.
+  2. Em **Quem**, digite o nome ou a matrícula e toque na pessoa da lista.
+  3. Confira **Começa em**, **Termina em** e o quadro **O que vai acontecer**.
+  4. Toque no botão amarelo. O nome dele muda com o caso: **Dar a posse** (o mais comum), **Pôr o dirigente** ou **Pôr no
+     cargo** (quando a pessoa já tem outro cargo, por exemplo).
+  - O sistema pode pedir que você confirme de novo quem é (a confirmação reforçada, quando a última passou de 10 minutos).
 - **Quem põe:** o dirigente põe a diretoria da congregação dele; o pastor de área, a diretoria da área e os dirigentes
   (e, na congregação sem dirigente, também a diretoria dela). A **Secretaria Geral põe qualquer cargo**, em qualquer
   congregação e área, sem precisar esperar o dirigente nem o pastor de área.
@@ -73,7 +78,9 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - Só põe quem tem, na Geral, a Estrutura **e** as Permissões, porque o cargo dá o acesso da Geral. Quem só tem a
     Estrutura recebe o aviso e nada é gravado.
   - O cargo leva a **cadeira** (o Financeiro sabe quem é o Presidente e quais são os 3 titulares que votam) e o
-    **acesso**, sem termo de posse. A pessoa entra com a senha e a chave do aparelho (a digital ou o rosto).
+    **acesso**, sem termo de posse. A pessoa entra com a senha e a chave do aparelho (a digital ou o rosto). Na primeira
+    vez, o sistema pede para cadastrar essa chave e mostra o **Termo de Confidencialidade e Sigilo de Dados**: marque "Li e
+    concordo com os termos acima." e toque em **Assinar e continuar**.
   - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
     no outro. Só membro ativo no rol.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
@@ -113,13 +120,26 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 Exemplo: a irmã Maria Exemplo é posta como 1ª secretária da Congregação Vila Exemplo. Ela recebe o termo de posse para
 aceitar. Enquanto não aceita, o cargo ainda não dá o acesso.
 
+| A diretoria: Preencher ou Tirar | Pôr no cargo |
+| --- | --- |
+| ![No celular, a ficha da congregação com a diretoria do ano, Tirar ao lado de cada nome e Preencher no cargo vago](../imagens/diretoria-360.webp) | ![No celular, a tela Preencher o cargo com a irmã inventada Maria Exemplo, as datas, o que vai acontecer e o botão Dar a posse](../imagens/por-no-cargo-360.webp) |
+
+Para tirar, a tela mostra o que vai acontecer e pergunta de novo antes de gravar:
+
+![No celular, a tela Tirar do cargo com o motivo escrito, o que vai acontecer e a pergunta com os botões Sim, tirar do cargo e Não](../imagens/tirar-do-cargo-360.webp)
+
+No computador, pôr no cargo:
+
+![No computador, a tela Preencher o vice-dirigente, com a pessoa e as datas à esquerda e o que vai acontecer e o botão Dar a posse à direita](../imagens/por-no-cargo-1280.webp)
+
 ## 5. O termo de posse
 
 Quem é posto num cargo recebe o **termo de posse**, com três partes: o serviço do cargo, a proteção de dados (LGPD) e o
 acesso ao sistema. Um aceite só vale para as três.
 
 - **Aceitar no celular ou no computador:** o cartão "Termo de posse para aceitar" aparece em **Minha vida**. A pessoa lê
-  as três partes, marca a frase, digita a **sua senha** e toca em **Assinar as 3 partes**.
+  as três partes (o botão **Li. Próxima** leva de uma à outra), marca a frase, digita a **sua senha** e toca em **Assinar as
+  3 partes**.
 - **Aceitar no balcão:** quem não tem celular aceita na secretaria, com a senha dela, e o termo registra quem atendeu.
 - **As quatro assinaturas:** quem tomou posse, quem deu a posse (ao pôr no cargo), o Presidente e o Secretário Geral.
   Os dois da Geral assinam em lote, em **Termos para assinar**: marcam os termos e tocam em **Assinar os N marcados

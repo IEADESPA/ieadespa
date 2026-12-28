@@ -9,7 +9,7 @@ import { getAllMensagens, visiblePosts } from "@/lib/posts";
 const allPosts = visiblePosts(await getAllMensagens());
 const config = await fetchConfiguracoes();
 
-const VIGENCIA = "1º de janeiro de 2027";
+const VIGENCIA = "dezembro de 2026";
 
 interface Tratamento {
   dado: string;
@@ -21,10 +21,10 @@ interface Tratamento {
 
 const tratamentos: Tratamento[] = [
   {
-    dado: "Cadastro de membros (“Quero me cadastrar”) — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
+    dado: "Cadastro de membros (“Quero me cadastrar”" + (siteConfig.cadastroPeloSite ? "" : ", que hoje está fechado") + ") — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
     finalidade: "Permitir que a secretaria da congregação confira os dados, fale com você e, se aceitar, faça a sua ficha no cadastro da Igreja. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
     baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
-    retencao: "Se o seu cadastro for aceito, guardamos a ficha enquanto você fizer parte da Igreja. A exclusão dos envios não aceitos ainda não é automática: passa a ser até 30 de janeiro de 2027, com 90 dias para o envio que a secretaria não aceitar ou que ficar sem resposta, e 30 dias para o de quem tem menos de 18 anos sem a autorização do responsável. Até lá, e depois, você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
+    retencao: "Hoje nada é apagado automaticamente: nem a ficha de quem foi aceito, nem o envio que a secretaria não aceitar. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
     acesso: "Enquanto o envio espera na fila: a secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral. Depois de aceito, a ficha é vista também pela liderança da sua congregação, conforme o cargo de cada um. Nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
   },
   {
@@ -76,7 +76,7 @@ const direitos = [
   { titulo: "Correção", texto: "Pedir a correção de dado incompleto, inexato ou desatualizado." },
   { titulo: "Anonimização, bloqueio ou eliminação", texto: "Pedir a exclusão de dado desnecessário, excessivo, ou tratado em desacordo com a lei." },
   { titulo: "Portabilidade", texto: "Pedir uma cópia dos seus dados, num formato de fácil leitura." },
-  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora do provedor de hospedagem — ver abaixo)." },
+  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora da Microsoft, que hospeda o site e o sistema — ver abaixo)." },
   { titulo: "Revogação do consentimento", texto: "Retirar, a qualquer momento, uma autorização que você deu antes (ex.: um pedido de oração)." },
 ];
 ---
@@ -171,10 +171,18 @@ const direitos = [
 
         <h2>Com quem compartilhamos seu dado</h2>
         <p>
-          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O único terceiro
-          envolvido é a infraestrutura técnica que hospeda o site e o banco de dados: servidores da
-          Microsoft Azure, na região Brazil South — seus dados ficam fisicamente armazenados em
-          território brasileiro, sem transferência internacional.
+          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O site e o sistema da
+          Igreja funcionam em servidores da Microsoft (Azure).
+        </p>
+
+        <h2>Onde seus dados ficam e por onde passam</h2>
+        <p>
+          Os dados que você envia pelo site ficam guardados no Brasil, nos bancos de dados da Igreja
+          em servidores da Microsoft. Para receber, conferir e gravar esses dados, o site e o sistema
+          usam outros servidores da Microsoft, que ficam nos Estados Unidos: no processamento, os seus
+          dados passam por eles. Pela LGPD (Art. 5º, XV, e Art. 33), isso é uma transferência
+          internacional de dados. Os registros técnicos de funcionamento, como a hora de um pedido e
+          os erros, ficam nos Estados Unidos.
         </p>
 
         <h2>Ferramenta de tradução em Libras (VLibras)</h2>

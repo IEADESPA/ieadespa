@@ -121,6 +121,8 @@ const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.
   LEFT JOIN MembroReferencia mr ON mr.MembroId = p.MembroIdRepetido LEFT JOIN Congregacoes cr ON cr.CongregacaoId = mr.CongregacaoId
   LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId LEFT JOIN MembroReferencia dp ON dp.MembroId = p.DecididoPor`;
 
+// O descartado menor de idade vai à tela sem o contato: para achar um engano, bastam o nome, o motivo e quem descartou.
+const menorDeIdade = (l) => { const anos = regras.idadeEm(l.DataNascimento, hojeBrasilia()); return anos !== null && anos < 18; };
 // Uma linha para a tela. A ficha repetida só aparece (matrícula e nome) para quem a alcança; para os outros, só "está fora do seu escopo: foi à Secretaria Geral".
 function mapear(l, visao) {
   const pend = regras.lerPendencias(l.Pendencias);
@@ -137,7 +139,7 @@ function mapear(l, visao) {
     situacao: l.Situacao, pendencias: regras.pendenciasComRotulo(pend), matricula: l.MembroIdResultado == null ? null : Number(l.MembroIdResultado), repetido,
     responsavelConfirmado: !!l.ResponsavelConfirmado, repeticaoConferida: !!l.RepeticaoConferida, criadoEm: l.CriadoEm, decididoEm: l.DecididoEm,
     decididoComo: l.DecididoComo, motivoDescarte: l.MotivoDescarte, versao: l.Versao,
-    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null } : {}),
+    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null, ...(menorDeIdade(l) ? { email: null, telefone: null } : {}) } : {}),
     // a pessoa foi chamada a completar pelo e-mail (migração 183) e ainda não respondeu: a coluna "a pessoa completa" da esteira
     pedidoPessoa: l.PedidoPessoaEm && !l.PedidoPessoaRespondidoEm ? { em: l.PedidoPessoaEm, expiraEm: l.PedidoPessoaExpiraEm, vencido: !!l.PedidoPessoaVencido } : null,
     podeResolver: !!visao && ["PENDENTE", "CORRECAO"].includes(l.Situacao) && (ehGeral(visao) || secretariaLocalDe(visao, l.CongregacaoNome)) };
@@ -429,7 +431,7 @@ async function descartar(pool, { id, papel, por, motivo, versaoLida }) {
 const POR_PAGINA_MAX = 50;
 // A tela da fila pede sempre do começo, com o "Ver mais" aumentando o tamanho (50, 100, 150...): numa leitura só, quem sai da fila no meio não faz ninguém
 // ser pulado nem repetido (com páginas separadas, faria). O teto é o que a esteira mostra de uma vez.
-const TETO = { fila: 1000, sozinhos: 1000 };
+const TETO = { fila: 1000, sozinhos: 1000, descartados: 1000 };
 async function listar(pool, visao, { caixa = "fila", pagina = 1, porPagina = 30 } = {}) {
   const pg = Math.min(Math.max(parseInt(pagina, 10) || 1, 1), 100000);
   const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), TETO[caixa] || POR_PAGINA_MAX);

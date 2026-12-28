@@ -291,6 +291,17 @@ async function principal() {
   ok((await fichaDoCpf(CPF_CORRIDA)).length === 0, "nenhuma ficha com o CPF antes de a secretaria aceitar");
   const situacoesA = (await q("SELECT Situacao, ISNULL(Pendencias, N'sem avaliar') AS p, COUNT(*) AS n FROM PreCadastros WHERE Cpf = @c GROUP BY Situacao, Pendencias", { c: CPF_CORRIDA })).map((x) => `${x.Situacao} (${x.p}):${x.n}`).sort().join(",");
   ok(situacoesA === "CORRECAO (CPF_EM_OUTRO_PRECADASTRO):3,PENDENTE (VEIO_DO_SITE):1", "1 esperando a secretaria e 3 em correção", situacoesA);
+  // (a2) a mesma corrida COM o tempo fixo da produção (3 s): só o que não pode falhar, com a máquina livre ou cheia
+  const CPF_PRAZO = cpfDe(900000910);
+  delete process.env.PRE_CADASTRO_SITE_MIN_MS;
+  const rp = await disparar([0, 1, 2, 3].map((i) => ({ rota: "PreCadastroSite/index.js", site: true, corpo: corpoSite({ nome: `Corrida Prazo ${i} E2E90`, cpf: CPF_PRAZO, email: `cp${i}@example.org` }) })));
+  if (tempoAntes !== undefined) process.env.PRE_CADASTRO_SITE_MIN_MS = tempoAntes;
+  const doPrazo = await q("SELECT PreCadastroId AS id, Situacao AS s, Pendencias AS p, PreCadastroRepetidoId AS rep FROM PreCadastros WHERE Cpf = @c ORDER BY PreCadastroId", { c: CPF_PRAZO });
+  const vistoPrazo = JSON.stringify([rp.map((r) => r.status || r.erro), doPrazo.map((l) => `${l.s} (${l.p || "sem avaliar"})`)]);
+  ok(rp.every((r) => r.ok && (r.status === 200 || r.status === 503)) && doPrazo.length >= rp.filter((r) => r.status === 200).length, "com o tempo fixo: nenhum erro, e todo \"recebemos\" está gravado", vistoPrazo);
+  ok((await fichaDoCpf(CPF_PRAZO)).length === 0, "com o tempo fixo: nenhuma ficha", vistoPrazo);
+  ok(doPrazo.every((l, i) => (l.s === "PENDENTE" && l.p === "VEIO_DO_SITE" && i === 0) || (l.s === "PENDENTE" && l.p == null) || (l.s === "CORRECAO" && l.rep != null && Number(l.rep) < Number(l.id))),
+    "com o tempo fixo: só o mais antigo pode estar \"veio do site\"; os outros, em correção com um mais antigo, ou sem avaliar", vistoPrazo);
   // (b) completar (vai aceitar) × o cadastro de hoje com o mesmo CPF: uma ficha só, e o pré-cadastro coerente (aceito, ou em correção)
   const CPF_B = cpfDe(900000901);
   await fila("lider", { corpo: { nome: "Corrida B E2E90", cpf: CPF_B, dataNascimento: "1990-02-02", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: VN, consentimentoDaPessoa: true } });
@@ -352,11 +363,13 @@ async function principal() {
   await descartado("Descartada antiga E2E90", segundos(desde, -1));
   await descartado("Descartada no limite E2E90", desde);
   await descartado("Descartada ontem E2E90", segundos(hoje, -1));
+  await q("UPDATE PreCadastros SET Email = N'desc@example.org', Telefone = N'91900000000', DataNascimento = CASE WHEN Nome = N'Descartada no limite E2E90' THEN '2015-05-05' ELSE '1990-05-05' END WHERE Nome LIKE N'Descartada %E2E90'");
   const descartados = (quem) => fila(quem, { metodo: "GET", query: { caixa: "descartados", porPagina: "50" } });
   const dCj = await descartados("cj"), dVn = await descartados("vn"), dBp = await descartados("bp"), dArea = await descartados("area1");
   const quem9012 = await escalar("SELECT Nome FROM MembroReferencia WHERE MembroId = 9012");
   ok(nomes(dCj) === "Descartada ontem E2E90|Descartada no limite E2E90" && dCj.body.total === 2, "a local vê os dos 7 dias, do mais novo ao mais antigo; o de antes fica fora", JSON.stringify([nomes(dCj), dCj.body.total]));
   ok(quem9012 && dCj.body.itens.every((i) => i.descartadoPor === quem9012 && i.motivoDescarte === "Teste de engano" && i.podeResolver === false), "com o motivo e o nome de quem descartou, sem poder resolver", JSON.stringify(dCj.body.itens.map((i) => [i.descartadoPor, i.motivoDescarte, i.podeResolver])));
+  ok(JSON.stringify(dCj.body.itens.map((i) => [i.email, i.telefone])) === JSON.stringify([["desc@example.org", "91900000000"], [null, null]]), "o descartado menor de idade vem sem o celular e sem o e-mail", JSON.stringify(dCj.body.itens.map((i) => [i.nome, i.email, i.telefone])));
   const falsaVn = dVn.body.itens.find((i) => i.preCadastroId === falsa.preCadastroId);
   ok(falsaVn && falsaVn.motivoDescarte === "Cadastro falso" && !!falsaVn.descartadoPor && congregacoesDe(dVn) === C.VN, "o cadastro falso de Vila Nova está na lista, com quem descartou", JSON.stringify(falsaVn && [falsaVn.motivoDescarte, falsaVn.descartadoPor]));
   ok(dArea.body.total === dVn.body.total + 2 && dBp.body.itens.every((i) => i.congregacao === C.BP), "a área soma as suas; Bairro da Paz não vê os dos outros", JSON.stringify([dVn.body.total, dArea.body.total, dBp.body.total]));

@@ -70,6 +70,14 @@ console.log("== (c) o identificador do envio ==");
   eq(novaPagina()(dados) !== a, true, "outra página (outra pessoa, ou a página recarregada): outro identificador, ao acaso");
 }
 
+console.log("== a lista das congregações (#100, 28/12/2026) ==");
+{
+  const emOrdem = new Function(`${trecho("const emOrdem = (lista) =>", ";\n")}; return emOrdem;`)();
+  const lista = ["1 - Sede", "10 - Jardim", "11 - Nova", "2 - Gênesis", "3 - Águas"].map((nome) => ({ nome }));
+  eq(emOrdem(lista).map((c) => c.nome), ["1 - Sede", "2 - Gênesis", "3 - Águas", "10 - Jardim", "11 - Nova"], "na ordem do número (1, 2, 3, 10), não na das letras (1, 10, 11, 2)");
+  eq(pagina.includes("for (const c of emOrdem(j.congregacoes))"), true, "…e a página usa essa ordem");
+}
+
 console.log("== a página ==");
 eq(pagina.includes("Autorizo a Igreja a guardar"), false, "a página não tem mais o texto do consentimento escrito nela");
 eq(/<input type="checkbox" name="aceito" required disabled \/>/.test(pagina), true, "a caixa de concordar começa desligada (só se marca depois que o texto chega)");

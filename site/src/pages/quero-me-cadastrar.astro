@@ -182,6 +182,9 @@ const passos = [
         return envio.id;
       }
 
+      // o sistema manda na ordem das letras (1, 10, 11, 2...); a pessoa procura pelo número
+      const emOrdem = (lista) => [...lista].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+
       async function carregar() {
         let msgServidor = "";
         try {
@@ -192,7 +195,7 @@ const passos = [
           versao = j.consentimento.versao;
           mostrarTermo(form.querySelector("[data-qc-termo]"), termo);
           sel.replaceChildren(new Option("Escolha a sua congregação", ""));
-          for (const c of j.congregacoes) sel.add(new Option(c.area ? `${c.nome} (${c.area})` : c.nome, String(c.congregacaoId)));
+          for (const c of emOrdem(j.congregacoes)) sel.add(new Option(c.area ? `${c.nome} (${c.area})` : c.nome, String(c.congregacaoId)));
           sel.disabled = false;
           form.aceito.disabled = false;
           avisar("");

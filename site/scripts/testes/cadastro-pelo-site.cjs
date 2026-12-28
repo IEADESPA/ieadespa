@@ -61,7 +61,13 @@ if (!ligada) {
   ok(FORMULARIO.test(cadastro) && cadastro.includes('name="cpf"'), "a página do cadastro tem o formulário");
   ok(!cadastro.includes(AVISO), "a página do cadastro não mostra o aviso");
   // o texto da autorização manda ler a política: ela tem de falar deste cadastro (#100, 28/12/2026)
-  ok(ler("privacidade/index.html").includes("Cadastro de membros (“Quero me cadastrar”)"), "a política de privacidade fala do cadastro de membros");
+  const politica = ler("privacidade/index.html").replace(/\s+/g, " ");
+  ok(politica.includes("Cadastro de membros (“Quero me cadastrar”)"), "a política de privacidade fala do cadastro de membros");
+  for (const [frase, d] of [["O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes", "o que confere repetição"],
+    ["Depois de aceito, a ficha é vista também pela liderança da sua congregação", "quem vê a ficha"], ["nos eventos, a igreja não coleta dado de criança diretamente", "criança, nos eventos"],
+    ["o envio de quem tem menos de 18 anos fica guardado, sem virar ficha", "menor, no cadastro"]]) ok(politica.includes(frase), `a política, como o sistema faz: ${d}`);
+  ok(!/localStorage/.test(/<script>\s*\(\(\) => \{\s*const form = document[\s\S]*?<\/script>/.exec(cadastro)?.[0] ?? "localStorage"), "a página do cadastro não guarda nada no navegador (como a política diz)");
+  ok(cadastro.includes("a matrícula vem pela secretaria da sua congregação"), "a página diz por onde vem a matrícula");
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");

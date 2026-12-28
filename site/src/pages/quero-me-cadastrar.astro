@@ -18,7 +18,7 @@ const allPosts = visiblePosts(await getAllMensagens());
 const passos = [
   ["Você manda os dados", "leva 2 minutos"],
   // o desenho dizia "recebe a matrícula por e-mail": esse e-mail não existe e, se existisse, contaria a quem digitou um CPF alheio que ele não tem ficha
-  ["O sistema confere", "se está tudo certo, a sua ficha é criada na hora"],
+  ["O sistema confere", "se está tudo certo, a sua ficha é criada na hora; a matrícula vem pela secretaria da sua congregação"],
   ["Se faltar algo", "a secretaria da sua congregação fala com você"],
 ];
 ---
@@ -119,6 +119,7 @@ const passos = [
             <div class="qc-pronto" data-qc-pronto tabindex="-1" hidden>
               <strong>Cadastro enviado</strong>
               <p data-qc-pronto-msg></p>
+              <p>A sua matrícula vem pela secretaria da sua congregação.</p>
             </div>
           </div>
         </div>
@@ -144,8 +145,9 @@ const passos = [
       let versao = "";
       const so = (v) => v.replace(/\D+/g, "");
       const avisar = (t, erro) => { status.textContent = t; status.classList.toggle("qc-erro", !!erro); };
-      // a recusa do envio fica embaixo do botão: no celular, com o botão na beira da tela, ela saía da vista
-      const recusar = (t) => { avisar(t, true); status.scrollIntoView({ block: "nearest" }); };
+      // a recusa do envio fica embaixo do botão: no celular, com o botão na beira da tela, ela saía da vista. O foco volta ao botão (desligado
+      // durante o envio, ele o perdia): quem usa o teclado ou o leitor de tela continua de onde estava
+      const recusar = (t) => { avisar(t, true); botao.disabled = false; botao.focus({ preventScroll: true }); status.scrollIntoView({ block: "nearest" }); };
 
       // CPF e celular com a máscara enquanto se digita (o sistema confere de novo)
       form.cpf.addEventListener("input", () => {
@@ -158,9 +160,7 @@ const passos = [
       });
       const hoje = new Date();
       form.dataNascimento.max = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-      let visitante = "";
       const novoId = (bytes = 12) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
-      try { visitante = localStorage.getItem("ieadespaVisitanteCadastro") || ""; if (!visitante) { visitante = novoId(); localStorage.setItem("ieadespaVisitanteCadastro", visitante); } } catch { visitante = visitante || novoId(); }
       let tentativas = 0;
 
       // o texto do consentimento, como o sistema mandou (só texto, nunca HTML); "política de privacidade" vira o link da página de privacidade
@@ -228,7 +228,7 @@ const passos = [
         const corpo = {
           nome: form.nome.value, cpf: so(form.cpf.value), email: form.email.value, telefone: so(form.telefone.value),
           dataNascimento: form.dataNascimento.value, sexo: form.sexo.value, estadoCivil: form.estadoCivil.value,
-          congregacaoId: form.congregacaoId.value, consentimento: { aceito: form.aceito.checked, versao }, site: form.site.value, visitante,
+          congregacaoId: form.congregacaoId.value, consentimento: { aceito: form.aceito.checked, versao }, site: form.site.value,
         };
         corpo.envio = idDoEnvio(corpo);
         try {
@@ -246,7 +246,6 @@ const passos = [
         } catch {
           recusar("Sem conexão. Confira a internet e envie de novo.");
         }
-        botao.disabled = false;
       });
     })();
   </script>
@@ -279,7 +278,7 @@ const passos = [
   .qc-enviar:active { transform: scale(0.97); }
   .qc-enviar:disabled { opacity: 0.6; cursor: progress; }
   .qc-enviar:focus-visible { outline: 3px solid var(--qc-marinho); outline-offset: 2px; }
-  .qc-status { margin: 0; font-size: 0.85rem; min-height: 1.2em; color: var(--muted-foreground); }
+  .qc-status { margin: 0; scroll-margin-bottom: 72px; font-size: 0.85rem; min-height: 1.2em; color: var(--muted-foreground); }
   .qc-status.qc-erro { color: var(--danger); font-weight: 600; }
   .qc-previa { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--muted); border: 1px dashed var(--border-strong); font-size: 0.8rem; color: var(--warning); }
   .qc-pronto { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--muted); }

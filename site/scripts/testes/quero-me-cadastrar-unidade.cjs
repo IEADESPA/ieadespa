@@ -83,7 +83,18 @@ eq(pagina.includes("Autorizo a Igreja a guardar"), false, "a página não tem ma
 eq(/<input type="checkbox" name="aceito" required disabled \/>/.test(pagina), true, "a caixa de concordar começa desligada (só se marca depois que o texto chega)");
 eq(pagina.includes("form.aceito.disabled = false;"), true, "…e liga quando o texto e a versão chegam");
 eq(pagina.includes("corpo.envio = idDoEnvio(corpo);"), true, "o envio vai com o identificador");
-eq(/const recusar = \(t\) => \{ avisar\(t, true\); status\.scrollIntoView\(/.test(pagina) && pagina.includes("recusar(j.mensagem ||"), true, "a recusa do envio vem para a vista (no celular, saía por baixo da tela)");
+eq(pagina.includes("recusar(j.mensagem ||"), true, "a recusa do servidor (o cadastro fechado com o formulário já aberto, o limite, um campo errado) chega com a mensagem dele");
+eq(/visitante|localStorage/.test(pagina.slice(pagina.indexOf("<script is:inline>"), pagina.indexOf("</script>"))), false, "a página não guarda nem manda identificador do navegador");
+{
+  const passos = [];
+  const status = { scrollIntoView: () => passos.push("à vista") };
+  const botao = { disabled: true, focus() { passos.push(this.disabled ? "foco perdido" : "foco no botão"); } };
+  // eslint-disable-next-line no-new-func
+  const recusar = new Function("avisar", "status", "botao", `${trecho("const recusar = (t) =>", ";\n")}; return recusar;`)((t, erro) => passos.push([t, erro]), status, botao);
+  recusar("O cadastro pelo site abre em breve.");
+  eq(passos, [["O cadastro pelo site abre em breve.", true], "foco no botão", "à vista"], "recusado o envio: a mensagem, o botão ligado de novo com o foco nele, e a mensagem à vista");
+  eq(botao.disabled, false, "…e dá para enviar de novo");
+}
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");
 process.exitCode = falhas ? 1 : 0;

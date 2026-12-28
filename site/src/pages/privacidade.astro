@@ -22,10 +22,10 @@ interface Tratamento {
 const tratamentos: Tratamento[] = [
   {
     dado: "Cadastro de membros (“Quero me cadastrar”) — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
-    finalidade: "Fazer a sua ficha no cadastro da Igreja e permitir que a secretaria da congregação confira os dados e fale com você. O CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, fica guardado ainda um código feito a partir da sua conexão, que não mostra o endereço dela.",
+    finalidade: "Fazer a sua ficha no cadastro da Igreja e permitir que a secretaria da congregação confira os dados e fale com você. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
     baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
     retencao: "Sem prazo de exclusão automática hoje, nem para o envio que a secretaria não aceitar. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
-    acesso: "A secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral — nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
+    acesso: "Enquanto o envio espera na fila: a secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral. Depois de aceito, a ficha é vista também pela liderança da sua congregação, conforme o cargo de cada um. Nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
   },
   {
     dado: "Mural de oração — pedido de oração (texto), nome (opcional), marcação de confidencial",
@@ -160,12 +160,12 @@ const direitos = [
         <p>
           Quando um responsável inscreve uma criança ou adolescente num evento, o dado tratado
           (nome, e o telefone do próprio responsável) segue as mesmas regras acima, sempre com base
-          no consentimento do responsável legal (Art. 14, LGPD) — a igreja não coleta dado de
-          criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
+          no consentimento do responsável legal (Art. 14, LGPD) — nos eventos, a igreja não coleta
+          dado de criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
         </p>
         <p>
-          No cadastro de membros, quem tem menos de 18 anos não entra sozinho: a secretaria da
-          congregação só aceita depois de confirmar a autorização do responsável.
+          No cadastro de membros, o envio de quem tem menos de 18 anos fica guardado, sem virar ficha,
+          até a secretaria da congregação confirmar a autorização do responsável.
         </p>
 
         <h2>Com quem compartilhamos seu dado</h2>

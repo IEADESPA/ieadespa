@@ -622,13 +622,32 @@ module.exports = async function provarLancamentos(f) {
   // congregação tem bloco: nenhum recado, e as folhas em branco se digitam
   const ULTIMA_MARCADA = { excecoesExtra: [{ folha: 70200, destino: "INEXISTENTE", observacao: "O bloco veio sem a última folha", dia: "2026-12-02" }] };
   const temCampo = (page, folha) => page.evaluate((f) => { const e = document.querySelector(`#financeiroRaiz [data-quem="${f}"]`); return !!e && !e.disabled; }, folha);
-  for (const [nivel, disp] of [["local", "notebook"], ["local", "celular"], ["geral", "notebook"], ["geral", "celular"], ["area", "notebook"], ["area", "celular"]]) {
+  /** lança a folha do cartão (o celular ou a linha de lançar): 250,00, Dízimo, Espécie, o Carlos do cadastro */
+  async function lancarNoCartao(s2, folha) {
+    const pg = s2.page;
+    await pg.evaluate(() => { const e = document.querySelector("#financeiroRaiz input.valor"); if (e) e.focus(); });
+    await escrever(pg, "250,00"); await escrever(pg, "d"); await escrever(pg, "e");
+    await focar(pg, folha);
+    await escrever(pg, "Carlos");
+    await esperarLista(pg);
+    await tecla(pg, "Enter");
+    const n = pedidos(s2.api, `${P}/salvar`, "POST").length, g = pedidos(s2.api, P, "GET").length;
+    await tecla(pg, "Enter");
+    await esperarPedido(s2.api, `${P}/salvar`, "POST", n);
+    await esperarPedido(s2.api, P, "GET", g);
+    await calmo(pg);
+  }
+  const NIVEIS_E_TELAS = [["local", "notebook"], ["local", "celular"], ["geral", "notebook"], ["geral", "celular"], ["area", "notebook"], ["area", "celular"]];
+  for (const [nivel, disp] of NIVEIS_E_TELAS) {
     const { s2, aberta } = await vilaNova(nivel, disp, ULTIMA_MARCADA);
     t = await textoTela(s2.page);
     ok(aberta && !t.includes(SEM_BLOCO) && !t.includes("sem bloco de recibo"), `#202 a última folha marcada, ${nivel} no ${disp}: sem o recado "sem bloco"`, t.slice(0, 500));
     if (nivel !== "area") {
-      // no celular, a linha de lançar começa na 70.161 (a marcada "mês posterior" em novembro, que espera o nome e o valor)
-      const digita = disp === "notebook" ? (await temCampo(s2.page, 70171)) && t.includes("Salvar (Ctrl + S)") : /Lançar a \d/.test(t);
+      // no celular, a linha de lançar começa na 70.161 (a marcada "mês posterior" em novembro, que espera o nome e o valor): só depois de lançada ela
+      // o cartão chega à 70.171, uma folha em branco de fato (#211: a prova olhava a 70.161 e passava com o recado errado na tela)
+      if (disp === "celular") { await lancarNoCartao(s2, 70161); t = await textoTela(s2.page); }
+      const digita = disp === "notebook" ? (await temCampo(s2.page, 70171)) && t.includes("Salvar (Ctrl + S)")
+        : t.includes("Lançar a 70.171") && (await temCampo(s2.page, 70171)) && !t.includes(SEM_BLOCO);
       ok(digita, `#202 a última folha marcada, ${nivel} no ${disp}: as folhas em branco se digitam`, t.slice(0, 500));
     }
     if (disp === "celular") await semCortes(ok, s2.page, `#202 a última folha marcada, ${nivel} no celular`);
@@ -640,5 +659,24 @@ module.exports = async function provarLancamentos(f) {
     t = await textoTela(s2.page);
     ok(!t.includes(SEM_BLOCO) && (await temCampo(s2.page, 70166)), "#202 uma folha para trás (o bloco cheio, a exceção desfeita): sem o recado, e a 70.166 se digita", t.slice(0, 500));
     await fechar(s2, "#202, uma folha para trás");
+  }
+
+  // ================= #211 (o N1 do portão do #209): o bloco devolvido com uma folha em branco para trás =================
+  // A entrega voltou à Geral na 70.171, com a 70.166 em branco: a congregação está sem bloco, e o recado diz isso em todos os níveis; a 70.166 continua
+  // na planilha e ainda se lança (o servidor aceita a folha que ficou sem destino). O celular, no mais estreito (360 px)
+  for (const [nivel, disp] of [...NIVEIS_E_TELAS, ["soVer", "notebook"], ["soVer", "celular"]]) {
+    const opcoes = { acabaNa: 70170, tirar: [70166], voltou: true };
+    const largura = disp === "celular" ? "celular-360" : disp;
+    let s2, aberta;
+    if (nivel === "soVer") { s2 = await abrir("soVer", largura, opcoes); aberta = await geralEmVilaNova(s2); } else ({ s2, aberta } = await vilaNova(nivel, largura, opcoes));
+    t = await textoTela(s2.page);
+    ok(aberta && t.includes(SEM_BLOCO) && t.includes(CAMINHO[nivel === "soVer" ? "area" : nivel]) && t.includes("70.165"), `#211 o bloco devolvido, ${nivel} no ${disp}: o recado com o caminho, junto da planilha`, t.slice(-700));
+    if (nivel === "local" || nivel === "geral") {
+      ok(disp === "notebook" ? await temCampo(s2.page, 70166) : /70\.166 ?sem destino ainda/.test(t), `#211 o bloco devolvido, ${nivel} no ${disp}: a 70.166 em branco continua a lançar`, t.slice(0, 900));
+    }
+    if (disp === "celular") await semCortes(ok, s2.page, `#211 o bloco devolvido, ${nivel} no celular`);
+    await s2.page.evaluate((x) => { const e = [...document.querySelectorAll("#financeiroRaiz *")].filter((n) => n.textContent.includes(x)).pop(); if (e) e.scrollIntoView({ block: "center" }); }, SEM_BLOCO);
+    await foto(s2.page, `211-bloco-devolvido-${nivel}-${disp}`);
+    await fechar(s2, `#211, o bloco devolvido (${nivel}, ${disp})`);
   }
 };

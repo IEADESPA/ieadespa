@@ -361,6 +361,7 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   r = await GET(H, "", local, {});
   sit = r.body.linhas.map((x) => `${x.folha}:${x.situacao}`).join(" ");
   ok(/70057:excecao 70058:pendente 70059:pendente 70060:pendente 70061:pendente 70062:excecao$/.test(sit) && r.body.proxima.folha === 70063, "a planilha: as exceções com o motivo e os pendentes no meio", sit);
+  ok(!r.body.linhas.some((x) => "voltou" in x), "#211: com o bloco em curso, a folha sem destino não vem marcada como de um bloco que voltou");
   const arr = r.body.linhas.find((x) => x.folha === 70057);
   ok(arr.destino === "ARRANCADA" && arr.observacao === "Rasgou de vez ao preencher", "a arrancada mostra o motivo", arr);
   r = await salvar(local, VILA_NOVA, hoje, [dizimo(70059, BRUNO, "15,00")]);
@@ -371,6 +372,8 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   r = await GET(H, "", local, {});
   sit = r.body.linhas.map((x) => `${x.folha}:${x.situacao}`).join(" ");
   ok(sit.includes("70058:pendente") && sit.includes("70060:pendente") && !sit.includes("70063") && r.body.proxima === null, "Vila Nova ainda vê os pendentes; não tem próxima (sem bloco em curso)", { sit, proxima: r.body.proxima });
+  ok(r.body.linhas.filter((x) => x.situacao === "pendente").every((x) => x.voltou === true) && !r.body.linhas.some((x) => x.situacao !== "pendente" && "voltou" in x),
+    "#211: os pendentes vêm marcados: o bloco deles já voltou (a tela mostra o recado \"sem bloco de recibo agora\")", r.body.linhas.filter((x) => x.voltou).length);
   antes = await retratoFin();
   r = await salvar(local, VILA_NOVA, hoje, [marca(70058, "cancelada", "Preenchida errado")]);
   ok(r.status === 422 && r.body.mensagem === "Folha 70.058: o bloco 1.401 já voltou desta entrega; a folha que ficou sem destino só se lança.", "o pendente da entrega que voltou não se marca", r.body);

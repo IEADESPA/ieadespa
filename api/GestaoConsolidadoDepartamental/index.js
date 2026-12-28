@@ -11,6 +11,7 @@
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const cd = require("../shared/consolidadoDepartamental");
+const { lerAlcance } = require("../shared/alcanceDepartamentos");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
@@ -36,12 +37,14 @@ module.exports = async function (context, req) {
   // Escopo: campo é restrito a quem enxerga TODAS as congregações (GLOBAL);
   // congregação/área conferem que TODA congregação do escopo pedido está
   // dentro do que o usuário pode ver — nunca uma amostra "quase toda".
-  if (nivel === "campo" && usuario.escopoCongregacoes !== "TODAS") {
+  // E o departamento: cada um vê o consolidado do seu; quem responde por todos vê os 8 (shared/alcanceDepartamentos.js, em todas as leituras abaixo).
+  const alcance = await lerAlcance(pool, usuario);
+  if (nivel === "campo" && !alcance.todasAsCongregacoes) {
     context.res = { status: 403, body: { sucesso: false, mensagem: "O consolidado de Campo é restrito a quem enxerga todas as congregações (Presidente/Secretário Geral)." } };
     return;
   }
   const congregacaoIds = await cd.resolverCongregacoesDoNivel(pool, nivel, id);
-  if (usuario.escopoCongregacoes !== "TODAS") {
+  if (!alcance.todasAsCongregacoes) {
     let nomes = [];
     if (congregacaoIds.length > 0) {
       const nomesRequest = pool.request();
@@ -49,19 +52,24 @@ module.exports = async function (context, req) {
       const nomesResult = await nomesRequest.query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE CongregacaoId IN (${placeholders})`);
       nomes = nomesResult.recordset;
     }
-    const foraDoEscopo = nomes.some(c => !auth.estaNoEscopo(usuario, c.Nome));
+    const foraDoEscopo = nomes.some(c => !alcance.congregacao(c.Nome));
     if (foraDoEscopo || congregacaoIds.length === 0) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
   }
 
-  const consolidado = await cd.consolidarPorDepartamento(pool, congregacaoIds, mesNum, anoNum);
+  if (campo && Number(departamentoId) && !alcance.departamento(departamentoId)) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
+    return;
+  }
+
+  const consolidado = await cd.consolidarPorDepartamento(pool, congregacaoIds, mesNum, anoNum, alcance);
   const body = { nivel, id: id || null, mesReferencia: mesNum, anoReferencia: anoNum, ...consolidado };
 
   if (historico) {
     const quantidade = Math.min(Number(historico) || 12, 36);
-    body.historico = await cd.historicoConsolidado(pool, congregacaoIds, quantidade);
+    body.historico = await cd.historicoConsolidado(pool, congregacaoIds, quantidade, alcance);
   }
 
   // v5.8 (item 2) — série histórica de UM campo do formulário (não do total
@@ -75,14 +83,14 @@ module.exports = async function (context, req) {
       return;
     }
     const quantidadeCampo = Math.min(Number(historicoCampo) || 12, 36);
-    body.serieCampo = await cd.serieHistoricaCampo(pool, congregacaoIds, depIdNum, campo, quantidadeCampo);
+    body.serieCampo = await cd.serieHistoricaCampo(pool, congregacaoIds, depIdNum, campo, quantidadeCampo, alcance);
   }
 
   // v5.8 (item 3) — comparativo entre congregações do mesmo porte, dentro do
   // escopo já resolvido acima (nunca extrapola pra fora do que o usuário
   // pode ver, mesma lista de congregacaoIds já filtrada por escopo).
   if (porte) {
-    body.porPorte = await cd.compararPorPorte(pool, congregacaoIds, mesNum, anoNum);
+    body.porPorte = await cd.compararPorPorte(pool, congregacaoIds, mesNum, anoNum, alcance);
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body };

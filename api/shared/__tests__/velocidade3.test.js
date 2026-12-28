@@ -43,21 +43,21 @@ describe("GestaoRelatoriosDepartamentais — a lista filtrada no banco", () => {
     const r = await chamar(hRelatorios, tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], permissoes: ["relatorios_departamentais"] }));
     expect(r.body.map((x) => x.relatorioDepartamentalId)).toEqual([1, 3]);         // o banco simulado devolve tudo: a rota ainda tira a Vila
     const lista = rodou(/FROM RelatoriosDepartamentais r/)[0];
-    expect(lista.sql).toMatch(/AND r\.CongregacaoId IN \(SELECT CAST\(value AS INT\) FROM OPENJSON\(@escopoCongIds\)\)/);
-    expect(lista.inputs.escopoCongIds).toBe("[1]");
-    expect(lista.sql).not.toMatch(/deptosVisao/);
+    expect(lista.sql).toMatch(/AND \(\(r\.CongregacaoId IN \(SELECT CAST\(value AS INT\) FROM OPENJSON\(@alcanceCong0\)\)\)\)/);
+    expect(lista.inputs.alcanceCong0).toBe("[1]");
+    expect(lista.sql).not.toMatch(/alcanceDep/);
   });
   test("líder de UM departamento: o banco também recebe o departamento", async () => {
     const r = await chamar(hRelatorios, tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], departamentoId: 7, permissoes: ["relatorios_departamentais"] }));
     expect(r.body.map((x) => x.relatorioDepartamentalId)).toEqual([1]);
     const lista = rodou(/FROM RelatoriosDepartamentais r/)[0];
-    expect(lista.sql).toMatch(/AND r\.DepartamentoId IN \(SELECT CAST\(value AS INT\) FROM OPENJSON\(@deptosVisao\)\)/);
-    expect(lista.inputs.deptosVisao).toBe("[7]");
+    expect(lista.sql).toMatch(/AND r\.DepartamentoId IN \(SELECT CAST\(value AS INT\) FROM OPENJSON\(@alcanceDep0\)\)/);
+    expect(lista.inputs.alcanceDep0).toBe("[7]");
   });
   test("geral (TODAS): sem condição de escopo no banco", async () => {
     const r = await chamar(hRelatorios, tokenDe({ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["relatorios_departamentais"] }));
     expect(r.body).toHaveLength(3);
-    expect(rodou(/FROM RelatoriosDepartamentais r/)[0].sql).not.toMatch(/escopoCongIds/);
+    expect(rodou(/FROM RelatoriosDepartamentais r/)[0].sql).not.toMatch(/alcanceCong/);
   });
   test("escopo que não alcança congregação nenhuma: lista vazia sem ler os relatórios", async () => {
     const r = await chamar(hRelatorios, tokenDe({ nivel: "CONGREGACAO", escopoCongregacoes: ["Inexistente"], permissoes: ["relatorios_departamentais"] }));

@@ -17,15 +17,7 @@ const { getPool, sql } = require("../shared/db");
 const rd = require("../shared/relatoriosDepartamentais");
 const td = require("../shared/tesourariaDepartamental");
 const ebdFinanceiro = require("../shared/ebdFinanceiro");
-const { condicaoSqlEscopoCongregacao } = require("../shared/escopoRotas");
-
-// Os departamentos que a visão alcança, para o filtro do banco (a mesma regra de auth.podeDepartamento): null = todos; senão, a lista (vazia = nenhum).
-function departamentosDaVisao(usuario) {
-  if (!usuario.departamentoId) return null;
-  const daVisao = Array.isArray(usuario._daVisao) && usuario._daVisao.length > 1 ? usuario._daVisao : null;
-  const lista = daVisao ? daVisao.map((c) => c.departamentoId) : [usuario.departamentoId];
-  return Array.from(new Set(lista.map(Number).filter((n) => Number.isInteger(n) && n > 0)));
-}
+const { lerAlcance } = require("../shared/alcanceDepartamentos");
 
 const SELECT_RELATORIO_BASE = `
   SELECT r.RelatorioDepartamentalId AS relatorioDepartamentalId, r.CongregacaoId AS congregacaoId,
@@ -280,12 +272,18 @@ module.exports = async function (context, req) {
 
   const idRota = context.bindingData.id;
   const pool = await getPool();
+  // O par congregação + departamento, concessão por concessão (a lista e cada relatório)
+  const alcance = await lerAlcance(pool, usuario);
 
   // ---- GET: schema vigente de um departamento (sem id na rota) ----
   if (req.method === "GET" && !idRota && req.query && req.query.schema) {
     const departamentoId = Number(req.query.departamentoId);
     if (!departamentoId) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe departamentoId." } };
+      return;
+    }
+    if (!alcance.departamento(departamentoId)) {
+      context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
     const schema = await rd.buscarSchemaVigente(pool, departamentoId);
@@ -307,22 +305,15 @@ module.exports = async function (context, req) {
     if (mes) { request.input("mes", sql.Int, mes); where += " AND r.MesReferencia = @mes"; }
     if (ano) { request.input("ano", sql.Int, ano); where += " AND r.AnoReferencia = @ano"; }
     // Raio-x de velocidade 3 (17/11/2026): o escopo territorial e o do departamento viram condição DO BANCO (antes lia os relatórios do campo inteiro e filtrava
-    // aqui); o filtro abaixo continua como segunda conferência. A regra é a de auth.estaNoEscopo/podeDepartamento.
-    const condEscopo = await condicaoSqlEscopoCongregacao(pool, usuario, request, "r.CongregacaoId");
-    if (condEscopo === "") {
+    // aqui); o filtro abaixo continua como segunda conferência.
+    if (alcance.vazio) {
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: [] };
       return;
     }
-    if (condEscopo) where += ` AND ${condEscopo}`;
-    const deptos = departamentosDaVisao(usuario);
-    if (deptos) {
-      if (deptos.length === 0) { context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: [] }; return; }
-      request.input("deptosVisao", sql.NVarChar(sql.MAX), JSON.stringify(deptos));
-      where += " AND r.DepartamentoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@deptosVisao))";
-    }
+    where += alcance.condicao(request, "r.CongregacaoId", "r.DepartamentoId");
     const result = await request.query(`${SELECT_RELATORIO_BASE} WHERE ${where} ORDER BY r.AnoReferencia DESC, r.MesReferencia DESC, r.RelatorioDepartamentalId`);
     const lista = result.recordset
-      .filter(r => auth.estaNoEscopo(usuario, r.congregacaoNome) && auth.podeDepartamento(usuario, r.departamentoId));
+      .filter(r => alcance.relatorio(r.congregacaoNome, r.departamentoId));
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: lista };
     return;
   }
@@ -335,7 +326,7 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
@@ -360,7 +351,7 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Congregação não encontrada." } };
       return;
     }
-    if (!auth.estaNoEscopo(usuario, cong.recordset[0].Nome) || !auth.podeDepartamento(usuario, departamentoId)) {
+    if (!alcance.relatorio(cong.recordset[0].Nome, departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
@@ -443,7 +434,7 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
@@ -487,7 +478,7 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }

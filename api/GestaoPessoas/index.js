@@ -742,6 +742,13 @@ module.exports = async function (context, req) {
       ? "SEM_COMUNHAO"
       : situacaoAnterior === "ARROLAMENTO" ? "ARROLAMENTO"   // só completando sai do grupo (rodada 28)
       : (situacaoMembro || (statusInformado && statusFinal === "ATIVO" ? "EM_COMUNHAO" : "SEM_COMUNHAO"));
+    // Quem entra como membro (a pessoa nova, ou o congregado que passa a membro) entra com a data de entrada. A Geral pode deixar para depois, e a ficha do
+    // membro que já está sem a data (a que veio da planilha) continua se editando.
+    const ehMembro = (situacao) => situacao !== "CONGREGADO" && situacao !== "NOVO_CONVERTIDO";
+    if (!geral && !dataAdmissao && ehMembro(situacaoFinal) && !(existia && ehMembro(situacaoAnterior))) {
+      context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a data de entrada." } };
+      return;
+    }
     // A ficha não manda a data de saída (só a mostra): sem a data no pedido (ou com ela vazia), quem continua fora do rol ativo mantém a data gravada (o
     // histórico e os prazos de retenção contam dela). A data informada vale; a volta a ATIVO a limpa, como antes.
     // De uma situação terminal para a outra (desligado para falecido, ou o contrário), a saída já aconteceu: fica a data gravada (sem ela, hoje, como no Desligar).

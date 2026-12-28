@@ -742,10 +742,12 @@ module.exports = async function (context, req) {
       ? "SEM_COMUNHAO"
       : situacaoAnterior === "ARROLAMENTO" ? "ARROLAMENTO"   // só completando sai do grupo (rodada 28)
       : (situacaoMembro || (statusInformado && statusFinal === "ATIVO" ? "EM_COMUNHAO" : "SEM_COMUNHAO"));
-    // Quem entra como membro (a pessoa nova, ou o congregado que passa a membro) entra com a data de entrada. A Geral pode deixar para depois, e a ficha do
-    // membro que já está sem a data (a que veio da planilha) continua se editando.
-    const ehMembro = (situacao) => situacao !== "CONGREGADO" && situacao !== "NOVO_CONVERTIDO";
-    if (!geral && !dataAdmissao && ehMembro(situacaoFinal) && !(existia && ehMembro(situacaoAnterior))) {
+    // Quem passa a membro em comunhão (a pessoa nova, o congregado, quem volta) tem a data de entrada na ficha; a pessoa nova só fica sem ela se ainda não é
+    // membro. A Geral pode deixar para depois, a ficha de quem já está em comunhão sem a data (a que veio da planilha) continua se editando, e a de quem já tem a
+    // data segue a regra de baixo (ninguém a apaga).
+    const jaEraMembro = existia && !STATUS_TERMINAIS.includes(statusAnterior) && (situacaoAnterior === "EM_COMUNHAO" || !situacaoAnterior);
+    const passaAMembro = existia ? situacaoFinal === "EM_COMUNHAO" && !jaEraMembro : !["CONGREGADO", "NOVO_CONVERTIDO"].includes(situacaoFinal);
+    if (!geral && passaAMembro && !dataAdmissao && !(existia && existente.recordset[0].AdmissaoAnterior)) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe a data de entrada." } };
       return;
     }

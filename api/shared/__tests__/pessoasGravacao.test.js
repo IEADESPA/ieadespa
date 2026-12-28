@@ -1187,13 +1187,18 @@ describe("a data de entrada que já está na ficha", () => {
 
 // Fora da Secretaria Geral, quem entra como membro entra com a data de entrada (o congregado ainda não tem).
 describe("a data de entrada de quem entra como membro", () => {
+  beforeEach(() => { mockCargo = null; });
   const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
   const salvar = async (ficha, corpo, token = local()) => { mockConsultas = []; regrasDaFicha(ficha);
     mockRegras.push([/FROM ImportacoesMembros WHERE Situacao/, { recordset: [{ liberadas: 1 }] }]);
     return chamar("POST", { token, corpo: corpoFicha({ dataAdmissao: null, ...corpo }) }); };
   const CONGREGADO = { AdmissaoAnterior: null, SituacaoAnterior: "CONGREGADO" };
   test.each([["pessoa nova em comunhão", null, { situacaoMembro: "EM_COMUNHAO" }], ["pessoa nova sem a situação no pedido", null, {}], ["pessoa nova sem comunhão", null, { situacaoMembro: "SEM_COMUNHAO" }],
-    ["o congregado que passa a membro", fichaNoBanco(CONGREGADO), { situacaoMembro: "EM_COMUNHAO" }]])("%s, fora da Geral: pede a data", async (_r, ficha, corpo) => {
+    ["o congregado que passa a membro", fichaNoBanco(CONGREGADO), { situacaoMembro: "EM_COMUNHAO" }],
+    ["quem volta ao rol em comunhão", fichaNoBanco({ AdmissaoAnterior: null, Status: "DESLIGADO", SituacaoAnterior: "SEM_COMUNHAO" }), { situacaoMembro: "EM_COMUNHAO" }],
+    ["quem volta sem a situação no pedido", fichaNoBanco({ AdmissaoAnterior: null, Status: "DESLIGADO", SituacaoAnterior: "SEM_COMUNHAO" }), {}],
+    ["quem estava fora do rol, com a situação antiga na ficha", fichaNoBanco({ AdmissaoAnterior: null, Status: "DESLIGADO", SituacaoAnterior: "EM_COMUNHAO" }), { situacaoMembro: "EM_COMUNHAO" }],
+    ["quem estava sem comunhão e volta à comunhão", fichaNoBanco({ AdmissaoAnterior: null, SituacaoAnterior: "SEM_COMUNHAO" }), { situacaoMembro: "EM_COMUNHAO" }]])("%s, fora da Geral: pede a data", async (_r, ficha, corpo) => {
     const r = await salvar(ficha, corpo);
     expect(r.status).toBe(400);
     expect(r.body.mensagem).toBe("Informe a data de entrada.");
@@ -1203,9 +1208,22 @@ describe("a data de entrada de quem entra como membro", () => {
   test("o congregado novo não tem data de entrada; a ficha do membro que já está sem a data continua se editando; a Geral cadastra sem ela", async () => {
     expect((await salvar(null, { situacaoMembro: "CONGREGADO" })).body.sucesso).toBe(true);
     expect((await salvar(fichaNoBanco(CONGREGADO), { situacaoMembro: "CONGREGADO" })).body.sucesso).toBe(true);
-    for (const SituacaoAnterior of ["EM_COMUNHAO", "SEM_COMUNHAO", null, "ARROLAMENTO"]) {
-      expect((await salvar(fichaNoBanco({ AdmissaoAnterior: null, SituacaoAnterior }), { situacaoMembro: "EM_COMUNHAO" })).body.sucesso).toBe(true);
+    for (const SituacaoAnterior of ["EM_COMUNHAO", null, "ARROLAMENTO"]) for (const Status of ["ATIVO", "INATIVO"]) {
+      expect((await salvar(fichaNoBanco({ AdmissaoAnterior: null, SituacaoAnterior, Status }), { situacaoMembro: "EM_COMUNHAO" })).body.sucesso).toBe(true);
     }
     expect((await salvar(null, { situacaoMembro: "EM_COMUNHAO" }, sessao(77))).body.sucesso).toBe(true);
+    expect((await salvar(fichaNoBanco({ AdmissaoAnterior: null, Status: "DESLIGADO", SituacaoAnterior: "SEM_COMUNHAO" }), { situacaoMembro: "EM_COMUNHAO" }, sessao(77))).body.sucesso).toBe(true);
+  });
+  test("o congregado que fica inativo não precisa da data; quem continua sem comunhão também não", async () => {
+    expect((await salvar(fichaNoBanco(CONGREGADO), { status: "INATIVO" })).body.sucesso).toBe(true);
+    expect((await salvar(fichaNoBanco({ AdmissaoAnterior: null, SituacaoAnterior: "SEM_COMUNHAO" }), { situacaoMembro: "SEM_COMUNHAO" })).body.sucesso).toBe(true);
+  });
+  test("quem foi membro com data e volta: a data fica, e o pedido sem ela é recusado como em qualquer ficha que já a tem", async () => {
+    const fora = fichaNoBanco({ Status: "DESLIGADO", SituacaoAnterior: "SEM_COMUNHAO" });
+    const semData = await salvar(fora, { situacaoMembro: "EM_COMUNHAO" });
+    expect(semData.status).toBe(403);
+    expect(gravacoes()).toHaveLength(0);
+    expect((await salvar(fora, { situacaoMembro: "EM_COMUNHAO", dataAdmissao: "2015-01-01" })).body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.dataAdmissao).toBe("2015-01-01");
   });
 });

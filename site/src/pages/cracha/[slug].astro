@@ -193,6 +193,10 @@ const subtitulo = [periodoPorExtenso(event.event_date, event.end_date, true), ev
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ evento: eventoId, modo: "codigo", codigo, telefone, cracha: true }),
         });
+        if (res.status === 429) {
+          avisar((await res.json()).erro);
+          return;
+        }
         const pessoa = await res.json();
 
         if (!pessoa?.encontrado) {

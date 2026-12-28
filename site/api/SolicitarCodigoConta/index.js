@@ -1,5 +1,7 @@
 const { EmailClient } = require("@azure/communication-email");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO, QUINZE_MINUTOS } = require("../src/lib/rateLimit");
+
+const CODIGOS_POR_EMAIL = 5; // em 15 minutos
 const { renderEmailShell, renderCodigoBox } = require("../src/lib/emailTemplate");
 const { gerarCodigo, hashCodigo } = require("../src/lib/contaToken");
 
@@ -52,7 +54,7 @@ async function ehMembroAtivo(email, log) {
  * protegidas).
  */
 module.exports = async function (context, req) {
-  if (!permitir(`conta-codigo-ip:${ipDoPedido(req)}`)) {
+  if (!permitir(`conta-codigo-ip:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -71,8 +73,8 @@ module.exports = async function (context, req) {
   }
 
   // limite por e-mail também, não só por IP — impede spam pra caixa de terceiro
-  if (!permitir(`conta-codigo-email:${email}`)) {
-    context.res = { status: 429, body: { erro: "Muitas tentativas para este e-mail. Aguarde alguns minutos." } };
+  if (!permitir(chaveDoAlvo("conta-codigo", email), CODIGOS_POR_EMAIL, QUINZE_MINUTOS)) {
+    context.res = { status: 429, body: { erro: "Muitas tentativas para este e-mail. Aguarde 15 minutos e tente de novo." } };
     return;
   }
 

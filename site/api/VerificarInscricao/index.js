@@ -1,5 +1,9 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+
+// Em 5 minutos, uma pessoa usa 2 páginas que conferem a inscrição (crachá, certificado, QR Code, pesquisa, pagamento) e faz até 3 buscas pelo nome.
+const CONFERENCIAS_POR_CONEXAO = PESSOAS_POR_CONEXAO * 2;
+const BUSCAS_POR_CONEXAO = PESSOAS_POR_CONEXAO * 3;
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { respostaParaCracha, perguntasDoCracha } = require("../src/lib/cracha");
 
@@ -65,7 +69,10 @@ async function detalhesDaInscricao(inscricaoId, eventoId) {
  * comparando o telefone contra um hash de verdade, não texto puro.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`verificar:${ipDoPedido(req)}`)) {
+  const conexao = ipDoPedido(req);
+  const body = req.body || {};
+  const { evento, modo, codigo, id } = body;
+  if (!(modo === "nome" ? permitir(`verificar-nome:${conexao}`, BUSCAS_POR_CONEXAO) : permitir(`verificar:${conexao}`, CONFERENCIAS_POR_CONEXAO))) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -76,13 +83,19 @@ module.exports = async function (context, req) {
     return;
   }
 
-  const body = req.body || {};
-  const { evento, modo, codigo, nome, id, telefone } = body;
   if (!evento || !modo) {
     context.res = { status: 400, body: { erro: "Parâmetros ausentes." } };
     return;
   }
 
+  // Os erros contam pelo código (ou pela inscrição escolhida na busca), exista ele ou não. A conta do código é a mesma de `CancelarInscricao` e `InformarPagamento`.
+  const alvo = modo === "codigo" ? chaveDoAlvo("inscricao", norm(codigo)) : modo === "id" ? chaveDoAlvo("inscricao-id", String(id)) : null;
+  if (!alvo) return verificar(context, body);
+  await contarErros(context, alvo, () => verificar(context, body), (res) => res.body.encontrado === false);
+};
+
+async function verificar(context, body) {
+  const { evento, modo, codigo, nome, id, telefone } = body;
   const rosterRes = await fetch(
     `${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${encodeURIComponent(evento)}&fields=id,nome,codigo,presente,pago,telefone&limit=-1`,
     { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } },
@@ -162,4 +175,4 @@ module.exports = async function (context, req) {
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { encontrado: false } };
-};
+}

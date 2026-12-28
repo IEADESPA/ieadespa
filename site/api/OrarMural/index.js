@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -22,7 +22,8 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * definir um valor arbitrário.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`orar-mural:${ipDoPedido(req)}`)) {
+  // uma chamada por pedido em que a pessoa toca "orando": 3 cada uma
+  if (!permitir(`orar-mural:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 3)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

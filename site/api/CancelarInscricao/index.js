@@ -1,5 +1,5 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -17,7 +17,7 @@ const norm = (v) => String(v || "").trim().toLowerCase();
  * (respostas do formulário antes da inscrição em si).
  */
 module.exports = async function (context, req) {
-  if (!permitir(`cancelar:${ipDoPedido(req)}`)) {
+  if (!permitir(`cancelar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -35,6 +35,11 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // a mesma conta de erros de `VerificarInscricao` e `InformarPagamento`
+  await contarErros(context, chaveDoAlvo("inscricao", norm(codigo)), () => cancelar(context, body), (res) => res.body.cancelado === false);
+};
+
+async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
   const rosterRes = await fetch(
@@ -99,4 +104,4 @@ module.exports = async function (context, req) {
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: true, promovido } };
-};
+}

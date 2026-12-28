@@ -113,6 +113,11 @@ const allPosts = visiblePosts(await getAllMensagens());
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ evento: eventoId, codigo, telefone }),
         });
+        if (res.status === 429) {
+          resultado.textContent = (await res.json()).erro;
+          if (botao) botao.disabled = false;
+          return;
+        }
         const dados = await res.json();
 
         if (!dados?.cancelado) {

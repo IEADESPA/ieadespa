@@ -19,7 +19,7 @@ const REMETENTE = process.env.ACS_REMETENTE || "DoNotReply@ieadespa.org.br";
  *   3) só envia se o pedido tem e-mail, não é venda avulsa, tem itens e está separado (ou a retirada foi liberada ao grupo).
  * O texto do e-mail mora em src/lib/avisoRetirada.js (o mesmo do aviso em massa).
  */
-const LIMITE_POR_IP = 30; // 5 min
+const LIMITE_POR_IP = 60; // 5 min — 3 pessoas da equipe, 4 avisos por minuto cada uma
 
 const cabecalhoDe = (req, nome) => { const k = Object.keys(req.headers || {}).find((c) => c.toLowerCase() === nome); return k ? String(req.headers[k]) : ""; };
 

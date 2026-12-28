@@ -14,7 +14,7 @@ const { montarAlteracao, perfilPode, CAMPOS_RESPOSTA } = require("../src/lib/aud
  */
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
-const LIMITE_POR_IP = 120; // 5 min — a equipe confere uma lista inteira de uma vez
+const LIMITE_POR_IP = 240; // 5 min — 3 pessoas da equipe conferem a lista ao mesmo tempo, 16 por minuto cada uma
 const camposConferidos = new Set(); // campos do esquema v7.13 que esta instância já viu existirem
 
 const cabecalhoDe = (req, nome) => { const k = Object.keys(req.headers || {}).find((c) => c.toLowerCase() === nome); return k ? String(req.headers[k]) : ""; };

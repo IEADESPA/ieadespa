@@ -4,6 +4,12 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 28/12/2026
+
+- **Site, muita gente no mesmo Wi-Fi:** os limites contam pela conexão, e um culto inteiro pode se inscrever, pedir camiseta, votar
+  na enquete e enviar pedido de oração ao mesmo tempo. Quem erra várias vezes o código ou o telefone recebe o aviso para esperar 15
+  minutos, em vez de "não confere", e a Minha Conta só pede para entrar de novo quando a entrada venceu.
+
 ## 23/12/2026
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na

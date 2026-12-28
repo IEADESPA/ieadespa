@@ -220,11 +220,16 @@ const config = await fetchConfiguracoes();
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
-        if (!res.ok) {
+        if (res.status === 401) {
           contaSair();
           location.reload();
           return;
         }
+        if (res.status === 429) {
+          conteudo.innerHTML = `<p class="text-sm text-muted-foreground">${escapeHtml((await res.json()).erro)}</p>`;
+          return;
+        }
+        if (!res.ok) throw new Error(`resposta ${res.status}`);
         const json = await res.json();
         const inscricoes: Inscricao[] = json?.inscricoes ?? [];
         const pedidos: Pedido[] = json?.pedidos ?? [];

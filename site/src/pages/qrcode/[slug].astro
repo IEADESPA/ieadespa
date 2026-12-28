@@ -115,6 +115,7 @@ const allPosts = visiblePosts(await getAllMensagens());
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ evento: eventoId, ...payload }),
         });
+        if (res.status === 429) throw Object.assign(new Error("429"), { espere: (await res.json()).erro });
         return res.json();
       }
 
@@ -138,8 +139,8 @@ const allPosts = visiblePosts(await getAllMensagens());
             return;
           }
           gerarQrCode(pessoa.nome, pessoa.codigo);
-        } catch {
-          resultado.textContent = "Não foi possível buscar agora. Tente novamente em instantes.";
+        } catch (erro) {
+          resultado.textContent = erro?.espere ?? "Não foi possível buscar agora. Tente novamente em instantes.";
         }
       });
 
@@ -147,24 +148,32 @@ const allPosts = visiblePosts(await getAllMensagens());
       // só é devolvido depois de confirmar o telefone de quem foi escolhido,
       // pra impedir que a busca por nome sozinha revele o código de outra
       // pessoa.
-      buscaInput?.addEventListener("input", async () => {
+      // Espera a pessoa parar de digitar (uma busca por nome, e não uma por letra).
+      let esperaBusca;
+      buscaInput?.addEventListener("input", () => {
         const termo = buscaInput.value.trim();
         confirmarTelefoneWrap.hidden = true;
+        clearTimeout(esperaBusca);
         if (termo.length < 2) {
           resultadosNome.innerHTML = "";
           return;
         }
+        esperaBusca = setTimeout(() => buscarPorNome(termo), 400);
+      });
 
+      async function buscarPorNome(termo) {
         try {
           const resposta = await verificar({ modo: "nome", nome: termo });
+          if (termo !== buscaInput.value.trim()) return; // a pessoa já digitou outra coisa
           const candidatos = resposta?.candidatos ?? [];
           resultadosNome.innerHTML = candidatos
             .map((p) => `<button type="button" class="btn btn-outline" data-pessoa-id="${p.id}" data-pessoa-nome="${escapeHtml(p.nome)}">${escapeHtml(p.nome)}</button>`)
             .join("");
-        } catch {
+        } catch (erro) {
           resultadosNome.innerHTML = "";
+          resultado.textContent = erro?.espere ?? "Não foi possível buscar agora. Tente novamente em instantes.";
         }
-      });
+      }
 
       let pessoaEscolhidaId = null;
 
@@ -192,8 +201,8 @@ const allPosts = visiblePosts(await getAllMensagens());
           resultadosNome.innerHTML = "";
           confirmarTelefoneWrap.hidden = true;
           buscaInput.value = "";
-        } catch {
-          resultado.textContent = "Não foi possível gerar agora. Tente novamente em instantes.";
+        } catch (erro) {
+          resultado.textContent = erro?.espere ?? "Não foi possível gerar agora. Tente novamente em instantes.";
         }
       });
     })();

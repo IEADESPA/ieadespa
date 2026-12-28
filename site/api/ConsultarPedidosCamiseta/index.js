@@ -1,5 +1,5 @@
 const { conferirHash, chaveTelefone, normalizarNome, cifrarTelefone } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { pagamentoDosGrupos } = require("../src/lib/comoPagar");
 
@@ -121,7 +121,8 @@ async function pelosAntigosComNome(headers, telefone, nome, chave, log) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`camiseta:${ipDoPedido(req)}`)) {
+  // 2 consultas por pessoa: o pedido antigo pede também o nome
+  if (!permitir(`camiseta:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 2)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -141,6 +142,12 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // Só o nome que não confere com o telefone é erro; a consulta pelo telefone, não.
+  if (!nome) return consultar(context, telefone, nome, chave);
+  await contarErros(context, chaveDoAlvo("camiseta", chave), () => consultar(context, telefone, nome, chave), (res) => res.body.pedidos?.length === 0);
+};
+
+async function consultar(context, telefone, nome, chave) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
   let meusPedidos;
@@ -219,4 +226,4 @@ module.exports = async function (context, req) {
   });
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { pedidos: resultado } };
-};
+}

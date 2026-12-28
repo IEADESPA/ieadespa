@@ -192,6 +192,10 @@ const dataReferencia = event.end_date || event.event_date;
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ evento: eventoId, modo: "codigo", codigo, telefone }),
           });
+          if (res.status === 429) {
+            statusEl.textContent = (await res.json()).erro;
+            return;
+          }
           const pessoa = await res.json();
 
           if (!pessoa?.encontrado) {

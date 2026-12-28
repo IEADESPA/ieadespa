@@ -1,4 +1,6 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+
+const ERROS_POR_CONTA = 5;
 const { conferirCodigo, assinar } = require("../src/lib/contaToken");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
@@ -11,7 +13,8 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * pro navegador guardar em localStorage — essa é a "sessão" da Minha Conta.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`conta-confirmar:${ipDoPedido(req)}`)) {
+  // 2 por pessoa: quem erra o código digita de novo
+  if (!permitir(`conta-confirmar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 2)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -30,6 +33,10 @@ module.exports = async function (context, req) {
     return;
   }
 
+  await contarErros(context, chaveDoAlvo("conta-confirmar", email), () => confirmar(context, email, codigo), (res) => res.status === 401, ERROS_POR_CONTA);
+};
+
+async function confirmar(context, email, codigo) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" };
 
   const codigosRes = await fetch(
@@ -60,4 +67,4 @@ module.exports = async function (context, req) {
   });
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { token: assinar(email), email } };
-};
+}

@@ -11,7 +11,8 @@ const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
  * hashado em vez do telefone puro.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`hash:${ipDoPedido(req)}`)) {
+  // o painel chama uma vez por inscrição posta ou corrigida na entrada do evento: 3 mesas, 4 por minuto
+  if (!permitir(`hash:${ipDoPedido(req)}`, 60)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { verificar } = require("../src/lib/contaToken");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
@@ -11,7 +11,8 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * contagem nenhuma — não dá pra "espiar" o resultado sem participar.
  */
 module.exports = async function (context, req) {
-  if (!permitir(`enquete-consultar:${ipDoPedido(req)}`)) {
+  // uma chamada por enquete na página: 3 abertas ao mesmo tempo
+  if (!permitir(`enquete-consultar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 3)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

@@ -103,10 +103,10 @@ describe("A1: quem está em arrolamento e o congregado não votam nem contam em 
     expect(ids).toEqual([2, 3, 5, 6]);
   });
 
-  test("o órgão sem cadeiras cadastradas (todo mundo ATIVO): saem o sem comunhão, o arrolamento, o congregado e quem está sob disciplina", async () => {
+  test("o órgão central sem cadeira valendo não conta ninguém (#282)", async () => {
     const semCadeiras = { request: () => ({ input() { return this; }, query: async (t) => ({ recordset: /FROM Assentos/.test(t) ? [] : FICHAS }) }) };
     const ids = (await universo.universoDoOrgao(semCadeiras, { orgaoId: 8, sigla: "CEI" })).map((m) => m.membroId).sort();
-    expect(ids).toEqual([3, 6]);
+    expect(ids).toEqual([]);
   });
 });
 

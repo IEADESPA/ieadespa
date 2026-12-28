@@ -159,10 +159,10 @@ a partir de `CargoMinisterial`) ou por Função (Diretoria, Conselho Fiscal, CEI
 Dirigente de Congregação — cadastrado). Até a v0.3 a tabela existia e já era **lida**
 pela CLI, mas nada a **escrevia** — por isso a composição mista da CLI (Art. 15) só
 funcionava pela metade. CRUD em `GestaoAssentos`, embutido na aba **Órgãos** (mesma
-permissão, `pessoas`); assim que um órgão sem regra própria (Diretoria, CEI, Conselho
-Fiscal) ganha sua primeira cadeira cadastrada, `universo.js` passa a usar essa
-composição real em vez do padrão genérico "todo mundo ATIVO" — o que também é o que
-faz o cálculo de conflito de reunião do parágrafo acima funcionar direito pra eles. O
+permissão, `pessoas`). O órgão sem regra própria (Diretoria, CEI, Conselho Fiscal)
+conta só quem tem cadeira valendo no dia, do começo ao fim do mandato no horário de
+Belém; sem ninguém valendo, `AbrirReuniao` não abre e diz onde pôr os nomes (#282). É
+também o que faz o cálculo de conflito de reunião do parágrafo acima funcionar. O
 card "Meus Órgãos" do Meu Painel (`MinhaFrequencia`) lê daqui — fica vazio até alguém
 cadastrar a primeira cadeira.
 

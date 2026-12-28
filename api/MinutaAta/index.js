@@ -117,7 +117,8 @@ module.exports = async function (context, req) {
   // conhecida e calculável (shared/estatuto.js) — pros demais órgãos, só os
   // números crus (presentes/universo), sem inventar um "atingido: sim/não"
   // que a lei não define pra aquele órgão.
-  const linhasQuorum = [`${totalPresentes} de ${totalUniverso} do universo do órgão compareceram.`];
+  // Sem ninguém valendo no órgão hoje (os mandatos acabaram depois da reunião), a ata diz só quantos compareceram.
+  const linhasQuorum = [totalUniverso ? `${totalPresentes} de ${totalUniverso} do universo do órgão compareceram.` : `Compareceram: ${totalPresentes}.`];
   const quorumInstalacao = estatuto.avaliarQuorumInstalacao(sessao.orgaoSigla, totalPresentes, totalUniverso);
   if (quorumInstalacao) linhasQuorum.push(quorumInstalacao.mensagem);
   if (sessao.ReformaNucleoFundamental) {

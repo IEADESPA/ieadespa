@@ -153,6 +153,15 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // v8.1 — na Sessão Magna a turma da Academia também está na sala: o conflito considera os dois públicos.
+  const universoNovo = await universoDoOrgao(pool, orgao, { magnaAFM });
+  // #282 — o órgão central formado por cadeiras (Diretoria, Conselho Fiscal, CEI, Conselho Consultivo) só se reúne com alguém valendo. A CLI e o Colégio de
+  // Dirigentes têm composição calculada, e o órgão local, a do território: abrem como sempre.
+  if (orgao.orgaoId && orgao.sigla !== "CLI" && orgao.sigla !== "COLEGIO_DIRIGENTES" && !universoNovo.length) {
+    context.res = { status: 200, body: { sucesso: false, mensagem: `A reunião não abre: ninguém tem cadeira valendo hoje no órgão ${orgao.nome}. Ponha os nomes em Órgãos, na parte "Cadeiras (Assentos)", e tente de novo.` } };
+    return;
+  }
+
   // A partir daqui orgao.sigla nunca é ASSEMBLEIA_GERAL (tratada acima, via
   // convocação) — trava só por sobreposição real de pessoas entre órgãos.
   const abertasResult = await pool.request().query(`
@@ -163,8 +172,6 @@ module.exports = async function (context, req) {
     LEFT JOIN OrgaosLocais ol ON ol.OrgaoLocalId = s.OrgaoLocalId
     WHERE s.Status = 'ABERTA'`);
   if (abertasResult.recordset.length > 0) {
-    // v8.1 — na Sessão Magna a turma da Academia também está na sala: o conflito considera os dois públicos.
-    const universoNovo = await universoDoOrgao(pool, orgao, { magnaAFM });
     const idsNovo = new Set(universoNovo.map(m => m.membroId));
     for (const sessaoAberta of abertasResult.recordset) {
       const mesmoOrgao = chaveOrgao(sessaoAberta) === chaveOrgao(orgao);

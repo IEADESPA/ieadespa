@@ -6,12 +6,10 @@
 // - CLI: composição mista do Art. 15 — por Ordenação (CargoMinisterial =
 //   PRESBITERO/EVANGELISTA/PASTOR, ATIVO) UNIÃO com Assentos por Função ativos
 //   (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação, Líder Geral).
-// - Demais órgãos: quem ocupa Assento ativo NAQUELE órgão especificamente
-//   (Diretoria, Conselho Fiscal, CEI...) — assim que a Secretaria cadastrar a
-//   composição real (aba Órgãos → Cadeiras), o universo passa a refletir isso
-//   de verdade, em vez de "todo mundo ATIVO". Enquanto nenhuma cadeira estiver
-//   cadastrada pra esse órgão, cai no padrão de sempre (todo mundo ATIVO —
-//   ex: uma reunião aberta a todos os obreiros, sem composição fechada).
+// - Demais órgãos centrais (Diretoria, Conselho Fiscal, CEI, Conselho
+//   Consultivo...): quem ocupa cadeira valendo hoje NAQUELE órgão (aba
+//   Órgãos → Cadeiras). Sem ninguém valendo, a lista é vazia, e AbrirReuniao
+//   pede que se ponham os nomes (#282).
 //
 // v1.6 — Suspensão automática de direitos (Art. 11/23): Sem Comunhão ou sob
 // processo disciplinar ativo tira a pessoa do universo de QUALQUER órgão, não
@@ -25,6 +23,10 @@ const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
 const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+
+// #282 — a cadeira (Assentos a) que vale hoje, no dia de Belém: aberta, já começada e com o mandato por vencer.
+const CADEIRA_VALENDO = `a.DataFim IS NULL AND (a.DataInicio IS NULL OR a.DataInicio <= ${HOJE_BRASILIA_SQL})
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})`;
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO
 // (ainda não é membro) "não votam em nada e não contam em nada" — saem de todo universo, também da presença e do quórum das reuniões de todo órgão ("não
@@ -48,10 +50,9 @@ async function membrosComCartaMudancaEmitida(pool) {
 
 // Composição mista da CLI (Art. 15) — usada pelo universo (quórum/presença)
 // E pela tela de Composição da CLI (v2.3), por isso devolve enriquecido (como
-// cada um entra) em vez de só {membroId, nome}. Cadeira com mandato vencido
-// (DataTerminoPrevisao no passado) para de contar assim que vence, mesmo sem
-// alguém ter formalmente encerrado a cadeira (ver GestaoAssentos — "vencimento
-// calculado na leitura").
+// cada um entra) em vez de só {membroId, nome}. Só entra a cadeira que vale
+// hoje (CADEIRA_VALENDO): a vencida para de contar mesmo sem alguém ter
+// formalmente encerrado (ver GestaoAssentos — "vencimento calculado na leitura").
 //
 // Composição por Função entra na CLI de três formas: (a) cadeira em
 // Diretoria/Conselho Fiscal/CEI — quem já é Presidente/Tesoureiro/
@@ -89,8 +90,7 @@ async function composicaoCLI(pool, orgaoIdCLI) {
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     JOIN Orgaos o2 ON o2.OrgaoId = a.OrgaoId
-    WHERE a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
+    WHERE ${CADEIRA_VALENDO}
       AND (
         a.OrgaoId = @orgaoId
         OR a.OrgaoId IN (SELECT OrgaoId FROM Orgaos WHERE Sigla IN ('DIRETORIA_EXECUTIVA', 'CONSELHO_FISCAL', 'CEI'))
@@ -262,19 +262,9 @@ async function universoDoOrgao(pool, orgao, opcoes = {}) {
     FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
+    WHERE a.OrgaoId = @orgaoId AND ${CADEIRA_VALENDO}
   `);
-  const universoAssento = porAssento.recordset.filter(m => emComunhaoAtiva(m, idsSobDisciplina));
-  if (universoAssento.length > 0) return universoAssento;
-
-  const result = await pool.request().query(`
-    SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro
-    FROM MembroReferencia m
-    LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE m.Status = 'ATIVO'
-  `);
-  return result.recordset.filter(m => emComunhaoAtiva(m, idsSobDisciplina));
+  return porAssento.recordset.filter(m => emComunhaoAtiva(m, idsSobDisciplina));
 }
 
 module.exports = { universoDoOrgao, membrosComCartaMudancaEmitida, composicaoCLI, composicaoColegioDirigentes };

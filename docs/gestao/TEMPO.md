@@ -75,3 +75,11 @@
 | 22/12/2026 | — | A coordenação: 7 PRs à produção (#209, #219, #192, #220, #208, #236, #229), as respostas da r40 e da r41, até 10 agentes (6 é o teto do computador), os portões, o ensaio do lançamento e as issues #235 a #260 | — | ~8,0 | — |
 | 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), com os menores do portão | 3,0 | ~0,8 | −2,2 |
 | 22/12/2026 | #235 | O aviso no sino dos pedidos de mudança e a resposta a quem pediu (migração 228), pronto para o portão; depende do PR #231 | 1,0 | ~0,5 | −0,5 |
+| 23/12/2026 | #224, #226 | Quem a Geral repõe volta a entrar; a situação certa na carta; o prazo fixo do "Esqueci a senha" (PR #248), na produção | — | ~2,0 | — |
+| 23/12/2026 | #222 | O endereço da congregação só com o sim da Geral (PR #231), na produção | 3,0 | ~1,9 | −1,1 |
+| 23/12/2026 | #241 | A carta de Recomendação na hora, sem empecilho (PR #263), na produção | 3,0 | ~1,9 | −1,1 |
+| 23/12/2026 | #238 | O cargo da Estrutura nas listas da congregação (PR #252), na produção | 4,0 | ~0,8 | −3,2 |
+| 23/12/2026 | #257 | A congregação nova já com o centro de custo (PR #262), na produção | 1,5 | ~0,5 | −1,0 |
+| 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
+| 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
+| 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |

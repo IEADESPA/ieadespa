@@ -61,6 +61,19 @@ async function conferirUltimoNaTransacao(rq, sql, membroId, hoje) {
   return ficariaSemAdministrador(await situacaoDoCargo(executor, sql, membroId, hoje)) ? "ULTIMO" : null;
 }
 
+// A mesma trava para quem perde só o CARGO (#271, "Tirar do cargo"): a pessoa pode continuar administrando pelo dado à parte em Permissões, e só a conta de
+// DEPOIS sabe. A trava vem antes da gravação (a ordem de cima); quem chama desfaz tudo quando a resposta não é null.
+async function gravarSemZerarQuemAdministra(rq, sql, membroId, hoje, gravar) {
+  const { obterTrava } = require("./financeiroSeguro");
+  const executor = { request: rq };
+  const administrava = (await situacaoDoCargo(executor, sql, membroId, hoje)).alvoAdministra;
+  if (administrava && !(await obterTrava(rq, TRAVA_ULTIMO))) return "OCUPADA";
+  await gravar();
+  if (!administrava) return null;
+  const depois = await situacaoDoCargo(executor, sql, membroId, hoje);
+  return !depois.alvoAdministra && depois.outros === 0 ? "ULTIMO" : null;
+}
+
 const MENSAGEM_ULTIMO = "Não é possível: esta pessoa é a única que administra os acessos (permissão \"permissoes\") e ninguém mais conseguiria conceder ou devolver acesso depois. Conceda a permissão a outra pessoa antes.";
 
 // A saída que o próprio membro pede (a Carta de Mudança confirmada por ele) não se barra pela trava: o membro sai sozinho, seja qual for o cargo (regra do
@@ -95,4 +108,4 @@ async function avisarGeralSaidaDoUltimo(pool, { cartaId, membroId }) {
   return falhas ? { avisados, falhas } : { avisados };
 }
 
-module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimo, REGRA_AVISO_ULTIMO };
+module.exports = { situacaoDoCargo, ficariaSemAdministrador, conferirUltimoNaTransacao, gravarSemZerarQuemAdministra, MENSAGEM_ULTIMO, avisarGeralSaidaDoUltimo, REGRA_AVISO_ULTIMO };

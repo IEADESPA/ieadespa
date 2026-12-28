@@ -58,6 +58,9 @@
       vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   };
 
+  // #271: o "Tirar ›" de quem está no cargo ou vai começar
+  const tirar = (mandatoId: number) => ir({ tela: "tirar", mandatoId, de: "ficha" });
+
   const n = (v: number) => v.toLocaleString("pt-BR");
   const hoje = new Date().toLocaleDateString("pt-BR");
   const qtd = (v: number, um: string, varios: string) => `${n(v)} ${v === 1 ? um : varios}`;
@@ -100,7 +103,7 @@
   <div class="ficha" class:celular>
     {#if celular}
       <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={marcarNovas} onchegando={(l) => (chegando = l)} />
-      <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} />
+      <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} semQuem onpreencher={preencher} ontirar={tirar} />
       <!-- no celular, a Geral muda o pastor daqui (no computador, pelo "Mudar o pastor" de Áreas e números; r36-area) -->
       {#if inicio.dados?.nivel === "geral"}<div class="troca-cel"><Mais onclick={() => ir({ tela: "trocarPastor", areaId: f.area.id })}>Mudar o pastor da área ›</Mais></div>{/if}
       <div class="faixa">
@@ -132,7 +135,7 @@
       <AvisoAreaNova areaId={f.area.id} areaNome={f.area.nome} onnovas={marcarNovas} onchegando={(l) => (chegando = l)} />
       <div class="dois">
         <div class="col">
-          <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher}
+          <CartaoDiretoria titulo={`Diretoria da ${f.area.nome}`} diretoria={f.diretoria} {celular} onpreencher={preencher} ontirar={tirar}
             nota="A diretoria da área, o pastor de área ou a Geral põe; o dirigente que falta, também." />
           {@render aArea(f)}
         </div>

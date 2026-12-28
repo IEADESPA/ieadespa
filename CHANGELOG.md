@@ -6,6 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 23/12/2026
 
+- **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no
+  computador e no celular, com o motivo escrito. O acesso que veio do cargo acaba na hora, o cargo fica vago e outra pessoa pode entrar
+  no mesmo dia. Vale para a congregação, a área e a Geral, também para quem ainda espera a confirmação ou começa em 01/01. Só tira quem
+  pode pôr aquele cargo, e ninguém tira a si mesmo.
+
 - **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
   área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.
 

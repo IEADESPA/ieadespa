@@ -125,7 +125,7 @@
         </ul>
         {@render mais()}
       {:else}<p class="vazio">{filtro === "todos" ? "Nenhum cargo vago agora." : "Nenhum cargo vago por essa causa."}</p>{/if}
-      <p class="nota">{geral ? "O cargo só acaba por causa: a disciplina, a candidatura ou a carta de mudança." : "O cargo da congregação, quem resolve é o dirigente dela ou a Geral. A área acompanha."}</p>
+      <p class="nota">{geral ? "O cargo acaba com a disciplina, a candidatura ou a carta de mudança, ou quando quem pode pôr tira a pessoa do cargo." : "O cargo da congregação, quem resolve é o dirigente dela ou a Geral. A área acompanha."}</p>
     {:else if geral}
       {@render pilulas()}
       <Cartao pad="nenhum">

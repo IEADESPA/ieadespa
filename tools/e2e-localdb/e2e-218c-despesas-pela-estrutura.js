@@ -1,8 +1,8 @@
-// e2e-218c-despesas-pela-estrutura.js — as despesas da congregação (#137, #217 e #218) com os cargos postos pela ESTRUTURA (#242 e #265), contra o SQL Server
+// e2e-218c-despesas-pela-estrutura.js — as despesas da congregação (#137, #217 e #218) com os cargos postos pela ESTRUTURA (#242, #265 e #271), contra o SQL Server
 // de verdade e pelas rotas de verdade, sem nenhuma cadeira em Órgãos. Dados de mentira ("... E2E218C", matrículas 997800 a 997899). Prova:
 //   1. as migrações 219, 235, 236 e 507 num banco que já tem a 226: rodam duas vezes, e a segunda não muda nada;
 //   2. o perfil: o cargo da Geral não recebe as despesas (409); o da congregação recebe;
-//   3. o Presidente posto pela Estrutura define o valor e autoriza; quem autorizou não paga; com o mandato encerrado, não autoriza mais;
+//   3. o Presidente posto pela Estrutura define o valor e autoriza; quem autorizou não paga; tirado do cargo (#271), não autoriza mais;
 //   4. os titulares do Conselho Fiscal postos pela Estrutura conferem a despesa paga (2 de 3 travam); o suplente, não;
 //   5. quem tem os dois cargos: a área que só vê não alarga o cadastrar da congregação.
 // Base: `BASE=cenario-242 bash rodar.sh roteiro e2e-218c-despesas-pela-estrutura.js`.
@@ -114,8 +114,11 @@ async function principal() {
   ok((await cadastrar(dois, vn, "dela", "90,00")).status === 201, "na dela, cadastra");
   ok((await cadastrar(areaCadastra, ce, "pela área", "90,00")).status === 201, "a área com a permissão de cadastrar segue cadastrando pela congregação dela (r38)");
 
-  console.log("== 6. o mandato encerrado ==");
-  await q("UPDATE EstruturaMandatos SET EncerradoEm = '2027-02-15', Inicio = '2027-02-01', Motivo = N'SAIDA_DO_ROL' WHERE MembroId = @m", { m: M.pres });
+  console.log("== 6. tirado do cargo (#271) ==");
+  const mandato = await escalar("SELECT MandatoId FROM EstruturaMandatos WHERE MembroId = @m AND EncerradoEm IS NULL", { m: M.pres });
+  r = await estrutura("tirar", { motivo: "Posto por engano: era outro irmão com o mesmo nome." }, mandato);
+  ok(r.status === 200, "a Geral tira o Presidente do cargo", res(r));
+  ok((await GET(HD, "fila", await pelosCargos("pres"))).status === 403, "na entrada seguinte, ele não abre mais as despesas da Geral");
   r = await POST(HD, "autorizar", pres, { id: segunda });
   ok(r.status === 403 && (await escalar("SELECT Situacao FROM FinDespesas WHERE DespesaId = @i", { i: segunda })) === "PRESIDENTE", "quem deixou de ser o Presidente não autoriza mais, nem com a sessão ainda aberta", res(r));
 }

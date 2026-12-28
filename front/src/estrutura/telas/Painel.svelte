@@ -169,6 +169,7 @@
                   {:else if a.depois}<small class="depois">{a.depois}</small>{/if}</span>
                 <span class="acao">{pergunta(a) ? (celular ? "Sim ›" : "Sim, confirmar ›") : celular ? "›" : `${a.acao.rotulo} ›`}</span>
               </button>
+              {#if a.tirar}{@const id = a.tirar}<button type="button" class="link-acao nao-e" onclick={() => ir({ tela: "tirar", mandatoId: id, de: "painel" })}>Não é esta pessoa? Tirar do cargo ›</button>{/if}
             {:else}
               <div class="aviso">
                 <span class="ic {a.tom}" aria-hidden="true"><Icone nome={a.icone} tam={17} traco={2} /></span>
@@ -377,6 +378,9 @@
   .txt.passo small { font-size: 12.5px; white-space: normal; line-height: 1.35; }
   .link-acao { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
   .link-acao:hover { text-decoration: underline; }
+  /* #271: embaixo do aviso de quem espera a confirmação, no começo do texto */
+  .link-acao.nao-e { margin-left: 42px; padding: 0 0 10px; }
+  .celular .link-acao.nao-e { min-height: 44px; padding: 0; }
   .depois { font-size: 12px; color: var(--sv-suave); white-space: nowrap; }
   .dois.r36 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   .celular .aviso { min-height: 50px; }

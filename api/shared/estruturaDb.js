@@ -60,6 +60,13 @@ async function lerMandatos(pool, escopoTipo, ids, hoje) {
 // o endereço de verdade da página da congregação no site (site/src/pages/congregacao/[slug].astro)
 const SITE = "ieadespa.org.br/congregacao/";
 
+// a diretoria das fichas: as linhas, quem preenche o vago e quem tira do cargo (#271)
+function marcarADiretoria(visao, cargos, mandatos, hoje, nivel, nomes) {
+  const concessoes = auth.concessoesDaVisao(visao);
+  const diretoria = regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, concessoes, nivel, nomes);
+  return regras.marcarQuemTira(diretoria, cargos, concessoes, nivel, nomes, visao.membroId);
+}
+
 // ---------- a ficha da congregação (r32-ficha) ----------
 async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
   const id = auth.idDeRota(congregacaoId);
@@ -101,7 +108,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
     },
     cultos: daAgenda.cultos,
     ano: anoDe(hoje),
-    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), "CONGREGACAO", [c.Nome]),
+    diretoria: marcarADiretoria(visao, cargos, mandatos, hoje, "CONGREGACAO", [c.Nome]),
     pontos: listaPontos,
     pessoas: { membros: num(p.membros), emComunhao: num(p.emComunhao), congregados: num(p.congregados), criancas: num(p.criancas) }
   };
@@ -162,7 +169,7 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
   return {
     area: { id: a.AreaId, nome: a.Nome, ativa: !!a.Ativa },
     ano: anoDe(hoje),
-    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargosArea, mandatosArea, hoje), cargosArea, auth.concessoesDaVisao(visao), "AREA", congs.map((c) => c.Nome)),
+    diretoria: marcarADiretoria(visao, cargosArea, mandatosArea, hoje, "AREA", congs.map((c) => c.Nome)),
     congregacoes: lista,
     pontos: { total: num(pt.total), congregacoes: num(pt.congregacoes) },
     pessoas: { membros: num(p.membros), congregados: num(p.congregados) }

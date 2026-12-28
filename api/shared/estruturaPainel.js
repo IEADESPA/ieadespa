@@ -189,7 +189,7 @@ function avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe }) {
     const pode = daAcesso && !regras.poeASiMesmo({ membroId: quemVe }, m.membroId);
     avisos.push({ ...aviso(`confirmar:${m.mandatoId}`, "chave", "verm", `${L.nomeDoCargo(L.cargosG, m.cargoId)}: ${regras.nomeComTitulo(m.nome, m.cargoMinisterial)}`,
       "espera a confirmação de quem dá os acessos", pode, pode ? { rotulo: "Confirmar", tela: "confirmar", mandatoId: m.mandatoId } : null),
-      depois: "até confirmar, o cargo não dá o acesso nem a cadeira" });
+      depois: "até confirmar, o cargo não dá o acesso nem a cadeira", ...(pode ? { tirar: m.mandatoId } : {}) });
   }
   for (const c of [...L.congs].sort(porNumero)) {
     const l = c.dirigenteVago;

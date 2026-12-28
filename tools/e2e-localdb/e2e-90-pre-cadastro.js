@@ -223,9 +223,9 @@ async function principal() {
   ok(par.body.parecidos.some((p) => p.matricula === 9014) && par.body.bloqueia === false, "nome e nascimento parecidos: aviso (a ficha de VN), sem bloquear",
     JSON.stringify({ bloqueia: par.body.bloqueia, repetidos: par.body.repetidos, parecidos: (par.body.parecidos || []).map((p) => p.matricula) }));
   ok((await conferir("bp", { nome: "Joana Souza Parecida", dataNascimento: "1988-08-08" })).body.parecidos.length === 0, "os parecidos de outra congregação não aparecem para Bairro da Paz");
-  const gp = await pessoas("vn", { nome: "Nova Com CPF de BP", congregacaoId: VN, cpf: CPF_BP, gerarMatricula: true, status: "ATIVO" });
+  const gp = await pessoas("vn", { nome: "Nova Com CPF de BP", congregacaoId: VN, cpf: CPF_BP, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(gp.body.sucesso === false && gp.body.cpfRepetido === "FORA_DO_ESCOPO" && !/9013|Carla/.test(JSON.stringify(gp.body)), "o cadastro de hoje (GestaoPessoas) também recusa fora do escopo sem vazar", JSON.stringify(gp.body));
-  const gpNo = await pessoas("vn", { nome: "Nova Com CPF de VN", congregacaoId: VN, cpf: CPF_VN, gerarMatricula: true, status: "ATIVO" });
+  const gpNo = await pessoas("vn", { nome: "Nova Com CPF de VN", congregacaoId: VN, cpf: CPF_VN, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(gpNo.body.sucesso === false && gpNo.body.matricula === 9011, "…e no escopo, mostra a ficha (9011)");
 
   console.log("== os casos da Secretaria Geral ==");
@@ -261,7 +261,7 @@ async function principal() {
   ok(pB.Situacao === "PENDENTE", "o pré-cadastro B está na fila (falta o e-mail)");
   const rb = await disparar([
     { rota: "PreCadastros/index.js", quem: "vn", binding: { id: String(pB.PreCadastroId), acao: "completar" }, corpo: { campos: { email: "b2@example.org" } } },
-    { rota: "GestaoPessoas/index.js", quem: "vn", corpo: { nome: "Corrida B Ficha E2E90", congregacaoId: VN, cpf: CPF_B, gerarMatricula: true, status: "ATIVO" } }
+    { rota: "GestaoPessoas/index.js", quem: "vn", corpo: { nome: "Corrida B Ficha E2E90", congregacaoId: VN, cpf: CPF_B, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" } }
   ]);
   ok(rb.every((r) => r.ok && r.status !== 500), "nenhum erro 500", JSON.stringify(rb));
   ok((await fichaDoCpf(CPF_B)).length === 1, "uma ficha só com o CPF B");

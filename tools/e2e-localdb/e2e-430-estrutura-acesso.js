@@ -157,8 +157,8 @@ async function principal() {
   // o cadastro de pessoas vem PELO CARGO (decisão dele de 09/12/2026: sem papel de acesso duplicado): o dirigente cadastra na congregação dele, não noutra
   // (a ficha nova só nasce depois da importação do sistema pago, para todos; aqui a importação aparece concluída só durante a conferência)
   const CADASTRO = (token, corpo) => comMatriculasLiberadas(() => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token, corpo }));
-  const cadVN = await CADASTRO(aAbel.body.entrada.token, { membroId: 997090, nome: "Pessoa Nova do Abel E2E430", congregacaoId: vn, status: "ATIVO" });
-  const cadMS = await CADASTRO(aAbel.body.entrada.token, { membroId: 997091, nome: "Pessoa de Fora do Abel E2E430", congregacaoId: ms, status: "ATIVO" });
+  const cadVN = await CADASTRO(aAbel.body.entrada.token, { membroId: 997090, nome: "Pessoa Nova do Abel E2E430", congregacaoId: vn, status: "ATIVO", dataAdmissao: "2020-01-01" });
+  const cadMS = await CADASTRO(aAbel.body.entrada.token, { membroId: 997091, nome: "Pessoa de Fora do Abel E2E430", congregacaoId: ms, status: "ATIVO", dataAdmissao: "2020-01-01" });
   const criadas = await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (997090, 997091)");
   const ondeFicou = await escalar("SELECT CongregacaoId FROM MembroReferencia WHERE MembroId = 997090");
   ok(cadVN.status === 200 && cadVN.body.sucesso === true && ondeFicou === vn && [403, 404].includes(cadMS.status) && criadas === 1,
@@ -201,8 +201,8 @@ async function principal() {
   "com os dois aceitos: os membros só de Vila Nova e o financeiro da área inteira (um cargo não alarga o outro); a sessão mostra o cargo da área",
     JSON.stringify({ pessoas: vPessoas && vPessoas.escopoCongregacoes, financeiro: vFin && vFin.escopoCongregacoes, tipo: eDebora.body.tipo }));
   // a secretária, pelo cargo, também cadastra pessoas na congregação dela (09/12/2026); o cargo da área (o financeiro) não leva o cadastro às outras
-  const cadDebVN = await CADASTRO(eDebora.body.token, { membroId: 997092, nome: "Pessoa Nova da Débora E2E430", congregacaoId: vn, status: "ATIVO" });
-  const cadDebMS = await CADASTRO(eDebora.body.token, { membroId: 997093, nome: "Pessoa de Fora da Débora E2E430", congregacaoId: ms, status: "ATIVO" });
+  const cadDebVN = await CADASTRO(eDebora.body.token, { membroId: 997092, nome: "Pessoa Nova da Débora E2E430", congregacaoId: vn, status: "ATIVO", dataAdmissao: "2020-01-01" });
+  const cadDebMS = await CADASTRO(eDebora.body.token, { membroId: 997093, nome: "Pessoa de Fora da Débora E2E430", congregacaoId: ms, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(cadDebVN.status === 200 && cadDebVN.body.sucesso === true && [403, 404].includes(cadDebMS.status)
     && (await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (997092, 997093)")) === 1,
   "a secretária, pelo cargo, cadastra uma pessoa em Vila Nova; em Monte Sião (o cargo da área é só o financeiro), não", `${resumo(cadDebVN)} | ${resumo(cadDebMS)}`);

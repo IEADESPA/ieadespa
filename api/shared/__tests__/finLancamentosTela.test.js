@@ -85,6 +85,13 @@ describe("#202: o recado \"sem bloco\" só quando não há folha em branco a dig
     expect(T.semFolhaEmBranco({ proxima: { folha: 70171, bloco: 1403 }, linhas: [] })).toBe(false);
     expect(T.semFolhaEmBranco({ proxima: null, linhas: [lin(70170, "lancada"), lin(70171, "pendente"), lin(70200, "excecao")] })).toBe(false);
   });
+  test("#211: a folha em branco do bloco que já voltou não é bloco com a congregação: sem a próxima, o recado aparece", () => {
+    const voltou = { ...lin(70166, "pendente"), voltou: true };
+    expect(T.semFolhaEmBranco({ proxima: null, linhas: [lin(70165, "lancada"), voltou, lin(70167, "lancada")] })).toBe(true);
+    // com outro bloco em curso (a próxima, ou uma folha para trás nele), não
+    expect(T.semFolhaEmBranco({ proxima: { folha: 70201, bloco: 1404 }, linhas: [voltou] })).toBe(false);
+    expect(T.semFolhaEmBranco({ proxima: null, linhas: [voltou, lin(70210, "pendente")] })).toBe(false);
+  });
   test("a tela passa pela regra (a congregação, a Geral, a área e quem só vê)", () => {
     const tela = fs.readFileSync(path.join(PASTA, "telas", "Lancamentos.svelte"), "utf8");
     expect(tela).toContain("planilha?.congregacao && semFolhaEmBranco(planilha)");

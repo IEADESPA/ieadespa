@@ -122,8 +122,8 @@
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
   const digitadas = $derived(Object.values(rascunhos).filter((r) => !rascunhoVazio(r)).length);
   /** #187: por que não se lança, antes da digitação. Na produção antes da virada, o servidor manda o dia em que se começa (a planilha não é
-   *  lançável); sem folha em branco a digitar (#202: nem a próxima, nem a que ficou para trás), a congregação está sem bloco (nenhum entregue, ou o
-   *  que tinha acabou): o recado de cada nível, com o caminho (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
+   *  lançável); sem folha em branco num bloco com ela (#202: nem a próxima, nem a que ficou para trás; #211: a do bloco que já voltou não conta), a
+   *  congregação está sem bloco (nenhum entregue, ou o que tinha acabou ou voltou): o recado de cada nível, com o caminho (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
   const comecaEm = $derived(planilha?.lancaAPartirDe ?? null);
   const virada = $derived(comecaEm ? comecoDosLancamentos(comecaEm) : null);
   const semBloco = $derived(planilha?.congregacao && semFolhaEmBranco(planilha) ? vazioDoLancar(nivel === "area" && !soAcompanha ? "local" : nivel, planilha.congregacao.nome, soVe) : null);

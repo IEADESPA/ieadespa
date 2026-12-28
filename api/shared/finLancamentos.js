@@ -260,6 +260,7 @@ const comparado = (m, mes) => (m < mes ? "antes" : m === mes ? "mes" : "depois")
  *   lancadasSemDados: as folhas lançadas antes da migração 204, sem o lançamento (a semeadura e os roteiros antigos).
  * Em cada faixa, as linhas vão da primeira à última folha que importa para o mês (o que soma nele, o que foi entregue nele, a exceção marcada
  * nele, a folha sem destino que ficou para trás); as do meio que não importam vêm com a tarja (anterior, posterior) para a sequência do papel.
+ * A folha sem destino ("pendente") de uma entrega que já voltou vem com `voltou` (#211): ainda se lança, mas o bloco não está mais com a congregação.
  * A próxima é a primeira folha livre depois da última usada, na primeira entrega em curso que ainda tem folha.
  */
 function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }) {
@@ -291,7 +292,7 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
     if (de === null) continue;
     for (let f = de; f <= ate; f++) {
       const x = porFolha.get(f), base = { folha: f, blocoId: fx.blocoId, bloco: fx.bloco, saidaId: fx.saidaId };
-      if (!x) linhas.push({ ...base, situacao: "pendente" });
+      if (!x) linhas.push({ ...base, situacao: "pendente", ...(fx.aberta ? {} : { voltou: true }) });
       else if (x.natureza === "antiga") linhas.push({ ...base, situacao: "anterior", mesSoma: null });
       else if (x.natureza === "excecao") linhas.push({ ...base, situacao: "excecao", destino: x.destino, observacao: x.observacao ?? null, dia: x.dia ?? null });
       else {

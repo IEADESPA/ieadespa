@@ -144,7 +144,8 @@
 // v132 (23/12/2026): o "Tirar do cargo" na Estrutura (#271), sobre a v131 do acesso (#264, #265).
 // v140 (28/12/2026): os textos do Cadastro rápido (#278), sobre a v132 do "Tirar do cargo" (#271). Da 133 à 139 são de outros ramos.
 // v142 (28/12/2026): a fila de cadastros sem promessa de e-mail e com os 7 dias de quem entrou sozinho (#281), sobre a v140 (#278). A 141 é de outro ramo.
-const CACHE_NOME = "ieadespa-app-shell-v142";
+// v143 (28/12/2026): a fila de cadastros com mais de 50, com o "Ver mais" (o I-2 do portão da #281), sobre a v142 (#281).
+const CACHE_NOME = "ieadespa-app-shell-v143";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

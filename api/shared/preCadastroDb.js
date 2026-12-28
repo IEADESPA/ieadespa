@@ -423,9 +423,12 @@ async function descartar(pool, { id, papel, por, motivo, versaoLida }) {
 
 // ---------------------------------------------------------------- a fila (listar), no escopo
 const POR_PAGINA_MAX = 50;
+// A tela da fila pede sempre do começo, com o "Ver mais" aumentando o tamanho (50, 100, 150...): numa leitura só, quem sai da fila no meio não faz ninguém
+// ser pulado nem repetido (com páginas separadas, faria). O teto é o que a esteira mostra de uma vez.
+const TETO = { fila: 1000, sozinhos: 1000 };
 async function listar(pool, visao, { caixa = "fila", pagina = 1, porPagina = 30 } = {}) {
   const pg = Math.min(Math.max(parseInt(pagina, 10) || 1, 1), 100000);
-  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), POR_PAGINA_MAX);
+  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), TETO[caixa] || POR_PAGINA_MAX);
   const pedido = pool.request();
   const condEscopo = ehGeral(visao) ? null : await condicaoSqlEscopoCongregacao(pool, visao, pedido, "p.CongregacaoId");
   if (condEscopo === "") return { itens: [], total: 0, pagina: pg, porPagina: pp };

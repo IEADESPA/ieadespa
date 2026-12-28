@@ -7,7 +7,10 @@
 //     e entra no rol.
 //  3. o Cadastro rápido (#278) com tudo preenchido, também em 360 px: a tela não promete a entrada sozinha, o botão e o resultado dizem que vai para a
 //     fila e o que falta (a resposta sai da regra de verdade do servidor, api/shared/preCadastro.js).
-//  4. quem entrou sozinho (#281), também em 360 px: os 7 dias à vista, com o total e o "hoje" que o servidor conta; a faixa não promete e-mail.
+//  4. quem entrou sozinho (#281), também em 360 px: os 7 dias à vista, com o total e o "hoje" que o servidor conta; a faixa não promete e-mail; se a
+//     leitura falha, a tela não diz zero e oferece tentar de novo.
+//  5. a fila com 60 e com 210 pendentes (o I-2 do portão da #281), na Geral, na área e na local, em 1280 e 360 px: o menu e a tela com o mesmo número, o
+//     "Ver mais" de 50 em 50 pelo teclado, com o foco no primeiro que chegou, sem repetir nem pular quando alguém é atendido no meio.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos; APP=<pasta app/ de outra versão>)
 "use strict";
@@ -33,6 +36,8 @@ const ok = (c, d, det) => {
 
 // a Secretaria Geral de mentira (a mesma sessão simulada da casca)
 const PERFIL = { authToken: "tok-geral-simulado", authNome: "João da Silva", authPermissoes: JSON.stringify(modelo.permissoes), authMatricula: "700002", authNivel: "GLOBAL", authGeral: "1" };
+const PERFIS = { geral: PERFIL, area: { ...PERFIL, authNome: "Marta Teste Área", authNivel: "AREA", authGeral: "0" }, local: { ...PERFIL, authNome: "Paulo Teste Local", authNivel: "CONGREGACAO", authGeral: "0" } };
+const TETO = process.env.APP ? 50 : 1000;   // o da api/shared/preCadastroDb.js; antes do I-2, 50
 const cartao = (id, nome, versao) => ({
   preCadastroId: id, origem: "SECRETARIA", congregacaoId: 7, congregacao: "Vila Nova", nome, cpfMascarado: "***.456.789-**", email: null, telefone: null,
   dataNascimento: null, sexo: "F", situacao: "PENDENTE", pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }],
@@ -46,7 +51,10 @@ function apiFila(estado) {
     if (metodo === "GET" && u.pathname === "/api/pre-cadastros") {
       // a versão de antes da #281 pedia "aceitos": recebe a mesma gente, sem a conta de hoje
       const caixa = u.searchParams.get("caixa"), dentro = estado.sozinhos || { itens: [], total: 0, hoje: 0 };
-      return { corpo: caixa === "fila" ? { itens: estado.fila, total: estado.fila.length } : caixa === "sozinhos" ? dentro : { itens: dentro.itens, total: dentro.total } };
+      if (estado.falha === caixa && Number(u.searchParams.get("porPagina")) > 1) return { status: 500, corpo: { sucesso: false, mensagem: "Erro interno." } };
+      const n = Math.min(Number(u.searchParams.get("porPagina")) || 30, TETO);
+      if (caixa === "fila") return { corpo: { itens: estado.fila.slice(0, n), total: estado.fila.length } };
+      return { corpo: caixa === "sozinhos" ? { ...dentro, itens: dentro.itens.slice(0, n) } : { itens: dentro.itens, total: dentro.total } };
     }
     if (metodo === "GET" && u.pathname === "/api/pessoas") return { corpo: { sucesso: true, congregacoes: [{ congregacaoId: 7, nome: "Vila Nova" }], matriculasLiberadas: true } };
     if (metodo === "POST" && u.pathname === "/api/pre-cadastros") {
@@ -85,7 +93,7 @@ async function abrir(disp, estado) {
   await page.evaluateOnNewDocument((s) => {
     try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
     if (!sessionStorage.getItem("__p")) { for (const k in s) sessionStorage.setItem(k, s[k]); sessionStorage.setItem("__p", "1"); }
-  }, PERFIL);
+  }, PERFIS[estado.perfil || "geral"]);
   await page.goto(srv.url + "/index.html", { waitUntil: "load" });
   await calmo(page);
   await page.evaluate(() => entrarModulo("membresia"));
@@ -204,8 +212,9 @@ async function provarRapido(disp, lider = false) {
 async function provarSozinhos(disp) {
   const dentro = (id, nome, decididoEm) => ({ ...cartao(id, nome, "1"), origem: "SITE", situacao: "ACEITO", pendencias: [], matricula: 4000 + id, criadoEm: decididoEm, decididoEm });
   const itens = [dentro(311, "Elias Teste Sozinho", "2026-10-04T14:00:00Z"), dentro(312, "Fabiana Teste da Noite", "2026-10-04T01:30:00Z"),   // 22h30 do dia 3 em Belém
-    dentro(313, "Gustavo Teste Dois Dias", "2026-10-02T15:00:00Z"), dentro(314, "Helena Teste Três Dias", "2026-10-01T15:00:00Z"), dentro(315, "Igor Teste da Semana", "2026-09-28T12:00:00Z")];
-  const estado = { pedidos: [], fila: [cartao(903, "Joana Teste Pendente", "1")], sozinhos: { itens, total: 12, hoje: 1 } };
+    dentro(313, "Gustavo Teste Dois Dias", "2026-10-02T15:00:00Z"), dentro(314, "Helena Teste Três Dias", "2026-10-01T15:00:00Z"), dentro(315, "Igor Teste da Semana", "2026-09-28T12:00:00Z"),
+    ...Array.from({ length: 55 }, (_, i) => dentro(400 + i, `Pessoa Teste ${i + 6}`, "2026-09-28T11:00:00Z"))];
+  const estado = { pedidos: [], fila: [cartao(903, "Joana Teste Pendente", "1")], sozinhos: { itens, total: 60, hoje: 1 } };
   const s = await abrir(disp, estado);
   const foto = async (nome) => { if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `sozinhos-${nome}-${disp.replace(/ /g, "-")}.png`), fullPage: true }); };
   const ler = (sel) => s.page.evaluate((x) => { const e = document.querySelector(x); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, sel);
@@ -215,23 +224,90 @@ async function provarSozinhos(disp) {
   ok(!/recebe[^.]*e-mail/i.test(faixa) && faixa.includes("a secretaria passa a matrícula"), `${disp}: a faixa diz que a secretaria passa a matrícula, sem prometer e-mail`, faixa);
   ok(faixa.includes("(nome, CPF, e-mail, nascimento, sexo, estado civil e congregação)") && faixa.includes("O Cadastro rápido sempre vai para a fila."), `${disp}: a faixa traz o mínimo do servidor e o caminho do Cadastro rápido`);
   const coluna = await s.page.evaluate(() => { const c = document.querySelector(".fila .entraram"); return c ? c.closest("section").querySelector("h2").innerText.replace(/\s+/g, " ").trim() : ""; });
-  ok(coluna === "Entraram sozinhos em 7 dias 12", `${disp}: a coluna diz o período e o total`, coluna);
+  ok(coluna === "Entraram sozinhos em 7 dias 60", `${disp}: a coluna diz o período e o total`, coluna);
   const antes = await linhas();
   ok(antes.length === 3 && /matrícula 4311 · hoje$/.test(antes[0]) && /matrícula 4312 · ontem$/.test(antes[1]) && / · há 2 dias$/.test(antes[2]), `${disp}: os 3 mais novos, com a matrícula e o dia (às 22h30 de Belém ainda é o dia 3)`, antes);
-  ok(await clicarTexto(s.page, "+ 9 mais em 7 dias", ".fila"), `${disp}: "+ 9 mais em 7 dias" abre o resto`);
-  const todos = await linhas();
-  ok(todos.length === 5 && /Igor Teste da Semana/.test(todos[4] || ""), `${disp}: quem entrou há 6 dias continua à vista`, todos);
-  ok((await ler(".fila .entraram")).includes('Mais 7 em 7 dias: veja em "Pessoas".'), `${disp}: o que passa da página está em "Pessoas"`);
+  ok(await clicarTexto(s.page, "+ 57 mais em 7 dias", ".fila"), `${disp}: "+ 57 mais em 7 dias" abre a lista`);
+  const abertos = await linhas();
+  ok(abertos.length === 50 && /Igor Teste da Semana/.test(abertos[4] || ""), `${disp}: quem entrou há 6 dias continua à vista`, abertos.length);
   await foto("aberto");
+  ok(await clicarTexto(s.page, "Ver mais 10", ".fila .entraram"), `${disp}: "Ver mais 10" traz os que faltavam`);
+  const todos = await linhas();
+  ok(todos.length === 60 && new Set(todos).size === 60 && /matrícula 4445 /.test(await s.page.evaluate(() => (document.activeElement.innerText || "").replace(/\s+/g, " "))), `${disp}: os 60, sem repetir, com o foco no primeiro que chegou`, todos.length);
   if (disp === "notebook") {
     const topo = await texto(s.page);
-    ok(topo.includes("1 entrou sozinho hoje, 12 em 7 dias · 1 com pendência"), `${disp}: o subtítulo combina com a coluna`);
+    ok(topo.includes("1 entrou sozinho hoje, 60 em 7 dias · 1 com pendência"), `${disp}: o subtítulo combina com a coluna`);
   } else {
     const caminho = await ler(".fila .esteira");
-    ok(/^13 chegaram 12 sozinhos em 7 dias 1 com pendência$/i.test(caminho), `${disp}: a esteira combina com a coluna`, caminho);
+    ok(/^61 ao todo 60 sozinhos em 7 dias 1 com pendência$/i.test(caminho), `${disp}: a esteira combina com a coluna`, caminho);
   }
   ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${disp}: a página não rola para o lado`);
   ok(!s.erros.length, `${disp}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
+async function provarFalhaDosSozinhos(disp) {
+  const estado = { pedidos: [], fila: [cartao(903, "Joana Teste Pendente", "1")], falha: "sozinhos" };
+  const s = await abrir(disp, estado);
+  const t = await s.page.evaluate(() => document.querySelector(".fila").innerText.replace(/\s+/g, " "));
+  ok(t.includes("Não deu para ler quem entrou sozinho.") && !/0 (entraram )?sozinhos|0 em 7 dias|Ninguém nos últimos/i.test(t), `${disp}: sem a leitura, a tela diz que não leu, sem zero`, t);
+  if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `sozinhos-falha-${disp.replace(/ /g, "-")}.png`), fullPage: true });
+  estado.falha = "";
+  ok(await clicarTexto(s.page, "Tentar de novo", ".fila .entraram"), `${disp}: "Tentar de novo"`);
+  ok((await s.page.evaluate(() => document.querySelector(".fila .entraram").innerText)).includes("Ninguém nos últimos 7 dias."), `${disp}: e lê`);
+  await s.ctx.close();
+}
+
+async function provarMuitos(disp, perfil, n) {
+  const rot = `${n} pendentes, ${perfil}, ${disp}`;
+  const gente = Array.from({ length: n }, (_, i) => ({ ...cartao(5000 + i, `Pessoa Teste ${String(i + 1).padStart(3, "0")}`, "1"), congregacao: "Vila Nova",
+    ...(i < 5 ? { situacao: "CORRECAO", pendencias: [{ codigo: "EMAIL_REPETIDO", rotulo: "Este e-mail já está numa ficha", quem: "a secretaria local" }] } : {}) }));
+  const estado = { pedidos: [], fila: gente, perfil };
+  const s = await abrir(disp, estado);
+  const ver = () => s.page.evaluate((cel) => {
+    const limpo = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : "");
+    const menu = cel ? [...document.querySelectorAll("button")].find((b) => b.offsetParent !== null && /^Fila \d/.test(limpo(b))) : [...document.querySelectorAll("#membrosMenuRaiz button.item")].find((b) => limpo(b).startsWith("Fila de cadastros") || (b.textContent || "").trim().startsWith("Fila de cadastros"));
+    const alto = cel ? limpo(document.querySelector(".fila .esteira .ouro")) : limpo(document.querySelector(".fila")).match(/([\d.]+) com pendência/)?.[1];
+    const mais = document.querySelector('.fila [data-mais="fila"] button');
+    return { menu: Number((menu ? menu.textContent : "").replace(/\D/g, "")), tela: Number(String(alto || "").replace(/\D/g, "")), ids: [...document.querySelectorAll(".fila .card")].map((e) => Number(e.dataset.id)),
+      quantos: limpo(document.querySelector(".fila .quantos")), mais: limpo(mais), foco: document.activeElement.matches(".card") ? Number(document.activeElement.dataset.id) : document.activeElement === mais ? "ver mais" : document.activeElement.tagName,
+      largura: document.documentElement.scrollWidth <= window.innerWidth, colunas: [...document.querySelectorAll(".fila .quadro h2")].map(limpo) };
+  }, disp !== "notebook");
+  const foto = async (nome) => { if (process.env.FOTOS && (perfil === "geral" || n === 60)) await s.page.screenshot({ path: path.join(process.env.FOTOS, `muitos-${n}-${perfil}-${nome}-${disp.replace(/ /g, "-")}.png`) }); };
+  const enter = async () => { const b = await s.page.$('.fila [data-mais="fila"] button'); if (!b) return false; await b.focus(); await s.page.keyboard.press("Enter"); await calmo(s.page); await new Promise((r) => setTimeout(r, 150)); return true; };
+  const v = await ver();
+  await foto("topo");
+  ok(v.menu === n && v.tela === n, `${rot}: o menu e a tela dizem ${n}`, [v.menu, v.tela]);
+  ok(v.ids.length === 50 && v.quantos === `Mostrando 50 de ${n}: primeiro os que repetem outro cadastro, depois os mais antigos.` && v.mais === `Ver mais ${Math.min(50, n - 50)}`, `${rot}: diz que mostra 50 e oferece o resto`, [v.ids.length, v.quantos, v.mais]);
+  if (disp === "notebook") ok(v.colunas[0] === "Falta dado: você completa 45+" && v.colunas[2] === "Parecida com outra ficha 5+", `${rot}: a conta da coluna diz que há mais`, v.colunas);
+  if (n === 60) {
+    estado.falha = "fila";
+    await enter();
+    const f = await ver();
+    ok(f.ids.length === 50 && f.foco === "ver mais" && f.mais === "Ver mais 10", `${rot}: se o "Ver mais" falha, a lista fica e o botão continua, com o foco`, [f.ids.length, f.foco, f.mais]);
+    estado.falha = "";
+  }
+  await s.page.evaluate(() => document.querySelector('.fila [data-mais="fila"]')?.scrollIntoView({ block: "center" }));
+  await foto("botao");
+  let antes = v.ids, passos = 0, certo = true, foco = true, cabe = v.largura;
+  while (passos < 8) {
+    if (n === 210 && passos === 1) estado.fila = estado.fila.filter((p) => ![5000, 5007, 5060].includes(p.preCadastroId));   // três atendidos por outra pessoa, no meio
+    if (!(await enter())) break;
+    passos++;
+    const d = await ver();
+    const devia = estado.fila.slice(0, 50 * (passos + 1)).map((p) => p.preCadastroId).sort((a, b) => a - b);
+    certo = certo && [...d.ids].sort((a, b) => a - b).join() === devia.join() && d.menu === estado.fila.length && d.tela === estado.fila.length;
+    foco = foco && typeof d.foco === "number" && !antes.includes(d.foco);
+    cabe = cabe && d.largura;
+    if (passos === 1) await foto("depois-do-ver-mais");
+    antes = d.ids;
+  }
+  const fim = await ver();
+  ok(passos === (n === 60 ? 1 : 4) && certo, `${rot}: "Ver mais" pelo teclado até o fim, sem repetir nem pular${n === 210 ? ", com três atendidos no meio" : ""}; o menu e a tela juntos`, [passos, certo, fim.ids.length]);
+  ok(foco, `${rot}: o foco vai para o primeiro que chegou`, fim.foco);
+  ok(fim.mais === "" && fim.quantos === `Mostrando todos os ${estado.fila.length}.`, `${rot}: no fim, diz que mostra todos e o botão sai`, [fim.mais, fim.quantos]);
+  ok(cabe, `${rot}: a página não rola para o lado`);
+  ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);
   await s.ctx.close();
 }
 
@@ -256,6 +332,11 @@ async function provarSozinhos(disp) {
     for (const disp of ["notebook", "celular", "celular de 360"]) {
       console.log(`Quem entrou sozinho nos últimos 7 dias (${disp})`);
       await provarSozinhos(disp);
+      await provarFalhaDosSozinhos(disp);
+    }
+    for (const n of [60, 210]) for (const perfil of ["geral", "area", "local"]) for (const disp of ["notebook", "celular de 360"]) {
+      console.log(`A fila com ${n} pendentes (${perfil}, ${disp})`);
+      await provarMuitos(disp, perfil, n);
     }
   } catch (e) {
     falhas++; console.log("ERRO no roteiro:", e && e.stack ? e.stack : e);
@@ -263,6 +344,6 @@ async function provarSozinhos(disp) {
     await nav.close();
     await srv.fechar();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido e quem entrou sozinho): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho e a fila com mais de 50): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
   process.exitCode = falhas ? 1 : 0;
 })();

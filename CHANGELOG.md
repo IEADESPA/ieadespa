@@ -6,6 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
+  verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem
+  repetir ninguém, mesmo que outra pessoa atenda alguém no meio. Se a lista de quem entrou sozinho não abrir, a tela diz isso, em vez de
+  mostrar zero.
+
 - **Fila de cadastros (#281):** a tela não promete mais um e-mail que não saía. Quem entra sozinho no rol não recebe aviso do sistema: a
   secretaria passa a matrícula, e com ela a pessoa cria a senha em "Primeiro acesso". Para ninguém se perder, a coluna de quem entrou
   sozinho mostra agora os **últimos 7 dias**, dos mais novos aos mais antigos, com o dia de cada um; antes, sumia no dia seguinte (e já às

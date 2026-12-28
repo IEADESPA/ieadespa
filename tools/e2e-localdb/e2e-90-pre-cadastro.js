@@ -320,6 +320,38 @@ async function principal() {
   const pa = await chamarRota("SolicitarCodigoAcessoMembro/index.js", { metodo: "POST", corpo: { matricula: LIVRE } });
   ok(pa.status === 200 && await escalar("SELECT COUNT(*) FROM CodigosAcessoMembro WHERE MembroId = @m", { m: LIVRE }) === 1, "com a matrícula 9050, o Primeiro acesso gera o código de quem entrou sozinho");
 
+  console.log("== a fila com mais de 50 (o I-2 do portão da #281): ninguém pulado nem repetido, no escopo ==");
+  const pendentes = (n, prefixo, congId) => q(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, Situacao, Pendencias, CriadoEm)
+    SELECT N'SITE', @c, CONCAT(@p, N' ', RIGHT(CONCAT('000', n), 3)), N'PENDENTE', N'FALTA_CPF', DATEADD(SECOND, n, '2026-01-01') FROM (SELECT TOP (@n) ROW_NUMBER() OVER (ORDER BY object_id) AS n FROM sys.all_objects) x`,
+    { n, c: congId, p: prefixo });
+  const lerFila = async (quem, porPagina) => (await fila(quem, { metodo: "GET", query: { caixa: "fila", porPagina: String(porPagina) } })).body;
+  const ids = (b) => b.itens.map((i) => i.preCadastroId);
+  const abertos = (congs) => escalar(`SELECT COUNT(*) FROM PreCadastros WHERE Situacao IN (N'PENDENTE', N'CORRECAO') AND CongregacaoId IN (${congs.join(",")})`);
+  for (const [n, prefixo] of [[60, "Sessenta E2E90"], [150, "Duzentos e dez E2E90"]]) {   // 60 e, com mais 150, 210
+    await pendentes(n, prefixo, CJ);
+    for (const [quem, congs] of [["cj", [CJ]], ["area1", [VN, CJ]], ["geral", [VN, CJ, BP]]]) {
+      const total = quem === "geral" ? await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Situacao IN (N'PENDENTE', N'CORRECAO')") : await abertos(congs);
+      const menu = await lerFila(quem, 1), um = await lerFila(quem, 50);
+      ok(total > 50 && menu.total === total && um.total === total && um.itens.length === 50, `${quem}: o menu e a tela com o mesmo total (${total}), 50 na primeira leitura`, JSON.stringify([menu.total, um.total, um.itens.length]));
+      let tem = ids(um), certo = true;
+      for (let t = 100; tem.length < total; t += 50) {
+        const mais = await lerFila(quem, t);
+        certo = certo && mais.itens.length === Math.min(t, total) && ids(mais).slice(0, tem.length).join() === tem.join();
+        if (mais.itens.length <= tem.length) break;
+        tem = ids(mais);
+      }
+      ok(certo && tem.length === total && new Set(tem).size === total, `${quem}: "Ver mais" traz os seguintes até o fim, sem repetir nem pular`, JSON.stringify([tem.length, total]));
+    }
+  }
+  const antesDeAtender = await lerFila("cj", 50);
+  for (const id of ids(antesDeAtender).slice(0, 3)) await fila("cj", { id, acao: "descartar", corpo: { motivo: "Atendido no meio (teste)." } });
+  const depoisDeAtender = await lerFila("cj", 100);
+  ok(depoisDeAtender.total === 207 && ids(depoisDeAtender).slice(0, 47).join() === ids(antesDeAtender).slice(3).join() && new Set(ids(depoisDeAtender)).size === 100,
+    "3 atendidos no meio: os 47 que já se viam continuam, e o seguinte (o 51º) vem logo depois, sem ninguém pulado", JSON.stringify([depoisDeAtender.total, depoisDeAtender.itens.length]));
+  ok(!ids(antesDeAtender).includes(depoisDeAtender.itens[47].preCadastroId), "o 48º da lista nova é gente que ainda não se via", depoisDeAtender.itens[47].nome);
+  ok((await lerFila("bp", 1000)).itens.every((i) => i.congregacao === C.BP), "Bairro da Paz continua sem ver a fila dos outros, com qualquer tamanho");
+  ok((await lerFila("geral", 999999)).porPagina === 1000 && (await fila("professor", { metodo: "GET", query: { caixa: "fila", porPagina: "1000" } })).status === 403, "o tamanho tem teto (1.000), e o professor continua sem a fila (403)");
+
   console.log("== entradas estranhas (sem erro 500) ==");
   let quinhentos = 0;
   for (const v of LIXO) {

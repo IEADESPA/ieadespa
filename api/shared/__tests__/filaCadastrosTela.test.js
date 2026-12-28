@@ -62,6 +62,18 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
     expect(visto.entradas.desde).toEqual(regras.janelaDosSozinhos().desde);
     expect(visto.entradas.hoje).toEqual(regras.janelaDosSozinhos().hoje);
   });
+  test("a fila com mais de 50 (o I-2 do portão da #281): o servidor lê até 1.000 do começo, numa leitura só; a tela cresce de 50 em 50, até o mesmo teto", async () => {
+    const lidos = async (caixa, porPagina) => { const { visto, pool } = banco(); await pdb.listar(pool, GERAL, { caixa, porPagina }); return visto.entradas.trazer; };
+    expect([await lidos("fila", 100), await lidos("fila", 999999), await lidos("sozinhos", 100)]).toEqual([100, 1000, 100]);
+    expect([await lidos("aceitos", 999999), await lidos("descartados", 100), await lidos("fila", undefined)]).toEqual([50, 50, 30]);
+    expect(tela).toMatch(/const PASSO = 50, TETO = 1000;/);
+    expect(tela).toContain('caixa: "fila", porPagina: limite');
+  });
+  test("a contagem da tela é a do servidor, a mesma do menu", () => {
+    expect(tela).toContain("filaTotal = contadores.fila = f.dados.total;");
+    expect(tela.match(/numero\(fila\.length\)/g)).toHaveLength(1);   // só no "Mostrando 50 de 210"
+    expect(visivel).toContain("Mostrando ${numero(fila.length)} de ${numero(filaTotal)}: primeiro os que repetem outro cadastro, depois os mais antigos.");
+  });
   test("as outras caixas não mudam", async () => {
     const { visto, pool } = banco();
     expect(await pdb.listar(pool, GERAL, { caixa: "aceitos" })).not.toHaveProperty("hoje");

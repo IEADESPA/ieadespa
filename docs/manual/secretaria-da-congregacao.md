@@ -7,12 +7,17 @@ construído; o que ainda não está no sistema aparece como "ainda não". Os nom
 Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../processos/POP-cadastro-de-pessoa.md) e
 [senha provisória](../processos/POP-senha-provisoria.md).
 
+**Para imprimir**, uma página cada: [Primeiro acesso](folha-primeiro-acesso.md) e
+[Secretaria: o dia a dia](folha-secretaria.md).
+
 ## 1. Entrar no sistema
 
 1. Na primeira tela, **Entrar no sistema**, digite a sua **matrícula** e a sua **senha** e toque em **Entrar**.
 2. **Lembrar este aparelho** vem marcado: no seu celular, deixe assim e o sistema abre sem pedir a senha de novo (depois
    de 30 dias sem uso, ele pede). **Num computador que outras pessoas usam, desmarque.**
 3. O navegador oferece guardar a senha: no seu aparelho, pode aceitar.
+
+![No celular, a tela Entrar no sistema, com a matrícula, a senha, o botão Entrar e os links Esqueci a senha e Primeiro acesso](imagens/entrar-360.webp)
 
 **A primeira vez, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
 toque em **Enviar código**. Chega no e-mail da sua ficha um código de 6 números, que vale 10 minutos. Digite o código,
@@ -22,6 +27,10 @@ toque em **Confirmar** e aparece **Crie a sua senha**:
 - não pode ser fácil de adivinhar (12345678), nem a sua matrícula, nem a sua data de nascimento;
 - pode ser uma frase fácil de lembrar, que só você saiba.
 
+| Digite o código e confirme | Crie a sua senha |
+| --- | --- |
+| ![No celular, a tela de entrar com o código de 6 números digitado e o botão Confirmar](imagens/codigo-360.webp) | ![No celular, a tela Crie a sua senha, com a senha digitada duas vezes e o botão Salvar a senha e entrar](imagens/criar-senha-360.webp) |
+
 Toque em **Salvar a senha e entrar**. Sem e-mail na ficha, o código não tem para onde ir: peça a **senha provisória**
 (seção 6). A sua, como você tem cargo na congregação, quem gera é a secretaria da sua área. **No lançamento, é a Secretaria
 Geral**, porque a área ainda não tem o acesso.
@@ -29,10 +38,16 @@ Geral**, porque a área ainda não tem o acesso.
 **O cargo só abre o módulo depois do termo de posse.** Quem é posto num cargo entra com a senha e vê, em **Minha vida**, o
 cartão **Termo de posse para aceitar**:
 
-1. Toque em **Ler e aceitar** e leia as três partes.
-2. Marque a frase, digite a sua senha e toque em **Assinar as 3 partes**.
-3. A tela diz desde quando o acesso vale. Quem foi posto em dezembro para o ano novo tem o acesso a partir de
+1. Toque em **Ler e aceitar** e leia a 1ª parte (o cargo). Role o texto até o fim.
+2. Toque em **Li. Próxima: LGPD**, leia a 2ª parte e toque em **Li. Próxima: o acesso**.
+3. Na 3ª parte, marque a frase "Declaro que aceito…", digite a sua senha e toque em **Assinar as 3 partes**. O botão só
+   aparece depois de marcar a frase.
+4. A tela diz desde quando o acesso vale. Quem foi posto em dezembro para o ano novo tem o acesso a partir de
    **01/01/2027**. Se nesse dia o módulo não aparecer, saia e entre de novo.
+
+| O cartão em Minha vida | A 3ª parte: a frase, a senha e o botão |
+| --- | --- |
+| ![No celular, Minha vida na igreja com o cartão Termo de posse para aceitar e o botão Ler e aceitar](imagens/termo-cartao-360.webp) | ![No celular, o fim do termo de posse, com a frase marcada, a senha digitada e o botão Assinar as 3 partes](imagens/termo-assinar-360.webp) |
 
 Sem aceitar o termo, você entra, mas só vê o que é seu, como membro.
 
@@ -47,8 +62,8 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
 - Em **Membros › Pessoas**, a busca aceita **nome, matrícula ou CPF** e filtra enquanto você digita. Toque na pessoa para
   abrir a **ficha**.
 - A ficha tem as partes **Resumo, Dados pessoais, Família, Vida espiritual, Cargos e funções, Ministérios e EBD,
-  Assembleia e disciplina, Documentos e Alterações** (no computador, no menu "Nesta ficha", à direita; no celular, nas
-  pílulas do alto).
+  Assembleia e disciplina, Documentos e Alterações**. No computador, elas estão no menu "Nesta ficha", à direita. No
+  celular, estão nos botões do alto, com nomes mais curtos (**Dados, Cargos, Assembleia**): arraste para o lado para ver todos.
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
 - **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
@@ -58,17 +73,31 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
 - **E-mail, celular, CPF e nome completo não repetem** entre as fichas. Se o dado já está em outra ficha, o sistema diz em
   qual. Se for a mesma pessoa, são fichas repetidas (seção 5).
 
+| A ficha: toque em Editar | Os dados: o lápis muda, o cadeado não |
+| --- | --- |
+| ![No celular, a ficha da pessoa inventada Joana Exemplo, com os botões Editar, Transferência e Senha para entrar](imagens/ficha-360.webp) | ![No celular, a parte Dados da ficha, com o cadeado no nome e o lápis nos outros dados](imagens/ficha-editar-360.webp) |
+
 ## 3. Cadastrar pessoa nova
 
 **Até a importação do sistema pago (30/12/2026)**, o cadastro mostra no alto que as matrículas novas só começam depois
 dela e não salva. Quem já está no sistema pago chega pela importação.
 
 Depois da importação, em **Membros › Cadastrar**, são 5 etapas: **Dados pessoais, Família, Contato, Na igreja e
-Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você preenche.
+Conferir**. O botão de baixo leva à próxima (**Próximo: Família**), e o **Voltar** volta uma. No computador, ao lado,
+"Como a ficha vai ficar" muda enquanto você preenche.
+
+| 1ª etapa: Dados pessoais | 4ª etapa: Na igreja |
+| --- | --- |
+| ![No celular, a 1ª etapa de Cadastrar pessoa, com nome, nascimento, CPF, sexo, estado civil e escolaridade](imagens/cadastrar-360.webp) | ![No celular, a 4ª etapa de Cadastrar pessoa, com a congregação, a data de entrada e como entrou](imagens/cadastrar-igreja-360.webp) |
+
+No computador, a mesma tela:
+
+![No computador, Cadastrar pessoa na 1ª etapa, com o menu Membros à esquerda e Como a ficha vai ficar à direita](imagens/cadastrar-1280.webp)
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
   Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada.
-- **O departamento** vem sugerido pela idade; dá para trocar.
+- **O departamento** vem sugerido pela idade e pelo sexo; dá para trocar em **Trocar**. O cargo e os ministérios também
+  ficam nesta etapa; se não souber, deixe como está.
 - **O CPF** é conferido enquanto você digita. Se ele já está em outra ficha, o cadastro não segue: abra a ficha que já
   existe. Se aparecer "Parece com quem já tem ficha", confira antes de continuar.
 - **O e-mail** é por onde a pessoa recebe o código do "Esqueci a senha". Vale a pena cadastrar.
@@ -76,27 +105,31 @@ Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você
 - Toque em **Salvar o cadastro**: a matrícula aparece na hora. Depois, **Abrir a ficha** ou **Cadastrar outra pessoa**.
 
 **Cadastro rápido e Fila de cadastros.** Em **Membros › Fila de cadastros**, o **Cadastro rápido** pede só o essencial
-(nome, nascimento, CPF, e-mail, celular, congregação e a autorização para a Igreja guardar os dados). Quem chega com o
-mínimo e não parece com ninguém entra sozinho no rol, com a matrícula na hora. Quem tem pendência fica na fila: abra o
-cartão, complete e toque em **Completar e aceitar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é
+(nome, nascimento, CPF, e-mail, celular, congregação e a autorização para a Igreja guardar os dados) e termina em
+**Enviar para a secretaria**. Ele não pergunta o sexo nem o estado civil: por isso, **o cadastro rápido sempre fica na
+fila**, sem matrícula, até alguém da secretaria completar. Abra o cartão, preencha o que falta e toque em **Completar e
+aceitar**: aí sai a matrícula. Se a pessoa está na sua frente, use logo o **Cadastrar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é
 dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
 ## 4. Completar o arrolamento (depois da importação)
 
-As fichas que vierem do sistema pago chegam sem a situação, a data e a forma de entrada. No **Painel**, o cartão
-**Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
+As fichas que vierem do sistema pago chegam sem a situação, a data e a forma de entrada. No **Painel executivo**, o
+cartão **Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
 
 1. Toque na primeira ficha da lista.
 2. Escolha a **situação**, **como entrou** e **quando entrou**. A função eclesiástica aparece só para ler (só a Câmara de
    liderança e a academia mudam).
 3. Toque em **Completar e ir para a próxima**. Em comunhão, a pessoa vota com 18 anos e 90 dias de entrada.
 
+![No celular, a tela Completar, com a situação Em comunhão marcada, como entrou, quando entrou e o botão Completar e ir para a próxima](imagens/completar-360.webp)
+
 Se aparecer alguém que já faleceu ou já saiu do rol, **não complete**: use **Pular esta** e anote (seção 7).
 
 ## 5. Fichas repetidas e juntar fichas
 
-Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
+Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas. No celular, os nomes são
+mais curtos: **Parecidas, Números, Junções e Marcar**.
 
 - **Parecem a mesma pessoa:** as duplas que o sistema achou ou que alguém marcou. **Comparar** abre a tela de juntar.
 - **Números a conferir:** quem a importação deixou com número novo (veio sem matrícula ou com matrícula repetida). Até
@@ -131,6 +164,8 @@ senha" sozinho, e a tela avisa isso.
 4. **Entregue em mãos ou por telefone, nunca por foto em grupo.** Fica registrado quem gerou; se a pessoa tem e-mail,
    ela recebe um aviso.
 5. A pessoa entra com a matrícula e a provisória (com ou sem o traço) e cria a senha dela, que só ela sabe.
+
+![No celular, a senha provisória de mentira K7P3-XM9Q gerada para a pessoa inventada Joana Exemplo, com a validade de 7 dias](imagens/senha-provisoria-360.webp)
 
 **Quem gera:** o membro sem cargo (e o cargo de uma Extensão), a secretaria da congregação; o cargo da congregação, a área (no
 lançamento, a Secretaria Geral); o cargo da área, a Secretaria Geral; o cargo da Geral, outra pessoa da Secretaria

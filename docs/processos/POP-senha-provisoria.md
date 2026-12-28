@@ -24,6 +24,7 @@
   provisória foi gerada; ninguém gera a própria senha; a provisória vence em 7 dias e serve uma vez só.
 - **Indicador:** quantas pessoas voltam a pedir porque a provisória venceu sem uso. Se acontece muito, a entrega ou a
   explicação precisa mudar.
-- **Última revisão:** 09/12/2026.
+- **Última revisão:** 28/12/2026.
 
-Detalhes da tela no [manual curto da secretaria](../manual/secretaria-da-congregacao.md), seções 1 e 6.
+Detalhes da tela no [manual curto da secretaria](../manual/secretaria-da-congregacao.md), seções 1 e 6 (com as fotos). Para entregar
+à pessoa, a folha de uma página [Primeiro acesso](../manual/folha-primeiro-acesso.md).

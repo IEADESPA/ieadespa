@@ -56,6 +56,7 @@ const AJUDA_POR_ABA = {
   cartas: "Gestão administrativa das Cartas de Trânsito solicitadas pelos membros — emitir, cancelar, baixar PDF.",
   orgaos: "Cadastro dos órgãos gerais (quórum e faltas) e as cadeiras de quem participa deles.",
   estrutura: "As congregações e as áreas: a ficha, os cultos, a diretoria, os termos de posse e os acessos dos cargos.",
+  configuracoes: "As listas do sistema: o que aparece para escolher nas telas da Igreja toda.",
   catalogos: "Catálogos usados em vários módulos (cargos, prazos, status) — mudar aqui afeta o sistema inteiro.",
   permissoes: "Quem tem acesso à Secretaria, com qual papel e qual escopo territorial.",
   consagracoes: "Esteira de consagração ministerial — do protocolo até a aprovação final.",
@@ -1545,7 +1546,7 @@ function sairDoPainel() {
 
 // "meupainel" é sempre visível pra qualquer matrícula — as demais abas dependem
 // de authPermissoes (fica vazio pra quem entrou só com matrícula, sem senha).
-const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", "orgaos", "estrutura", "catalogos", "permissoes", "consagracoes", "enquetes", "arquivos", "disciplina", "abandono", "auditoria", "protecaodedados", "ouvidoria", "documentos", "mediacao", "relatoriosdepto", "escalas", "habilitacao", "menores", "protecao", "checkininfantil", "cuidadopastoral", "assistenciasocial", "ebd", "membros", "financas", "conquistas", "trilhas", "psc", "calendario", "canais", "comunicacao", "eventos", "setores", "vistoria", "identidade", "crise", "afm", "entidades", "expansao"];
+const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", "orgaos", "estrutura", "catalogos", "configuracoes", "permissoes", "consagracoes", "enquetes", "arquivos", "disciplina", "abandono", "auditoria", "protecaodedados", "ouvidoria", "documentos", "mediacao", "relatoriosdepto", "escalas", "habilitacao", "menores", "protecao", "checkininfantil", "cuidadopastoral", "assistenciasocial", "ebd", "membros", "financas", "conquistas", "trilhas", "psc", "calendario", "canais", "comunicacao", "eventos", "setores", "vistoria", "identidade", "crise", "afm", "entidades", "expansao"];
 
 // Quais chaves de permissão liberam cada aba (qualquer uma delas basta). Abas fora
 // deste mapa usam a própria chave — ex: "disciplina" exige só "disciplina". Espelha
@@ -1557,6 +1558,7 @@ const ABA_PERMISSOES_ALT = {
   financas: ["financeiro", "conselho_fiscal", "financeiro_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
   // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
   estrutura: ["estrutura"],
+  configuracoes: ["pessoas"],   // #245: as listas do sistema (Svelte), só da Geral (ABAS_SO_DO_GERAL)
   congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
   abandono: ["disciplina"],
   consagracoes: ["consagracoes", "cei", "financeiro"],   // v8.3: o CEI chega à aba para dar o parecer (Regimento Art. 74, III); Trava 8-A: a tesouraria, para a taxa
@@ -1676,7 +1678,7 @@ function permissoesDaAba(nome) {
 // a v6.2, mas ele nunca via a tela (ebdTurmasProfessor: junto do estado de sessão).
 // Abas cujo servidor agora só atende o nível GERAL (catálogos e permissões: quem cadastra congregações, cargos e papéis): para os demais nem aparecem.
 // #264: e a aba antiga Órgãos, que o menu da Estrutura já mostrava só à Geral (so-geral).
-const ABAS_SO_DO_GERAL = new Set(["orgaos", "catalogos", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
+const ABAS_SO_DO_GERAL = new Set(["orgaos", "catalogos", "configuracoes", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
 function temPermissaoDaAba(nome) {
   if (ABAS_SO_DO_GERAL.has(nome) && !authGeral) return false;
   if (permissoesDaAba(nome).some(chave => authPermissoes.includes(chave))) return true;
@@ -1762,6 +1764,8 @@ const MODULOS = {
   cuidadopastoral: { titulo: "Cuidado Pastoral", icone: "coracao", resumo: "Acompanhamentos, visitas e pedidos de oração", abaEntrada: "cuidadopastoral", abas: ["cuidadopastoral"] },
   // FASE 10 (02/12/2026): a Estrutura nova (rodadas 32 a 35) entra pela aba "estrutura" em Svelte (casca.js, abrirEstruturaSvelte); Órgãos e Catálogos seguem como hoje
   territorio: { titulo: "Estrutura", icone: "mapa", resumo: "Congregações, áreas e cargos", abaEntrada: "estrutura", abas: ["estrutura", "orgaos", "catalogos"] },
+  // #245 (28/12/2026): as Configurações (rodadas 40 e 41), em Svelte (casca.js, abrirConfiguracoesSvelte), só da Geral
+  configuracoes: { titulo: "Configurações", icone: "engrenagem", resumo: "As listas do sistema", abaEntrada: "configuracoes", abas: ["configuracoes"] },
   orgaosCentrais: { titulo: "Órgãos Centrais", icone: "banco", resumo: "Reuniões e atas dos órgãos gerais", abaEntrada: "reunioes", abas: ["reunioes"] },
   orgaosRegionais: { titulo: "Órgãos Regionais", icone: "bussola", resumo: "Reuniões dos órgãos das áreas", abaEntrada: "reunioes", abas: ["reunioes"] },
   eclesiastica: { titulo: "Vida Eclesiástica", icone: "igreja", resumo: "Consagrações, AFM, votações e arquivos", abaEntrada: "consagracoes", abas: ["consagracoes", "afm", "enquetes", "arquivos", "identidade"] },

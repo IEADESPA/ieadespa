@@ -823,7 +823,7 @@ function trilhaExternaValendo() {
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
-  if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
+  if (t.contexto === "membresia" || t.contexto === "financeiro" || t.contexto === "configuracoes") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -978,6 +978,35 @@ function fecharFinanceiroSvelte() {
   ponteSvelteCasca("financeiro").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
+// #245 (28/12/2026): o módulo Configurações (as "Listas do sistema" das rodadas 40 e 41, só para a Secretaria Geral), em Svelte: app/svelte/configuracoes.js
+let configuracoesSvelteMontado = false;
+function abrirConfiguracoesSvelte() {
+  const menu = document.getElementById("configuracoesMenuRaiz");
+  const conteudo = document.getElementById("configuracoesRaiz");
+  if (!menu || !conteudo) return;
+  if (!configuracoesSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo Configurações…</p>";
+  carregarModuloSvelte("configuracoes").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "configuracoes") return;   // a pessoa saiu antes de baixar
+    if (!configuracoesSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("configuracoes"));
+      configuracoesSvelteMontado = true;
+    } catch (e) {
+      console.error("Configurações (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">As Configurações não abriram por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Configurações (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir as Configurações agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharConfiguracoesSvelte() {
+  if (!configuracoesSvelteMontado) return;
+  configuracoesSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "configuracoes") trilhaExternaCasca = null;
+  carregarModuloSvelte("configuracoes").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  atualizarVoltarCelularCasca();
+}
 // o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
 // do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
 // (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
@@ -990,6 +1019,8 @@ function svAbaMudou(aba) {
   else fecharMembrosSvelte();
   if (aba === "financas") abrirFinanceiroSvelte(null);
   else fecharFinanceiroSvelte();
+  if (aba === "configuracoes") abrirConfiguracoesSvelte();
+  else fecharConfiguracoesSvelte();
 }
 // abrir Membros já numa tela (a busca do alto acha uma pessoa; a Minha vida pede a ficha de alguém)
 function abrirMembrosCasca(rota) {
@@ -1084,9 +1115,10 @@ function svLimparTela() {
     financeiroSvelteMontado = false;
     carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
+  fecharConfiguracoesSvelte();
   const antigo = document.getElementById("financeiroMenuAntigo");
   if (antigo) antigo.hidden = false;
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz", "configuracoesRaiz", "configuracoesMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo

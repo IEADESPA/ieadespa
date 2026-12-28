@@ -307,7 +307,7 @@ document.addEventListener("DOMContentLoaded", () => {
 const TITULOS_MODULOS = {
   meupainel: "Início", financeiro: "Financeiro", financas: "Finanças", reunioes: "Reuniões", membros: "Membros",
   pessoas: "Pessoas", cartas: "Cartas de Trânsito", congregacoes: "Congregações",
-  orgaos: "Órgãos", estrutura: "Estrutura", catalogos: "Catálogos",
+  orgaos: "Órgãos", estrutura: "Estrutura", catalogos: "Catálogos", configuracoes: "Configurações",
   permissoes: "Permissões", consagracoes: "Consagrações", disciplina: "Processo Disciplinar",
   abandono: "Perda de Membresia",
   auditoria: "Auditoria", protecaodedados: "Proteção de Dados", ouvidoria: "Ouvidoria", documentos: "Documentos",

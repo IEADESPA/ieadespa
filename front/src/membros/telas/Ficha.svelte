@@ -18,6 +18,7 @@
   import AcoesFamilia from "../partes/AcoesFamilia.svelte";
   import LicencaCandidatura from "../partes/LicencaCandidatura.svelte";
   import LinhaTempo from "../../comum/LinhaTempo.svelte";
+  import GrauParente from "../../comum/GrauParente.svelte";
   import CampoEditavel from "../partes/CampoEditavel.svelte";
   import { ir, departamentos, cuidaDoCadastro, type SecaoFicha } from "../estado.svelte";
   import { situacaoDe, estadoCivil, ESCOLARIDADE, textoDoValor } from "../rotulos";
@@ -40,7 +41,7 @@
   let campos = $state<CamposFicha | null>(null);
   let alteracoes = $state<Alteracao[]>([]);
   let altTotal = $state(0);
-  let vinculos = $state<{ vinculoId: number; outraPessoaId: number; outraPessoaNome: string; rotulo: string }[] | null>(null);
+  let vinculos = $state<{ vinculoId: number; outraPessoaId: number; outraPessoaNome: string; rotulo: string; tipoCodigo: string; grau: number | null; parentesco: string | null }[] | null>(null);
   let pendencias = $state<{ pendencias: { tipo?: string; descricao?: string; rotulo?: string }[]; impressaoFisicaBloqueada: boolean } | null>(null);
   let deps = $state<readonly Departamento[]>([]);
   let erro = $state("");
@@ -357,7 +358,7 @@
           {:else}
             <ul class="parentes">
               {#each vinculos as v (v.vinculoId)}
-                <li><button type="button" onclick={() => ir({ tela: "ficha", id: v.outraPessoaId, secao: "resumo" })}><span class="av">{iniciais(v.outraPessoaNome)}</span><span><strong>{v.outraPessoaNome}</strong><small>{v.rotulo}</small></span><Icone nome="seta" tam={16} traco={2} /></button>
+                <li><button type="button" onclick={() => ir({ tela: "ficha", id: v.outraPessoaId, secao: "resumo" })}><span class="av">{iniciais(v.outraPessoaNome)}</span><span><strong>{v.outraPessoaNome}</strong><small>{v.parentesco ?? v.rotulo}</small></span><GrauParente codigo={v.tipoCodigo} grau={v.grau} /><Icone nome="seta" tam={16} traco={2} /></button>
                   {#if cuidaDoCadastro()}<button type="button" class="desligar" disabled={desligando === v.vinculoId} onclick={() => desligarVinculo(v)}>Desligar</button>{/if}</li>
               {/each}
             </ul>

@@ -64,7 +64,7 @@ module.exports = async function (context, req) {
     if (!papel) return responder(context, 403, { sucesso: false, mensagem: regras.MSG.QUEM_PEDE });
     const r = await tdb.pedir(pool, { membroId: pessoa.membroId, destinoId, motivo: corpo.motivo, pedidoComo: papel, por: eu, origemEsperadaId: pessoa.congregacaoId });
     if (r.sucesso) await tdb.avisar(pool, criarNotificacao, r.situacao === "PENDENTE" ? "PEDIDO_PENDENTE" : "CONCLUIDA", r);
-    return responder(context, r.conflito ? 409 : 200, r);
+    return responder(context, r.conflito ? 409 : r.proibido ? 403 : 200, r);
   }
 
   // ---- aceitar, recusar, cancelar ----
@@ -84,5 +84,5 @@ module.exports = async function (context, req) {
   if (!papel) return responder(context, 403, { sucesso: false, mensagem: regras.MSG.QUEM_DECIDE });
   const r = await tdb.decidir(pool, { transferenciaId: id, aceitar: acao === "aceitar", motivoRecusa: corpo.motivo, decididoComo: papel, por: eu, destinoEsperadoId: t.destinoId });
   if (r.sucesso) await tdb.avisar(pool, criarNotificacao, r.situacao === "CONCLUIDA" ? "CONCLUIDA" : "RECUSADA", { ...r, transferenciaId: id });
-  return responder(context, r.conflito ? 409 : 200, r);
+  return responder(context, r.conflito ? 409 : r.proibido ? 403 : 200, r);
 };

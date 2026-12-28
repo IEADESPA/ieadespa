@@ -174,6 +174,16 @@ Para trocar o nome, por exemplo, de Vila Nova: em Catálogos, escolha a congrega
 "Salvar a congregação". Quem estiver com o sistema aberto entra de novo, para o nome novo valer. Para abrir uma
 congregação, mudá-la de área ou fechá-la, use **Áreas e números** e a ficha dela.
 
+**O ponto de culto que vira congregação:** em Áreas e números, "Congregação nova", responda "Veio de um ponto de culto?".
+Os membros do ponto vão junto. Quem deles está na diretoria da congregação de antes (o vice, os secretários e os
+tesoureiros, também quem começa em 01/01) deixa o cargo no mesmo dia: o quadro "O que vai acontecer" diz os nomes e os
+cargos antes de você confirmar. O cargo da área ou da Geral continua. Depois, preencha os cargos que ficaram vagos e a
+diretoria da congregação nova. Na emancipação aprovada pela CLI (Expansão) é igual: a pergunta antes de aprovar diz quem
+deixa o cargo.
+
+Exemplo: o ponto Altamira, de Vila Exemplo, vira congregação. O irmão José, 2º secretário de Vila Exemplo, é membro do
+ponto: ele vai junto, e o cargo de 2º secretário em Vila Exemplo fica vago.
+
 ## 8. A LGPD
 
 - Em **Meus dados**, a pessoa vê os cargos que teve e os termos que aceitou, com o texto de cada um.

@@ -214,7 +214,7 @@ describe("GestaoPessoas: gravar o CPF, a filiação e a escolaridade", () => {
 });
 
 describe("GestaoPessoas: a matrícula gerada pelo sistema", () => {
-  const novo = (extra = {}) => ({ nome: "Pessoa Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", gerarMatricula: true, ...extra });
+  const novo = (extra = {}) => ({ nome: "Pessoa Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", dataAdmissao: "2020-01-01", gerarMatricula: true, ...extra });
   // #143: o número sai dentro da transação, debaixo da trava da matrícula nova (sp_getapplock; 0 = a trava veio)
   beforeEach(() => quando(/sp_getapplock/, { recordset: [{ resultado: 0 }] }));
   test("sem matrícula e sem pedir para gerar: recusado como antes (uma tela que mandasse vazio por engano não cria ninguém)", async () => {

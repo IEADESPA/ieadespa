@@ -4,6 +4,17 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Próxima versão (janeiro de 2027)
+
+- **O cargo de quem muda junto com o ponto de culto (#284):** quando um ponto de culto vira congregação, ou é emancipado, quem vai com
+  ele deixa o cargo que tinha na diretoria da congregação de antes, no mesmo dia. A tela diz quem são, e qual o cargo, antes de
+  confirmar. O cargo da área ou da Geral continua, e quem foi já pode ter cargo na congregação nova.
+
+- **Acesso antigo e transferência:** o acesso de congregação dado pelo jeito antigo, em Permissões, acaba quando a pessoa é transferida,
+  e o sistema avisa quem transferiu.
+
+- **Pessoa nova:** quem entra como membro entra com a data de entrada.
+
 ## 28/12/2026
 
 - **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que

@@ -72,7 +72,8 @@ Depois da importação, em **Membros › Cadastrar**, são 5 etapas: **Dados pes
 Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você preenche.
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
-  Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada.
+  Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada. Se não souber a
+  data, confira com a pessoa ou na carta.
 - **O departamento** vem sugerido pela idade; dá para trocar.
 - **O CPF** é conferido enquanto você digita. Se ele já está em outra ficha, o cadastro não segue: abra a ficha que já
   existe. Se aparecer "Parece com quem já tem ficha", confira antes de continuar.

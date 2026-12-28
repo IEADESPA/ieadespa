@@ -588,6 +588,22 @@ async function fichaAreaCel(largura) {
   ok(t.includes("A área") && t.includes("Pontos de culto 3, em 2 congregações") && t.includes("540 membros e 61 congregados"), `${rot}: o cartão "A área" aparece`, t.slice(-500));
   await fecha(s, rot);
 }
+// #284: a congregação nova que nasce de um ponto de culto diz, antes de confirmar, quem deixa o cargo que tem na mãe
+async function congregacaoNova(largura) {
+  const rot = `congregação nova ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu abre as áreas e os números`);
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: abre a congregação nova`);
+  await s.page.waitForSelector("#nova-ponto", { timeout: 10000 }).catch(() => null);
+  const vai = async (ponto) => { await s.page.select("#nova-ponto", ponto); await calmo(s.page); return limpo(await textoTela(s.page)); };
+  ok(!(await vai("52")).includes("o cargo em Vila Nova"), `${rot}: o ponto sem ninguém da diretoria não traz o aviso`);
+  const t = await vai("51");
+  ok(t.includes("Deixam o cargo em Vila Nova: Dc. Otávio Moreira dos Santos Teste, 2º secretário (2026); Ir. Joana Teste, 1º tesoureiro (2027). O cargo da área ou da Geral continua."),
+    `${rot}: o aviso diz quem deixa o cargo, e qual`, t.slice(-700));
+  await rolarPara(s.page, ".sv.estrutura .nova *", "Deixam o cargo");
+  await foto(s, "congregacao-nova-cargos");
+  await fecha(s, rot);
+}
 async function areaNova(largura) {
   const rot = `área nova ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -1385,6 +1401,7 @@ async function notebook() {
   await s.page.waitForSelector(".sv.estrutura .areas .dois", { timeout: 10000 }).catch(() => null);
   ok(limpo(await textoTela(s.page)).includes("Sem área · 1 congregação"), "notebook (áreas): o cartão das sem área continua");
   await fim(s, "notebook (áreas)");
+  await congregacaoNova(L);
   await enderecoPedido(L);
   await enderecoGeral(L);
   await enderecoAtalho(L);
@@ -1402,7 +1419,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   anoSeguinte: [anoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   endereco: [enderecoPedido, enderecoGeral],
-  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
+  resto: [meuAcesso, fichaAreaCel, areaNova, congregacaoNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
   antigas: [abasAntigas],

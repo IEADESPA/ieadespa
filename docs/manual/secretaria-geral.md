@@ -21,6 +21,8 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
 - **Transferir quem tem cargo:** a pessoa da diretoria da congregação sai do cargo primeiro, também quando é a Geral que
   transfere (Estrutura, "Tirar do cargo"). Exemplo: o 1º tesoureiro de Monte Exemplo muda para Vila Exemplo; tire do cargo
   e transfira no mesmo dia. Quem tem cargo da área ou da Geral, só a Geral transfere, e o cargo continua.
+- **O acesso dado em Permissões** para a congregação de antes acaba com a transferência, e o aviso diz. Se a pessoa for
+  servir na nova, dê o cargo ou o acesso de lá.
 - **O pedido de antes do cargo:** se a pessoa ganhou cargo depois do pedido, o aceite também avisa. Tire do cargo e
   aceite, ou recuse o pedido.
 - **"Membro desde":** só a Geral apaga a data que já está na ficha ou põe uma anterior. A vazia, a secretaria preenche.

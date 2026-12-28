@@ -522,6 +522,12 @@ Cada versão parte da base da anterior (`BASE=...`):
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
 
+- **O último lote da importação** (issue #79, 28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079b-ultimo-lote.js`). Com 1.000 pessoas inventadas, mede o que o comando que conclui a importação grava no registro (log) do banco e prova
+  a queda nesse último passo, pelo tempo esgotado e com o processo morto no meio: tudo se desfaz, a importação continua "em andamento", e o
+  "Continuar" termina sem ninguém entrar duas vezes. Resultado de referência: **22/22**. No código de antes, 20/22: o comando final regravava
+  todas as linhas (411.748 bytes de registro, para um teto de 34.000).
+
 - **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
   e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o
   relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os

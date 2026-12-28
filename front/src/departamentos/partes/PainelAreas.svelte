@@ -40,7 +40,7 @@
     {/snippet}
   </Cabecalho>
 {/if}
-{#if todos.length > 1}<Abas rotulo="Os {todos.length}" itens={todos.map((x) => ({ chave: x.id, rotulo: celular ? marca(x.sigla) : x.sigla, ...(celular ? { nota: x.sigla } : {}) }))} ativa={dep?.id ?? 0} onescolher={trocar} />{/if}
+{#if todos.length > 1}<Abas rotulo="Os {todos.length}" itens={todos.map((x) => ({ chave: x.id, rotulo: celular ? marca(x.sigla) : x.sigla, ...(celular ? { nota: x.sigla } : {}) }))} ativa={dep?.id ?? 0} onescolher={trocar} cabem={celular ? 4 : 0} />{/if}
 <Numeros {celular} itens={[
   { rotulo: "Enviados", valor: `${n.enviados} de ${n.de}`, nota: `nas ${areas.length} áreas` },
   { rotulo: "Em rascunho", valor: String(n.rascunhos), tom: n.rascunhos ? "ouro" : "" },

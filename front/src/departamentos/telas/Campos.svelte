@@ -73,7 +73,7 @@
       </div>
     {/if}
   {:else if celular}
-    <Abas itens={r.departamentos.map((x) => ({ chave: x.id, rotulo: marca(x.sigla), nota: x.sigla }))} ativa={d.id} onescolher={(id) => (escolhido = id)} rotulo="De quem são os campos" />
+    <Abas itens={r.departamentos.map((x) => ({ chave: x.id, rotulo: marca(x.sigla), nota: x.sigla }))} ativa={d.id} onescolher={(id) => (escolhido = id)} rotulo="De quem são os campos" cabem={4} />
     <Cartao titulo="Os campos da {d.sigla}">
       {#snippet direita()}<Etiqueta tom="azul">{lista.campos.length}</Etiqueta>{/snippet}
       <ul class="linhas">{#each lista.campos as c (c.nome)}<li>{#if c.mudavel && r.editar}<button type="button" class="linha" aria-label="Mudar o campo: {c.rotulo}" onclick={() => (campo = c)}>{@render conteudo(c)}</button>{:else}<div class="linha">{@render conteudo(c)}</div>{/if}</li>{/each}</ul>

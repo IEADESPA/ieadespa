@@ -114,7 +114,19 @@ async function secretaria(largura) {
   t = await texto(s);
   if (!s.celular) ok(await titulo(s) === "UMADESPA · a Igreja toda · fevereiro" && t.includes("um dos 4 departamentos") && t.includes("do cadastro, nas 45"), `${rot}: a UMADESPA por área`, t.slice(0, 500));
   await limpa(s, `${rot} UMADESPA`); await foto(s, "painel-sguma", s.celular);
-  ok(await clicar(s, s.celular ? "EBD" : "EBD", ".abas button"), `${rot}: troca para a EBD na pílula`);
+  if (s.celular) {
+    // r39-painel, "sguma": quatro siglas e o "mais", numa fileira, nenhuma cortada
+    const abas = () => s.page.evaluate(() => { const f = document.querySelector(".abas"), r = f.getBoundingClientRect(), b = [...f.querySelectorAll("button")];
+      return { t: b.map((x) => x.firstChild.textContent.trim()), cabe: b.every((x) => { const y = x.getBoundingClientRect(); return y.left >= r.left - 1 && y.right <= r.right + 1; }) && f.scrollWidth <= f.clientWidth }; });
+    let a = await abas();
+    ok(a.t.join() === "UCA,UMA,USA,UHA,mais" && a.cabe, `${rot}: as quatro siglas e o "mais", sem cortar`, a);
+    ok(await clicar(s, "mais", ".abas button"), `${rot}: abre o "mais"`);
+    a = await abas();
+    ok(a.t.join() === "UCA,UMA,USA,UHA,SEMI,AF,EBD,FAM" && a.cabe, `${rot}: os 8 à vista, sem cortar`, a);
+    await limpa(s, `${rot} mais`); await foto(s, "painel-sguma-mais", true);
+  }
+  ok(await clicar(s, "EBD", ".abas button"), `${rot}: troca para a EBD na pílula`);
+  if (s.celular) { const t2 = await s.page.evaluate(() => [...document.querySelectorAll(".abas button")].map((x) => x.firstChild.textContent.trim()).join()); ok(t2 === "UCA,UMA,USA,EBD,mais", `${rot}: a escolhida fica à vista`, t2); }
   t = await texto(s); ok(s.celular || await titulo(s) === "EBD · a Igreja toda · fevereiro" && t.includes("uma das 4 secretarias") && t.includes("Para a Geral"), `${rot}: a secretaria não reúne pessoas`, t.slice(0, 400));
   ok(await clicar(s, s.celular ? "Área 3" : "Ver as congregações da Área 3"), `${rot}: abre a Área 3`);
   t = await texto(s); ok(t.includes("Peniel"), `${rot}: as congregações da Área 3`, t.slice(0, 300));

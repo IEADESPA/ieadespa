@@ -56,7 +56,8 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.
 - **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral apaga
-  ou troca por uma anterior; se está errada, avise a Geral.
+  ou troca por uma anterior; se está errada, avise a Geral. Quem volta a ser membro em comunhão também precisa da data na
+  ficha: se ela já está lá, continua a mesma; se está vazia, preencha ao mudar a situação.
 - **Transferir de congregação** é em **Membros › Transferências**. Quem está na diretoria da congregação (o vice, os
   secretários e os tesoureiros, também quem começa em 01/01) sai do cargo primeiro: a tela diz qual é o cargo, e quem tira
   é quem cuida da Estrutura. Quem tem cargo da área ou da Geral, só a Secretaria Geral transfere.

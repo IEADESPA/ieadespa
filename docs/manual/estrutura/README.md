@@ -177,9 +177,14 @@ congregação, mudá-la de área ou fechá-la, use **Áreas e números** e a fic
 **O ponto de culto que vira congregação:** em Áreas e números, "Congregação nova", responda "Veio de um ponto de culto?".
 Os membros do ponto vão junto. Quem deles está na diretoria da congregação de antes (o vice, os secretários e os
 tesoureiros, também quem começa em 01/01) deixa o cargo no mesmo dia: o quadro "O que vai acontecer" diz os nomes e os
-cargos antes de você confirmar. O cargo da área ou da Geral continua. Depois, preencha os cargos que ficaram vagos e a
-diretoria da congregação nova. Na emancipação aprovada pela CLI (Expansão) é igual: a pergunta antes de aprovar diz quem
-deixa o cargo.
+cargos antes de você confirmar, e a tela do fim repete. O cargo da área ou da Geral continua. Depois, preencha os cargos
+que ficaram vagos e a diretoria da congregação nova. Na emancipação aprovada pela CLI (Expansão) é igual: a pergunta
+antes de aprovar diz quem deixa o cargo, e o aviso do fim traz os nomes.
+
+- **O dirigente que vai junto** continua dirigente da congregação de antes até outra pessoa ser posta no cargo. A tela diz
+  o nome dele.
+- **O acesso:** o acesso sem cargo continua, até a Geral tirar. O acesso antigo, dado em Permissões para a congregação de
+  antes ou para o ponto, acaba.
 
 Exemplo: o ponto Altamira, de Vila Exemplo, vira congregação. O irmão José, 2º secretário de Vila Exemplo, é membro do
 ponto: ele vai junto, e o cargo de 2º secretário em Vila Exemplo fica vago.

@@ -10,10 +10,11 @@
 //
 // O caminho: a PRÉVIA (o arquivo lido e conferido contra o banco; nada entra ainda; a nova prévia substitui a anterior) → a CONFIRMAÇÃO (a prévia vira a
 // importação em andamento; daqui não volta) → os LOTES (cada chamada importa até TAMANHO_LOTE linhas numa transação; a tela chama até acabar) → o FIM
-// (as pendências de repetição entre linhas, o resumo final e os dados pessoais das linhas apagados: fica a lista para conferir, sem CPF nem contato).
+// (as pendências de repetição entre linhas e o resumo final). Os dados pessoais saem da linha quando a pessoa entra: fica a lista, sem CPF nem contato.
 // Tudo que muda o estado anda debaixo de uma trava só (sp_getapplock "importacao-membros"): duas abas da Secretaria Geral não importam ao mesmo tempo.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regras = require("./importacaoMembros");
 const dadosUnicos = require("./dadosUnicos");
 const ficha = require("./fichaMembro");
@@ -33,7 +34,8 @@ const BLOCO_GRAVACAO = 400;   // linhas por INSERT da prévia (OPENJSON)
 const POR_PAGINA = 100;
 // O que fica nas linhas quando a importação TERMINA (24/11/2026, decisão da sessão a partir da regra dele — "a lista dos de fora: nome e motivo" — e da LGPD).
 // Todas perdem os dados pessoais: o da importada vive na ficha, onde a exclusão LGPD passa; ela fica com a linha, a matrícula, o nome e a situação (e as marcas
-// que a lista e o resultado leem). A de fora fica SÓ com o nome e o motivo (Problemas) pelos 90 dias da guarda. A conclusão limpa as suas; a rotina diária
+// que a lista e o resultado leem). A de fora fica SÓ com o nome e o motivo (Problemas) pelos 90 dias da guarda. A importada se limpa no comando que a marca
+// (#79, 28/12/2026: limpar as 6 mil no último lote era um comando só, perto dos 15 s do driver no banco menor); a conclusão limpa as de fora; a rotina diária
 // (aplicarRetencao) limpa as que terminaram antes desta versão. Os AINDA_* deixam a rotina tocar só na linha que ainda tem alguma coisa.
 const LIMPAR_PESSOAIS = "IgrejaArquivo = NULL, CongregacaoId = NULL, Sexo = NULL, DataNascimento = NULL, EstadoCivil = NULL, Email = NULL, Telefone = NULL, NomeMae = NULL, "
   + "NomePai = NULL, Cpf = NULL, DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, Escolaridade = NULL";
@@ -99,13 +101,13 @@ async function emTransacao(pool, fazer) {
     };
     const r = await rq().input("r", sql.NVarChar(255), TRAVA)
       .query("DECLARE @rc INT; EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000; SELECT @rc AS rc");
-    if (Number(r.recordset[0].rc) < 0) { await t.rollback(); return { sucesso: false, status: 409, mensagem: MSG.OCUPADO }; }
+    if (Number(r.recordset[0].rc) < 0) { await desfazerTransacao(t); return { sucesso: false, status: 409, mensagem: MSG.OCUPADO }; }
     const res = await fazer(t, rq);
-    if (res && res.sucesso === false) { await t.rollback(); return res; }
+    if (res && res.sucesso === false) { await desfazerTransacao(t); return res; }
     await t.commit();
     return res;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -716,16 +718,18 @@ async function gravarLinha(rq, id, l, por) {
   await abrirPendencia(rq, { membroId: numero, tipo: "ARROLAMENTO", detalhe: DETALHE_ARROLAMENTO, por });
   if (numeroNovo) await abrirPendencia(rq, { membroId: numero, tipo: "NUMERO", detalhe: (DETALHE_NUMERO[motivo] || DETALHE_NUMERO.VAZIA)(l.MatriculaArquivo), por });
   if (repetidaMembro != null && repetidaMembro !== numero) await abrirPendencia(rq, { membroId: numero, tipo: "REPETIDA", outro: repetidaMembro, detalhe: DETALHE_REPETIDA, por });
+  // a linha já é regravada aqui: os dados pessoais dela saem no mesmo comando (a ficha já os tem), e o último lote não regrava a importação inteira
   await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).input("m", sql.Int, numero).input("nn", sql.Bit, numeroNovo).input("mn", sql.NVarChar(30), numeroNovo ? motivo : null)
     .input("rm", sql.Int, repetidaMembro).input("av", sql.NVarChar(400), avisosNovos.length ? avisosNovos.join(",") : null)
     .query(`UPDATE ImportacoesMembrosLinhas SET Estado = N'IMPORTADA', MatriculaFinal = @m, NumeroNovo = @nn, MotivoNumero = @mn,
-      RepetidaMembro = @rm, Avisos = CASE WHEN @av IS NULL THEN Avisos ELSE LEFT(CONCAT(Avisos + N',', @av), 400) END WHERE ImportacaoId = @id AND Linha = @l`);
+      RepetidaMembro = @rm, Avisos = CASE WHEN @av IS NULL THEN Avisos ELSE LEFT(CONCAT(Avisos + N',', @av), 400) END, ${LIMPAR_PESSOAIS}
+      WHERE ImportacaoId = @id AND Linha = @l`);
   return { registroId: numero, acao: "Importou pessoa do sistema pago", usuarioId: por,
     dadosDepois: { importacaoId: id, linha: Number(l.Linha), congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId), cpf: ficha.mascararCpf(cpf),
       numeroNovo, possivelRepetida: repetidaMembro != null } };
 }
 
-// O fim: as possíveis repetidas entre linhas do arquivo (as duas já têm a matrícula final), o resumo final e os dados pessoais das linhas apagados.
+// O fim: as possíveis repetidas entre linhas do arquivo (as duas já têm a matrícula final), o resumo final e a limpeza das linhas de fora.
 async function concluirNaTransacao(t, rq, id, por, resumoPrevia) {
   await rq().input("id", sql.Int, id).input("d", sql.NVarChar(300), DETALHE_REPETIDA).input("por", sql.Int, por).query(`
     INSERT INTO FichasPendencias (MembroId, Tipo, OutroMembroId, Detalhe, Origem, AbertaPor)
@@ -736,15 +740,14 @@ async function concluirNaTransacao(t, rq, id, por, resumoPrevia) {
   const c = (await rq().input("id", sql.Int, id).query(`SELECT
       SUM(CASE WHEN Estado = N'IMPORTADA' THEN 1 ELSE 0 END) AS importadas, SUM(CASE WHEN Estado = N'FORA' THEN 1 ELSE 0 END) AS fora,
       SUM(CASE WHEN Estado = N'IMPORTADA' AND NumeroNovo = 1 THEN 1 ELSE 0 END) AS numeroNovo,
-      SUM(CASE WHEN Estado = N'IMPORTADA' AND (RepetidaLinha IS NOT NULL OR RepetidaMembro IS NOT NULL) THEN 1 ELSE 0 END) AS possivelRepetida,
-      SUM(CASE WHEN Estado = N'IMPORTADA' AND CongregacaoId IS NULL THEN 1 ELSE 0 END) AS semCongregacao
+      SUM(CASE WHEN Estado = N'IMPORTADA' AND (RepetidaLinha IS NOT NULL OR RepetidaMembro IS NOT NULL) THEN 1 ELSE 0 END) AS possivelRepetida
     FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id`)).recordset[0];
   const resultado = { importadas: Number(c.importadas || 0), fora: Number(c.fora || 0), numeroNovo: Number(c.numeroNovo || 0), possivelRepetida: Number(c.possivelRepetida || 0),
-    semCongregacao: Number(c.semCongregacao || 0) };
-  // a última coisa: as linhas ficam só com o necessário (LIMPAR_PESSOAIS e LIMPAR_FORA), depois das pendências e das contas, que leem a congregação da linha
+    semCongregacao: 0 };   // sempre 0: SEM_CONGREGACAO_FORA (G3) tira a linha sem congregação antes de cada lote
+  // a última coisa: as linhas ficam só com o necessário. A importada já se limpou quando entrou; aqui, só a que ainda tem algum dado (as de fora)
   await rq().input("id", sql.Int, id).input("res", sql.NVarChar(sql.MAX), JSON.stringify({ ...(resumoPrevia || {}), resultado })).query(`
     UPDATE ImportacoesMembros SET Situacao = N'CONCLUIDA', ConcluidaEm = SYSUTCDATETIME(), Resumo = @res WHERE ImportacaoId = @id AND Situacao = N'IMPORTANDO';
-    UPDATE l SET ${LIMPAR_PESSOAIS} FROM ImportacoesMembrosLinhas l WHERE l.ImportacaoId = @id;
+    UPDATE l SET ${LIMPAR_PESSOAIS} FROM ImportacoesMembrosLinhas l WHERE l.ImportacaoId = @id AND ${AINDA_PESSOAIS};
     UPDATE l SET ${LIMPAR_FORA} FROM ImportacoesMembrosLinhas l WHERE l.ImportacaoId = @id AND l.Estado = N'FORA';`);
   await registrarAuditoriaNaTransacao(t, { tabela: "ImportacoesMembros", registroId: id, acao: "Concluiu a importação do sistema pago", usuarioId: por, dadosDepois: resultado });
   return resultado;

@@ -6,7 +6,7 @@
   interface Item { readonly chave: K; readonly rotulo: string; readonly icone: string; readonly n?: number }
   interface Grupo { readonly nome: string; readonly icone: string; readonly itens: readonly Item[] }
   // soAtivoAberto: na primeira visita só o grupo da função escolhida vem aberto (o desenho do Financeiro); sem ele, todos vêm abertos (Membros)
-  interface Props { grupos: readonly Grupo[]; ativo: K; onescolher: (k: K) => void; chaveGuardada: string; rotulo: string; soAtivoAberto?: boolean }
+  interface Props { grupos: readonly Grupo[]; ativo: K | null; onescolher: (k: K) => void; chaveGuardada: string; rotulo: string; soAtivoAberto?: boolean }
   let { grupos, ativo, onescolher, chaveGuardada, rotulo, soAtivoAberto = false }: Props = $props();
 
   // os grupos fechados ficam guardados neste aparelho; o grupo da função escolhida sempre abre

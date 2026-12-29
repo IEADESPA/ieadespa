@@ -11,6 +11,7 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const compliance = require("../shared/compliance");
+const { HOJE_BRASILIA_SQL } = require("../shared/dataBrasilia");
 
 // Faixa dos parâmetros: o valor crítico é DECIMAL(12,2) no banco (máximo 9.999.999.999,99) e precisa ser positivo; a periodicidade é em meses inteiros.
 const VALOR_CRITICO_MAXIMO = 9999999999.99;
@@ -59,7 +60,7 @@ module.exports = async function (context, req) {
 
   if (req.method === "GET" && recurso === "recertificacoes") {
     await compliance.gerarRecertificacoesTodasPermissoes(pool, sql);
-    await pool.request().query(`UPDATE RecertificacoesAcesso SET Status = 'EXPIRADA' WHERE Status = 'PENDENTE' AND Prazo < CAST(SYSUTCDATETIME() AS DATE)`);
+    await pool.request().query(`UPDATE RecertificacoesAcesso SET Status = 'EXPIRADA' WHERE Status = 'PENDENTE' AND Prazo < ${HOJE_BRASILIA_SQL}`);
     const result = await pool.request().query(`
       SELECT r.RecertificacaoId AS recertificacaoId, r.MembroId AS membroId, m.Nome AS nome, r.PapelId AS papelId,
              p.Nome AS papelNome, r.Permissao AS permissao, r.Status AS status, CONVERT(varchar(10), r.Prazo, 120) AS prazo

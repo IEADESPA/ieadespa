@@ -6,7 +6,8 @@ do dia está em [`docs/plano/ensaio-importacao-05-12.md`](../../docs/plano/ensai
 | Arquivo | Para quê |
 | --- | --- |
 | `gerar-massa.js` | A massa fictícia no formato da planilha do sistema pago, do tamanho da igreja (6 mil pessoas por padrão), com os casos difíceis em quantidade conhecida e o gabarito do que a prévia tem de dizer |
-| `ensaio-localdb.js` | O ensaio inteiro no LocalDB, pela rota de verdade: a prévia, a confirmação e os lotes; mede o tempo, as idas ao banco, a memória e as consultas mais pesadas |
+| `ensaio-localdb.js` | O ensaio inteiro no LocalDB, pela rota de verdade: a prévia, a confirmação e os lotes; mede o tempo, as idas ao banco, a memória e as consultas mais pesadas; no fim, junta e desfaz um par marcado pela importação |
+| `par-juntar.js` | O par que faz o juntar e o desfazer mandarem os dois comandos que pedem a permissão de ALTER do banco (#110); usado pelo ensaio e pelo `e2e-110-permissao-juntar.js` |
 | `conferir-planilha.js` | Confere a planilha de verdade no próprio computador, sem banco e sem rede: só números e códigos, nenhum dado da pessoa |
 | `ler-har.js` | Lê o HAR que o navegador grava durante o ensaio na homologação e dá o tempo de cada lote |
 | `roteiro-navegador.js` | O dia do ensaio num navegador sem cabeça, pela tela de verdade, com a conta 900013 e a confirmação reforçada por um autenticador virtual (a chave é removida no fim); só lê, faz a prévia e a descarta, ou importa (`--confirmar`); grava um HAR sem corpo nem cabeçalho |
@@ -28,6 +29,11 @@ node tools/ensaio-importacao/testar-ferramentas.js
 # o navegador sem cabeça na homologação (SEED_SENHA = a senha das contas fictícias; sem ela, o padrão do semeador)
 node tools/ensaio-importacao/roteiro-navegador.js                       # só lê: a conta, o estado e a tela
 node tools/ensaio-importacao/roteiro-navegador.js --previa massa-homolog.csv --plantio plantio-homolog.json \n  --har ensaio-navegador.har [--confirmar]                                 # a prévia (e, com --confirmar, a importação)
+
+# o ensaio de 300 pessoas inventadas mas realistas (#79, decisão de 08/12/2026): famílias dividindo o celular, a mesma pessoa
+# com duas matrículas, homônimos, o nome sem acento, campos faltando e pessoas já cadastradas; confere cada caso no banco depois
+(cd tools/e2e-localdb && ENSAIO_LINHAS=300 ENSAIO_REALISTA=1 BASE=cenario-prod-membros bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
+node tools/ensaio-importacao/gerar-massa.js --linhas 300 --realista 1 --congregacoes congs.txt --saida massa-300.csv
 
 # a planilha de verdade, só no computador de quem a tem (nada sai dele)
 node tools/ensaio-importacao/conferir-planilha.js planilha.csv congs.txt

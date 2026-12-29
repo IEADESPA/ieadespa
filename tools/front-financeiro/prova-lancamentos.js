@@ -2,6 +2,16 @@
 // r20LancArea; o seletor comum da r20) no Edge sem tela, com a CSP final. Chamada pelo navegador.js (SO=lancamentos), que passa as ferramentas.
 // A API simulada é a de dados-lancamentos.js (a planilha e as recusas saem da regra de verdade do servidor).
 "use strict";
+const fs = require("fs");
+const path = require("path");
+const { semCortes } = require("./cortes.js");
+
+/** a foto do construído (com FOTOS=<pasta>), para os pares do celular (#163) */
+async function foto(page, nome) {
+  if (!process.env.FOTOS) return;
+  fs.mkdirSync(process.env.FOTOS, { recursive: true });
+  await page.screenshot({ path: path.join(process.env.FOTOS, `${nome}.png`) });
+}
 
 module.exports = async function provarLancamentos(f) {
   const { abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar } = f;
@@ -324,7 +334,8 @@ module.exports = async function provarLancamentos(f) {
   ok(titulo === "Lançar", "celular: \"Lançar\" na barra do alto (o desenho)", titulo);
   // o desenho: com a folha que veio marcada no cartão, a lista mostra só as que vieram de novembro (a 70.162, a 70.163 e a 70.164) e depois o
   // recado "Depois, as de dezembro"; o "Quem deu" escolhido em duas linhas, com o número, o tipo e a forma
-  const itensCel = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .lista-cel .item-cel")].map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  // (a 1ª lista: as de dezembro vêm numa 2ª, depois do recado, desde a #163)
+  const itensCel = await page.evaluate(() => { const l = document.querySelector("#financeiroRaiz .lista-cel"); return l ? [...l.querySelectorAll(".item-cel")].map((e) => e.innerText.replace(/\s+/g, " ").trim()) : []; });
   ok(itensCel.length === 3 && itensCel[0].startsWith("70.162") && itensCel[2].startsWith("70.164"), "celular: a lista só com as que vieram de novembro (o desenho)", itensCel);
   await clicar(page, "Dízimo");
   await clicar(page, "Espécie");
@@ -338,6 +349,102 @@ module.exports = async function provarLancamentos(f) {
   ok(quemCel === "Carlos Eduardo Souza nº 700.087 · Dízimo · Espécie" || (quemCel || "").endsWith("nº 700.087 · Dízimo · Espécie"), "celular: quem deu em duas linhas, com o número, o tipo e a forma (o desenho)", quemCel);
   await fechar(s, "lançamentos, o celular");
 
+  // ================= #163 (a regra dele de 11/12/2026: toda função do notebook vai ao celular), a 360, 390 e 412 px =================
+  // a tira do bloco com o "Dia do lançamento", as de dezembro depois do recado (a folha clicada: o histórico e o Corrigir; a marcada com o
+  // cadeado), a nota inteira e os totais; nada cortado
+  for (const w of [360, 390, 412]) {
+    s = await abrir("local", "celular");
+    ({ page, api } = s);
+    await page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
+    await irLancamentos(s);
+    t = await textoTela(page);
+    ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
+      `celular ${w}: a tira do bloco com o dia do lançamento`, t.slice(0, 500));
+    ok(t.includes("A 70.161 e a 70.162 entraram em novembro e somam aqui, em dezembro, para todos os fins: no total, no pré-repasse, no 60/40 e no relatório de dezembro."),
+      `celular ${w}: a nota inteira`, t.slice(-900));
+    tot = await totais(page);
+    ok(tot[0] === "Dízimos R$ 1.204,00 com a 70.161 e a 70.162" && tot[4] === "Pré-repasse de dezembro R$ 1.770,50 com R$ 280,00 adiantados", `celular ${w}: os totais do mês`, tot);
+    const depois = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .lista-cel")].map((l) => l.querySelectorAll(".item-cel").length));
+    ok(depois.length === 2 && depois[0] === 3 && depois[1] > 3, `celular ${w}: as de novembro no alto e as de dezembro depois do recado`, depois);
+    await semCortes(ok, page, `celular ${w}: os lançamentos`);
+    if (w === 360) await foto(page, "construido-163-lancamentos-360");
+    if (w === 390) {
+      await clicarLida(page, 70165);
+      t = await textoTela(page);
+      ok(t.includes("Folha 70.165") && t.includes("O histórico da linha") && t.includes("Rute Santos lançou no dia 01/12/2026"), "celular: a lançada clicada mostra o histórico", t.slice(-900));
+      await semCortes(ok, page, "celular: a folha clicada");
+      await page.evaluate(() => document.querySelector("#financeiroRaiz .aberta")?.scrollIntoView({ block: "start" }));
+      await foto(page, "construido-163-lancamentos-folha-390");
+      await clicar(page, "Corrigir");
+      await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Valor")).querySelector("input"); i.value = "350,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Motivo da correção")).querySelector("input"); i.value = "digitei errado"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+      const c1 = pedidos(api, `${P}/corrigir`, "POST").length;
+      await clicar(page, "Salvar a correção");
+      const cr1 = await esperarPedido(api, `${P}/corrigir`, "POST", c1);
+      ok(cr1 && cr1.corpo.folha === 70165 && cr1.corpo.valor === "350,00" && cr1.corpo.motivo === "digitei errado", "celular: o Corrigir manda os campos e o motivo", cr1 && cr1.corpo);
+      await calmo(page);
+      await clicarLida(page, 70168);
+      t = await textoTela(page);
+      ok(t.includes("Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela."), "celular: a marcada clicada mostra o cadeado", t.slice(-600));
+      // o dia do lançamento no mês anterior abre a planilha dele
+      const g1 = pedidos(api, P).length;
+      await page.evaluate(() => { const i = document.querySelector("#financeiroRaiz .tira input[type=date]"); i.value = "2026-11-30"; i.dispatchEvent(new Event("change", { bubbles: true })); });
+      const nov = await esperarPedido(api, P, "GET", g1);
+      ok(nov && nov.busca.mes === "2026-11", "celular: o dia em novembro pede a planilha de novembro", nov && nov.busca);
+    }
+    await fechar(s, `lançamentos, o celular completo (${w})`);
+  }
+
+  // ================= #159: dezembro reaberto pelo Conselho Fiscal (o relatório já mandado): só a Geral corrige a folha dele =================
+  const temCorrigir = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button")].some((b) => b.textContent.trim() === "Corrigir" && b.offsetParent !== null));
+  async function geralEmVilaNova(s) {
+    await irLancamentos(s);
+    await s.page.evaluate(() => document.querySelector("#financeiroRaiz button.troca").click());
+    await calmo(s.page);
+    const g = pedidos(s.api, P).length;
+    await s.page.keyboard.type("Vila");
+    await calmo(s.page);
+    await tecla(s.page, "Enter");
+    const gp = await esperarPedido(s.api, P, "GET", g);
+    await calmo(s.page);
+    return gp;
+  }
+  s = await abrir("geral", "notebook", { reaberto: true });
+  ({ page, api } = s);
+  let gpr = await geralEmVilaNova(s);
+  t = await textoTela(page);
+  ok(gpr && gpr.busca.congregacaoId === "2" && t.includes("dezembro de 2026 · Vila Nova · só consulta"), "reaberto geral: dezembro de Vila Nova não se lança mais (só consulta)", t.slice(0, 200));
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(t.includes("O histórico da linha") && await temCorrigir(page), "reaberto geral: a folha do mês reaberto tem o Corrigir (só a Geral)", t.slice(-400));
+  await clicar(page, "Corrigir");
+  await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Valor")).querySelector("input"); i.value = "260,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz label")].find((l) => l.textContent.trim().startsWith("Motivo da correção")).querySelector("input"); i.value = "o recibo diz 260,00"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  const c2 = pedidos(api, `${P}/corrigir`, "POST").length;
+  await clicar(page, "Salvar a correção");
+  const cr2 = await esperarPedido(api, `${P}/corrigir`, "POST", c2);
+  ok(cr2 && cr2.corpo.folha === 70165 && cr2.corpo.valor === "260,00" && cr2.corpo.motivo === "o recibo diz 260,00", "reaberto geral: o Corrigir manda os campos e o motivo", cr2 && cr2.corpo);
+  await calmo(page); await espera(200);
+  ok((await textoTela(page)).includes("corrigiu valor 320,00 → 260,00: “o recibo diz 260,00”"), "reaberto geral: o histórico guarda a correção", (await textoTela(page)).slice(-400));
+  await fechar(s, "lançamentos, o mês reaberto (a Geral)");
+
+  s = await abrir("local", "notebook", { reaberto: true });
+  ({ page, api } = s);
+  await irLancamentos(s);
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(t.includes("O histórico da linha") && !(await temCorrigir(page)), "reaberto local: a congregação vê a folha, sem o Corrigir (só a Geral corrige o mês reaberto)", t.slice(-400));
+  await fechar(s, "lançamentos, o mês reaberto (a congregação)");
+
+  s = await abrir("geral", "celular", { reaberto: true });
+  ({ page, api } = s);
+  gpr = await geralEmVilaNova(s);
+  await clicarLida(page, 70165);
+  t = await textoTela(page);
+  ok(gpr && gpr.busca.congregacaoId === "2" && t.includes("Folha 70.165") && await temCorrigir(page), "reaberto geral celular: a folha do mês reaberto tem o Corrigir", t.slice(-500));
+  await semCortes(ok, page, "reaberto geral celular: a folha clicada");
+  await fechar(s, "lançamentos, o mês reaberto (a Geral no celular)");
+
   // ================= a área no celular =================
   s = await abrir("area", "celular");
   ({ page, api } = s);
@@ -345,4 +452,193 @@ module.exports = async function provarLancamentos(f) {
   t = await textoTela(page);
   ok(t.includes("Vendo As 7 da Área 2") && t.includes("Em dia: 5 de 7"), "área, celular: \"As 7 da Área 2\" no botão (o desenho do celular) e as em dia", t.slice(0, 300));
   await fechar(s, "lançamentos, a área no celular");
+
+  // ================= #187 (17/12/2026): por que não se lança, antes da digitação =================
+  // 1) a congregação sem bloco entregue: a planilha vem vazia (sem a próxima folha); a tela diz o porquê e o caminho de cada nível (os textos de
+  //    vazios.ts), no notebook e no celular, e não oferece nada para digitar nem salvar;
+  // 2) a produção antes da virada: o servidor manda o dia em que se começa (lancaAPartirDe) e a tela avisa antes da digitação; a homologação (o
+  //    padrão destes dados, 02/12/2026) continua lançando.
+  const SEM_BLOCO = "Vila Nova está sem bloco de recibo agora.";
+  const CAMINHO = {
+    local: "Para receber um bloco, fale com a Tesouraria Geral. Quando ele chegar, as folhas aparecem aqui.",
+    geral: "Para entregar um bloco, use “Registrar saída”, no livro de entrada e saída (Blocos de recibo). Se ainda não há bloco no sistema, comece em “Cadastrar lote da gráfica”, na aba Blocos, e marque a chegada. Depois da entrega, as folhas aparecem aqui.",
+    area: "Os blocos saem da Tesouraria Geral. Quando um chegar a esta congregação, as folhas dele aparecem aqui."
+  };
+  const VIRADA = "Os lançamentos começam em 01/01/2027.";
+  const campos = (page) => page.evaluate(() => document.querySelectorAll("#financeiroRaiz .planilha input, #financeiroRaiz .planilha select, #financeiroRaiz .cartao input, #financeiroRaiz .comp input").length);
+  async function areaEmVilaNova(s2) {
+    await irLancamentos(s2, `${P}/area`);
+    const achar = () => s2.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.fila, #financeiroRaiz button.celula, #financeiroRaiz button.etq")]
+      .find((x) => x.textContent.includes("Vila Nova")); if (b) b.click(); return !!b; });
+    const g = pedidos(s2.api, P).length;
+    if (!(await achar())) { await clicar(s2.page, "Tudo da área (7)"); await achar(); }
+    const gp = await esperarPedido(s2.api, P, "GET", g);
+    await calmo(s2.page);
+    return gp;
+  }
+  /** abre Lançamentos de Vila Nova em cada nível (a Geral escolhe em "Lançando por"; a área abre pela lista) */
+  async function vilaNova(nivel, disp, opcoes) {
+    const s2 = await abrir(nivel, disp, opcoes);
+    const gp = nivel === "geral" ? await geralEmVilaNova(s2) : nivel === "area" ? await areaEmVilaNova(s2) : (await irLancamentos(s2), true);
+    return { s2, aberta: !!gp };
+  }
+  for (const disp of ["notebook", "celular"]) {
+    for (const nivel of ["local", "geral", "area"]) {
+      const { s2, aberta } = await vilaNova(nivel, disp, { semBloco: true });
+      t = await textoTela(s2.page);
+      ok(aberta && t.includes(SEM_BLOCO) && t.includes(CAMINHO[nivel]), `#187 sem bloco, ${nivel} no ${disp}: o porquê e o caminho`, t.slice(0, 600));
+      ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && !t.includes("Nada lançado em") && (await campos(s2.page)) === 0,
+        `#187 sem bloco, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
+      ok(!t.includes(VIRADA), `#187 sem bloco, ${nivel} no ${disp}: na homologação, sem o aviso da virada`);
+      if (disp === "celular") await semCortes(ok, s2.page, `#187 sem bloco, ${nivel} no celular`);
+      await foto(s2.page, `187-sem-bloco-${nivel}-${disp}`);
+      await fechar(s2, `#187, sem bloco (${nivel}, ${disp})`);
+    }
+    for (const nivel of ["local", "geral"]) {
+      const { s2, aberta } = await vilaNova(nivel, disp, { producao: true });
+      t = await textoTela(s2.page);
+      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 já está no saldo de abertura."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
+      ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && (await campos(s2.page)) === 0, `#187 produção antes da virada, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
+      ok(!pedidos(s2.api, `${P}/salvar`, "POST").length, `#187 produção antes da virada, ${nivel} no ${disp}: nada vai ao servidor`);
+      if (disp === "celular") await semCortes(ok, s2.page, `#187 produção antes da virada, ${nivel} no celular`);
+      await foto(s2.page, `187-virada-${nivel}-${disp}`);
+      await fechar(s2, `#187, a virada (${nivel}, ${disp})`);
+    }
+    // na produção, sem bloco: os dois recados (começa em 01/01/2027 e a congregação sem bloco), para a Geral entregar antes da virada
+    const { s2 } = await vilaNova("local", disp, { producao: true, semBloco: true });
+    t = await textoTela(s2.page);
+    ok(t.includes(VIRADA) && t.includes(SEM_BLOCO) && t.includes(CAMINHO.local), `#187 produção sem bloco, local no ${disp}: os dois recados`, t.slice(0, 600));
+    await foto(s2.page, `187-virada-sem-bloco-local-${disp}`);
+    await fechar(s2, `#187, a virada sem bloco (local, ${disp})`);
+    // a homologação continua lançando em dezembro (o padrão destes dados)
+    const h = await vilaNova("local", disp, {});
+    t = await textoTela(h.s2.page);
+    ok(!t.includes(VIRADA) && !t.includes(SEM_BLOCO) && (disp === "notebook" ? t.includes("Salvar (Ctrl + S)") : /Lançar a \d/.test(t)), `#187 homologação, local no ${disp}: lança em dezembro, sem os recados`, t.slice(0, 400));
+    await fechar(h.s2, `#187, a homologação (local, ${disp})`);
+  }
+
+  // ================= o portão do #193 (17/12/2026): o que o recado não pode tirar, e quem acompanha =================
+  const LIGAR = /^Ligar( agora)?$/;
+  const visiveis = (page, sel) => page.evaluate((x) => [...document.querySelectorAll(`#financeiroRaiz ${x}`)].filter((e) => e.offsetParent !== null).map((e) => e.textContent.trim()), sel);
+  const subtitulo = (page) => page.evaluate(() => (document.querySelector("#financeiroRaiz .cab-pag .textos p") || {}).textContent || null);
+  // I1: a congregação sem bloco e sem linha no mês, com Pix de membro esperando: o aviso dos dízimos digitais e o "Ligar agora" continuam (a
+  //     única entrada do notebook para os Dízimos por Pix), no notebook e no celular, pela congregação e pela Geral
+  for (const disp of ["notebook", "celular"]) {
+    for (const nivel of ["local", "geral"]) {
+      const { s2, aberta } = await vilaNova(nivel, disp, { semBloco: true, pix: "trava" });
+      t = await textoTela(s2.page);
+      const ligar = (await visiveis(s2.page, "button")).filter((b) => LIGAR.test(b));
+      ok(aberta && t.includes(SEM_BLOCO) && t.includes("Há 2 dízimos digitais para ligar") && ligar.length === 1,
+        `#193 I1 sem bloco com Pix, ${nivel} no ${disp}: o recado e o aviso dos dízimos digitais com o "Ligar"`, { ligar, t: t.slice(0, 500) });
+      if (disp === "notebook") {
+        const d = pedidos(s2.api, "/api/financeiro/dizimo-digital").length;
+        await clicar(s2.page, "Ligar agora");
+        const foi = await esperarPedido(s2.api, "/api/financeiro/dizimo-digital", "GET", d);
+        await calmo(s2.page);
+        ok(foi && (await textoTela(s2.page)).includes("Dízimos por Pix dos membros"), `#193 I1 sem bloco com Pix, ${nivel} no notebook: "Ligar agora" abre os Dízimos por Pix`);
+      }
+      await fechar(s2, `#193 I1, sem bloco com Pix (${nivel}, ${disp})`);
+    }
+  }
+  // I2: o bloco acabado com linhas no mês (a entrega acaba na 70.171). Quem lança a última folha pela "Linha de lançar" continua com "Planilha |
+  //     Linha de lançar" e volta à Planilha: as linhas, os totais e o Corrigir, com o recado depois delas
+  {
+    const { s2 } = await vilaNova("local", "notebook", { acabaNa: 70171 });
+    const pg = s2.page;
+    await clicar(pg, "Linha de lançar");
+    t = await textoTela(pg);
+    ok(t.includes("Folha (sozinha) 70.161"), "#193 I2: a linha de lançar começa na 70.161", t.slice(0, 300));
+    await escrever(pg, "250,00"); await escrever(pg, "d"); await escrever(pg, "e");
+    await pg.evaluate(() => document.querySelector('#financeiroRaiz [data-quem="70161"]').focus());
+    await escrever(pg, "Carlos");
+    await esperarLista(pg);
+    await tecla(pg, "Enter");
+    let n = pedidos(s2.api, `${P}/salvar`, "POST").length, g = pedidos(s2.api, P, "GET").length;
+    await tecla(pg, "Enter");
+    await esperarPedido(s2.api, `${P}/salvar`, "POST", n);
+    await esperarPedido(s2.api, P, "GET", g);
+    await calmo(pg);
+    t = await textoTela(pg);
+    ok(t.includes("Folha (sozinha) 70.171") && !t.includes(SEM_BLOCO), "#193 I2: a 70.171, a última folha da entrega, sem o recado ainda", t.slice(0, 300));
+    await pg.evaluate(() => { const e = document.querySelector("#financeiroRaiz .comp input.valor:not(.vol)"); if (e) e.focus(); });
+    await escrever(pg, "50,00"); await escrever(pg, "c"); await escrever(pg, "e");
+    n = pedidos(s2.api, `${P}/salvar`, "POST").length; g = pedidos(s2.api, P, "GET").length;
+    await tecla(pg, "Enter");
+    const sl = await esperarPedido(s2.api, `${P}/salvar`, "POST", n);
+    await esperarPedido(s2.api, P, "GET", g);
+    await calmo(pg);
+    t = await textoTela(pg);
+    const modos = await visiveis(pg, ".seg button");
+    ok(sl && sl.corpo.linhas.length === 1 && sl.corpo.linhas[0].folha === 70171 && JSON.stringify(modos) === JSON.stringify(["Planilha", "Linha de lançar"]) && t.includes(SEM_BLOCO),
+      "#193 I2: lançada a última folha pela linha de lançar, \"Planilha | Linha de lançar\" continua, com o recado", { folhas: sl && sl.corpo.linhas.map((l) => l.folha), modos, t: t.slice(0, 400) });
+    await foto(pg, "193-fim-do-bloco-linha-notebook");
+    await clicar(pg, "Planilha");
+    await calmo(pg);
+    t = await textoTela(pg);
+    ok((await visiveis(pg, ".planilha")).length === 1 && (await visiveis(pg, ".totais")).length === 1 && t.includes(SEM_BLOCO) && t.indexOf(SEM_BLOCO) > t.indexOf("70.171"),
+      "#193 I2: de volta à Planilha, as linhas e os totais, e o recado depois das linhas", t.slice(-600));
+    await clicarLida(pg, 70171);
+    ok(await temCorrigir(pg), "#193 I2: a folha lançada se corrige (o Corrigir)");
+    await fechar(s2, "#193 I2, o fim do bloco na linha de lançar");
+    // o controle: o mesmo bloco acabado, aberto na Planilha (o padrão)
+    const c = await vilaNova("local", "notebook", { acabaNa: 70170 });
+    t = await textoTela(c.s2.page);
+    ok((await visiveis(c.s2.page, ".planilha")).length === 1 && (await visiveis(c.s2.page, ".totais")).length === 1 && t.includes(SEM_BLOCO) && t.includes(CAMINHO.local),
+      "#193 bloco acabado com linhas, aberto: a planilha, os totais e o recado com o caminho", t.slice(-500));
+    await foto(c.s2.page, "193-bloco-acabado-notebook");
+    await fechar(c.s2, "#193, o bloco acabado com linhas");
+  }
+  // a área na produção antes da virada: o aviso, e o subtítulo continua "a área acompanha" (notebook e celular)
+  for (const disp of ["notebook", "celular"]) {
+    const { s2, aberta } = await vilaNova("area", disp, { producao: true });
+    t = await textoTela(s2.page);
+    const sub = disp === "notebook" ? await subtitulo(s2.page) : null;
+    ok(aberta && t.includes(VIRADA) && !t.includes("lança a partir de") && (disp === "celular" || /· a área acompanha$/.test(sub || "")),
+      `#193 a área na produção antes da virada, no ${disp}: o aviso, e a área acompanha`, { sub, t: t.slice(0, 400) });
+    if (disp === "celular") await semCortes(ok, s2.page, "#193 a área na virada, no celular");
+    await fechar(s2, `#193, a área na virada (${disp})`);
+  }
+  // M1: quem só vê o Financeiro (o Secretário Geral, #142): "só consulta" também antes da virada, e sem bloco, o recado de quem acompanha (nada de
+  //     "Registrar saída", que ele não tem)
+  for (const disp of ["notebook", "celular"]) {
+    let s2 = await abrir("soVer", disp, { producao: true });
+    await geralEmVilaNova(s2);
+    t = await textoTela(s2.page);
+    const sub = disp === "notebook" ? await subtitulo(s2.page) : null;
+    ok(t.includes(VIRADA) && !t.includes("lança a partir de") && (disp === "celular" || /· Vila Nova · só consulta$/.test(sub || "")),
+      `#193 M1 quem só vê, na produção antes da virada, no ${disp}: o aviso e "só consulta"`, { sub, t: t.slice(0, 400) });
+    await fechar(s2, `#193 M1, quem só vê na virada (${disp})`);
+    s2 = await abrir("soVer", disp, { semBloco: true });
+    await geralEmVilaNova(s2);
+    t = await textoTela(s2.page);
+    ok(t.includes(SEM_BLOCO) && t.includes(CAMINHO.area) && !t.includes("Registrar saída") && !t.includes("lote da gráfica"),
+      `#193 M1 quem só vê, sem bloco, no ${disp}: o recado de quem acompanha`, t.slice(0, 500));
+    await fechar(s2, `#193 M1, quem só vê sem bloco (${disp})`);
+  }
+
+  // ================= #202 (o M4 do portão do #193): o recado "sem bloco" só quando não há folha em branco a digitar =================
+  // A aba Folhas marca qualquer folha livre da entrega, sem ordem: com a última do bloco marcada (a 70.200, o bloco veio sem ela), a planilha vem sem
+  // a próxima folha, com a 70.171 a 70.199 em branco; e com a exceção desfeita pela Geral no bloco cheio, a 70.166 fica para trás. Nos dois, a
+  // congregação tem bloco: nenhum recado, e as folhas em branco se digitam
+  const ULTIMA_MARCADA = { excecoesExtra: [{ folha: 70200, destino: "INEXISTENTE", observacao: "O bloco veio sem a última folha", dia: "2026-12-02" }] };
+  const temCampo = (page, folha) => page.evaluate((f) => { const e = document.querySelector(`#financeiroRaiz [data-quem="${f}"]`); return !!e && !e.disabled; }, folha);
+  for (const [nivel, disp] of [["local", "notebook"], ["local", "celular"], ["geral", "notebook"], ["geral", "celular"], ["area", "notebook"], ["area", "celular"]]) {
+    const { s2, aberta } = await vilaNova(nivel, disp, ULTIMA_MARCADA);
+    t = await textoTela(s2.page);
+    ok(aberta && !t.includes(SEM_BLOCO) && !t.includes("sem bloco de recibo"), `#202 a última folha marcada, ${nivel} no ${disp}: sem o recado "sem bloco"`, t.slice(0, 500));
+    if (nivel !== "area") {
+      // no celular, a linha de lançar começa na 70.161 (a marcada "mês posterior" em novembro, que espera o nome e o valor)
+      const digita = disp === "notebook" ? (await temCampo(s2.page, 70171)) && t.includes("Salvar (Ctrl + S)") : /Lançar a \d/.test(t);
+      ok(digita, `#202 a última folha marcada, ${nivel} no ${disp}: as folhas em branco se digitam`, t.slice(0, 500));
+    }
+    if (disp === "celular") await semCortes(ok, s2.page, `#202 a última folha marcada, ${nivel} no celular`);
+    if (nivel === "local") await foto(s2.page, `202-ultima-marcada-local-${disp}`);
+    await fechar(s2, `#202, a última folha marcada (${nivel}, ${disp})`);
+  }
+  {
+    const { s2 } = await vilaNova("local", "notebook", { acabaNa: 70170, tirar: [70166] });
+    t = await textoTela(s2.page);
+    ok(!t.includes(SEM_BLOCO) && (await temCampo(s2.page, 70166)), "#202 uma folha para trás (o bloco cheio, a exceção desfeita): sem o recado, e a 70.166 se digita", t.slice(0, 500));
+    await fechar(s2, "#202, uma folha para trás");
+  }
 };

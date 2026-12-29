@@ -11,6 +11,10 @@
 //   líquido), o saldo na Geral e a espécie com ela; o recibo, com o QR, para quem está no escopo;
 // - a área acompanha; a folha que já foi num repasse não se corrige por aqui;
 // - a bateria de segurança: cada nível, outra congregação, o "403/404 igual", lixo em cada campo e as corridas (dois mandar, dois aceitar).
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro), e a virada
+// se prova em 15/12/2026. Com o relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr } = L;
 const HB = require(path.join(API, "FinBlocos/index.js"));
@@ -69,6 +73,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês de agora: ${R.nomeDoMes(agora)}; o anterior: ${R.nomeDoMes(anterior)} ==`);
+  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo, o retrato do mês reaberto); o deploy roda todas as migrações
+  // antes do código, então o roteiro também
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   console.log("== a migração 207 ==");
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinRepasses', N'U')`)) && (await escalar(`SELECT COL_LENGTH(N'dbo.FinLancamentos', N'RepasseId')`)) !== null,
@@ -92,6 +99,22 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok((await POST(HB, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: diaAnt("02") })).status === 200, "o 1.401 entregue a Vila Nova");
   ok((await POST(HB, "entregar", geral, { primeiraFolha: 70101, congregacaoId: CENTRAL, pessoa: { nome: "Rute Santos" }, data: diaAnt("02") })).status === 200, "o 1.402 entregue à Central");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${ANA}, N'Ana Teste Repasse', ${VILA_NOVA}, 'ATIVO'), (${BRUNO}, N'Bruno Teste Repasse', ${VILA_NOVA}, 'ATIVO')`);
+  // o F1 do portão de 10/12/2026: o LocalDB do roteiro é a PRODUÇÃO, onde nada de 2026 entra, nem em dezembro: nem o lançamento nem o repasse (o
+  // repasse vazio fecharia o relatório de 2026). O relógio vai a dezembro de 2026 só para esta prova e volta a março de 2027, onde o roteiro segue na
+  // produção (a issue #152)
+  const AMB = require(path.join(API, "shared/ambiente.js"));
+  ok((await AMB.ehHomologacao(await require(path.join(API, "shared/db.js")).getPool())) === false, "o LocalDB do roteiro é a produção (o nome do banco não tem \"homolog\")");
+  await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
+    const antesVirada = await retratoFin();
+    r = await salvar(local, VILA_NOVA, `${R.mesAnterior(R.mesDe(hojeBr())).slice(0, 8)}05`, [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
+    const MANDE = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
+    r = await mandar(local, { vaiLevar: "0,00", ultimo: true });
+    ok(r.status === 422 && r.body.mensagem === MANDE, "na produção, o repasse de hoje (o relatório vazio) não vale: 422", r.body);
+    r = await mandar(geral, { congregacaoId: CENTRAL, vaiLevar: "0,00", ultimo: true });
+    ok(r.status === 422 && r.body.mensagem === MANDE, "nem pela Geral: 422", r.body);
+    ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
+  });
   r = await salvar(local, VILA_NOVA, diaAnt("05"), [
     linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA, { voluntaria: "20,00" }), linha(70052, "DIZIMO", "PIX", "50,00", BRUNO), linha(70053, "OFERTA_CULTO", "ESPECIE", "30,00")]);
   ok(r.status === 200, `Vila Nova lançou 3 folhas em ${diaAnt("05")}`, r.body);
@@ -114,7 +137,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && r.body.esperando === null && r.body.repasses.length === 0, `o repasse é de ${R.nomeDoMes(anterior)} (o anterior, aberto)`, r.body);
   ok(p && p.numero === 1 && p.de === anterior && p.ate === ultimoAnterior && p.dizimos === 15000 && p.ofertaCulto === 3000 && p.ofertaVoluntaria === 2000
     && p.lancado === 20000 && p.pix === 5000 && p.nPix === 1 && p.especie === 15000 && p.nFolhas === 3 && p.primeiraFolha === 70051 && p.ultimaFolha === 70053
-    && JSON.stringify(p.seUltimo) === JSON.stringify({ arrecadado: 20000, despesas: 0, liquido: 20000, parteGeral: 12000, provisorio: true }),
+    && JSON.stringify(p.seUltimo) === JSON.stringify({ arrecadado: 20000, despesas: 0, liquido: 20000, parteGeral: 12000, provisorio: false }),
     "o 1º: do dia 1 ao fim do mês, com a soma das 3 folhas (a voluntária junto do dízimo conta como voluntária)", p);
   ok(r.body.comEla === 15000 && r.body.naGeral === 5000, "com ela R$ 150,00 em espécie; na Geral o Pix de R$ 50,00", { comEla: r.body.comEla, naGeral: r.body.naGeral });
   r = await GET(H, "", geral, {});
@@ -171,10 +194,11 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await aceitar(geral, { id: id1, entregue: "150,01" });
   ok(r.status === 422 && r.body.mensagem === "Vila Nova E2E tem R$ 150,00 em espécie para entregar: confira o valor contado.", "contou mais do que ela tem: 422", r.body);
   r = await aceitar(geral, { id: id1, entregue: "100,00" });
-  ok(r.status === 200 && r.body.recibo === `${ano}-0001` && r.body.mensagem === `Recibo ${ano}-0001: a espécie entrou no saldo de Vila Nova E2E na Geral.`, "aceito: o recibo 0001 do ano", r.body);
+  ok(r.status === 200 && r.body.recibo === `${ano}-0001` && r.body.mensagem === `Recibo ${ano}-0001: a espécie entrou no saldo de Vila Nova E2E na Geral, e saiu dele a parte da Geral deste repasse, R$ 120,00.`,
+    "aceito: o recibo 0001 do ano; a parte da Geral do repasse (60% de R$ 200,00) sai do saldo (a decisão de 11/12/2026)", r.body);
   x = await repasseDo(id1);
   ok(x.Situacao === "ACEITO" && cent(x.Entregue) === 10000 && x.AceitoPor === TESOUREIRO_GERAL && x.ReciboAno === ano && x.ReciboNumero === 1 && /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(x.Codigo)
-    && x.ParteGeral === null, "gravado: a espécie, quem, o recibo e o código; não é o último, nada sai do saldo", x);
+    && x.ParteGeral === null, "gravado: a espécie, quem, o recibo e o código; não é o último, o fechamento do mês fica para o último", x);
   r = await aceitar(geral, { id: id1, entregue: "100,00" });
   ok(r.status === 409 && r.body.mensagem === `Este repasse já foi aceito: recibo ${ano}-0001.`, "aceitar de novo: 409", r.body);
 
@@ -214,20 +238,21 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await salvar(local, VILA_NOVA, diaAnt("28"), [linha(70055, "DIZIMO", "ESPECIE", "5,00", ANA)]);
   ok(r.status === 422 && r.body.mensagem === `O relatório de ${R.nomeDoMes(anterior)} já foi mandado: lance em ${R.nomeDoMes(agora)}.`, "o mês do relatório mandado não recebe mais lançamento", r.body);
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });
-  ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400, provisorio: true })
+  ok(r.body.esperando && r.body.esperando.ultimo === true && JSON.stringify(r.body.esperando.fechamento) === JSON.stringify({ arrecadado: 24000, despesas: 0, liquido: 24000, parteGeral: 14400, provisorio: false })
     && r.body.esperando.reciboPrevisto === `${ano}-0002`
-    && r.body.naGeral === 15000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00", r.body.esperando);
+    && r.body.naGeral === 3000, "a Geral vê o 5º passo: arrecadado R$ 240,00, líquido R$ 240,00, a parte da Geral R$ 144,00; na Geral, Pix 50 + espécie 100 − 120 do 1º = R$ 30,00",
+    { esperando: r.body.esperando, naGeral: r.body.naGeral });
   r = await aceitar(geral, { id: id2, entregue: "80,00" });
-  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou provisório: saiu do saldo de Vila Nova E2E a parte da Geral `
-    + "sobre o arrecadado inteiro, R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.",
-    "aceito o último: o recibo 0002 e o relatório fechado, provisório (I5: as despesas congregacionais são da parte 8)", r.body);
+  ok(r.status === 200 && r.body.recibo === `${ano}-0002` && r.body.mensagem === `Recibo ${ano}-0002. O relatório de ${R.nomeDoMes(anterior)} fechou: a parte da Geral do mês é R$ 144,00. Do saldo de Vila Nova `
+    + "E2E saiu agora a parte da Geral deste repasse, R$ 24,00.",
+    "aceito o último: o recibo 0002 e o relatório fechado (sem despesa fixa, nada sai antes de dividir, #217)", r.body);
   x = await repasseDo(id2);
-  ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400 && x.FechamentoProvisorio === true,
-    "o fechamento gravado no último, marcado provisório (não fica para sempre: a parte 8 refaz)", x);
-  ok(Number(await escalar(`SELECT COUNT(*) FROM FinRepasses WHERE FechamentoProvisorio = 1 AND NOT (Ultimo = 1 AND Situacao = N'ACEITO')`)) === 0,
-    "só o último aceito pode estar provisório");
+  ok(cent(x.Arrecadado) === 24000 && cent(x.Despesas) === 0 && cent(x.Liquido) === 24000 && cent(x.ParteGeral) === 14400 && x.FechamentoProvisorio === false && cent(x.Fixas) === 0,
+    "o fechamento gravado no último, sem o provisório (as despesas congregacionais já entram, #217)", x);
+  ok(Number(await escalar(`SELECT COUNT(*) FROM FinRepasses WHERE FechamentoProvisorio = 1`)) === 0,
+    "nenhum fechamento novo nasce provisório");
   r = await GET(H, "recibo", geral, { id: id2 });
-  ok(r.status === 200 && r.body.repasse.fechamento && r.body.repasse.fechamento.provisorio === true, "o recibo do último mostra o fechamento provisório",
+  ok(r.status === 200 && r.body.repasse.fechamento && r.body.repasse.fechamento.provisorio === false && r.body.repasse.fixas === 0, "o recibo do último mostra o fechamento",
     r.body.repasse && r.body.repasse.fechamento);
   // I6 (a decisão dele de 03/12): a mesma pessoa da Geral PODE lançar pela congregação, mandar e aceitar; a trilha guarda quem fez cada passo,
   // para o Conselho Fiscal conferir depois

@@ -294,14 +294,14 @@ describe("o formulário do site (PreCadastroSite)", () => {
     expect(await chamar(hSite, { corpo: valido(), headers: h })).toEqual(primeiro);
     expect(ch3.processar).toBe(1);
   });
-  test("(b) limites: 3 por hora do mesmo visitante e 200 por hora no total, contados junto com a gravação → 429, sem processar", async () => {
+  test("(b) limites: 300 por hora da mesma conexão e 600 por hora no total, contados junto com a gravação → 429, sem processar", async () => {
     const h = comChave();
     const ch = preparar({ sucesso: true, situacao: "ACEITO", matricula: 1 }, { limite: true });
     const r = await chamar(hSite, { corpo: valido(), headers: h });
     expect(r.status).toBe(429);
     expect(r.headers["Retry-After"]).toBe("600");
     expect(ch.processar).toBe(0);
-    expect(ch.opcoesGravar).toMatchObject({ porVisitanteHora: 3, totalHora: 200, consentimento: regras.CONSENTIMENTO });
+    expect(ch.opcoesGravar).toMatchObject({ porConexaoHora: 300, totalHora: 600, consentimento: regras.CONSENTIMENTO });
     expect(ch.opcoesGravar.origemHash).toMatch(/^[0-9a-f]{16}$/);
   });
   test("a gravação que falha (banco fora): 500, sem 'recebemos' falso", async () => {

@@ -113,7 +113,7 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   const areaLivre = await escalar("INSERT INTO Areas (Nome) OUTPUT INSERTED.AreaId VALUES (N'Área com Pastor Trava E2E')");
   await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (@m, @p, 'AREA', @a)", { m: P.conselheiro, p: await papelId("Pastor de Área"), a: areaLivre });
   r = await CAT("areas", undefined, CATTOK(), "DELETE", areaLivre);
-  ok(r.body.sucesso === false && (await escalar("SELECT COUNT(*) FROM Areas WHERE AreaId = @a", { a: areaLivre })) === 1, "a Área com Pastor de Área não se exclui (ele continuaria na CME)", r.body);
+  ok(r.body.sucesso === false && (await escalar("SELECT COUNT(*) FROM Areas WHERE AreaId = @a", { a: areaLivre })) === 1, "a Área com Pastor de Área não se exclui (ele continuaria na CME; #196: o catálogo não exclui área)", r.body);
 
   console.log("== o território parado durante a intervenção e a troca do Interventor ==");
   r = await DST("intervir", { distritoId: dist, motivo: "OUTRA", fundamentacao: "Intervenção da Trava 9-A para provar o território.", interventorMembroId: P.interv1 }, PRES());
@@ -121,7 +121,7 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   r = await CAT("quadrantes", { id: quad, nome: "Quadrante Trava E2E", distritoId: null }, CATTOK());
   ok(r.body.sucesso === false && /intervenção/.test(r.body.mensagem) && (await escalar("SELECT DistritoId FROM Quadrantes WHERE QuadranteId = @q", { q: quad })) === dist, "o Quadrante não sai do Distrito sob intervenção", r.body);
   r = await CAT("congregacoes", { id: beta, nome: "Beta E2E", areaId: area1 }, CATTOK());
-  ok(r.body.sucesso === false && /intervenção/.test(r.body.mensagem), "nem uma congregação entra nele", r.body);
+  ok(r.status === 409 && r.body.sucesso === false && (await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: beta })) !== area1, "nem uma congregação entra nele pelo catálogo (#196: a área se muda pela Estrutura)", r.body);
   r = await CAT("regioes", { id: regiao, nome: "Região Trava E2E renomeada" }, CATTOK());
   ok(r.body.sucesso === true, "renomear (sem mudar o território) continua possível", r.body);
   r = await LID({ membroId: P.interv1, papelId: await papelId("Interventor Distrital"), escopoTipo: "DISTRITO", escopoId: dist, senha: "NovaSenha#2026" }, PRES());

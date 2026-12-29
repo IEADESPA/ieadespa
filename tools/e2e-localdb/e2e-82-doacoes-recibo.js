@@ -67,4 +67,5 @@ async function principal() {
   fim("e2e-82 recibo de doação");
 }
 
-if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.log("ERRO", e.message); fim("e2e-82 (abortado)"); });
+// o roteiro que para no meio conta como falha (antes, o fim() devolvia o código 0: a issue #185)
+if (process.argv[2] === "filho") filho(); else principal().catch((e) => { console.log("ERRO", e.message); ok(false, "o roteiro parou no meio", String(e && e.message)); fim("e2e-82 (abortado)"); });

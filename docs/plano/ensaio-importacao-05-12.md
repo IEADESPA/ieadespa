@@ -8,6 +8,57 @@ Escrito em 26/11/2026 (missão C da fase 10). As ferramentas estão em
 [`tools/ensaio-importacao/`](../../tools/ensaio-importacao/README.md). **Este roteiro não roda nada sozinho:** cada passo na
 nuvem é feito pela conversa principal, com o OK do responsável.
 
+> **Mudou em 08/12/2026 (decisão do Presidente, `docs/gestao/MUDANCAS.md`):** o ensaio roda **neste computador**, num banco
+> de teste, com **300 pessoas inventadas mas realistas** (item 0), e a importação de verdade passa para **30/12/2026**, feita
+> por ele **direto na produção**. Os itens 2 a 5 e 7 (o ensaio na homologação em 05/12 e a importação de 16 a 18/12) ficam
+> como registro do plano de antes; os itens 6, 8 e 9 continuam valendo para o dia 30/12.
+
+## 0. O ensaio com 300 pessoas inventadas (#79, 10/12/2026)
+
+**Como rodar** (no banco de teste do computador, com a trava do banco de teste; base `cenario-prod-membros`, a da produção):
+
+```bash
+(cd tools/e2e-localdb && ENSAIO_LINHAS=300 ENSAIO_REALISTA=1 BASE=cenario-prod-membros \
+  bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
+```
+
+**A massa** (`gerar-massa.js --realista`, no formato das 11 colunas do sistema pago, que não traz endereço): além dos casos
+difíceis de sempre (matrícula zerada, vazia ou repetida, congregação desconhecida, aspas, acentos e datas ruins), a variedade de
+uma igreja de verdade:
+
+| O caso | Quantos | O que tem de acontecer |
+| --- | --- | --- |
+| Famílias (mãe, pai e filhos) dividindo o celular, escrito de jeitos diferentes | 8 famílias, 28 pessoas | Entram todas; o celular fica só na de menor matrícula, as outras entram sem ele, com o aviso |
+| A mesma pessoa com duas matrículas (a transferência cadastrada de novo), o nome escrito de outro jeito | 4 duplas (1 com CPF) | Com o mesmo CPF, a segunda vira possível repetida; sem CPF, as duas entram (veja o achado) |
+| Pessoas diferentes com o mesmo primeiro e último nome | 3 pares | Entram as duas |
+| O mesmo nome escrito sem acento e em maiúsculas, de outra pessoa | 2 pares | Entra a de menor matrícula; a outra fica de fora pelo nome repetido (#124) |
+| Sem o nascimento ou sem o sexo | 5 | Entram assim mesmo |
+| Pessoas que já têm ficha no sistema (pelo CPF ou pelo nome completo) | 10 | As fichas delas ficam como estavam |
+
+**O resultado medido** (10/12/2026, base `cenario-prod-membros`, banco de teste do computador): **39/39 verificações**.
+
+| O quê | Medido |
+| --- | --- |
+| A prévia | 232 ms, 14 idas ao banco; o resumo bateu com o gabarito (300 linhas, 24 de fora, 12 com a próxima matrícula, 10 possíveis repetidas, 9 de fora pelo nome, 30 sem o celular ou o e-mail repetido) |
+| A confirmação | 64 ms (sem o fator recente, 428) |
+| Os lotes | 2 lotes, 5,8 s no total (o maior, 4,0 s); 440 idas ao banco por lote, em média |
+| No fim | 276 fichas em arrolamento; as pendências: 276 de arrolamento, 12 de número, 10 de possível repetida |
+| A consulta que mais leu | 3.390 páginas numa execução (o teto é 100 mil) |
+| O juntar e o desfazer (item 6) | Um par marcado pela importação juntou e desfez pela rota, mandando o `DISABLE TRIGGER` e o `SET IDENTITY_INSERT`; tudo voltou como era |
+
+**A conferência depois**, que o ensaio faz no banco caso a caso: as famílias inteiras e o celular numa ficha só; a mesma pessoa
+com o mesmo CPF marcada como possível repetida; os homônimos dentro; o nome sem acento de fora; as sem nascimento ou sexo dentro;
+as fichas que já existiam sem nenhuma mudança no CPF, no celular e no e-mail; nenhum nome, celular ou e-mail repetido depois.
+
+**Os critérios de parada (item 8) no ensaio:** nenhuma chamada com erro; as contas iguais ao gabarito; nenhuma consulta acima de
+100 mil páginas; o juntar e o desfazer funcionando. Ficam para a nuvem, porque só ela responde: a leitura da permissão nos dois
+bancos (item 6) e a CPU e a E/S do banco durante os lotes (no dia 30/12, na produção). O tempo das 6 mil pessoas está no item 1.
+
+**O achado (a regra de hoje):** a mesma pessoa cadastrada duas vezes no sistema pago, com o nome escrito diferente e **sem
+CPF**, entra **duas vezes, sem aviso** (3 duplas no ensaio). A importação só marca possível repetida pela matrícula repetida ou
+pelo CPF, e a lista de Fichas repetidas pede o mesmo nome completo e o mesmo nascimento. Exemplo: "Ana da Silva Costa Lima"
+(Congregação A) e "Ana da Silva C. Lima" (Congregação B), nascidas no mesmo dia. É a pergunta 6 do item 10.
+
 ## 1. O que já foi provado no computador (LocalDB, 26/11/2026)
 
 A massa fictícia tem 6 mil pessoas no formato da planilha do sistema pago, com os casos difíceis plantados: matrícula zerada,
@@ -18,15 +69,10 @@ Ela passou inteira pela rota de verdade, no SQL Server local:
 | --- | --- |
 | O arquivo | 1,0 MB (o pedido da prévia leva 1,01 MB) |
 | A prévia | 1,0 a 1,1 s com a migração 188 (sem ela, de 2,4 a 4,4 s); 26 idas ao banco; pico de 140 MB de memória |
-| O gabarito | bateu: 53 de fora, 81 com a próxima matrícula, 55 possíveis repetidas, 5 matrículas que já eram de uma ficha (\*) |
+| O gabarito | bateu: 53 de fora, 81 com a próxima matrícula, 55 possíveis repetidas, 5 matrículas que já eram de uma ficha |
 | Os lotes de 200 | 30 lotes, média de 3,0 a 6,8 s (o computador varia); **609 idas ao banco por lote** (3 por pessoa) |
 | A nuvem longe, simulada | com o orçamento de 1,5 s: 125 chamadas de cerca de 1,5 s cada, o mesmo resultado |
 | No fim | 5.947 fichas em arrolamento, uma pendência de arrolamento para cada uma; as linhas da importação sem CPF, celular, mãe nem e-mail |
-
-(\*) As 55 eram as 49 plantadas mais 6 de um defeito do gerador, achado em 01/12/2026: um dos "CPF inválido" de teste tinha
-os dígitos certos, e as linhas com ele viravam possíveis repetidas entre si. Corrigido; desde então o gabarito bate exato
-(`node tools/ensaio-importacao/testar-ferramentas.js`, sem banco: a massa passa pelas regras da prévia e o gabarito tem de
-bater número a número). O ensaio no LocalDB de 01/12 deu 21 de 21, conferindo também os avisos gerais e o primeiro número novo.
 
 **O que o ensaio consertou no banco: a migração 188.** A prévia procura as fichas que já existem com o mesmo nome e
 nascimento de cada pessoa do arquivo. Sem um índice no nascimento, o caminho que o banco escolhe depende de quantas fichas
@@ -69,93 +115,39 @@ for a distância. O próprio ensaio mede a distância: ela é cerca de 10 s ÷ (
 1. **O ramo com os dois consertos na homologação.** O orçamento de 10 s e a migração 188 (o índice do nascimento das fichas,
    item 1) estão no ramo `v10-membros-svelte`; a conversa principal mescla no `homolog` e confere o deploy ("DEPLOY OK"). O
    deploy roda as migrações: a 188 entra na homologação sozinha.
-2. **A massa da homologação** (feita em 01/12/2026, fora do repositório). A lista das congregações da homologação (49, um
-   nome por linha), 5 matrículas de fichas que já existem lá (a massa grande vai de 700000 a 799999) e a maior matrícula
-   da homologação (900.060, as contas de teste, conferida em 01/12 pela lista de pessoas):
+2. **A massa da homologação.** Tire a lista das congregações da homologação, um nome por linha, e escolha 5 matrículas de
+   fichas que já existem lá (a massa grande vai de 700000 a 799999). Depois:
 
    ```bash
    node tools/ensaio-importacao/gerar-massa.js --linhas 6000 --congregacoes congs-homolog.txt \
-     --colidir-com 700101,700102,700103,700104,700105 --maior-matricula-sistema 900060 \
-     --codificacao 1252 --saida massa-homolog.csv --plantio plantio-homolog.json
+     --colidir-com 700101,700102,700103,700104,700105 --codificacao 1252 --saida massa-homolog.csv --plantio plantio-homolog.json
    ```
 
    O `--codificacao 1252` grava como o Excel do Windows grava, para provar que a tela lê os acentos certos. O `plantio`
-   traz o gabarito. Com o `--colidir-com`, a massa **não** leva os 10 casos "CPF em outra ficha" e "nome e nascimento em
-   outra ficha": no LocalDB o ensaio cria essas fichas antes da prévia; na homologação ninguém as cria, e o gabarito
-   erraria por 10. O gabarito de 01/12: **6.000 pessoas, 53 de fora, 81 com a próxima matrícula, pelo menos 39 possíveis
-   repetidas, 5.947 entram; os avisos gerais `CONGREGACOES_NAO_ENCONTRADAS`, `MATRICULA_DO_SISTEMA_ACIMA` e
-   `SEM_CONGREGACAO`; o primeiro número novo 900.061.**
-
-   A conferência sem banco (`conferir-planilha.js massa-homolog.csv congs-homolog.txt`) lê o arquivo como Windows-1252 e
-   dá 48 de fora, 81 e 39: as 5 matrículas que já são de fichas da homologação só o banco vê (53 − 5). Ela mostra também
-   um aviso "matrículas fora da sequência" que a prévia de verdade não mostra: sem o banco, as linhas 700101 a 700105
-   parecem entrar, e a massa (810001 em diante) fica "muito acima" delas.
-3. **A homologação sem importação** (conferido em 01/12 pela API: nenhuma importação nem prévia guardada). A tela
-   "Importar do sistema pago" tem de dizer que nada foi feito. A importação é uma vez só: se já houver uma, desfaça antes
-   (item 7).
-4. **Quem faz:** a conta fictícia 900013 (Secretário Geral, nível geral), que **não tem e-mail nem chave**. O confirmar
-   pede a confirmação reforçada (o 428): ela vem de uma chave de acesso cadastrada no dia num **autenticador virtual** do
-   navegador sem cabeça (`tools/ensaio-importacao/roteiro-navegador.js`, item 4) e vale 10 minutos; a sessão dura 12 h e os
-   lotes não pedem de novo. **Nunca uma conta com e-mail:** quem tem e-mail e nenhuma chave recebe o código na hora do login,
-   e a homologação usa o mesmo serviço de e-mail da produção. No fim, a chave é removida (a semeadura também zera as chaves
-   das contas de teste a cada deploy da homologação). **Se a chave ficar ativa** (o navegador caiu no meio), ninguém entra
-   com a 900013, que não tem e-mail: o roteiro tenta sozinho removê-la num navegador novo e, se não der, mostra a
-   recuperação: no editor de consultas do portal, **só no `ieadespa-homolog`**, desligar a chave ativa da 900013 na tabela
-   `ChavesAcesso` (o comando sai na tela), ou um deploy da homologação. O roteiro recusa qualquer endereço que não seja a
-   homologação ou `localhost`, e na homologação aceita só a 900013.
-5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio. A conta e os comandos,
-   já com os valores de 01/12, estão no item 5.
-6. **O roteiro do navegador provado antes do dia** (01/12, com o OK do coordenador). O `--previa` rodou uma vez na
-   homologação, às 14h31, com **21 de 21**:
-   - a 900013 entrou sem chave e sem e-mail, com o estado vazio;
-   - a chave foi cadastrada no autenticador virtual, e a conta saiu e entrou de novo pela chave;
-   - a tela abriu no passo do arquivo e a prévia da massa saiu em 8 s, **igual ao gabarito**: 6.000, 53 de fora, 5.947
-     entram, 81 com a próxima matrícula, 39 repetidas, os 3 avisos gerais e o primeiro número novo 900.061;
-   - marcada a caixa "Conferi os números", o "Confirmar e trazer as 5.947 fichas" ligou, e não foi clicado;
-   - a prévia foi descartada, a chave removida (sobraram 0) e nenhum pedido de código por e-mail saiu.
-
-   Depois, o modo de leitura confirmou a conta sem chave e o estado vazio. Falta só o clique do confirmar, que é o dia.
-   Nessa corrida o HAR do `--previa` não foi gravado (defeito do roteiro, já corrigido e conferido no modo de leitura).
+   traz o gabarito.
+3. **A homologação sem importação.** A tela "Importar do sistema pago" tem de dizer que nada foi feito. A importação é uma
+   vez só: se já houver uma, desfaça antes (item 7).
+4. **Quem faz:** uma conta da Secretaria Geral da homologação, com a confirmação reforçada (a chave ou o código), porque
+   o confirmar pede o 428.
+5. **A decisão do banco no ensaio** (item 5): fica como está ou passa para o Basic durante o ensaio.
 
 ## 4. No dia, passo a passo
-
-**Pelo navegador sem cabeça** (o caminho do ensaio), os passos 2 a 7 saem de um comando só, com a massa e o plantio da 3.2:
-
-```bash
-node tools/ensaio-importacao/roteiro-navegador.js                # 1º: só lê (a conta, o estado e a tela); não grava nada
-node tools/ensaio-importacao/roteiro-navegador.js --previa massa-homolog.csv --plantio plantio-homolog.json \
-  --har ensaio-navegador.har --confirmar                         # 2º: a prévia, a conferência e a importação
-```
-
-Ele cadastra a chave, sai e entra pela chave, escolhe a massa na tela, confere a prévia com o gabarito e **só confirma se
-tudo bater** (se não bater, para e deixa a prévia guardada para ver na tela). Depois espera os lotes pela própria tela,
-confere o resultado, remove a chave e dá os tempos (o HAR dele não tem corpo nem cabeçalho). Sem o `--confirmar`, faz a
-prévia e a conferência e descarta a prévia. Pela mão, num navegador comum, os passos abaixo são os mesmos; a confirmação
-pede uma chave do próprio aparelho cadastrada na 900013 (Meu Painel → Segurança) e removida no fim.
-
-**Se a importação parar no meio** (a internet caiu, um Ctrl+C), o que já entrou fica, e o roteiro não continua sozinho:
-ele recusa rodar de novo com a importação em andamento. Continue pela mão: entre com a 900013 (com a senha; sem chave, entra
-direto), abra Membros → "Importar do sistema pago" e use "Continuar a importação". Os lotes não pedem a confirmação
-reforçada, então a chave não faz falta.
 
 1. **Anote a hora de início** (o "ponto de volta" para desfazer, item 7).
 2. **Acorde o banco:** abra a homologação e entre. O banco da homologação pausa sozinho; o primeiro pedido leva até 1 min.
 3. **Abra o F12 → Rede**, marque "Preservar log" e filtre por `importacao-membros`.
 4. **A prévia:** em Membros → "Importar do sistema pago", escolha `massa-homolog.csv`. Confira com o `plantio-homolog.json`:
-   o total, as de fora, as que entram e as com a próxima matrícula iguais ao gabarito; as possíveis repetidas, pelo menos o
-   do gabarito (39); os avisos gerais, os três do gabarito. Se sair alguma de fora a mais, veja o motivo na lista antes de
-   chamar de defeito: pode ser um CPF ou uma matrícula que a massa grande da homologação já tinha.
-   - **O aviso da maior matrícula do sistema** (27/11): na homologação a maior matrícula é a 900.060 (as contas de teste),
-     muito acima da massa (810001 em diante), então a prévia avisa que **quem recebe número novo começa na 900.061**. Ali é
-     esperado, e o gabarito diz esse número. Se a prévia disser outro, a homologação ganhou ficha acima de 900.060 depois
-     de 01/12: o número certo é a maior de hoje + 1 (confira antes de chamar de defeito). Na produção, que tem só as
-     matrículas 1 e 2, esse aviso não aparece: se aparecer no dia da importação de verdade, pare e pergunte antes de
-     confirmar.
+   o total, as de fora e as com a próxima matrícula iguais ao gabarito; as possíveis repetidas, pelo menos o do gabarito.
+   Se sair alguma de fora a mais, veja o motivo na lista antes de chamar de defeito: pode ser um CPF ou uma matrícula que a
+   massa grande da homologação já tinha.
+   - **O aviso da maior matrícula do sistema** (27/11): na homologação a massa grande vai até 799999, então a prévia avisa
+     que quem recebe número novo começa na 800.000. Ali é esperado (o gabarito conta quantas recebem número novo, não qual
+     número). Na produção, que tem só
+     as matrículas 1 e 2, esse aviso não aparece: se aparecer no dia, pare e pergunte antes de confirmar.
 5. **Confirme** (o 428). Os lotes rodam sozinhos: não feche a aba. Anote a hora do fim.
 6. **O resultado:** as importadas são o `entram` do gabarito; as de fora, o `problemas`.
 7. **Os tempos:** no F12, use "Exportar HAR" e rode `node tools/ensaio-importacao/ler-har.js ensaio.har`. Ele dá a prévia,
    cada lote, a média, o p95, o maior e quantos passaram de 30 s e de 45 s. **Apague o HAR depois:** ele tem o arquivo inteiro.
-   (O HAR do navegador sem cabeça já sai sem corpo, e o roteiro mostra o mesmo resumo no fim.)
 8. **O banco:** no portal do Azure, no `ieadespa-homolog`, olhe as métricas da janela do ensaio (CPU, E/S de log, E/S de
    dados, sessões e workers) e o Query Performance Insight (as 5 consultas mais pesadas pela CPU, pela duração e pelo
    número de execuções). **O Query Performance Insight não mostra as páginas lidas:** elas estão no Query Store do próprio
@@ -188,8 +180,7 @@ reforçada, então a chave não faz falta.
 
 ## 5. Homologação × produção
 
-A homologação é *serverless* (`GP_S_Gen5_1`: até 1 vCore, mínimo 0,5, pausa em 15 min, teto de 2 GB; conferido em
-01/12/2026); a produção é **Basic, 5 DTU**, bem menor. A distância entre a API e
+A homologação é *serverless* (1 vCore, pausa em 60 min); a produção é **Basic, 5 DTU**, bem menor. A distância entre a API e
 o banco é a mesma nas duas (o mesmo servidor `srv-app-sql`), então o tempo das chamadas vale para a produção. O trabalho do
 próprio banco não vale: o que passa folgado no *serverless* pode apertar no Basic.
 
@@ -197,56 +188,46 @@ Duas formas de levar o resultado à produção (decisão da conversa principal):
 
 - **A (sem mexer no banco):** fazer o ensaio como está e olhar a CPU e a E/S de log da homologação. Se ficarem baixas
   (abaixo de 25% de 1 vCore), o Basic aguenta.
-- **B (recomendada, o teste honesto):** passar a homologação para o Basic só durante o ensaio e voltar depois. Cada troca
-  leva alguns minutos e termina com uma queda curta da conexão; a homologação fica sem uso nesse tempo. **Nenhum push no
-  `homolog` durante a janela:** o deploy rodaria as migrações num banco Basic, no meio do ensaio.
-
-  **O que já foi lido (01/12/2026, só leitura):** `GP_S_Gen5_1`, mínimo 0,5 vCore, pausa em 15 min, teto de 2 GB, cópia de
-  segurança local (LRS); **229 MB usados** de 2 GB (240 MB reservados): cabe no Basic com folga.
-
-  **O custo** (a tabela pública de preços do Azure, *brazilsouth*, em 01/12/2026, em dólar):
-
-  | Nível | Preço | Uma janela de 3 h |
-  | --- | --- | --- |
-  | Basic | US$ 0,1948 por dia (cobrado por hora, ~US$ 0,008/h) | ~US$ 0,03 |
-  | *Serverless* (como está) | US$ 0,99134 por vCore-hora, com o mínimo de 0,5 vCore enquanto acordado | de US$ 1,50 a US$ 3,00 |
-
-  Ou seja, a forma B custa **menos** que deixar o ensaio no *serverless*: centavos de real. A troca em si não é cobrada.
-  Esquecer o banco no Basic custaria ~US$ 6 por mês (ele não pausa) e deixaria a homologação mais lenta; por isso o
-  comando de volta é o último passo do dia, e o `show` confere.
-
-  Os comandos `az` vão com a conta da igreja (`export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"`; ver `HOMOLOGACAO.md`).
-  **Só com o OK do responsável; nenhum foi executado até aqui**, fora os dois primeiros (só leitura):
+- **B (recomendada, o teste honesto):** passar a homologação para o Basic só durante o ensaio e voltar depois. Leva alguns
+  minutos, e a homologação fica fora do ar nesse tempo. O espaço usado precisa caber nos 2 GB do Basic (confira antes).
+  Os comandos `az` vão com a conta da igreja (`export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"`; ver `HOMOLOGACAO.md`):
 
   ```bash
-  # 1) anote como está e o espaço usado (só leitura)
+  # anote como está (o nível, o mínimo de vCore e a pausa) e o espaço usado
   az sql db show -g ieadespa -s srv-app-sql -n ieadespa-homolog \
     --query "{sku:currentServiceObjectiveName, minimo:minCapacity, pausa:autoPauseDelay, teto:maxSizeBytes}"
   az sql db list-usages -g ieadespa -s srv-app-sql -n ieadespa-homolog
-  # 2) para o Basic (logo antes do ensaio)
   az sql db update -g ieadespa -s srv-app-sql -n ieadespa-homolog --edition Basic --service-objective Basic --max-size 2GB
-  # 3) depois do ensaio, de volta ao que o passo 1 mostrou (em 01/12: mínimo 0,5, pausa 15, teto 2 GB)
+  # depois do ensaio, de volta ao que o primeiro comando mostrou (o mínimo, a pausa e o teto anotados)
   az sql db update -g ieadespa -s srv-app-sql -n ieadespa-homolog --edition GeneralPurpose --compute-model Serverless \
-    --family Gen5 --capacity 1 --min-capacity 0.5 --auto-pause-delay 15 --max-size 2GB
-  # 4) confira: o show do passo 1 tem de mostrar GP_S_Gen5_1, 0,5, 15 e 2 GB de novo
+    --family Gen5 --capacity 1 --min-capacity <o mínimo anotado> --auto-pause-delay 60 --max-size <o teto anotado>
   ```
 
-  No Basic, olhe o **DTU médio** no portal (o critério do item 8 é abaixo de 90%), em vez da CPU e da E/S de log do
-  *serverless*.
+## 6. A prova da permissão de ALTER (juntar fichas, #110)
 
-## 6. A prova da permissão de ALTER (juntar fichas)
+Juntar desliga por um instante a proteção do histórico das tabelas com gatilho (`DISABLE TRIGGER`), e o desfazer devolve as
+linhas arquivadas com o número de antes (`SET IDENTITY_INSERT`). Os dois pedem a permissão de ALTER na tabela. **Um par como a
+importação deixa** (só a ficha e as pendências) **não manda nenhum dos dois:** junta e desfaz com ou sem a permissão, e por isso
+não prova nada (revisão de 01/12/2026). E o desfazer **não tem botão na tela**: é a rota `POST /api/fichas-repetidas/desfazer`,
+só da Secretaria Geral, com a confirmação recente.
 
-Juntar fichas desliga por um instante a proteção do histórico (`DISABLE TRIGGER`). Isso exige a permissão de ALTER nas
-tabelas, e ela nunca foi provada no Azure.
+A prova tem duas partes:
 
-- **A prova:** em Membros → Cuidados → Fichas repetidas, escolha um par que a importação marcou como possível repetida.
-  Junte as duas, confira a ficha que ficou e use "desfazer a junção".
-- **Deu certo:** o ALTER existe para o usuário do banco da homologação.
-- **Falhou** com "O banco não deixou desligar a proteção do histórico": falta o ALTER. A importação pode ir; o juntar
-  espera a permissão, que se dá no banco com o OK do responsável.
-- **Para valer na produção:** confirmar se a produção e a homologação usam o **mesmo usuário do SQL** (o `SECRETS.md` fala
-  de uma senha só no servidor). Se for o mesmo, a prova da homologação vale para a produção. Se não, a primeira junção na
-  produção é a prova, logo depois da importação grande, com o "desfazer" à mão.
+1. **A leitura, que não muda nada no banco.** A tarefa manual do GitHub "Sistema - permissão do banco do juntar fichas (só
+   leitura)" (`.github/workflows/sistema-permissao-juntar.yml`), uma vez com `homologacao` e outra com `producao`. Ela pergunta
+   ao banco a permissão de quem está conectado, no esquema e em cada tabela, e imprime só números. **Vale a última linha:**
+   "PERMISSAO OK" ou "FALTA O ALTER (...)". Se o firewall do banco recusar o runner, é só disparar de novo. Ela usa o segredo da
+   conexão do deploy, que é o mesmo que o aplicativo usa (`SECRETS.md`: uma senha só no servidor SQL, gravada no aplicativo, no
+   GitHub e no cofre). Quem dispara: a conversa principal, avisando o responsável.
+2. **O par que exercita os dois comandos**, no ensaio do computador (`tools/ensaio-importacao/ensaio-localdb.js`, no fim): um par
+   de possíveis repetidas da importação ganha um consentimento de comunicação na ficha que sai e as duas entram no mesmo
+   ministério (`tools/ensaio-importacao/par-juntar.js`). O ensaio junta e desfaz pela rota de verdade e confere que o juntar mandou
+   o `DISABLE TRIGGER` e o desfazer, o `SET IDENTITY_INSERT`. O roteiro `tools/e2e-localdb/e2e-110-permissao-juntar.js` prova que a
+   leitura e o par dizem a mesma coisa: com o mesmo par, a junção falha sem o ALTER e passa com o ALTER no esquema.
+
+- **PERMISSAO OK nos dois bancos:** o juntar e o desfazer funcionam na nuvem.
+- **FALTA O ALTER:** a importação pode ir; o juntar espera a permissão, que se dá no banco com o OK do responsável
+  (`GRANT ALTER ON SCHEMA::dbo TO <o usuário da API>`). Nada estraga enquanto isso: a junção que falha volta inteira.
 
 ## 7. Como desfazer na homologação
 
@@ -274,14 +255,15 @@ item 5 mostra).
 - o resultado bate com o gabarito: as importadas, as de fora e as pendências;
 - o banco fica com a CPU e a E/S de log médias abaixo de 80% durante os lotes (no Basic, o DTU médio abaixo de 90%);
 - nenhuma consulta lê mais de 100 mil páginas numa execução (a consulta do Query Store do item 4, passo 8);
-- juntar e desfazer a junção funcionam.
+- a leitura da permissão diz "PERMISSAO OK" na homologação e na produção, e o par do ensaio junta e desfaz mandando os
+  dois comandos (item 6).
 
 **Não vai**, se acontecer qualquer um destes:
 
 - chamadas com erro ou tempo esgotado, mais de 3 seguidas, ou a importação presa;
 - as 6 mil pessoas levam mais de 90 min;
 - alguma conta diferente do gabarito (é defeito: corrigir antes de 16/12);
-- o juntar recusado por falta de ALTER (só o juntar não vai; a importação pode ir).
+- a leitura diz "FALTA O ALTER" (só o juntar não vai; a importação pode ir).
 
 **Se não for**, nesta ordem, até 16/12:
 
@@ -308,7 +290,8 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
 
 1. **A planilha do ensaio.** O plano fala de "a planilha do sistema pago para o ensaio de 05/12". A proposta deste roteiro:
    no ensaio, só a fictícia; a real só na conferência local (item 9).
-2. **O mesmo usuário do SQL** na produção e na homologação? É o que diz se a prova do ALTER vale para a produção (item 6).
+2. **Respondida pela leitura (#110):** a tarefa do GitHub confere cada banco com o segredo dele, então não depende de a produção e a
+   homologação usarem o mesmo usuário (item 6).
 3. **Respondida (ele, 26/11/2026): "Novo vai direto no sistema novo".** Há só a importação grande, de 16 a 18/12; não existe
    a importação complementar de 29 e 30/12. Depois da importação grande, cadastro novo só no sistema novo (as matrículas
    novas se liberam sozinhas quando ela conclui). Continua como está: depois de uma importação concluída, a prévia recusa
@@ -316,5 +299,10 @@ corrigem antes de 16/12. A importação de verdade é feita direto na produção
    faltaram" só serve à importação que parou no meio.
 4. **O limite de 45 s por chamada** é uma anotação, não uma medida. Com o orçamento de 10 s ele deixa de decidir, mas a prévia
    (uma chamada só) ainda depende dele.
-5. **O Basic durante o ensaio** (item 5, forma B): sim ou não. O custo é de centavos (menos que o *serverless*); o preço é
-   a homologação parada uns minutos na ida e na volta.
+5. **O Basic durante o ensaio** (item 5, forma B): sim ou não.
+6. **A mesma pessoa com duas matrículas, o nome diferente e sem CPF** (o achado do item 0). Enquanto ele não decide, fica como
+   está (a). As opções:
+   - (a) como está: entram as duas, e a secretaria junta quando perceber (em Fichas repetidas, o botão "Marcar como repetidas" e depois juntar);
+   - (b) a importação marca como **possível repetida** quem tem o mesmo primeiro e o mesmo último nome **e** o mesmo
+     nascimento, mesmo com matrículas diferentes. As duas entram do mesmo jeito; a segunda ganha a pendência para a secretaria
+     conferir. Os homônimos de nascimento diferente não são marcados. É uma mudança pequena na regra da prévia, com teste.

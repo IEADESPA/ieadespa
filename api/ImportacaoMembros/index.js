@@ -15,7 +15,7 @@
 // pendência ARROLAMENTO (shared/importacaoMembros.js e shared/importacaoMembrosDb.js).
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
-const { exigirGeral } = require("../shared/escopoRotas");
+const { exigirGeral, ehGeral } = require("../shared/escopoRotas");
 const db = require("../shared/importacaoMembrosDb");
 const { criarLimitador } = require("../shared/limiteTaxa");
 
@@ -27,6 +27,11 @@ const corpoDe = (req) => (req.body && typeof req.body === "object" && !Array.isA
 module.exports = async function (context, req) {
   const usuario = exigirGeral(req, context, "pessoas");
   if (!usuario) return;
+  // #147: a importação é da Secretaria Geral que CUIDA do cadastro (a prévia e a lista trazem os dados do arquivo): a Geral que só vê ("pessoas_ver") recebe 403
+  if (!ehGeral(auth.visaoParaAgir(usuario, "pessoas"))) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: "Você não tem permissão para isso. Fale com quem administra as Permissões." } };
+    return;
+  }
   const acao = String((context.bindingData && context.bindingData.acao) || "");
   const metodo = String(req.method || "GET").toUpperCase();
   const q = req.query || {};

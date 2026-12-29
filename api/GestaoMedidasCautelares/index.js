@@ -142,6 +142,7 @@ module.exports = async function (context, req) {
       const id = result.recordset[0].MedidaId;
 
       let cargosEncerrados = [];
+      let mandatosEncerrados = [];
       if (suspenderAcessoSistema) {
         // Ontem, não hoje: o login checa "AtivoAte < hoje" (mesmo padrão de vencimento de Assentos) — pra suspender JÁ no dia de hoje, precisa que a data fique
         // estritamente no passado. "Hoje" é o de Brasília, a mesma régua do login (sessaoLideranca.suspensa; shared/dataBrasilia.js).
@@ -151,6 +152,16 @@ module.exports = async function (context, req) {
                   OUTPUT DELETED.LiderancaId, CONVERT(varchar(10), DELETED.AtivoAte, 120) AS AtivoAteAnterior
                   WHERE MembroId = @membroId AND (AtivoAte IS NULL OR AtivoAte >= @h)`);
         cargosEncerrados = (fim.recordset || []).map((l) => ({ liderancaId: l.LiderancaId, ativoAteAnterior: l.AtivoAteAnterior || null }));
+        // FASE 10, a Estrutura (o B-2 do portão de 15/12/2026): quem entra pelo cargo da Estrutura (EstruturaMandatos, sem linha na Lideranca:
+        // shared/acessoPeloCargo.js) perde o acesso também. Os mandatos ainda valendo fecham hoje, como na vacância (shared/vacancia.js), com o motivo TIRADO
+        // e quem aplicou a medida: o cargo vago não mostra a causa (a medida cautelar não é a decisão do processo disciplinar). Antes da migração 432 (as
+        // bases antigas dos roteiros), nada a fechar.
+        const mandatos = await rq().input("membroId", sql.Int, membroId).input("h", sql.Date, hoje).input("por", sql.Int, usuario.membroId)
+          .query(`IF COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL
+                  UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > @h THEN Inicio ELSE @h END, Motivo = N'TIRADO', EncerradoPor = @por
+                  OUTPUT DELETED.MandatoId, CONVERT(varchar(10), DELETED.Fim, 120) AS Fim
+                  WHERE MembroId = @membroId AND EncerradoEm IS NULL AND Fim >= @h`);
+        mandatosEncerrados = (mandatos.recordset || []).map((m) => ({ mandatoId: m.MandatoId, fimAnterior: m.Fim }));
         // v7.6 — e as sessões abertas caem na hora (antes o token valia até expirar sozinho, 12 h).
         await auth.revogarSessoesDoMembro(executor, sql, membroId);
         // Trava 7-C — e as delegações que a pessoa RECEBEU ou DEU deixam de valer (a suspensa sai também da lista de quem recebe avisos por delegação, como o pedido
@@ -162,7 +173,7 @@ module.exports = async function (context, req) {
       await registrarAuditoriaNaTransacao(transacao, {
         tabela: "MedidasCautelares", registroId: id, acao: "Aplicou Medida Cautelar de Proteção Patrimonial (Art. 45)",
         usuarioId: usuario.membroId,
-        ...(suspenderAcessoSistema ? { dadosAntes: { cargos: cargosEncerrados } } : {}),
+        ...(suspenderAcessoSistema ? { dadosAntes: { cargos: cargosEncerrados, mandatos: mandatosEncerrados } } : {}),
         dadosDepois: { membroId, motivo, suspenderAcessoSistema: !!suspenderAcessoSistema, suspensaoContasBancarias: !!suspensaoContasBancarias, suspensaoChavesFisicas: !!suspensaoChavesFisicas }
       });
       return id;

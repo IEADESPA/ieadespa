@@ -117,7 +117,7 @@ async function dstCarregarListaAcao() {
   const porId = new Map((Array.isArray(p.distritos) ? p.distritos : []).map((d) => [Number(d.distritoId), d]));
   const lista = Array.isArray(l.distritos) ? l.distritos : [];
   if (!lista.length) {
-    alvo.innerHTML = "<p class='subtitle'>Nenhum Distrito cadastrado no seu alcance. O Distrito nasce no cadastro (Catálogos → Distritos, com os Quadrantes, as Regiões e as Áreas) e fica ativo pelo decreto da CLI, registrado aqui.</p>";
+    alvo.innerHTML = "<p class='subtitle'>Nenhum Distrito cadastrado no seu alcance. Os níveis acima da área (região, quadrante e distrito) estão desligados: a igreja ainda não os usa. O Distrito fica ativo pelo decreto da CLI, registrado aqui.</p>";
     return;
   }
   // o nome é o botão de abrir (primeira coluna: no celular ele não fica depois da coluna larga dos sinais)
@@ -197,7 +197,7 @@ function dstRenderFicha() {
     <h4>📍 Território (${dstH((terr.quadrantes || []).length)} Quadrante(s), ${dstH((terr.regioes || []).length)} Região(ões))</h4>
     ${congs.length ? `<div class="rolagem-tabela"><table class="tabela-frequencia"><thead><tr><th>Congregação</th><th>Área</th><th>Região</th><th>Quadrante</th></tr></thead><tbody>${congs.map((c) => `
       <tr><td>${dstH(c.nome)}${c.ativa ? "" : " <small>(inativa)</small>"}</td><td>${dstH(c.area)}</td><td>${dstH(c.regiao)}</td><td>${dstH(c.quadrante)}</td></tr>`).join("")}</tbody></table></div>`
-      : "<p class='subtitle'>Nenhuma congregação ligada: monte o território em Catálogos (Quadrantes → Regiões → Áreas).</p>"}
+      : "<p class='subtitle'>Nenhuma congregação ligada: falta montar o território (quadrantes, regiões e áreas).</p>"}
     <h4>🧭 CDE — Conselho Distrital Eclesiástico (Regimento, Art. 126-L, II)</h4>
     <ul><li>Pastor Distrital: ${dstPessoas(cde.pastor, "—")}</li>${Array.isArray(cde.interventor) && cde.interventor.length ? `<li>Interventor: ${dstPessoas(cde.interventor, "—")}</li>` : ""}
       <li>Vice-Presidentes de Quadrante: ${dstPessoas(cde.vices, "nenhum")}</li><li>Superintendentes Regionais: ${dstPessoas(cde.superintendentes, "nenhum")}</li></ul>
@@ -262,7 +262,7 @@ function dstEspec(chave) {
         conferir: (c) => {
           if (c.gatilho === "MILHAO" && !(Number(String(c.populacao || "").replace(/[.\s]/g, "")) > 1000000)) return "No gatilho (b), informe a população: mais de 1.000.000 de habitantes.";
           const congs = (d.territorio && Array.isArray(d.territorio.congregacoes)) ? d.territorio.congregacoes : [];
-          if (!legado && !congs.some((x) => x.ativa)) return "O Distrito ainda não cobre nenhuma congregação ativa: monte o território em Catálogos (Quadrantes → Regiões → Áreas) antes do decreto.";
+          if (!legado && !congs.some((x) => x.ativa)) return "O Distrito ainda não cobre nenhuma congregação ativa: monte o território (quadrantes, regiões e áreas) antes do decreto.";
           return null;
         },
         confirmar: () => (legado ? `Registrar o decreto da CLI para o Distrito "${nome}"? A partir deste mês o repasse das congregações do território deixa o Rateio Geral da Sede e vai para o Distrito, que repassa só o Dízimo Institucional.`

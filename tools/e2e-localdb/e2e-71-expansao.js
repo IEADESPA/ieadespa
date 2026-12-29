@@ -257,6 +257,7 @@ const avisos = (chave, membroId) => escalar("SELECT COUNT(*) FROM Notificacoes W
   r = guardar("decidirEmancipacao", await POST("decidir", { pedidoId: pEma, sessaoId: cliHoje, resultado: "APROVADO" }));
   ok(r.status === 200 && r.body.membrosTransferidos === 3, "a CLI aprovou: a congregação nasceu e os 3 membros passaram", [JSON.stringify(r.body)]);
   const betel = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Betel E2E'");
+  ok(await escalar("SELECT COUNT(*) FROM FinCentrosCusto WHERE CongregacaoId = @c AND Codigo = CONCAT(N'CONG_', @c) AND Tipo = 'CONGREGACAO'", { c: betel }) === 1, "a congregação nova nasceu com o centro de custo dela (#257)");
   lin = await um("SELECT * FROM Congregacoes WHERE CongregacaoId = @c", { c: betel });
   ok(lin.Ativa && lin.AreaId === area1 && lin.Endereco === "Rua A, 10" && lin.Estado === "PA" && lin.FundacaoAno === Number(hojeBr().slice(0, 4)) && (lin.Categoria || "CONGREGACAO") === "CONGREGACAO", "a congregação nova: ativa, na Área da Mãe, com o endereço da Extensão e o ano de fundação");
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId IN (@a, @b, @c) AND CongregacaoId = @n AND ExtensaoId IS NULL", { a: P.m1, b: P.m2, c: P.m3, n: betel }) === 3, "os membros da Extensão estão na congregação nova (e fora da Extensão)");

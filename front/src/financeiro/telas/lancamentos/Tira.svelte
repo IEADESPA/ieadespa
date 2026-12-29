@@ -1,6 +1,7 @@
 <!-- A faixa do bloco no alto da planilha (r24-lancamento, opção 1): o bloco, os 50 quadradinhos com a cor de cada folha (o mês anterior, o "mês
      posterior", o mês da planilha, a próxima, as livres), a legenda que o servidor escreve, na ordem do papel, e o "Dia do lançamento" (hoje, ou
-     outro dia do mês de agora ou do anterior, nunca depois de hoje). -->
+     outro dia do mês de agora ou do anterior, nunca depois de hoje). No celular (#163), um embaixo do outro: o bloco, os quadradinhos em duas
+     fileiras e o dia, na largura inteira. -->
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
   import type { TiraBloco } from "../../tipos";
@@ -14,11 +15,12 @@
     minimo: string;
     desligado: boolean;
     ondia: (d: string) => void;
+    celular?: boolean;
   }
-  let { tira, dia, hoje, minimo, desligado, ondia }: Props = $props();
+  let { tira, dia, hoje, minimo, desligado, ondia, celular = false }: Props = $props();
 </script>
 
-<section class="tira" aria-label="O bloco e o dia do lançamento">
+<section class="tira" class:cel={celular} aria-label="O bloco e o dia do lançamento">
   {#if tira}
     <Icone nome="livro" tam={18} traco={2} />
     <div class="bloco"><strong>Bloco {folhaTxt(tira.numero)}</strong><span>{folhaTxt(tira.primeiraFolha)} a {folhaTxt(tira.ultimaFolha)}</span></div>
@@ -59,6 +61,12 @@
   :global(html[data-tema="escuro"]) .q.antes { background: #1F4D48; }
   :global(html[data-tema="escuro"]) .q.posterior { background: #93C5FD; }
   .esp { flex: 1; }
+  .cel { flex-wrap: wrap; gap: 8px 10px; padding: 8px 10px; }
+  .cel .faixa { flex-basis: 100%; }
+  .cel .quadros { flex-wrap: wrap; max-width: 275px; row-gap: 3px; }
+  .cel .esp { display: none; }
+  .cel .dia { width: 100%; }
+  .cel .caixa { height: 44px; }
   .dia { display: flex; flex-direction: column; gap: 3px; flex: none; width: 206px; }
   .rot { font-size: 12px; font-weight: 600; color: var(--sv-titulo); }
   .caixa { position: relative; height: 34px; border: 1px solid var(--sv-campo-borda); border-radius: 9px; background: var(--sv-campo); display: flex; align-items: center; gap: 7px; padding: 0 10px; font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); }

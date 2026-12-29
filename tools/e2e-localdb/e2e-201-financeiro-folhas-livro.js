@@ -174,6 +174,23 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
     ok(r.status === 422 && r.body.mensagem === "Informe a primeira folha em branco do bloco.", `a parcial com a primeira em branco = ${JSON.stringify(lixo)} é recusada`, r.body);
   }
   ok((await retratoFin()) === antes1, "as devoluções recusadas não mexeram no banco");
+  // #91: a lista do rastreio é quem levou o bloco e a liderança ATIVA da congregação dele. Quem lidera outra congregação e quem já saiu da liderança
+  // desta têm a mesma recusa da matrícula que não existe, e nada se grava
+  // (uma linha de liderança por pessoa, UX_Lideranca_Membro: a liderança de teste vai para alguém que ainda não tinha nenhuma)
+  const OUTRA = Number(await escalar(`SELECT TOP 1 m.MembroId FROM MembroReferencia m WHERE m.MembroId NOT IN (${TESOUREIRA_LOCAL}, ${TESOUREIRO_GERAL})
+    AND NOT EXISTS (SELECT 1 FROM Lideranca l WHERE l.MembroId = m.MembroId) ORDER BY m.MembroId`));
+  await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) SELECT TOP 1 @m, PapelId, 'CONGREGACAO', @c FROM Papeis WHERE Nome = 'Tesoureiro'`,
+    { m: OUTRA, c: BETA });
+  const antesLista = await retratoFin();
+  const devDeOutra = await POST(H, "devolver", geral, { primeiraFolha: 70051, pessoa: { membroId: OUTRA } });
+  ok(OUTRA > 0 && devDeOutra.status === 422 && JSON.stringify(devDeOutra.body) === JSON.stringify(devSemCadastro.body),
+    "devolver: quem é da liderança de outra congregação tem a mesma recusa da matrícula que não existe", { OUTRA, resposta: devDeOutra.body });
+  await q(`UPDATE Lideranca SET EscopoId = @c, AtivoAte = '2020-01-31' WHERE MembroId = @m`, { m: OUTRA, c: VILA_NOVA });
+  const devJaSaiu = await POST(H, "devolver", geral, { primeiraFolha: 70051, pessoa: { membroId: OUTRA } });
+  ok(devJaSaiu.status === 422 && JSON.stringify(devJaSaiu.body) === JSON.stringify(devSemCadastro.body),
+    "devolver: quem já saiu da liderança da congregação do bloco tem a mesma recusa da matrícula que não existe", devJaSaiu.body);
+  ok((await retratoFin()) === antesLista, "devolver: as recusas da liderança de outra congregação e da que já saiu não gravaram nada");
+  await q(`DELETE FROM Lideranca WHERE MembroId = @m`, { m: OUTRA });
   await lancarDireto(b1401, 70051, 70100, [70091]);
   const antes2 = await retratoFin();
   r = await POST(H, "devolver", geral, { primeiraFolha: 70051, pessoa: { nome: "Lia Fontes" }, parcial: true, primeiraEmBranco: 70091 });

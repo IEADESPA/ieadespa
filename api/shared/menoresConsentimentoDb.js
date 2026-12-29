@@ -9,6 +9,7 @@
 // Os dois comandos que gravam (concedir e revogar) conferem as condições NO MESMO comando do INSERT, com trava de intervalo (UPDLOCK, HOLDLOCK): dois cliques ou
 // dois responsáveis ao mesmo tempo não duplicam a linha, e um responsável revogado no meio do caminho não consegue gravar.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
 const vol = require("./voluntariado");
@@ -232,7 +233,7 @@ async function revogarSaudeNaTransacao(pool, linha) {
   const t = new sql.Transaction(pool);
   await t.begin();
   const rq = () => new sql.Request(t);
-  const desfazer = async () => { try { await t.rollback(); } catch (_) { /* já desfeita */ } };
+  const desfazer = async () => { await desfazerTransacao(t); };
   try {
     if (!(await ck.travarSaude(rq, [linha.menorId]))) { await desfazer(); return { id: null, ocupado: true }; }
     const id = await inserirLinha({ request: rq }, linha);

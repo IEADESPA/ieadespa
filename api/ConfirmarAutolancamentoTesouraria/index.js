@@ -15,6 +15,7 @@ const { getPool, sql } = require("../shared/db");
 const tesouraria = require("../shared/tesouraria");
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (#158, portão de 10/12/2026)
   const id = context.bindingData.id;
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;

@@ -185,6 +185,8 @@
     {@render funcao()}
     {@render muda()}
     {@render botao()}
+    <!-- o "Pular esta" do cabeçalho do notebook, embaixo do botão principal no celular (#163) -->
+    <Botao tipo="linha" icone="seta" largo desligado={!resp?.proxima || enviando} onclick={pular}>Pular esta</Botao>
   {:else}
     {@render quem()}
     <div class="colunas">

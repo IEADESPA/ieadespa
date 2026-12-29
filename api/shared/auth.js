@@ -90,6 +90,21 @@ function marcarRevogadas(sids) {
     estadoRevogacao.locais.set(normalizarSid(sid), agora);
   }
 }
+// O UPDATE feito DENTRO de uma transação só vale no commit (a issue #200, item 5): marcar antes derrubava, por até 60 s, quem a transação desfeita
+// não tirou. O pedido do mssql guarda em `parent` a transação (ou o pool, fora dela) e a transação avisa "commit" só no commit que gravou (o
+// desfazerTransacaoDriver.test.js prende os dois ao driver de verdade). Um aviso só por transação, que junta as sessões de todas as chamadas.
+const marcasNaTransacao = new WeakMap();
+function marcarQuandoGravar(pedido, sids) {
+  const transacao = pedido && pedido.parent;
+  if (!transacao || typeof transacao.commit !== "function" || typeof transacao.once !== "function") return marcarRevogadas(sids);
+  let pendentes = marcasNaTransacao.get(transacao);
+  if (!pendentes) {
+    pendentes = [];
+    marcasNaTransacao.set(transacao, pendentes);
+    transacao.once("commit", () => { marcasNaTransacao.delete(transacao); marcarRevogadas(pendentes); });
+  }
+  pendentes.push(...sids);
+}
 async function lerRevogadas(pool) {
   const r = await pool.request().query(`
     SELECT SessaoId FROM SessoesAtivas
@@ -157,7 +172,8 @@ async function criarSessao(pool, sql, info, dispositivoInfo) {
 // Derruba TODAS as sessões abertas de uma pessoa (cargo removido/alterado/suspenso, delegação cancelada, saiu do rol, PIN redefinido pela Secretaria...).
 // `exceto`: o sid que fica (troca da própria senha: as OUTRAS caem, a atual continua). Devolve quantas caíram.
 async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
-  const r = await pool.request()
+  const pedido = pool.request();
+  const r = await pedido
     .input("membroId", sql.Int, membroId)
     .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
@@ -167,14 +183,32 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
-  marcarRevogadas(sids);
+  marcarQuandoGravar(pedido, sids);
+  return sids.length;
+}
+
+// O mesmo, para VÁRIAS pessoas numa consulta só (o perfil de um cargo mudou: caem as sessões de quem está nele). Lista vazia não consulta.
+async function revogarSessoesDosMembros(pool, sql, membroIds) {
+  const ids = [...new Set((membroIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) return 0;
+  const pedido = pool.request();
+  const r = await pedido
+    .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
+    .query(`
+      UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
+      OUTPUT INSERTED.SessaoId
+      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0
+        AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())`);
+  const sids = (r.recordset || []).map((l) => l.SessaoId);
+  marcarQuandoGravar(pedido, sids);
   return sids.length;
 }
 
 // Derruba as sessões abertas de TODO MUNDO (o token carrega nomes de congregação e permissões de papel: renomear congregação, mudar a hierarquia ou as
 // permissões de um papel deixaria tokens velhos alcançando o que não devem). `exceto`: a sessão de quem fez a mudança (é do nível geral e segue trabalhando).
 async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
-  const r = await pool.request()
+  const pedido = pool.request();
+  const r = await pedido
     .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
@@ -183,7 +217,7 @@ async function revogarTodasAsSessoes(pool, sql, { exceto } = {}) {
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())
         AND (@exceto IS NULL OR SessaoId <> @exceto)`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
-  marcarRevogadas(sids);
+  marcarQuandoGravar(pedido, sids);
   return sids.length;
 }
 
@@ -260,7 +294,16 @@ function concessoesDaVisao(usuario) {
 // seguido de conferência de escopo com o `usuario` de outra permissão.
 function visaoDaPermissao(usuario, chaves) {
   if (!usuario) return null;
-  const lista = Array.isArray(chaves) ? chaves : [chaves];
+  return herdarLeitura(visaoDasChaves(usuario, comAPermissaoDeVer(usuario, Array.isArray(chaves) ? chaves : [chaves])), usuario);
+}
+// #147: a visão para AGIR — só as concessões com a permissão de verdade, mesmo num pedido de leitura ("pessoas_ver" e "financeiro_ver" não contam), e sem a
+// marca de leitura (as visões tiradas dela também não contam o só ver). Para o GET que é ato (emitir o documento que grava o protocolo) ou que mostra o que
+// quem só vê não vê (o CPF inteiro), e para os botões que a resposta liga (decidir, cancelar).
+function visaoParaAgir(usuario, chave) {
+  if (!usuario) return null;
+  return visaoDasChaves(usuario, [chave]);
+}
+function visaoDasChaves(usuario, lista) {
   const vigentes = concessoesVigentes(usuario);
   const escolhidas = vigentes.filter((c) => lista.some((k) => listaDePermissoes(c).includes(k)));
   if (escolhidas.length === 0) return null;
@@ -275,7 +318,34 @@ function restringirVisao(usuario, filtro) {
   if (escolhidas.length === 0) return null;
   const base = {};
   for (const k of Object.keys(usuario)) if (!CAMPOS_DA_VISAO.includes(k)) base[k] = usuario[k];
-  return montarVisao(base, concessoesVigentes(usuario), escolhidas);
+  return herdarLeitura(montarVisao(base, concessoesVigentes(usuario), escolhidas), usuario);
+}
+
+// O Financeiro só para VER (issue #142, decisão do Presidente de 09/12/2026): o Secretário Geral (e quem tiver "financeiro_ver") vê o Financeiro; quem lança, fecha e paga
+// é a Tesouraria Geral. A permissão "financeiro_ver" vale como "financeiro" só num pedido de LEITURA (GET ou HEAD): o exigirLogin marca a visão do pedido (uma
+// propriedade não enumerável, fora do JSON da sessão) e cada visão tirada dela herda a marca. Num pedido que grava, "financeiro_ver" não vale nada: 403, como
+// quem não tem a permissão. Um lugar só, para as rotas antigas e as novas do Financeiro (todas pedem "financeiro" por exigirPermissao, exigirAlgumaPermissao,
+// exigirGeral, visaoDaPermissao ou temPermissao). A tesouraria dos departamentos ("tesouraria_departamental", Financeiro › Saídas) também é Financeiro: ver sim,
+// lançar e pagar não.
+// O cadastro de membros só para VER (#147, decisão do responsável de 10/12/2026): "pessoas_ver" vale como "pessoas" do mesmo jeito (o Pastor de Área vê o
+// cadastro do lugar dele; a Geral liga o editar na tela, em Catálogos › Papéis, marcando "pessoas"). O GET que é ato pede a permissão de verdade (visaoParaAgir).
+// As despesas da congregação só para VER (#137, a resposta de 18/12/2026): "despesas_ver" vale como "despesas" do mesmo jeito; a Geral liga uma ou outra no
+// perfil do cargo (a tela "Perfis de acesso") ou nas caixinhas de Catálogos › Papéis (migração 507).
+const PERMISSAO_DE_VER = { financeiro: "financeiro_ver", tesouraria_departamental: "financeiro_ver", pessoas: "pessoas_ver", despesas: "despesas_ver" };
+const METODOS_DE_LEITURA = new Set(["GET", "HEAD"]);
+function comAPermissaoDeVer(usuario, lista) {
+  if (!usuario._leitura) return lista;
+  const extras = [...new Set(lista.map((k) => PERMISSAO_DE_VER[k]).filter((k) => k && !lista.includes(k)))];
+  return extras.length ? [...lista, ...extras] : lista;
+}
+function herdarLeitura(visao, de) {
+  if (visao && de && de._leitura && !visao._leitura) Object.defineProperty(visao, "_leitura", { value: true, enumerable: false });
+  return visao;
+}
+function marcarLeitura(sessao, req) {
+  const metodo = req && typeof req.method === "string" ? req.method.toUpperCase() : "";
+  if (sessao && METODOS_DE_LEITURA.has(metodo) && !sessao._leitura) Object.defineProperty(sessao, "_leitura", { value: true, enumerable: false });
+  return sessao;
 }
 // O nível do CARGO PRÓPRIO (não o maior das concessões): é o que decide quais termos a pessoa assina (o Termo de Compromisso do Dirigente é do papel dela, não
 // de uma delegação recebida) — o mesmo que o login usa em termosPendentes.
@@ -419,7 +489,7 @@ function exigirLogin(req, context) {
     };
     return null;
   }
-  return sessao;
+  return marcarLeitura(sessao, req);   // #142: o pedido de leitura deixa "financeiro_ver" valer como "financeiro" (ver comAPermissaoDeVer)
 }
 
 // Número inteiro positivo na forma canônica (só dígitos, sem zero à esquerda nem espaço), como chega na rota ou na query, dentro do INT do SQL.
@@ -465,6 +535,26 @@ function exigirPermissao(req, context, chave) {
     return null;
   }
   return visao;
+}
+
+// #147: como exigirPermissao, mas só com a permissão de verdade, mesmo num GET (ver visaoParaAgir). Quem só vê recebe o mesmo 403 de quem não tem a permissão.
+function exigirPermissaoParaAgir(req, context, chave) {
+  const usuario = exigirLogin(req, context);
+  if (!usuario) return null;
+  const visao = visaoParaAgir(usuario, chave);
+  if (!visao) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: "Você não tem permissão para isso. Fale com quem administra as Permissões." } };
+    return null;
+  }
+  return visao;
+}
+
+// A rota que só grava confere o método no próprio handler (I-1 do portão de 10/12/2026): o GET e o HEAD levam a marca de leitura, que deixa o "só ver"
+// passar (#147), e o function.json sozinho não é a barreira. Outro método: 405, antes de olhar a sessão.
+function exigirPost(req, context) {
+  if (String((req && req.method) || "").toUpperCase() === "POST") return true;
+  context.res = { status: 405, body: { sucesso: false, mensagem: "Método não suportado." } };
+  return false;
 }
 
 // Uso: const usuario = exigirAlgumaPermissao(req, context, ["reunioes", "assembleia"]); if (!usuario) return;
@@ -540,7 +630,9 @@ function exigirNivelGlobal(req, context) {
 // As permissões que pedem a chave do aparelho como a Geral, seja qual for o nível do cargo (decisão do Presidente de 04/12/2026: o Conselho Fiscal vê os
 // livros e as fotos das notas). Valem para a entrada (shared/entradaPessoa.pedeChave) e para a confirmação reforçada.
 const PERMISSOES_COM_CHAVE = Object.freeze(["conselho_fiscal"]);
-const confirmarCom = (sessao) => (nivelDoCargoProprio(sessao) === "GLOBAL" || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
+// O cargo da Geral posto na Estrutura (#242) é um cargo da Geral como o de Permissões.
+const temCargoDaGeral = (sessao) => nivelDoCargoProprio(sessao) === "GLOBAL" || concessoesVigentes(sessao).some((c) => c.origem === "CARGO" && c.nivel === "GLOBAL");
+const confirmarCom = (sessao) => (temCargoDaGeral(sessao) || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
 
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
@@ -557,5 +649,5 @@ function exigirFatorRecente(req, context) {
   return false;
 }
 
-module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
-  visaoDaPermissao, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };
+module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarSessoesDosMembros, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+  visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, exigirPost, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

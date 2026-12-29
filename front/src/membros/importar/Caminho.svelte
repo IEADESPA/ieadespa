@@ -1,7 +1,9 @@
 <!-- O caminho da importação (r27): os 4 passos. No notebook, 4 caixas lado a lado (a de agora em dourado); no celular, as bolinhas ligadas
      por um traço e "Passo X de 4: ...". A bola tem sempre o número: verde (feito), dourada (agora) ou só o contorno (depois).
-     `voltar`: o passo feito que se pode abrir de novo (só o 1, enquanto nada foi gravado). -->
+     `voltar`: o passo feito que se pode abrir de novo (só o 1, enquanto nada foi gravado); no notebook, a caixa do passo 1 vira botão; no celular,
+     o "Voltar ao passo 1" embaixo de "Passo X de 4" (portão de 15/12, B-1: as bolinhas são pequenas demais para o dedo). -->
 <script lang="ts">
+  import Icone from "../../comum/Icone.svelte";
   interface Props { agora: 1 | 2 | 3 | 4; celular: boolean; onvoltar?: (() => void) | null }
   let { agora, celular, onvoltar = null }: Props = $props();
 
@@ -19,6 +21,9 @@
       {/each}
     </ol>
     <p class="onde"><strong>Passo {agora} de 4:</strong> {atual[0]} · {atual[1]}</p>
+    {#if onvoltar && agora > 1}
+      <button type="button" class="voltar" onclick={onvoltar} aria-label="Voltar ao passo 1: {PASSOS[0][0]}"><Icone nome="voltar" tam={15} traco={2.2} />Voltar ao passo 1</button>
+    {/if}
   </div>
 {:else}
   <ol class="caixas" aria-label="Os passos da importação">
@@ -58,4 +63,7 @@
   .traco.feito { background: var(--imp-verde); }
   .onde { font-size: 12.5px; color: var(--sv-texto); line-height: 1.35; }
   .onde strong { color: var(--sv-titulo); }
+  .voltar { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px;
+    font-size: 13px; font-weight: 700; color: var(--sv-link); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .voltar:focus-visible { outline: 3px solid var(--sv-ouro); outline-offset: 2px; border-radius: 6px; }
 </style>

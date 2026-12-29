@@ -24,9 +24,10 @@
 // deles e sai dos que já tinha (a rotina e cada ato da Diretoria); o pedido com sinal de risco sobre criança, ou feito por um menor, fica só com o nível geral, longe de quem tem
 // pendência ou é envolvido de incidente aberto, e a Proteção de crianças é avisada do prazo do Conselho Tutelar; o mural do site responde sem abrir o banco quando não precisa.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const cp = require("./cuidadoPastoral");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { notificarAgora, lerPrazoDias } = require("./canaisDb");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 const { ancestraisTerritoriais } = require("./escopo");
@@ -47,9 +48,6 @@ const ENCERRADOS_DIAS = 90;                 // a aba "encerrados" mostra os últ
 
 const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const mesmo = (a, b) => a != null && b != null && Number(a) === Number(b);
@@ -126,7 +124,7 @@ async function liderancaDoTerritorio(pool, congregacaoId) {
     .input("rg", sql.Int, anc.regiaoId || null).input("q", sql.Int, anc.quadranteId || null).input("d", sql.Int, anc.distritoId || null).query(`
     SELECT DISTINCT l.EscopoTipo, m.MembroId AS membroId, m.Nome AS nome, m.Email AS email, m.CargoMinisterial
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)) AND l.DepartamentoId IS NULL
+    WHERE (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO' AND ${acessoVigente("l")} AND l.DepartamentoId IS NULL
       AND ((l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c) OR (l.EscopoTipo = 'AREA' AND l.EscopoId = @a) OR (l.EscopoTipo = 'REGIAO' AND l.EscopoId = @rg)
         OR (l.EscopoTipo = 'QUADRANTE' AND l.EscopoId = @q) OR (l.EscopoTipo = 'DISTRITO' AND l.EscopoId = @d) OR l.EscopoTipo = 'GLOBAL')`);
   const t = { CONGREGACAO: [], AREA: [], REGIAO: [], QUADRANTE: [], DISTRITO: [], GERAL: [] };
@@ -145,7 +143,7 @@ async function dirigenteDa(pool, congregacaoId) {
   return (await pool.request().input("c", sql.Int, congregacaoId).input("papel", sql.NVarChar(100), PAPEL_DIRIGENTE).query(`
     SELECT TOP 1 m.MembroId AS membroId, m.Nome AS nome, m.Email AS email FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = @papel
     JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @c AND m.Status = 'ATIVO' AND ${acessoVigente("l")}
     ORDER BY l.LiderancaId DESC`)).recordset[0] || null;
 }
 async function ehPastor(pool, membroId) {
@@ -955,7 +953,7 @@ async function listarPedidos(pool, { ver, situacao = "AGUARDANDO", congregacaoId
   const rq = pool.request().input("eu", sql.Int, ver.membroId);
   const cond = ["p.AnonimizadoEm IS NULL", "(p.SolicitanteMembroId IS NULL OR p.SolicitanteMembroId <> @eu)"];
   if (situacao === "RISCO") cond.push("p.Risco = 1");
-  else if (situacao === "APROVADOS") cond.push("p.Moderacao = 'APROVADO' AND p.BoletimAte >= CAST(DATEADD(HOUR, -3, SYSUTCDATETIME()) AS DATE)");
+  else if (situacao === "APROVADOS") cond.push(`p.Moderacao = 'APROVADO' AND p.BoletimAte >= ${HOJE_BRASILIA_SQL}`);
   else if (situacao === "TODOS") cond.push("p.CriadoEm >= DATEADD(DAY, -90, SYSUTCDATETIME())");
   else cond.push("p.Moderacao = 'AGUARDANDO' AND p.Risco = 0");
   if (congregacaoId) { rq.input("c", sql.Int, congregacaoId); cond.push("p.CongregacaoId = @c"); }
@@ -1178,7 +1176,7 @@ async function regioesSemSuperintendente(pool) {
     FROM Regioes rg JOIN Areas a ON a.RegiaoId = rg.RegiaoId JOIN Congregacoes c ON c.AreaId = a.AreaId AND c.Ativa = 1
     WHERE NOT EXISTS (SELECT 1 FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
                       WHERE l.EscopoTipo = 'REGIAO' AND l.EscopoId = rg.RegiaoId AND (',' + p.Permissoes + ',') LIKE @perm AND m.Status = 'ATIVO'
-                        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)))
+                        AND ${acessoVigente("l")})
     GROUP BY rg.RegiaoId, rg.Nome ORDER BY rg.Nome`);
   return r.recordset.map((x) => ({ regiaoId: x.RegiaoId, nome: x.Nome, congregacoes: Number(x.Congregacoes) || 0 }));
 }

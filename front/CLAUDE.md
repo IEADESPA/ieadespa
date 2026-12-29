@@ -13,6 +13,8 @@ Svelte + TypeScript; o servidor (`api/`) e o banco ficam. O código está no ram
   `tokens.css` (cores, letras e espaços). Peça usada por dois módulos vai para `comum/`.
 - `src/financeiro.ts` e `src/financeiro/` (22/11/2026): o Financeiro novo ("Finanças"), no ramo `v10-financeiro-svelte`; o plano em
   `docs/plano/financeiro-construcao.md`.
+  Quem só VÊ (#142, `financeiro_ver`, o Secretário Geral): `soVeOFinanceiro()` (`estado.svelte.ts`, regra em `soVer.ts`); toda tela que grava
+  esconde lançar, fechar e pagar por ela (a guarda em `api/shared/__tests__/finSoVerTela.test.js`; a prova, `SO=sover` em `tools/front-financeiro`).
 - `vite.config.ts`: cada módulo é uma entrada e sai em `app/svelte/<módulo>.js`; o estilo de todos sai num arquivo só, `telas.css`; a casca
   (`app/modulos/casca.js`, `abrirModuloSvelte`) carrega o módulo só quando a pessoa entra nele.
 - `scripts/carimbo.mjs`: grava `app/svelte/carimbo.json` com o hash do fonte; `--conferir` diz se a saída bate.

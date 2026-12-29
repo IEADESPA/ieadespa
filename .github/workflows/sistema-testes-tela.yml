@@ -79,7 +79,9 @@ jobs:
           path: tools/csp-e2e/planos
           # v2 (07/10/2026, vD.6): o retrato ganhou a rolagem lateral — plano e transcritos antigos não comparam
           # v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v3
+          # v4 (17/12/2026, #183): a espera conta a carga do módulo Svelte — a base feita com a espera antiga podia parar em "Abrindo …"
+          # (anda junto com a VERSAO_PLANO do tools/csp-e2e/rodar.js e com as outras três chaves deste arquivo)
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v4
 
       - name: Descobrir o plano da base (processo próprio; com cache, só reaproveita)
         working-directory: tools/csp-e2e
@@ -109,7 +111,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v3
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v4
 
   # vD.6 (07/10/2026): as mesmas ações do perfil MEMBRO numa janela de celular (360×740). Além de tudo o que a
   # rodada de cima compara, cada tela traz a rolagem lateral em px: uma tela que passou a estourar a largura do
@@ -149,7 +151,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v3
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v4
 
       - name: Descobrir o plano da base em janela de celular (processo próprio; com cache, só reaproveita)
         working-directory: tools/csp-e2e
@@ -181,4 +183,4 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v3
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v4

@@ -67,6 +67,19 @@ describe("auth.js — o conjunto de sessões encerradas", () => {
     await auth.revogarSessoesDoMembro(pool, sqlFalso, 9, { exceto: "abc-123" });
     expect(chamadas[0].inputs.exceto).toBeNull();
   });
+  test("revogarSessoesDosMembros (M-1 da Estrutura): as de várias pessoas numa consulta só; lista vazia não consulta", async () => {
+    const { pool, chamadas } = criarPoolFalso([[{ SessaoId: SID.outra }, { SessaoId: SID.delegado }]]);
+    expect(await auth.revogarSessoesDosMembros(pool, sqlFalso, [1, 2, 2, "x", 0])).toBe(2);
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0].sql).toMatch(/WHERE MembroId IN \(SELECT CAST\(value AS INT\) FROM OPENJSON\(@ids\)\) AND Encerrada = 0/);
+    expect(chamadas[0].sql).toMatch(/AND \(CriadoEm >= DATEADD\(hour, -13, SYSUTCDATETIME\(\)\) OR LembrarAte > SYSUTCDATETIME\(\)\)/);
+    expect(JSON.parse(chamadas[0].inputs.ids)).toEqual([1, 2]);
+    expect(auth.getSessao(sessaoDe(1, SID.outra))).toBeNull();
+    expect(auth.getSessao(sessaoDe(2, SID.delegado))).toBeNull();
+    const vazio = criarPoolFalso([]);
+    expect(await auth.revogarSessoesDosMembros(vazio.pool, sqlFalso, [])).toBe(0);
+    expect(vazio.chamadas).toHaveLength(0);
+  });
   test("revogarTodasAsSessoes: todas as abertas e recentes, menos a de quem mudou", async () => {
     const { pool, chamadas } = criarPoolFalso([[{ SessaoId: SID.outra }, { SessaoId: SID.delegado }]]);
     expect(await auth.revogarTodasAsSessoes(pool, sqlFalso, { exceto: SID.atual })).toBe(2);

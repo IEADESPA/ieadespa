@@ -11,10 +11,11 @@
 //   - cada leitura do relato fica registrada (quem e quando), nunca o conteúdo.
 // O módulo de aptidão (ministerioMenoresDb) é carregado sob demanda para não criar ciclo.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const pm = require("./protecaoMenores");
 const mm = require("./ministerioMenores");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { notificarAgora } = require("./canaisDb");
 const { gerarProtocolo } = require("./ouvidoria");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
@@ -33,9 +34,6 @@ const CAUTELAR_LEMBRETE_DIAS = 3;           // afastamento sem decisão do Comit
 
 const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 const iso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const destinatarioDe = (m) => ({ membroId: m.membroId != null ? m.membroId : m.MembroId, nome: m.nome != null ? m.nome : m.Nome, email: m.email !== undefined ? m.email : m.Email });
 
@@ -52,7 +50,7 @@ async function destinatariosDaGestao(pool, { congregacaoId = null, excluirMembro
       SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email
       FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
       WHERE (',' + p.Permissoes + ',') LIKE @permissao AND l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = @cong
-        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))`)).recordset;
+        AND ${acessoVigente("l")}`)).recordset;
   }
   const fora = new Set((excluirMembroIds || []).map(Number));
   const vistos = new Set();
@@ -604,7 +602,7 @@ async function vincularEnvolvido(pool, { incidenteId, membroId, ver }) {
 async function comiteComposicao(pool) {
   const r = await pool.request().input("papel", sql.NVarChar(80), PAPEL_COMITE).query(`
     SELECT DISTINCT m.MembroId, m.Nome, m.CargoMinisterial FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-    WHERE p.Nome = @papel AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)) ORDER BY m.Nome`);
+    WHERE p.Nome = @papel AND ${acessoVigente("l")} ORDER BY m.Nome`);
   const membros = r.recordset.map((x) => ({ membroId: x.MembroId, nome: x.Nome, cargoMinisterial: x.CargoMinisterial }));
   const avaliacao = pm.avaliarComposicao(membros);
   return { papel: PAPEL_COMITE, membros: membros.map((m) => ({ membroId: m.membroId, nome: m.nome, clerigo: pm.ehClerigo(m.cargoMinisterial) })), avaliacao };

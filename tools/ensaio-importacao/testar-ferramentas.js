@@ -112,6 +112,78 @@ console.log("== a maior matrícula do arquivo (o banco sem ficha nenhuma) ==");
     "sem fichas no banco, sem o aviso da maior matrícula do sistema", codigos(r));
 }
 
+console.log("== a massa realista de 300 pessoas (#79, decisão de 08/12/2026) ==");
+{
+  // as fichas do plantio, como o ensaio cria antes da prévia; o mesmo caminho da prévia de verdade
+  const mapas = (fichas) => ({
+    fichasPorMatricula: new Map(fichas.map((f) => [f.membroId, { nome: f.nome, cpf: f.cpf || null }])),
+    fichasPorCpf: new Map(fichas.filter((f) => f.cpf).map((f) => [f.cpf, f.membroId])),
+    fichasPorNome: new Map(fichas.map((f) => [regras.chaveNome(f.nome), f.membroId])),
+    fichasPorEmail: new Map(fichas.filter((f) => f.email).map((f) => [dadosUnicos.chaveEmail(f.email), f.membroId])),
+    fichasPorTelefone: new Map(fichas.filter((f) => f.telefone).map((f) => [dadosUnicos.chaveTelefone(f.telefone), f.membroId]))
+  });
+  const real = gerarMassa({ linhas: 300, congregacoes: CONGS, realista: true });
+  const { plantio } = real;
+  const R = plantio.realista || {};
+  const celulas = real.texto.replace(/^﻿/, "").split("\r\n").slice(1).filter(Boolean).map((l) => l.split(";"));
+  const porMatricula = new Map(celulas.map((c) => [c[0], c]));
+  const digitos = (v) => String(v || "").replace(/\D/g, "");
+  const ultimo = (nome) => String(nome || "").trim().split(/\s+/).pop();
+
+  ok(plantio.linhas === 300 && celulas.length === 300, "300 pessoas no arquivo", celulas.length);
+  ok(Array.isArray(R.familias) && R.familias.length >= 6, "pelo menos 6 famílias", R.familias && R.familias.length);
+  ok((R.familias || []).every((f) => f.matriculas.length >= 2 && f.matriculas.length <= 5), "cada família com 2 a 5 pessoas", (R.familias || []).map((f) => f.matriculas.length));
+  ok((R.familias || []).every((f) => new Set(f.matriculas.map((m) => digitos(porMatricula.get(m)[7]))).size === 1 && digitos(porMatricula.get(f.matriculas[0])[7]).length === 11),
+    "a família divide o mesmo celular (escrito de jeitos diferentes)");
+  ok((R.familias || []).every((f) => new Set(f.matriculas.map((m) => ultimo(porMatricula.get(m)[1]))).size === 1), "a família tem o mesmo último sobrenome");
+  ok((R.familias || []).every((f) => new Set(f.matriculas.map((m) => porMatricula.get(m)[2])).size === 1), "a família é da mesma congregação");
+  ok((R.familias || []).filter((f) => f.filhos.length).every((f) => f.filhos.every((m) => porMatricula.get(m)[8] === f.mae)),
+    "os filhos trazem o nome da mãe da família");
+  ok(Array.isArray(R.mesmaPessoa) && R.mesmaPessoa.length >= 3, "a mesma pessoa com duas matrículas, o nome escrito de outro jeito (pelo menos 3)", R.mesmaPessoa && R.mesmaPessoa.length);
+  ok((R.mesmaPessoa || []).every((d) => porMatricula.get(d.matriculas[0])[4] === porMatricula.get(d.matriculas[1])[4]
+    && porMatricula.get(d.matriculas[0])[1] !== porMatricula.get(d.matriculas[1])[1]
+    && porMatricula.get(d.matriculas[0])[2] !== porMatricula.get(d.matriculas[1])[2]), "a mesma data de nascimento, o nome diferente e outra congregação");
+  ok(Array.isArray(R.homonimos) && R.homonimos.length >= 2, "pessoas diferentes com o mesmo primeiro e último nome (pelo menos 2 pares)", R.homonimos && R.homonimos.length);
+  ok(Array.isArray(R.mesmoNomeSemAcento) && R.mesmoNomeSemAcento.length >= 2, "pessoas diferentes com o mesmo nome, uma escrita sem acento (pelo menos 2 pares)", R.mesmoNomeSemAcento && R.mesmoNomeSemAcento.length);
+  ok(Array.isArray(R.camposFaltando) && R.camposFaltando.length >= 4 && R.camposFaltando.every((m) => porMatricula.get(m)[4] === "" || porMatricula.get(m)[3] === ""),
+    "linhas sem o nascimento ou sem o sexo (pelo menos 4)", R.camposFaltando && R.camposFaltando.length);
+  ok(plantio.fichasNoBanco.some((f) => f.cpf && f.telefone && f.nome && !/Ensaio/.test(f.nome)), "pessoas já cadastradas no sistema com o nome, o CPF e o celular de verdade (de mentira)");
+
+  // o gabarito é exato pelas regras da prévia
+  const fichas = plantio.fichasNoBanco;
+  const maior = Math.max(...fichas.map((f) => f.membroId));
+  const { avisosDaPrevia } = require("./gerar-massa");
+  const g = { ...plantio.gabarito, ...avisosDaPrevia(plantio.gabarito, maior) };
+  conferirGabarito("realista 300", previaSemBanco(real.texto, { ...mapas(fichas), maiorMatriculaSistema: maior }), g);
+
+  // linha por linha (a regra de hoje): a família entra inteira, só a de menor matrícula com o celular; a mesma pessoa com duas matrículas e sem CPF entra
+  // DUAS vezes, sem aviso de possível repetida (o gabarito diz quantas: mesmaPessoaSemAviso); os homônimos entram os dois; o mesmo nome sem acento fica de fora
+  const congs = CONGS.map((nome, i) => ({ congregacaoId: i + 1, nome, ativa: true }));
+  const prep = regras.prepararArquivo(real.texto, { congregacoes: regras.mapaDeCongregacoes(congs), hojeISO: HOJE });
+  regras.classificar(prep.linhas, { ...mapas(fichas) });
+  const linhaDe = new Map(prep.linhas.map((l) => [String(l.matricula && l.matricula.texto != null ? l.matricula.texto : ""), l]));
+  const L = (m) => prep.linhas.find((l) => l.matricula && l.matricula.numero === Number(m));
+  void linhaDe;
+  ok((R.familias || []).every((f) => {
+    const ls = f.matriculas.map(L); const ordem = [...ls].sort((a, b) => a.matricula.numero - b.matricula.numero);
+    return ls.every((l) => l.acao === "NOVA") && ordem[0].dados.telefone && ordem.slice(1).every((l) => !l.dados.telefone && l.avisos.includes("CELULAR_REPETIDO_NO_ARQUIVO"));
+  }), "a família entra inteira; só a de menor matrícula fica com o celular, as outras entram sem ele (com o aviso)");
+  const semAviso = (R.mesmaPessoa || []).filter((d) => !d.comCpf);
+  ok(semAviso.every((d) => d.matriculas.map(L).every((l) => l.acao === "NOVA" && l.repetidaLinha == null && l.repetidaMembro == null)),
+    "a mesma pessoa com duas matrículas e sem CPF: as duas entram, sem aviso (a regra de hoje)");
+  ok(plantio.gabarito.mesmaPessoaSemAviso === semAviso.length && semAviso.length >= 2, "o gabarito diz quantas duplas entram sem aviso", plantio.gabarito.mesmaPessoaSemAviso);
+  ok((R.mesmaPessoa || []).filter((d) => d.comCpf).every((d) => d.matriculas.map(L).some((l) => l.avisos.includes("CPF_REPETIDO_NO_ARQUIVO"))),
+    "com o mesmo CPF, a segunda vira possível repetida");
+  ok((R.homonimos || []).every((par) => par.map(L).every((l) => l.acao === "NOVA" && l.repetidaLinha == null)), "os homônimos (primeiro e último nome iguais) entram os dois");
+  ok((R.mesmoNomeSemAcento || []).every((par) => { const [a, b] = par.map(L).sort((x, y) => x.matricula.numero - y.matricula.numero); return a.acao === "NOVA" && b.problemas.includes("NOME_REPETIDO_NO_ARQUIVO"); }),
+    "o mesmo nome escrito sem acento: a de matrícula maior fica de fora (a regra da #124)");
+  ok((R.camposFaltando || []).every((m) => L(m).acao === "NOVA"), "sem o nascimento ou o sexo, entra assim mesmo");
+  const outra = gerarMassa({ linhas: 300, congregacoes: CONGS, realista: true });
+  ok(outra.texto === real.texto, "a mesma semente dá o mesmo arquivo");
+  const sem = gerarMassa({ linhas: 300, congregacoes: CONGS });
+  ok(!sem.plantio.realista, "sem --realista, a massa é a de antes (sem as famílias)");
+}
+
 console.log("== as recusas ==");
 {
   let erro = "";

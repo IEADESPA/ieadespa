@@ -8,6 +8,7 @@
 // vistoria predial, AVCB e seguro). O banco está em shared/criseSegurancaDb.js; a rota, em GestaoCriseSeguranca.
 const crypto = require("crypto");
 const { validarTexto } = require("./comunicacao");
+const belem = require("./dataBrasilia");
 
 const PERMISSAO_CRISE = "crise_gestao";
 const PERMISSAO_SEGURANCA = "seguranca_congregacao";
@@ -83,23 +84,10 @@ function diasEntre(de, ate) {
   return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86400000);
 }
 const diaDe = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
-// O dia de Brasília de um INSTANTE (DATETIME2 gravado em UTC): o ato das 22h30 do dia 23 é do dia 23, não do 24 (UTC-3, sem horário de verão desde 2019).
-// Texto de só data ("2026-10-23") já é o dia: fica como está.
-function diaBrasilia(v) {
-  if (v == null || v === "") return null;
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-  const d = v instanceof Date ? v : new Date(v);
-  return isNaN(d) ? null : new Date(d.getTime() - 3 * 3600000).toISOString().slice(0, 10);
-}
-// Data e hora de Brasília como a tela manda ("2026-10-23T14:30", do campo datetime-local) -> instante (Date). Brasília não tem horário de verão desde 2019: UTC-3.
-function dataHoraBrasilia(v) {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) return null;
-  if (!dataValida(v.slice(0, 10))) return null;
-  const [h, min] = v.slice(11).split(":").map(Number);
-  if (h > 23 || min > 59) return null;
-  const d = new Date(`${v}:00-03:00`);
-  return isNaN(d) ? null : d;
-}
+// O dia de Brasília de um INSTANTE (DATETIME2 gravado em UTC): o ato das 22h30 do dia 23 é do dia 23, não do 24. Texto de só data ("2026-10-23") já é o dia.
+// Data e hora de Brasília como a tela manda ("2026-10-23T14:30", do campo datetime-local) -> instante (Date). A conta mora em shared/dataBrasilia.js (#161).
+const diaBrasilia = belem.diaBrasilia;
+const dataHoraBrasilia = belem.instanteDeBrasilia;
 // Endereço da internet da manifestação publicada: só http(s), sem espaço, sem usuário/senha.
 function linkValido(v) {
   if (v == null || v === "") return { link: null };

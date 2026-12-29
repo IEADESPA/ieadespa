@@ -4,7 +4,7 @@
  * Desenho aprovado: rodada 10, tela r10-site, opção "Formulário ao lado do convite" (à esquerda o convite e "como funciona" em 3 passos,
  * à direita o formulário; no celular, só o título e o formulário). Por decisão dele, o DEPARTAMENTO não é pedido: sai do nascimento,
  * do sexo e do estado civil, que por isso entram no lugar dele.
- * O navegador fala só com o site (/api/quero-me-cadastrar); o site repassa ao sistema, que confere tudo e põe na esteira da secretaria.
+ * O navegador fala só com o site (/api/quero-me-cadastrar); o site repassa ao sistema, que confere tudo e põe na esteira da secretaria; a ficha só nasce quando ela aceita.
  * Com a chave `cadastroPeloSite` desligada (src/config/site.ts, até a importação do cadastro), a página mostra só o aviso, sem o formulário;
  * o script abaixo para na primeira linha (não há formulário) e não chama nada.
  */
@@ -18,7 +18,7 @@ const allPosts = visiblePosts(await getAllMensagens());
 const passos = [
   ["Você manda os dados", "leva 2 minutos"],
   // o desenho dizia "recebe a matrícula por e-mail": esse e-mail não existe e, se existisse, contaria a quem digitou um CPF alheio que ele não tem ficha
-  ["O sistema confere", "se está tudo certo, a sua ficha é criada na hora"],
+  ["A secretaria confere", "a sua ficha é criada quando ela aceita, e a matrícula vem pela secretaria da sua congregação"],
   ["Se faltar algo", "a secretaria da sua congregação fala com você"],
 ];
 ---
@@ -119,6 +119,7 @@ const passos = [
             <div class="qc-pronto" data-qc-pronto tabindex="-1" hidden>
               <strong>Cadastro enviado</strong>
               <p data-qc-pronto-msg></p>
+              <p>A sua ficha é criada quando a secretaria aceita, e a matrícula vem por ela.</p>
             </div>
           </div>
         </div>
@@ -127,7 +128,7 @@ const passos = [
       <main id="content" class="qc-fechado">
         <div class="qc-fechado-caixa">
           <h1 class="qc-fechado-titulo">Cadastro de membros</h1>
-          <p class="qc-fechado-aviso">O cadastro pelo site abre depois de 18/12.</p>
+          <p class="qc-fechado-aviso">O cadastro pelo site abre em breve.</p>
         </div>
       </main>
     )
@@ -144,6 +145,9 @@ const passos = [
       let versao = "";
       const so = (v) => v.replace(/\D+/g, "");
       const avisar = (t, erro) => { status.textContent = t; status.classList.toggle("qc-erro", !!erro); };
+      // a recusa do envio fica embaixo do botão: no celular, com o botão na beira da tela, ela saía da vista. O foco volta ao botão (desligado
+      // durante o envio, ele o perdia): quem usa o teclado ou o leitor de tela continua de onde estava
+      const recusar = (t) => { avisar(t, true); botao.disabled = false; botao.focus({ preventScroll: true }); status.scrollIntoView({ block: "nearest" }); };
 
       // CPF e celular com a máscara enquanto se digita (o sistema confere de novo)
       form.cpf.addEventListener("input", () => {
@@ -156,9 +160,7 @@ const passos = [
       });
       const hoje = new Date();
       form.dataNascimento.max = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-      let visitante = "";
       const novoId = (bytes = 12) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
-      try { visitante = localStorage.getItem("ieadespaVisitanteCadastro") || ""; if (!visitante) { visitante = novoId(); localStorage.setItem("ieadespaVisitanteCadastro", visitante); } } catch { visitante = visitante || novoId(); }
       let tentativas = 0;
 
       // o texto do consentimento, como o sistema mandou (só texto, nunca HTML); "política de privacidade" vira o link da página de privacidade
@@ -182,6 +184,9 @@ const passos = [
         return envio.id;
       }
 
+      // o sistema manda na ordem das letras (1, 10, 11, 2...); a pessoa procura pelo número
+      const emOrdem = (lista) => [...lista].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+
       async function carregar() {
         let msgServidor = "";
         try {
@@ -192,7 +197,7 @@ const passos = [
           versao = j.consentimento.versao;
           mostrarTermo(form.querySelector("[data-qc-termo]"), termo);
           sel.replaceChildren(new Option("Escolha a sua congregação", ""));
-          for (const c of j.congregacoes) sel.add(new Option(c.area ? `${c.nome} (${c.area})` : c.nome, String(c.congregacaoId)));
+          for (const c of emOrdem(j.congregacoes)) sel.add(new Option(c.area ? `${c.nome} (${c.area})` : c.nome, String(c.congregacaoId)));
           sel.disabled = false;
           form.aceito.disabled = false;
           avisar("");
@@ -210,7 +215,7 @@ const passos = [
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         if (botao.disabled) return;
-        if (sel.disabled) { avisar("A lista de congregações ainda não carregou. Aguarde uns segundos e envie de novo.", true); return; }
+        if (sel.disabled) { recusar("A lista de congregações ainda não carregou. Aguarde uns segundos e envie de novo."); return; }
         if (!form.checkValidity()) {
           const primeiro = form.querySelector(":invalid");
           avisar(primeiro && primeiro.type === "checkbox" ? "Para enviar, marque que você autoriza a Igreja a guardar os dados." : "Preencha os campos marcados com * (o CPF com os 11 números).", true);
@@ -223,7 +228,7 @@ const passos = [
         const corpo = {
           nome: form.nome.value, cpf: so(form.cpf.value), email: form.email.value, telefone: so(form.telefone.value),
           dataNascimento: form.dataNascimento.value, sexo: form.sexo.value, estadoCivil: form.estadoCivil.value,
-          congregacaoId: form.congregacaoId.value, consentimento: { aceito: form.aceito.checked, versao }, site: form.site.value, visitante,
+          congregacaoId: form.congregacaoId.value, consentimento: { aceito: form.aceito.checked, versao }, site: form.site.value,
         };
         corpo.envio = idDoEnvio(corpo);
         try {
@@ -237,11 +242,10 @@ const passos = [
             pronto.focus();
             return;
           }
-          avisar(j.mensagem || "Não conseguimos enviar agora. Tente de novo em alguns minutos.", true);
+          recusar(j.mensagem || "Não conseguimos enviar agora. Tente de novo em alguns minutos.");
         } catch {
-          avisar("Sem conexão. Confira a internet e envie de novo.", true);
+          recusar("Sem conexão. Confira a internet e envie de novo.");
         }
-        botao.disabled = false;
       });
     })();
   </script>
@@ -274,7 +278,7 @@ const passos = [
   .qc-enviar:active { transform: scale(0.97); }
   .qc-enviar:disabled { opacity: 0.6; cursor: progress; }
   .qc-enviar:focus-visible { outline: 3px solid var(--qc-marinho); outline-offset: 2px; }
-  .qc-status { margin: 0; font-size: 0.85rem; min-height: 1.2em; color: var(--muted-foreground); }
+  .qc-status { margin: 0; scroll-margin-bottom: 72px; font-size: 0.85rem; min-height: 1.2em; color: var(--muted-foreground); }
   .qc-status.qc-erro { color: var(--danger); font-weight: 600; }
   .qc-previa { margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: var(--muted); border: 1px dashed var(--border-strong); font-size: 0.8rem; color: var(--warning); }
   .qc-pronto { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--muted); }
@@ -295,7 +299,7 @@ const passos = [
     .qc-sobre { display: block; margin: 0; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--qc-ouro); }
     .qc-titulo { font-size: 2.4rem; color: #fff; }
     .qc-tit-resto { display: block; }
-    .qc-passos { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .qc-passos { display: flex; flex-direction: column; gap: 10px; max-width: 420px; margin: 0; padding: 0; list-style: none; }
     .qc-passos li { display: flex; gap: 12px; align-items: flex-start; }
     .qc-passos strong { display: block; font-size: 0.97rem; color: #fff; }
     .qc-passos small { display: block; font-size: 0.8rem; color: #c9d4e3; line-height: 1.4; }

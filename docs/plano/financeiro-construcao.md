@@ -68,13 +68,22 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 210 | `FinRepasses.FechamentoProvisorio` | o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês fica provisório (sem as despesas congregacionais) até a parte 8 |
 | 211 | a regra `DIZIMO_DIGITAL_DESLIGADO` | a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o motivo e o aviso ao membro |
 | 212 | `FinCentrosCusto.DepartamentoId`, a entrada e a saída no `FinMovimentosCentro`, `FinSaldosAbertura.GrupoId` | a issue #86 (03/12/2026, construída): os centros de custo dos 8 departamentos e secretarias gerais (nascem sozinhos do catálogo), a entrada e a saída com a foto da nota no livro de cada um e o saldo de abertura deles em grupo, conferido pelo Conselho Fiscal numa conferência só. O plano de volta está logo abaixo |
+| 213 | `FinRateios`, `FinRateioRepasses`, `FinMovimentosCentro.RateioRepasseId` e `Parte` | a parte 8 (issue #125, 04/12/2026, construída): o rateio dos 60% da Geral (Presidente 30%, Tesouro Geral 60%, Convenção 10%; o dízimo do pastor, 10% dos 30% do Presidente, vai para a Convenção), lançado sozinho no livro de cada centro de custo da Geral (tipo `RATEIO`); o erro se corrige com estorno e o motivo |
+| 214 | `FinGraficosGuardados` | a parte 12 (issue #128, construída): os gráficos que cada pessoa guarda em "Monte o seu gráfico" (até 8; só a própria pessoa vê e apaga; os valores não se guardam) |
+| 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | a parte 11b (issue #135, 08/12/2026, construída): a auditoria ao vivo pelo Conselho Fiscal (cada nota trava com 2 dos 3 conselheiros), o pedido de correção, o fechamento do mês pela maioria, o retrato dos relatórios fechados e a reabertura com a maioria e o Ministério |
+| 216 | `FinContadorEscritorio`, `FinContadorEntregas` | a parte 13 (issue #129, 08/12/2026, construída): o escritório de contabilidade e o que foi entregue de cada ano (o pacote, a ECD, a ECF e as demonstrações, anotados pela Geral) |
+| 217 | `FinRepasses.CodigoMural` | a parte 10 (issue #127, 10/12/2026, A8 do portão de 09/12): a folha do mural com código próprio, sorteado no aceite do último repasse do mês (o que já fechou ganha o dele, uma vez) |
 
-O que o plano ainda tem a construir (o extrato da Cora, o rateio, as saídas dos centros de custo da Geral, as despesas congregacionais
-e o código de validação da folha do mural e do recibo) toma os números livres a partir da **213**.
+As 213 a 217 vão à produção com a 2ª leva; o plano de volta de cada uma está no cabeçalho dela e o da leva inteira em
+[`financeiro-2a-leva-producao.md`](financeiro-2a-leva-producao.md). O que o plano ainda tem a construir (o extrato da Cora e as
+despesas, a conta e os bens da congregação, a #137) toma os números livres a partir da **218**.
 
 ### O plano de volta da 212 (vai no pull request da produção, com a cópia do banco tirada antes do deploy)
 
 O texto inteiro e o script estão no cabeçalho da própria migração (`sql/migrations/212_financeiro_centros_departamentos.sql`).
+Ele foi escrito para tirar só a #86 de um Financeiro que já estivesse na produção. O pull request de verdade leva as 200 a 212
+juntas (a `main` não tem nada do Financeiro novo): o plano de volta dele, a cópia do banco e a ordem das migrações estão em
+[`financeiro-1a-leva-producao.md`](financeiro-1a-leva-producao.md) (09/12/2026).
 
 - **A volta só do código** (o caminho normal, se a tela ou a regra der defeito): reverter a mescla na `main` por pull request. A 212
   **fica** no banco: ela só acrescenta, e o código de antes não a vê. O que foi lançado fica guardado e volta a aparecer quando o código
@@ -340,8 +349,10 @@ dos centros de custo vai mexer em dezembro).
    quando, como o histórico da folha na r30. Nada se apaga. Com a nota já conferida pelo Conselho (auditoria, 2ª leva), "Corrigir" vira
    "Pedir correção": fica só o ponto de encaixe. A correção alcança o tipo, a forma, o valor, a voluntária e quem deu; o dia e o
    "Referente a" não mudam (para conferir).
-2. **A procura do dizimista** cobre a Igreja inteira e mostra só o nome, o número e a congregação (a Ana de Cidade Jardim aparece em
-   Vila Nova; nada mais da ficha).
+2. **A procura do dizimista** mostra só o nome, o número e a congregação (nada mais da ficha). Trocada pela decisão dele de
+   09/12/2026: traz só os membros da congregação de quem lança (a Geral alcança a Igreja inteira), e a gravação segue a mesma régua.
+   O visitante, quem não é membro e quem mora em outra cidade vão pelo nome digitado; o membro que mudou de congregação sem pedir a
+   transferência não é achado, para que ele a peça e o cadastro fique certo. Antes (26/11) a procura cobria a Igreja inteira.
 3. **O dia do lançamento:** só o mês de agora e o anterior, nunca depois de hoje; o anterior só enquanto a congregação não mandou
    aquele relatório (o envio vem com o desenho dele; a 204 deixa o ponto de encaixe, `FinRelatoriosMes`).
 4. **A folha cancelada, arrancada ou inexistente** (corrigida em 26/11/2026) se **marca na própria planilha**, com o motivo, como na

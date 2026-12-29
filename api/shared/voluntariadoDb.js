@@ -6,6 +6,7 @@
 // tabelas e reaproveita o motor de avisos.
 // Funções devolvem { sucesso, mensagem, ... }; recusa de regra é sucesso:false (o handler a mostra como 422). `proibido:true` vira 403.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
 const cal = require("./calendario");
@@ -39,10 +40,6 @@ async function lerMembro(pool, membroId) {
 async function nomeDe(pool, membroId) {
   const m = await lerMembro(pool, membroId);
   return m ? m.Nome : `matrícula ${membroId}`;
-}
-
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch { /* já encerrada */ }
 }
 
 // ---------------------------------------------------------------

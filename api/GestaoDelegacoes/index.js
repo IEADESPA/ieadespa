@@ -10,6 +10,7 @@ const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { criarDelegacao, delegacoesAtivasRecebidas } = require("../shared/delegacoes");
+const { hojeBrasilia, acessoVigente } = require("../shared/dataBrasilia");
 
 module.exports = async function (context, req) {
   const id = context.bindingData.id;
@@ -18,13 +19,13 @@ module.exports = async function (context, req) {
   const usuario = auth.exigirSessaoDeLideranca(req, context);
   if (!usuario) return;
   const pool = await getPool();
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = hojeBrasilia();   // o dia de Belém, o mesmo do login (issue #157)
 
   if (req.method === "GET" && !id) {
     const meusPapeis = (await pool.request().input("id", sql.Int, usuario.membroId).query(`
       SELECT l.LiderancaId AS liderancaId, p.Nome AS papelNome, p.Nivel AS papelNivel
       FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
-      WHERE l.MembroId = @id AND (l.AtivoAte IS NULL OR l.AtivoAte >= GETDATE())
+      WHERE l.MembroId = @id AND ${acessoVigente("l")}
     `)).recordset;
 
     const concedidas = (await pool.request().input("id", sql.Int, usuario.membroId).query(`

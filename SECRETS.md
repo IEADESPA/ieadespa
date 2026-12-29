@@ -162,7 +162,7 @@ arquivo versionado ou numa conversa.
 | Configuração | Onde | Para quê |
 | --- | --- | --- |
 | `AUTH_SECRET` | aplicativo do **sistema** | assina o crachá de sessão, o bilhete da entrada e tempera o hash da senha de cada pessoa (e do PIN antigo). Sem ele a API se recusa a subir (`api/shared/segredoSessao.js`). Trocá-lo desconecta quem não está num aparelho lembrado (o cookie do aparelho não depende dele: para esquecer todos junto, encerrar no banco as sessões abertas, `UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME() WHERE Encerrada = 0`) e **invalida TODAS as senhas** (`api/shared/senhaPessoa.js`), inclusive as dos administradores: cada pessoa volta pelo "Esqueci a senha" ou pela senha provisória da secretaria do nível de cima. |
-| `CHAVE_SITE_SISTEMA` | aplicativo do **sistema** **e** aplicativo do **site** — o **mesmo valor** nos dois | chave combinada para a pergunta "este e-mail é de membro ativo?" que o site faz ao sistema (`api/shared/chaveSiteSistema.js`). Enquanto não estiver definida no sistema, a rota segue só com o limite por origem. |
+| `CHAVE_SITE_SISTEMA` | aplicativo do **sistema** **e** aplicativo do **site** — o **mesmo valor** nos dois | chave combinada para a pergunta "este e-mail é de membro ativo?" que o site faz ao sistema (`api/shared/chaveSiteSistema.js`), e também a do pré-cadastro e a do cuidado pastoral. Sem ela no sistema, as três rotas recusam (401) e a do membro deixa um aviso no log (falha fechada, desde 09/12/2026). |
 | `GOOGLE_MAPS_CHAVE_NAVEGADOR` | aplicativo do **sistema** — em produção **e** no ambiente da homologação (`--environment-name 21`) | v9.5: a chave do Google Maps (Maps JavaScript API) do mapa territorial. Não é segredo de verdade (vai ao navegador de quem entra na pílula Território, como a do site em `site/src/config/site.ts`), mas fica fora do código do sistema. **Gravada em 11/11/2026 nos dois ambientes, com a MESMA chave do site** (o comando leu a chave do `site.ts` direto para o Azure, sem ela aparecer). Conferido no mesmo dia: a chave do site **não tem restrição por endereço** e a Maps JavaScript API já está ligada (o site a usa) — então nada precisou mudar no Google Cloud. Se um dia alguém puser restrição por endereço (HTTP referrer) na chave, precisa aceitar `https://ieadespa.org.br/*`, `https://app.ieadespa.org.br/*`, `https://white-grass-048208e0f.6.azurestaticapps.net/*` e `https://white-grass-048208e0f-21.eastus2.6.azurestaticapps.net/*` — e o site deixaria de achar o Street View da página de contato ao montar as páginas (essa consulta sai do servidor, sem endereço de origem). Sem a chave, a pílula fica só na "lista e desenho". |
 
 **Como combinar a chave do site com o sistema (uma vez só):**
@@ -231,3 +231,30 @@ sem nunca mostrar o valor na tela: o valor novo nasce num script e vai direto pa
 
 Exemplo já executado, com script reutilizável: 07/10/2026, `DIRECTUS_ADMIN_TOKEN` e `TELEFONE_CHAVE_SEGREDO` (fases
 `gerar → contar → rechavear → trocar-azure → trocar-directus → trocar-github → concluir → conferir`).
+
+---
+
+## 11. O verificador de segredos no CI (#92, 04/12/2026)
+
+O repositório é público: o fluxo `.github/workflows/sistema-segredos.yml` roda o **gitleaks** (versão fixa, com o hash
+conferido) sobre os **commits novos** de cada envio e de cada pedido de mesclagem, em qualquer ramo. As exceções ficam em
+`.gitleaks.toml`, sempre pelo conteúdo, nunca por arquivo inteiro: os valores cifrados pelo SOPS (`ENC[AES256_GCM,...]`) e os
+segredos de mentira dos testes (palavras ligadas por hífen, como `segredo-do-e2e-...`). O mesmo campo em texto puro é pego.
+
+**Quando o verificador fica vermelho:**
+
+1. Abra o registro do fluxo: ele mostra o arquivo, a linha, a regra e o commit, **nunca o valor** (`--redact`).
+2. Se for **segredo de verdade**: considere-o vazado, mesmo que o commit seja desfeito (o histórico público guarda tudo).
+   Troque o valor pela seção 10 e só depois limpe o commit. Avise o responsável.
+3. Se for **falso positivo** (texto de teste, exemplo de documentação): escreva o valor de mentira no padrão dos testes
+   (palavras ligadas por hífen) ou acrescente a exceção pelo conteúdo no `.gitleaks.toml`, com o motivo. Nunca libere um
+   arquivo inteiro.
+
+**A varredura do histórico inteiro** (todos os ramos), uma vez: Actions → "Sistema - verificador de segredos" → Run
+workflow → marque "historico". O resultado se registra na bancada privada, não neste repositório.
+
+**Os achados antigos já conferidos** ficam no `.gitleaksignore`, um por linha, pela impressão do achado
+(`commit:arquivo:regra:linha`, que o registro do fluxo mostra), com o motivo num comentário logo acima. Só entra ali o
+que foi conferido e não é segredo (o valor de mentira de um teste, o nome de um algoritmo num guia); o mesmo arquivo
+num commit novo volta a ser conferido. A varredura de 09/12/2026 (1.714 commits) achou 8, todos assim: 7 de mentira e
+a chave do mapa do site, que é pública por natureza (vai no navegador do visitante, restrita a ieadespa.org.br).

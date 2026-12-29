@@ -37,7 +37,8 @@
   const linhaDaPessoa = (p: DuplaRepetida["pessoas"][number]) => `${p.matricula} · ${p.congregacao ?? "sem congregação"}${p.nascimento ? ` · ${dataBr(p.nascimento)}` : ""}`;
 </script>
 
-{#if nivel !== "LOCAL" && !celular}
+<!-- os filtros das duplas: a área e a Geral, no notebook e no celular (#163) -->
+{#if nivel !== "LOCAL"}
   <div class="filtros" role="group" aria-label="Mostrar as duplas">
     {#each FILTROS as f (f.chave)}
       <button type="button" class="filtro" aria-pressed={filtro === f.chave} onclick={() => escolher(f.chave)}>

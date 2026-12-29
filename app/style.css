@@ -643,9 +643,10 @@ h3 { text-align: left; color: var(--cor-primaria); margin: 0 0 12px; font-weight
     position: fixed; top: 0; left: 0; bottom: 0; z-index: 60;
     width: min(84vw, 300px); min-width: 0;
     transform: translateX(-100%); transition: transform .2s ease;
-    overflow-y: auto; box-shadow: 0 0 24px rgba(0,0,0,.35);
+    overflow-y: auto;
   }
-  .sidebar.aberto-celular { transform: none; }
+  /* a sombra só com a gaveta aberta: fechada (fora da tela), ela deixava uma faixa cinza na borda esquerda de toda tela (portão de 15/12/2026, F-1) */
+  .sidebar.aberto-celular { transform: none; box-shadow: 0 0 24px rgba(0,0,0,.35); }
   /* o modo "recolhido" (64 px, só ícones) não faz sentido na gaveta: ela mostra os rótulos sempre */
   .sidebar.recolhido { width: min(84vw, 300px); min-width: 0; }
   .sidebar.recolhido .rotulo, .sidebar.recolhido .sidebar-titulo, .sidebar.recolhido .nome-logado { display: initial; }
@@ -665,6 +666,19 @@ h3 { text-align: left; color: var(--cor-primaria); margin: 0 0 12px; font-weight
   .tabela-frequencia { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; min-width: 0; }
   .tabela-frequencia th, .tabela-frequencia td { white-space: nowrap; }
   .rolagem-tabela { max-width: 100%; }
+}
+
+/* As cartas de trânsito (#241): no telefone cada carta é uma linha da lista, com os botões embaixo, sem rolar para o lado. O cabeçalho some da vista e o rótulo
+   vem do data-rotulo de cada célula. No notebook continua a tabela. */
+@media (max-width: 640px) {
+  .tabela-frequencia.tabela-cartas thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabela-cartas tbody { display: block; }
+  .tabela-cartas tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px; }
+  .tabela-cartas tbody tr + tr { border-top: 1px solid var(--cor-linha); }
+  .tabela-frequencia.tabela-cartas tbody tr:nth-child(n) td { padding: 0; border: none; background: transparent; white-space: normal; }
+  .tabela-cartas td[data-rotulo]::before { content: attr(data-rotulo) ": "; color: var(--cor-texto-suave); }
+  .tabela-cartas td.acoes-inline { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0 14px; }
+  .tabela-cartas .acoes-inline .btn-link { min-height: 44px; }
 }
 
 @media (max-width: 640px) {
@@ -1676,6 +1690,7 @@ html[data-tema="escuro"] .cal-pilula.ativo { background: var(--cor-ouro); border
   background: var(--cor-superficie); font-size: 0.9rem; font-variant-numeric: tabular-nums;
 }
 .rolagem-tabela, .cpa-rolagem { border-radius: 12px; }
+.tabela-rolavel { overflow-x: auto; }   /* #305: as tabelas do Território (Expansão) passavam da tela no celular e no tablet */
 .tabela-frequencia th, .tabela-simples th {
   background: var(--cor-tabela-cabecalho); color: var(--cor-texto-suave); font-size: 0.8rem; font-weight: 700; text-transform: none; letter-spacing: .01em;
   padding: 11px 12px; border-bottom: 1px solid var(--cor-borda); text-align: left; vertical-align: bottom;
@@ -1817,6 +1832,7 @@ html[data-tema="escuro"] .conteudo [style*="solid #e0e0e0"], html[data-tema="esc
   .aba-secretaria:not(:has(> .sub-aba-secretaria)),
   .aba-secretaria > .sub-aba-secretaria:not(#subMeupainelPerfil):not(#subMeupainelMinhavida):not(#subMeupainelMeuperfil) { padding: 16px 14px; border-radius: 12px; }
   .tabela-frequencia, .tabela-simples { border-radius: 10px; }
+  .tabela-frequencia { overflow-x: auto; }   /* #305: o overflow: hidden do cartão, acima, travava a rolagem da vD.6 */
   .cal-pilula, .btn-tab-perfil { padding: 7px 13px; font-size: 0.84rem; }
 }
 

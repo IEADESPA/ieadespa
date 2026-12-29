@@ -19,7 +19,7 @@
 <body>
 
   <!-- Toasts (mensagens de sucesso/erro) e modal (confirmação/texto) — ver script.js -->
-  <div id="toastContainer"></div>
+  <div id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>
   <div id="modalOverlay" class="escondido">
     <div class="modal-caixa" id="modalCaixa"></div>
   </div>
@@ -304,11 +304,15 @@
 
           <!-- MÓDULO: ESTRUTURA & TERRITÓRIOS (candidato natural a fatiar
                ainda mais no futuro — ver nota acima sobre Catálogos). -->
+          <!-- FASE 10 (02/12/2026): a ESTRUTURA nova (rodadas 32 a 35, em Svelte): o menu aprovado é montado em #estruturaMenuRaiz por
+               app/svelte/estrutura.js (código em front/), baixado só quando a pessoa entra na aba "estrutura" (modulos/casca.js, abrirEstruturaSvelte).
+               Órgãos e Catálogos continuam embaixo SÓ PARA A GERAL (so-geral; o M-2 do portão de 15/12: o desenho r36 não os tem), só com o que ainda não tem
+               tela nova (#196); neles o menu novo continua montado, e é ele que leva de volta. -->
           <div class="grupo-modulo" id="grupoModuloTerritorio" style="display:none;">
-            <hr class="divisor-sidebar" />
-            <button class="btn-aba" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
-            <button class="btn-aba" id="btnAbaEstrutura" data-on-click="mostrarAbaSecretaria" data-args-click='["estrutura"]'><span class="icone" data-icone="mapa" aria-hidden="true"></span><span class="rotulo">Estrutura</span></button>
-            <button class="btn-aba" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
+            <div id="estruturaMenuRaiz" class="menu-svelte"></div>
+            <hr class="divisor-sidebar so-geral" />
+            <button class="btn-aba so-geral" id="btnAbaOrgaos" data-on-click="mostrarAbaSecretaria" data-args-click='["orgaos"]'><span class="icone" data-icone="banco" aria-hidden="true"></span><span class="rotulo">Órgãos</span></button>
+            <button class="btn-aba so-geral" id="btnAbaCatalogos" data-on-click="mostrarAbaSecretaria" data-args-click='["catalogos"]'><span class="icone" data-icone="livro" aria-hidden="true"></span><span class="rotulo">Catálogos</span></button>
           </div>
 
           <!-- v4.2.3 — Reuniões deixou de ter botão/submenu próprio aqui: a
@@ -681,6 +685,8 @@
           <!-- FASE 10 (19/11/2026) — a minha ficha (rodada 10, versão final): a linha do tempo primeiro e "Minha ficha" à direita; as telas Svelte montam aqui
                (app/svelte, por modulos/casca.js abrirMinhaVidaSvelte) -->
           <div id="mvFicha" class="mv-ficha"></div>
+          <!-- FASE 10, módulo 3 (F4): o meu termo de posse, no lugar da ficha enquanto está aberto (modulos/casca.js abrirMeuTermoCasca) -->
+          <div id="mvTermo" class="mv-ficha" style="display:none;"></div>
           <div class="vida-grade">
             <section class="vida-cartao"><h3 class="vida-titulo">Meus próximos compromissos</h3><div id="minhaVidaCompromissos" class="vida-lista"></div></section>
             <section class="vida-atalhos" id="minhaVidaAtalhos"></section>
@@ -799,18 +805,11 @@
           <div class="rolagem-tabela"><div id="resultadoListaSolicitacoesEdicao"></div></div>
         </div>
 
-        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil") -->
+        <!-- SUB-ABA: VÍNCULOS FAMILIARES (v4.2.2 — fatiado de "Meu Perfil"). Desde 09/12/2026 (M-1 da #90, "só a secretaria liga"): só lê, como a
+             tela nova (Minha vida, "Parentes ligados à minha ficha"); quem liga e desliga é a secretaria. -->
         <div id="subMeupainelVinculos" class="sub-aba-secretaria" style="display:none;">
           <h3>👪 Meus Vínculos Familiares</h3>
-          <p class="subtitle">Cadastre você mesmo quem é da sua família no sistema.</p>
-          <div class="barra-lista">
-            <select id="meuVinculoTipo"></select>
-            <input type="number" id="meuVinculoMatriculaParente" placeholder="Matrícula da outra pessoa" style="min-width:180px;" />
-            <label style="display:flex;align-items:center;gap:4px;">
-              <input type="checkbox" id="meuVinculoResponsavelLegal" /> A outra pessoa é meu Responsável Legal
-            </label>
-            <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarMeuVinculoAcao">➕ Adicionar Vínculo</button>
-          </div>
+          <p class="subtitle">Os parentes ligados à sua ficha. Para ligar ou desligar alguém, fale com a secretaria da sua congregação.</p>
           <div class="rolagem-tabela"><div id="resultadoListaMeusVinculos"></div></div>
         </div>
 
@@ -900,12 +899,12 @@
         <!-- SUB-ABA: CARTAS DE TRÂNSITO -->
         <div id="subMeupainelCartas" class="sub-aba-secretaria" style="display:none;">
           <h3>📨 Cartas de Trânsito</h3>
-          <p class="subtitle">Solicite você mesmo (somente pela sua matrícula). <strong>Carta de Recomendação</strong> e <strong>Atestado de Trânsito Supletivo</strong> (Reg. Art. 131 §1º e §2º, III) saem emitidos na hora — validade de 30 dias, um por vez.</p>
+          <p class="subtitle">Tire você mesmo a sua <strong>Carta de Recomendação</strong> (Reg. Art. 131 §1º), sempre que precisar: ela sai na hora, sem ninguém liberar, diz a sua situação de hoje na Igreja e vale por 30 dias.</p>
           <!-- #118 (04/12/2026): a carta de mudança antiga ficava "confirmada" sem chegar a ninguém; a nova é a saída do rol da #78, que ainda não está no ar -->
           <p class="subtitle">A <strong>carta de mudança</strong> ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.</p>
+          <p class="subtitle">O <strong>Atestado de Trânsito Supletivo</strong> não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação.</p>
           <div class="barra-lista">
             <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["RECOMENDACAO"]'>✉️ Carta de Recomendação</button>
-            <button class="btn-confirmar btn-secundario" style="width:auto;margin:0;" data-on-click="solicitarCarta" data-args-click='["ATESTADO_SUPLETIVO"]'>📄 Atestado de Trânsito Supletivo</button>
           </div>
           <p id="resultadoSolicitacaoCarta" class="subtitle"></p>
           <div id="cxMinhasCartas"></div>
@@ -2626,7 +2625,7 @@
 
         <hr />
         <h3>Cadeiras (Assentos)</h3>
-        <p class="subtitle">Quem ocupa cadeira institucional em cada órgão — é essa lista que a CLI usa pra saber quem participa dela por Função (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação...), além de quem já entra por Ordenação. Deixe a duração em branco pra cadeira sem prazo (ex: Dirigente); informe os meses do mandato pra cargo eletivo (ex: Tesoureiro) — o sistema para de contar a cadeira sozinho quando o prazo vence.</p>
+        <p class="subtitle">Quem ocupa cadeira institucional em cada órgão — é essa lista que a CLI usa pra saber quem participa dela por Função (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação...), além de quem já entra por Ordenação. Deixe a duração em branco pra cadeira sem prazo (ex: Dirigente); informe os meses do mandato pra cargo eletivo (ex: Tesoureiro) — o sistema para de contar a cadeira sozinho quando o prazo vence. O Conselho Fiscal se cadastra no módulo Órgãos Centrais, na página dele.</p>
         <form class="so-geral" data-on-submit="salvarAssento" data-prevent="submit">
           <div class="barra-lista">
             <input type="number" id="assentoMatricula" placeholder="Matrícula" style="min-width:120px;" />
@@ -2644,59 +2643,35 @@
         <div class="rolagem-tabela">
           <div id="resultadoListaAssentos"></div>
         </div>
-
-        <hr />
-        <h3>Órgãos Locais (escalonados por nível — JAI/JEA/CRA/TER/CEQ/Distrito)</h3>
-        <p class="subtitle">São órgãos também — só que replicados por nível territorial (1 JAI por Congregação, 1 JEA por Área...) em vez de únicos como os de cima. Cada um se liga à Congregação/Área/Região/Quadrante/Distrito correspondente pelo id.</p>
-        <div id="orgaosLocaisConteudo"></div>
       </div>
 
       <!-- ABA: ESTRUTURA (Hierarquia de 6 níveis) -->
-      <div id="abaEstrutura" class="aba-secretaria" style="display:none;">
-        <h3>Governança Escalonada (Regimento Art. 104)</h3>
-        <p class="subtitle">Níveis 0 a 5: Extensão da Tenda → Congregação → Área → Região → Quadrante → Distrito (Sede Geral, nível 6, é sempre única — não tem catálogo). Tudo editável.</p>
-
-        <!-- Congregações (Nível 1) — tela própria, ver vC.2 no README -->
-        <div class="cartao-perfil" style="margin-bottom:16px;">
-          <h4 style="margin:0 0 10px; color: var(--cor-primaria);">Congregações (Nível 1)</h4>
-          <p class="subtitle">Endereço, bairro, cidade, mapa e horários — usados também pelo site institucional. O dirigente atual não é digitado aqui: é calculado a partir de quem já tem o papel "Dirigente de Congregação" concedido em Permissões.</p>
-          <form data-on-submit="salvarCongregacaoDetalhe" data-prevent="submit">
-            <div class="barra-lista">
-              <input type="text" id="congDetNome" placeholder="Nome da congregação" style="min-width:220px;" />
-              <select id="congDetAreaId"><option value="">Sem Área</option></select>
-              <input type="text" id="congDetFundacaoAno" placeholder="Ano de fundação" style="min-width:130px;" />
-              <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">💾 Salvar Congregação</button>
-              <button class="btn-link" type="button" data-on-click="limparFormCongregacaoDetalhe">Cancelar edição</button>
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetEndereco" placeholder="Endereço (rua, número)" style="min-width:260px;" />
-              <input type="text" id="congDetBairro" placeholder="Bairro" style="min-width:150px;" />
-              <input type="text" id="congDetCidade" placeholder="Cidade" style="min-width:150px;" />
-              <input type="text" id="congDetEstado" placeholder="UF" maxlength="2" style="min-width:60px;" />
-              <input type="text" id="congDetCep" placeholder="CEP" style="min-width:110px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetNotaEndereco" placeholder="Nota sobre como chegar/entrar (opcional, ex: entrada pela lateral)" style="min-width:320px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetHorarios" placeholder="Horários dos cultos (ex: Dom 18h, Qui 19h30)" style="min-width:320px;" />
-            </div>
-            <div class="barra-lista">
-              <input type="text" id="congDetMapsUrl" placeholder="Link do Google Maps" style="min-width:320px;" />
-              <input type="text" id="congDetLat" placeholder="Latitude" style="min-width:110px;" />
-              <input type="text" id="congDetLng" placeholder="Longitude" style="min-width:110px;" />
-              <input type="text" id="congDetGoogleMapsPlaceQuery" placeholder="Perfil confirmado no Google Maps (opcional — ativa 'qual está mais perto de você' no site)" style="min-width:320px;" />
-            </div>
-          </form>
-          <p id="resultadoCongDetalhe"></p>
-          <div class="rolagem-tabela"><div id="listaCongDetalhe"></div></div>
-        </div>
-
-        <div id="estruturaConteudo"></div>
-      </div>
+      <!-- FASE 10 (02/12/2026) — a ESTRUTURA nova (front/ -> app/svelte/estrutura.js): as telas aprovadas montam aqui, direto no fundo -->
+      <div id="abaEstrutura" class="aba-secretaria aba-svelte" style="display:none;"><div id="estruturaRaiz"></div></div>
 
       <!-- ABA: CATÁLOGOS -->
       <div id="abaCatalogos" class="aba-secretaria" style="display:none;">
+        <!-- #196 (22/12/2026): só o que a Estrutura nova ainda não muda. Congregação nova, área, endereço e fechamento são nela. -->
+        <h3>Nome da congregação e como chegar</h3>
+        <p class="subtitle">A congregação nova, a área dela e o fechamento ficam em Áreas e números; o endereço e os horários, na Ficha da congregação.</p>
+        <form class="so-geral" data-on-submit="salvarNomeCongregacao" data-prevent="submit">
+          <div class="input-group"><label for="renCongregacao">Congregação:</label><select id="renCongregacao" data-on-change="escolherCongregacaoRenomear"></select></div>
+          <div class="input-group"><label for="renCongNome">Nome:</label><input type="text" id="renCongNome" maxlength="150" /></div>
+          <div class="input-group"><label for="renCongComoChegar">Como chegar (opcional, ex.: entrada pela lateral):</label><input type="text" id="renCongComoChegar" maxlength="300" /></div>
+          <div class="input-group"><label for="renCongGoogle">Perfil confirmado no Google Maps (opcional; liga o "qual está mais perto de você" no site):</label><input type="text" id="renCongGoogle" maxlength="300" /></div>
+          <div class="input-group"><label for="renCongAno">Ano de fundação (opcional):</label><input type="number" id="renCongAno" min="1900" max="2100" /></div>
+          <button class="btn-confirmar" type="submit">Salvar a congregação</button>
+        </form>
+        <p id="resultadoRenCongregacao" class="subtitle" role="status"></p>
+        <hr />
+        <h3>Nome da área</h3>
+        <form class="so-geral" data-on-submit="salvarNomeArea" data-prevent="submit">
+          <div class="input-group"><label for="renArea">Área:</label><select id="renArea" data-on-change="escolherAreaRenomear"></select></div>
+          <div class="input-group"><label for="renAreaNome">Nome:</label><input type="text" id="renAreaNome" maxlength="150" /></div>
+          <button class="btn-confirmar" type="submit">Salvar a área</button>
+        </form>
+        <p id="resultadoRenArea" class="subtitle" role="status"></p>
+        <hr />
         <h3>Catálogos Configuráveis</h3>
         <div id="catalogosConteudo"></div>
 
@@ -2758,6 +2733,7 @@
             </select>
             <select id="permissaoEscopoId" style="display:none;"></select>
             <input type="number" id="permissaoDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
+            <label style="display:inline-flex;align-items:center;gap:6px;">ou vale até <input type="date" id="permissaoAtivoAte" aria-label="Vale até (opcional): o último dia do acesso" /></label>
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">💾 Salvar Acesso</button>
           </div>
         </form>
@@ -2787,6 +2763,7 @@
             </select>
             <select id="loteEscopoId" style="display:none;"></select>
             <input type="number" id="loteDuracaoMeses" placeholder="Duração do mandato (meses, opcional)" min="1" style="min-width:220px;" />
+            <label style="display:inline-flex;align-items:center;gap:6px;">ou vale até <input type="date" id="loteAtivoAte" aria-label="Vale até (opcional): o último dia do acesso" /></label>
             <button class="btn-confirmar" style="width:auto;margin:0;" type="submit">📥 Conceder em Lote</button>
           </div>
         </form>
@@ -3035,8 +3012,18 @@
              em aba própria) porque usa a mesma permissão e é o mesmo tipo
              de processo ministerial das Consagrações. -->
         <h3>🕊️ Turmas de Batismo</h3>
-        <p class="subtitle">Ato centralizado no Campo — só maio e outubro, nunca em rio/represa (Art. 80 §1º e §3º).</p>
+        <p class="subtitle">Ato centralizado no Campo, nunca em rio/represa (Art. 80 §1º e §3º). Os meses, escolhidos pela Secretaria Geral: <span id="batismoMesesTexto">carregando</span>.</p>
+        <!-- #247 — a Geral escolhe os meses (consagracoes.js, mostrarMesesBatismo) -->
+        <form id="batismoMesesForm" data-on-submit="salvarMesesBatismoAcao" data-prevent="submit" hidden>
+          <fieldset class="com-cat">
+            <legend>Meses do batismo</legend>
+            <div id="batismoMesesOpcoes" class="com-canais"></div>
+            <div class="psc-acoes"><button class="btn-confirmar btn-secundario" type="submit">Gravar os meses</button></div>
+          </fieldset>
+        </form>
+        <div id="resultadoMesesBatismo" class="subtitle" role="status" aria-live="polite"></div>
         <form data-on-submit="salvarTurmaBatismoAcao" data-prevent="submit">
+          <label class="subtitle" for="turmaBatismoData">Data do batismo: só em <span id="turmaBatismoMeses">meses que a Secretaria Geral escolhe</span>.</label>
           <div class="barra-lista">
             <input type="date" id="turmaBatismoData" />
             <input type="text" id="turmaBatismoLocal" placeholder="Local (ex: Templo Sede)" style="min-width:220px;" />

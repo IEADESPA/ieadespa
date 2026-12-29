@@ -3,15 +3,16 @@
 const r = require("../finDizimoDigital");
 
 const HOJE = "2026-11-20";
+const H = { homologacao: true };   // novembro de 2026 na HOMOLOGAÇÃO (o de 2026 vale até a virada); a produção está no bloco da virada, abaixo
 
 describe("o que o membro informa: o valor e o dia e a hora do Pix", () => {
   test("o valor e a hora valem; a hora vai para o banco com os segundos", () => {
-    expect(r.validarInforme({ valor: "350,00", pixEm: "2026-11-18T21:12" }, HOJE)).toEqual({ ok: true, valor: 35000, pixEm: "2026-11-18T21:12:00", dia: "2026-11-18" });
-    expect(r.validarInforme({ valor: 220, pixEm: "2026-11-19 07:50" }, HOJE)).toEqual({ ok: true, valor: 22000, pixEm: "2026-11-19T07:50:00", dia: "2026-11-19" });
+    expect(r.validarInforme({ valor: "350,00", pixEm: "2026-11-18T21:12" }, HOJE, H)).toEqual({ ok: true, valor: 35000, pixEm: "2026-11-18T21:12:00", dia: "2026-11-18" });
+    expect(r.validarInforme({ valor: 220, pixEm: "2026-11-19 07:50" }, HOJE, H)).toEqual({ ok: true, valor: 22000, pixEm: "2026-11-19T07:50:00", dia: "2026-11-19" });
   });
   test("o mês anterior vale (desde o dia 1); hoje vale", () => {
-    expect(r.validarInforme({ valor: "10,00", pixEm: "2026-10-01T00:00" }, HOJE).ok).toBe(true);
-    expect(r.validarInforme({ valor: "10,00", pixEm: "2026-11-20T23:59" }, HOJE).ok).toBe(true);
+    expect(r.validarInforme({ valor: "10,00", pixEm: "2026-10-01T00:00" }, HOJE, H).ok).toBe(true);
+    expect(r.validarInforme({ valor: "10,00", pixEm: "2026-11-20T23:59" }, HOJE, H).ok).toBe(true);
   });
   test.each([
     [{ valor: "0,00", pixEm: "2026-11-18T21:12" }, "Informe o valor do Pix."],
@@ -24,9 +25,20 @@ describe("o que o membro informa: o valor e o dia e a hora do Pix", () => {
     [{ valor: "350,00", pixEm: "2026-11-21T08:00" }, "O dia do Pix é depois de hoje: confira a data."],
     [{ valor: "350,00", pixEm: "2026-09-30T23:59" }, "Só se informa o Pix deste mês ou do anterior (outubro)."],
     [{ valor: "350,00", pixEm: ["2026-11-18T21:12"] }, "Informe o dia e a hora do Pix."]
-  ])("%p → %p", (d, mensagem) => expect(r.validarInforme(d, HOJE)).toEqual({ ok: false, mensagem }));
+  ])("%p → %p", (d, mensagem) => expect(r.validarInforme(d, HOJE, H)).toEqual({ ok: false, mensagem }));
   test("o corpo que não é objeto", () => {
-    for (const d of [null, undefined, "x", 5, []]) expect(r.validarInforme(d, HOJE)).toEqual({ ok: false, mensagem: "Informe o valor do Pix." });
+    for (const d of [null, undefined, "x", 5, []]) expect(r.validarInforme(d, HOJE, H)).toEqual({ ok: false, mensagem: "Informe o valor do Pix." });
+  });
+  // o F1 do portão de 10/12/2026: a mesma regra da virada dos departamentos e do lançar (shared/finLancamentos.js, jaNoSaldoDeAbertura)
+  test("a virada: na produção (o padrão), o Pix de 2026 não vale nem em dezembro; na homologação, até a virada", () => {
+    const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027." };
+    const pix = (pixEm) => ({ valor: "350,00", pixEm });
+    expect(r.validarInforme(pix("2026-12-09T21:12"), "2026-12-10")).toEqual(NAO_2026);
+    expect(r.validarInforme(pix("2026-12-09T21:12"), "2026-12-10", { homologacao: false })).toEqual(NAO_2026);
+    expect(r.validarInforme(pix("2026-12-30T08:00"), "2027-01-04")).toEqual(NAO_2026);
+    expect(r.validarInforme(pix("2026-12-30T08:00"), "2027-01-04", H)).toEqual(NAO_2026);
+    expect(r.validarInforme(pix("2026-12-09T21:12"), "2026-12-10", H)).toEqual({ ok: true, valor: 35000, pixEm: "2026-12-09T21:12:00", dia: "2026-12-09" });
+    expect(r.validarInforme(pix("2027-01-02T09:30"), "2027-01-04")).toEqual({ ok: true, valor: 35000, pixEm: "2027-01-02T09:30:00", dia: "2027-01-02" });
   });
 });
 

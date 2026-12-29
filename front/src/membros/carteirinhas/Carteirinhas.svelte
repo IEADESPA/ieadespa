@@ -1,6 +1,6 @@
 <!-- 8. AS CARTEIRINHAS — a tela inicial (rodada 11, opção 1: os modelos em cartões grandes). A Secretaria Geral vê os modelos (editar abre o editor) e,
      embaixo, as carteirinhas de cada congregação; a secretaria local vê os modelos só para ver e a lista "para imprimir" da congregação dela, com o material
-     (papel ou PVC) e frente e verso. No celular, as pílulas Modelos, Imprimir e Bloqueadas; os modelos se criam e se mudam no computador. -->
+     (papel ou PVC) e frente e verso. No celular, as pílulas Modelos, Imprimir e Bloqueadas; os modelos se criam e se editam no computador (usar um guardado, também no celular: #163). -->
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
@@ -13,6 +13,7 @@
   import Opcoes from "../../comum/Opcoes.svelte";
   import Pilulas from "../../comum/Pilulas.svelte";
   import Avatar from "../../comum/Avatar.svelte";
+  import Chip from "../../comum/Chip.svelte";
   import Campo from "../../comum/Campo.svelte";
   import CartaoFisico from "./CartaoFisico.svelte";
   import { imprimirCartoes } from "./imprimir";
@@ -37,7 +38,7 @@
   let aba = $state<"modelos" | "imprimir" | "bloqueadas">("modelos");
   const LOTE = 20;
   // depois da impressora: quais saíram certas (só essas são registradas)
-  let conferindo = $state<{ cartoes: { membroId: number; nome: string }[]; saiu: Set<number>; material: Material; frenteVerso: boolean } | null>(null);
+  let conferindo = $state<{ cartoes: { membroId: number; nome: string; semFoto: boolean }[]; saiu: Set<number>; material: Material; frenteVerso: boolean } | null>(null);
 
   // qual congregação imprimir: a escolhida na tabela (Geral e área) ou a única do escopo (a local)
   // presa numa congregação (o cadeado) só a local: a área e a Geral começam pela tabela, mesmo com uma congregação só
@@ -83,7 +84,9 @@
   const guardados = $derived((modelos ?? []).filter((m) => !m.ativo));
   const prontas = $derived((fila ?? []).filter((x) => !x.bloqueada));
   const bloqueadas = $derived((fila ?? []).filter((x) => x.bloqueada));
-  const quantos = $derived([...marcados].filter((id) => prontas.some((x) => x.membroId === id && !x.soGeral)).length);
+  // as marcadas que vão nesta impressão
+  const lote = $derived([...marcados].flatMap((id) => prontas.find((x) => x.membroId === id && !x.soGeral) ?? []).slice(0, LOTE));
+  const semFoto = $derived(lote.filter((x) => x.semFoto).length);
 
   function alternar(id: number) {
     const s = new Set(marcados);
@@ -92,11 +95,11 @@
   }
   // 1) o servidor confere e devolve os cartões (nada registrado); 2) a impressora; 3) a pessoa diz quais saíram certas e só essas são registradas
   async function imprimir() {
-    if (enviando || !quantos || conferindo) return;
+    if (enviando || !lote.length || conferindo) return;
     enviando = true;
     recusas = [];
     try {
-      const ids = [...marcados].filter((id) => prontas.some((x) => x.membroId === id && !x.soGeral)).slice(0, LOTE);
+      const ids = lote.map((x) => x.membroId);
       const fv = frenteVerso, mat = material;
       const r = await pedir<RespostaImpressao>("/carteirinhas/preparar", { metodo: "POST", corpo: { membroIds: ids, material: mat } });
       if (!r.ok) {
@@ -108,7 +111,7 @@
       recusas = r.dados.recusadas;
       const res = await imprimirCartoes({ cartoes: r.dados.cartoes, modelos: r.dados.modelos, material: mat, frenteVerso: fv });
       if (!res.ok) { ponte().avisar(res.motivo, "erro"); return; }
-      conferindo = { cartoes: r.dados.cartoes.map((c) => ({ membroId: c.membroId, nome: c.nome })), saiu: new Set(r.dados.cartoes.map((c) => c.membroId)), material: mat, frenteVerso: fv };
+      conferindo = { cartoes: r.dados.cartoes.map((c) => ({ membroId: c.membroId, nome: c.nome, semFoto: !c.foto })), saiu: new Set(r.dados.cartoes.map((c) => c.membroId)), material: mat, frenteVerso: fv };
     } finally {
       enviando = false;
     }
@@ -178,9 +181,10 @@
     {#if m.desenho}<div class="previa"><CartaoFisico desenho={m.desenho} lado="frente" dados={exemplo(m)} arte={m.arteFrente} mm={celular ? 3.85 : grande ? 3.3 : 2.45} sombra /></div>{/if}
     <strong>{m.nome}</strong>
     <small>{m.ativo ? (m.publico === "OUTRO" ? "não sai sozinho" : `usado por ${numero(m.usadoPor)}`) : `guardado · ${ROTULO_PUBLICO[m.publico].toLowerCase()}`}</small>
-    {#if geral && !celular}
+    <!-- editar o modelo é a personalização da credencial: só no computador (a exceção dele de 11/12/2026); usar um modelo guardado, também no celular (#163) -->
+    {#if geral && (!celular || !m.ativo)}
       <div class="acoes-modelo">
-        <Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>
+        {#if !celular}<Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>{/if}
         {#if !m.ativo}<Botao tipo="texto" tam="pequeno" ocupado={ativando === m.modeloId} onclick={() => usar(m)}>Usar este modelo</Botao>{/if}
       </div>
     {/if}
@@ -201,7 +205,7 @@
 {/snippet}
 
 {#snippet listaGuardados()}
-  {#if geral && guardados.length && !celular}
+  {#if geral && guardados.length}
     <h4 class="secao">Modelos guardados (não saem sozinhos)</h4>
     <div class="modelos menores">{#each guardados as m (m.modeloId)}{@render cartaoModelo(m, false)}{/each}</div>
   {/if}
@@ -274,7 +278,7 @@
     <button type="button" class="nome" onclick={() => ir({ tela: "ficha", id: x.membroId, secao: "documentos" })}>{x.nome}</button>
     {#if x.bloqueada}<span class="chip-tipo bloq">bloqueada</span>
     {:else}<span class="chip-tipo {tomTipo(x.tipo)}">modelo {modeloDoTipo(x.tipo).replace(/^Credencial de /, "").replace(/^./, (c) => c.toUpperCase())}</span>{/if}
-    <span class="detalhe">{x.detalhe}{x.soGeral ? " · a Secretaria Geral imprime" : ""}</span>
+    <span class="detalhe">{#if x.semFoto && !x.bloqueada}<Chip tom="pendente">sem foto</Chip>{" "}{/if}{x.detalhe}{x.soGeral ? " · a Secretaria Geral imprime" : ""}</span>
   </li>
 {/snippet}
 
@@ -288,12 +292,16 @@
       <div class="conf" role="group" aria-label="Quais saíram certas">
         <strong>Saíram todas certas?</strong>
         <small>Desmarque as que não saíram (papel enroscado, cartão estragado): elas continuam na lista.</small>
-        <ul>{#each conferindo.cartoes as c (c.membroId)}<li><label><input type="checkbox" checked={conferindo.saiu.has(c.membroId)} onchange={() => alternarSaiu(c.membroId)} />{c.nome}</label></li>{/each}</ul>
+        <ul>{#each conferindo.cartoes as c (c.membroId)}<li><label><input type="checkbox" checked={conferindo.saiu.has(c.membroId)} onchange={() => alternarSaiu(c.membroId)} />{c.nome}{#if c.semFoto}<Chip tom="pendente">sem foto</Chip>{/if}</label></li>{/each}</ul>
         <Botao tipo="ouro" icone="check" largo ocupado={confirmando} desligado={!conferindo.saiu.size} onclick={() => confirmar(false)}>Registrar as {conferindo.saiu.size} que saíram</Botao>
         <Botao tipo="texto" largo onclick={() => confirmar(true)}>Nenhuma saiu: não registrar</Botao>
       </div>
     {:else}
-      <Botao tipo="ouro" icone="check" largo desligado={!quantos} ocupado={enviando} onclick={imprimir}>Imprimir {Math.min(quantos, LOTE) || ""}</Botao>
+      {#if semFoto}
+        <Aviso tom="alerta"><strong>{lote.length === 1 ? "A carteirinha marcada está" : `${semFoto} das ${lote.length} marcadas ${plural(semFoto, "está", "estão")}`} sem foto.</strong>
+          {plural(semFoto, "Sai", "Saem")} com as iniciais no lugar da foto. Dá para imprimir assim mesmo.</Aviso>
+      {/if}
+      <Botao tipo="ouro" icone="check" largo desligado={!lote.length} ocupado={enviando} onclick={imprimir}>Imprimir {lote.length || ""}</Botao>
       {#if prontas.filter((x) => !x.soGeral).length > LOTE}<Botao tipo="texto" largo onclick={marcarProximas}>Marcar as próximas {LOTE}</Botao>{/if}
       <small>Vai direto para a impressora; nenhum arquivo fica guardado. O modelo sai sozinho pelo tipo da pessoa. De {LOTE} em {LOTE}; depois você diz quais saíram certas.</small>
     {/if}
@@ -318,8 +326,9 @@
     <Pilulas rotulo="Carteirinhas" ativa={aba} onescolher={(k) => (aba = k)} cheias={false}
       itens={[{ chave: "modelos", rotulo: "Modelos" }, { chave: "imprimir", rotulo: "Imprimir" }, { chave: "bloqueadas", rotulo: "Bloqueadas", n: (congAtual !== null ? bloqueadas.length : totalBloq) || undefined }]} />
     {#if aba === "modelos"}
-      <Aviso tom="info"><strong>Os modelos se criam e se mudam no computador.</strong> Aqui você confere como estão.</Aviso>
+      <Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>
       {@render listaModelos()}
+      {@render listaGuardados()}
     {:else if aba === "imprimir"}
       {#if congAtual === null && visaoTabela}{@render tabela()}
       {:else if congAtual !== null}

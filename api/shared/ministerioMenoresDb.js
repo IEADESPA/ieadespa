@@ -6,6 +6,7 @@
 // Os módulos de escala (escalas.js, voluntariadoDb.js, GestaoEscalas) e o de canais (canaisDb.js) chamam `aptidaoEmLote`/`aptosParaEquipe` de dentro de funções,
 // com `require` sob demanda, para não criar ciclo entre os arquivos.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const mm = require("./ministerioMenores");
 const vol = require("./voluntariado");
@@ -28,9 +29,6 @@ const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalErro
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
 // DATE do banco vem como meia-noite UTC (a data é a do cadastro); instante (DATETIME2, em UTC) vira a data de Brasília.
 const dataBr = (v) => (v instanceof Date ? hojeBrasilia(v) : mm.paraIso(v));
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 function chaveMensal(hoje) { const [a, m] = hoje.split("-").map(Number); return (a - 2000) * 12 + m; }
 
 async function lerMembro(pool, membroId) {

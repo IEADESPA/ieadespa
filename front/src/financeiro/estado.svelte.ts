@@ -3,11 +3,14 @@
 // Os itens do menu que ainda não foram construídos abrem o aviso "em construção" (nunca a tela antiga no lugar). Os itens que as rodadas 18 a
 // 26 acrescentaram (despesas congregacionais, caixa único, para o contador, saldo das congregações) entram no incremento da tela de cada um.
 import { ponte } from "../comum/ponte";
+import { soVeAsPermissoes } from "./soVer";
 import type { EscopoTela } from "./tipos";
 
 /** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
+/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
+export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
@@ -16,7 +19,7 @@ export type ChaveMenu =
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
-  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area"
+  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area" | "contador"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
 export interface ItemMenu { readonly chave: ChaveMenu; readonly rotulo: string; readonly icone: string; readonly niveis: readonly Nivel[] }
@@ -33,6 +36,7 @@ const it = (chave: ChaveMenu, rotulo: string, icone: string, niveis: readonly Ni
 export const MENU: readonly GrupoMenu[] = [
   { nome: "Tesouraria do dia a dia", icone: "planilha", itens: [
     it("resumo-tesouraria", "Resumo da tesouraria", "grafico", TC), it("lancamentos", "Lançamentos", "planilha"), it("dizimistas", "Dizimistas", "pessoas"),
+    // a rodada 38 (#137): as despesas da congregação moram em "Saídas" (a congregação cadastra; a Geral aceita e paga; o Presidente autoriza)
     it("blocos", "Blocos de recibo", "livro"), it("saidas", "Saídas", "dinheiro"), it("fechamento", "Fechamento do mês", "calendario", TC),
     it("conciliacao", "Conciliação bancária", "check"), it("fechamentos-area", "Fechamentos da área", "pasta", GA)
   ] },
@@ -40,7 +44,8 @@ export const MENU: readonly GrupoMenu[] = [
     it("resumo-contas", "Resumo de contas", "grafico"), it("contas-receber", "Contas a receber", "calendario"), it("investimentos", "Investimentos", "grafico", G),
     it("seguros", "Seguros", "pasta", G), it("obrigacoes", "Obrigações", "pasta"),
     // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
-    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Saldo na Geral", "pasta", L),
+    // a rodada 38 (#137): o "Saldo na Geral" passa a se chamar "Caixa da congregação" (o saldo dos comprovantes na Geral, de onde saem as despesas comuns)
+    it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Caixa da congregação", "banco", L),
     // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
     it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
     // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
@@ -58,16 +63,18 @@ export const MENU: readonly GrupoMenu[] = [
   { nome: "Pessoas e repasses", icone: "seta", itens: [
     it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
     it("repasses", "Repasses", "seta"),
-    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca", G)
+    it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca")
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
     it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
     it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC), it("consolidado", "Consolidado", "grafico", GA),
-    it("consolidado-area", "Consolidado da área", "pasta", GA)
+    it("consolidado-area", "Consolidado da área", "pasta", GA),
+    // a parte 13 (r21-contador, issue #129): só a Tesouraria Geral (a observação dele na r38, 18/12/2026, #137)
+    it("contador", "Para o contador", "maleta", G)
   ] },
   { nome: "Regras e cadastros", icone: "engrenagem", itens: [
     it("resumo-regras", "Resumo das regras", "grafico"), it("plano-contas", "Plano de contas", "pasta"), it("tipos", "Tipos de entrada e saída", "planilha"),
-    it("parametros", "Parâmetros", "pasta"), it("parametros-monetarios", "Parâmetros monetários", "pasta", G), it("imunidade", "Imunidade", "pasta")
+    it("parametros", "Parâmetros", "engrenagem"), it("parametros-monetarios", "Parâmetros monetários", "pasta", G), it("imunidade", "Imunidade", "pasta")
   ] }
 ];
 
@@ -75,15 +82,21 @@ const ITENS = new Map<string, ItemMenu>(MENU.flatMap((g) => g.itens.map((i) => [
 export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chave);
 
 /** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
- *  conselheiro) vê os saldos de abertura, para conferir */
-export function menuDoNivel(n: Nivel, comConselho = false): readonly GrupoMenu[] {
-  return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"))) }))
-    .filter((g) => g.itens.length > 0);
+ *  conselheiro) vê os saldos de abertura, para conferir. despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
+ *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026) */
+export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum"): readonly GrupoMenu[] {
+  const vale = (i: ItemMenu): boolean => {
+    if (despesas === "so") return i.chave === "saidas";
+    if (i.chave === "saidas" && n !== "geral") return despesas === "tambem";
+    return i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"));
+  };
+  return MENU.map((g) => ({ ...g, itens: g.itens.filter(vale) })).filter((g) => g.itens.length > 0);
 }
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
 export type Rota =
-  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number }
+  | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number;
+      /** o lote da gráfica, por cima das abas (#155) */ readonly lote?: TelaLote }
   | { readonly tela: "lancamentos" }
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses" }
@@ -92,12 +105,22 @@ export type Rota =
   | { readonly tela: "saldo-geral" }
   | { readonly tela: "saldos-abertura" }
   | { readonly tela: "departamentos"; /** o livro de um centro (sem: o painel do mês) */ readonly centro?: number }
+  | { readonly tela: "rateio"; /** a página 2 de um rateio (só a Geral); sem: a página 1 (ou a congregação e a área) */ readonly id?: number }
+  | { readonly tela: "situacao-tesouro"; /** o livro de um dos 3 centros da Geral (sem: o painel; a congregação e a área, os 60% delas) */ readonly centro?: number }
+  | { readonly tela: "relatorio-mes" }
+  | { readonly tela: "visao-geral" }
+  | { readonly tela: "contador" }
+  | { readonly tela: "saidas" }
+  /** a rodada 38 (#137): a lista dos tipos de despesa (a Tesouraria Geral mantém) e o valor que leva a despesa ao Presidente (só ele muda); só a Geral */
+  | { readonly tela: "tipos" }
+  | { readonly tela: "parametros" }
+  | { readonly tela: "fechamento"; /** "reabrir": abre direto em reabrir o último mês fechado (o Relatório do mês do Conselho Fiscal leva para lá) */ readonly vista?: "reabrir" }
   | { readonly tela: "obra"; readonly item: ChaveMenu };
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
-  "departamentos"]);
+  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -112,6 +135,15 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
   if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
   if (o.tela === "departamentos") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "departamentos", centro: o.centro } : { tela: "departamentos" };
+  if (o.tela === "rateio") return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { tela: "rateio", id: o.id } : { tela: "rateio" };
+  if (o.tela === "situacao-tesouro") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "situacao-tesouro", centro: o.centro } : { tela: "situacao-tesouro" };
+  if (o.tela === "relatorio-mes") return { tela: "relatorio-mes" };
+  if (o.tela === "visao-geral") return { tela: "visao-geral" };
+  if (o.tela === "contador") return { tela: "contador" };
+  if (o.tela === "saidas") return { tela: "saidas" };
+  if (o.tela === "tipos") return { tela: "tipos" };
+  if (o.tela === "parametros") return { tela: "parametros" };
+  if (o.tela === "fechamento") return o.vista === "reabrir" ? { tela: "fechamento", vista: "reabrir" } : { tela: "fechamento" };
   if (o.tela === "obra" && typeof o.item === "string" && ITENS.has(o.item) && !CONSTRUIDAS.has(o.item as ChaveMenu)) return { tela: "obra", item: o.item as ChaveMenu };
   return null;
 }
@@ -119,9 +151,11 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere) */
+/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere); quem
+ *  só tem as despesas, nelas */
 const INICIO: Rota = { tela: "blocos", aba: "blocos" };
-export const inicioDoNivel = (n: Nivel): Rota => (n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
+export const inicioDoNivel = (n: Nivel, despesas: AcessoDespesas = "nenhum"): Rota =>
+  (despesas === "so" ? { tela: "saidas" } : n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
 export const nav = $state<{ rota: Rota }>({ rota: INICIO });
 
 /** abre uma tela (um item do menu começa o caminho de novo) */
@@ -135,7 +169,11 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
-    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : { tela: "obra", item: chave });
+    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
+    : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
+    : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
+    : chave === "saidas" ? { tela: "saidas" } : chave === "tipos" ? { tela: "tipos" } : chave === "parametros" ? { tela: "parametros" }
+    : { tela: "obra", item: chave });
 }
 
 /** o que a tela de agora pede à barra do alto: o título no celular ("Lançar") e o passo a mais do caminho, com o voltar (a área que abriu a
@@ -160,8 +198,22 @@ export function nivelDaTesouraria(): NivelTesouraria {
   return n === "conselho" ? "local" : n;
 }
 
+/** a permissão própria das despesas (#137, migração 507), fora da Geral: "so" (só ela: o dirigente, a secretaria; não abre o resto do Financeiro),
+ *  "tambem" (com o Financeiro: a tesoureira) ou "nenhum". A Geral entra nas despesas pelo Financeiro. */
+export type AcessoDespesas = "so" | "tambem" | "nenhum";
+const DO_FINANCEIRO = ["financeiro", "financeiro_ver", "conselho_fiscal"];
+export function acessoDespesas(): AcessoDespesas {
+  const s = ponte().sessao();
+  if (s.geral || !s.permissoes.some((p) => p === "despesas" || p === "despesas_ver")) return "nenhum";
+  return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
+}
+
 /** quem é do Conselho Fiscal (confere os saldos de abertura), seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
+
+/** quem só VÊ o Financeiro (issue #142: o Secretário Geral, ou quem tiver só o "financeiro_ver"): as telas escondem lançar, fechar e pagar.
+ *  A sessão não muda com o módulo aberto (a saída dela fecha o módulo): cada tela lê uma vez. */
+export const soVeOFinanceiro = (): boolean => soVeAsPermissoes(ponte().sessao().permissoes);
 
 /** o alcance de quem está vendo, como o servidor disse (a 1ª lista dos blocos o traz) */
 export const escopo = $state<{ tela: EscopoTela | null }>({ tela: null });
@@ -178,8 +230,9 @@ export function textoEscopoModulo(e: EscopoTela | null): string {
 
 export function zerarModulo(): void {
   let n: Nivel = "local";
-  try { n = nivelDaSessao(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
-  nav.rota = inicioDoNivel(n);
+  let d: AcessoDespesas = "nenhum";
+  try { n = nivelDaSessao(); d = acessoDespesas(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
+  nav.rota = inicioDoNivel(n, d);
   escopo.tela = null;
   barra.tituloCelular = null;
   barra.passo = null;

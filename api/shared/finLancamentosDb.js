@@ -13,18 +13,41 @@ const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
+const ambiente = require("./ambiente");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao } = require("./finBlocosDb");
 const regraBlocos = require("./finBlocos");
 const regra = require("./finLancamentos");
 const regraPix = require("./finDizimoDigital");
 const regraRepasse = require("./finRepasses");
+const regraFechamento = require("./finFechamentoMes");
+const fechamentoDb = require("./finFechamentoMesDb");
+const trava = require("./finTravaMes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
+
+// #159 (16/12/2026): o retrato de cada folha que já foi num repasse aceito, pelo fechamento mais novo que retratou o relatório dela (a congregação e o
+// mês do repasse): o mês desse fechamento e se o Conselho Fiscal o reabriu. Map folha → { mes, estado: "reaberto" | "fechado" }; a folha sem
+// repasse aceito ou com o relatório ainda fora de qualquer fechamento não entra.
+async function retratosDasFolhas(pedir, folhas) {
+  if (!folhas.length) return new Map();
+  const r = await pedir().input("f", sql.NVarChar(sql.MAX), JSON.stringify(folhas)).query(`
+    SELECT l.Folha, x.Mes, CASE WHEN x.ReabertoEm IS NULL THEN 0 ELSE 1 END AS Reaberto
+    FROM FinLancamentos l JOIN FinRepasses r ON r.RepasseId = l.RepasseId AND r.Situacao = N'ACEITO'
+    CROSS APPLY (SELECT TOP 1 CONVERT(char(7), f.Mes, 126) AS Mes, f.ReabertoEm
+                 FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId
+                 WHERE mr.CongregacaoId = r.CongregacaoId AND mr.Mes = r.Mes ORDER BY f.FechamentoId DESC) x
+    WHERE l.Folha IN (SELECT CAST(value AS INT) FROM OPENJSON(@f))`);
+  return new Map(r.recordset.map((x) => [Number(x.Folha), { mes: x.Mes, estado: Number(x.Reaberto) === 1 ? "reaberto" : "fechado" }]));
+}
 const milhar = (n) => Number(n).toLocaleString("pt-BR");
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const MAX_LINHAS = 200;          // uma planilha cheia (quatro blocos) de uma vez
 const MAX_FOLHA = 999999999;
 const EXCLUIDO_LGPD = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.MembroId = m.MembroId AND s.Tipo = 'EXCLUSAO' AND s.Status = 'ATENDIDA')";
+// quem a procura do dizimista traz: o ativo, sem quem pediu a exclusão pela LGPD (a resposta de 26/11), da congregação de quem lança (a decisão
+// dele de 09/12/2026: a congregação acha só os membros dela; a Geral, a Igreja inteira; o visitante e quem é de fora vão pelo nome digitado). A mesma
+// régua vale para quem se escolhe ao gravar. O escopo é o do resto do Financeiro (auth.estaNoEscopo, pelo nome da congregação do membro).
+const PROCURAVEL = `m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}`;
 // o dia em Belém de um carimbo gravado em UTC (a hora do registro)
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
@@ -87,8 +110,8 @@ async function congregacoesDoEscopo(pool, usuario) {
 }
 
 // A planilha de um mês de uma congregação (já conferida no escopo pela rota): as linhas, a próxima folha, os totais e a tira do bloco.
-// `podeLancar`: a sessão lança (a congregação ou a Geral); a área só vê.
-async function planilha(pool, { congregacaoId, mes, podeLancar }) {
+// `podeLancar`: a sessão lança (a congregação ou a Geral); a área só vê. `corrige` (#159): a Geral com o financeiro de verdade (não o só ver)
+async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, corrige = false }) {
   const c = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
   if (!c) return { naoExiste: true };
@@ -138,10 +161,16 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
   }
   const mandouAnterior = await relatorioMandado(pool.request(), congregacaoId, anterior);
   // o 1º mês que ainda se lança: o mais antigo sem o relatório, quando é antes do anterior (todo mês tem de vir); senão o anterior (ou o de
-  // agora, depois de mandado o relatório do anterior)
+  // agora, depois de mandado o relatório do anterior); #202: nunca o que já está no saldo de abertura (em janeiro de 2027, dezembro de 2026 só se
+  // consulta: o mês antes de lancaDesde não é lançável)
+  const homologacao = await ambiente.ehHomologacao(pool);
   const abertoDesde = await primeiroMesAberto(() => pool.request(), congregacaoId, hoje);
-  const lancaDesde = abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior;
-  const lancavel = podeLancar && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
+  const lancaDesde = regra.lancaDesdeNaVirada(abertoDesde && abertoDesde < anterior ? abertoDesde : mandouAnterior ? agora : anterior, hoje, { homologacao });
+  // #187: na produção antes da virada nada se lança (o salvar recusa todo dia de 2026): a planilha diz o dia em que se começa, e a tela avisa antes
+  // da digitação
+  const aPartirDe = regra.lancaAPartirDe(hoje, { homologacao });
+  const lancavel = podeLancar && !aPartirDe
+    && (mes === agora || (mes >= lancaDesde && mes < agora && !(await relatorioMandado(pool.request(), congregacaoId, mes))));
   // o dízimo digital (incremento 4): os Pix esperando a tesouraria (sem ligar, não se salva) e as folhas ligadas a um Pix nas entregas da planilha:
   // a reservada vem preenchida com o Pix (`ligadas`); a já lançada leva a marca "Pix ligado"
   const pix = await pool.request().input("c", sql.Int, congregacaoId).input("fx", sql.NVarChar(sql.MAX), JSON.stringify(faixas.map((f) => ({ de: f.de, ate: f.ate })))).query(`
@@ -155,11 +184,20 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
   const [contagem, comPix] = pix.recordsets;
   const ligadas = comPix.filter((x) => x.Lancado === null).map((x) => ({ folha: Number(x.Folha), membroId: Number(x.MembroId), membro: x.Membro, valor: regra.centavosDoBanco(x.Valor) }));
   const pixLancado = new Set(comPix.filter((x) => x.Lancado !== null).map((x) => Number(x.Folha)));
-  const limpa = ({ blocoId, saidaId, ...l }) => (pixLancado.has(l.folha) ? { ...l, pixLigado: true } : l);
+  // #159: a Tesouraria Geral corrige a folha de um repasse aceito com o mês dele reaberto pelo Conselho Fiscal (a tela mostra "Corrigir" nela);
+  // a Geral que só vê não corrige, e a planilha dela não marca (o M8 do portão)
+  const reabertas = geral && podeLancar && corrige
+    ? new Set([...(await retratosDasFolhas(() => pool.request(), p.linhas.filter((l) => l.situacao === "lancada").map((l) => l.folha))).entries()]
+      .filter(([, x]) => x.estado === "reaberto").map(([f]) => f))
+    : new Set();
+  const limpa = ({ blocoId, saidaId, ...l }) => {
+    const x = pixLancado.has(l.folha) ? { ...l, pixLigado: true } : l;
+    return reabertas.has(l.folha) ? { ...x, corrigivel: true } : x;
+  };
   return {
     sucesso: true,
     congregacao: { id: Number(c.CongregacaoId), nome: c.Nome, area: c.Area || null },
-    mes, hoje, podeLancar, lancavel, mandouAnterior, lancaDesde,
+    mes, hoje, podeLancar, lancavel, mandouAnterior, lancaDesde, lancaAPartirDe: aPartirDe,
     // o "Dia do lançamento": hoje no mês de agora; no anterior, o último dia dele (pode ser outro, dentro do mês)
     diaPadrao: mes === agora ? hoje : regra.ultimoDia(mes),
     comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
@@ -168,13 +206,20 @@ async function planilha(pool, { congregacaoId, mes, podeLancar }) {
   };
 }
 
-// O membro escolhido em cada linha existe? (a chave estrangeira recusaria com erro do banco; aqui vira a mensagem da folha)
-async function membrosQueFaltam(t, linhas) {
+// A primeira linha cujo membro não vale (ou null). A escolha NOVA de quem deu segue a procura do dizimista (#90, S7): o ativo, sem a exclusão pela
+// LGPD, da congregação de quem lança; quem a procura não traz responde como quem não existe, e o nome dele não chega à planilha. O membro que vem do
+// próprio registro (o do Pix ligado à folha, o que a correção mantém: `membroDoRegistro`) só precisa existir, mesmo que tenha mudado de congregação
+// depois. A chave estrangeira recusaria com erro do banco; aqui vira a mensagem.
+async function linhaComMembroQueNaoVale(t, usuario, linhas) {
   const ids = [...new Set(linhas.map((l) => l.membroId).filter(Boolean))];
-  if (!ids.length) return new Set();
-  const achados = (await pedidoNaTransacao(t).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
-    .query(`SELECT MembroId FROM MembroReferencia WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset.map((x) => Number(x.MembroId));
-  return new Set(ids.filter((id) => !achados.includes(id)));
+  if (!ids.length) return null;
+  const lidos = (await pedidoNaTransacao(t).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    SELECT m.MembroId, CASE WHEN ${PROCURAVEL} THEN 1 ELSE 0 END AS Procuravel, c.Nome AS Congregacao
+    FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+    WHERE m.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset;
+  const existe = new Set(lidos.map((x) => Number(x.MembroId)));
+  const procuravel = new Set(lidos.filter((x) => Number(x.Procuravel) === 1 && auth.estaNoEscopo(usuario, x.Congregacao)).map((x) => Number(x.MembroId)));
+  return linhas.find((l) => l.membroId && !(l.membroDoRegistro ? existe : procuravel).has(l.membroId)) || null;
 }
 
 // Salva as linhas da planilha de uma vez (tudo ou nada): a folha nova (FinFolhas LANCADA e o lançamento), a folha que veio marcada "mês posterior"
@@ -194,6 +239,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
   const linhas = [...entrada].sort((a, b) => a.folha - b.folha);
   const folhas = linhas.map((l) => l.folha);
   const hoje = hojeBrasilia();
+  const homologacao = await ambiente.ehHomologacao(pool);   // a virada: na produção, nada de 2026 (L.jaNoSaldoDeAbertura)
   const t = await abrirTransacao(pool);
   let ok = false;
   try {
@@ -204,7 +250,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if (!c) return { sucesso: false, naoExiste: true };
     const pedir = () => pedidoNaTransacao(t);
     const mandou = await relatorioMandado(pedir(), congregacaoId, regra.mesAnterior(regra.mesDe(hoje)));
-    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje));
+    const d = regra.diaDoLancamento(dados.dia, hoje, mandou, await primeiroMesAberto(pedir, congregacaoId, hoje), { homologacao });
     if (!d.ok) return { sucesso: false, mensagem: d.mensagem };
     // o relatório do mês já mandado (o último repasse do mês, parte 5): o mês não recebe mais lançamento
     if (await relatorioMandado(pedir(), congregacaoId, d.mes)) {
@@ -254,7 +300,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
           if (l.folha !== proxima) return recusa(`Folha ${n}: a próxima folha deste bloco é a ${milhar(proxima)} (as folhas vão na ordem do bloco).`);
           esperada.set(fx.saidaId, proxima + 1);
         }
-        acoes.push(marca ? { marca: v.excecao, folha: l.folha } : { nova: true, fx, ...v.linha });
+        acoes.push(marca ? { marca: v.excecao, folha: l.folha } : { nova: true, fx, ...v.linha, membroDoRegistro: !!pix });
         continue;
       }
       if (x.Destino !== "LANCADA") return { ...MUDOU(`A folha ${n} está marcada como ${regraBlocos.destinoDaTela(x.Destino)}.`), folha: l.folha };
@@ -263,13 +309,12 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
       if (somaEm !== d.mes) return recusa(`A folha ${n} soma em ${regra.nomeDoMes(somaEm)}: o nome e o valor entram na planilha de ${regra.nomeDoMes(somaEm)}.`);
       const v = pix ? regraPix.linhaDaFolhaLigada(l, pix, { preencher: true }) : regra.validarLinha(l, { preencher: true });
       if (!v.ok) return recusa(v.mensagem);
-      acoes.push({ nova: false, lancamentoId: Number(x.LancamentoId), ...v.linha });
+      acoes.push({ nova: false, lancamentoId: Number(x.LancamentoId), ...v.linha, membroDoRegistro: !!pix });
     }
     // o mês começa nas folhas que vieram marcadas "mês posterior" (a regra de 20/11): sem o nome e o valor delas, a planilha do mês não se salva
     const semNome = (await marcadasSemNome(pedir, congregacaoId, d.mes)).filter((f) => !acoes.some((a) => !a.marca && a.folha === f));
     if (semNome.length) return { sucesso: false, mensagem: regra.recusaDasMarcadas(semNome, d.mes), folha: semNome[0] };
-    const faltam = await membrosQueFaltam(t, acoes);
-    const semMembro = acoes.find((a) => faltam.has(a.membroId));
+    const semMembro = await linhaComMembroQueNaoVale(t, usuario, acoes);
     if (semMembro) return { sucesso: false, mensagem: `Folha ${milhar(semMembro.folha)}: o membro escolhido não foi encontrado no cadastro.`, folha: semMembro.folha };
 
     // 2ª passada: grava
@@ -336,16 +381,26 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
   try {
     const l = (await pedidoNaTransacao(t).input("f", sql.Int, folha).query(`
       SELECT l.LancamentoId, l.Folha, l.Referente, l.MesSoma, l.Tipo, l.Forma, l.Valor, l.Voluntaria, l.MembroId, m.Nome AS Membro, l.NomeDigitado, l.RepasseId,
-             c.Nome AS Congregacao
+             c.Nome AS Congregacao, rp.Situacao AS SituacaoRepasse
       FROM FinLancamentos l WITH (UPDLOCK, ROWLOCK)
       JOIN Congregacoes c ON c.CongregacaoId = l.CongregacaoId
       LEFT JOIN MembroReferencia m ON m.MembroId = l.MembroId
+      LEFT JOIN FinRepasses rp ON rp.RepasseId = l.RepasseId
       WHERE l.Folha = @f`)).recordset[0];
     if (!l || (!geral && !auth.estaNoEscopo(usuario, l.Congregacao))) return { sucesso: false, naoExiste: true };
     const n = milhar(folha);
     if (l.Valor === null) return { sucesso: false, mensagem: `A folha ${n} ainda não tem o nome e o valor: eles entram na planilha de ${regra.nomeDoMes(iso(l.MesSoma))}.` };
-    // a folha que já foi num repasse (parte 5): o recibo dado não muda; a correção da nota travada vem com a auditoria (para conferir)
-    if (l.RepasseId !== null && l.RepasseId !== undefined) return { sucesso: false, mensagem: `A folha ${n} já foi num repasse à Tesouraria Geral: ela não se corrige mais por aqui.` };
+    // a folha que já foi num repasse (parte 5): o recibo dado não muda. #159: só a Tesouraria Geral a corrige, e só com o mês em que o relatório
+    // dela entrou reaberto pelo Conselho Fiscal; a trava do fechamento antes de olhar o mês (o voto que fecha de novo pega a mesma e refaz o
+    // relatório pelas folhas: a correção e o voto não se cruzam)
+    let mesReaberto = null;
+    if (l.RepasseId !== null && l.RepasseId !== undefined) {
+      if (geral && !(await trava.pegarTravaDoFechamento(() => pedidoNaTransacao(t)))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
+      const retrato = geral ? (await retratosDasFolhas(() => pedidoNaTransacao(t), [folha])).get(folha) || null : null;
+      const pode = regraFechamento.corrigirFolhaDoRepasse({ geral, folha: n, retrato, aceito: l.SituacaoRepasse === "ACEITO" });
+      if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
+      mesReaberto = pode.mes;
+    }
     // a folha ligada a um Pix (o dízimo digital): o nome e o valor vêm do Pix e o membro o vê ligado. Desligar antes de corrigir (a decisão dele de
     // 03/12, I7). Sem trava aqui: o `desligar` trava o Pix e depois esta linha; ler sem trava não cruza as duas ordens.
     const ligada = (await pedidoNaTransacao(t).input("f", sql.Int, folha)
@@ -354,7 +409,9 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     const antes = lancamentoDoBanco(l), depois = v.campos;
     if (!regra.mudancas(antes, depois).length) return { sucesso: false, mensagem: "Nada mudou: confira os campos." };
-    if ((await membrosQueFaltam(t, [depois])).size) return { sucesso: false, mensagem: "O membro escolhido não foi encontrado no cadastro." };
+    // quem já está na folha continua valendo; trocar de pessoa segue a procura do dizimista
+    const mantem = l.MembroId !== null && l.MembroId !== undefined && depois.membroId === Number(l.MembroId);
+    if (await linhaComMembroQueNaoVale(t, usuario, [{ ...depois, membroDoRegistro: mantem }])) return { sucesso: false, mensagem: "O membro escolhido não foi encontrado no cadastro." };
     const dec = (c) => (c === null ? null : regra.decimalDoBanco(c));
     await pedidoNaTransacao(t).input("id", sql.Int, l.LancamentoId).input("tipo", sql.NVarChar(17), depois.tipo).input("forma", sql.NVarChar(7), depois.forma)
       .input("valor", sql.Decimal(14, 2), dec(depois.valor)).input("vol", sql.Decimal(14, 2), dec(depois.voluntaria))
@@ -373,8 +430,10 @@ async function corrigir(pool, usuario, { geral, dados, por }) {
         VALUES (@id, @antes, @depois, @motivo, @por)`)).recordset[0].CorrecaoId;
     await registrarAuditoriaNaTransacao(t, { tabela: "FinLancamentosCorrecoes", registroId: Number(id), acao: "FIN_LANCAMENTO_CORRIGIDO", usuarioId: por,
       dadosAntes: { folha, ...ladoDaCorrecao(antes, null) }, dadosDepois: { folha, ...ladoDaCorrecao(depois, null), motivo: v.motivo } });
+    // #159, o resto do I1 (a reconferência): no mês reaberto, os votos já dados no novo fechamento são zerados (todos votam de novo, vendo a correção)
+    const zerados = mesReaberto ? await fechamentoDb.zerarVotosDoNovoFechamento(t, { mes: mesReaberto, folha, eu: por }) : 0;
     ok = true;
-    return { sucesso: true, mensagem: `Folha ${n} corrigida.` };
+    return { sucesso: true, mensagem: `Folha ${n} corrigida.${regraFechamento.avisoDosVotosZerados(mesReaberto, zerados)}` };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -407,9 +466,10 @@ async function historico(pool, usuario, { geral, folha }) {
   };
 }
 
-// A procura do dizimista (a resposta de 26/11): a Igreja inteira, só o nome, o número e a congregação; nada mais da ficha. Os ativos, sem quem
-// pediu a exclusão pela LGPD. Por parte do nome (2 letras ou mais, sem acento e sem maiúscula) ou pelo número.
-async function procurarMembros(pool, { procura }) {
+// A procura do dizimista: só o nome, o número e a congregação; nada mais da ficha. Os ativos, sem quem pediu a exclusão pela LGPD (a resposta de
+// 26/11), da congregação de quem lança (a decisão dele de 09/12/2026; a Geral alcança a Igreja inteira). Por parte do nome (2 letras ou mais, sem
+// acento e sem maiúscula) ou pelo número.
+async function procurarMembros(pool, usuario, { procura }) {
   const termo = typeof procura === "string" ? procura.replace(/[\u0000-\u001F\u007F]+/g, " ").trim().replace(/\s+/g, " ").slice(0, 60) : "";
   const digitos = termo.replace(/\./g, "");
   const numero = /^\d{1,9}$/.test(digitos) ? Number(digitos) : null;
@@ -417,12 +477,14 @@ async function procurarMembros(pool, { procura }) {
   // o %, o _ e o [ valem como letra; o ] sozinho já é letra no LIKE (o "[]]" quebrava a procura: o e2e-204 pegou)
   const like = (t) => t.replace(/[[%_]/g, (x) => `[${x}]`);
   const pedido = pool.request();
+  const escopo = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "m.CongregacaoId");
+  if (escopo === "") return { sucesso: true, membros: [] };
   if (numero !== null) pedido.input("n", sql.Int, numero);
   else pedido.input("t", sql.NVarChar(130), `%${like(termo)}%`).input("ini", sql.NVarChar(130), `${like(termo)}%`);
   const r = await pedido.query(`
     SELECT TOP 8 m.MembroId, m.Nome, c.Nome AS Congregacao
     FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}
+    WHERE ${PROCURAVEL}${escopo ? ` AND ${escopo}` : ""}
       AND ${numero !== null ? "m.MembroId = @n" : "m.Nome COLLATE Latin1_General_CI_AI LIKE @t"}
     ORDER BY ${numero !== null ? "m.Nome" : "CASE WHEN m.Nome COLLATE Latin1_General_CI_AI LIKE @ini THEN 0 ELSE 1 END, m.Nome"}`);
   return { sucesso: true, membros: r.recordset.map((m) => ({ membroId: Number(m.MembroId), nome: m.Nome, congregacao: m.Congregacao || null })) };

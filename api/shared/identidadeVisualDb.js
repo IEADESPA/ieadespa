@@ -9,6 +9,7 @@
 // nome (e a imagem não escolhida sai do armazenamento); as contagens, os finalistas e o escolhido ficam.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const iv = require("./identidadeVisual");
 const { hojeBrasilia } = require("./dataBrasilia");
@@ -28,7 +29,6 @@ const iso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;
 const afetadas = (x) => Number(((x && x.rowsAffected) || [0])[0]) || 0;
-async function fecharTransacao(t, ok) { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } }
 // A auditoria guarda o código do ato e, nos atos da liderança, quem fez e o número do registro — nunca o texto da sugestão. Nos atos do PRÓPRIO membro sobre a sugestão ou a
 // arte dele (mandar, retirar), a trilha não guarda a pessoa nem o número da sugestão/arte, só o ciclo (auditarDoMembro): a trilha é encadeada e não se apaga, e a pessoa
 // e o número juntos diriam para sempre quem mandou cada sugestão — o que a triagem não vê, a exclusão LGPD e a retenção tiram e o ROPA promete que some. O registro do

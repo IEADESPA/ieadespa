@@ -8,7 +8,8 @@ As rotas do sistema de gestão (`/api/...`), publicadas junto com o `app/` no St
   comentário do alto de cada `index.js` diz a versão, a regra e o caminho.
 - **`shared/`** (~165 módulos): as regras de negócio reaproveitadas. As que mais aparecem:
   - `db.js` (o `mssql` com `SQL_CONNECTION_STRING`), `auth.js` (sessão, senha, permissões, `exigirTitular`,
-    `exigirFatorRecente` = confirmação reforçada 428), `escopo.js` e `escopoRotas.js` (o que cada nível alcança:
+    `exigirFatorRecente` = confirmação reforçada 428; `financeiro_ver` vale como `financeiro` só em GET e HEAD, #142),
+    `escopo.js` e `escopoRotas.js` (o que cada nível alcança:
     congregação, área... até o Geral), `auditoria.js` (`AuditLog`), `entrada.js`;
   - `<tema>.js` (a regra pura) + `<tema>Db.js` (as consultas), por módulo.
 - **`scripts/`**: `executar-migracoes.js` (o deploy roda TODAS as `sql/migrations/NNN_*.sql`, em ordem),
@@ -47,7 +48,10 @@ que ele deu: entram se o ganho não for pequeno.
    [Erros passageiros](https://learn.microsoft.com/azure/azure-sql/database/troubleshoot-common-errors-issues#transient-fault-error-messages-40197-40613-and-others)
 6. O pool de conexões configurado de propósito para o Basic, não o padrão do driver.
    [Limites do Basic](https://learn.microsoft.com/azure/azure-sql/database/resource-limits-dtu-single-databases)
-7. Transação curta, com `SET XACT_ABORT ON`; nada de e-mail, `fetch` ou espera dentro dela.
+7. Transação curta, com `SET XACT_ABORT ON`; nada de e-mail, `fetch` ou espera dentro dela. Dentro dela, **um pedido por vez**: nada de
+   `Promise.all` com pedidos da transação (o mssql 12 recusa o 2º com EREQINPROG e recusa o rollback com um pedido em curso; a #197 deixou uma
+   transação aberta na produção por mais de 1 hora). No erro, `desfazerTransacao(t)` do `shared/transacao.js` (e o `fecharTransacao(t, ok)`, que
+   também desfaz o commit recusado), nunca o `rollback()` direto nem engolido: o teste `rollbackSoPeloDesfazer` varre a API (a #200).
    [Bloqueios](https://learn.microsoft.com/azure/azure-sql/database/understand-resolve-blocking)
 8. `OFFSET … FETCH` só com desempate único no `ORDER BY` e com teto por página.
    [OFFSET e FETCH](https://learn.microsoft.com/sql/t-sql/queries/select-order-by-clause-transact-sql#use-offset-and-fetch-to-limit-the-rows-returned)

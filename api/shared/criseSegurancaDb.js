@@ -13,12 +13,15 @@
 // `limite` = 429.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const cs = require("./criseSeguranca");
+const cargosDaGeral = require("./cargosDaGeral");
 const com = require("./comunicacaoDb");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, minutoBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const { lerPrazoDias, notificarAgora } = require("./canaisDb");
 const { obterTrava } = require("./financeiroSeguro");
+const { temMedidaSql } = require("./medidaCautelar");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 
 const RETENCAO = {
@@ -41,8 +44,7 @@ const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice
 const contagem = (x) => Number((((x && x.recordset) || [])[0] || {}).n) || 0;
 const mesmo = (a, b) => a != null && b != null && Number(a) === Number(b);
 // "23/10/2026 às 14:30" no horário de Brasília (UTC-3, sem horário de verão desde 2019)
-function dataHoraBr(d) { const s = new Date(d.getTime() - 3 * 3600000).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} às ${s.slice(11, 16)}`; }
-async function fecharTransacao(t, ok) { try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* já encerrada */ } }
+function dataHoraBr(d) { const s = minutoBrasilia(d); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} às ${s.slice(11, 16)}`; }
 // A auditoria guarda só o id e o código do ato (nunca o texto do motivo, da manifestação, do pedido da imprensa nem nomes).
 async function auditar(tabela, registroId, acao, usuarioId) {
   await registrarAuditoria({ tabela, registroId: registroId || 0, acao, usuarioId: usuarioId || null, dadosDepois: {} });
@@ -62,15 +64,15 @@ END CATCH;
 SELECT @apagadas AS n`;
 }
 const EXCLUIDO_SQL = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.MembroId = m.MembroId AND s.Tipo = 'EXCLUSAO' AND s.Status = 'ATENDIDA')";
-const LIDERANCA_ATIVA_SQL = "(l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))";
+const LIDERANCA_ATIVA_SQL = acessoVigente("l");
 // Trava 7-C: quem está SUSPENSO por medida cautelar (Art. 45 §1º, I: o acesso ao sistema suspenso grava AtivoAte no passado em toda a Liderança da pessoa) e ainda não voltou
 // à liderança; e o menor conhecido (data de nascimento no cadastro, menos de 18 anos), que não recebe o aviso da crise (o comunicado ao menor ficou fora desta versão).
-const SUSPENSO_SQL = (a) => `(EXISTS (SELECT 1 FROM MedidasCautelares mc WHERE mc.MembroId = ${a}.MembroId AND mc.SuspenderAcessoSistema = 1)
-  AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND (lv.AtivoAte IS NULL OR lv.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))))`;
-const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, CAST(SYSUTCDATETIME() AS DATE)))`;
+const SUSPENSO_SQL = (a) => `(${temMedidaSql(a)}
+  AND NOT EXISTS (SELECT 1 FROM Lideranca lv WHERE lv.MembroId = ${a}.MembroId AND ${acessoVigente("lv")}))`;
+const MENOR_SQL = (a) => `(${a}.DataNascimento IS NOT NULL AND ${a}.DataNascimento > DATEADD(YEAR, -18, ${HOJE_BRASILIA_SQL}))`;
 // A delegação vale para aviso só enquanto o cargo de quem delegou está vigente (l = a Liderança delegada, como a sessão faz em shared/delegacoes.js) e quem a recebeu não
 // está SUSPENSO por medida cautelar (o login já não o deixa entrar; o aviso também não o alcança).
-const DELEGACAO_VALE_SQL = `${LIDERANCA_ATIVA_SQL} AND g.Status = 'ATIVA' AND CAST(SYSUTCDATETIME() AS DATE) BETWEEN g.DataInicio AND g.DataFim
+const DELEGACAO_VALE_SQL = `${LIDERANCA_ATIVA_SQL} AND g.Status = 'ATIVA' AND ${HOJE_BRASILIA_SQL} BETWEEN g.DataInicio AND g.DataFim
   AND NOT EXISTS (SELECT 1 FROM MembroReferencia gd WHERE gd.MembroId = g.DelegadoMembroId AND ${SUSPENSO_SQL("gd")})`;
 async function diasDeRetencao(pool, chave) {
   const r = RETENCAO[chave];
@@ -118,7 +120,10 @@ async function faixa(pool, { ver }) {
 }
 
 // O Presidente de hoje (o que ordena o regime e pode ser o porta-voz): Liderança com o papel "Presidente", vigente, membro ativo; o cadastro mais recente.
+// O posto no cargo pela Estrutura (#242) vem primeiro: é o registro de quem exerce hoje.
 async function presidenteAtual(pool) {
+  const posto = (await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA })).find((x) => x.cadeira === "PRESIDENTE");
+  if (posto) return { membroId: posto.membroId, nome: posto.nome };
   const r = await pool.request().query(`
     SELECT TOP 1 m.MembroId, m.Nome FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId AND p.Nome = N'Presidente' JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE m.Status = 'ATIVO' AND ${LIDERANCA_ATIVA_SQL} ORDER BY l.LiderancaId DESC`);

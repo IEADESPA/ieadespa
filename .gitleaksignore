@@ -1,0 +1,23 @@
+# Os achados ANTIGOS do histórico que já foram conferidos um a um e não são segredo (issue #92, varredura do histórico
+# inteiro de 09/12/2026, 1.714 commits). Cada linha é a impressão de UM achado (commit:arquivo:regra:linha), nunca um
+# arquivo inteiro: o mesmo arquivo num commit novo volta a ser conferido. O valor de cada um nunca foi escrito aqui.
+# Como conferir e acrescentar: SECRETS.md, seção 11.
+
+# O nome de um algoritmo ("MLKEM768-X25519" e o identificador da curva) num guia de web copiado para as habilidades,
+# que já saíram do repositório.
+87caeb9fdba11bf3a22510b0d32c354385148de9:.agents/skills/guias-web-modernas/guides/security/client-side-encryption.md:generic-api-key:187
+87caeb9fdba11bf3a22510b0d32c354385148de9:.agents/skills/guias-web-modernas/guides/security/client-side-encryption.md:generic-api-key:201
+87caeb9fdba11bf3a22510b0d32c354385148de9:.claude/skills/guias-web-modernas/guides/security/client-side-encryption.md:generic-api-key:187
+87caeb9fdba11bf3a22510b0d32c354385148de9:.claude/skills/guias-web-modernas/guides/security/client-side-encryption.md:generic-api-key:201
+
+# O token de mentira do link "sair" no roteiro da tela de comunicação (não é assinado por nenhuma chave de verdade).
+b1c221973a9a58daf31a2f661c292f4e5919b634:tools/front-comunicacao/roteiro.js:generic-api-key:845
+
+# O token de mentira ("tok-membro-simulado-...") do servidor de teste da CSP.
+c92409def21850aaad6cfdadbc1d6b4f38652768:tools/csp-e2e/servidor.js:generic-api-key:52
+39dd4e1764fd83d1f8afd515a454e590e2623e85:tools/csp-e2e/servidor.js:generic-api-key:68
+
+# A chave do mapa do site (Maps Embed API), quando o site ainda morava na raiz: é pública por natureza (vai no
+# navegador do visitante) e restrita por referenciador a ieadespa.org.br. A linha de hoje (site/src/config/site.ts)
+# está liberada pelo conteúdo no .gitleaks.toml.
+c91bb24a55e054a7b46afcdf99ef55bfceafed38:src/config/site.ts:gcp-api-key:30

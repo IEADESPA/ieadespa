@@ -1,6 +1,7 @@
 <!-- O botão-chip que abre uma lista curta para escolher (no lugar do <select> nativo, como no desenho): "Igreja toda ▾", "Departamento",
      "Recorte: batismo no Espírito Santo ▾". Com o valor escolhido e `limpavel`, o chip fica escuro com o ✕ para tirar o filtro. -->
 <script lang="ts" generics="V extends string | number">
+  import { tick } from "svelte";
   import Icone from "./Icone.svelte";
 
   interface Opcao { readonly valor: V; readonly rotulo: string; readonly sub?: string }
@@ -25,11 +26,21 @@
   const texto = $derived(escolhida ? prefixo + escolhida.rotulo : rotulo);
   const ativa = $derived(limpavel && escolhida !== null);
   const idLista = `esc-${Math.random().toString(36).slice(2, 9)}`;
+  // a lista abre presa à esquerda do chip; perto da borda direita (o chip "Ordem" e o "Situação" no celular de 360 px) ela vai para a esquerda
+  // o que for preciso para caber, com 8 px de folga (portão de 15/12/2026, I-3)
+  let desloca = $state(0);
 
-  function abrir() {
+  async function abrir() {
     if (desligado) return;
     aberta = !aberta;
-    if (aberta) queueMicrotask(() => (lista?.querySelector<HTMLElement>("[aria-selected='true'], li button")?.focus()));
+    desloca = 0;
+    if (!aberta) return;
+    await tick();
+    if (lista) {
+      const r = lista.getBoundingClientRect(), tela = document.documentElement.clientWidth;
+      if (r.right > tela - 8) desloca = Math.round(Math.max(tela - 8 - r.right, 8 - r.left));
+    }
+    lista?.querySelector<HTMLElement>("[aria-selected='true'], li button")?.focus();
   }
   function escolher(v: V) { aberta = false; onescolher(v); }
   function limpar(ev: MouseEvent) { ev.stopPropagation(); onescolher(null); }
@@ -59,7 +70,7 @@
     <button type="button" class="x" aria-label="Tirar o filtro: {texto}" onclick={limpar}><Icone nome="fechar" tam={14} traco={2.4} /></button>
   {/if}
   {#if aberta}
-    <ul class="lista" id={idLista} role="listbox" aria-label={rotulo} bind:this={lista}>
+    <ul class="lista" id={idLista} role="listbox" aria-label={rotulo} bind:this={lista} style:translate={desloca ? `${desloca}px 0` : undefined}>
       {#if limpavel}
         <li><button type="button" role="option" aria-selected={valor === null} onclick={() => { aberta = false; onescolher(null); }}>{rotulo}: todos</button></li>
       {/if}

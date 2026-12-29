@@ -8,7 +8,7 @@
   import Cabecalho from "../comum/Cabecalho.svelte";
   import Estado from "../comum/Estado.svelte";
   import Aviso from "../comum/Aviso.svelte";
-  import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, type Rota } from "./estado.svelte";
+  import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, cuidaDoCadastro, type Rota } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   // as outras telas vêm em pedaços próprios, baixados na primeira vez que a pessoa abre cada uma (a lista e a ficha já vêm logo depois do painel, com o
   // aparelho parado): entrar em Membros baixa só o painel
@@ -18,7 +18,8 @@
     transferir: () => import("./telas/Transferir.svelte"), transferencia: () => import("./telas/Transferencia.svelte"), sugestoes: () => import("./telas/Sugestoes.svelte"),
     repetidas: () => import("./telas/Repetidas.svelte"), juntar: () => import("./telas/Juntar.svelte"), senha: () => import("./telas/Senha.svelte"),
     carteirinhas: () => import("./carteirinhas/Carteirinhas.svelte"), editor: () => import("./carteirinhas/Editor.svelte"),
-    importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte")
+    importar: () => import("./telas/Importar.svelte"), completar: () => import("./telas/Completar.svelte"),
+    endereco: () => import("./telas/EnderecoMembro.svelte")
   };
   onMount(() => {
     // logo depois do painel: a lista e a ficha (as próximas telas de quase todo mundo) já ficam no aparelho
@@ -33,6 +34,9 @@
   type Pilula = "painel" | "pessoas" | "fila" | "transferencias";
   const pilulaDe = (r: Rota): Pilula | null => (r.tela === "painel" || r.tela === "pessoas" || r.tela === "fila" || r.tela === "transferencias" ? r.tela : null);
   const pilula = $derived(pilulaDe(nav.rota));
+  // quem só vê ("pessoas_ver", #147) não tem a fila de cadastros no menu do notebook; no celular, também não tem a pílula (#163)
+  const pilulas = $derived<{ chave: Pilula; rotulo: string; n?: number }[]>([{ chave: "painel", rotulo: "Painel" }, { chave: "pessoas", rotulo: "Pessoas" },
+    ...(cuidaDoCadastro() ? [{ chave: "fila" as const, rotulo: "Fila", n: contadores.fila }] : []), { chave: "transferencias", rotulo: "Transferências" }]);
 
   // o caminho do topo, o título do celular e o ← de cada tela; o menu recolhido (o trilho) nas telas em que o desenho o mostra
   $effect(() => {
@@ -46,6 +50,8 @@
       case "painel": partes.push({ rotulo: "Painel executivo" }); break;
       case "pessoas": partes.push({ rotulo: "Pessoas" }); titulo = "Pessoas"; break;
       case "ficha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "Ficha" }); titulo = "Ficha da pessoa"; break;
+      // r33Ficha: "Membros › Marta Souza › Endereço" (no celular, "Endereço · Marta Souza")
+      case "endereco": partes.push({ rotulo: nomeDaTela || "Ficha", ir: () => voltar({ tela: "ficha", id: r.id, secao: "dados" }) }, { rotulo: "Endereço" }); titulo = nomeDaTela ? `Endereço · ${nomeDaTela.split(" ").slice(0, 2).join(" ")}` : "Endereço"; break;
       case "senha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "A senha para entrar" }); titulo = nomeDaTela || "A senha para entrar"; break;
       case "cadastrar": partes.push({ rotulo: "Cadastrar" }); titulo = "Cadastrar pessoa"; break;
       case "fila": partes.push({ rotulo: "Fila de cadastros" }); titulo = "Fila de cadastros"; break;
@@ -85,7 +91,7 @@
   {#if tela.celular && pilula}
     <div class="pilulas-topo">
       <Pilulas rotulo="Telas de Membros" ativa={pilula} onescolher={(k) => ir(k === "transferencias" ? { tela: k, aba: "chegando" } : { tela: k }, true)}
-        itens={[{ chave: "painel", rotulo: "Painel" }, { chave: "pessoas", rotulo: "Pessoas" }, { chave: "fila", rotulo: "Fila", n: contadores.fila }, { chave: "transferencias", rotulo: "Transferências" }]} />
+        itens={pilulas} />
     </div>
   {/if}
   <div class="tela">
@@ -93,6 +99,7 @@
       {#if nav.rota.tela === "painel"}<Painel celular={tela.celular} />
       {:else if nav.rota.tela === "pessoas"}{#await telas.pessoas()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "ficha"}{@const r = nav.rota}{#await telas.ficha()}{@render esperando()}{:then m}<m.default id={r.id} secao={r.secao} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "endereco"}{@const r = nav.rota}{#await telas.endereco()}{@render esperando()}{:then m}<m.default id={r.id} celular={tela.celular} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "cadastrar"}{#await telas.cadastrar()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "fila"}{#await telas.fila()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "rapido"}{#await telas.rapido()}{@render esperando()}{:then m}<m.default celular={tela.celular} />{:catch e}{registrar(e)}{@render falhou()}{/await}

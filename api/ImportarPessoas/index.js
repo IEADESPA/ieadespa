@@ -11,6 +11,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { exigirGeral } = require("../shared/escopoRotas");
 // A trava das matrículas (23/11/2026): antes da importação do sistema pago concluída, a planilha que traz uma matrícula NOVA não grava nada (atualizar
 // quem já existe continua livre)
@@ -21,6 +22,7 @@ const dadosUnicos = require("../shared/dadosUnicos");
 const MAX_LINHAS = 2000;
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (I-1 do portão de 10/12/2026)
   const usuario = exigirGeral(req, context, "pessoas");
   if (!usuario) return;
 
@@ -99,7 +101,7 @@ module.exports = async function (context, req) {
       } else {
         if (liberadas === null) liberadas = await matriculaNova.matriculasLiberadas(r);
         if (!liberadas) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 409, body: { sucesso: false, mensagem: `${matriculaNova.MSG_TRAVADA} Nenhuma linha foi gravada: a planilha traz a matrícula ${membroId}, que ainda não existe.` } };
           return;
         }
@@ -113,7 +115,7 @@ module.exports = async function (context, req) {
     }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch (_) { /* a conexão já pode ter caído */ }
+    await desfazerTransacao(transaction);
     context.log.error("Falha ao importar pessoas:", e.message);
     context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível importar: nenhuma linha foi gravada. Confira a planilha e tente de novo." } };
     return;

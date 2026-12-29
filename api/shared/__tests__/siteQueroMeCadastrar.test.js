@@ -2,6 +2,7 @@
 // O que não pode falhar: a prévia do site nunca grava na produção; endereço desconhecido não repassa; o robô (campo escondido) não chega ao sistema;
 // só os campos do formulário vão adiante; o sistema fora do ar vira "tente de novo", nunca um "recebemos" falso.
 const funcao = require("../../../site/api/QueroMeCadastrar/index.js");
+const chave = require("../../../site/api/src/lib/cadastroPeloSite.js");
 const { ambienteDoPedido } = funcao;
 
 const PROD = "ieadespa.org.br";
@@ -15,8 +16,10 @@ const corpoValido = () => ({ nome: "Lucas Ferreira", cpf: "123.456.789-09", emai
 const TERMO = { versao: "2026-11", texto: "Autorizo a Igreja a guardar estes dados para o cadastro de membros. Veja a política de privacidade." };
 
 let chamadas;
+const NO_REPOSITORIO = chave.ABERTO_NA_PRODUCAO;
 beforeEach(() => {
   chamadas = [];
+  chave.ABERTO_NA_PRODUCAO = true;   // os testes do repasse são com o cadastro aberto; os da chave, logo abaixo, a fecham
   process.env.CHAVE_SITE_SISTEMA = "chave-de-teste";
   global.fetch = jest.fn(async (url, op) => {
     chamadas.push({ url, op });
@@ -24,7 +27,43 @@ beforeEach(() => {
     return { status: 200, json: async () => ({ sucesso: true, mensagem: "Recebemos o seu cadastro." }) };
   });
 });
-afterEach(() => { delete global.fetch; });
+afterEach(() => { delete global.fetch; chave.ABERTO_NA_PRODUCAO = NO_REPOSITORIO; });
+
+describe("a chave de aberto ou fechado, no servidor (28/12/2026)", () => {
+  const FECHADO = { sucesso: false, mensagem: "O cadastro pelo site abre em breve. Por enquanto, procure a secretaria da sua congregação." };
+  test("fechada, o envio na produção recebe o aviso (409) e nada vai ao sistema", async () => {
+    chave.ABERTO_NA_PRODUCAO = false;
+    for (const host of [PROD, "www.ieadespa.org.br", "salmon-bay-0efd06d0f.6.azurestaticapps.net"]) {
+      const r = await chamar(pedido("POST", host, corpoValido()));
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual(FECHADO);
+    }
+    expect(chamadas.length).toBe(0);
+  });
+  test("só o valor true abre: ausente ou estranho é fechado", async () => {
+    for (const valor of [undefined, null, "", "true", "sim", 1, {}, []]) {
+      chave.ABERTO_NA_PRODUCAO = valor;
+      expect((await chamar(pedido("POST", PROD, corpoValido()))).status).toBe(409);
+    }
+    expect(chamadas.length).toBe(0);
+  });
+  test("a prévia, que fala com a homologação, aceita envio com a chave fechada", async () => {
+    chave.ABERTO_NA_PRODUCAO = false;
+    expect((await chamar(pedido("POST", PREVIA, corpoValido()))).status).toBe(200);
+    expect(chamadas.map((c) => c.url)).toEqual(["https://white-grass-048208e0f-21.eastus2.6.azurestaticapps.net/api/pre-cadastro-site"]);
+  });
+  test("aberta, o envio na produção segue para o sistema", async () => {
+    expect((await chamar(pedido("POST", PROD, corpoValido()))).status).toBe(200);
+    expect(chamadas.map((c) => c.url)).toEqual(["https://app.ieadespa.org.br/api/pre-cadastro-site"]);
+  });
+});
+
+describe("o cadastro pelo site no repositório: fechado", () => {
+  test("a página e o servidor, fechados: abrir é um pull request só das duas chaves e desta linha, com o OK do responsável (#100)", () => {
+    const pagina = /\bcadastroPeloSite:\s*(true|false)\b/.exec(require("fs").readFileSync(require("path").join(__dirname, "../../../site/src/config/site.ts"), "utf8"))[1];
+    expect({ pagina, servidor: NO_REPOSITORIO }).toEqual({ pagina: "false", servidor: false });
+  });
+});
 
 describe("para onde vai", () => {
   test("o domínio do site e o endereço padrão de produção -> produção", () => {
@@ -54,16 +93,14 @@ describe("o repasse", () => {
     await chamar(pedido("POST", PROD, corpoValido()));
     expect(chamadas[1].url).toBe("https://app.ieadespa.org.br/api/pre-cadastro-site");
   });
-  test("só os campos do formulário vão adiante (congregação em número, o visitante pelo IP)", async () => {
+  test("só os campos do formulário vão adiante (congregação em número, o visitante pela conexão)", async () => {
     const corpo = { ...corpoValido(), situacao: "ATIVO", matricula: "1" };
     await chamar(pedido("POST", PREVIA, corpo));
     const enviado = JSON.parse(chamadas[0].op.body);
     expect(Object.keys(enviado).sort()).toEqual(["congregacaoId", "consentimento", "cpf", "dataNascimento", "email", "envioId", "estadoCivil", "nome", "origemVisitante", "sexo"].sort());
     expect(enviado.congregacaoId).toBe(7);
     expect(enviado.envioId).toBe(ENVIO);
-    expect(enviado.origemVisitante).toMatch(/^177\.1\.1\.\d+:1000\|$/);
-    await chamar(pedido("POST", PREVIA, { ...corpoValido(), visitante: "a1b2c3d4-e5f6" }));
-    expect(JSON.parse(chamadas[1].op.body).origemVisitante).toMatch(/\|a1b2c3d4-e5f6$/);
+    expect(enviado.origemVisitante).toMatch(/^177\.1\.1\.\d+$/);
   });
   test("endereço desconhecido ou sem a chave: 503 e nada vai ao sistema", async () => {
     expect((await chamar(pedido("POST", "localhost", corpoValido()))).status).toBe(503);
@@ -119,9 +156,42 @@ describe("o repasse", () => {
   });
 });
 
+describe("o limite é pela conexão, medida no servidor (28/12/2026)", () => {
+  const daConexao = (xff, extra = {}) => ({ ...pedido("POST", PREVIA, { ...corpoValido(), ...extra }), headers: { host: PREVIA, "x-forwarded-for": xff } });
+  test("120 envios em 5 minutos pela mesma internet passam (um culto inteiro no mesmo Wi-Fi); o 121º espera", async () => {
+    const st = [];
+    for (let i = 0; i < 121; i++) st.push((await chamar(daConexao(`177.2.2.2:${2000 + i}, 40.0.0.1:2`, { visitante: `navegador-${i}` }))).status);
+    expect(st.slice(0, 120).every((s) => s === 200)).toBe(true);
+    expect(st[120]).toBe(429);
+    expect(new Set(chamadas.map((c) => JSON.parse(c.op.body).origemVisitante))).toEqual(new Set(["177.2.2.2"]));
+  });
+  test("IPv6: a mesma casa (os quatro primeiros grupos) é uma conexão só; outra casa é outra", async () => {
+    for (const ip of ["[2804:14d:1:2::a]:5000", "[2804:14D:0001:2:9:8:7:6]:5001", "2804:14d:1:2::b", "[2804:14d:1:3::a]:5000"]) await chamar(daConexao(`${ip}, 40.0.0.1:2`));
+    expect(chamadas.map((c) => JSON.parse(c.op.body).origemVisitante)).toEqual(["2804:14d:1:2", "2804:14d:1:2", "2804:14d:1:2", "2804:14d:1:3"]);
+  });
+});
+
+describe("o nome é nome de gente (28/12/2026)", () => {
+  const comNome = (nome) => chamar(pedido("POST", PREVIA, { ...corpoValido(), nome }));
+  test("nomes reais passam como a pessoa escreveu", async () => {
+    const nomes = ["Lucas Ferreira", "João da Conceição Araújo", "Maria José D'Ávila", "Ana D’Ávila Sant'Anna", "Antônio D\u00b4Assunção", "Rosângela Müller-Guimarães", "Mª Aparecida Souza",
+      "José Carlos Jr.", "J. R. Nuñez", "Bep Kàtàm Nhàk", "Kỳj Xikrin", "Ỹgua G\u0303uarani", "Dom Pedro II", "ANA LÚCIA", "Ítalo Ângelo", "Zoë Strauß", "Jose\u0301 Silva", "Ana - Maria Reis", "Seu Zé"];
+    for (const n of nomes) expect([n, (await comNome(n)).status]).toEqual([n, 200]);
+    expect(chamadas.map((c) => JSON.parse(c.op.body).nome)).toEqual(nomes.map((n) => n.normalize("NFC")));
+  });
+  test("o que não é nome recebe o aviso e não vai ao sistema", async () => {
+    for (const n of ["Ana 123", "=soma(1)", "+55 Ana", "Ana \"aspas\"", "Ana; Maria", "Ana <b>", "😀😀 😀😀", "Ana\u202eairaM", "Ana\u200b Maria", "Ana@exemplo", "...", "- -", "Иван Петров", "Z\u0301\u0301\u0301\u0301a Silva", "ＡＮＡ ＳＯＵＺＡ", "Ⅷ Ⅸ", "ǃǃǃ ǃǃ", "ªº", "Ana .......", "Zé''''''"]) {
+      const r = await comNome(n);
+      expect([n, r.status]).toEqual([n, 400]);
+      expect(r.body.mensagem).toMatch(/^O nome só aceita letras/);
+    }
+    expect(chamadas.length).toBe(0);
+  });
+});
+
 describe("as pendências da revisão de 20/11/2026", () => {
   // uma cópia nova da função (a lista guardada por 10 minutos começa vazia)
-  const novaFuncao = () => { let f; jest.isolateModules(() => { f = require("../../../site/api/QueroMeCadastrar/index.js"); }); return f; };
+  const novaFuncao = () => { let f; jest.isolateModules(() => { require("../../../site/api/src/lib/cadastroPeloSite.js").ABERTO_NA_PRODUCAO = true; f = require("../../../site/api/QueroMeCadastrar/index.js"); }); return f; };
   async function chamarCom(f, req) { const context = { log: Object.assign(() => {}, { warn: () => {}, error: () => {} }) }; await f(context, req); return context.res; }
   test("(c) o identificador do envio vai ao sistema como envioId; sem ele (a página antiga) ou fora do formato: 400 'recarregue', nada vai ao sistema", async () => {
     await chamar(pedido("POST", PROD, corpoValido()));

@@ -23,3 +23,72 @@
 | 03/12/2026 | #86 | Centros de custo: o plano, a construção e a 1ª parte das correções do portão (parcial: faltam o I2, o M8, as baterias, o homolog e a reconferência) | 26,0 | 4,0 | — |
 | 03/12/2026 | #86 | Revisor: o portão dos centros de custo | — | 0,4 | — |
 | 03/12/2026 | #121 | Sessão principal: o plano da FASE 10 refeito, a coordenação dos agentes, as decisões dele, a matriz de acesso e a #122 | — | 8,5 | — |
+| 08/12/2026 | #125 | Financeiro parte 8 (construída; falta o portão do fim) | 8,0 | 2,5 | −5,5 |
+| 08/12/2026 | #126 | Financeiro parte 9: o tesouro e as saídas de cada centro (construída; falta o portão do fim) | 8,0 | 1,0 | −7,0 |
+| 08/12/2026 | #127 | Financeiro parte 10 (construída; falta o portão do fim) | — | 1,0 | — |
+| 08/12/2026 | #128 | Financeiro parte 12 (construída; falta o portão do fim) | — | 0,75 | — |
+| 08/12/2026 | #134 | Financeiro parte 11a: Minhas contribuições (construída; falta o portão do fim) | 8,0 | 0,6 | −7,4 |
+| 08/12/2026 | #135 | Financeiro parte 11b: o fechamento do Conselho e o relatório do mês (construída; falta o portão do fim) | 16,0 | 2,0 | −14,0 |
+| 08/12/2026 | #129 | Financeiro parte 13: a tela Para o contador (construída; falta o portão do fim) | — | 1,2 | — |
+| 08/12/2026 | #120 | Login: as telas da r37 (a senha provisória e o "Crie a sua senha") e a decisão final da senha (parcial: falta o portão do fim) | — | 2,5 | — |
+| 08/12/2026 | #87 | Estrutura F6b: os acessos dos cargos (parcial: a F6 parou até o Membros fechar) | — | 1,7 | — |
+| 08/12/2026 | #109 | Juntar fichas r37: o servidor das telas (parcial: falta a tela em 4 abas) | — | 4,0 | — |
+| 10/12/2026 | #145 | Membros à produção: a mescla, a cópia do banco e as conferências | — | 0,5 | — |
+| 10/12/2026 | #150 | Financeiro, 1ª leva, à produção: o corretor do portão (C1, F1, F2, F3, G2), a reconferência e a mescla | — | 1,6 | — |
+| 10/12/2026 | #151 | O manual do Financeiro, 1ª leva | 3,0 | 0,2 | −2,8 |
+| 10/12/2026 | #152 | Os e2e do Financeiro com o relógio fixo (7 roteiros) | 1,0 | 0,5 | −0,5 |
+| 10/12/2026 | #93 | O que se personaliza pela tela (a lista; virou a #147 e a #148) | — | 0,6 | — |
+| 10/12/2026 | #147, #148 | O "só ver" do Membros e o prazo com data, com as correções do portão | 6,5 | 1,8 | −4,7 |
+| 10/12/2026 | #143, #149, #110 | As correções do portão (I-1, #149, M-1 a M-3) | 1,5 | 1,1 | −0,4 |
+| 10/12/2026 | #153, #154, #158 | As travas que não vêm e as 5 rotas só de gravar | 2,5 | 0,7 | −1,8 |
+| 10/12/2026 | #155 | O lote da gráfica, a chegada e o Imprimir do recibo (construído; falta o portão) | 5,0 | 4,5 | −0,5 |
+| 10/12/2026 | #125 a #135 | A 2ª leva: a correção do portão de 09/12 e a mescla da main (falta o A8, o rateio por repasse e a reconferência) | — | 1,3 | — |
+| 10/12/2026 | — | O ramo de produção do Membros de 10/12 (as mesclas e o documento do PR #160) | — | 0,6 | — |
+| 11/12/2026 | — | O merge do PR #160 (cópia do banco, CHANGELOG, issues) e do PR #162 | — | 0,5 | — |
+| 11/12/2026 | #156, #157 | O completar da fila e o fim do acesso no dia de Belém, com as correções do portão | 3,0 | 2,1 | −0,9 |
+| 11/12/2026 | #155 | A correção do portão: a trava da chegada, o "Desfazer a chegada" e a corrida desfazer × entrega | — | 2,0 | — |
+| 11/12/2026 | #125 a #135 | A 2ª leva: o rateio por repasse, a congregação sem setas, a mescla da main e o tesouro (opção B) | — | ~3,0 (estimado) | — |
+| 11/12/2026 | #87 | Estrutura: a main de hoje no ramo e o item 6 (os pares da f8) | — | 0,4 | — |
+| 11/12/2026 | #163 | O celular do Membros: o inventário e os primeiros caminhos (em andamento) | 12,0 | — | — |
+| 15/12/2026 | #155 | A correção do I3 e dos menores da reconferência; a reconferência; o PR #166 na produção | — | 0,7 | — |
+| 15/12/2026 | #125 a #135 | A 2ª leva: o celular do Contador, dos gráficos e do Fechamento; a mescla da main; o mural no dia de Belém; a reconferência; o PR #169 na produção | — | 0,9 | — |
+| 15/12/2026 | #163 | O celular: a Estrutura (0,5 h), o Membros com as correções do portão (1,0 h) e o Financeiro com a condição do portão (1,3 h) | 12,0 | 2,8 (soma da #163 ~3,4) | — |
+| 15/12/2026 | #161 | As datas no dia de Belém, com as correções do portão; o PR #173 na produção | 1,5 | 0,7 | −0,8 |
+| 15/12/2026 | #144 | O Meus vínculos da secretária (a migração 191), com a correção do portão; o PR #174 na produção | 1,0 | 0,7 | −0,3 |
+| 15/12/2026 | #87 | Estrutura: o portão (não aprovado) e as correções B-1, B-2, B-3, I-1 a I-4 (faltam I-5 a I-7 e os menores) | — | ~2,5 | — |
+| 15/12/2026 | — | A coordenação: 5 PRs à produção (#166, #169, #170, #173, #174), duas cópias do banco, MUDANCAS, CHANGELOG e issues | — | ~1,5 | — |
+| 16/12/2026 | #87 | Estrutura: as correções do portão (I-5 a I-7 e os menores), as duas reconferências e o PR #177 aprovado | 80,0 | ~50 (soma da #87) | −30 |
+| 16/12/2026 | #159 | Reabrir um mês fechado: a construção (~1,2 h), as correções do portão (~1,7 h) e da reconferência (~0,7 h) e a base do teste de telas (~0,2 h), com a mescla da #168; o PR #176 aprovado | 6,0 | ~3,8 | −2,2 |
+| 17/12/2026 | — | A coordenação: 4 PRs à produção (#177, #179, #180, #184), a cópia do banco antes da Estrutura, o diagnóstico do dízimo que não lançava (#187) e os 3 agentes | — | ~1,0 | — |
+| 17/12/2026 | — | A coordenação da tarde: #176 (a cópia do banco) e #188 e #186 à produção; a transação presa da Estrutura achada e destravada (#197); 3 portões; as decisões dele (#141 A, o desfazer, os módulos novos) | — | ~1,5 | — |
+| 17/12/2026 | — | A coordenação do fim da tarde: o #199 (#197) à produção, a issue #200, os portões do #193 e do #189 (2ª reconferência) e as correções mandadas; o fim do dia (firewall temporário apagado, passagem de bastão) | — | ~1,0 | — |
+| 18/12/2026 | #207 | A entrada de quem teve um cargo que acabou; o portão; o PR #210 na produção | 2,0 | 0,4 | −1,6 |
+| 18/12/2026 | #202 | Lançamentos: janeiro depois da virada e a folha fora de ordem (M4/M5); o portão aprovado (falta o teste de telas) | — | ~0,9 | — |
+| 18/12/2026 | — | A coordenação: 6 PRs à produção (#191, #189, #190, #203, #193, #210), a cópia do banco antes do #189, o estudo dos departamentos e da EBD com as respostas dele, as respostas da r38 e da r39, os portões, as issues #201 a #213 e a troca para 2 agentes | — | ~2,5 | — |
+| 22/12/2026 | #216 | A Geral põe qualquer cargo (PR #219), na produção | 2,0 | ~0,7 | −1,3 |
+| 22/12/2026 | #117 | A faixa do QR de quem saiu do rol (PR #192), na produção | 0,5 | ~0,3 | −0,2 |
+| 22/12/2026 | #212, #213, #119, #206, #201 | O lote da entrada e de Membros (PR #220), na produção | 5,0 | 0,9 | −4,1 |
+| 22/12/2026 | #205 | Os 12 roteiros de teste (PR #208), na produção | 3,0 | ~1,2 | −1,8 |
+| 22/12/2026 | #182 | O logotipo do site com a leitura fácil (PR #236), na produção | 1,5 | ~1,0 | −0,5 |
+| 22/12/2026 | #196, #204 | Os restos do sistema antigo na Estrutura e os nomes no celular (PR #229), na produção | — | ~1,0 | — |
+| 22/12/2026 | #230 | Os roteiros de janeiro (PR #250), pronto; espera o OK | 1,5 | ~2,7 | +1,2 |
+| 22/12/2026 | — | A coordenação: 7 PRs à produção (#209, #219, #192, #220, #208, #236, #229), as respostas da r40 e da r41, até 10 agentes (6 é o teto do computador), os portões, o ensaio do lançamento e as issues #235 a #260 | — | ~8,0 | — |
+| 22/12/2026 | #247 | A Geral escolhe os meses do batismo (migração 227), com os menores do portão | 3,0 | ~0,8 | −2,2 |
+| 22/12/2026 | #235 | O aviso no sino dos pedidos de mudança e a resposta a quem pediu (migração 228), pronto para o portão; depende do PR #231 | 1,0 | ~0,5 | −0,5 |
+| 23/12/2026 | #224, #226 | Quem a Geral repõe volta a entrar; a situação certa na carta; o prazo fixo do "Esqueci a senha" (PR #248), na produção | — | ~2,0 | — |
+| 23/12/2026 | #222 | O endereço da congregação só com o sim da Geral (PR #231), na produção | 3,0 | ~1,9 | −1,1 |
+| 23/12/2026 | #241 | A carta de Recomendação na hora, sem empecilho (PR #263), na produção | 3,0 | ~1,9 | −1,1 |
+| 23/12/2026 | #238 | O cargo da Estrutura nas listas da congregação (PR #252), na produção | 4,0 | ~0,8 | −3,2 |
+| 23/12/2026 | #257 | A congregação nova já com o centro de custo (PR #262), na produção | 1,5 | ~0,5 | −1,0 |
+| 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
+| 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
+| 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |
+| 29/12/2026 | #137, #217, #218 | As despesas da congregação (PRs #223, #237 e #239), na produção; o tempo de cada uma está na issue | — | — | — |
+| 29/12/2026 | #278 | O cadastro rápido diz o que acontece de verdade (PR #286), na produção; só a construção | 1,5 | 0,3 | −1,2 |
+| 29/12/2026 | #279 | A transferência, a ficha e o cargo combinam (PR #285), na produção; só a construção | 3,0 | 0,8 | −2,2 |
+| 29/12/2026 | #281 | A fila de cadastros sem a promessa do e-mail (PR #286), na produção; só a construção | 1,5 | 0,4 | −1,1 |
+| 29/12/2026 | #287 | A fila com mais de 50 pessoas (PR #290), na produção; só a construção | 1,0 | 0,3 | −0,7 |
+| 29/12/2026 | #292 | O código por e-mail dentro do limite do serviço (PRs #293 e #301), na produção; falta a parte do site (PR #300) | 2,0 | 0,7 | −1,3 |
+| 29/12/2026 | #284 | O cargo de quem vai junto quando o ponto de culto vira congregação (PR #297), aprovado; entra em janeiro | 2,0 | 1,7 | −0,3 |
+| 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
+| 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), aprovado; espera o OK do responsável | 1,0 | 0,3 | −0,7 |

@@ -140,6 +140,21 @@ describe("a segunda etapa (SegundoFator)", () => {
     await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete } }));
     expect(ctx.res.status).toBe(401);
   });
+  // #207: o cargo do bilhete acabou entre a senha e a chave (o fim do mandato ou a medida cautelar): a etapa não abre sessão nenhuma e manda entrar de
+  // novo; na senha, a regra única decide (sem a medida, a sessão de membro; com ela, "Acesso suspenso": authEntrar.test.js).
+  test("segunda etapa: o cargo do bilhete acabou depois da senha = 401 'entre de novo', sem sessão e sem conferir a chave", async () => {
+    const conferir = jest.spyOn(segundoFator, "conferirUso").mockResolvedValue({ sucesso: true });
+    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, cadastrar: true });
+    poolFalso.liderancas = [{ ...linha, ativoAte: "2025-06-30" }];
+    for (const acao of ["chave", "chave/opcoes", "cadastro/opcoes", "cadastro"]) {
+      const ctx = contexto(); ctx.bindingData.acao = acao;
+      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete, resposta: { id: "cred-abc" } } }));
+      expect(ctx.res.status).toBe(401);
+      expect(ctx.res.body).toEqual({ sucesso: false, mensagem: "A confirmação venceu. Entre de novo com a matrícula e a senha." });
+    }
+    expect(conferir).not.toHaveBeenCalled();
+    conferir.mockRestore();
+  });
   test("segunda etapa: a pessoa saiu do rol ATIVO depois da senha = 401, sem sessão (a situação é relida com a linha)", async () => {
     const conferir = jest.spyOn(segundoFator, "conferirUso").mockResolvedValue({ sucesso: true });
     const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, cadastrar: true });

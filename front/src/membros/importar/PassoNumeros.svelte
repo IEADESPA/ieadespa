@@ -1,6 +1,6 @@
 <!-- Passo 2 da importação (r27): os números, antes de gravar nada. Os quadros (cada pessoa conta numa caixa só), o aviso do arrolamento, a
      matrícula a acertar (quem veio primeiro na planilha fica com o número; o outro recebe a próxima do sistema), as possíveis repetidas e o
-     "Confirmar: uma vez só". No celular, como no desenho: os quadros, o aviso e o confirmar. -->
+     "Confirmar: uma vez só". No celular, uma coluna só: desde a #163 (regra dele de 11/12/2026), também as listas e o "Baixar", antes do confirmar. -->
 <script lang="ts">
   import Botao from "../../comum/Botao.svelte";
   import Aviso from "../../comum/Aviso.svelte";
@@ -61,7 +61,7 @@
   }
   // a tabela da matrícula a acertar já abre com as 4 primeiras (como no desenho)
   // (uma vez: a falha mostra "Tentar de novo" e não pede outra vez sozinha)
-  $effect(() => { if (!celular && r.quadros.acertar > 0 && !listas.acertar.pagina && !listas.acertar.carregando && !listas.acertar.erro) void carregar("acertar"); });
+  $effect(() => { if (r.quadros.acertar > 0 && !listas.acertar.pagina && !listas.acertar.carregando && !listas.acertar.erro) void carregar("acertar"); });
   const acertarVisiveis = $derived(listas.acertar.aberta ? listas.acertar.itens : listas.acertar.itens.slice(0, 4));
 
   let baixando = $state(false);
@@ -112,75 +112,76 @@
 <Arrolamento {celular} forte="Todos entram com a pendência “completar o arrolamento” e sem voto até completar." />
 {@render fora()}
 
-{#if celular}
-  {@render confirmar()}
-{:else}
-  <div class="dois">
-    <section class="cartao sem-pad">
-      <div class="topo-tab">
-        <h2>Matrícula a acertar ({numero(r.quadros.acertar)})</h2>
-        <span>quem veio primeiro na planilha fica com o número; o outro recebe a próxima do sistema (a maior + 1)</span>
+<div class="dois" class:cel={celular}>
+  <section class="cartao sem-pad">
+    <div class="topo-tab">
+      <h2>Matrícula a acertar ({numero(r.quadros.acertar)})</h2>
+      <span>quem veio primeiro na planilha fica com o número; o outro recebe a próxima do sistema (a maior + 1)</span>
+    </div>
+    {#if r.quadros.acertar === 0}
+      <p class="nenhuma">Nenhuma: todas as matrículas do arquivo servem.</p>
+    {:else if listas.acertar.erro && !listas.acertar.itens.length}
+      <div class="pad"><Estado tipo="erro" texto={listas.acertar.erro} ontentar={() => carregar("acertar")} /></div>
+    {:else if !listas.acertar.itens.length}
+      <div class="pad"><Estado tipo="carregando" linhas={4} /></div>
+    {:else}
+      <div class="tab" role="table" aria-label="Matrícula a acertar">
+        <div class="cab" role="row"><span role="columnheader">Pessoa</span><span role="columnheader">Por quê</span><span role="columnheader">Recebe</span></div>
+        {#each acertarVisiveis as i (i.linha)}
+          <div class="lin" role="row">
+            <span class="pessoa" role="cell"><strong>{i.nome}</strong><small>linha {numero(i.linha)}</small></span>
+            <span class="porque" role="cell">{porQue(i)}</span>
+            <span role="cell"><strong class="recebe sv-num" title={i.detalhe.prevista ? "o número previsto: a próxima matrícula do sistema na hora de gravar" : undefined}>{i.detalhe.recebe ? `nº ${numero(i.detalhe.recebe)}` : "—"}</strong></span>
+          </div>
+        {/each}
       </div>
-      {#if r.quadros.acertar === 0}
-        <p class="nenhuma">Nenhuma: todas as matrículas do arquivo servem.</p>
-      {:else if listas.acertar.erro && !listas.acertar.itens.length}
-        <div class="pad"><Estado tipo="erro" texto={listas.acertar.erro} ontentar={() => carregar("acertar")} /></div>
-      {:else if !listas.acertar.itens.length}
-        <div class="pad"><Estado tipo="carregando" linhas={4} /></div>
-      {:else}
-        <div class="tab" role="table" aria-label="Matrícula a acertar">
-          <div class="cab" role="row"><span role="columnheader">Pessoa</span><span role="columnheader">Por quê</span><span role="columnheader">Recebe</span></div>
-          {#each acertarVisiveis as i (i.linha)}
-            <div class="lin" role="row">
-              <span class="pessoa" role="cell"><strong>{i.nome}</strong><small>linha {numero(i.linha)}</small></span>
-              <span class="porque" role="cell">{porQue(i)}</span>
-              <span role="cell"><strong class="recebe sv-num" title={i.detalhe.prevista ? "o número previsto: a próxima matrícula do sistema na hora de gravar" : undefined}>{i.detalhe.recebe ? `nº ${numero(i.detalhe.recebe)}` : "—"}</strong></span>
-            </div>
-          {/each}
-        </div>
-      {/if}
-      {#if r.quadros.acertar > 0}
-        <div class="rodape">
-          {#if listas.acertar.aberta && listas.acertar.itens.length < listas.acertar.total}
-            <Botao tipo="texto" tam="pequeno" ocupado={listas.acertar.carregando} onclick={() => carregar("acertar")}>Mostrar mais</Botao>
-          {:else if r.quadros.acertar > 4}
-            <button type="button" class="link suave" aria-expanded={listas.acertar.aberta} onclick={() => (listas.acertar.aberta = !listas.acertar.aberta)}>{listas.acertar.aberta ? "Mostrar só as 4 primeiras" : `+ ${numero(r.quadros.acertar - 4)} ${plural(r.quadros.acertar - 4, "outra", "outras")}`}</button>
-          {/if}
-          <span class="esp"></span>
-          <button type="button" class="link" disabled={baixando} onclick={baixar}>Baixar a lista, sem CPF ›</button>
-        </div>
-      {/if}
-    </section>
-    <div class="col">
-      <section class="cartao">
-        <div class="topo"><h2>Possíveis repetidas ({numero(r.quadros.repetidas)})</h2></div>
-        <p class="texto">O mesmo CPF, ou o mesmo nome e nascimento, de uma ficha que já está no sistema ou de outra linha do arquivo. Entram marcadas e vão para <strong>Fichas repetidas</strong>, onde a secretaria junta: fica a matrícula mais antiga.</p>
-        {#if r.quadros.repetidas > 0}
-          <button type="button" class="link esq" aria-expanded={listas.repetidas.aberta} onclick={() => abrir("repetidas")}>{listas.repetidas.aberta ? "Esconder a lista" : `Ver as ${numero(r.quadros.repetidas)} ›`}</button>
-          {#if listas.repetidas.aberta}
-            {#if listas.repetidas.erro && !listas.repetidas.itens.length}<Estado tipo="erro" texto={listas.repetidas.erro} ontentar={() => carregar("repetidas")} />
-            {:else if !listas.repetidas.itens.length}<Estado tipo="carregando" linhas={3} />
-            {:else}
-              <ul class="rep">
-                {#each listas.repetidas.itens as i (i.linha)}
-                  <li><strong>{i.nome}</strong><small>linha {numero(i.linha)} · pode ser {repetidaDe(i) || "outra ficha"}</small></li>
-                {/each}
-              </ul>
-              {#if listas.repetidas.itens.length < listas.repetidas.total}
-                <Botao tipo="texto" tam="pequeno" ocupado={listas.repetidas.carregando} onclick={() => carregar("repetidas")}>Mostrar mais</Botao>
-              {/if}
+    {/if}
+    {#if r.quadros.acertar > 0}
+      <div class="rodape">
+        {#if listas.acertar.aberta && listas.acertar.itens.length < listas.acertar.total}
+          <Botao tipo="texto" tam="pequeno" ocupado={listas.acertar.carregando} onclick={() => carregar("acertar")}>Mostrar mais</Botao>
+        {:else if r.quadros.acertar > 4}
+          <button type="button" class="link suave" aria-expanded={listas.acertar.aberta} onclick={() => (listas.acertar.aberta = !listas.acertar.aberta)}>{listas.acertar.aberta ? "Mostrar só as 4 primeiras" : `+ ${numero(r.quadros.acertar - 4)} ${plural(r.quadros.acertar - 4, "outra", "outras")}`}</button>
+        {/if}
+        <span class="esp"></span>
+        <button type="button" class="link" disabled={baixando} onclick={baixar}>Baixar a lista, sem CPF ›</button>
+      </div>
+    {/if}
+  </section>
+  <div class="col">
+    <section class="cartao">
+      <div class="topo"><h2>Possíveis repetidas ({numero(r.quadros.repetidas)})</h2></div>
+      <p class="texto">O mesmo CPF, ou o mesmo nome e nascimento, de uma ficha que já está no sistema ou de outra linha do arquivo. Entram marcadas e vão para <strong>Fichas repetidas</strong>, onde a secretaria junta: fica a matrícula mais antiga.</p>
+      {#if r.quadros.repetidas > 0}
+        <button type="button" class="link esq" aria-expanded={listas.repetidas.aberta} onclick={() => abrir("repetidas")}>{listas.repetidas.aberta ? "Esconder a lista" : `Ver as ${numero(r.quadros.repetidas)} ›`}</button>
+        {#if listas.repetidas.aberta}
+          {#if listas.repetidas.erro && !listas.repetidas.itens.length}<Estado tipo="erro" texto={listas.repetidas.erro} ontentar={() => carregar("repetidas")} />
+          {:else if !listas.repetidas.itens.length}<Estado tipo="carregando" linhas={3} />
+          {:else}
+            <ul class="rep">
+              {#each listas.repetidas.itens as i (i.linha)}
+                <li><strong>{i.nome}</strong><small>linha {numero(i.linha)} · pode ser {repetidaDe(i) || "outra ficha"}</small></li>
+              {/each}
+            </ul>
+            {#if listas.repetidas.itens.length < listas.repetidas.total}
+              <Botao tipo="texto" tam="pequeno" ocupado={listas.repetidas.carregando} onclick={() => carregar("repetidas")}>Mostrar mais</Botao>
             {/if}
           {/if}
         {/if}
-      </section>
-      {@render confirmar()}
-    </div>
+      {/if}
+    </section>
+    {@render confirmar()}
   </div>
-{/if}
+</div>
 
 <style>
   .dois { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  /* no celular: uma coluna; cada linha da tabela em duas (a pessoa e o número que recebe; o porquê embaixo), sem o cabeçalho */
+  .dois.cel { grid-template-columns: minmax(0, 1fr); }
+  .cel .cab { display: none; }
+  .cel .lin { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding-top: 7px; padding-bottom: 7px; }
+  .cel .porque { grid-column: 1 / -1; grid-row: 2; font-size: 12.5px; }
   .cartao { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; padding: 11px 14px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
   .cartao.justo { padding: 10px 12px; gap: 8px; }
   .cartao.sem-pad { padding: 0; gap: 0; overflow: hidden; }

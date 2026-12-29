@@ -1,7 +1,10 @@
 // shared/retencao.js (vB.6 — Arquivo institucional com tabela de temporalidade)
 // "Calculado na leitura", mesmo princípio do resto do sistema: nunca roda
 // expurgo automático (decisão da v0.1 continua de pé), só informa o status
-// de quem está consultando. DiasRetencao = NULL (política sem prazo, "Base
+// de quem está consultando. Exceção (o portão da Estrutura, 15/12/2026, I-5):
+// o termo de posse se apaga 5 anos depois do fim do mandato, como o desenho
+// aprovado promete (shared/estruturaTermosGuardadosDb.eliminarTermosVencidos,
+// na rotina das 7h da Estrutura). DiasRetencao = NULL (política sem prazo, "Base
 // Legal" explica por quê) sempre vira INDETERMINADO, nunca "vencido".
 function calcularStatusRetencao({ diasRetencao, criadoEm }, hoje = new Date()) {
   if (diasRetencao == null) return { status: "INDETERMINADO", diasRestantes: null, vencimentoEm: null };

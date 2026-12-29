@@ -6,6 +6,8 @@
 // client-side (jsPDF, pro certificado bonito do site público), aqui é
 // server-side (pdfkit, documento funcional — carta, recibo, relatório).
 const PDFDocument = require("pdfkit");
+const { minutoBrasilia } = require("./dataBrasilia");
+const { formatarDataBr } = require("./calendario");
 
 const MARINHO = "#0F1B33";
 const OURO = "#D9B34F";
@@ -35,8 +37,8 @@ function cabecalhoInstitucional(doc) {
 // emitiu, data/hora e protocolo" como padrão de qualquer relatório impresso;
 // esta função é a implementação de referência que futuros PDFs reaproveitam.
 function rodapeInstitucional(doc, { protocolo, emitidoPor }) {
-  const agora = new Date();
-  const dataHora = agora.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  const [dia, hora] = minutoBrasilia(new Date()).split("T");   // o servidor roda em UTC: a hora do papel é a de Brasília
+  const dataHora = `${formatarDataBr(dia)}, ${hora}`;
   const y = doc.page.height - doc.page.margins.bottom - 24;
   doc.fontSize(8).fillColor(CINZA).font("Helvetica")
     .text(

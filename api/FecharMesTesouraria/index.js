@@ -13,6 +13,7 @@ const { DISTRITO_DO_MES } = require("../shared/distritos");
 const REGEX_MES = /^\d{4}-\d{2}$/;
 
 module.exports = async function (context, req) {
+  if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (#158, portão de 10/12/2026)
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;
 

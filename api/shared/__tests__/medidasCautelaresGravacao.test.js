@@ -66,11 +66,33 @@ describe("os cargos que recebem o fim", () => {
     expect(fim[0].texto).toMatch(/AND \(AtivoAte IS NULL OR AtivoAte >= @h\)/);
   });
 
+  // o B-2 do portão da Estrutura (15/12/2026): quem entra pelo cargo da Estrutura (EstruturaMandatos, sem linha na Lideranca) também perde o acesso. Os
+  // mandatos vigentes fecham hoje, com o motivo TIRADO (o vago não diz a causa: a medida cautelar não é a decisão do processo) e quem aplicou a medida;
+  // na mesma transação, e a trilha guarda quais fecharam
+  test("a suspensão também fecha os mandatos vigentes da Estrutura (o acesso pelo cargo), na mesma transação, com a trilha", async () => {
+    mockRegras.unshift([/UPDATE EstruturaMandatos SET EncerradoEm/, { recordset: [{ MandatoId: 88, Fim: "2027-12-31" }], rowsAffected: [1] }]);
+    const r = await aplicar(CORPO);
+    expect(r.status).toBe(201);
+    const fim = rodou(/UPDATE EstruturaMandatos SET EncerradoEm/);
+    expect(fim).toHaveLength(1);
+    expect(fim[0].texto).toMatch(/Motivo = N.TIRADO., EncerradoPor = @por/);
+    expect(fim[0].texto).toMatch(/WHERE MembroId = @membroId AND EncerradoEm IS NULL AND Fim >= @h/);
+    expect(fim[0].entradas).toMatchObject({ membroId: 20, por: 1 });
+    expect(fim[0].transacao).toBe(mockTransacoes[0]);
+    const trilha = auditoria.registrarAuditoriaNaTransacao.mock.calls[0][1];
+    expect(trilha.dadosAntes.mandatos).toEqual([{ mandatoId: 88, fimAnterior: "2027-12-31" }]);
+  });
+  test("a medida sem a suspensão do acesso não mexe nos mandatos", async () => {
+    const r = await aplicar({ membroId: 20, motivo: "Chaves do templo", suspensaoChavesFisicas: true });
+    expect(r.status).toBe(201);
+    expect(rodou(/UPDATE EstruturaMandatos/)).toHaveLength(0);
+  });
+
   test("a trilha guarda o fim anterior de cada cargo encerrado pela medida", async () => {
     await aplicar(CORPO);
     expect(auditoria.registrarAuditoriaNaTransacao).toHaveBeenCalledTimes(1);
     const registro = auditoria.registrarAuditoriaNaTransacao.mock.calls[0][1];
-    expect(registro.dadosAntes).toEqual({ cargos: [{ liderancaId: 31, ativoAteAnterior: "2027-12-31" }, { liderancaId: 32, ativoAteAnterior: null }] });
+    expect(registro.dadosAntes).toEqual({ cargos: [{ liderancaId: 31, ativoAteAnterior: "2027-12-31" }, { liderancaId: 32, ativoAteAnterior: null }], mandatos: [] });
   });
 });
 

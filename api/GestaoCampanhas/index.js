@@ -29,6 +29,7 @@ const auth = require("../shared/auth");
 const { ehGeral, exigirGeral } = require("../shared/escopoRotas");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const { idOpcional, numeroPositivo } = require("../shared/financeiro1Util");
 
 const STATUS = ["ATIVA", "ENCERRADA", "CANCELADA"];
@@ -185,7 +186,7 @@ module.exports = async function (context, req) {
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao criar campanha:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível criar a campanha — nada foi gravado. Tente de novo ou avise a equipe técnica." } };
       return;
@@ -259,7 +260,7 @@ module.exports = async function (context, req) {
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao atualizar campanha:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível atualizar a campanha — nada foi alterado. Tente de novo ou avise a equipe técnica." } };
       return;

@@ -46,7 +46,7 @@ const AJUDA_POR_ABA = {
   "meupainel:perfil": "Sua página inicial: o painel do dia (pendências que precisam de você) e os módulos que você tem permissão de acessar.",
   "meupainel:dados": "Seus dados cadastrais. Pedidos de correção passam pela Secretaria — não é edição direta.",
   "meupainel:credencial": "Sua Identidade Eclesiástica digital com o QR: quem lê vê a sua situação de agora. Baixe o PDF ou peça a impressão à Secretaria Geral (gratuita).",
-  "meupainel:cartas": "Solicite Carta de Recomendação, Carta de Mudança ou Atestado Supletivo — os dois primeiros saem na hora, o de Mudança tem um segundo passo de confirmação.",
+  "meupainel:cartas": "Tire a sua Carta de Recomendação quando precisar: ela sai na hora, sem ninguém liberar, com a sua situação de hoje, e vale por 30 dias. A carta de mudança e o Atestado de Trânsito Supletivo não saem pelo aplicativo.",
   "meupainel:tarefas": "Fluxos de aprovação que estão parados esperando por você, de qualquer módulo do sistema.",
   "meupainel:minhaformacao": "Suas trilhas de formação, o progresso e a validade de cada certificado — com o QR/código pra quem quiser conferir a autenticidade, sem login.",
   "meupainel:seguranca": "Veja onde sua conta está logada e, se tiver algum papel de Liderança, delegue temporariamente pra outra pessoa sem precisar emprestar sua senha.",
@@ -54,8 +54,8 @@ const AJUDA_POR_ABA = {
   pessoas: "Cadastro de membros — a lista respeita seu escopo (só aparece quem está sob sua responsabilidade territorial).",
   reunioes: "Abrir/encerrar sessão de qualquer órgão (Assembleia, CLI, Diretoria...), registrar presença e ver o histórico de reuniões.",
   cartas: "Gestão administrativa das Cartas de Trânsito solicitadas pelos membros — emitir, cancelar, baixar PDF.",
-  orgaos: "Composição e assentos dos órgãos centrais e regionais.",
-  estrutura: "Hierarquia territorial (Área, Região, Quadrante, Distrito) e o cadastro de Congregações.",
+  orgaos: "Cadastro dos órgãos gerais (quórum e faltas) e as cadeiras de quem participa deles.",
+  estrutura: "As congregações e as áreas: a ficha, os cultos, a diretoria, os termos de posse e os acessos dos cargos.",
   catalogos: "Catálogos usados em vários módulos (cargos, prazos, status) — mudar aqui afeta o sistema inteiro.",
   permissoes: "Quem tem acesso à Secretaria, com qual papel e qual escopo territorial.",
   consagracoes: "Esteira de consagração ministerial — do protocolo até a aprovação final.",
@@ -442,6 +442,7 @@ function limparSessao() {
   if (typeof prtLimparTela === "function") prtLimparTela();
   // FASE 10 (19/11/2026): as telas Svelte de Membros (a ficha aberta, a lista, o rascunho do cadastro com CPF) saem da página junto com a sessão
   if (typeof svLimparTela === "function") svLimparTela();
+  if (typeof svEstruturaLimpar === "function") svEstruturaLimpar();   // FASE 10 (02/12/2026): a Estrutura nova (casca.js)
   // v7.10: a sala do check-in infantil, a busca, os formulários e o CÓDIGO de retirada (que só existe em memória e no painel de impressão) saem da página junto com a sessão — mesma guarda (módulo ausente ou velho no cache)
   if (typeof chkLimparTela === "function") chkLimparTela();
   // v7.11: a fila, o acompanhamento aberto, a NOTA PASTORAL aberta e os pedidos de oração saem da página junto com a sessão — mesma guarda (módulo ausente ou velho no cache)
@@ -1552,9 +1553,13 @@ const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", 
 // reunioes/assembleia/cli — a aba única de Reuniões reflete isso).
 const ABA_PERMISSOES_ALT = {
   reunioes: ["reunioes", "assembleia", "cli"],
-  membros: ["pessoas"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte)
-  financas: ["financeiro", "conselho_fiscal"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura
-  congregacoes: ["pessoas"], orgaos: ["pessoas"], estrutura: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
+  membros: ["pessoas", "pessoas_ver"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte); #147 (10/12/2026): quem só vê o cadastro também abre
+  // #137 (18/12/2026): a permissão própria das despesas ("despesas" ou "despesas_ver": o dirigente, a secretaria) abre o módulo só em "Saídas" (as despesas
+  // da congregação), sem o lançar de dízimos; a Geral liga a permissão em cada cargo pela tela "Perfis de acesso"
+  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
+  // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
+  estrutura: ["estrutura"],
+  congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
   abandono: ["disciplina"],
   consagracoes: ["consagracoes", "cei", "financeiro"],   // v8.3: o CEI chega à aba para dar o parecer (Regimento Art. 74, III); Trava 8-A: a tesouraria, para a taxa
   enquetes: ["reunioes", "assembleia"],
@@ -1661,7 +1666,8 @@ const ABA_PERMISSOES_ALT = {
   // geral de departamento) também acessa Financeiro → Saídas, pra gastar o
   // saldo do próprio departamento (Centro de Custo DEPTO_<SIGLA>) pelo
   // mesmo motor auditado de sempre — o backend restringe à categoria certa.
-  financeiro: ["financeiro", "tesouraria_departamental"]
+  // #142 (09/12/2026) — "financeiro_ver" (o Secretário Geral): a aba abre para VER; o servidor só atende a leitura (GET).
+  financeiro: ["financeiro", "tesouraria_departamental", "financeiro_ver"]
 };
 function permissoesDaAba(nome) {
   return ABA_PERMISSOES_ALT[nome] || [nome];
@@ -1671,7 +1677,8 @@ function permissoesDaAba(nome) {
 // backend já o deixava lançar chamada/resposta/pedido da própria turma desde
 // a v6.2, mas ele nunca via a tela (ebdTurmasProfessor: junto do estado de sessão).
 // Abas cujo servidor agora só atende o nível GERAL (catálogos e permissões: quem cadastra congregações, cargos e papéis): para os demais nem aparecem.
-const ABAS_SO_DO_GERAL = new Set(["catalogos", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
+// #264: e a aba antiga Órgãos, que o menu da Estrutura já mostrava só à Geral (so-geral).
+const ABAS_SO_DO_GERAL = new Set(["orgaos", "catalogos", "permissoes", "auditoria", "protecaodedados", "setores", "vistoria", "identidade", "entidades"]);
 function temPermissaoDaAba(nome) {
   if (ABAS_SO_DO_GERAL.has(nome) && !authGeral) return false;
   if (permissoesDaAba(nome).some(chave => authPermissoes.includes(chave))) return true;
@@ -1692,6 +1699,19 @@ async function carregarTurmasProfessorEbd() {
 }
 
 function aplicarPermissoesNoMenu() {
+  mostrarBotoesDasPermissoes();
+  sairDoModulo();
+}
+// F5 (04/12/2026): o aceite do termo de posse liga o acesso do cargo NA HORA. A resposta traz a MESMA sessão reassinada com o crachá novo (o formato da
+// entrada); a página troca o crachá, o cartão e o menu SEM sair da tela (o termo assinado continua aberto). Termo do sistema pendente: o aviso dele.
+function aplicarEntradaRenovada(data) {
+  if (!authToken || !data || !data.sucesso || typeof data.token !== "string" || !data.token) return;
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  mostrarBotoesDasPermissoes();
+  if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();
+  if (Array.isArray(data.termosPendentes) && data.termosPendentes.length > 0) mostrarModalTermos(data.termosPendentes);
+}
+function mostrarBotoesDasPermissoes() {
   NOMES_ABAS.forEach(nome => {
     if (nome === "meupainel" || nome === "documentos" || nome === "ouvidoria") return;
     // "reunioes" (v4.2.3) não tem mais botão próprio — a escolha de órgão
@@ -1702,7 +1722,6 @@ function aplicarPermissoesNoMenu() {
     btn.style.display = pode ? "inline-block" : "none";
   });
   montarGradeModulos();
-  sairDoModulo();
 }
 
 // ---- NAVEGAÇÃO POR MÓDULOS (v4.2) ----
@@ -1743,7 +1762,8 @@ const MODULOS = {
   membresia: { titulo: "Membros", icone: "pessoas", resumo: "Cadastro, fila, transferências e fichas", abaEntrada: "membros", abas: ["membros"] },
   // o Cuidado Pastoral (v7.11) não faz parte do desenho de Membros: ganhou o cartão dele (a mesma tela e a mesma permissão)
   cuidadopastoral: { titulo: "Cuidado Pastoral", icone: "coracao", resumo: "Acompanhamentos, visitas e pedidos de oração", abaEntrada: "cuidadopastoral", abas: ["cuidadopastoral"] },
-  territorio: { titulo: "Estrutura & Territórios", icone: "mapa", resumo: "Congregações, áreas, regiões e órgãos", abaEntrada: "estrutura", abas: ["orgaos", "estrutura", "catalogos"] },
+  // FASE 10 (02/12/2026): a Estrutura nova (rodadas 32 a 35) entra pela aba "estrutura" em Svelte (casca.js, abrirEstruturaSvelte); Órgãos e Catálogos seguem como hoje
+  territorio: { titulo: "Estrutura", icone: "mapa", resumo: "Congregações, áreas e cargos", abaEntrada: "estrutura", abas: ["estrutura", "orgaos", "catalogos"] },
   orgaosCentrais: { titulo: "Órgãos Centrais", icone: "banco", resumo: "Reuniões e atas dos órgãos gerais", abaEntrada: "reunioes", abas: ["reunioes"] },
   orgaosRegionais: { titulo: "Órgãos Regionais", icone: "bussola", resumo: "Reuniões dos órgãos das áreas", abaEntrada: "reunioes", abas: ["reunioes"] },
   eclesiastica: { titulo: "Vida Eclesiástica", icone: "igreja", resumo: "Consagrações, AFM, votações e arquivos", abaEntrada: "consagracoes", abas: ["consagracoes", "afm", "enquetes", "arquivos", "identidade"] },
@@ -1846,7 +1866,7 @@ function mostrarSubAbaMeupainel(sub) {
   if (sub === "cartas") carregarMinhasCartas();
   if (sub === "lgpd") { carregarConsentimentoLGPD(); carregarMinhasSolicitacoesLGPD(); carregarMinhaFoto(); }
   if (sub === "dados") { carregarMeusDadosForm(); carregarMinhasSolicitacoesEdicao(); }
-  if (sub === "vinculos") { carregarOpcoesMeuVinculoTipo(); carregarMeusVinculos(); }
+  if (sub === "vinculos") carregarMeusVinculos();   // só lê desde 09/12/2026 (M-1 da #90)
   if (sub === "contribuicoes") { carregarOpcoesCategoriasEntrada(); prepararFormAutolancamento(); carregarMinhasContribuicoes(); }
   if (sub === "minhasescalas") { carregarMinhasEscalasAcao(); carregarMinhasIndisponibilidadesAcao(); volCarregarMinhasEscalasAcao(); }
   if (sub === "minhahabilitacao") carregarMinhaHabilitacaoAcao();

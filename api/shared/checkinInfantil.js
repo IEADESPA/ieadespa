@@ -18,6 +18,7 @@
 const crypto = require("crypto");
 const mm = require("./ministerioMenores");
 const vol = require("./voluntariado");
+const { minutoBrasilia } = require("./dataBrasilia");
 
 // ---------------------------------------------------------------
 // Constantes
@@ -248,7 +249,7 @@ function faixaDaIdade(idade) {
 const idadeForaDaFaixa = (idade, faixaSala) => !!faixaSala && faixaDaIdade(idade) !== faixaSala;
 
 // "AAAA-MM-DDTHH:MM" no relógio de Brasília (as datas do serviço são gravadas como o horário local, sem fuso).
-function agoraBrasiliaIso(agora = new Date()) { return new Date(agora.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 16); }
+function agoraBrasiliaIso(agora = new Date()) { return minutoBrasilia(agora); }
 function minutosDe(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(iso || ""));
   if (!m) return null;

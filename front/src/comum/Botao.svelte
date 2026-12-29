@@ -33,11 +33,14 @@
   .normal { height: 44px; padding: 0 16px; }
   .grande { height: 52px; padding: 0 20px; font-size: 16px; }
   .pequeno { height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
-  .largo { width: 100%; }
+  /* o botão largo quebra a linha quando o texto não cabe (o "Baixar a lista do que aconteceu (sem CPF)" no celular de 360 px, portão de 15/12, I-1) */
+  .largo { width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
   .ouro { background: var(--sv-ouro); color: var(--sv-ouro-texto); }
   @media (hover: hover) { .ouro:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
   .linha { background: var(--sv-sup); color: var(--sv-titulo); border-color: var(--sv-campo-borda); font-weight: 600; }
   @media (hover: hover) { .linha:hover:not(:disabled) { background: var(--sv-linha); } }
   .texto { background: transparent; color: var(--sv-link); padding: 0 6px; height: auto; min-height: 32px; font-weight: 600; font-size: 14px; }
+  /* no dedo, o link pega o toque numa faixa de 44 px de altura sem mudar o desenho (os 30 px de dentro da borda + 7 + 7) (o "Mostrar" do CPF, portão de 15/12, M-2) */
+  @media (pointer: coarse) { .texto { position: relative; } .texto::after { content: ""; position: absolute; inset: -7px 0; } }
   .perigo { background: var(--sv-sup); color: var(--sv-atr); border-color: var(--sv-atr); font-weight: 600; }
 </style>

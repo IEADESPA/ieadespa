@@ -7,6 +7,10 @@
 // - virar Pix: a espécie toda do caixa, com a foto do comprovante (guardada no armazém de mentira), a auditoria, o comprovante assinado;
 // - a bateria de segurança: cada nível, o "403 igual" em qualquer ação, o 404 do comprovante que não existe, lixo em cada campo (nada gravado e
 //   nenhuma foto guardada) e a corrida (duas viradas juntas: uma vence, a espécie nunca fica negativa).
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro). Com o
+// relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr } = L;
 
@@ -76,6 +80,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await aplicarMigracao(207);
   await aplicarMigracao(208);
   await aplicarMigracao(208);
+  // o deploy roda todas antes do código: a 219 (as despesas pagas no caixa, #137) e a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinCaixaViradas', N'U')`)), "a tabela FinCaixaViradas existe (a 208 rodou duas vezes)");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name IN ('IX_FinCaixaViradas_AnotadoEm', 'IX_FinRepasses_AceitoEm')`)) === 2, "os 2 índices do livro do dia");
   const ins = (v, como, nome, tipo) => `INSERT INTO FinCaixaViradas (Valor, Como, ComprovanteNome, ComprovanteTipo, AnotadoPor) VALUES (${v}, N'${como}', N'${nome}', N'${tipo}', ${TESOUREIRO_GERAL})`;
@@ -109,6 +115,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await virar(geral, { como: "BANCO", valor: 0, comprovante: FOTO });
   ok(r.status === 422 && r.body.mensagem === "Não há espécie no caixa para virar Pix." && guardadas.length === 0, "sem espécie, nada a virar (e a foto não sobe)", r.body);
 
+  // o F1 do portão de 10/12/2026: o roteiro roda na PRODUÇÃO, com o relógio em março de 2027 (a issue #152), onde o mês de agora e o anterior já
+  // são depois da virada (a recusa do que é de 2026 está provada no e2e-204, 206, 207 e 212)
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e a Central só por Pix ==");
   r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 70001, totalFolhas: 10000 });
   ok(r.status === 201, "o lote 70.001 a 80.000", r.body);

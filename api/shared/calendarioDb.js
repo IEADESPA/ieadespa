@@ -11,8 +11,9 @@
 // a consolidação: são avaliados na hora contra a pauta. Só HOMOLOGADO vai para o site.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const cal = require("./calendario");
 
 const LIMITE_LISTA = 500;
@@ -416,7 +417,7 @@ async function propor(pool, { dados, tipo, ctx, membroId, remarcacaoDe, hoje = h
     }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({
@@ -471,7 +472,7 @@ async function consolidarAno(pool, { ano, membroId, ctx }) {
     `);
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "CalendarioAnos", registroId: ano, acao: "ANO_CONSOLIDADO", usuarioId: membroId, dadosAntes: { status: anoRow.status }, dadosDepois: { status: "CONSOLIDADO", ...resumo } });
@@ -508,10 +509,10 @@ async function homologarAno(pool, { ano, ata, membroId, hoje = hojeBrasilia() })
       UPDATE CalendarioAnos SET Status = 'HOMOLOGADO', HomologadoPorMembroId = @por, HomologadoEm = SYSUTCDATETIME(), AtaReferencia = @ata
       WHERE Ano = @ano AND Status = 'CONSOLIDADO'
     `);
-    if (virou.rowsAffected[0] !== 1) { await transaction.rollback(); return { sucesso: false, mensagem: "O calendário mudou de estado enquanto você homologava — recarregue a tela." }; }
+    if (virou.rowsAffected[0] !== 1) { await desfazerTransacao(transaction); return { sucesso: false, mensagem: "O calendário mudou de estado enquanto você homologava — recarregue a tela." }; }
     await transaction.commit();
   } catch (e) {
-    try { await transaction.rollback(); } catch { /* já encerrada */ }
+    await desfazerTransacao(transaction);
     throw e;
   }
   await registrarAuditoria({ tabela: "CalendarioAnos", registroId: ano, acao: "ANO_HOMOLOGADO", usuarioId: membroId, dadosAntes: { status: "CONSOLIDADO" }, dadosDepois: { status: "HOMOLOGADO", ata: texto, eventosHomologados: homologados } });
@@ -574,7 +575,7 @@ async function gerarCicloDoAno(pool, { ano, membroId, ctx, hoje = hojeBrasilia()
       await transaction.commit();
       criados.push(r.regraChave);
     } catch (e) {
-      try { await transaction.rollback(); } catch { /* já encerrada */ }
+      await desfazerTransacao(transaction);
       if (e && (e.number === 2627 || e.number === 2601)) continue; // gerado ao mesmo tempo por outro pedido
       throw e;
     }
@@ -898,8 +899,10 @@ async function liturgiaPublica(pool) {
 // A "versão" muda quando muda qualquer coisa que o site mostra. O sincronizador do
 // GitHub compara esta com a que o site publicou e, se diferem, manda reconstruir.
 // `canais` (v7.3) entra no hash só quando informado: sem ele o valor é o mesmo de antes da v7.3.
-function calcularVersao(eventos, liturgia, canais) {
-  return crypto.createHash("sha256").update(JSON.stringify({ eventos, liturgia, canais })).digest("hex").slice(0, 16);
+// `congregacoes` (F2, 04/12/2026: a lista do site, com os horários pela agenda da Estrutura) também, e só quando há alguma.
+function calcularVersao(eventos, liturgia, canais, congregacoes) {
+  const cong = Array.isArray(congregacoes) && congregacoes.length ? congregacoes : undefined;
+  return crypto.createHash("sha256").update(JSON.stringify({ eventos, liturgia, canais, congregacoes: cong })).digest("hex").slice(0, 16);
 }
 
 async function pacotePublico(pool, ctx, opcoes) {
@@ -929,7 +932,14 @@ async function pacotePublicoCompleto(pool, ctx, opcoes) {
       eventos = eventos.map(e => ({ ...e, convidados: [] }));
     }
   }
-  return { versao: calcularVersao(eventos, base.liturgia, canais), eventos, liturgia: base.liturgia, canais };
+  // F2: o que o site mostra das congregações (os horários saem da agenda da Estrutura e mudam com ela): entra na versão, para o site reconstruir.
+  let congregacoes = [];
+  try {
+    congregacoes = await require("./congregacoesPublicas").listar(pool);
+  } catch (e) {
+    console.error("[AgendaPublica] congregações indisponíveis:", e.message);
+  }
+  return { versao: calcularVersao(eventos, base.liturgia, canais, congregacoes), eventos, liturgia: base.liturgia, canais };
 }
 
 // Situação da sincronização com o site: a versão daqui contra a que o site publicou.
@@ -968,7 +978,7 @@ async function detectarPrazoPropostas(pool, { janelaDias, hoje = hojeBrasilia() 
     const portadores = (await pool.request().input("perm", sql.NVarChar(60), "%,calendario_proposta,%").query(`
       SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, m.Email AS email
       FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
-      WHERE (',' + p.Permissoes + ',') LIKE @perm AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      WHERE (',' + p.Permissoes + ',') LIKE @perm AND ${acessoVigente("l")}
     `)).recordset;
     const jaPropuseram = new Set((await pool.request().input("ano", sql.SmallInt, anoAlvo).query(`
       SELECT DISTINCT PropostoPorMembroId AS id FROM CalendarioEventos WHERE Ano = @ano AND Origem = 'PROPOSTA' AND PropostoPorMembroId IS NOT NULL

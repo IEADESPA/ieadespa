@@ -5,11 +5,12 @@
 // Travas (sp_getapplock, na ordem turma -> pessoa, nunca o contrário): "seminario_turma_<id>" para o que muda a turma (inscrever, lançar, encerrar, reabrir, cancelar a
 // inscrição) e "seminario_pessoa_<id>" para o que muda o percurso da pessoa (matrícula no curso, conclusão, aproveitamento — e o lançamento que tira um "aprovado").
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const regra = require("./seminario");
 const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("./dataBrasilia");
 const certificados = require("./certificados");
 const { MARCAS_DISCIPLINA } = require("./habilitacao");
 
@@ -28,9 +29,6 @@ const sha256 = (texto) => require("crypto").createHash("sha256").update(String(t
 const seloDoConteudo = (hash) => String(hash).slice(0, 12).toUpperCase();
 const ROTULO_NATUREZA = { DIPLOMA_AFM: "Diploma", HISTORICO: "Histórico escolar", DECLARACAO: "Declaração de matrícula" };
 
-async function fecharTransacao(t, ok) {
-  try { if (ok) await t.commit(); else await t.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 // `fazer(t)` numa transação com as travas pedidas (na ordem dada). Sem a trava (espera esgotada) devolve "mudou".
 async function comTravas(pool, recursos, fazer) {
   const t = new sql.Transaction(pool);
@@ -694,7 +692,7 @@ async function emitirDocumento(pool, { membroId, tipo, cursoMatriculaId = null, 
     // o mesmo documento, com o mesmo conteúdo, no mesmo dia: devolve o já emitido (o duplo clique não gera dois)
     const igual = (await new sql.Request(t).input("m", sql.Int, Number(membroId)).input("n", sql.NVarChar(12), tipo).input("h", sql.Date, hojeIso).input("c", sql.NVarChar(sql.MAX), texto).query(`
       SELECT TOP 1 ce.CertificadoId, ce.CodigoVerificacao FROM CertificadosEmitidos ce JOIN AFMDocumentosAcademicos da ON da.CertificadoId = ce.CertificadoId
-      WHERE ce.MembroId = @m AND ce.Natureza = @n AND ce.RevogadoEm IS NULL AND CONVERT(date, DATEADD(HOUR, -3, ce.DataEmissao)) = @h AND da.Conteudo = @c ORDER BY ce.CertificadoId DESC`)).recordset[0];
+      WHERE ce.MembroId = @m AND ce.Natureza = @n AND ce.RevogadoEm IS NULL AND CAST(${diaBrasiliaSql("ce.DataEmissao")} AS DATE) = @h AND da.Conteudo = @c ORDER BY ce.CertificadoId DESC`)).recordset[0];
     if (igual) return { sucesso: true, certificadoId: igual.CertificadoId, codigo: certificados.formatarCodigo(igual.CodigoVerificacao), jaExistia: true };
     const emissao = await certificados.emitirCertificado(cx, { membroId: Number(membroId), titulo, descricao, emitidoPorMembroId: por, validoAte, natureza: tipo, auditar: false });
     if (!emissao.sucesso) throw new Error(`documento não emitido: ${emissao.mensagem}`);

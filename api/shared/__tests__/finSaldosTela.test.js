@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -26,19 +26,35 @@ const T = carregar();
 const linha = (tipo, valor, o = {}) => ({ tipo, de: "2027-01-02", ate: "2027-01-08", dia: "02 a 08/01", titulo: "", detalhe: "9 Pix lançados", detalheLocal: "9 Pix lançados", valor, saldo: 0, ...o });
 
 describe("as linhas do extrato", () => {
-  test("o que entrou ou saiu: o saldo de abertura sem sinal; o Pix e a espécie com +; o relatório com −; o zero, um traço", () => {
+  test("o que entrou ou saiu: o saldo de abertura sem sinal; o Pix e a espécie com +; a parte da Geral com −; o zero, um traço", () => {
     expect(T.valorDaLinha(linha("abertura", 245000))).toBe("2.450,00");
     expect(T.valorDaLinha(linha("abertura", -32000))).toBe("− 320,00");
     expect(T.valorDaLinha(linha("pix", 214000))).toBe("+ 2.140,00");
-    expect(T.valorDaLinha(linha("relatorio", -916200))).toBe("− 9.162,00");
-    expect(T.valorDaLinha(linha("relatorio", 0))).toBe("—");
+    expect(T.valorDaLinha(linha("parte", -916200))).toBe("− 9.162,00");
+    expect(T.valorDaLinha(linha("parte", 0))).toBe("—");
   });
   test("a cor: entra em verde, sai em vermelho, o saldo de abertura positivo sem cor", () => {
-    expect([T.tomDaLinha(linha("pix", 1)), T.tomDaLinha(linha("relatorio", -1)), T.tomDaLinha(linha("abertura", 1)), T.tomDaLinha(linha("abertura", -1)),
-      T.tomDaLinha(linha("relatorio", 0))]).toEqual(["entra", "sai", "", "sai", ""]);
+    expect([T.tomDaLinha(linha("pix", 1)), T.tomDaLinha(linha("parte", -1)), T.tomDaLinha(linha("abertura", 1)), T.tomDaLinha(linha("abertura", -1)),
+      T.tomDaLinha(linha("parte", 0))]).toEqual(["entra", "sai", "", "sai", ""]);
   });
-  test("a linha em destaque: o relatório que fechou (o r26) e o saldo de abertura (o r27)", () => {
-    expect([T.destaqueDaLinha(linha("relatorio", -1)), T.destaqueDaLinha(linha("abertura", 1)), T.destaqueDaLinha(linha("pix", 1))]).toEqual(["rel", "abr", ""]);
+  test("a linha em destaque: a parte da Geral de cada repasse (no lugar do relatório que fechou do r26; decisão de 11/12/2026) e o saldo de abertura (o r27)", () => {
+    expect([T.destaqueDaLinha(linha("parte", -1)), T.destaqueDaLinha(linha("abertura", 1)), T.destaqueDaLinha(linha("pix", 1)), T.destaqueDaLinha(linha("relatorio", -1))])
+      .toEqual(["rel", "abr", "", ""]);
+  });
+  test("#159: a linha do acerto da reabertura fica em destaque como a parte da Geral, com o sinal e a cor de quem entra ou sai", () => {
+    const acerto = linha("acerto", 6000, { dia: "20/02", titulo: "Acerto da reabertura de janeiro", detalhe: "o relatório refeito", detalheLocal: "o relatório refeito" });
+    expect([T.destaqueDaLinha(acerto), T.valorDaLinha(acerto), T.tomDaLinha(acerto)]).toEqual(["rel", "+ 60,00", "entra"]);
+    expect([T.valorDaLinha({ ...acerto, valor: -3000 }), T.tomDaLinha({ ...acerto, valor: -3000 })]).toEqual(["− 30,00", "sai"]);
+    expect(T.linhaDeBaixo(acerto, "geral")).toBe("20/02 · o relatório refeito");
+  });
+  test("a tela: a ajuda diz que a parte da Geral sai quando a Geral confere o repasse (não mais quando o relatório fecha); a linha tem chave própria", () => {
+    const tela = fs.readFileSync(path.join(PASTA, "telas", "Saldos.svelte"), "utf8");
+    expect(tela).not.toMatch(/relatório fecha|Relatório fechado: sai/);
+    expect(tela).toContain("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.");
+    expect(tela).toContain("quando a Geral confere um repasse, sai só a parte da Geral.");
+    expect(tela).toContain("Repasse conferido: sai só a parte da Geral; o resto é da congregação.");
+    // dois repasses aceitos no mesmo dia têm duas linhas "Espécie entregue" no mesmo dia: a chave leva o recibo (o detalhe)
+    expect(tela.split("{#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}").length - 1).toBe(3);
   });
   test("a linha de baixo: o dia e o que foi (a Geral e o celular); a congregação no notebook só o que foi (o dia tem coluna)", () => {
     expect(T.linhaDeBaixo(linha("pix", 1), "geral")).toBe("02 a 08/01 · 9 Pix lançados");
@@ -58,6 +74,13 @@ describe("os textos da lista e do alto", () => {
   test("a linha de baixo da lista no celular: com ela; quando falta, o faltou", () => {
     expect(T.subDaLista({ falta: false, comEla: 41000, sub: "relatório em 03/12" })).toBe("com ela 410,00");
     expect(T.subDaLista({ falta: true, comEla: 38000, sub: "faltou: cobre com a espécie" })).toBe("faltou: cobre com a espécie");
+    // #159 (o M1 do portão): a folha corrigida para menos que já tinha ido à Geral deixa a espécie com ela negativa: é o que falta acertar
+    expect(T.subDaLista({ falta: false, comEla: -10001, sub: "relatório em 03/12" })).toBe("com ela: falta acertar 100,01");
+  });
+  test("#159 (o M1 do portão): a espécie com a congregação; a negativa é o que falta acertar", () => {
+    expect(T.comElaTexto(41000)).toBe("R$ 410,00");
+    expect(T.comElaTexto(0)).toBe("R$ 0,00");
+    expect(T.comElaTexto(-10001)).toBe("falta acertar R$ 100,01");
   });
   test("a linha de baixo do título, por nível", () => {
     expect(T.subDoTitulo({ nivel: "geral", hoje: "2026-12-03", hora: "10h40" })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40");

@@ -34,6 +34,7 @@ const ICONES_CASCA = {
   mais: "M12 5v14M5 12h14",
   grafico: "M4 20V11M10 20V5M16 20v-7M21 20H3",
   doc: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  clipe: "M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6",
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
   relogio: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
   maleta: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
@@ -530,8 +531,10 @@ function desenharParaHojeCasca() {
     : `<p class="inicio-vazio">Nada esperando por você hoje.</p>`;
 }
 // o membro (sem cargo) vê, no lugar de "Meu trabalho", os atalhos de "Minha vida na igreja" (rodada 3: grandes, 3 por linha)
-// o atalho "credencial" (Minha carteirinha) abre a carteirinha digital nova (passo 8); os outros, a subaba deles
-const acaoVidaCasca = (sub) => (sub === "credencial" ? `data-on-click="abrirMinhaCarteirinhaCasca"` : `data-on-click="mostrarSubAbaMeupainel" data-args-click="${argsAttr(sub)}"`);
+// o atalho "credencial" (Minha carteirinha) abre a carteirinha digital nova (passo 8); "contribuicoes" (Minhas contribuições), a página nova da Minha
+// vida (Financeiro, parte 11a, rodada 37); os outros, a subaba deles
+const acaoVidaCasca = (sub) => (sub === "credencial" ? `data-on-click="abrirMinhaCarteirinhaCasca"` : sub === "contribuicoes" ? `data-on-click="abrirMinhasContribuicoesCasca"`
+  : `data-on-click="mostrarSubAbaMeupainel" data-args-click="${argsAttr(sub)}"`);
 const ATALHOS_INICIO_MEMBRO = [["dados", "pessoas", "pessoa", "Meus dados", "Endereço, telefone e família"], ["credencial", "eclesiastica", "cartao", "Minha carteirinha", "Mostrar no celular"],
   ["minhasescalas", "departamentos", "relogio", "Minhas escalas", "Onde e quando você serve"], ["contribuicoes", "financeiro", "dinheiro", "Minhas contribuições", "O que você entregou, mês a mês"],
   ["agenda", "calendario", "calendario", "Agenda da igreja", "Cultos e eventos do mês"], ["cuidado", "assistenciasocial", "coracao", "Pedido de oração", "A liderança ora por você"]];
@@ -818,6 +821,7 @@ function carregarModuloSvelte(nome) {
 // o caminho do topo, o título do celular e o ← de uma tela Svelte (contexto: o módulo ou a parte do Meu Painel em que ela está)
 let trilhaExternaCasca = null;
 function trilhaExternaValendo() {
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
   if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
@@ -888,10 +892,18 @@ function ponteSvelteCasca(contexto) {
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
     abrirMembros: (rota) => abrirMembrosCasca(rota),
-    // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; só essa aba
-    abrirAba: (aba) => { if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos")); },
+    // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; #196: o menu novo, nas
+    // abas antigas Órgãos e Catálogos, volta às telas novas; só essas duas
+    abrirAba: (aba) => {
+      if (aba === "orgaos" && typeof irParaBlocoPainel === "function") comTransicaoCasca(() => irParaBlocoPainel("orgaos"));
+      if (aba === "estrutura") comTransicaoCasca(() => mostrarAbaSecretaria("estrutura"));
+    },
     fecharGavetaCelular: () => { if (window.innerWidth <= 640 && typeof alternarMenuCelular === "function") alternarMenuCelular(false); },
-    escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); }
+    escopoDoModulo: (texto) => { const el = document.getElementById("menuModuloEscopo"); if (el) el.textContent = String(texto || ""); },
+    abrirMeuTermo: (termoId) => abrirMeuTermoCasca(termoId),
+    abrirMeuAcesso: () => abrirMeuAcessoCasca(),
+    // F5 (04/12/2026): o aceite do termo de posse devolve a mesma sessão com o crachá do cargo (script.js, aplicarEntradaRenovada)
+    sessaoNova: (entrada) => { if (typeof aplicarEntradaRenovada === "function") aplicarEntradaRenovada(entrada); }
   };
 }
 function irMinhaParteCasca(sub) {
@@ -970,7 +982,8 @@ function fecharFinanceiroSvelte() {
 // o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
 // do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
 // (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
-function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado; }
+// 11/12/2026: a Estrutura nova também (a main com o Financeiro mesclada no ramo da Estrutura).
+function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado; }
 function svIconeDoAviso(tipo) { return iconeSvg(tipo === "erro" ? "alerta" : "check", 17).replace('stroke-width="1.8"', 'stroke-width="2.4"'); }
 // chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" ou "financas" abre as telas novas; sair desmonta
 function svAbaMudou(aba) {
@@ -1002,8 +1015,65 @@ function abrirMinhaVidaSvelte(parte) {
     alvo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a sua ficha agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
   });
 }
+// FASE 10, módulo 3 (F4, 03/12/2026): o MEU TERMO DE POSSE (r34-posse "pessoa", r35-assinar só com a senha). O cartão "Termo de posse para aceitar" da
+// Minha vida (ponte.abrirMeuTermo) abre a tela do módulo Estrutura (app/svelte/estrutura.js, montarMeuTermo) em #mvTermo, no lugar da minha ficha, dentro
+// da própria Minha vida ("Minha vida na igreja › Termo de posse"); o ← e o "Minha vida na igreja" do topo voltam à ficha.
+let meuTermoMontado = false;
+function mostrarMeuTermoCasca(aberto) {
+  const termo = document.getElementById("mvTermo");
+  const ficha = document.getElementById("mvFicha");
+  if (termo) termo.style.display = aberto ? "" : "none";
+  if (ficha) ficha.style.display = aberto ? "none" : "";
+  // o resto da página da Minha vida (os compromissos, "O que é meu" e "Mais da minha vida na igreja") sai junto: a tela do termo fica sozinha (r34)
+  document.querySelectorAll("#subMeupainelMinhavida .vida-grade, #subMeupainelMinhavida .vida-mais-secao").forEach((el) => { el.style.display = aberto ? "none" : ""; });
+}
+// F6d (r36-varios, 09/12/2026): o cartão "O meu acesso no sistema" (ponte.abrirMeuAcesso) abre, do mesmo jeito e no mesmo lugar, a tela "O meu acesso"
+// ("Minha vida na igreja › Meu acesso"). Uma tela da Estrutura por vez em #mvTermo: abrir uma desmonta a outra (estrutura.ts, desmontarNaMinhaVida).
+function abrirEstruturaNaMinhaVidaCasca(montar, falhou) {
+  const alvo = document.getElementById("mvTermo");
+  if (!alvo || !authMatricula) return;
+  if (typeof subAbaMeupainelAtual === "undefined" || subAbaMeupainelAtual !== "minhavida") return;
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (subAbaMeupainelAtual !== "minhavida") return;   // a pessoa saiu antes de baixar
+    // a minha ficha sai enquanto a tela está aberta; volta ao fechar (fecharMeuTermoCasca)
+    if (minhaVidaSvelteMontada) {
+      minhaVidaSvelteMontada = false;
+      carregarModuloSvelte("membros").then((mm) => mm.desmontarMinhaVida()).catch(() => { /* nada montado */ });
+    }
+    mostrarMeuTermoCasca(true);
+    meuTermoMontado = true;
+    montar(m, alvo, ponteSvelteCasca("minhavida"));
+    atualizarVoltarCelularCasca();
+  }).catch((e) => {
+    console.error("A tela da Estrutura na Minha vida (Svelte) não abriu:", e);
+    meuTermoMontado = false;
+    mostrarMeuTermoCasca(false);
+    mostrarToast(falhou, "erro");
+  });
+}
+function abrirMeuTermoCasca(termoId) {
+  const id = Number(termoId);
+  if (!Number.isInteger(id) || id <= 0) return;
+  abrirEstruturaNaMinhaVidaCasca((m, alvo, p) => m.montarMeuTermo(alvo, p, id, fecharMeuTermoCasca),
+    "Não deu para abrir o termo agora. Confira a internet (ou recarregue a página) e tente de novo.");
+}
+function abrirMeuAcessoCasca() {
+  abrirEstruturaNaMinhaVidaCasca((m, alvo, p) => m.montarMeuAcesso(alvo, p, fecharMeuTermoCasca),
+    "Não deu para abrir o seu acesso agora. Confira a internet (ou recarregue a página) e tente de novo.");
+}
+function desmontarMeuTermoCasca() {
+  if (!meuTermoMontado) return;
+  meuTermoMontado = false;
+  carregarModuloSvelte("estrutura").then((m) => m.desmontarNaMinhaVida()).catch(() => { /* nada montado */ });
+  mostrarMeuTermoCasca(false);
+}
+function fecharMeuTermoCasca() {
+  desmontarMeuTermoCasca();
+  if (typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida") abrirMinhaVidaSvelte(null);
+}
 // a SAÍDA DA SESSÃO (limparSessao, em script.js): nada das telas Svelte fica na página (nem o rascunho do cadastro, que tem CPF)
 function svLimparTela() {
+  desmontarMeuTermoCasca();
   trilhaExternaCasca = null;
   const estavam = membrosSvelteMontado || minhaVidaSvelteMontada;
   membrosSvelteMontado = false;
@@ -1017,18 +1087,23 @@ function svLimparTela() {
   }
   const antigo = document.getElementById("financeiroMenuAntigo");
   if (antigo) antigo.hidden = false;
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
 // da física); a página antiga da credencial da v8.4 fica só para quem chegar a ela por outro caminho
 let parteMinhaVidaPedida = null;
-function abrirMinhaCarteirinhaCasca() {
-  parteMinhaVidaPedida = "carteirinha";
+function abrirParteMinhaVidaCasca(parte) {
+  parteMinhaVidaPedida = parte;
   if (typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === "minhavida") { svSubMudou("minhavida"); return; }
   mostrarSubAbaMeupainel("minhavida");
 }
+function abrirMinhaCarteirinhaCasca() { abrirParteMinhaVidaCasca("carteirinha"); }
+// Financeiro, parte 11a (rodada 37): "Minhas contribuições" (os atalhos do Início e de "O que é meu") abre a página nova da Minha vida, no lugar da
+// subaba antiga "contribuicoes" (a da v7, que fica só para quem chegar a ela por outro caminho)
+function abrirMinhasContribuicoesCasca() { abrirParteMinhaVidaCasca("dizimos"); }
 function svSubMudou(sub) {
+  desmontarMeuTermoCasca();   // o meu termo de posse (F4) não fica aberto ao trocar de parte nem ao voltar à Minha vida
   if (sub === "minhavida") { const parte = parteMinhaVidaPedida; parteMinhaVidaPedida = null; abrirMinhaVidaSvelte(parte); return; }
   if (!minhaVidaSvelteMontada) return;
   minhaVidaSvelteMontada = false;
@@ -1037,4 +1112,66 @@ function svSubMudou(sub) {
   atualizarVoltarCelularCasca();
 }
 
-registrarAcoes({ abrirMinhaCarteirinhaCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });
+// ---- FASE 10 (02/12/2026): a ESTRUTURA nova (módulo 3, as rodadas 32 a 35, em Svelte: app/svelte/estrutura.js). O menu aprovado vai para a barra da
+// esquerda (#estruturaMenuRaiz) e as telas para #estruturaRaiz. Nas abas antigas Órgãos e Catálogos (só a Geral) fica só o menu: escolher nele volta (#196). Os ganchos: mostrarAbaSecretaria (meus-dados.js) chama svEstruturaAbaMudou; limparSessao (script.js), svEstruturaLimpar.
+// O aviso embaixo das telas novas (svAvisoEmbaixo) vale também aqui. ----
+let estruturaSvelteMontado = false;   // as telas (com o menu) estão na página
+let estruturaPedida = null;           // o que a pessoa pediu por último: "telas", "menu" ou null; o arquivo demora a baixar e ela pode mudar de aba antes
+function abrirEstruturaSvelte(rota) {
+  const menu = document.getElementById("estruturaMenuRaiz");
+  const conteudo = document.getElementById("estruturaRaiz");
+  if (!menu || !conteudo) return;
+  estruturaPedida = "telas";
+  if (!estruturaSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo a Estrutura…</p>";
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (estruturaPedida !== "telas") return;   // a pessoa saiu antes de baixar
+    if (!estruturaSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("territorio"), rota || undefined);
+      estruturaSvelteMontado = true;
+    } catch (e) {
+      console.error("Estrutura (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">A Estrutura não abriu por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Estrutura (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a Estrutura agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+// o caminho do topo, o ← e o menu recolhido que as telas novas deixaram
+function soltarCascaDaEstrutura() {
+  if (!estruturaSvelteMontado) return;
+  estruturaSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") trilhaExternaCasca = null;
+  ponteSvelteCasca("territorio").menuRecolhido(null);
+  atualizarVoltarCelularCasca();
+}
+function abrirSoMenuEstrutura() {
+  estruturaPedida = "menu";
+  soltarCascaDaEstrutura();
+  carregarModuloSvelte("estrutura").then((m) => {
+    if (estruturaPedida === "menu") m.montarSoMenu(document.getElementById("estruturaMenuRaiz"), ponteSvelteCasca("territorio"));
+  }).catch((e) => console.error("O menu da Estrutura não abriu:", e));
+}
+function fecharEstruturaSvelte() {
+  if (!estruturaPedida) return;
+  estruturaPedida = null;
+  soltarCascaDaEstrutura();
+  carregarModuloSvelte("estrutura").then((m) => { if (!estruturaPedida) m.desmontar(); }).catch(() => { /* nada montado */ });
+}
+// a troca de aba: "estrutura" abre as telas novas; as abas antigas do módulo ficam com o menu; qualquer outra desmonta tudo
+function svEstruturaAbaMudou(aba) {
+  if (aba === "estrutura") abrirEstruturaSvelte(null);
+  else if (aba === "orgaos" || aba === "catalogos") abrirSoMenuEstrutura();
+  else fecharEstruturaSvelte();
+}
+// a saída da sessão: nada da Estrutura fica na página
+function svEstruturaLimpar() {
+  const estava = estruturaSvelteMontado;
+  estruturaSvelteMontado = false;
+  estruturaPedida = null;
+  if (estava || svelteCarregados.estrutura) carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nem chegou a baixar */ });
+  for (const id of ["estruturaRaiz", "estruturaMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+}
+
+registrarAcoes({ abrirMinhaCarteirinhaCasca, abrirMinhasContribuicoesCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

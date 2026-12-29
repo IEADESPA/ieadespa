@@ -4,6 +4,8 @@
 //        — lançar: a secretaria (permissão "pessoas" na congregação), um professor ativo da EBD da congregação ou a liderança da congregação.
 //          Com o mínimo obrigatório e sem pendência, ENTRA SOZINHO (a ficha nova, como congregado, com a matrícula gerada); senão fica na fila.
 //   GET  /api/pre-cadastros?caixa=fila|aceitos|descartados&pagina=   — a fila, no escopo da permissão "pessoas" (a área e a Geral acompanham)
+//        "descartados": só os dos últimos 7 dias, com o motivo e quem descartou (#100)
+//   GET  /api/pre-cadastros?caixa=sozinhos                           — quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias
 //   GET  /api/pre-cadastros?caixa=meus                               — os que EU lancei (só o nome e a situação)
 //   GET  /api/pre-cadastros/{id}                                     — um pré-cadastro (no escopo)
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra
@@ -45,7 +47,7 @@ module.exports = async function (context, req) {
     if (!idBruto && req.query && req.query.caixa === "meus") return responder(context, 200, { sucesso: true, itens: await pdb.meus(pool, eu) });
     if (!visao) return responder(context, 403, { sucesso: false, mensagem: "A fila de cadastros é da secretaria." });
     if (!idBruto) {
-      const caixa = req.query && ["fila", "aceitos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
+      const caixa = req.query && ["fila", "aceitos", "sozinhos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
       const r = await pdb.listar(pool, visao, { caixa, pagina: req.query && req.query.pagina, porPagina: req.query && req.query.porPagina });
       return responder(context, 200, { sucesso: true, ...r });
     }
@@ -105,9 +107,18 @@ module.exports = async function (context, req) {
     const fonte = corpo.campos && typeof corpo.campos === "object" && !Array.isArray(corpo.campos) ? corpo.campos : {};
     const campos = {};
     for (const k of CAMPOS) if (Object.prototype.hasOwnProperty.call(fonte, k)) campos[k] = fonte[k];
-    r = await pdb.completar(pool, { id, campos, papel, por: eu, versaoLida, ...confirmacoes });
+    // #156: os campos já ficaram gravados (a 1ª transação) quando a trava do aceite não vem: 409 dizendo isso; outro erro continua erro, no log
+    try { r = await pdb.completar(pool, { id, campos, papel, por: eu, versaoLida, ...confirmacoes }); } catch (e) {
+      if (!pdb.ehTravaQueNaoVeio(e)) { context.log.error("[PreCadastros] completar:", e && e.message); throw e; }
+      return responder(context, 409, { sucesso: false, mensagem: regras.MSG.GUARDADO_OCUPADA });
+    }
   } else {
-    r = await pdb.processar(pool, id, { porQuem: eu, como: papel, versaoLida, ...confirmacoes });
+    // a trava que não veio (ou o pedido dela cortado pelo driver): a transação foi desfeita, nada aceito; 409 "tente de novo", não 500 (#154).
+    // Outro erro (inclusive o corte de outra consulta) continua erro, registrado (I-1 do portão de 10/12/2026).
+    try { r = await pdb.processar(pool, id, { porQuem: eu, como: papel, versaoLida, ...confirmacoes }); } catch (e) {
+      if (!pdb.ehTravaQueNaoVeio(e)) { context.log.error("[PreCadastros] aceitar:", e && e.message); throw e; }
+      return responder(context, 409, { sucesso: false, mensagem: regras.MSG.OCUPADA });
+    }
     if (r.sucesso && r.situacao !== "ACEITO" && !r.jaResolvido) {
       const atual = await pdb.lerPreCadastro(() => pool.request(), id);
       return responder(context, 200, { sucesso: false, mensagem: regras.MSG.SEM_PENDENCIA_PARA_ACEITAR, preCadastro: pdb.mapear(atual, visao) });

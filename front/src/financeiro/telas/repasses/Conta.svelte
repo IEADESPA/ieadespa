@@ -1,11 +1,14 @@
-<!-- A conta pronta do desenho (o r27Conta): cada linha com a operação (+, −, =), o rótulo e o valor; o total (=) com o traço em cima. Uma linha
-     pode trazer o campo em que se digita (a espécie contada na hora) no lugar do valor. -->
+<!-- A conta pronta do desenho (o r27Conta): cada linha com a operação (+, −, ×, =), o rótulo e o valor; o total (=) com o traço em cima. Uma linha
+     pode trazer o campo em que se digita (a espécie contada na hora) no lugar do valor, ou um texto (o lote da gráfica: "200", "100 blocos";
+     fraco = sem o negrito, como as faixas da chegada na r28). -->
 <script lang="ts" module>
   import type { Snippet } from "svelte";
   export interface LinhaConta {
-    readonly op: "" | "+" | "−" | "=";
+    readonly op: "" | "+" | "−" | "×" | "=";
     readonly rotulo: string;
     readonly valor?: number;
+    readonly texto?: string;
+    readonly fraco?: boolean;
     readonly campo?: Snippet;
     readonly forte?: boolean;
     readonly cor?: "ouro" | "verde";
@@ -27,6 +30,7 @@
       <span class="op">{l.op}</span>
       <span class="rot" class:forte={l.op === "=" || l.forte}>{l.rotulo}</span>
       {#if l.campo}{@render l.campo()}
+      {:else if l.texto !== undefined}<span class="val" class:fraco={l.fraco}>{l.texto}</span>
       {:else if l.valor !== undefined}<span class="val {l.cor ?? ''}" class:neg={l.valor < 0} class:zero={l.valor === 0 && !l.cor}>{r(l.valor)}</span>{/if}
     </div>
   {/each}
@@ -43,6 +47,7 @@
   .val { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; color: var(--sv-titulo); }
   .tot .val { font-size: calc(var(--fs) + 1px); }
   .val.zero { color: var(--sv-suave); }
+  .val.fraco { font-weight: 400; color: var(--sv-texto); }
   .val.neg { color: #B91C1C; }
   .val.ouro { color: #8A5A00; }
   .val.verde { color: #166534; }

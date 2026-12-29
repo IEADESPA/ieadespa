@@ -1,43 +1,19 @@
-// O dízimo digital do lado do membro (FASE 10, Financeiro, incremento 4; rodada 22 "r22-dizimo-digital", opção 1, nível "membro"): a leitura e o
-// informe de Pix na rota meu-dizimo-digital/{matricula} e o formato dos campos. Fica na pasta da Minha vida (vai no pedaço dela): nada do
+// O dízimo digital do lado do membro (FASE 10, Financeiro, incremento 4; rodada 22 "r22-dizimo-digital", opção 1, nível "membro"): o informe de Pix
+// na rota meu-dizimo-digital/{matricula} e o formato dos campos. Desde a parte 11a (#134, rodada 37) a lista do membro é a de "Minhas contribuições"
+// (contribuicoes.ts, rota minhas-contribuicoes); o formulário do Pix continua o do r22. Fica na pasta da Minha vida (vai no pedaço dela): nada do
 // Financeiro entra no pedaço de Membros.
 import { pedir } from "../../comum/api";
 
-export type SituacaoMeuPix = "INFORMADO" | "LIGADO" | "EXCLUIDO";
-export interface MeuPix {
-  readonly id: number;
-  /** em centavos */
-  readonly valor: number;
-  /** "AAAA-MM-DDTHH:MM", a hora de Brasília */
-  readonly pixEm: string;
-  readonly situacao: SituacaoMeuPix;
-  /** 1 informado, 2 o recibo de papel escrito; 0 o excluído */
-  readonly passo: number;
-  readonly folha: number | null;
-  readonly bloco: number | null;
-  readonly motivo: string | null;
-}
-export interface MeusPix { readonly conta: string; readonly congregacao: string | null; readonly digitais: readonly MeuPix[] }
-
 const rota = (matricula: string) => `/meu-dizimo-digital/${encodeURIComponent(matricula)}`;
-export const lerMeusPix = (matricula: string) => pedir<MeusPix & { sucesso: true }>(rota(matricula));
 export const informarPix = (matricula: string, valor: string, pixEm: string) =>
   pedir<{ sucesso: true; id: number; mensagem: string }>(rota(matricula), { metodo: "POST", corpo: { valor, pixEm } });
 
-const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const dois = (n: number) => String(n).padStart(2, "0");
 
 /** 35000 → "R$ 350,00" */
 export function emReais(centavos: number): string {
   const v = Math.abs(Math.trunc(centavos));
   return `R$ ${centavos < 0 ? "-" : ""}${Math.trunc(v / 100).toLocaleString("pt-BR")},${dois(v % 100)}`;
-}
-/** "2026-11-18T21:12" → "qua 18/11, 21h12" */
-export function quandoPix(pixEm: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(pixEm);
-  if (!m) return "";
-  const dia = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return `${SEMANA[dia.getUTCDay()]} ${m[3]}/${m[2]}, ${m[4]}h${m[5]}`;
 }
 /** 70044 → "70.044" (o número da folha e do bloco, como no papel) */
 export const numeroPapel = (n: number): string => n.toLocaleString("pt-BR");

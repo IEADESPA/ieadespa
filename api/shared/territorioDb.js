@@ -4,6 +4,7 @@
 // `alcance` (montado pela rota, o mesmo da v9.2): { geral, cme, cobreMae(nome), dirigeMae(nome) } — o nível geral e a CME veem os membros de todos; os demais, só os
 // das congregações que o escopo deles cobre por inteiro. As unidades (congregações e Extensões ativas) aparecem a todos: são públicas.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const tr = require("./territorio");
 const { CARGOS_OFICIAIS } = require("./afm");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -31,11 +32,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -124,10 +125,10 @@ async function gravarComBairroTravado(pool, prep, fazer) {
   try {
     await travarBairroDaFicha(rq, prep);
     const r = await fazer(rq, t);   // v10.1b passo 5: a transação vai junto (a trilha gravada dentro dela)
-    if (r && r.desfazer) await t.rollback(); else await t.commit();
+    if (r && r.desfazer) await desfazerTransacao(t); else await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -667,5 +668,7 @@ module.exports = {
   SELECT_PARTES_MEUS: SELECT_PARTES, bairrosParaEscolher, gravarComBairroTravado, travarBairroDaFicha, SO_MEMBROS, MINIMO_DIZIMISTAS_PARA_MOSTRAR,
   SO_GERAL, catalogos, mapa, listarBairros, criarBairro, editarBairro, ativarBairro, juntarBairros, marcarPontoExtensao, extensoesDoMapa, mudarRaio,
   listarCriterios, criarCriterio, editarCriterio, apagarCriterio, simulacao, medidasDasExtensoes, dadosDoTitular, atosDoTitular,
-  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso
+  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
+  // o mapa da Estrutura (F9, shared/estruturaMapaDb.js) liga os escritos à mão e refaz a linha única com a mesma regra
+  recomporMembrosDoBairro
 };

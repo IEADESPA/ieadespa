@@ -45,6 +45,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
 const compliance = require("../shared/compliance");
@@ -444,14 +445,14 @@ module.exports = async function (context, req) {
       try {
         const travada = await r().input("id", sql.Int, id).query(`SELECT Status FROM SaidasTesouraria WITH (UPDLOCK, HOLDLOCK) WHERE SaidaId = @id`);
         if (!travada.recordset[0] || travada.recordset[0].Status !== "PENDENTE") {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = MUDOU;
           return;
         }
         const votou = await r().input("saidaId", sql.Int, id).input("membroId", sql.Int, usuario.membroId)
           .query(`SELECT 1 FROM SaidaAprovacoes WHERE SaidaId = @saidaId AND AprovadoPor = @membroId`);
         if (votou.recordset.length > 0) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = JA_APROVOU;
           return;
         }
@@ -462,14 +463,14 @@ module.exports = async function (context, req) {
         if (totalAprovacoes >= exigido) {
           const aprovou = await r().input("id", sql.Int, id).query(`UPDATE SaidasTesouraria SET Status = 'APROVADA' WHERE SaidaId = @id AND Status = 'PENDENTE'`);
           if (afetadas(aprovou) === 0) {
-            await transaction.rollback();
+            await desfazerTransacao(transaction);
             context.res = MUDOU;
             return;
           }
         }
         await transaction.commit();
       } catch (erroAprovacao) {
-        try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+        await desfazerTransacao(transaction);
         // Rede do banco (UQ_SaidaAprovacao_Pessoa): o mesmo aprovador nunca vota duas vezes na mesma Saída, nem em duas requisições simultâneas.
         if (violouUnicidade(erroAprovacao)) { context.res = JA_APROVOU; return; }
         context.log.error("Falha ao registrar a aprovação da saída:", erroAprovacao.message);
@@ -531,39 +532,39 @@ module.exports = async function (context, req) {
       await transaction.begin();
       try {
         if (!(await obterTrava(execucao.request, "PagamentoSaida"))) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 409, body: { sucesso: false, mensagem: "Há outro pagamento ou uma remessa bancária em andamento — aguarde alguns segundos e tente de novo." } };
           return;
         }
         // A situação é lida DE NOVO, com a linha travada: duas pessoas pagando a mesma Saída ao mesmo tempo não pagam duas vezes.
         const travada = await conferencia.carregarSaida(execucao, sql, id, { travar: true });
         if (!travada || travada.status !== "APROVADA") {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "Só é possível pagar uma solicitação já aprovada." } };
           return;
         }
         const conferido = await conferencia.criarConferidor(execucao, sql, { reservas: "todas" }).conferir(travada, { verificarRemessaPendente: true });
         if (!conferido.ok) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: conferido.motivos[0].mensagem, motivos: conferido.motivos } };
           return;
         }
         const { erro, url } = await validarEUpload(comprovanteBase64, mimeType, context);
         if (erro) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 400, body: { sucesso: false, mensagem: erro } };
           return;
         }
         const pagou = await execucao.request().input("id", sql.Int, id).input("pagoPor", sql.Int, usuario.membroId).input("comprovanteUrl", sql.NVarChar(500), url)
           .query(`UPDATE SaidasTesouraria SET Status = 'PAGA', PagoPor = @pagoPor, PagoEm = SYSUTCDATETIME(), ComprovantePagamentoUrl = @comprovanteUrl WHERE SaidaId = @id AND Status = 'APROVADA'`);
         if (afetadas(pagou) === 0) {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "Só é possível pagar uma solicitação já aprovada." } };
           return;
         }
         await transaction.commit();
       } catch (erroPagamento) {
-        try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+        await desfazerTransacao(transaction);
         context.log.error("Falha ao registrar o pagamento da saída:", erroPagamento.message);
         context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível registrar o pagamento — nada foi gravado. Tente de novo ou avise a equipe técnica." } };
         return;

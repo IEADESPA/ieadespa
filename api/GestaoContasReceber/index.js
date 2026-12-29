@@ -19,6 +19,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
 const { afetadas } = require("../shared/entradaFinanceira");
@@ -182,7 +183,7 @@ module.exports = async function (context, req) {
       try {
         const travada = await r().input("id", sql.Int, id).query(`SELECT Status FROM ContasAReceber WITH (UPDLOCK, HOLDLOCK) WHERE ContaReceberId = @id`);
         if (!travada.recordset[0] || travada.recordset[0].Status !== "PREVISTO") {
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "Esta conta a receber já foi confirmada ou cancelada." } };
           return;
         }
@@ -190,7 +191,7 @@ module.exports = async function (context, req) {
           .query(`UPDATE ContasAReceber SET Status = 'CANCELADO', MotivoCancelamento = @motivo, CanceladoPor = @canceladoPor, CanceladoEm = SYSUTCDATETIME() WHERE ContaReceberId = @id AND Status = 'PREVISTO'`);
         if (afetadas(cancelou) === 0) {
           // Rede: sob a trava acima não deveria acontecer; se a conta já não estiver PREVISTA, nada é gravado (nem a receita acessória).
-          await transaction.rollback();
+          await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: "Esta conta a receber já foi confirmada ou cancelada." } };
           return;
         }
@@ -199,7 +200,7 @@ module.exports = async function (context, req) {
                   WHERE CanceladaEm IS NULL AND CessaoTemploId IN (SELECT CessaoId FROM CessoesTemplo WITH (READPAST) WHERE ContaReceberId = @id)`);
         await transaction.commit();
       } catch (erro) {
-        try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+        await desfazerTransacao(transaction);
         context.log.error("Falha ao cancelar a conta a receber:", erro.message);
         context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível cancelar a conta a receber — nada foi alterado. Tente de novo ou avise a equipe técnica." } };
         return;
@@ -271,7 +272,7 @@ module.exports = async function (context, req) {
     try {
       const travada = await r().input("id", sql.Int, id).query(`SELECT Status FROM ContasAReceber WITH (UPDLOCK, HOLDLOCK) WHERE ContaReceberId = @id`);
       if (!travada.recordset[0] || travada.recordset[0].Status !== "PREVISTO") {
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Esta conta a receber já foi confirmada ou cancelada." } };
         return;
       }
@@ -300,13 +301,13 @@ module.exports = async function (context, req) {
         .query(`UPDATE ContasAReceber SET Status = 'RECEBIDO', LancamentoId = @lancamentoId, ConfirmadoPor = @confirmadoPor, ConfirmadoEm = SYSUTCDATETIME() WHERE ContaReceberId = @id AND Status = 'PREVISTO'`);
       if (afetadas(baixou) === 0) {
         // Rede: sob a trava acima não deveria acontecer; se a conta já não estiver PREVISTA, o lançamento recém-criado é desfeito junto (nunca receita sem baixa).
-        await transaction.rollback();
+        await desfazerTransacao(transaction);
         context.res = { status: 200, body: { sucesso: false, mensagem: "Esta conta a receber já foi confirmada ou cancelada." } };
         return;
       }
       await transaction.commit();
     } catch (erro) {
-      try { await transaction.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+      await desfazerTransacao(transaction);
       context.log.error("Falha ao confirmar o recebimento da conta a receber:", erro.message);
       context.res = { status: 500, body: { sucesso: false, mensagem: "Não foi possível confirmar o recebimento — nada foi gravado. Tente de novo ou avise a equipe técnica." } };
       return;

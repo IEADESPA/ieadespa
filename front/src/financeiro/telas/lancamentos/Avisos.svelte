@@ -25,8 +25,8 @@
   {:else}
     <div class="nota" class:cel={celular}>
       <Icone nome="seta" tam={16} traco={2.4} />
-      <span><strong>{As} {entraram} em {nomeDoMes(anterior)} e {somam} aqui, em {nomeDoMes(mes)}, para todos os fins</strong>{#if celular}.{:else}: no
-        total, no pré-repasse, no 60/40 e no relatório de {nomeDoMes(mes)}. Ao lançar, só existe “Este mês” ou “Mês posterior”.{/if}</span>
+      <span><strong>{As} {entraram} em {nomeDoMes(anterior)} e {somam} aqui, em {nomeDoMes(mes)}, para todos os fins</strong>: no total, no pré-repasse,
+        no 60/40 e no relatório de {nomeDoMes(mes)}. Ao lançar, só existe “Este mês” ou “Mês posterior”.</span>
     </div>
   {/if}
 {/if}

@@ -139,6 +139,19 @@ async function salvarComprovanteAbertura(bufferArquivo, mimeType) {
 async function salvarComprovanteCentro(bufferArquivo, mimeType) {
   return salvarComprovanteComPrefixo("ccm", bufferArquivo, mimeType);
 }
+// FASE 10, Financeiro, parte 11b (#135) — a ata da reunião do Ministério que autorizou reabrir um mês fechado (foto ou PDF): no mesmo container
+// privado, com o nome começando por "ata-" (o banco só aceita esses nomes). Devolve o NOME.
+async function salvarAtaMinisterio(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("ata", bufferArquivo, mimeType);
+}
+// FASE 10, Financeiro, a 2ª leva (#137) — a nota (ou o boleto) da despesa da congregação e o comprovante do pagamento da Geral: no mesmo container
+// privado, com o nome começando por "dsn-" (a nota) e "dsc-" (o comprovante); o banco só aceita esses nomes. Devolvem o NOME.
+async function salvarNotaDespesa(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("dsn", bufferArquivo, mimeType);
+}
+async function salvarComprovanteDespesa(bufferArquivo, mimeType) {
+  return salvarComprovanteComPrefixo("dsc", bufferArquivo, mimeType);
+}
 async function salvarComprovanteComPrefixo(prefixo, bufferArquivo, mimeType) {
   const container = getContainerClient(CONTAINER_DOCUMENTOS);
   await container.createIfNotExists();
@@ -210,4 +223,4 @@ async function salvarJsonPrivadoSe(nomeBlob, objeto, etag) {
   }
 }
 
-module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, salvarComprovanteCentro, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };
+module.exports = { salvarFoto, excluirFoto, lerFoto, urlComSas, salvarDocumento, salvarArteCarteirinha, salvarAnexoSugestao, salvarComprovanteCaixa, salvarComprovanteAbertura, salvarComprovanteCentro, salvarAtaMinisterio, salvarNotaDespesa, salvarComprovanteDespesa, urlDocumentoComSas, excluirDocumento, salvarJsonPrivado, lerJsonPrivado, lerJsonPrivadoComVersao, salvarJsonPrivadoSe };

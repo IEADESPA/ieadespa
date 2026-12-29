@@ -15,6 +15,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
+const { desfazerTransacao } = require("../shared/transacao");
 
 const FORMAS_PAGAMENTO = ["ESPECIE", "PIX", "TRANSFERENCIA", "CHEQUE", "OUTROS"];
 
@@ -103,7 +104,7 @@ module.exports = async function (context, req) {
       doacaoId = criada.recordset[0].DoacaoId;
       await transacao.commit();
     } catch (erro) {
-      try { await transacao.rollback(); } catch (e) { /* a transação já pode ter sido desfeita */ }
+      await desfazerTransacao(transacao);
       throw erro;
     }
 

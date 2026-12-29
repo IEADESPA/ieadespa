@@ -12,6 +12,7 @@
 //  5) a aptidão de quem opera é reavaliada a CADA ato (a v7.7 calcula na leitura): quem perdeu a habilitação no meio do serviço para de operar na hora.
 const crypto = require("crypto");
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { resolverSegredo } = require("./segredoSessao");
@@ -35,9 +36,6 @@ function listaIn(request, prefixo, valores, tipo = sql.Int) {
 }
 const numeroDoErro = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const duplicado = (e) => numeroDoErro(e) === 2627 || numeroDoErro(e) === 2601;
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 // Quem o responsável autorizou só vale enquanto QUEM AUTORIZOU continua sendo responsável ATIVO da criança (a mesma regra que a v7.7 aplica ao consentimento: quem concede tem de
 // continuar responsável). A ficha assinada que a Secretaria registra (FICHA_FISICA) não depende de ninguém: é a prova em papel. `a`: o apelido da tabela de autorizados na consulta.
 const AUTORIZADO_EFETIVO = (a) => `(${a}.Forma = 'FICHA_FISICA' OR EXISTS (SELECT 1 FROM VoluntariadoResponsaveis vr WHERE vr.MenorMembroId = ${a}.MenorMembroId AND vr.ResponsavelMembroId = ${a}.RegistradoPorMembroId AND vr.RevogadoEm IS NULL))`;

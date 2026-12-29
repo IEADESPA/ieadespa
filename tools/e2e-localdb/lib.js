@@ -5,6 +5,9 @@ process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-so-do-teste-e2e-" 
 // v8.3 — a foto da indicação (Art. 74, II) faz o cadastro assinar o link do armazenamento: o emulador de desenvolvimento assina sem rede (não é segredo — é o atalho público
 // do Azurite) e nunca é usado fora do banco local.
 process.env.AZURE_STORAGE_CONNECTION_STRING = process.env.AZURE_STORAGE_CONNECTION_STRING || "UseDevelopmentStorage=true";
+// #213 — a recusa da entrada espera 1 s; nos roteiros, não (o e2e-500d, que mede esse tempo, liga a espera).
+process.env.ENTRAR_FALHA_MIN_MS = process.env.ENTRAR_FALHA_MIN_MS || "0";
+process.env.PEDIR_CODIGO_MS = process.env.PEDIR_CODIGO_MS || "0";   // o "esqueci a senha": sem o prazo fixo, o roteiro espera o código ser gravado
 const sql = require("mssql");
 const auth = require(path.join(API, "shared/auth.js"));
 
@@ -50,8 +53,8 @@ function shimEncerrar() { try { sql.__encerrar(); return true; } catch { return 
 
 const contexto = (ligado) => ({ bindingData: ligado || {}, log: { error() { }, info() { }, warn() { }, verbose() { } } });
 // Chama o handler REAL como o HTTP faria: a query string chega SEMPRE em texto.
-async function chamar(handler, { acao, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
-  const ctx = contexto({ acao });
+async function chamar(handler, { acao, id, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
+  const ctx = contexto({ acao, ...(id !== undefined ? { id: String(id) } : {}) });
   const qs = {};
   for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   const h = { ...headers }; if (token) h["x-auth-token"] = token;
@@ -121,4 +124,16 @@ async function naLiderancaDe(membroId, congregacaoId) {
   }
 }
 
-module.exports = { naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };
+// Aplica uma migração (sql/migrations/NNN_*.sql), lote a lote, como o executor do deploy. O deploy roda todas antes do código: o roteiro que chama o
+// código de hoje aplica as que ele lê (o I3 do portão da #159, 16/12/2026).
+async function aplicarMigracao(numero) {
+  const fs = require("fs");
+  const pasta = path.join(API, "..", "sql", "migrations");
+  const nome = fs.readdirSync(pasta).find((n) => n.startsWith(`${numero}_`) && n.endsWith(".sql"));
+  for (const lote of fs.readFileSync(path.join(pasta, nome), "utf8").split(/^\s*GO\s*$/gim).map((t) => t.trim()).filter(Boolean)) await q(lote);
+}
+
+// A virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o LocalDB dos roteiros não tem "homolog" no nome, então é a PRODUÇÃO, onde
+// nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
+
+module.exports = { aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };

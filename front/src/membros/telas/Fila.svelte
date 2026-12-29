@@ -1,6 +1,7 @@
 <!-- 6. A ESTEIRA DE CADASTROS (rodada 10; notebook opção 1 "quadro por quem completa", celular opção 2 "esteira com os números"): quem chega com o
-     mínimo entra sozinho; na fila fica só quem tem pendência, em colunas por quem completa, com o ícone de onde veio. Tocar no cartão abre o que falta. -->
+     mínimo entra sozinho, menos quem vem pelo site, que espera a secretaria aceitar (#100); na fila fica só quem tem pendência, em colunas por quem completa, com o ícone de onde veio. Tocar no cartão abre o que falta. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { haQuanto, idade, numero, plural, dataBr } from "../../comum/formato";
@@ -12,38 +13,103 @@
   import Avatar from "../../comum/Avatar.svelte";
   import Estado from "../../comum/Estado.svelte";
   import Campo from "../../comum/Campo.svelte";
+  import Dado from "../../comum/Dado.svelte";
   import Opcoes from "../../comum/Opcoes.svelte";
-  import { ir, escopo, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
-  import { origemDe, ESTADO_CIVIL } from "../rotulos";
+  import { ir, escopo, contadores, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
+  import { origemDe, estadoCivil, ESTADO_CIVIL } from "../rotulos";
   import type { PaginaPreCadastros, PreCadastro } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
   const sessao = ponte().sessao();
+  // a fila e os sozinhos crescem de 50 em 50, lidos sempre do começo: o total é o do servidor, o mesmo do menu (com mais de 50, a tela dizia "50")
+  const PASSO = 50, TETO = 1000;   // o teto é o do servidor (api/shared/preCadastroDb.js)
+  let limite = $state(PASSO);
+  let limiteSozinhos = $state(PASSO);
+  let trazendo = $state<"" | "fila" | "sozinhos" | "descartados">("");
+  let raiz = $state<HTMLElement>();
+  let painel = $state<HTMLElement>();
   let fila = $state<PreCadastro[]>([]);
-  let aceitos = $state<PreCadastro[]>([]);
-  let aceitosTotal = $state(0);
+  let filaTotal = $state(0);
+  // quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias: o servidor escolhe e conta pelo dia de Belém; a secretaria passa a matrícula a cada um
+  let sozinhos = $state<PreCadastro[]>([]);
+  let sozinhosTotal = $state<number | null>(0);   // null = não deu para ler: a tela não diz um número (o zero seria mentira)
+  let sozinhosHoje = $state(0);
+  let verTodos = $state(false);
+  // os descartados dos últimos 7 dias, só para ler (achar um engano): só se pede quando a pessoa abre a lista
+  let verDescartados = $state(false);
+  let descartados = $state<PaginaPreCadastros | null>(null);
+  let falhouDescartados = $state(false);
+  let limiteDescartados = $state(PASSO);
+  async function lerDescartados() {
+    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: limiteDescartados }));
+    falhouDescartados = !x.ok;
+    descartados = x.ok ? x.dados : null;
+  }
+  // "Ver mais", como na fila: se falha, a lista fica e o botão continua (com o foco); se traz, o foco vai para o primeiro que chegou
+  async function maisDescartados() {
+    if (trazendo) return;
+    const tinha = descartados?.itens.length ?? 0;
+    trazendo = "descartados";
+    const x = await pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "descartados", porPagina: limiteDescartados + PASSO }));
+    if (x.ok) { limiteDescartados += PASSO; descartados = x.dados; }
+    trazendo = "";
+    await tick();
+    (raiz?.querySelectorAll<HTMLElement>(".descartados li")[tinha] ?? raiz?.querySelector<HTMLElement>('[data-mais="descartados"] button'))?.focus();
+  }
+  function alternarDescartados() {
+    verDescartados = !verDescartados;
+    if (verDescartados) void lerDescartados();
+  }
   let carregando = $state(true);
   let erro = $state("");
   let aberto = $state<PreCadastro | null>(null);
   const comp = $state({ cpf: "", email: "", dataNascimento: "", sexo: "", estadoCivil: "", nome: "", responsavel: false, naoRepete: false, motivo: "" });
   let resolvendo = $state(false);
   let erroResolver = $state("");
+  // o recado de um cartão que saiu da fila no meio (o 409 "já foi resolvido": outra pessoa aceitou ou descartou), à vista no lugar dele até abrir outro
+  let avisoFora = $state("");
 
-  async function carregar() {
+  let leitura = 0;
+  async function carregar(mais = false): Promise<boolean> {
+    const minha = ++leitura;
     carregando = true; erro = "";
     const [f, a] = await Promise.all([
-      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "fila", porPagina: 100 })),
-      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "aceitos", porPagina: 30 }))
+      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "fila", porPagina: limite })),
+      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "sozinhos", porPagina: limiteSozinhos }))
     ]);
+    if (minha !== leitura) return true;   // outra leitura começou depois: vale a dela
     carregando = false;
-    if (!f.ok) { erro = f.mensagem; return; }
+    if (!f.ok) { if (mais) avisarFalha(f); else erro = f.mensagem; return false; }
     fila = [...f.dados.itens];
-    aceitos = a.ok ? [...a.dados.itens] : [];
-    aceitosTotal = a.ok ? a.dados.total : 0;
+    filaTotal = contadores.fila = f.dados.total;
+    // o cartão aberto passa a ser o da lista nova (a versão e as pendências de agora): depois de um 409 "tente de novo" (#156: os campos já
+    // ficaram guardados), tentar de novo não esbarra na versão velha; se ele saiu da fila, fecha, e o recado dele fica à vista fora do cartão
+    if (aberto) {
+      const antes = aberto;
+      aberto = fila.find((p) => p.preCadastroId === antes.preCadastroId) ?? null;
+      if (!aberto && erroResolver) { avisoFora = `${antes.nome}: ${erroResolver}`; erroResolver = ""; }
+    }
+    sozinhos = a.ok ? [...a.dados.itens] : [];
+    sozinhosTotal = a.ok ? a.dados.total : null;
+    sozinhosHoje = a.ok ? a.dados.hoje ?? 0 : 0;
+    return true;
   }
   void carregar();
+  // "Ver mais": mais 50 da mesma lista; o foco vai para o primeiro que chegou (o botão desce, ou some no fim)
+  async function verMais(lista: "fila" | "sozinhos") {
+    if (trazendo) return;
+    const tinha = new Set((lista === "fila" ? fila : sozinhos).map((p) => p.preCadastroId));
+    trazendo = lista;
+    if (lista === "fila") limite += PASSO; else limiteSozinhos += PASSO;
+    const veio = await carregar(true);
+    if (!veio) { if (lista === "fila") limite -= PASSO; else limiteSozinhos -= PASSO; }
+    trazendo = "";
+    await tick();
+    const itens = [...(raiz?.querySelectorAll<HTMLElement>(lista === "fila" ? ".card" : ".ent") ?? [])];
+    (itens.find((e) => !tinha.has(Number(e.dataset.id))) ?? raiz?.querySelector<HTMLElement>(`[data-mais="${lista}"] button`))?.focus();
+  }
 
   // #124: o nome completo, o e-mail e o celular de outra ficha também pedem a pergunta "é a mesma pessoa?" (a pendência vem junto da ficha que já existe)
   const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO", "NOME_REPETIDO", "EMAIL_REPETIDO", "TELEFONE_REPETIDO"];
@@ -52,6 +118,9 @@
   const comAPessoa = (p: PreCadastro) => !!p.pedidoPessoa && !p.pedidoPessoa.vencido && !ehParecida(p);
   const pessoaCompleta = $derived(fila.filter(comAPessoa));
   const voceCompleta = $derived(fila.filter((p) => !ehParecida(p) && !comAPessoa(p)));
+  // sem campo para completar: a secretaria confere (e confirma o que for o caso) e aceita. É assim com quem vem pelo site, que espera o aceite (#100)
+  const SO_CONFERIR = ["VEIO_DO_SITE", "MENOR_DE_IDADE", "POSSIVEL_REPETICAO"];
+  const soAceitar = (p: PreCadastro) => (p.pendencias ?? []).every((x) => SO_CONFERIR.includes(x.codigo));
   // o que a própria pessoa pode completar (o resto é com a secretaria)
   const DA_PESSOA = ["FALTA_CPF", "FALTA_NASCIMENTO", "FALTA_SEXO", "FALTA_ESTADO_CIVIL"];
   const podePedirAPessoa = (p: PreCadastro) => !!p.email && p.situacao === "PENDENTE" && (p.pendencias ?? []).some((x) => DA_PESSOA.includes(x.codigo)) && !comAPessoa(p);
@@ -64,31 +133,53 @@
     pedindo = false;
     if (!x.ok) { if (aberto === alvo) erroResolver = x.mensagem; else avisarFalha(x); return; }
     ponte().avisar(x.dados.mensagem, "sucesso");
-    if (aberto === alvo) aberto = null;
-    void carregar();
+    if (aberto === alvo) void seguir(alvo); else void carregar();
   }
   const parecidas = $derived(fila.filter(ehParecida));
-  const hoje = new Date().toISOString().slice(0, 10);
-  const entraramHoje = $derived(aceitos.filter((p) => (p.decididoEm ?? p.criadoEm ?? "").slice(0, 10) === hoje));
+  const parcial = $derived(fila.length < filaTotal);   // a conta de cada coluna é só dos que estão na tela: leva o "+"
+  const NADA_POR_ENQUANTO = "Ninguém entre os que estão na tela.";
+  const conta = (n: number) => `${numero(n)}${parcial ? "+" : ""}`;
   const congs = $derived(escopo.resumo?.congregacoes ?? []);
   const lugar = $derived(textoEscopo(escopo.resumo));
-  const sub = $derived(`${lugar ? lugar + " · " : ""}hoje: ${numero(entraramHoje.length)} ${plural(entraramHoje.length, "entrou sozinho", "entraram sozinhos")} · ${numero(fila.length)} com pendência`);
+  const sub = $derived(`${lugar ? lugar + " · " : ""}${sozinhosTotal === null ? "" : `${numero(sozinhosHoje)} ${plural(sozinhosHoje, "entrou sozinho ou pelo site", "entraram sozinhos ou pelo site")} hoje, ${numero(sozinhosTotal)} em 7 dias · `}${numero(filaTotal)} com pendência`);
   const oQueFalta = (p: PreCadastro) => {
-    const r = (p.pendencias ?? []).map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
+    const r = (p.pendencias ?? []).filter((x) => x.codigo !== "VEIO_DO_SITE").map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
     const rep = p.repetido;
     if (rep && "matricula" in rep) return `parecida com ${rep.nome} (${rep.matricula})`;
     if (rep && "foraDoEscopo" in rep) return "o CPF já está numa ficha de fora do seu escopo: a Secretaria Geral confere";
     if (rep && "preCadastroId" in rep) return "repete outro pré-cadastro aberto";
-    return r.join(" · ") || "conferir";
+    return r.join(" · ") || "confira os dados e aceite";
   };
   const nomeComIdade = (p: PreCadastro) => { const a = idade(p.dataNascimento); return a !== null && a < 18 ? `${p.nome} (${a} anos)` : p.nome; };
 
-  function abrir(p: PreCadastro) {
-    aberto = p; erroResolver = "";
+  // o celular inteiro, para a secretaria ligar: "91988887777" -> "(91) 98888-7777"
+  const telefoneBr = (t: string | null | undefined) => (t ?? "").replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
+  // o painel abre embaixo da lista (com 50 cartões, fora da vista): a tela e o foco vão até ele e, ao fechar, voltam ao cartão
+  const cartoes = () => [...(raiz?.querySelectorAll<HTMLElement>(".card") ?? [])];
+  const focarCartao = (id: number | undefined) => cartoes().find((e) => Number(e.dataset.id) === id)?.focus();
+  async function fechar() {
+    const id = aberto?.preCadastroId;
+    aberto = null;
+    await tick();
+    focarCartao(id);
+  }
+  // resolvido um, o foco vai ao próximo da lista
+  async function seguir(feito: PreCadastro) {
+    const ids = cartoes().map((e) => Number(e.dataset.id)), i = ids.indexOf(feito.preCadastroId);
+    aberto = null;
+    await carregar();
+    await tick();
+    if (!aberto) focarCartao(ids[i + 1] ?? ids[i - 1]);
+  }
+  async function abrir(p: PreCadastro) {
+    aberto = p; erroResolver = ""; avisoFora = "";
     Object.assign(comp, { cpf: "", email: "", dataNascimento: p.dataNascimento ?? "", sexo: p.sexo ?? "", estadoCivil: "", nome: p.nome, responsavel: false, naoRepete: false, motivo: "" });
+    await tick();
+    painel?.scrollIntoView({ block: "start" });
+    painel?.focus({ preventScroll: true });
   }
   const tem = (c: string) => (aberto?.pendencias ?? []).some((x) => x.codigo === c);
-  async function resolver(acao: "completar" | "descartar") {
+  async function resolver(acao: "completar" | "aceitar" | "descartar") {
     if (!aberto || resolvendo) return;
     const alvo = aberto;
     resolvendo = true; erroResolver = "";
@@ -100,20 +191,20 @@
     if (tem("FALTA_ESTADO_CIVIL") && comp.estadoCivil) campos.estadoCivil = comp.estadoCivil;
     if (tem("FALTA_NOME") && comp.nome.trim()) campos.nome = comp.nome.trim();
     const corpo = acao === "descartar" ? { motivo: comp.motivo.trim(), versao: aberto.versao }
-      : { campos, versao: aberto.versao, ...(comp.naoRepete ? { naoERepeticao: true } : {}), ...(comp.responsavel ? { responsavelConfirmado: true } : {}) };
+      : { ...(acao === "completar" ? { campos } : {}), versao: aberto.versao, ...(comp.naoRepete ? { naoERepeticao: true } : {}), ...(comp.responsavel ? { responsavelConfirmado: true } : {}) };
     const x = await pedir<{ situacao?: string; matricula?: number; mensagem?: string }>(`/pre-cadastros/${alvo.preCadastroId}/${acao}`, { metodo: "POST", corpo });
     resolvendo = false;
-    if (!x.ok) { if (aberto === alvo) erroResolver = x.mensagem; else if (!x.jaAvisado) ponte().avisar(`${alvo.nome}: ${x.mensagem}`, "erro"); if (x.status === 409) void carregar(); return; }
+    if (!x.ok) { if (aberto === alvo) erroResolver = x.mensagem; else if (!x.jaAvisado) ponte().avisar(`${alvo.nome}: ${x.mensagem}`, "erro"); if (x.status === 409 || acao === "aceitar") void carregar(); return; }   // recusado, o aceite pode ter achado outra pendência: a lista a traz
     ponte().avisar(acao === "descartar" ? "Pré-cadastro descartado." : x.dados.matricula ? `Entrou no rol com a matrícula ${x.dados.matricula}.` : (x.dados.mensagem ?? "Salvo. Ainda falta resolver o resto."), "sucesso");
-    if (aberto === alvo) aberto = null;
-    void carregar();
+    if (aberto === alvo) void seguir(alvo); else void carregar();
     void lerContadores();
+    if (acao === "descartar" && verDescartados) void lerDescartados();
   }
 </script>
 
 {#snippet cartao(p: PreCadastro)}
   {@const o = origemDe(p.origem)}
-  <button type="button" class="card" class:sel={aberto?.preCadastroId === p.preCadastroId} onclick={() => abrir(p)}>
+  <button type="button" class="card" data-id={p.preCadastroId} class:sel={aberto?.preCadastroId === p.preCadastroId} onclick={() => void abrir(p)}>
     <strong>{nomeComIdade(p)}</strong>
     <span class="origem"><Icone nome={o.icone} tam={15} traco={2} />{o.texto}</span>
     <span class="falta">{oQueFalta(p)}</span>
@@ -123,8 +214,8 @@
 
 {#snippet resolverPainel()}
   {#if aberto}
-    <section class="resolver" aria-label="Resolver o cadastro de {aberto.nome}">
-      <div class="r-topo"><strong>{aberto.nome}</strong><button type="button" class="fechar" aria-label="Fechar" onclick={() => (aberto = null)}><Icone nome="fechar" tam={18} traco={2.4} /></button></div>
+    <section class="resolver" tabindex="-1" bind:this={painel} aria-label="Resolver o cadastro de {aberto.nome}">
+      <div class="r-topo"><strong>{aberto.nome}</strong><button type="button" class="fechar" aria-label="Fechar" onclick={() => void fechar()}><Icone nome="fechar" tam={18} traco={2.4} /></button></div>
       <ul class="pend">{#each aberto.pendencias ?? [] as x (x.codigo)}<li>{x.rotulo} <small>· {x.quem}</small></li>{/each}</ul>
       {#if aberto.repetido && "matricula" in aberto.repetido}
         {@const rep = aberto.repetido}
@@ -135,6 +226,18 @@
         <Aviso tom="alerta">{aberto.repetido.mensagem}</Aviso>
       {:else if aberto.repetido}
         <Aviso tom="alerta">Este cadastro repete outro pré-cadastro que ainda está aberto: corrija junto com o mais antigo.</Aviso>
+      {/if}
+      {#if aberto.origem === "SITE"}
+        {@const anos = idade(aberto.dataNascimento)}
+        <div class="r-dados">
+          <Dado rotulo="Nascimento" valor={anos === null ? null : `${dataBr(aberto.dataNascimento)} · ${anos} ${plural(anos, "ano", "anos")}`} vazio="não informado" />
+          <Dado rotulo="CPF" valor={aberto.cpfMascarado} vazio="não informado" />
+          <Dado rotulo="Celular" valor={telefoneBr(aberto.telefone)} vazio="não informado" />
+          <Dado rotulo="E-mail" valor={aberto.email} vazio="não informado" />
+          <Dado rotulo="Sexo" valor={aberto.sexo === "F" ? "Feminino" : aberto.sexo === "M" ? "Masculino" : null} vazio="não informado" />
+          <Dado rotulo="Estado civil" valor={estadoCivil(aberto.estadoCivil, aberto.sexo)} vazio="não informado" />
+          <Dado rotulo="Congregação" valor={aberto.congregacao ? nomeDaCongregacao(aberto.congregacao) : null} vazio="não informada" />
+        </div>
       {/if}
       {#if aberto.podeResolver !== false}
         <div class="r-campos">
@@ -150,21 +253,68 @@
         {#if erroResolver}<p class="erro" role="alert">{erroResolver}</p>{/if}
         {#if comAPessoa(aberto)}<Aviso tom="info">A pessoa recebeu o e-mail para completar (o link vale até {dataBr(aberto.pedidoPessoa?.expiraEm ?? "")}). Você pode completar aqui mesmo assim.</Aviso>
         {:else if podePedirAPessoa(aberto)}<div class="r-pessoa"><Botao tipo="linha" icone="envelope" ocupado={pedindo} onclick={() => void pedirAPessoa()}>Pedir à pessoa pelo e-mail</Botao><small>Ela completa o que é dela num link que vale 7 dias.</small></div>{/if}
+        {#if aberto.origem === "SITE"}<div class="r-pessoa"><Botao tipo="linha" onclick={() => (comp.motivo = "Cadastro falso")}>É cadastro falso</Botao><small>Escreve o motivo; depois, toque em Descartar.</small></div>{/if}
         <div class="r-acoes">
           <Campo rotulo="Motivo para descartar" opcional valor={comp.motivo} oninput={(v) => (comp.motivo = v)} />
           <div class="r-botoes">
             <Botao tipo="linha" desligado={!comp.motivo.trim()} ocupado={resolvendo} onclick={() => void resolver("descartar")}>Descartar</Botao>
-            <Botao tipo="ouro" icone="check" ocupado={resolvendo} onclick={() => void resolver("completar")}>Completar e aceitar</Botao>
+            <Botao tipo="ouro" icone="check" ocupado={resolvendo} onclick={() => void resolver(aberto && soAceitar(aberto) ? "aceitar" : "completar")}>{soAceitar(aberto) ? "Aceitar" : "Completar e aceitar"}</Botao>
           </div>
         </div>
       {:else}
         <p class="nota">Este cadastro é de outra congregação: quem completa é a secretaria de lá (ou a Geral).</p>
       {/if}
     </section>
+  {:else if avisoFora}
+    <Aviso tom="erro">{avisoFora}</Aviso>
   {/if}
 {/snippet}
 
-<div class="fila" class:celular>
+<!-- com mais de 50: quantos estão na tela e em que ordem (em cima); o "Ver mais", no fim da lista -->
+{#snippet quantos()}
+  {#if filaTotal > PASSO}<p class="quantos" role="status">{parcial ? `Mostrando ${numero(fila.length)} de ${numero(filaTotal)}: primeiro os que repetem outro cadastro, depois os mais antigos.${fila.length >= TETO ? " Os outros aparecem conforme você resolve estes." : ""}` : `Mostrando todos os ${numero(filaTotal)}.`}</p>{/if}
+{/snippet}
+{#snippet maisDaFila()}
+  {#if limite < Math.min(filaTotal, TETO)}<div data-mais="fila"><Botao tipo="linha" largo ocupado={trazendo === "fila"} onclick={() => void verMais("fila")}>Ver mais {numero(Math.min(PASSO, filaTotal - limite))}</Botao></div>{/if}
+{/snippet}
+
+<!-- os descartados dos últimos 7 dias, só para ler: quem descartou, o motivo e o contato, para refazer pelo Cadastro rápido se foi engano -->
+{#snippet osDescartados()}
+  <section class="descartados">
+    <button type="button" class="mais" aria-expanded={verDescartados} onclick={alternarDescartados}>{verDescartados ? "Esconder os descartados" : "Descartados em 7 dias"}</button>
+    {#if verDescartados}
+      {#if falhouDescartados}<Estado tipo="erro" texto="Não deu para ler os descartados." ontentar={() => void lerDescartados()} />
+      {:else if !descartados}<Estado tipo="carregando" linhas={2} />
+      {:else}
+        <p class="nota">{descartados.total ? 'Foi engano? Faça de novo pelo "Cadastro rápido".' : "Ninguém nos últimos 7 dias."}{descartados.total > descartados.itens.length ? ` Mostrando os ${numero(descartados.itens.length)} mais novos de ${numero(descartados.total)}.` : ""}</p>
+        <ul>
+          {#each descartados.itens as p (p.preCadastroId)}
+            <li tabindex="-1"><strong>{nomeComIdade(p)}</strong><span>{p.motivoDescarte || "sem motivo escrito"} · {haQuanto(p.decididoEm)}{p.descartadoPor ? `, por ${p.descartadoPor}` : ""}</span>
+              <small>{[origemDe(p.origem).texto, p.dataNascimento ? `nascimento ${dataBr(p.dataNascimento)}` : "", telefoneBr(p.telefone), p.email, p.congregacao].filter(Boolean).join(" · ")}</small></li>
+          {/each}
+        </ul>
+        {#if limiteDescartados < Math.min(descartados.total, TETO)}<div data-mais="descartados"><Botao tipo="linha" largo ocupado={trazendo === "descartados"} onclick={() => void maisDescartados()}>Ver mais {numero(Math.min(PASSO, descartados.total - limiteDescartados))}</Botao></div>{/if}
+      {/if}
+    {/if}
+  </section>
+{/snippet}
+
+<!-- quem entrou sozinho ou pelo site nos últimos 7 dias (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+{#snippet entraram()}
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos ou pelo site em 7 dias{#if sozinhosTotal !== null}<span class="sv-num">{numero(sozinhosTotal)}</span>{/if}</h2>
+    <div class="entraram">
+      {#each verTodos ? sozinhos : sozinhos.slice(0, 3) as p (p.preCadastroId)}
+        {@const o = origemDe(p.origem)}
+        <button type="button" class="ent" data-id={p.preCadastroId} onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
+          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""} · {haQuanto(p.decididoEm)}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
+        </button>
+      {:else}{#if sozinhosTotal === null}<Estado tipo="erro" texto="Não deu para ler quem entrou." ontentar={() => void carregar()} />{:else}<p class="vazio">Ninguém nos últimos 7 dias.</p>{/if}{/each}
+      {#if verTodos && limiteSozinhos < Math.min(sozinhosTotal ?? 0, TETO)}<div data-mais="sozinhos"><Botao tipo="linha" largo ocupado={trazendo === "sozinhos"} onclick={() => void verMais("sozinhos")}>Ver mais {numero(Math.min(PASSO, (sozinhosTotal ?? 0) - limiteSozinhos))}</Botao></div>{/if}
+      {#if sozinhos.length > 3}<button type="button" class="mais" aria-expanded={verTodos} onclick={() => (verTodos = !verTodos)}>{verTodos ? "Mostrar menos" : `+ ${numero((sozinhosTotal ?? 0) - 3)} mais em 7 dias`}</button>{/if}
+    </div></section>
+{/snippet}
+
+<div class="fila" class:celular bind:this={raiz}>
   {#if !celular}
     <Cabecalho titulo="Esteira de cadastros" {sub}>
       {#snippet acoes()}
@@ -173,40 +323,38 @@
       {/snippet}
     </Cabecalho>
   {/if}
-  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem chega com o mínimo (nome, CPF, e-mail, nascimento, congregação e departamento) e não é parecido com ninguém: a matrícula nasce na hora e a pessoa recebe o e-mail para criar a senha.</span></div>
-  {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />
+  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail, nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém: a matrícula nasce na hora. O sistema não avisa a pessoa: a secretaria passa a matrícula para ela criar a senha em "Primeiro acesso". <strong>Quem vem pelo site espera a secretaria aceitar.</strong> O Cadastro rápido sempre vai para a fila.</span></div>
+  {#if erro}<Estado tipo="erro" texto={erro} ontentar={() => void carregar()} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
   {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro hoje">
-      <div><strong class="sv-num">{numero(fila.length + entraramHoje.length)}</strong><span>chegaram</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{numero(entraramHoje.length)}</strong><span>entraram sozinhos</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div class="ouro"><strong class="sv-num">{numero(fila.length)}</strong><span>com pendência</span></div>
+    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
+      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
     </div>
     <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
+    {@render quantos()}
     <div class="lista-cel">
       {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
     </div>
+    {@render maisDaFila()}
     {@render resolverPainel()}
+    {@render entraram()}
+    {@render osDescartados()}
   {:else}
+    {@render quantos()}
     <div class="quadro">
-      <section class="col"><h2><i class="d marrom"></i>Falta dado: você completa<span class="sv-num">{voceCompleta.length}</span></h2>
-        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
-      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{pessoaCompleta.length}</span></h2>
-        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".</p>{/each}</section>
-      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{parecidas.length}</span></h2>
-        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
-      <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
-        <div class="entraram">
-          {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
-            {@const o = origemDe(p.origem)}
-            <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
-              <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
-            </button>
-          {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
-          {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
-        </div></section>
+      <section class="col"><h2><i class="d marrom"></i>Você confere e aceita<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
+        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
+        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
+      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
+        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+      {@render entraram()}
     </div>
+    {@render maisDaFila()}
     {@render resolverPainel()}
+    {@render osDescartados()}
   {/if}
 </div>
 
@@ -228,6 +376,7 @@
   .origem { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--sv-texto); }
   .falta { font-size: 13.5px; font-weight: 700; color: var(--sv-pend); }
   .card small { font-size: 12.5px; color: var(--sv-suave); }
+  .quantos { font-size: 13.5px; line-height: 1.4; color: var(--sv-texto); }
   .vazio { font-size: 13px; color: var(--sv-suave); padding: 6px 4px; }
   .entraram { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 4px 12px; display: flex; flex-direction: column; }
   .ent { display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; cursor: pointer; }
@@ -236,8 +385,16 @@
   .ent strong { font-size: 14px; color: var(--sv-titulo); }
   .ent small { font-size: 12.5px; color: var(--sv-suave); }
   .ok { color: var(--sv-ok); display: flex; }
-  .mais { font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
+  .mais { border: 0; background: transparent; text-align: left; cursor: pointer; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
   .resolver { background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+  .descartados .mais { border-top: 0; }
+  .descartados ul { margin: 6px 0 0; padding: 0; list-style: none; max-width: 760px; }
+  .descartados li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--sv-borda); font-size: 13.5px; color: var(--sv-texto); overflow-wrap: anywhere; }
+  .descartados strong { font-size: 15px; color: var(--sv-titulo); }
+  .descartados small { font-size: 12.5px; color: var(--sv-suave); }
+  .resolver { scroll-margin-top: 84px; outline: none; }
+  .r-dados { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .r-dados :global(.rot) { width: 92px; }
   .r-topo { display: flex; align-items: center; }
   .r-topo strong { flex: 1; font-size: 17px; color: var(--sv-titulo); }
   .fechar { border: 0; background: transparent; color: var(--sv-suave); cursor: pointer; display: flex; padding: 6px; }
@@ -257,7 +414,7 @@
   .esteira .ouro strong, .esteira .ouro span { color: #0A2342; }
   .esteira span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--sv-suave); }
   .lista-cel { display: flex; flex-direction: column; gap: 8px; }
-  .celular .r-campos { grid-template-columns: 1fr; }
+  .celular .r-campos, .celular .r-dados { grid-template-columns: 1fr; }
   @media (max-width: 1100px) { .quadro { grid-template-columns: 1fr 1fr; } }
   .r-pessoa { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .r-pessoa small { color: var(--sv-suave); font-size: 12.5px; }

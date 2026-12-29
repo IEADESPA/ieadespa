@@ -11,8 +11,8 @@
 const L = require("./finLancamentos");
 
 const SALDO_EM = "31/12/2026";
-/** o dia em que o saldo de abertura entra no extrato (o 1º do ano novo) */
-const DIA_DA_ABERTURA = "2027-01-01";
+/** o dia em que o saldo de abertura entra no extrato (o 1º do ano novo): o da virada, em shared/finLancamentos.js */
+const { DIA_DA_ABERTURA } = L;
 /** quantos conselheiros têm de confirmar (a maioria dos 3 titulares) */
 const MAIORIA = 2;
 const CONSELHEIROS = 3;

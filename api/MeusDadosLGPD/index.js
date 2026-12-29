@@ -169,6 +169,8 @@ module.exports = async function (context, req) {
   const missoesAtos = await require("../shared/missoesDb").atosDoTitular(pool, alvo);
   // v9.5 — Território: o endereço em linhas (o bairro da lista) e os atos da pessoa (bairros cadastrados, critérios, pontos de Extensão)
   const territorio = { endereco: await require("../shared/territorioDb").dadosDoTitular(pool, alvo), atos: await require("../shared/territorioDb").atosDoTitular(pool, alvo) };
+  // FASE 10, Estrutura (o portão de 15/12/2026, I-5) — os cargos da pessoa (os mandatos, também os encerrados) e o termo de posse de cada um, com o texto aceito
+  const estrutura = await require("../shared/estruturaTermoDb").dadosDoTitular(pool, alvo);
 
   await registrarAuditoria({ tabela: "MembroReferencia", registroId: Number(matricula), acao: "Acessou os próprios dados (LGPD)", usuarioId: Number(matricula) });
 
@@ -206,7 +208,8 @@ module.exports = async function (context, req) {
       distritos,
       missoes,
       missoesAtos,
-      territorio
+      territorio,
+      estrutura
     }
   };
 };

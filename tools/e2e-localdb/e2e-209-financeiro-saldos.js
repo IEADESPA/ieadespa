@@ -4,13 +4,17 @@
 //   E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-209-financeiro-saldos.js
 // Cobre:
 // - a migração 209: as tabelas, os índices, a funcionalidade conselho_fiscal, os CHECKs e o "um saldo por centro";
-// - o extrato sem mês: o Pix lançado (por dia), a espécie entregue (o recibo), o relatório fechado (sai só a parte da Geral), o "com ela", o faltou
+// - o extrato sem mês: o Pix lançado (por dia), a espécie entregue (o recibo), a parte da Geral de cada repasse conferido (a decisão de 11/12/2026), o "com ela", o faltou
 //   e o relatório atrasado; os números da Geral (a soma dos livros), a lista de uma área e a da área; a congregação vê o próprio extrato;
 // - o saldo de abertura: a Tesouraria Geral lança (com o comprovante no armazém de mentira), o Conselho Fiscal confere (2 de 3 valem e nasce o
 //   movimento ABERTURA; uma devolução volta à Geral), quem lançou não vota, o suplente e o mandato encerrado não votam, o zero vale sem movimento;
 //   o saldo que vale é a 1ª linha do extrato da congregação e o cartão dela;
 // - a bateria de segurança: cada nível, o "403 igual" em qualquer ação, a confirmação recente (428), o 404 igual fora do escopo, lixo em cada
 //   campo (nada gravado e nenhum comprovante guardado) e as corridas (dois lançamentos do mesmo centro; o 2º e o 3º voto juntos).
+// O relógio é fixo (relogio.js, a issue #152): o roteiro anda em 15/03/2027, na produção (o mês de agora é março; o anterior, fevereiro). Com o
+// relógio de verdade, em janeiro de 2027 o anterior seria dezembro de 2026, que a virada recusa.
+const RELOGIO = require("./relogio");
+RELOGIO.fixar(RELOGIO.DEPOIS_DA_VIRADA);
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr, sessao } = L;
 
@@ -49,7 +53,6 @@ const arq = (nome) => ({ ...PDF, nome });
 const hoje = hojeBr(), agora = R.mesDe(hoje), anterior = R.mesAnterior(agora), ano = Number(hoje.slice(0, 4));
 const diaAnt = (d) => `${anterior.slice(0, 8)}${d}`;
 const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 async function aplicarMigracao(numero) {
   const fs = require("fs");
@@ -97,6 +100,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   await aplicarMigracao(208);
   await aplicarMigracao(209);
   await aplicarMigracao(209);
+  // o I3 do portão da #159: o extrato de hoje lê os acertos da reabertura (a 218, sobre a 215); o deploy roda todas as migrações antes do código
+  for (const n of [210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinSaldosAbertura', N'U')`)) && !!(await escalar(`SELECT OBJECT_ID(N'dbo.FinSaldosAberturaVotos', N'U')`)),
     "as tabelas FinSaldosAbertura e FinSaldosAberturaVotos existem (a 209 rodou duas vezes)");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name IN ('UX_FinSaldosAbertura_Centro', 'IX_FinSaldosAbertura_CentroTodos', 'UX_FinSaldosAbertura_Movimento',
@@ -137,6 +142,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok((await GET(HC, "nao-existe", geral, {})).status === 404 && (await POST(HC, "", geral, {})).status === 404 && (await POST(HS, "", geral, {})).status === 404,
     "uma ação que não existe: 404");
 
+  // o F1 do portão de 10/12/2026: o roteiro roda na PRODUÇÃO, com o relógio em março de 2027 (a issue #152), onde o mês de agora e o anterior já
+  // são depois da virada (a recusa do que é de 2026 está provada no e2e-204, 206, 207 e 212)
   console.log("== o cenário: Vila Nova repassa (espécie e Pix) e fecha o mês anterior; a Central só por Pix; Beta lançou e não fechou ==");
   const BETA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Beta E2E'`));
   const AREA_ALFA = Number(await escalar(`SELECT AreaId FROM Congregacoes WHERE CongregacaoId = ${VILA_NOVA}`));
@@ -166,6 +173,8 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
 
   console.log("== o extrato de Vila Nova (a congregação vê o dela) ==");
   const quemVila = await escalar(`SELECT Nome FROM MembroReferencia WHERE MembroId = ${TESOUREIRA_LOCAL}`);
+  const pv = await um(`SELECT CONVERT(char(10), De, 23) AS De, CONVERT(char(10), Ate, 23) AS Ate FROM FinRepasses WHERE RepasseId = ${idVila}`);
+  const periodoVila = require(path.join(API, "shared/finSaldos.js")).diaTexto(pv.De, pv.Ate);
   r = await saldo(local);
   let cg = r.body.congregacao;
   ok(r.status === 200 && r.body.nivel === "local" && cg.id === VILA_NOVA && cg.naGeral === -1000 && cg.comEla === 9000 && cg.abertura === null,
@@ -173,9 +182,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(JSON.stringify(cg.linhas) === JSON.stringify([
     { tipo: "pix", de: diaAnt("05"), ate: diaAnt("05"), titulo: "Pix na conta geral", valor: 5000, saldo: 5000, dia: dm(diaAnt("05")), detalhe: "1 Pix lançado", detalheLocal: "1 Pix lançado" },
     { tipo: "especie", de: hoje, ate: hoje, titulo: "Espécie entregue", detalhe: `recibo ${ano}-0001`, detalheLocal: `${quemVila} · recibo ${ano}-0001`, valor: 6000, saldo: 11000, dia: dm(hoje) },
-    { tipo: "relatorio", de: hoje, ate: hoje, titulo: `Relatório de ${NOMES_MES[Number(anterior.slice(5, 7)) - 1]}`, detalhe: "parte da Geral, provisória",
-      detalheLocal: "provisório: saiu a parte da Geral", valor: -12000, saldo: -1000, dia: dm(hoje) }]),
-  "as 3 linhas: o Pix pelo dia lançado, a espécie e o relatório no dia do aceite (sai a parte da Geral, provisória até a parte 8: I5)", cg.linhas);
+    { tipo: "parte", de: hoje, ate: hoje, titulo: `Parte da Geral · repasse ${periodoVila}`, detalhe: `recibo nº ${ano}-0001`, detalheLocal: `recibo nº ${ano}-0001`,
+      valor: -12000, saldo: -1000, dia: dm(hoje) }]),
+  "as 3 linhas: o Pix pelo dia lançado, a espécie e a parte da Geral do repasse no dia do aceite (a decisão de 11/12/2026: no lugar do relatório do mês)", cg.linhas);
   a = await saldo(local, { congregacao: CENTRAL });
   b = await saldo(local, { congregacao: 999999 });
   ok(a.status === 404 && igual(a, b) && igual(a, await saldo(local, { congregacao: "1 OR 1=1" })), "outra congregação, a que não existe e a injeção: o MESMO 404", [a, b]);
@@ -186,11 +195,11 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     && r.body.congregacoes.map((x) => `${x.nome}/${x.area}`).join() === "Central E2E/Área Alfa E2E,Vila Nova E2E/Área Alfa E2E", "a área: as 2 dela (e o seletor)", r.body);
   const vila = r.body.lista.find((x) => x.id === VILA_NOVA), central = r.body.lista.find((x) => x.id === CENTRAL);
   ok(vila && vila.naGeral === -1000 && vila.comEla === 9000 && vila.falta === true && vila.sub === "faltou: cobre com a espécie" && vila.obs === "faltou: cobre com a espécie"
-    && vila.ultimo === `${dm(hoje)} · relatório de ${NOMES_MES[Number(anterior.slice(5, 7)) - 1]}: − R$ 120,00`, "Vila Nova: faltou, o último movimento é o relatório", vila);
-  ok(central && central.naGeral === 7000 && central.comEla === 0 && central.sub === `Pix em ${dm(hoje)}` && central.obs === "" && central.ultimo === `${dm(hoje)} · Pix: + R$ 70,00`,
-    "a Central: R$ 70,00 de Pix hoje", central);
+    && vila.ultimo === `${dm(hoje)} · parte da Geral: − R$ 120,00`, "Vila Nova: faltou, o último movimento é a parte da Geral do repasse", vila);
+  ok(central && central.naGeral === 2800 && central.comEla === 0 && central.sub === `parte da Geral em ${dm(hoje)}` && central.obs === ""
+    && central.ultimo === `${dm(hoje)} · parte da Geral: − R$ 42,00`, "a Central: R$ 70,00 de Pix hoje, menos a parte da Geral do repasse conferido (R$ 42,00)", central);
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
-    { valor: 6000, rotulo: "É das 2, na Geral", sub: "o que cada uma tem lá", tom: "" },
+    { valor: 1800, rotulo: "É das 2, na Geral", sub: "o que cada uma tem lá", tom: "" },
     { valor: 9000, rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
     { valor: -1000, rotulo: "Falta cobrir", sub: "Vila Nova E2E · cobre com a espécie", tom: "verm" }]), "os 3 números da área", r.body.numeros);
   ok((await saldo(area, { congregacao: VILA_NOVA })).body.congregacao.naGeral === -1000, "a área abre o extrato de uma das suas");
@@ -205,8 +214,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     "a Geral escolheu a Área Alfa: Central e Vila Nova", r.body);
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
     { valor: 18000, rotulo: "Conta geral e caixa", sub: "a conta na Cora e o caixa da Geral", tom: "" },
-    { valor: 6000, rotulo: "É das congregações", sub: `${nAtivas === 1 ? "a única" : `as ${nAtivas}`} · a Geral não pode gastar`, tom: "" },
-    { valor: 12000, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: "verde" }]), "os 3 números: R$ 180,00 = R$ 60,00 das congregações + R$ 120,00 da Geral", r.body.numeros);
+    { valor: 1800, rotulo: "É das congregações", sub: `${nAtivas === 1 ? "a única" : `as ${nAtivas}`} · a Geral não pode gastar`, tom: "" },
+    { valor: 16200, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: "verde" }]),
+  "os 3 números: R$ 180,00 = R$ 18,00 das congregações + R$ 162,00 da Geral (a parte de Vila Nova e a do repasse da Central)", r.body.numeros);
   ok(r.body.areas.some((x) => x.id === AREA_ALFA && x.quantas >= 2) && r.body.areas.some((x) => x.id === AREA_BETA), "as áreas para trocar", r.body.areas);
   ok(r.body.congregacoes.length === nAtivas && r.body.congregacoes.some((x) => x.id === BETA && x.nome === "Beta E2E" && x.area === "Área Beta E2E"),
     "o seletor: todas as congregações, com a área", r.body.congregacoes.slice(0, 3));
@@ -338,8 +348,11 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(gConv.saldo.etiqueta === "Devolvido" && gConv.saldo.tom === "verm" && gConv.saldo.detalhe === `devolvido em ${dm(hoje)}: a planilha é de 2025`
     && r.body.opcoes.some((x) => x.centro === CONVENCAO) && !r.body.opcoes.some((x) => x.centro === TESOURO), "a Convenção: devolvida, pode lançar de novo", gConv);
   ok(r.body.congregacoes.map((x) => x.centro).join() === [CC_CENTRAL, CC_VILA].join() && r.body.faltam === nAtivas - 2, "as congregações que começaram (a mais nova em cima) e quantas faltam", r.body.congregacoes);
-  ok((await lancar(geral, { centro: CONVENCAO, valor: "2.150,00", sinal: "NEGATIVO", comprovante: arq("planilha do fechamento de 2026 (certa).pdf") })).status === 201,
-    "a Convenção lançada de novo (o devolvido fica guardado)");
+  ok((await lancar(geral, { centro: CONVENCAO, valor: "2.150,50", sinal: "NEGATIVO", comprovante: arq("planilha do fechamento de 2026 (certa).pdf") })).status === 201,
+    "a Convenção lançada de novo, − R$ 2.150,50 (o devolvido fica guardado)");
+  // o C1 do portão de 10/12/2026: o negativo com centavos ia ao banco como "-2150.-50" e ficava − R$ 2.150,00
+  ok(Math.round(Number(await escalar(`SELECT Valor FROM FinSaldosAbertura WHERE CentroCustoId = ${CONVENCAO} AND Situacao = N'CONSELHO'`)) * 100) === -215050,
+    "guardado com o sinal E os centavos: − R$ 2.150,50");
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE CentroCustoId = ${CONVENCAO}`)) === 2, "2 linhas da Convenção: a devolvida e a nova");
   r = await aberturas(paulo);
   ok(r.body.paraConferir.map((x) => x.nome).join() === "Central E2E,Convenção" && r.body.jaValem.map((x) => x.nome).join() === "Tesouro Geral,Presidente,Vila Nova E2E",
@@ -371,9 +384,10 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   console.log("== o saldo de abertura no extrato de Vila Nova ==");
   r = await saldo(local);
   cg = r.body.congregacao;
-  const ult = cg.linhas[cg.linhas.length - 1];
-  ok(cg.linhas.length === 4 && ult.tipo === "abertura" && ult.dia === "01/01" && ult.titulo === "Saldo de abertura" && ult.detalhe === "conferido pelo Conselho Fiscal"
-    && ult.valor === 245000 && cg.naGeral === 244000, "a linha do saldo de abertura (01/01/2027) e o saldo: R$ 2.440,00", cg.linhas);
+  // o extrato vai do mais antigo ao mais novo: na produção nada de 2026 entra, então o saldo de abertura (01/01/2027) é a 1ª linha
+  const pri = cg.linhas[0];
+  ok(cg.linhas.length === 4 && pri.tipo === "abertura" && pri.dia === "01/01" && pri.titulo === "Saldo de abertura" && pri.detalhe === "conferido pelo Conselho Fiscal"
+    && pri.valor === 245000 && cg.naGeral === 244000, "a 1ª linha é o saldo de abertura (01/01/2027); o saldo: R$ 2.440,00", cg.linhas);
   ok(cg.abertura && cg.abertura.situacao === "VALE" && cg.abertura.valor === 245000 && cg.abertura.arquivo === "planilha-2026-vila-nova.pdf" && cg.abertura.confirmacoes === 2
     && cg.abertura.lancadoEm === hoje && cg.abertura.valeEm === hoje && cg.abertura.etiqueta === "Vale" && cg.abertura.tom === "verde", "o cartão do saldo de abertura", cg.abertura);
   ok((await saldo(area, { congregacao: CENTRAL })).body.congregacao.linhas.every((x) => x.tipo !== "abertura"), "a Central (ainda no Conselho Fiscal): sem a linha");
@@ -397,8 +411,27 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   console.log("== os números da Geral com os saldos de abertura ==");
   const valorBeta = Math.round(Number(await escalar(`SELECT Valor FROM FinSaldosAbertura WHERE SaldoAberturaId = ${ID_BETA}`)) * 100);
   r = await saldo(geral, { area: AREA_ALFA });
-  ok(r.body.numeros[1].valor === 6000 + 245000 + valorBeta && r.body.numeros[2].valor === 4832000 + 12000 && r.body.numeros[0].valor === r.body.numeros[1].valor + r.body.numeros[2].valor,
+  ok(r.body.numeros[1].valor === 1800 + 245000 + valorBeta && r.body.numeros[2].valor === 4832000 + 16200 && r.body.numeros[0].valor === r.body.numeros[1].valor + r.body.numeros[2].valor,
     "das congregações + Vila Nova e Beta; da Geral + o Tesouro (a Convenção no Conselho e o Presidente zero não mudam)", r.body.numeros);
+
+  console.log("== o saldo NEGATIVO com centavos vale inteiro (o C1 do portão de 10/12/2026): a Convenção (− R$ 2.150,50) e a Central (− R$ 0,50) ==");
+  // a Central (R$ 300,00, ainda no Conselho Fiscal) volta à Geral e é lançada de novo com − R$ 0,50
+  ok((await votar(paulo, { id: ID_CENTRAL, voto: "DEVOLVE", motivo: "o saldo certo é negativo" })).body.situacao === "DEVOLVIDO", "Paulo devolve a Central");
+  ok((await lancar(geral, { centro: CC_CENTRAL, valor: "0,50", sinal: "NEGATIVO", comprovante: arq("planilha-2026-central.pdf") })).status === 201, "a Central lançada de novo: − R$ 0,50");
+  const ID_CENTRAL2 = await saldoId(CC_CENTRAL);
+  ok(Math.round(Number(await escalar(`SELECT Valor FROM FinSaldosAbertura WHERE SaldoAberturaId = ${ID_CENTRAL2}`)) * 100) === -50, "guardado − R$ 0,50 (antes: zero)");
+  ok((await aberturas(paulo)).body.paraConferir.find((x) => x.id === ID_CENTRAL2).valor === -50, "o conselheiro vê − R$ 0,50");
+  const ID_CONV2 = await saldoId(CONVENCAO);
+  for (const id of [ID_CONV2, ID_CENTRAL2]) {
+    ok((await votar(paulo, { id, voto: "CONFIRMA" })).status === 200 && (await votar(sergio, { id, voto: "CONFIRMA" })).body.situacao === "VALE", `o saldo ${id} vale (2 de 3)`);
+  }
+  const movimento = async (id) => Math.round(Number(await escalar(`SELECT m.Valor FROM FinSaldosAbertura s JOIN FinMovimentosCentro m ON m.MovimentoId = s.MovimentoId
+    WHERE s.SaldoAberturaId = ${id} AND m.Tipo = 'ABERTURA'`)) * 100);
+  ok((await movimento(ID_CONV2)) === -215050, "o movimento ABERTURA da Convenção no livro: − R$ 2.150,50", await movimento(ID_CONV2));
+  ok((await movimento(ID_CENTRAL2)) === -50, "o movimento ABERTURA da Central no livro: − R$ 0,50", await movimento(ID_CENTRAL2));
+  cg = (await saldo(geral, { congregacao: CENTRAL })).body.congregacao;
+  ok(cg.abertura && cg.abertura.valor === -50 && cg.naGeral === 2800 - 50 && cg.linhas[0].tipo === "abertura" && cg.linhas[0].valor === -50,
+    "o extrato da Central: a 1ª linha é o saldo de abertura (− R$ 0,50) e R$ 27,50 na Geral (o Pix de R$ 70,00 menos a parte da Geral, R$ 42,00, e R$ 0,50)", { abertura: cg.abertura, naGeral: cg.naGeral, linhas: cg.linhas });
 
   fim("e2e-209 (o saldo de cada congregação e os saldos de abertura)");
 })().catch((e) => { console.error(e); process.exit(1); });

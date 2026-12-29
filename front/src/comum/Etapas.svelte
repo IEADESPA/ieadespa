@@ -37,9 +37,12 @@
   .agora .nome { font-weight: 700; color: var(--sv-titulo); }
   .fio { flex: 1; height: 2px; min-width: 16px; margin: 0 6px; background: var(--sv-borda); }
   .feita .fio { background: var(--sv-ok); }
+  /* no celular, só o nome da etapa de agora, inteiro: ele pega o espaço que precisa e, se faltar, quebra entre as palavras (nunca "Mud…",
+     portão de 15/12, F-3) */
   @media (max-width: 640px) {
     .nome { display: none; }
-    .agora .nome { display: inline; font-size: 13px; }
+    li.agora { flex: 0 1 auto; min-width: auto; }
+    .agora .nome { display: inline; font-size: 13px; white-space: normal; overflow: visible; min-width: min-content; line-height: 1.2; }
     .fio { min-width: 6px; margin: 0 4px; }
     .circ { width: 26px; height: 26px; }
   }

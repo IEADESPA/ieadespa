@@ -9,6 +9,7 @@
 //  - a carteirinha DIGITAL da própria pessoa e a CONFERÊNCIA pública do QR.
 // A situação de membro e as marcas da disciplina vêm do mesmo lugar da credencial da v8.4 (shared/habilitacao.js, shared/credencial.js) — não há outra regra.
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const regra = require("./carteirinha");
 const certificados = require("./certificados");
 const { MARCAS_DISCIPLINA, STATUS_MATRICULA } = require("./habilitacao");
@@ -48,7 +49,7 @@ async function garantirPadroes(pool) {
   const t = new sql.Transaction(pool);
   await t.begin();
   try {
-    if (!(await obterTrava(() => new sql.Request(t), "carteirinha_modelos", 3000))) { await t.rollback(); return; }
+    if (!(await obterTrava(() => new sql.Request(t), "carteirinha_modelos", 3000))) { await desfazerTransacao(t); return; }
     const deNovo = (await new sql.Request(t).query(`SELECT COUNT(*) AS n FROM CarteirinhaModelos`)).recordset[0].n;
     if (Number(deNovo) === 0) {
       for (const publico of ["MEMBRO", "CONGREGADO", "OBREIRO"]) {
@@ -59,7 +60,7 @@ async function garantirPadroes(pool) {
     }
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -169,9 +170,9 @@ async function ativarModelo(pool, { modeloId, por }) {
   const t = new sql.Transaction(pool);
   await t.begin();
   try {
-    if (!(await obterTrava(() => new sql.Request(t), "carteirinha_modelos", 3000))) { await t.rollback(); return MUDOU("Outra mudança nos modelos está em andamento. Tente de novo."); }
+    if (!(await obterTrava(() => new sql.Request(t), "carteirinha_modelos", 3000))) { await desfazerTransacao(t); return MUDOU("Outra mudança nos modelos está em andamento. Tente de novo."); }
     const m = await lerModelo(t, modeloId);
-    if (!m) { await t.rollback(); return NAO_EXISTE; }
+    if (!m) { await desfazerTransacao(t); return NAO_EXISTE; }
     if (m.Publico !== "OUTRO") {
       await new sql.Request(t).input("p", sql.NVarChar(12), m.Publico).input("id", sql.Int, Number(modeloId))
         .query(`UPDATE CarteirinhaModelos SET Ativo = 0 WHERE Publico = @p AND Ativo = 1 AND ModeloId <> @id`);
@@ -180,7 +181,7 @@ async function ativarModelo(pool, { modeloId, por }) {
       .query(`UPDATE CarteirinhaModelos SET Ativo = 1, AtualizadoEm = SYSUTCDATETIME(), AtualizadoPor = @por WHERE ModeloId = @id`);
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
   await registrarAuditoria({ tabela: "CarteirinhaModelos", registroId: Number(modeloId), acao: "CARTEIRINHA_MODELO_ATIVADO", usuarioId: por });
@@ -275,6 +276,7 @@ function itemDaFila({ p, ultima, pedido }, podeObreiro) {
   return {
     membroId: p.membroId, nome: p.nome, tipo: p.tipo, motivo, detalhe: detalheDaFila(p, motivo, ultima, pedido),
     bloqueada: p.pendencias.length > 0, repetida: p.pendencias.some((x) => x.tipo === "REPETIDA"), soGeral: p.tipo === "OBREIRO" && !podeObreiro,
+    semFoto: !p.fotoUrl,   // #119: sai com as iniciais no lugar; a tela avisa antes de imprimir, sem impedir
     congregacaoId: p.congregacaoId, congregacao: p.congregacao, area: p.area
   };
 }
@@ -396,7 +398,7 @@ async function confirmar(pool, { membroIds, material, frenteVerso, por, podeObre
     }
     await t.commit();
   } catch (e) {
-    try { await t.rollback(); } catch (x) { /* já encerrada */ }
+    await desfazerTransacao(t);
     throw e;
   }
   if (registradas.length) {
@@ -445,7 +447,8 @@ async function situacaoDaFicha(pool, membroId, { podeObreiro }) {
       : p.tipo === "OBREIRO" && !podeObreiro ? "A carteirinha de obreiro é impressa pela Secretaria Geral (Regimento, Art. 76 §2º)." : null,
     precisaDeNova: !!motivo, congregacaoId: p.congregacaoId,
     // a segunda via se pede de quem está no rol e fora da disciplina (a pendência e o obreiro só travam a impressão, não o pedido)
-    podePedirSegundaVia: pode.pode && !pedido
+    podePedirSegundaVia: pode.pode && !pedido,
+    semFoto: !p.fotoUrl
   };
 }
 

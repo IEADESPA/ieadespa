@@ -7,7 +7,7 @@ const { violouUnicidade } = require("./violacaoUnica");
 const { dataIsoValida } = require("./financeiroSeguro");
 const { DATA_MINIMA_DA_FICHA } = require("./fichaEntrada");
 
-const hojeIso = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const { hojeBrasilia: hojeIso } = require("./dataBrasilia");
 
 // Os ministérios da pessoa (em aberto primeiro; os encerrados embaixo, para a história)
 async function listar(pool, membroId) {

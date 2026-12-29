@@ -48,6 +48,10 @@ describe("endereço em linhas", () => {
       expect(tr.LIMPAR_ENDERECO_LINHAS).toContain(`${c} = NULL`);
     }
   });
+
+  test("F9 (migração 411): o ponto da casa no mapa da congregação sai junto com o endereço", () => {
+    for (const c of ["PontoLat", "PontoLng", "PontoEndereco", "PontoEm", "PontoPor"]) expect(tr.LIMPAR_ENDERECO_LINHAS).toContain(`${c} = NULL`);
+  });
 });
 
 describe("pontos no mapa", () => {

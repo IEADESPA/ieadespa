@@ -1,7 +1,8 @@
 // GestaoCartas — Secretaria gerencia as Cartas de Trânsito (v1.4 — Reg. Art. 131).
 // Exige a permissão "pessoas".
 //
-// GET   /api/cartas                  -> lista (com nome do membro)
+// GET   /api/cartas                  -> lista (com nome do membro), as 200 mais novas do escopo. Da Recomendação (#241) vai só que foi tirada e o dia: a situação
+//                                       e o papel são da própria pessoa e de quem tem a permissão "disciplina" (`papel` diz se quem lê pode baixá-lo)
 // POST  /api/cartas/emitir           -> body: { cartaId }  (Recomendação ganha validade de 30 dias)
 // POST  /api/cartas/cancelar         -> body: { cartaId }
 // POST  /api/cartas/processar        -> minimização de 30 dias (Reg. Art. 132 §2º)
@@ -27,21 +28,22 @@ const estatuto = require("../shared/estatuto");
 const { prazoMinimizacaoExMembro, minimizarNaTransacao, excluirDocumentos } = require("../shared/minimizacaoLgpd");
 const { emTransacao } = require("../shared/transacaoCurta");
 const licencaCandidatura = require("../shared/licencaCandidatura");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("../shared/dataBrasilia");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const travaPermissoes = require("../shared/travaPermissoes");
-const { filtrarPorEscopo, pessoaAlcancavel } = require("../shared/escopoRotas");
+const { filtrarPorEscopo, pessoaAlcancavel, noEscopoDaPessoa, condicaoSqlEscopoPessoa } = require("../shared/escopoRotas");
 
 // as situações de quem já saiu do rol (as terminais da ficha, GestaoPessoas::STATUS_TERMINAIS): o "processar" não as troca pela saída por carta
 const SAIU_DO_ROL = ["DESLIGADO", "FALECIDO"];
 
+const LIMITE_LISTA = 200;   // como a lista da auditoria
 const SELECT_LISTA = `
-  SELECT c.CartaId AS cartaId, c.MembroId AS membroId, m.Nome AS nome, cg.Nome AS congregacao,
+  SELECT TOP (${LIMITE_LISTA}) c.CartaId AS cartaId, c.MembroId AS membroId, m.Nome AS nome, cg.Nome AS congregacao,
          c.Tipo AS tipo, c.Status AS status, c.Destino AS destino, c.MotivoSaida AS motivoSaida,
          c.DeclaracaoCiencia AS declaracaoCiencia,
          CONVERT(varchar(10), c.DataEmissao, 120) AS dataEmissao,
          CONVERT(varchar(10), c.DataValidade, 120) AS dataValidade,
-         CONVERT(varchar(10), ISNULL(c.DataConfirmacao, c.DataSolicitacao), 120) AS dataPedido,
+         ${diaBrasiliaSql("ISNULL(c.DataConfirmacao, c.DataSolicitacao)")} AS dataPedido,
          CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
          COALESCE(cm.Nome, m.Funcao) AS funcao, m.CargoMinisterial AS cargoMinisterial,
          m.SituacaoMembro AS situacaoMembro, m.EstadoCivil AS estadoCivil, m.Status AS statusMembro,
@@ -68,9 +70,17 @@ module.exports = async function (context, req) {
   const pool = await getPool();
 
   if (method === "GET") {
-    const result = await pool.request().query(`${SELECT_LISTA} ORDER BY c.CartaId DESC`);
-    const visiveis = filtrarPorEscopo(usuario, result.recordset, c => c.congregacao, c => c.extensaoNome)
-      .map(({ extensaoNome, ...resto }) => resto);
+    // o escopo filtra no banco, antes do limite (as cartas de fora não ocupam a vaga das de dentro), e de novo aqui
+    const pedido = pool.request();
+    const condicao = await condicaoSqlEscopoPessoa(pool, usuario, pedido, "m.CongregacaoId", "ex.Nome");
+    const linhas = condicao === "" ? [] : (await pedido.query(`${SELECT_LISTA}${condicao ? ` WHERE ${condicao}` : ""} ORDER BY c.CartaId DESC`)).recordset;
+    const vDisciplina = auth.visaoDaPermissao(usuario, "disciplina");
+    const visiveis = filtrarPorEscopo(usuario, linhas, c => c.congregacao, c => c.extensaoNome)
+      .map(({ extensaoNome, ...carta }) => carta.tipo !== "RECOMENDACAO" ? carta : {
+        cartaId: carta.cartaId, membroId: carta.membroId, nome: carta.nome, congregacao: carta.congregacao, tipo: carta.tipo, status: carta.status,
+        dataEmissao: carta.dataEmissao, dataValidade: carta.dataValidade, dataPedido: carta.dataPedido,
+        papel: !!vDisciplina && noEscopoDaPessoa(vDisciplina, carta.congregacao, extensaoNome)
+      });
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: visiveis };
     return;
   }
@@ -155,7 +165,7 @@ module.exports = async function (context, req) {
     const candidatasResult = await pool.request().query(`
       SELECT c.CartaId, c.MembroId, c.MotivoSaida,
              CASE WHEN c.DataConfirmacao IS NOT NULL AND c.DeclaracaoCiencia IS NOT NULL THEN 1 ELSE 0 END AS ConfirmadaPeloMembro,
-             CONVERT(varchar(10), DATEADD(hour, -3, c.DataConfirmacao), 120) AS dataReferencia,
+             ${diaBrasiliaSql("c.DataConfirmacao")} AS dataReferencia,
              CONVERT(varchar(10), m.DataAdmissao, 120) AS dataAdmissao,
              cg.Nome AS congregacaoNome, ex.Nome AS extensaoNome
       FROM CartasTransito c

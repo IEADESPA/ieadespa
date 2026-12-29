@@ -4,14 +4,16 @@
 // `alcance` (montado pela rota): { geral, cme, cobreMae(nomeDaCongregacao) } — o nível geral e a CME veem tudo; os demais só o que é da congregação que o escopo
 // deles cobre por inteiro (o escopo de uma Extensão não alcança a Mãe).
 const { sql } = require("./db");
+const { desfazerTransacao } = require("./transacao");
 const ex = require("./expansao");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 const { composicaoCME } = require("./comissoes");
 const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { reunioesEncerradas, lerReuniao } = require("./entidadesVinculadasDb");
+const { criarDaCongregacao } = require("./finCentrosDb");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -25,11 +27,11 @@ async function emTransacao(pool, fazer) {
   await t.begin();
   try {
     const r = await fazer(t, () => new sql.Request(t));
-    if (r && r.sucesso === false) { await t.rollback(); return r; }
+    if (r && r.sucesso === false) { await desfazerTransacao(t); return r; }
     await t.commit();
     return r;
   } catch (e) {
-    try { await t.rollback(); } catch (_) { /* já desfeita */ }
+    await desfazerTransacao(t);
     throw e;
   }
 }
@@ -345,7 +347,7 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
     // Trava 9-A — quando ninguém escolheu a Área (ela vem da Mãe), a mensagem diz isso: a saída é reativar a Área em Catálogos, não desistir do pedido
     if (!area || !area.ativa) {
       return { sucesso: false, mensagem: p.areaId ? "A Área escolhida não está mais ativa. Peça a desistência e faça um novo pedido."
-        : "A Área da Congregação-Mãe (que a congregação nova herdaria) está inativa: reative a Área em Catálogos antes de registrar a decisão." };
+        : "A Área da Congregação-Mãe (que a congregação nova herdaria) está inativa: é preciso reativar a Área antes de registrar a decisão." };
     }
   }
   if (await haHomonimaCongregacao(rq, p.nome)) return { sucesso: false, mensagem: HOMONIMA_CONGREGACAO };
@@ -361,6 +363,7 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
     .query(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Endereco, Bairro, Cidade, Estado, FundacaoAno, Lat, Lng) OUTPUT inserted.CongregacaoId
             VALUES (@nome, 1, @area, @end, @bai, @cid, @uf, @ano, @lat, @lng)`);
   const congregacaoCriadaId = ins.recordset[0].CongregacaoId;
+  await criarDaCongregacao(rq, congregacaoCriadaId);
   // a JAI da congregação nova (o mesmo órgão que o cadastro de congregações cria — Regimento Art. 105), sem esperar o próximo deploy
   await rq().input("ref", sql.Int, congregacaoCriadaId).input("nome", sql.NVarChar(200), `Junta de Articulação Institucional — ${p.nome}`)
     .query(`IF NOT EXISTS (SELECT 1 FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @ref AND Sigla = N'JAI')
@@ -507,7 +510,7 @@ async function painel(pool, { alcance, hoje = hojeBrasilia() }) {
     WHERE p.Status = N'APROVADO' AND c.Ativa = 1
       AND NOT EXISTS (SELECT 1 FROM Lideranca l JOIN Papeis pa ON pa.PapelId = l.PapelId
                       WHERE l.EscopoTipo = 'CONGREGACAO' AND l.EscopoId = c.CongregacaoId AND pa.Nome = N'Dirigente de Congregação'
-                        AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)))
+                        AND ${acessoVigente("l")})
     ORDER BY p.DecisaoEm DESC`)).recordset
     .filter(() => alcanceVeTudo(alcance))
     .map((l) => ({ pedidoId: l.PedidoId, tipoRotulo: ex.TIPOS[l.Tipo], congregacaoId: l.CongregacaoId, nome: l.Nome, desde: l.DecisaoEm }));

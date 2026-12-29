@@ -109,9 +109,11 @@ export function dividirArea<T extends Pick<LinhaAberturaArea, "situacao">>(lista
   const vistas = lista.filter((x) => x.situacao !== null || livres-- > 0);
   return { vistas: vistas.length === lista.length ? lista : vistas, resto: lista.length - vistas.length };
 }
-/** os 2 números do celular, curtos: "começaram 3 de 12" e "no Conselho Fiscal 1" */
+/** os 3 números do celular, curtos: "começaram 3 de 12", "no Conselho Fiscal 1" e "não começaram 9" (a regra de 11/12/2026: o que o notebook
+ *  mostra, o celular também mostra; o desenho tinha só os 2 primeiros) */
 export function numerosCelular(n: readonly { readonly valor: string }[]): { rotulo: string; valor: string }[] {
-  return [{ rotulo: "começaram", valor: n[0]?.valor ?? "" }, { rotulo: "no Conselho Fiscal", valor: n[1]?.valor ?? "" }];
+  return [{ rotulo: "começaram", valor: n[0]?.valor ?? "" }, { rotulo: "no Conselho Fiscal", valor: n[1]?.valor ?? "" },
+    { rotulo: "não começaram", valor: n[2]?.valor ?? "" }];
 }
 /** a linha de baixo da área no celular: "começou em 05/01 · Vale" */
 export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => `${x.noSistema} · ${x.etiqueta}`;

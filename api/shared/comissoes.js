@@ -5,6 +5,7 @@
 // eleita pelo Plenário (Art. 19, I) — não deriva de nada, precisa de
 // ComissaoMembros (migração 028).
 const { sql } = require("./db");
+const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // Art. 20 — Comissão de Finanças e Orçamento: titulares do Conselho Fiscal +
 // 1º/2º Tesoureiro da Diretoria Executiva. "Tesoureiro" ainda é texto livre em
@@ -17,7 +18,7 @@ async function composicaoCFO(pool) {
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND (
         o.Sigla = 'CONSELHO_FISCAL'
         OR (o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.CargoOuFuncao LIKE '%Tesoureiro%')
@@ -35,7 +36,7 @@ async function composicaoCEP(pool) {
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE o.Sigla = 'CEI'
       AND a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
   `);
   return result.recordset;
 }
@@ -105,7 +106,7 @@ async function composicaoCME(pool) {
     LEFT JOIN Departamentos dep ON l.EscopoTipo = 'DEPARTAMENTO' AND dep.DepartamentoId = l.EscopoId
     LEFT JOIN Areas ar ON l.EscopoTipo = 'AREA' AND ar.AreaId = l.EscopoId
     WHERE m.Status = 'ATIVO' AND ISNULL(m.SituacaoMembro, N'') <> N'SEM_COMUNHAO'
-      AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+      AND ${acessoVigente("l")}
       AND (
         (p.Nome IN (N'Secretário de Missões', N'Líder Geral de Departamento/Secretaria') AND l.EscopoTipo = 'DEPARTAMENTO' AND dep.Sigla = 'SEMIADESPA')
         OR (p.Nome = N'Pastor de Área' AND l.EscopoTipo = 'AREA' AND l.EscopoId IS NOT NULL)

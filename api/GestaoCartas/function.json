@@ -7,7 +7,7 @@
       "direction": "in",
       "name": "req",
       "methods": ["get", "post"],
-      "route": "cartas/{acao?}"
+      "route": "cartas/{acao:regex(^(emitir|cancelar|processar)$)?}"
     },
     { "type": "http", "direction": "out", "name": "res" }
   ]

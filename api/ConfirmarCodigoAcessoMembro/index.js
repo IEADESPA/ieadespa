@@ -9,11 +9,13 @@ const senhas = require("../shared/senhaPessoa");
 const entrada = require("../shared/entradaPessoa");
 const auth = require("../shared/auth");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
+const { minimoDaRecusa, esperarAte } = require("../shared/respostaUniforme");
 
 // Contenção por origem (por instância), além do limite de tentativas por código (shared/codigoAcesso.js).
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 
 module.exports = async function (context, req) {
+  const chegada = performance.now();
   const limite = limitador.registrar(chaveDeOrigem(req));
   if (!limite.permitido) {
     context.res = { status: 429, headers: { "Retry-After": String(limite.retryAposSegundos) }, body: { sucesso: false, mensagem: "Muitas tentativas seguidas. Aguarde um minuto e tente de novo." } };
@@ -30,13 +32,9 @@ module.exports = async function (context, req) {
   const membro = (await pool.request().input("id", sql.Int, matricula).query(
     `SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`
   )).recordset[0];
-  if (!membro) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: MENSAGEM_FALHA } }; // a MESMA mensagem de qualquer falha de código — não confirma se a matrícula existe
-    return;
-  }
-
-  const resultado = await confirmarCodigo(pool, membro.MembroId, codigo);
-  if (!resultado.valido) {
+  const resultado = membro ? await confirmarCodigo(pool, membro.MembroId, codigo) : { valido: false, mensagem: MENSAGEM_FALHA };
+  if (!resultado.valido) {   // resposta uniforme: uma mensagem só, na mesma hora, para toda recusa
+    await esperarAte(chegada + minimoDaRecusa());
     context.res = { status: 200, body: { sucesso: false, mensagem: resultado.mensagem } };
     return;
   }

@@ -52,8 +52,47 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
       expect(R.podeEscolher(c, ctx({ papel: "GERAL" })).pode).toBe(true);
     }
   });
+  test("a situação, quando a ficha que fica ainda espera completar e a outra já foi completada (28/12/2026): sugere a completada, e quem junta escolhe", () => {
+    const fica = { SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" };
+    const sugere = (sai, f = fica) => R.situacaoDaCompletada(f, sai);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "CONGREGADO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: null, Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "SEM_COMUNHAO", Status: "DESLIGADO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" }, { SituacaoMembro: "SEM_COMUNHAO", Status: "ATIVO" })).toBe(false);
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true }))).toEqual({ pode: true, motivo: null });
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true, ehProprio: true })).pode).toBe(false);
+    expect(R.podeEscolher("status", ctx({ situacaoDaCompletada: true })).pode).toBe(false);
+  });
   test("contato, endereço, foto e congregação: a secretaria escolhe", () => {
     for (const c of ["telefone", "email", "endereco", "fotoUrl", "congregacao", "nomeMae"]) expect(R.podeEscolher(c, ctx()).pode).toBe(true);
+  });
+  test("a data de admissão, ao juntar (a decisão do responsável de 17/12/2026; a mesma resposta com ou sem exclusão julgada, o portão do #141)", () => {
+    // só uma das fichas tem a data: ela vai sozinha para a ficha que fica, e a secretaria junta normalmente
+    const sozinha = { pode: false, automatico: true, motivo: "Membro desde (admissão): só uma das fichas tem a data, e ela vai para a ficha que fica." };
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: null, valorSai: "2016-05-13" }))).toEqual(sozinha);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2016-05-13", valorSai: null }))).toEqual(sozinha);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: null, valorSai: "2016-05-13", temExclusao: true }))).toEqual(sozinha);
+    // as duas com datas diferentes: só a Secretaria Geral escolhe (e junta)
+    const daGeral = { pode: false, soDaGeral: true, motivo: "Membro desde (admissão): as duas fichas têm datas diferentes; só a Secretaria Geral escolhe." };
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13" }))).toEqual(daGeral);
+    expect(R.podeEscolher("dataAdmissao", ctx({ valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true }))).toEqual(daGeral);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...daGeral })).toBe(true);
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...sozinha })).toBe(false);
+    // a própria ficha (a reconferência 2, R2-2): o campo travado por isso não manda a dupla à Geral, com uma data só ou com as duas, na Geral ou fora dela
+    for (const papel of ["SECRETARIA", "GERAL"]) {
+      for (const [valorFica, valorSai] of [[null, "2016-05-13"], ["2015-04-12", "2016-05-13"]]) {
+        const proprio = R.podeEscolher("dataAdmissao", ctx({ papel, ehProprio: true, valorFica, valorSai }));
+        expect(proprio.pode).toBe(false);
+        expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", ...proprio })).toBe(false);
+      }
+    }
+    expect(R.admissaoSoDaGeral({ campo: "dataAdmissao", pode: false })).toBe(false);
+    expect(R.admissaoSoDaGeral({ campo: "telefone", pode: false })).toBe(false);
+    // a Geral escolhe sempre
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", valorFica: "2015-04-12", valorSai: "2016-05-13", temExclusao: true })).pode).toBe(true);
+    expect(R.podeEscolher("dataAdmissao", ctx({ papel: "GERAL", valorFica: null, valorSai: "2016-05-13" }))).toEqual({ pode: true, motivo: null });
   });
   test("processo de cargo: o que conta para a escada, só a Geral", () => {
     expect(R.podeEscolher("dataNascimento", ctx({ emProcessoDeCargo: true })).pode).toBe(false);
@@ -216,4 +255,56 @@ describe("o alerta da assembleia geral", () => {
     expect(a.precisaConfirmar).toBe(false);
     expect(a.mensagem).toMatch(/5 pessoas ainda esperam o arrolamento/);
   });
+});
+
+// #110 (portão de 10/12/2026, M-1): sem a permissão de ALTER, o banco recusa desligar a proteção do histórico (DISABLE TRIGGER) ou devolver a linha com o
+// número de antes (SET IDENTITY_INSERT) com o erro 1088. O juntar e o desfazer respondem com a mensagem clara e desfazem a transação (nada pela metade). O
+// banco simulado recusa o primeiro pedido da transação; contra o SQL Server de verdade, com o ALTER negado: tools/e2e-localdb/e2e-110-permissao-juntar.js.
+describe("sem a permissão de ALTER (o erro 1088): a mensagem clara e a transação desfeita", () => {
+  const erro1088 = () => Object.assign(new Error("Cannot find the object \"dbo.MembrosMinisterios\" because it does not exist or you do not have permissions."), { number: 1088 });
+  const GERAL = { membroId: 7, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] };
+  let db, transacoes;
+  beforeEach(() => {
+    jest.resetModules();
+    transacoes = [];
+    jest.doMock("../db", () => {
+      class Transaction { constructor() { this.commits = 0; this.rollbacks = 0; transacoes.push(this); } async begin() {} async commit() { this.commits++; } async rollback() { this.rollbacks++; } }
+      class Request { input() { return this; } async query() { throw erro1088(); } }
+      const sql = new Proxy({ Transaction, Request, MAX: -1 }, { get: (a, p) => (p in a ? a[p] : (typeof p === "string" && /^[A-Z]/.test(p) ? () => undefined : undefined)) });
+      return { sql, getPool: async () => ({ request: () => new Request() }) };
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});   // a purga dos vencidos, antes do juntar, também esbarra no banco simulado e só avisa
+    db = require("../juntarFichasDb");
+  });
+  afterEach(() => { jest.dontMock("../db"); jest.resetModules(); jest.restoreAllMocks(); });
+
+  test("o desfazer: 500 com a mensagem do SET IDENTITY_INSERT (devolver os registros), sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.desfazer({}, GERAL, { juncaoId: 31, motivo: "ensaio do desfazer sem ALTER" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: expect.stringContaining("SET IDENTITY_INSERT") });
+    expect(r.mensagem).toMatch(/Nada foi alterado; avise o suporte\./);
+    expect(r.mensagem).not.toMatch(/MembrosMinisterios|dbo\.|permissions/);
+    expect(transacoes).toHaveLength(1);
+    expect(transacoes[0].commits).toBe(0);
+    expect(transacoes[0].rollbacks).toBe(1);
+  });
+  test("o juntar: 500 com a mensagem da proteção do histórico, sem o nome da tabela, e a transação desfeita", async () => {
+    const r = await db.juntar({}, GERAL, { a: 15, b: 500, escolhas: {}, versao: "x" });
+    expect(r).toEqual({ sucesso: false, status: 500, mensagem: "O banco não deixou desligar a proteção do histórico para mover os registros. Nada foi alterado; avise o suporte." });
+    const daJuncao = transacoes.filter((t) => t.rollbacks || t.commits);
+    expect(daJuncao.every((t) => t.commits === 0)).toBe(true);
+    expect(daJuncao.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("a congregação sugerida acompanha o cargo que é só dela (28/12/2026)", () => {
+  const { congregacaoDoCargoDaQueSai: sugere } = require("../juntarFichas");
+  const cargo = (congregacaoId) => ({ congregacaoId, congregacaoNome: "Vila Nova", rotulo: "1º tesoureiro (2027)" });
+  const fica = { CongregacaoId: 1 }, sai = { CongregacaoId: 2 };
+  test("o cargo só na ficha que sai: a sugerida é a dela", () => expect(sugere(fica, sai, [], [cargo(2)])).toBe(true));
+  test("sem cargo, com cargo na que fica ou nas duas: a da que fica continua sugerida", () => {
+    expect(sugere(fica, sai, [], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [cargo(2)])).toBe(false);
+  });
+  test("o cargo que não é da congregação da ficha não muda a sugestão", () => expect(sugere(fica, sai, [], [cargo(3)])).toBe(false));
 });

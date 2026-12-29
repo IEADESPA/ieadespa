@@ -9,10 +9,11 @@
 // - O que conta: reunião da CLI ENCERRADA com ContaFaltasCLI = 1 em que a pessoa era esperada pela CLI (EsperadoCLI = 1); para a AFM, a Sessão Magna (TipoSessao 'MAGNA_AFM')
 //   em que ela era esperada pela Academia (EsperadoAFM = 1). Depois de uma readmissão (CLI) ou rematrícula (AFM), só contam as reuniões a partir dali.
 const { sql } = require("./db");
+const { fecharTransacao } = require("./transacao");
 const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const escada = require("./escada");
 const escadaDb = require("./escadaDb");
 const habilitacao = require("./habilitacao");
@@ -27,10 +28,6 @@ const TRAVA_REITORIA = "afm_reitoria";
 const dia = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const NAO_EXISTE = { sucesso: false, naoExiste: true };
 const MUDOU = (mensagem) => ({ sucesso: false, mudou: true, mensagem });
-
-async function fecharTransacao(transaction, ok) {
-  try { if (ok) await transaction.commit(); else await transaction.rollback(); } catch (e) { /* a transação já pode ter sido encerrada pelo servidor */ }
-}
 
 // Executa `fazer(transaction)` dentro de uma transação com a trava de aplicação `recurso`. Sem a trava (espera esgotada), devolve "mudou" — quem chamou tenta de novo.
 async function comTrava(pool, recurso, fazer) {
@@ -134,12 +131,12 @@ async function caminhosNaCLI(pool, membroId) {
     SELECT N'ASSENTO', o.Sigla, a.CargoOuFuncao
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE a.MembroId = @id AND a.DataFim IS NULL
-      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= CAST(SYSUTCDATETIME() AS DATE))
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND o.Sigla IN (N'CLI', N'DIRETORIA_EXECUTIVA', N'CONSELHO_FISCAL', N'CEI')
     UNION ALL
     SELECT N'LIDERANCA', p.Nivel, p.Nome
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
-    WHERE l.MembroId = @id AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))
+    WHERE l.MembroId = @id AND ${acessoVigente("l")}
       AND ((p.Nivel = N'CONGREGACAO' AND l.EscopoTipo = N'CONGREGACAO') OR (p.Nivel = N'DEPARTAMENTO' AND l.EscopoTipo = N'DEPARTAMENTO'))`);
   return r.recordset.map((l) => ({ via: l.via, orgaoSigla: l.via === "LIDERANCA" ? null : l.orgaoSigla, cargo: l.cargo || null }));
 }
@@ -544,7 +541,7 @@ async function reconduzirReitor(pool, { ano, por, agora = new Date() }) {
 async function avisoAcessoReitor(pool, membroId) {
   if (!membroId) return "";
   const l = (await pool.request().input("m", sql.Int, Number(membroId)).query(`SELECT TOP 1 1 AS x FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
-    WHERE l.MembroId = @m AND p.Nome = N'Reitor da AFM' AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE))`)).recordset[0];
+    WHERE l.MembroId = @m AND p.Nome = N'Reitor da AFM' AND ${acessoVigente("l")}`)).recordset[0];
   return l ? " Atenção: o acesso de liderança \"Reitor da AFM\" continua com a pessoa — retire em Permissões (o sistema não tira acesso sozinho)." : "";
 }
 

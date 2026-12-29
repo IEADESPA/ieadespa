@@ -23,6 +23,8 @@ process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
 const { chamarRota } = require("./lib-afm");
+// o serviço de e-mail de mentira aceita tudo (o código que não sai não vale): nenhum e-mail sai daqui
+require.cache[require.resolve(L.path.join(L.API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { hojeBrasilia } = require(L.path.join(L.API, "shared/dataBrasilia.js"));
 
 const BASE_ID = 5000000;
@@ -560,7 +562,8 @@ async function principal() {
   const ea13 = await campo13(secArea(), ID.tesContato, "email", "novo.e2e500@exemplo.org");
   const ta13 = await campo13(secArea(), ID.tesContato, "telefone", "(91) 97777-0046");
   const ca13 = await contato13();
-  ok(ea13.body.sucesso === true && ta13.body.sucesso === true && ca13.Email === "novo.e2e500@exemplo.org" && ca13.Telefone === "(91) 97777-0046",
+  // o celular se grava só com os números e o DDD (a régua única da #124, b97615bf): "(91) 97777-0046" fica "91977770046"
+  ok(ea13.body.sucesso === true && ta13.body.sucesso === true && ca13.Email === "novo.e2e500@exemplo.org" && ca13.Telefone === "91977770046",
     "a secretaria da área troca os dois", `${resumo(ea13)} | ${resumo(ta13)}`);
   const avisosAcesso = () => q("SELECT DestinatarioMembroId, ReferenciaTabela, ReferenciaId, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_DE_CARGO_DA_GERAL'");
   ok((await avisosAcesso()).length === 0, "o contato de cargo da congregação não avisa ninguém (o aviso é da Geral)");

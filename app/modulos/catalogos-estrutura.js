@@ -5,12 +5,6 @@
 
 // ---- Catálogos & Estrutura (CRUD genérico + linkagem hierárquica + paginação) ----
 const CATALOGOS_CFG = {
-  congregacoes: { titulo: "Congregações (Nível 1)", idField: "congregacaoId", campos: [["nome", "Nome da Congregação"]], pai: { campo: "areaId", rotulo: "Área", origem: "areas" } },
-  areas: { titulo: "Áreas (Nível 2)", idField: "areaId", campos: [["nome", "Nome da Área"]], pai: { campo: "regiaoId", rotulo: "Região", origem: "regioes" } },
-  regioes: { titulo: "Regiões (Nível 3)", idField: "regiaoId", campos: [["nome", "Nome da Região"]], pai: { campo: "quadranteId", rotulo: "Quadrante", origem: "quadrantes" } },
-  quadrantes: { titulo: "Quadrantes (Nível 4)", idField: "quadranteId", campos: [["nome", "Nome do Quadrante"]], pai: { campo: "distritoId", rotulo: "Distrito", origem: "distritos" } },
-  distritos: { titulo: "Distritos (Nível 5)", idField: "distritoId", campos: [["nome", "Nome do Distrito"]] },
-  extensoes: { titulo: "Extensões da Tenda (Nível 0)", idField: "extensaoId", campos: [["nome", "Nome da Extensão"]], pai: { campo: "congregacaoMaeId", rotulo: "Congregação-Mãe", origem: "congregacoes" } },
   situacoes: { titulo: "Situações de Membro", idField: "situacaoId", campos: [["sigla", "Sigla"], ["nome", "Nome"]] },
   statuses: { titulo: "Status do Membro", idField: "statusId", campos: [["sigla", "Sigla"], ["nome", "Nome"]] },
   departamentos: { titulo: "Departamentos", idField: "departamentoId", campos: [["sigla", "Sigla"], ["nome", "Nome"], ["numero", "Número"], ["tipo", "Tipo", [["DEPARTAMENTO", "Departamento"], ["SECRETARIA_ADJUNTA", "Secretaria Adjunta"]]]] },
@@ -24,7 +18,6 @@ const CATALOGOS_CFG = {
       ], true]
     ]
   },
-  orgaosLocais: { titulo: "Órgãos Locais (JAI/JEA/JUC/CRA/TER/CRAF/CEQ/CAQ/CDE)", idField: "orgaoLocalId", campos: [["sigla", "Sigla (JAI/JEA/JUC/CRA/TER/CRAF/CEQ/CAQ/CDE)"], ["nome", "Nome"], ["nivel", "Nível (1-5)"], ["referenciaId", "Id da Congregação/Área/Região/Quadrante/Distrito"]] },
   cargosMinisteriais: { titulo: "Cargos Ministeriais (escada — Art. 71)", idField: "cargoId", campos: [["sigla", "Sigla"], ["nome", "Nome"], ["ordem", "Ordem na escada"]] },
   prazos: { titulo: "Prazos (Estatuto/Regimento)", idField: "prazoId", campos: [["sigla", "Sigla"], ["nome", "Nome"], ["dias", "Dias"]] },
   tiposVinculoFamiliar: { titulo: "Tipos de Vínculo Familiar", idField: "tipoVinculoId", campos: [["codigo", "Código"], ["rotuloDireto", "Rótulo direto (ex: Pai/Mãe de)"], ["rotuloInverso", "Rótulo inverso (deixe vazio se simétrico)"]] },
@@ -79,17 +72,9 @@ const CATALOGOS_CFG = {
     campos: [["codigo", "Código (ex: CONVENCAO)"], ["nome", "Nome"], ["percentual", "Percentual sobre o total do malote (%)"]]
   }
 };
-// Ordem = nível (0 a 5) da Governança Escalonada (Regimento Art. 104), de baixo
-// pra cima: Extensão da Tenda primeiro, Distrito por último. Órgãos Locais
-// (JAI/JEA/CRA/TER/CEQ/Distrito) saiu daqui — é órgão, mora na aba Órgãos.
-// "congregacoes" saiu do editor genérico (vC.2): tem campos demais
-// (endereço/bairro/cidade/mapa) pra caber numa linha de inputs — ganhou tela
-// própria, ver montarCongregacoesDetalhe() logo abaixo. O objeto
-// CATALOGOS_CFG.congregacoes continua existindo só pra "extensoes" (Nível 0)
-// resolver o nome da Congregação-Mãe no dropdown.
-const ESTRUTURA_ORDEM = ["extensoes", "areas", "regioes", "quadrantes", "distritos"];
+// #196 (22/12/2026): as congregações, as áreas, os pontos de culto, os níveis acima da área e os órgãos locais saíram daqui: a Estrutura nova cuida deles
+// (o nome e o "como chegar", que ela ainda não muda, estão no fim deste arquivo).
 const CATALOGOS_ORDEM = ["statuses", "situacoes", "departamentos", "cargosMinisteriais", "tiposConsagracao", "prazos", "tiposVinculoFamiliar"];
-const ORGAOS_LOCAIS_ORDEM = ["orgaosLocais"];
 // v4.2 — Plano de Contas primeiro, Categorias de Entrada depois (a segunda
 // referencia a primeira via "pai") — moram dentro do Financeiro, não na
 // aba genérica de Catálogos (princípio já estabelecido: cada módulo
@@ -129,10 +114,6 @@ async function carregarRipd() {
     </div>
   `).join("");
 }
-function montarOrgaosLocais() {
-  document.getElementById("orgaosLocaisConteudo").innerHTML = ORGAOS_LOCAIS_ORDEM.map(k => secaoCatalogo(k)).join("");
-  ORGAOS_LOCAIS_ORDEM.forEach(k => { carregarOpcoesPai(k); carregarCatalogoLista(k); });
-}
 function montarCatalogosFinanceiro() {
   document.getElementById("catalogosFinanceiroConteudo").innerHTML = CATALOGOS_FINANCEIRO_ORDEM.map(k => secaoCatalogo(k)).join("");
   CATALOGOS_FINANCEIRO_ORDEM.forEach(k => { carregarOpcoesPai(k); carregarCatalogoLista(k); });
@@ -143,12 +124,6 @@ function montarCatalogosFinanceiro() {
 const CATALOGOS_PAGINA = 15;
 let catalogoCache = {};
 let catalogoPagina = {};
-
-function montarEstrutura() {
-  carregarCongregacoesDetalhe();
-  document.getElementById("estruturaConteudo").innerHTML = ESTRUTURA_ORDEM.map(k => secaoCatalogo(k)).join("");
-  ESTRUTURA_ORDEM.forEach(k => { carregarOpcoesPai(k); carregarCatalogoLista(k); });
-}
 
 function montarCatalogos() {
   document.getElementById("catalogosConteudo").innerHTML = CATALOGOS_ORDEM.map(k => secaoCatalogo(k)).join("");
@@ -585,149 +560,70 @@ async function adicionarMembroPMO() {
   }
 }
 
-// ---- SECRETARIA / ABA ESTRUTURA / CONGREGAÇÕES (vC.2) ----
-// Tela própria (não usa o editor genérico de catálogos — campos demais pra
-// caber numa linha de inputs): endereço/bairro/cidade/estado/horários/mapa,
-// os mesmos campos que hoje só existem na coleção "congregacoes" do
-// Directus (site institucional). Dirigente atual é só exibido (calculado no
-// backend a partir de quem já tem o papel "Dirigente de Congregação" em
-// Permissões) — não tem input pra ele porque não é editável aqui.
-let congregacaoDetalheEditandoId = null;
-
-async function carregarCongregacoesDetalhe() {
-  const [resCong, resAreas] = await Promise.all([
-    fetchProtegido(`${API_BASE}/catalogos/congregacoes`),
-    fetchProtegido(`${API_BASE}/catalogos/areas`)
+// ---- O NOME DA CONGREGAÇÃO E DA ÁREA (#196) ----
+// O que restou do cadastro antigo: o nome (com o "como chegar", o perfil do Google e o ano de fundação da congregação). O servidor só aceita esses campos.
+let congregacoesRenomear = [];
+let areasRenomear = [];
+async function carregarNomesDaEstrutura(congregacaoId, areaId) {
+  const [congs, areas] = await Promise.all([
+    listaDaApi(fetchProtegido(`${API_BASE}/catalogos/congregacoes`)),
+    listaDaApi(fetchProtegido(`${API_BASE}/catalogos/areas`))
   ]);
-  const congregacoes = await jsonDaTela(resCong, document.getElementById("listaCongDetalhe"), "lista");
-  if (congregacoes === null) return;
-  const areas = await listaDaApi(resAreas);
-  window._congregacoesDetalheCache = congregacoes;
-  window._areasCache = areas;
-
-  const selectArea = document.getElementById("congDetAreaId");
-  if (selectArea) selectArea.innerHTML = `<option value="">Sem Área</option>` + areas.map(a => `<option value="${a.areaId}">${escaparHtmlEbd(a.nome)}</option>`).join("");
-
-  const container = document.getElementById("listaCongDetalhe");
-  if (!container) return;
-  if (congregacoes.length === 0) {
-    container.innerHTML = "<p class='subtitle'>Nenhuma congregação cadastrada.</p>";
-    return;
-  }
-  let html = `<table class="tabela-frequencia"><thead><tr>
-    <th>Nome</th><th>Cidade/UF</th><th>Dirigente atual</th><th>Status</th><th></th>
-  </tr></thead><tbody>`;
-  congregacoes.forEach(c => {
-    html += `<tr>
-      <td>${escaparHtmlEbd(c.nome)}</td>
-      <td>${c.cidade ? `${escaparHtmlEbd(c.cidade)}${c.estado ? "/" + escaparHtmlEbd(c.estado) : ""}${c.cep ? " · " + escaparHtmlEbd(c.cep) : ""}` : "—"}</td>
-      <td>${escaparHtmlEbd(c.dirigenteAtual) || "—"}</td>
-      <td>${c.ativa ? "Ativa" : "Inativa"}</td>
-      <td class="acoes-inline">
-        <button class="btn-link" data-on-click="editarCongregacaoDetalhe" data-args-click="${argsAttr(c.congregacaoId)}">Editar</button>
-        ${c.ativa
-          ? `<button class="btn-link" data-on-click="desativarCongregacaoDetalheAcao" data-args-click="${argsAttr(c.congregacaoId)}">Desativar</button>`
-          : `<button class="btn-link" data-on-click="reativarCongregacaoDetalheAcao" data-args-click="${argsAttr(c.congregacaoId)}">Reativar</button>`}
-        <button class="btn-link btn-link-perigo" data-on-click="excluirCongregacaoDetalheAcao" data-args-click="${argsAttr(c.congregacaoId)}">Excluir</button>
-      </td>
-    </tr>`;
+  congregacoesRenomear = congs;
+  areasRenomear = areas;
+  const opcoes = (lista, campo) => `<option value="">Escolha</option>` + lista.map(x => `<option value="${escaparHtmlEbd(x[campo])}">${escaparHtmlEbd(x.nome)}${x.ativa === false ? " (fechada)" : ""}</option>`).join("");
+  document.getElementById("renCongregacao").innerHTML = opcoes(congs, "congregacaoId");
+  document.getElementById("renArea").innerHTML = opcoes(areas, "areaId");
+  document.getElementById("renCongregacao").value = congregacaoId || "";
+  document.getElementById("renArea").value = areaId || "";
+  escolherCongregacaoRenomear();
+  escolherAreaRenomear();
+}
+function escolherCongregacaoRenomear() {
+  const c = congregacoesRenomear.find(x => String(x.congregacaoId) === document.getElementById("renCongregacao").value) || {};
+  document.getElementById("renCongNome").value = c.nome || "";
+  document.getElementById("renCongComoChegar").value = c.notaEndereco || "";
+  document.getElementById("renCongGoogle").value = c.googleMapsPlaceQuery || "";
+  document.getElementById("renCongAno").value = c.fundacaoAno ?? "";
+}
+function escolherAreaRenomear() {
+  const a = areasRenomear.find(x => String(x.areaId) === document.getElementById("renArea").value) || {};
+  document.getElementById("renAreaNome").value = a.nome || "";
+}
+async function salvarNomeCongregacao() {
+  const id = document.getElementById("renCongregacao").value;
+  const nome = document.getElementById("renCongNome").value.trim();
+  const msg = document.getElementById("resultadoRenCongregacao");
+  if (!id || !nome) { msg.textContent = id ? "Informe o nome da congregação." : "Escolha a congregação."; return; }
+  const data = await gravarNomeDaEstrutura("congregacoes", {
+    id, nome,
+    notaEndereco: document.getElementById("renCongComoChegar").value.trim() || null,
+    googleMapsPlaceQuery: document.getElementById("renCongGoogle").value.trim() || null,
+    fundacaoAno: document.getElementById("renCongAno").value || null
   });
-  html += "</tbody></table>";
-  container.innerHTML = html;
+  msg.textContent = data.mensagem || "";
+  if (data.sucesso) carregarNomesDaEstrutura(id, document.getElementById("renArea").value);
 }
-
-function editarCongregacaoDetalhe(id) {
-  const c = (window._congregacoesDetalheCache || []).find(x => x.congregacaoId === id);
-  if (!c) return;
-  congregacaoDetalheEditandoId = id;
-  document.getElementById("congDetNome").value = c.nome || "";
-  document.getElementById("congDetAreaId").value = c.areaId || "";
-  document.getElementById("congDetFundacaoAno").value = c.fundacaoAno ?? "";
-  document.getElementById("congDetEndereco").value = c.endereco || "";
-  document.getElementById("congDetBairro").value = c.bairro || "";
-  document.getElementById("congDetCidade").value = c.cidade || "";
-  document.getElementById("congDetEstado").value = c.estado || "";
-  document.getElementById("congDetCep").value = c.cep || "";
-  document.getElementById("congDetNotaEndereco").value = c.notaEndereco || "";
-  document.getElementById("congDetHorarios").value = c.horarios || "";
-  document.getElementById("congDetMapsUrl").value = c.mapsUrl || "";
-  document.getElementById("congDetLat").value = c.lat ?? "";
-  document.getElementById("congDetLng").value = c.lng ?? "";
-  document.getElementById("congDetGoogleMapsPlaceQuery").value = c.googleMapsPlaceQuery || "";
-  document.getElementById("congDetNome").scrollIntoView({ behavior: "smooth", block: "center" });
+async function salvarNomeArea() {
+  const id = document.getElementById("renArea").value;
+  const nome = document.getElementById("renAreaNome").value.trim();
+  const msg = document.getElementById("resultadoRenArea");
+  if (!id || !nome) { msg.textContent = id ? "Informe o nome da área." : "Escolha a área."; return; }
+  const data = await gravarNomeDaEstrutura("areas", { id, nome });
+  msg.textContent = data.mensagem || "";
+  if (data.sucesso) carregarNomesDaEstrutura(document.getElementById("renCongregacao").value, id);
 }
-
-function limparFormCongregacaoDetalhe() {
-  congregacaoDetalheEditandoId = null;
-  ["congDetNome", "congDetAreaId", "congDetFundacaoAno", "congDetEndereco", "congDetBairro", "congDetCidade",
-   "congDetEstado", "congDetCep", "congDetNotaEndereco", "congDetHorarios", "congDetMapsUrl",
-   "congDetLat", "congDetLng", "congDetGoogleMapsPlaceQuery"]
-    .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-}
-
-async function salvarCongregacaoDetalhe() {
-  const nome = document.getElementById("congDetNome").value.trim();
-  const msg = document.getElementById("resultadoCongDetalhe");
-  if (!nome) { msg.textContent = "Informe o nome da congregação."; return; }
-
-  const corpo = {
-    nome,
-    areaId: document.getElementById("congDetAreaId").value || null,
-    fundacaoAno: document.getElementById("congDetFundacaoAno").value || null,
-    endereco: document.getElementById("congDetEndereco").value.trim() || null,
-    bairro: document.getElementById("congDetBairro").value.trim() || null,
-    cidade: document.getElementById("congDetCidade").value.trim() || null,
-    estado: document.getElementById("congDetEstado").value.trim().toUpperCase() || null,
-    cep: document.getElementById("congDetCep").value.trim() || null,
-    notaEndereco: document.getElementById("congDetNotaEndereco").value.trim() || null,
-    horarios: document.getElementById("congDetHorarios").value.trim() || null,
-    mapsUrl: document.getElementById("congDetMapsUrl").value.trim() || null,
-    lat: document.getElementById("congDetLat").value || null,
-    lng: document.getElementById("congDetLng").value || null,
-    googleMapsPlaceQuery: document.getElementById("congDetGoogleMapsPlaceQuery").value.trim() || null
-  };
-  if (congregacaoDetalheEditandoId) corpo.id = congregacaoDetalheEditandoId;
-
-  const res = await fetchProtegido(`${API_BASE}/catalogos/congregacoes`, {
+async function gravarNomeDaEstrutura(catalogo, corpo) {
+  const res = await fetchProtegido(`${API_BASE}/catalogos/${catalogo}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo)
   });
   const data = await res.json();
-  msg.textContent = data.mensagem;
-  if (data.sucesso) {
-    limparFormCongregacaoDetalhe();
-    carregarCongregacoesDetalhe();
-  }
-}
-
-async function desativarCongregacaoDetalheAcao(id) {
-  if (!(await confirmarAcao("Confirma desativar esta congregação? Ela some das listas de cadastro, mas o histórico continua.", "Desativar"))) return;
-  const res = await fetchProtegido(`${API_BASE}/catalogos/congregacoes`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ativa: false })
-  });
-  const data = await res.json();
   avisarResultado(data);
-  if (data.sucesso) carregarCongregacoesDetalhe();
-}
-
-async function reativarCongregacaoDetalheAcao(id) {
-  const res = await fetchProtegido(`${API_BASE}/catalogos/congregacoes`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ativa: true })
-  });
-  const data = await res.json();
-  avisarResultado(data);
-  if (data.sucesso) carregarCongregacoesDetalhe();
-}
-
-async function excluirCongregacaoDetalheAcao(id) {
-  if (!(await confirmarAcao("Confirma EXCLUIR esta congregação? Isso não pode ser desfeito. Só funciona se nenhuma pessoa estiver cadastrada nela.", "Excluir"))) return;
-  const res = await fetchProtegido(`${API_BASE}/catalogos/congregacoes/${id}`, { method: "DELETE" });
-  const data = await res.json();
-  avisarResultado(data);
-  if (data.sucesso) carregarCongregacoesDetalhe();
+  return data;
 }
 
 registrarAcoes({
-  adicionarMembroCCJ, adicionarMembroCDER, adicionarMembroPMO, desativarCongregacaoDetalheAcao, editarCatalogo, editarCongregacaoDetalhe, encerrarAssentoCLIAcao,
-  excluirCatalogo, excluirCongregacaoDetalheAcao, filtrarCatalogo, limparFormCongregacaoDetalhe, mudarPaginaCatalogo, reativarCongregacaoDetalheAcao,
-  removerMembroComissaoAcao, salvarAssentoCLI, salvarCatalogo, salvarCongregacaoDetalhe, selecionarOrgaoReunioes
+  adicionarMembroCCJ, adicionarMembroCDER, adicionarMembroPMO, editarCatalogo, encerrarAssentoCLIAcao, escolherAreaRenomear, escolherCongregacaoRenomear,
+  excluirCatalogo, filtrarCatalogo, mudarPaginaCatalogo, removerMembroComissaoAcao, salvarAssentoCLI, salvarCatalogo, salvarNomeArea, salvarNomeCongregacao,
+  selecionarOrgaoReunioes
 });

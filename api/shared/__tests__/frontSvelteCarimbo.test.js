@@ -12,10 +12,12 @@ describe("telas Svelte: a saída versionada corresponde ao código-fonte", () =>
     expect(conferir()).toEqual([]);
   });
 
-  // 22/11/2026: o estilo de todas as telas Svelte num arquivo só (telas.css), pedido pela casca na primeira entrada num módulo
-  test("os módulos de Membros e do Financeiro e o CSS único das telas existem", () => {
+  // 22/11/2026: o estilo de todas as telas Svelte num arquivo só (telas.css), pedido pela casca na primeira entrada num módulo.
+  // 11/12/2026: a main (Membros e Financeiro) junto com a Estrutura — os três módulos no mesmo teste.
+  test("os módulos de Membros, do Financeiro e da Estrutura e o CSS único das telas existem", () => {
     expect(fs.existsSync(path.join(SAIDA, "membros.js"))).toBe(true);
     expect(fs.existsSync(path.join(SAIDA, "financeiro.js"))).toBe(true);
+    expect(fs.existsSync(path.join(SAIDA, "estrutura.js"))).toBe(true);
     expect(fs.existsSync(path.join(SAIDA, "telas.css"))).toBe(true);
     const casca = fs.readFileSync(path.join(__dirname, "..", "..", "..", "app", "modulos", "casca.js"), "utf8");
     expect(casca).toContain("/svelte/telas.css");

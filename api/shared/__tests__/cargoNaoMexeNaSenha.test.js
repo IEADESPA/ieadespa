@@ -3,7 +3,9 @@
 // a senha". Aqui, a tela de Permissões (api/GestaoLideranca): dar o 1º cargo, subir de nível (inclusive para a Geral) e dar em lote não apagam a senha, a
 // provisória, o PIN nem a senha velha do cargo, não cancelam os códigos do "Esqueci a senha" e não mandam e-mail nenhum (nada de link de criar a senha). As
 // sessões abertas continuam caindo quando o cargo muda, como desde a v7.6: o crachá da sessão é o do cargo, e a pessoa entra de novo com a MESMA senha.
-// O banco é simulado pelo TEXTO da consulta. A junção de fichas (o cargo que vem da ficha que sai) está no e2e-500, seção 13.
+// A posse da Estrutura (shared/estruturaDb.porNoCargo) também não mexe na senha nem manda e-mail: o acesso do cargo chega no aceite do termo (o e2e-430
+// confere a posse e o aceite no banco de verdade). O banco é simulado pelo TEXTO da consulta. A junção de fichas (o cargo que vem da ficha que sai) está no
+// e2e-500, seção 13.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-do-cargo-que-nao-mexe-na-senha-0123456789";
 
 let mockRegras = [];
@@ -13,9 +15,9 @@ jest.mock("../db", () => {
     mockConsultas.push({ sql: texto, inputs: { ...inputs } });
     for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) {
       const v = typeof valor === "function" ? valor(inputs) : valor;
-      return v && v.linhasAfetadas !== undefined ? { recordset: v.recordset || [], rowsAffected: [v.linhasAfetadas] } : { recordset: v, rowsAffected: [0] };
+      return v && v.linhasAfetadas !== undefined ? { recordset: v.recordset || [], rowsAffected: [v.linhasAfetadas] } : { recordset: v, recordsets: [v, v], rowsAffected: [0] };
     }
-    return { recordset: [], rowsAffected: [0] };
+    return { recordset: [], recordsets: [[], []], rowsAffected: [0] };
   } }; return r; };
   class Transaction { async begin() {} async commit() {} async rollback() {} }
   class Request { constructor() { return novaRequisicao(); } }
@@ -30,6 +32,8 @@ jest.mock("../canaisDb", () => ({ sincronizarSucessoes: jest.fn(async () => ({})
 
 const auth = require("../auth");
 const hLideranca = require("../../GestaoLideranca/index.js");
+const { getPool } = require("../db");
+const estruturaDb = require("../estruturaDb");
 
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const rodou = (padrao) => mockConsultas.filter((c) => padrao.test(c.sql));
@@ -93,5 +97,42 @@ describe("a tela de Permissões: o cargo não mexe na senha", () => {
     const r = await chamar({ metodo: "DELETE", token: geral(), ligado: { membroId: "20" } });
     expect(r.body.sucesso).toBe(true);
     expect(rodou(MEXE_NA_SENHA)).toHaveLength(0);
+  });
+});
+
+// ---- a posse da Estrutura (o "Dar a posse" / "Pôr o dirigente") ----
+const HOJE = "2026-12-08";
+const VISAO_GERAL = { membroId: 5, nome: "Secretária Geral", nivel: "GLOBAL", escopoCongregacoes: "TODAS", _daVisao: [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }] };
+const CARGOS_DA_ESTRUTURA = { 4: { CargoId: 4, Nome: "Dirigente", Nivel: "CONGREGACAO", Posicoes: 1 }, 6: { CargoId: 6, Nome: "Pastor de área", Nivel: "AREA", Posicoes: 1 } };
+function bancoDaPosse({ cargosDeAntes = [] } = {}) {
+  quando(/FROM EstruturaCargos WHERE CargoId = @id AND Ativo = 1/, (i) => (CARGOS_DA_ESTRUTURA[i.id] ? [CARGOS_DA_ESTRUTURA[i.id]] : []));
+  quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Bela Vista" }]);
+  quando(/FROM Areas WHERE AreaId = @id AND Ativa = 1/, [{ AreaId: 3, Nome: "Área 3" }]);
+  quando(/FROM Congregacoes WHERE AreaId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Bela Vista", Numero: 12 }]);
+  quando(/FROM MembroReferencia m JOIN Congregacoes c/, [{ MembroId: 20, Nome: "Joana Exemplo", CargoMinisterial: null, SituacaoMembro: "EM_COMUNHAO",
+    Status: "ATIVO", Sexo: "F", DataAdmissao: "2020-01-10", CongregacaoId: 2, CongregacaoNome: "Bela Vista", NoAlcance: 1 }]);
+  quando(/SELECT EscopoTipo, EscopoId, PapelNivel FROM @cargos/, cargosDeAntes);
+  quando(/INSERT INTO EstruturaMandatos/, [{ MandatoId: 77 }]);
+  quando(/INSERT INTO EstruturaTermos/, [{ TermoId: 9 }]);
+  quando(/SELECT Nome, Email FROM MembroReferencia/, [{ Nome: "Joana Exemplo", Email: "joana@exemplo.org" }]);
+}
+const posse = (extra) => ({ cargoId: 4, posicao: 1, lugarTipo: "CONGREGACAO", lugarId: 2, membroId: 20, inicio: HOJE, fim: "2026-12-31", ...extra });
+
+describe("a posse da Estrutura: o cargo não mexe na senha", () => {
+  test("o 1º cargo (o dirigente da congregação): a senha, o PIN e os códigos ficam; nenhum e-mail; a resposta não fala do acesso de antes", async () => {
+    bancoDaPosse();
+    const r = await estruturaDb.porNoCargo(await getPool(), VISAO_GERAL, posse(), HOJE);
+    expect(r.status).toBe(201);
+    expect(rodou(MEXE_NA_SENHA).map((c) => c.sql.slice(0, 60))).toEqual([]);
+    expect(mockEmails).toHaveLength(0);
+    expect(r.body).not.toHaveProperty("acessoDeAntes");
+  });
+  test("o cargo que sobe de nível (da congregação para a área): a senha fica, nenhum e-mail", async () => {
+    bancoDaPosse({ cargosDeAntes: [{ EscopoTipo: "CONGREGACAO", EscopoId: 2, PapelNivel: "CONGREGACAO" }] });
+    const r = await estruturaDb.porNoCargo(await getPool(), VISAO_GERAL, posse({ cargoId: 6, lugarTipo: "AREA", lugarId: 3 }), HOJE);
+    expect(r.status).toBe(201);
+    expect(rodou(MEXE_NA_SENHA)).toHaveLength(0);
+    expect(mockEmails).toHaveLength(0);
+    expect(r.body).not.toHaveProperty("acessoDeAntes");
   });
 });

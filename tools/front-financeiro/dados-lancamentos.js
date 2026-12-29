@@ -59,21 +59,29 @@ function lancamentosIniciais() {
 const EXCECOES = [{ folha: 70168, destino: "ARRANCADA", observacao: "rasgou ao preencher", dia: "2026-12-01" }];
 const FAIXA = { saidaId: 31, blocoId: 1403, bloco: 1403, de: 70151, ate: 70200, aberta: true, blocoDe: 70151, blocoAte: 70200 };
 
-/** a planilha como o servidor responde (finLancamentosDb.planilha), com a regra de verdade */
-function planilha(estado, congregacao, podeLancar) {
-  const p = regra.montarPlanilha({ faixas: [FAIXA], lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], mes: MES });
-  const tira = regra.tiraDoBloco({
+/** a planilha como o servidor responde (finLancamentosDb.planilha), com a regra de verdade; com `reaberto` (#159), dezembro já não se lança (o
+ *  relatório foi mandado e o repasse aceito) e o Conselho Fiscal o reabriu: a Geral (só ela) corrige as folhas lançadas nele (`corrigivel`) */
+//  #187 (17/12/2026): `semBloco`, a congregação sem bloco entregue (a planilha vem vazia, sem a próxima folha e sem a tira, como o servidor);
+//  `producao`, a produção antes da virada (o servidor manda o dia em que se começa, `lancaAPartirDe`, pela regra de verdade, e nada se lança);
+//  `acabaNa` (o portão do #193), a entrega que acaba nessa folha: lançada ela, o bloco acabou (sem a próxima folha), com as linhas do mês
+function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null } = {}) {
+  const lancamentos = semBloco ? [] : estado.lancamentos, excecoes = semBloco ? [] : estado.excecoes;
+  const faixa = acabaNa ? { ...FAIXA, ate: acabaNa } : FAIXA;
+  const p = regra.montarPlanilha({ faixas: semBloco ? [] : [faixa], lancamentos, excecoes, lancadasSemDados: [], mes: MES });
+  const tira = semBloco ? null : regra.tiraDoBloco({
     bloco: { blocoId: 1403, numero: 1403, primeiraFolha: 70151, ultimaFolha: 70200 },
-    lancamentos: estado.lancamentos, excecoes: estado.excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
+    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
   });
-  delete tira.blocoId;
+  if (tira) delete tira.blocoId;
+  const aPartirDe = regra.lancaAPartirDe(HOJE, { homologacao: !producao });
   // o dízimo digital (incremento 4): a lançada que veio do Pix leva a marca; as reservadas ainda sem valor vão em `ligadas`
   const pix = digitaisDaPlanilha(estado, congregacao.id);
-  const limpa = ({ blocoId, saidaId, ...l }) => (pix.pixLigado.has(l.folha) ? { ...l, pixLigado: true } : l);
+  const doReaberto = (l) => reaberto && geral && podeLancar && l.situacao === "lancada";
+  const limpa = ({ blocoId, saidaId, ...l }) => ({ ...l, ...(pix.pixLigado.has(l.folha) ? { pixLigado: true } : {}), ...(doReaberto(l) ? { corrigivel: true } : {}) });
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
-    lancavel: podeLancar, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
-    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(estado.lancamentos, MES), tira,
+    lancavel: podeLancar && !reaberto && !aPartirDe, lancaAPartirDe: aPartirDe, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
+    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
     paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
 }
@@ -138,7 +146,7 @@ function digitaisDaPlanilha(estado, congregacaoId) {
 function responderDigital(estado, nivel, metodo, u, corpo) {
   const p = u.pathname, q = u.searchParams;
   const r22 = estado.casoPix === "r22";
-  const geral = nivel === "geral", podeLigar = nivel !== "area";
+  const geral = nivel === "geral", podeLigar = nivel !== "area" || (estado.tesoureiroDe !== null && [u.searchParams.get("congregacaoId"), corpo && corpo.congregacaoId].some((x) => Number(x) === estado.tesoureiroDe));
   const lancadas = new Set(estado.lancamentos.filter((x) => x.valor !== null).map((x) => x.folha));
   const ehLancada = (folha) => (r22 ? folha <= R22.ultimo.folha || folha === 70044 : lancadas.has(folha));
   const faixa = r22 ? { de: R22.de, ate: R22.ate, bloco: R22.bloco } : { de: FAIXA.de, ate: FAIXA.ate, bloco: 1403 };
@@ -224,11 +232,16 @@ function responderDigital(estado, nivel, metodo, u, corpo) {
 /**
  * A API de financeiro/lancamentos e de financeiro/dizimo-digital para uma página: `nivel` (geral, area, local), `opcoes` ({ pix: "trava" | "ligada" |
  * "r22" }). Devolve { estado, responder }: responder(metodo, URL, corpo) → { status?, corpo } ou null (não é destas rotas).
+ * #202 (o M4 do portão do #193): `excecoesExtra`, folhas marcadas a mais (a aba Folhas marca qualquer folha livre da entrega, sem ordem); `tirar`,
+ * folhas que voltam a ficar em branco (a exceção desfeita pela Geral no bloco cheio).
  */
 function apiLancamentos(nivel, opcoes = {}) {
-  const estado = { lancamentos: lancamentosIniciais(), excecoes: EXCECOES.map((x) => ({ ...x })), correcoes: {}, salvos: [], pedidosPix: [],
+  const estado = { lancamentos: lancamentosIniciais().filter((l) => !(opcoes.tirar || []).includes(l.folha)),
+    excecoes: [...EXCECOES.map((x) => ({ ...x })), ...(opcoes.excecoesExtra || [])], correcoes: {}, salvos: [], pedidosPix: [],
     casoPix: opcoes.pix || null, digitais: (PIX[opcoes.pix] || []).map((x) => ({ ...x })) };
-  const lanca = nivel !== "area";
+  estado.tesoureiroDe = opcoes.tesoureiroDe || null;
+  /** #265: a área acompanha; quem também é o tesoureiro de uma congregação dela lança por essa, e só por essa (a regra é a do servidor, provada no jest) */
+  const lancaPor = (id) => nivel !== "area" || (estado.tesoureiroDe !== null && Number(id) === estado.tesoureiroDe);
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
@@ -252,10 +265,10 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p === "/api/financeiro/lancamentos/area" && metodo === "GET") return { corpo: area() };
     if (p === "/api/financeiro/lancamentos" && metodo === "GET") {
       const id = q.get("congregacaoId") ? Number(q.get("congregacaoId")) : nivel === "local" ? 2 : null;
-      if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lanca } };
+      if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lancaPor(null) } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lanca) };
+      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null }) };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));
@@ -265,9 +278,11 @@ function apiLancamentos(nivel, opcoes = {}) {
         registradoPor: "Rute Santos", registradoEm: `${l.dia}T12:40:00.000Z`, preenchidoPor: null, preenchidoEm: null }, correcoes: estado.correcoes[f] || [] } };
     }
     if (p === "/api/financeiro/lancamentos/salvar" && metodo === "POST") {
-      if (!lanca) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
+      if (!lancaPor(corpo.congregacaoId)) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
       estado.salvos.push(corpo);
-      const d = regra.diaDoLancamento(corpo.dia, HOJE, false);
+      // a API de mentira roda como a homologação: antes da virada, o dia de 2026 vale (os dados são de 02/12/2026; na produção, o servidor recusa
+      // 2026 desde o F1 de 10/12/2026, provado no jest de finLancamentos), como em dados-tesouro.js
+      const d = regra.diaDoLancamento(corpo.dia, HOJE, false, null, { homologacao: true });
       if (!d.ok) return { status: 422, corpo: { sucesso: false, mensagem: d.mensagem } };
       const pl = digitaisDaPlanilha(estado, 2).paraLigar;
       if (pl) {
@@ -305,7 +320,7 @@ function apiLancamentos(nivel, opcoes = {}) {
       return { corpo: { sucesso: true, mensagem, folhas: todas } };
     }
     if (p === "/api/financeiro/lancamentos/corrigir" && metodo === "POST") {
-      if (!lanca) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
+      if (!lancaPor(corpo.congregacaoId)) return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança é a congregação ou a Tesouraria Geral por ela; a área acompanha." } };
       const l = estado.lancamentos.find((x) => x.folha === corpo.folha);
       if (!l) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
       const v = regra.validarCorrecao(corpo);
@@ -322,50 +337,4 @@ function apiLancamentos(nivel, opcoes = {}) {
   return { estado, responder };
 }
 
-/**
- * O membro na Minha vida (os Meus dízimos, r22 do membro): a Helena Prado de mentira (matrícula 700501, Vila Nova), na sexta 20/11/2026 do
- * desenho. As leituras da página dele (o mínimo para a Minha vida abrir) e a rota meu-dizimo-digital/{matricula}, com a regra de verdade do
- * informe (finDizimoDigital.js, validarInforme). `opcoes.membroPix`: "r22" (o Pix de 18/11 esperando e o de outubro no recibo 70.044, como no
- * desenho), "excluido" (mais um Pix que a tesouraria não confirmou) ou "vazio".
- */
-const MEMBRO_R22 = { matricula: "700501", nome: "Helena Prado", congregacao: "Vila Nova", hoje: R22.hoje };
-function apiMembro(opcoes = {}) {
-  const m = MEMBRO_R22;
-  const base = opcoes.membroPix === "vazio" ? [] : [
-    { id: 51, valor: 35000, pixEm: "2026-11-18T21:12", situacao: "INFORMADO", folha: null, bloco: null, motivo: null },
-    { id: 50, valor: 35000, pixEm: "2026-10-17T09:30", situacao: "LIGADO", folha: 70044, bloco: 1400, motivo: null }
-  ];
-  if (opcoes.membroPix === "excluido") base.splice(1, 0, { id: 49, valor: 15000, pixEm: "2026-11-02T08:10", situacao: "EXCLUIDO", folha: null, bloco: null, motivo: "no mesmo dia entregou em espécie" });
-  const estado = { pedidos: [], digitais: base };
-  const ROTAS = ["/api/meu-dizimo-digital/", "/api/meus-dados/", "/api/minha-linha-do-tempo/", "/api/solicitacoes-edicao/", "/api/minha-transferencia/"];
-  const atende = (p) => ROTAS.some((r) => p.startsWith(r));
-  const responder = (metodo, u, corpo) => {
-    const p = u.pathname;
-    estado.pedidos.push({ metodo, caminho: p, corpo });
-    const mat = decodeURIComponent(p.slice(p.lastIndexOf("/") + 1));
-    // o exigirTitular do servidor: a matrícula da rota é a da sessão (o 403 é o mesmo para quem existe e quem não existe)
-    if (mat !== m.matricula) return { status: 403, corpo: { sucesso: false, mensagem: "Você só pode ver os seus próprios dados." } };
-    if (p.startsWith("/api/meu-dizimo-digital/")) {
-      if (metodo === "GET") {
-        return { corpo: { sucesso: true, conta: "Conta geral da Igreja (Pix pelo CNPJ)", congregacao: m.congregacao,
-          digitais: estado.digitais.map((d) => ({ ...d, passo: regraPix.passoDe(d.situacao) })) } };
-      }
-      if (metodo === "POST") {
-        const v = regraPix.validarInforme(corpo, m.hoje);
-        if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
-        const id = 60 + estado.digitais.length;
-        estado.digitais.push({ id, valor: v.valor, pixEm: v.pixEm.slice(0, 16), situacao: "INFORMADO", folha: null, bloco: null, motivo: null });
-        estado.digitais.sort((a, b) => b.pixEm.localeCompare(a.pixEm) || b.id - a.id);
-        return { status: 201, corpo: { sucesso: true, id, mensagem: `Informado à tesouraria de ${m.congregacao}. Ela escreve o recibo de papel e você recebe o número aqui.` } };
-      }
-      return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
-    }
-    if (p.startsWith("/api/meus-dados/")) return { corpo: { dados: { nome: m.nome }, campos: [] } };
-    if (p.startsWith("/api/minha-linha-do-tempo/")) return { corpo: { nome: m.nome, situacao: null, status: "ATIVO", congregacao: m.congregacao, dataAdmissao: null, vidaEspiritual: null, eventos: [] } };
-    if (p.startsWith("/api/solicitacoes-edicao/")) return { corpo: [] };
-    return { corpo: { congregacaoAtual: m.congregacao, pedidos: [], congregacoes: [] } };
-  };
-  return { estado, atende, responder };
-}
-
-module.exports = { apiLancamentos, apiMembro, MEMBROS, HOJE };
+module.exports = { apiLancamentos, MEMBROS, HOJE };

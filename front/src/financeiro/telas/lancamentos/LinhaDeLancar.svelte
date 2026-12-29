@@ -9,6 +9,7 @@
      - O dízimo digital (incremento 4): a folha reservada para um Pix vem preenchida (o nome com o chip "Pix ligado", Dízimo, Pix e o valor); só o
        "Referente a" se escolhe na folha nova. Com Pix esperando, "Lançar: ligue antes" (desligado). -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Icone from "../../../comum/Icone.svelte";
   import type { FormaLancamento, LinhaPlanilha, PlanilhaMes, TipoLancamento } from "../../tipos";
   import { MARCAS_DA_PLANILHA, NOME_FORMA, NOME_MARCA, NOME_TIPO, ehMarca, emReais, folhaTxt, nomeDoMes, NomeDoMes, reais, soValor, type MarcaDaPlanilha, type Rascunho } from "../../lancamentos";
@@ -28,8 +29,12 @@
     mesSeguinte: string;
     onmudar: (patch: Partial<Rascunho>) => void;
     onlancar: () => void;
+    /** no celular (#163): a folha clicada na lista (a lançada e a marcada se tocam, como na planilha do notebook) e o cartão dela */
+    clicada?: number | null;
+    onclicar?: (l: LinhaPlanilha) => void;
+    folha?: Snippet;
   }
-  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar }: Props = $props();
+  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar, clicada = null, onclicar, folha }: Props = $props();
 
   const TIPOS: readonly { readonly chave: TipoLancamento; readonly tecla: string }[] = [
     { chave: "DIZIMO", tecla: "D" }, { chave: "OFERTA_CULTO", tecla: "C" }, { chave: "OFERTA_VOLUNTARIA", tecla: "V" }
@@ -46,6 +51,8 @@
       as de dezembro" (o desenho) */
   const marcadas = $derived(planilha.marcadasNoAnterior ?? []);
   const outrasCel = $derived(r?.como === "preencher" ? outras.filter((l) => marcadas.includes(l.folha) || l.situacao === "anterior") : outras);
+  /** as outras do mês, depois do recado "Depois, as de dezembro" (#163: a lançada e a marcada também se abrem no celular) */
+  const restoCel = $derived(r?.como === "preencher" ? outras.filter((l) => !outrasCel.includes(l)) : []);
   /** o resumo do escolhido no cartão do celular: "Dízimo · Espécie" */
   const resumo = $derived(r ? [r.tipo && !ehMarca(r.tipo) ? NOME_TIPO[r.tipo as TipoLancamento] : "", r.forma ? NOME_FORMA[r.forma] : ""].filter(Boolean).join(" · ") : "");
   const primeira = $derived(planilha.linhas?.[0]?.folha ?? r?.folha ?? null);
@@ -144,6 +151,40 @@
   {:else}<span class="ref pos"><Icone nome="seta" tam={12} traco={2.4} />{curto ? "mês posterior" : "referente ao mês posterior"}</span>{/if}
 {/snippet}
 
+{#snippet itemCel(l: LinhaPlanilha)}
+  <span class="txt">
+    {#if l.situacao === "lancada"}
+      <strong>{folhaTxt(l.folha)} · {l.membro ?? l.nome ?? (l.tipo === "OFERTA_CULTO" ? "Oferta de culto (sem nome)" : "—")}</strong>
+      <span>{#if l.pixLigado}Pix ligado: nome e valor vieram sozinhos{:else}{l.tipo ? NOME_TIPO[l.tipo] : "—"}{l.voluntaria ? " + voluntária" : ""} · {l.forma ? NOME_FORMA[l.forma] : "—"}{/if}</span>
+    {:else if l.situacao === "excecao"}
+      <strong>{folhaTxt(l.folha)} <span class="chip">{NOME_MARCA[l.destino ?? ""] ?? "Marcada"}</span></strong><span>{l.observacao ?? ""}</span>
+    {:else if l.situacao === "anterior" || l.situacao === "posterior" || l.situacao === "depois"}
+      <strong>{folhaTxt(l.folha)} {@render tarja(l, true)}</strong>
+      <span>{l.situacao === "anterior" ? `veio sozinha · nada a digitar · ${l.mesSoma ? `somou em ${nomeDoMes(l.mesSoma)}` : "somou antes"}` : `sem nome e sem valor · soma em ${nomeDoMes(l.mesSoma ?? mesSeguinte)}`}</span>
+    {:else}
+      <strong>{folhaTxt(l.folha)}</strong><span>{l.situacao === "preencher" ? "falta o nome e o valor" : "sem destino ainda"}</span>
+    {/if}
+  </span>
+  {#if l.situacao === "lancada"}<strong class="v">{reais(l.valor)}{#if l.voluntaria}<span class="vol">{" + "}{reais(l.voluntaria)}</span>{/if}</strong>
+  {:else if l.situacao === "anterior"}<Icone nome="cadeado" tam={15} traco={2} />{/if}
+{/snippet}
+
+<!-- a lista do celular; a lançada e a marcada se tocam (#163): abre embaixo dela a folha clicada, como a planilha do notebook -->
+{#snippet listaCel(linhas: readonly LinhaPlanilha[])}
+  <div class="lista-cel">
+    {#each linhas as l (l.folha)}
+      {#if onclicar && (l.situacao === "lancada" || l.situacao === "excecao")}
+        <button type="button" class="item-cel clicavel" data-folha={l.folha} aria-expanded={clicada === l.folha} onclick={() => onclicar(l)}>
+          {@render itemCel(l)}<span class="gira"><Icone nome="setaBaixo" tam={15} traco={2} /></span>
+        </button>
+        {#if clicada === l.folha && folha}<div class="aberta">{@render folha()}</div>{/if}
+      {:else}
+        <div class="item-cel">{@render itemCel(l)}</div>
+      {/if}
+    {/each}
+  </div>
+{/snippet}
+
 {#if celular}
   <!-- o cartão do celular -->
   {#if r && lancavel}
@@ -163,35 +204,14 @@
       {@render botaoLancar(true, marca ? `Marcar a ${folhaTxt(r.folha)}` : `Lançar a ${folhaTxt(r.folha)}`)}
     </div>
   {/if}
-  {#if outrasCel.length}
-    <div class="lista-cel">
-      {#each outrasCel as l (l.folha)}
-        <div class="item-cel">
-          <div class="txt">
-            {#if l.situacao === "lancada"}
-              <strong>{folhaTxt(l.folha)} · {l.membro ?? l.nome ?? (l.tipo === "OFERTA_CULTO" ? "Oferta de culto (sem nome)" : "—")}</strong>
-              <span>{#if l.pixLigado}Pix ligado: nome e valor vieram sozinhos{:else}{l.tipo ? NOME_TIPO[l.tipo] : "—"}{l.voluntaria ? " + voluntária" : ""} · {l.forma ? NOME_FORMA[l.forma] : "—"}{/if}</span>
-            {:else if l.situacao === "excecao"}
-              <strong>{folhaTxt(l.folha)} <span class="chip">{NOME_MARCA[l.destino ?? ""] ?? "Marcada"}</span></strong><span>{l.observacao ?? ""}</span>
-            {:else if l.situacao === "anterior" || l.situacao === "posterior" || l.situacao === "depois"}
-              <strong>{folhaTxt(l.folha)} {@render tarja(l, true)}</strong>
-              <span>{l.situacao === "anterior" ? `veio sozinha · nada a digitar · ${l.mesSoma ? `somou em ${nomeDoMes(l.mesSoma)}` : "somou antes"}` : `sem nome e sem valor · soma em ${nomeDoMes(l.mesSoma ?? mesSeguinte)}`}</span>
-            {:else}
-              <strong>{folhaTxt(l.folha)}</strong><span>{l.situacao === "preencher" ? "falta o nome e o valor" : "sem destino ainda"}</span>
-            {/if}
-          </div>
-          {#if l.situacao === "lancada"}<strong class="v">{reais(l.valor)}{#if l.voluntaria}<span class="vol">{" + "}{reais(l.voluntaria)}</span>{/if}</strong>
-          {:else if l.situacao === "anterior"}<Icone nome="cadeado" tam={15} traco={2} />{/if}
-        </div>
-      {/each}
-    </div>
-  {/if}
+  {#if outrasCel.length}{@render listaCel(outrasCel)}{/if}
   {#if r && lancavel && r.como === "preencher"}
     <div class="depois">
       <span>Depois, as de {nomeDoMes(planilha.mes)}. Na próxima folha nova, <strong>Referente a:</strong></span>
       {@render pilulasReferente(32, false)}
     </div>
   {/if}
+  {#if restoCel.length}{@render listaCel(restoCel)}{/if}
 {:else}
   <!-- a linha de lançar do notebook -->
   {#if r && lancavel}
@@ -371,6 +391,15 @@
   .item-cel .txt strong { font-size: 13.5px; color: var(--sv-titulo); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .item-cel .txt span { font-size: 12px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .item-cel .v { font-size: 13px; color: var(--sv-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* nada cortado no telefone (#163): o nome e a linha de baixo quebram em vez de sumir em reticências */
+  .item-cel .txt strong { white-space: normal; flex-wrap: wrap; }
+  .item-cel .txt > span { white-space: normal; }
+  .clicavel { width: 100%; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; padding: 0; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .lista-cel > .clicavel:first-child { border-top: 0; }
+  .clicavel:focus-visible { outline: 2px solid var(--sv-mod); outline-offset: 2px; }
+  .gira { display: flex; color: var(--sv-icone); transition: transform .15s ease; }
+  .clicavel[aria-expanded="true"] .gira { transform: rotate(180deg); }
+  .aberta { padding-bottom: 12px; }
   .depois { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; padding: 9px 13px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--sv-suave); }
   .depois strong { color: var(--sv-titulo); }
 </style>

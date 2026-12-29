@@ -9,8 +9,8 @@
   import { ponte } from "../../../comum/ponte";
   import Icone from "../../../comum/Icone.svelte";
   import Quadro from "../../partes/Quadro.svelte";
-  import type { FormaLancamento, HistoricoLancamento, LadoCorrecao, LinhaPlanilha, TipoLancamento } from "../../tipos";
-  import { NOME_FORMA, NOME_TIPO, corrigirLinha, folhaTxt, horaCurta, nomeDoMes, quemDeu, reais, soValor, type Pessoa } from "../../lancamentos";
+  import type { FormaLancamento, HistoricoLancamento, LinhaPlanilha, TipoLancamento } from "../../tipos";
+  import { NOME_FORMA, NOME_TIPO, corrigirLinha, folhaTxt, horaCurta, mudouNaCorrecao, nomeDoMes, quemDeu, reais, soValor, type Pessoa } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
 
   interface Props {
@@ -59,17 +59,6 @@
     corrigindo = false;
     oncorrigido();
   }
-
-  /** o que mudou numa correção, por extenso: "valor 320,00 → 350,00" */
-  function mudou(a: LadoCorrecao, d: LadoCorrecao): string {
-    const p: string[] = [];
-    if (a.tipo !== d.tipo) p.push(`tipo ${a.tipo ? NOME_TIPO[a.tipo] : "—"} → ${d.tipo ? NOME_TIPO[d.tipo] : "—"}`);
-    if (a.forma !== d.forma) p.push(`forma ${a.forma ? NOME_FORMA[a.forma] : "—"} → ${d.forma ? NOME_FORMA[d.forma] : "—"}`);
-    if (a.valor !== d.valor) p.push(`valor ${reais(a.valor)} → ${reais(d.valor)}`);
-    if (a.voluntaria !== d.voluntaria) p.push(`voluntária ${a.voluntaria ? reais(a.voluntaria) : "—"} → ${d.voluntaria ? reais(d.voluntaria) : "—"}`);
-    if (a.membroId !== d.membroId || a.quem !== d.quem) p.push(`quem deu ${a.quem ?? "—"} → ${d.quem ?? "—"}`);
-    return p.join("; ");
-  }
 </script>
 
 <Quadro titulo={celular ? `Folha ${folhaTxt(l.folha)}` : "A folha que você clicou"} nota={pode ? "corrigir pede o motivo" : "só consulta"} {celular}>
@@ -116,7 +105,7 @@
         <div class="item"><strong class="hora">{horaCurta(historico.lancamento.preenchidoEm)}</strong><span>{historico.lancamento.preenchidoPor ?? "—"} escreveu o nome e o valor.</span></div>
       {/if}
       {#each historico.correcoes as c, i (i)}
-        <div class="item"><strong class="hora">{horaCurta(c.em)}</strong><span>{c.por ?? "—"} corrigiu {mudou(c.antes, c.depois)}: “{c.motivo}”</span></div>
+        <div class="item"><strong class="hora">{horaCurta(c.em)}</strong><span>{c.por ?? "—"} corrigiu {mudouNaCorrecao(c.antes, c.depois)}: “{c.motivo}”</span></div>
       {/each}
     </div>
   {/if}

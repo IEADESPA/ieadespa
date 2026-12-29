@@ -17,17 +17,34 @@ export const CATEGORIAS_DA_ENTRADA: readonly { readonly chave: CategoriaEntrada;
 
 /** o painel do mês: as 20 entradas e as 20 saídas mais novas; com "todas", todas as do mês (M5 do portão: o "Ver todas") */
 export const lerPainelDepartamentos = (todas = false) => pedir<PainelDepartamentos & { sucesso: true }>(`${BASE}/departamentos${todas ? "?todas=1" : ""}`);
-/** o livro de um centro: sem página, a última (a de agora) */
-export const lerLivroDoCentro = (centro: number, pagina: number | null) =>
-  pedir<LivroCentro & { sucesso: true }>(`${BASE}/livro${qs(pagina === null ? { centro } : { centro, pagina })}`);
+/** o livro de um centro: sem página, a última (a de agora). `base`: o endereço do conjunto (os departamentos ou o tesouro, LIVROS) */
+export const lerLivroDoCentro = (centro: number, pagina: number | null, base = BASE) =>
+  pedir<LivroCentro & { sucesso: true }>(`${base}/livro${qs(pagina === null ? { centro } : { centro, pagina })}`);
 export const lancarNoCentro = (tipo: TipoDoLancamento, d: { readonly centro: number; readonly dia: string; readonly categoria: CategoriaEntrada | null;
-  readonly valor: string; readonly descricao: string; readonly comprovante: Comprovante | null }) =>
-  pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/${tipo === "ENTRADA" ? "entrada" : "saida"}`, { metodo: "POST", corpo: {
+  readonly valor: string; readonly descricao: string; readonly comprovante: Comprovante | null }, base = BASE) =>
+  pedir<{ sucesso: true; id: number; mensagem: string }>(`${base}/${tipo === "ENTRADA" ? "entrada" : "saida"}`, { metodo: "POST", corpo: {
     centro: d.centro, dia: d.dia, valor: d.valor, descricao: d.descricao, ...(tipo === "ENTRADA" ? { categoria: d.categoria } : {}),
     ...(d.comprovante ? { comprovante: { tipo: d.comprovante.tipo, base64: d.comprovante.base64, nome: d.comprovante.nome } } : {}) } });
-export const estornarNoCentro = (movimento: number, motivo: string) =>
-  pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/estornar`, { metodo: "POST", corpo: { movimento, motivo } });
-export const lerComprovanteDoMovimento = (id: number) => pedir<{ sucesso: true; url: string; tipo: string }>(`${BASE}/comprovante-movimento${qs({ id })}`);
+export const estornarNoCentro = (movimento: number, motivo: string, base = BASE) =>
+  pedir<{ sucesso: true; id: number; mensagem: string }>(`${base}/estornar`, { metodo: "POST", corpo: { movimento, motivo } });
+export const lerComprovanteDoMovimento = (id: number, base = BASE) =>
+  pedir<{ sucesso: true; url: string; tipo: string }>(`${base}/comprovante-movimento${qs({ id })}`);
+
+/** o mesmo livro serve a dois conjuntos de centros: os departamentos e as secretarias (#86) e os 3 centros do tesouro (parte 9, #126; o que entra
+ *  neles é o rateio, por isso só a saída). O endereço no servidor, o título no celular, o botão de voltar ao painel, o que se lança e os textos. */
+export type ConjuntoDoLivro = "departamentos" | "tesouro";
+export interface LivroDoConjunto {
+  readonly base: string; readonly tituloCelular: string; readonly voltar: string; readonly tipos: readonly TipoDoLancamento[];
+  readonly botaoCelular: string; readonly exemploDaSaida: string; readonly exemploDoMotivo: string; readonly naoLanca: string;
+}
+export const LIVROS: Readonly<Record<ConjuntoDoLivro, LivroDoConjunto>> = {
+  departamentos: { base: BASE, tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", tipos: ["ENTRADA", "SAIDA"],
+    botaoCelular: "Lançar uma entrada ou uma saída", exemploDaSaida: "o aluguel do ônibus do congresso", exemploDoMotivo: "lançada em dobro; a nota era de outro departamento",
+    naoLanca: "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral. O Conselho Fiscal confere." },
+  tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", tipos: ["SAIDA"],
+    botaoCelular: "Lançar uma saída", exemploDaSaida: "a energia da Sede administrativa", exemploDoMotivo: "lançada em dobro; a nota era de outro centro de custo",
+    naoLanca: "Quem lança no tesouro é a Tesouraria Geral. O Conselho Fiscal confere." }
+};
 
 /** a linha de baixo do título: "sexta, 15/01/2027, às 16h40 · os centros de custo dos departamentos e das secretarias" */
 export const subDoTituloDepartamentos = (hoje: string, hora: string): string =>
@@ -68,8 +85,11 @@ export function linhaDaSaida(m: MovimentoDoMes): { titulo: string; sub: string; 
 }
 
 /** a caixa do saldo do centro no alto do livro, como a "É dela, na Geral" do extrato do r27: de quem é e o que a Geral não faz com ele */
-export const rotuloDoSaldoDoCentro = (tipo: TipoDoCentro): string => (tipo === "SECRETARIA" ? "É da secretaria, na Geral" : "É do departamento, na Geral");
-export const subDoSaldoDoCentro = (celular: boolean): string => (celular ? "a Geral não gasta" : "a Geral não pode gastar");
+export const rotuloDoSaldoDoCentro = (tipo: TipoDoCentro): string =>
+  (tipo === "GERAL" ? "O saldo do centro de custo" : tipo === "SECRETARIA" ? "É da secretaria, na Geral" : "É do departamento, na Geral");
+/** o centro do tesouro é da própria Geral: só diz onde está o dinheiro */
+export const subDoSaldoDoCentro = (celular: boolean, tipo: TipoDoCentro = "DEPARTAMENTO"): string =>
+  (tipo === "GERAL" ? "na conta geral" : celular ? "a Geral não gasta" : "a Geral não pode gastar");
 
 /** a linha de baixo de cada linha do livro: o dia (só no celular, onde a coluna Dia some), a descrição e "estornada", só o que tem */
 export const subDaLinhaDoLivro = (x: Pick<LinhaLivroCentro, "dia" | "sub" | "estornado">, celular: boolean): string =>

@@ -5,7 +5,7 @@
 // tentativas), por isso não é uma função pura em estatuto.js — mesmo espírito de
 // shared/disciplina.js/shared/vacancia.js.
 const estatuto = require("./estatuto");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, acessoVigente } = require("./dataBrasilia");
 
 // Auditoria de escopo (02/10/2026): a data da tentativa era livre — duas tentativas "de 100 dias atrás" em canais diferentes fabricavam o prazo de 90 dias do Estatuto
 // (Art. 12 §2º) e o procedimento nascia com a defesa de 15 dias já vencida. Agora só vale o dia do registro ou até JANELA_DIAS_TENTATIVA dias para trás (o lançamento
@@ -79,7 +79,7 @@ async function quemPodeHomologar(pool, sql, { excetoMembroId }) {
     SELECT DISTINCT m.MembroId, m.Nome
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId JOIN MembroReferencia m ON m.MembroId = l.MembroId
     WHERE p.Nivel = 'GLOBAL' AND l.EscopoTipo = 'GLOBAL' AND (',' + ISNULL(p.Permissoes, '') + ',') LIKE '%,disciplina,%'
-      AND (l.AtivoAte IS NULL OR l.AtivoAte >= CAST(SYSUTCDATETIME() AS DATE)) AND l.MembroId <> @exceto
+      AND ${acessoVigente("l")} AND l.MembroId <> @exceto
     ORDER BY m.Nome`);
   return r.recordset.map(x => ({ membroId: x.MembroId, nome: x.Nome }));
 }

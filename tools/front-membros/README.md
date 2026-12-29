@@ -1,0 +1,63 @@
+# front-membros — a prova das telas do Membros novo (Svelte) no navegador
+
+O `prova-fila.js` abre a casca de `app/` e o build de verdade de `app/svelte` no Edge sem tela (sempre com
+`--disable-gpu`), com a CSP final, como a Secretaria Geral de mentira, no notebook (1280 px) e no celular (390 px). A rota
+`/api/pre-cadastros` responde com dados de mentira nos formatos reais (`api/shared/preCadastroDb.js`) e cada pedido fica
+gravado; o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`).
+
+## O que prova (a fila de cadastros depois do 409, issues #156 e #157, 11/12/2026)
+
+- **"Já foi resolvido"** (outra pessoa aceitou ou descartou no meio): o cartão sai da fila, o painel fecha e o recado
+  fica à vista no lugar dele, fora do cartão, com o nome da pessoa, até abrir outro (o portão de 11/12/2026, M-4: antes, o
+  recado sumia junto com o cartão).
+- **"Os dados foram guardados"** (#156, a trava presa): o cartão continua aberto com o recado; o "Completar e aceitar" de
+  novo manda a versão **nova** da lista e entra no rol (o aviso da matrícula).
+- Nenhum erro de script da fila em diante.
+
+## O `prova-celular.js` (o Membros no celular, issue #163)
+
+Prova cada caminho que o celular ganhou para fazer o que o notebook faz (a regra de 11/12/2026), a 360, 390 e 412 px, nos perfis
+Geral, área, local, só-ver e membro, com os dados inventados de `dados-celular.js`: o que a tela mostra e o que ela pede ao servidor.
+Desde o portão de 15/12/2026 cada caso termina no **medidor de corte** (`cortes`): o que sai da tela, o botão cujo texto não cabe, a
+palavra quebrada no meio (a caixa mais estreita que a palavra) e as reticências no nome da etapa. Também prova o mapa inteiro da
+importação e o "Voltar ao passo 1", o alvo de 44 px do "Mostrar" do CPF, a pílula marcada à vista, o que cada perfil não pode tocar
+e o cadeado da local de uma congregação só.
+
+Resultado de referência (15/12/2026): **528/528**. No build de antes das correções do portão, 481/528: as 47 falhas são os achados.
+
+## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
+
+Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação
+que a conferência devolve (respostas inventadas no formato de `situacaoConferencia`). Prova a faixa do alto legível em todas (o título,
+a frase e o ícone com contraste de 4,5:1 ou mais contra o fundo) e a de quem saiu do rol como no desenho aprovado (rodada 11, opção 2:
+o vermelho `#B91C1C` com o texto e o ✕ brancos), igual à das outras situações menos a cor. Com `ESTILOS=<arquivo>` grava o estilo
+calculado; com `COMPARAR=<arquivo>` confere que as outras situações e o aviso de erro de `completar-cadastro.html` (a mesma folha de
+estilo) ficaram iguais, propriedade por propriedade.
+
+Resultado de referência (17/12/2026): **144/144** (120 casos e 24 comparações com o estilo de antes). Na `main` de antes da correção,
+92/120: as 28 falhas são a faixa de quem saiu (o texto e o ✕ no mesmo vermelho do fundo, contraste 1:1). Uma mudança de propósito
+em outra situação (a margem do título) é acusada em 24 comparações.
+
+## O `prova-cartas.js` (as Cartas de Trânsito, issue #241)
+
+Abre a Minha vida na igreja › Cartas de trânsito como o membro de mentira, a 1280, 360, 390 e 412 px (não precisa do build do
+front). Prova o caminho, o toque duplo (um pedido só), a lista (tabela no notebook; no celular uma linha por carta, com os botões à
+vista e as datas em dd/mm/aaaa), o Baixar PDF, a impressão em cada situação pela regra de verdade (`api/shared/cartaSituacao.js`),
+a frase de quem não é mais do rol e a lista da secretaria. Com `EDGE=<caminho>` roda em outro Chromium.
+
+Resultado de referência (22/12/2026): **72/72**.
+
+## Como rodar
+
+Pelo PowerShell (pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
+
+```powershell
+$env:PUPPETEER_CORE = "<a pasta do puppeteer-core>"   # sem ela, tools/csp-e2e/node_modules
+node tools/front-membros/prova-fila.js                 # LISTA=1 mostra cada caso; FOTOS=<pasta> guarda a foto do recado
+node tools/front-membros/prova-celular.js              # SO=pessoas,ficha roda só essas; FOTOS=<pasta> guarda as fotos
+node tools/front-membros/prova-cartas.js               # FOTOS=<pasta> guarda as fotos
+node tools/front-membros/prova-conferir.js             # ESTILOS=<arquivo> grava; COMPARAR=<arquivo> compara; FOTOS=<pasta>
+```
+
+Resultado de referência (11/12/2026): **32/32**. No build de antes da correção do M-4, 28/32: caem os 4 casos do recado
+"já foi resolvido" (2 no notebook e 2 no celular).

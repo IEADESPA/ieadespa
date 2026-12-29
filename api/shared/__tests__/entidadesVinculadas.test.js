@@ -294,8 +294,8 @@ describe("a porta da rota /api/entidades-vinculadas", () => {
     quando(/SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA'/, [{ OrgaoId: 3 }]);
     quando(/FROM Assentos WHERE OrgaoId = @orgaoId AND CargoOuFuncao = 'PRESIDENTE'/, [{ AssentoId: 1 }]);
     for (const acao of ["intervencao-decretar", "intervencao-encerrar"]) expect((await chamar(acao, { metodo: "POST", corpo: { intervencaoId: "4" }, token: semFator })).status).toBe(428);
-    // só as leituras do Presidente de hoje (e a caducidade da rotina): nada de intervenção lida nem gravada
-    expect(mockConsultas.filter((c) => !/CaducadaEm = @h|DIRETORIA_EXECUTIVA|CargoOuFuncao = 'PRESIDENTE'/.test(c.sql))).toHaveLength(0);
+    // só as leituras do Presidente de hoje, na Estrutura e nas cadeiras (e a caducidade da rotina): nada de intervenção lida nem gravada
+    expect(mockConsultas.filter((c) => !/CaducadaEm = @h|DIRETORIA_EXECUTIVA|CargoOuFuncao = 'PRESIDENTE'|FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'GERAL'/.test(c.sql))).toHaveLength(0);
     // e quem não é o Presidente recebe 403 sem passar pela confirmação
     mockRegras = [];
     quando(/SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA'/, [{ OrgaoId: 3 }]);

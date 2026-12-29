@@ -58,4 +58,5 @@ const CODIGO = "OFERTA_CULTO_DEPARTAMENTO";
   const depois = await escalar("SELECT COUNT(*) FROM LancamentosTesouraria");
   ok(depois - antes === 3, "exatamente 3 lançamentos novos (oferta, dízimo e a conta confirmada) — nada a mais, nada a menos", `${antes} → ${depois}`);
   fim("e2e-81 oferta de culto do departamento (migração 172)");
-})().catch((e) => { console.log("ERRO", e.message); fim("e2e-81 (abortado)"); });
+// o roteiro que para no meio conta como falha (antes, o fim() devolvia o código 0: a issue #185)
+})().catch((e) => { console.log("ERRO", e.message); ok(false, "o roteiro parou no meio", String(e && e.message)); fim("e2e-81 (abortado)"); });

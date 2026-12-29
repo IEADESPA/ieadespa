@@ -195,6 +195,21 @@ async function disparar(chamadas) {
   ok(semBloco1.status === 422 && /Não há bloco/.test(semBloco1.body.mensagem) && JSON.stringify(semBloco1.body) === JSON.stringify(semBloco2.body),
     "entregar: o bloco que não existe responde igual, seja qual for a matrícula", { semBloco1: semBloco1.body, semBloco2: semBloco2.body });
   ok((await retratoFin()) === antesS1, "entregar: as recusas da matrícula não gravaram nada");
+  // #91: a lista do "Entregue a" é a liderança ATIVA da congregação escolhida. Quem lidera outra congregação e quem já saiu da liderança desta têm a
+  // mesma recusa da matrícula que não existe, e nada se grava
+  const deOutra = await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: CENTRAL, pessoa: { membroId: TESOUREIRA_LOCAL } });
+  ok(deOutra.status === 422 && JSON.stringify(deOutra.body) === JSON.stringify(semCadastro.body),
+    "entregar: quem é da liderança de outra congregação tem a mesma recusa da matrícula que não existe", deOutra.body);
+  // (uma linha de liderança por pessoa, UX_Lideranca_Membro: quem saiu é alguém que ainda não tinha nenhuma)
+  const SAIU = Number(await escalar(`SELECT TOP 1 m.MembroId FROM MembroReferencia m WHERE m.MembroId NOT IN (${TESOUREIRA_LOCAL}, ${TESOUREIRO_GERAL})
+    AND NOT EXISTS (SELECT 1 FROM Lideranca l WHERE l.MembroId = m.MembroId) ORDER BY m.MembroId`));
+  await q(`INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, AtivoAte) SELECT TOP 1 @m, PapelId, 'CONGREGACAO', @c, '2020-01-31' FROM Papeis WHERE Nome = 'Tesoureiro'`,
+    { m: SAIU, c: CENTRAL });
+  const jaSaiu = await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: CENTRAL, pessoa: { membroId: SAIU } });
+  ok(SAIU > 0 && jaSaiu.status === 422 && JSON.stringify(jaSaiu.body) === JSON.stringify(semCadastro.body),
+    "entregar: quem já saiu da liderança da congregação tem a mesma recusa da matrícula que não existe", { SAIU, resposta: jaSaiu.body });
+  await q(`DELETE FROM Lideranca WHERE MembroId = @m`, { m: SAIU });
+  ok((await retratoFin()) === antesS1, "entregar: as recusas da liderança de outra congregação e da que já saiu não gravaram nada");
   const livro = await q(`SELECT l.Tipo, l.CongregacaoId, l.PessoaMembroId, l.PessoaNome, l.LevadoPelaArea, l.PrimeiraFolha, l.UltimaFolha, l.BlocoPrimeiraFolha,
            b.PrimeiraFolha AS BlocoPrimeira, b.UltimaFolha AS BlocoUltima
     FROM FinLivroBlocos l JOIN FinBlocos b ON b.BlocoId = l.BlocoId WHERE l.Tipo = 'SAIDA' ORDER BY l.RegistroId`);
@@ -272,7 +287,7 @@ async function disparar(chamadas) {
   const b = r.body.blocos.find((x) => x.numero === 1401);
   ok(b && b.situacao === "em-uso" && b.usadas === 1 && b.livres === 49 && b.congregacao.nome === "Vila Nova E2E" && b.primeiraFolha === 70051 && b.ultimaFolha === 70100, "o 1.401: em uso, 1 usada e 49 livres, de Vila Nova", b);
   ok(r.body.blocos.find((x) => x.numero === 1402).situacao === "esperando", "o 1.402: esperando (entregue, nenhuma folha usada)");
-  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000 } }),
+  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000, pulados: 0 } }),
     "o quadro do lote: 200 blocos, 10.000 folhas, chegaram 5.000 e faltam 5.000 (como no desenho)", r.body.resumo);
   ok((await GET(H, "", geral, { pagina: 5 })).body.blocos.length === 40 && (await GET(H, "", geral, { pagina: 6 })).body.blocos.length === 0, "a página 5 é a última");
   // revisão de fora (E2/L4): a página além do fim devolve a contagem certa (a tela volta para a última), na Geral e na congregação (o escopo

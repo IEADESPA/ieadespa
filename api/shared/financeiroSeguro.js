@@ -50,15 +50,25 @@ function lerBase64(base64) {
 
 // Trava de aplicação (sp_getapplock) DENTRO de uma transação: só uma geração por vez de cada rotina de dinheiro. `novaRequisicao` é () => new sql.Request(transaction).
 // O resultado do sp_getapplock é conferido (negativo = não conseguiu a trava dentro da espera): sem isso, a espera esgotada seguiria como se tivesse travado.
-async function obterTrava(novaRequisicao, recurso, esperaMs = 15000) {
-  const r = await novaRequisicao()
-    .input("recurso", sql.NVarChar(50), recurso)
-    .input("espera", sql.Int, esperaMs)
-    .query(`DECLARE @resultado INT;
-            EXEC @resultado = sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @espera;
-            SELECT @resultado AS resultado`);
+// A espera padrão (ESPERA_TRAVA_MS, 12 s) fica ABAIXO dos 15 s que o driver (mssql) põe em todo pedido sem limite próprio: a recusa vem da própria trava
+// ("não veio": quem chama responde o 409 "tente de novo"), não do corte do pedido. E o pedido da trava cortado mesmo assim (ETIMEOUT) também é "não veio"
+// (#153, portão de 10/12/2026: com 15 s, o corte podia chegar antes e o "tente de novo" virava um erro 500).
+const ESPERA_TRAVA_MS = 12000;
+async function obterTrava(novaRequisicao, recurso, esperaMs = ESPERA_TRAVA_MS) {
+  let r;
+  try {
+    r = await novaRequisicao()
+      .input("recurso", sql.NVarChar(50), recurso)
+      .input("espera", sql.Int, esperaMs)
+      .query(`DECLARE @resultado INT;
+              EXEC @resultado = sp_getapplock @Resource = @recurso, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @espera;
+              SELECT @resultado AS resultado`);
+  } catch (e) {
+    if (e && e.code === "ETIMEOUT") return false;
+    throw e;
+  }
   const linha = r && r.recordset && r.recordset[0];
   return !!linha && Number(linha.resultado) >= 0;
 }
 
-module.exports = { TAMANHO_MAXIMO_BYTES, mesReferenciaValido, dataIsoValida, soDigitos, mascararCpf, idOpcional, lerBase64, obterTrava };
+module.exports = { TAMANHO_MAXIMO_BYTES, mesReferenciaValido, dataIsoValida, soDigitos, mascararCpf, idOpcional, lerBase64, ESPERA_TRAVA_MS, obterTrava };

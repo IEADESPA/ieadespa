@@ -173,7 +173,8 @@ async function principal() {
   await q("DELETE FROM SolicitacoesEdicaoPessoa WHERE MembroId = 930600");
   await q("INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) VALUES (930600, '2026-01-10', N'EM_ANDAMENTO')");
   cb = (await comparar("area1", 930200, 930600)).body;
-  ok(!cb.podeJuntar && /Secretaria Geral/.test(cb.bloqueios.join(" ")), "registro reservado (disciplina): a área não junta", cb.bloqueios);
+  // #141 (a decisão A do responsável, 17/12/2026): o registro reservado não impede mais; a resposta é a mesma de uma dupla sem ele (o e2e-107 prova o resto)
+  ok(cb.podeJuntar === true && cb.bloqueios.length === 0, "registro reservado (disciplina): a área junta como qualquer outra dupla", cb.bloqueios);
   ok(!JSON.stringify(cb).match(/disciplin|processo disciplinar|EM_ANDAMENTO/i), "e a mensagem não diz que é processo disciplinar");
   const cbg = (await comparar("geral", 930200, 930600)).body;
   ok(cbg.podeJuntar === true, "a Geral pode juntar mesmo assim", cbg.bloqueios);
@@ -292,13 +293,14 @@ async function principal() {
   ok((await retratoDupla()) === antesDupla, "TUDO voltou como era (presenças com o mesmo id, vínculos, credenciais e vias, pendências e as duas fichas)");
   ok(Number(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 930600")) === 0, "o número saiu da lista de livres");
   ok((await F("geral", "desfazer", { metodo: "POST", corpo: { juncaoId: r3.body.juncaoId, motivo: "de novo" } })).status === 409, "desfazer de novo: 409");
-  // a ficha que ficou foi mexida depois da junção: não desfaz
+  // a ficha que ficou foi mexida depois da junção: a Geral desfaz assim mesmo e o que mudou depois fica (a decisão do responsável de 17/12/2026)
   const c4 = (await comparar("geral", 930200, 930600)).body;
   const r4 = await juntar("geral", 930200, 930600, {}, c4.versao);
   ok(r4.body && r4.body.sucesso, "juntou de novo (Geral)");
   await q("UPDATE MembroReferencia SET Telefone = N'(91) 90000-0000' WHERE MembroId = 930200");
   const d4 = await F("geral", "desfazer", { metodo: "POST", corpo: { juncaoId: r4.body.juncaoId, motivo: "depois de mexer" } });
-  ok(d4.status === 409 && /alterada depois/.test(d4.body.mensagem), "a ficha mexida depois: não desfaz (diz por quê)", d4.body && d4.body.mensagem);
+  ok(d4.status === 200 && /alterada depois/.test(d4.body.mensagem) && (await existe(930600))
+    && (await escalar("SELECT Telefone FROM MembroReferencia WHERE MembroId = 930200")) === "(91) 90000-0000", "a ficha mexida depois: desfaz, o que mudou fica e a resposta diz", d4.body && d4.body.mensagem);
 
   console.log("== a falha no meio não deixa nada pela metade ==");
   await ficha(931100, "Rui Barbosa Falha", cong.VN, { nasc: "1950-01-01", sexo: "M" });

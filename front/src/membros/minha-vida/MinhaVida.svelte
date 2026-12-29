@@ -30,13 +30,13 @@
     { chave: "linha", rotulo: "Minha linha do tempo", icone: "relogio" }, { chave: "dados", rotulo: "Meus dados", icone: "pessoa" },
     { chave: "familia", rotulo: "Família", icone: "pessoas" }, { chave: "vida", rotulo: "Vida espiritual", icone: "coracao" },
     { chave: "igreja", rotulo: "Na igreja", icone: "igreja" }, { chave: "contato", rotulo: "Contato e endereço", icone: "celular" },
-    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "dizimos", rotulo: "Meus dízimos", icone: "recibo" },
+    { chave: "carteirinha", rotulo: "Minha carteirinha", icone: "cartao" }, { chave: "dizimos", rotulo: "Minhas contribuições", icone: "recibo" },
     { chave: "transferencias", rotulo: "Minhas transferências", icone: "seta" },
     { chave: "sugestoes", rotulo: "Minhas sugestões", icone: "lapis" }, { chave: "ebd", rotulo: "Escola Bíblica", icone: "livro" }
   ];
   const TITULOS: Record<Parte, string> = { linha: "Minha linha do tempo", dados: "Meus dados", familia: "Família", vida: "Vida espiritual", igreja: "Na igreja",
     contato: "Contato e endereço", transferencias: "Minhas transferências", sugestoes: "Minhas sugestões", sugerir: "Sugerir alteração", carteirinha: "Minha carteirinha",
-    dizimos: "Meus dízimos" };
+    dizimos: "Minhas contribuições" };
 
   const mat = ponte().sessao().matricula;
   const PARTES: readonly Parte[] = ["linha", "dados", "familia", "vida", "igreja", "contato", "transferencias", "sugestoes", "sugerir", "carteirinha", "dizimos"];
@@ -44,8 +44,10 @@
   let parte = $state<Parte>((PARTES as readonly string[]).includes(inicial.split(":")[0] ?? "") ? (inicial.split(":")[0] as Parte) : "linha");
   let tentativaCart = $state(0);
   let tentativaDiz = $state(0);
-  // os Meus dízimos (r22 do membro) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha ficha" e, no celular, sem as pílulas
+  // Minhas contribuições (r37, parte 11a do Financeiro; o "Meus dízimos" da r22 cresceu) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha
+  // ficha" e, no celular, sem as pílulas. Têm 2 páginas: a lista e a do Pix ("Minha vida › Minhas contribuições › Pix")
   const paginaCheia = $derived(parte === "dizimos");
+  let paginaDiz = $state<"lista" | "pix">("lista");
   let campoSugerir = $state<string | null>(inicial.startsWith("sugerir:") ? inicial.slice(8) : null);
 
   interface CampoMembro { chave: string; rotulo: string; grupo: string; tipo: string; opcoes: string[] | null; modo: "MUDA" | "SUGERE" | "NAO"; sugestaoPendente: boolean }
@@ -77,6 +79,28 @@
     if (t.ok) { transf = t.dados; falhas.transf = ""; } else falhas.transf = t.mensagem;
   }
   void carregar();
+  // F4 (a resposta dele de 03/12): o cartão pequeno "Termo de posse para aceitar" abre o meu termo (a tela do módulo Estrutura, pela casca); depois do
+  // aceite, o mesmo cartão leva ao termo aceito (o PDF) enquanto o mandato vale. A casca antiga, sem abrirMeuTermo, não mostra o cartão.
+  interface TermoMeu { termoId: number; ano: number; cargo: string; aceito: boolean }
+  let termos = $state<TermoMeu[]>([]);
+  // a resposta sem a lista (um servidor antigo, a API simulada das provas) vale como "nenhum termo": a Minha vida de todo membro não pode cair por isso
+  // (o R-2 da reconferência de 16/12/2026)
+  if (typeof ponte().abrirMeuTermo === "function") void pedir<{ lista?: TermoMeu[] }>("/termos-posse/meus").then((r) => {
+    if (r.ok) termos = Array.isArray(r.dados?.lista) ? r.dados.lista : [];
+  });
+  const termoDoCartao = $derived(termos.find((t) => !t.aceito) ?? termos[0] ?? null);
+  // F6d (r36-varios): quem tem cargo vê, embaixo do termo, o cartão "O meu acesso no sistema" (a tela da Estrutura, pela casca), com os cargos dele; quem
+  // não tem cargo não vê o cartão. A casca antiga, sem abrirMeuAcesso, também não.
+  interface CargoCurto { titulo: string; nivel: string }
+  let meusCargos = $state<CargoCurto[]>([]);
+  // F6e (r36-vago "saiu"): o cargo que acabou há pouco pela disciplina ou pela candidatura: o aviso, "O que continua" e "O seu cargo" no alto
+  interface CargoQueAcabou { aviso: { forte: string; texto: string }; fatos: [string, string][] }
+  let acabou = $state<CargoQueAcabou | null>(null);
+  if (typeof ponte().abrirMeuAcesso === "function") void pedir<{ cargos?: CargoCurto[]; acabou?: CargoQueAcabou | null }>("/termos-posse/meu-acesso").then((r) => {
+    if (r.ok) { meusCargos = Array.isArray(r.dados?.cargos) ? r.dados.cargos : []; acabou = r.dados?.acabou ?? null; }
+  });
+  const resumoDoAcesso = $derived(meusCargos.length === 1 ? meusCargos[0]!.titulo
+    : meusCargos.every((c) => c.nivel !== "SEM_CARGO") ? `${meusCargos.length} cargos, cada um no nível dele` : `${meusCargos.length} acessos, cada um no nível dele`);
   // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; os Meus dízimos (r22) com o menu aberto; ao sair, volta a
   // escolha da pessoa
   $effect(() => { ponte().menuRecolhido(paginaCheia ? null : true); });
@@ -97,14 +121,20 @@
   $effect(() => {
     const p = ponte();
     const titulo = parte === "sugerir" && campoSugerir ? `Sugerir: ${rotuloDe(campoSugerir)}` : TITULOS[parte];
-    // os Meus dízimos têm o título próprio no alto do celular (o r22 do membro)
-    // os Meus dízimos no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (o r22); a pílula "Minha vida" volta à ficha
+    // Minhas contribuições têm o título próprio no alto do celular (a r37)
+    // no celular: o menu (≡) e as pílulas da casca no alto, sem a seta de voltar (a r37); a pílula "Minha vida" volta à ficha. Na página do Pix, a 3ª
+    // migalha e o ← que volta à lista
+    if (paginaCheia && paginaDiz === "pix") {
+      p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo, ir: () => (paginaDiz = "lista") }, { rotulo: "Pix" }], titulo, () => (paginaDiz = "lista"));
+      return;
+    }
     p.trilha([{ rotulo: "Minha vida na igreja", ir: () => irParte("linha") }, { rotulo: titulo }], paginaCheia ? titulo : "Minha vida na igreja",
       paginaCheia ? null : parte === "linha" ? () => p.irMeuPainel("perfil") : () => irParte("linha"));
   });
   function irParte(k: string) {
     if (k === "ebd") { ponte().irMeuPainel("minhaformacao"); return; }
     parte = k as Parte;
+    paginaDiz = "lista";
     if (k !== "sugerir") campoSugerir = null;
     document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
   }
@@ -251,8 +281,43 @@
   </Cartao>
 {/snippet}
 
+<!-- r36-vago "saiu" (o Marcos): o aviso em âmbar; "O que continua" e "O seu cargo" lado a lado (no celular, um embaixo do outro), com a nota -->
+{#snippet cargoAcabou(a: CargoQueAcabou)}
+  <Aviso tom="alerta"><strong>{a.aviso.forte}</strong>{a.aviso.texto}</Aviso>
+  <div class="saiu">
+    <Cartao titulo="O que continua">
+      <ul class="continua">
+        <li><span class="ic-c"><Icone nome="igreja" tam={15} traco={2.2} /></span><span>Minha vida, a agenda e os avisos da igreja, como sempre.</span></li>
+        <li><span class="ic-c"><Icone nome="dinheiro" tam={15} traco={2.2} /></span><span>As suas contribuições e os recibos continuam aqui.</span></li>
+      </ul>
+    </Cartao>
+    <div class="saiu-col">
+      <Cartao titulo="O seu cargo">
+        <dl class="fatos-c">{#each a.fatos as [rot, val] (rot)}<div><dt>{rot}</dt><dd>{val}</dd></div>{/each}</dl>
+      </Cartao>
+      {#if !tela.celular}<p class="nota-c">Para ter um cargo de novo, o caminho é o de todo membro: ser posto no cargo outra vez, com o termo.</p>{/if}
+    </div>
+  </div>
+{/snippet}
+
 {#snippet conteudo()}
   {#if parte === "linha"}
+    {#if acabou}{@render cargoAcabou(acabou)}{/if}
+    {#if termoDoCartao}
+      {@const t = termoDoCartao}
+      <section class="termo" class:aceito={t.aceito}>
+        <Icone nome="doc" tam={20} traco={2} />
+        <span class="t-txt"><strong>{t.aceito ? `Meu termo de posse de ${t.ano}` : "Termo de posse para aceitar"}</strong><small>{t.cargo}{t.aceito ? " · aceito" : ""}</small></span>
+        <Botao tipo={t.aceito ? "texto" : "ouro"} tam="pequeno" onclick={() => ponte().abrirMeuTermo?.(t.termoId)}>{t.aceito ? "Abrir" : "Ler e aceitar"}</Botao>
+      </section>
+    {/if}
+    {#if meusCargos.length}
+      <section class="termo aceito acesso">
+        <Icone nome="chave" tam={20} traco={2} />
+        <span class="t-txt"><strong>O meu acesso no sistema</strong><small>{resumoDoAcesso}</small></span>
+        <Botao tipo="texto" tam="pequeno" onclick={() => ponte().abrirMeuAcesso?.()}>Ver</Botao>
+      </section>
+    {/if}
     <Cartao titulo="A minha vida na Igreja" nota={tela.celular ? "tudo, por inteiro" : "tudo, por inteiro · você vê o mesmo que a secretaria"}>
       {#if falhas.linha && !linha}<Estado tipo="erro" texto={falhas.linha} ontentar={carregar} />{:else if !linha}<Estado tipo="carregando" linhas={5} />{:else if eventos.length}<LinhaTempo {eventos} max={6} />{:else}<Estado tipo="vazio" texto="Nada registrado ainda." />{/if}
       {#if eventos.length > 6}<Botao tipo="texto" onclick={() => irParte("vida")}>Ver tudo ({eventos.length})</Botao>{/if}
@@ -369,8 +434,8 @@
     </Cartao>
     {#if eventos.filter((e) => e.categoria === "FAMILIA").length}<Cartao titulo="Casamento e filhos"><LinhaTempo eventos={eventos.filter((e) => e.categoria === "FAMILIA")} /></Cartao>{/if}
   {:else if parte === "dizimos"}
-    <!-- os Meus dízimos (o dízimo digital, incremento 4 do Financeiro): baixados só quando a pessoa abre -->
-    {#key tentativaDiz}{#await import("./MeusDizimos.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} nome={linha?.nome ?? ponte().sessao().nome} />{:catch}<Estado tipo="erro" texto="Não deu para abrir os seus dízimos agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
+    <!-- Minhas contribuições (a parte 11a do Financeiro, r37; o dízimo digital do incremento 4 dentro): baixadas só quando a pessoa abre -->
+    {#key tentativaDiz}{#await import("./MinhasContribuicoes.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} pagina={paginaDiz} onpagina={(pg) => (paginaDiz = pg)} />{:catch}<Estado tipo="erro" texto="Não deu para abrir as suas contribuições agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
   {:else if parte === "carteirinha"}
     <!-- a carteirinha digital (passo 8): baixada só quando a pessoa abre -->
     {#key tentativaCart}{#await import("../carteirinhas/MinhaCarteirinha.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} onfechar={() => irParte("linha")} />{:catch}<Estado tipo="erro" texto="Não deu para abrir a carteirinha agora. Confira a internet e tente de novo." ontentar={() => (tentativaCart += 1)} />{/await}{/key}
@@ -398,8 +463,11 @@
 
 <div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
   {#if tela.celular && !paginaCheia}
-    <Pilulas rotulo="Minha ficha" ativa={parte === "linha" || parte === "dados" || parte === "sugestoes" || parte === "carteirinha" ? parte : null} onescolher={(k) => irParte(k)}
-      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Dízimos" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes }]} />
+    <!-- as 5 do desenho primeiro; depois as outras partes do menu "Minha ficha" do notebook, que o celular não tinha (#163): a fileira rola para o lado -->
+    <Pilulas rotulo="Minha ficha" cheias={false} ativa={parte === "sugerir" ? "sugestoes" : parte} onescolher={(k) => irParte(k)}
+      itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Contribuições" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes },
+        { chave: "familia", rotulo: "Família" }, { chave: "vida", rotulo: "Vida espiritual" }, { chave: "igreja", rotulo: "Na igreja" }, { chave: "contato", rotulo: "Contato" },
+        { chave: "transferencias", rotulo: "Transferências" }, { chave: "ebd", rotulo: "Escola Bíblica" }]} />
   {/if}
   <div class="corpo">
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{:else}
@@ -434,6 +502,26 @@
 
 <style>
   .minha { display: flex; flex-direction: column; }
+  /* F6e (r36-vago "saiu") */
+  .saiu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+  .celular .saiu { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .saiu-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .continua { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .continua li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 12.5px; line-height: 1.45; color: var(--sv-texto); }
+  .continua li + li { border-top: 1px solid var(--sv-linha); }
+  .ic-c { width: 22px; height: 22px; flex: none; border-radius: 6px; background: #E8EEFB; color: #1D4ED8; display: flex; align-items: center; justify-content: center; }
+  .fatos-c { display: flex; flex-direction: column; margin: 0; }
+  .fatos-c div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 6px 0; }
+  .celular .fatos-c div { grid-template-columns: 84px minmax(0, 1fr); padding: 5px 0; }
+  .fatos-c div + div { border-top: 1px solid var(--sv-linha); }
+  .fatos-c dt { font-size: 12.5px; color: var(--sv-suave); line-height: 1.4; }
+  .fatos-c dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--sv-titulo); line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+  .nota-c { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--sv-suave); }
+  .termo { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--sv-raio); border: 2px solid var(--sv-ouro); background: var(--sv-ouro-tinta); color: var(--sv-icone); }
+  .termo.aceito { border: 1px solid var(--sv-borda); background: var(--sv-sup); }
+  .t-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .t-txt strong { font-size: 14.5px; color: var(--sv-titulo); }
+  .t-txt small { font-size: 12.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .corpo { display: flex; gap: 16px; align-items: flex-start; }
   .centro { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
   .cab { display: flex; gap: 14px; align-items: center; }

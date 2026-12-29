@@ -1,7 +1,8 @@
 // shared/ambiente.js (FASE 10, Financeiro, I1 do portão da issue #86, 03/12/2026) — a HOMOLOGAÇÃO ou a PRODUÇÃO, pelo NOME DO BANCO: o jeito que o
 // projeto já usa (o api/scripts/semear-homologacao.js só roda num banco cujo nome tem "homolog"; a homologação é o "ieadespa-homolog", migrado
 // pelo fluxo do pull request do ramo homolog). Sem variável nova: é o banco da conexão que decide, e o que não é da homologação é a produção (a
-// regra mais estreita). Quem usa: o dia do livro dos departamentos e das secretarias (shared/finCentros.js, diaDoMovimento).
+// regra mais estreita). Quem usa: a regra da virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o livro dos departamentos e das
+// secretarias, o lançar, o Pix do membro e o repasse.
 const RX_HOMOLOGACAO = /homolog/i;
 
 /** o nome é de um banco da homologação? */

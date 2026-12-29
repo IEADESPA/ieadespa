@@ -144,7 +144,27 @@ describe("GestaoAssentos — o cargo fixo ocupado na corrida (UX_Assentos_CargoA
     quando(/SELECT MembroId, SituacaoMembro FROM MembroReferencia WHERE MembroId = @id/, [{ MembroId: 40 }]);
     quando(/SELECT OrgaoId, Sigla FROM Orgaos WHERE OrgaoId = @id/, [{ OrgaoId: 3, Sigla: "DIRETORIA_EXECUTIVA" }]);
     quando(/SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId/, []);                                        // a conferência de cargoJaOcupado ainda vê o cargo livre
+    quando(/sp_getapplock/, [{ resultado: 0 }]);                                                            // (#242) a mesma trava da posse na Estrutura
   };
+  const pedir = () => chamar(hAssentos, { metodo: "POST", token: GERAL(["pessoas"]), corpo: { membroId: 40, orgaoId: 3, tipoAssento: "FUNCAO", cargoOuFuncao: "PRESIDENTE" } });
+  test("as conferências e a gravação correm na transação da trava dos cargos da Geral, pega antes de conferir (#242)", async () => {
+    regras();
+    quando(/INSERT INTO Assentos/, [{ AssentoId: 77 }]);
+    await pedir();
+    const i = (re) => mockConsultas.findIndex((c) => re.test(c.sql));
+    expect(mockConsultas[i(/sp_getapplock/)].inputs.recurso).toBe("estrutura-cargos-da-geral");
+    const ordem = [/<<BEGIN>>/, /sp_getapplock/, /SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId/, /INSERT INTO Assentos/, /<<COMMIT>>/].map(i);
+    expect(ordem.every((x) => x >= 0) && ordem.every((x, k) => !k || x > ordem[k - 1])).toBe(true);
+    expect(mockConsultas.slice(ordem[0] + 1, ordem[4]).every((c) => c.emTransacao)).toBe(true);
+  });
+  test("com uma posse em curso na Estrutura (a trava ocupada), pede para tentar de novo e nada é gravado", async () => {
+    quando(/sp_getapplock/, [{ resultado: -1 }]);
+    regras();
+    const r = await pedir();
+    expect([r.body.sucesso, r.body.mensagem]).toEqual([false, expect.stringMatching(/Tente de novo/)]);
+    expect(mockConsultas.some((c) => /INSERT INTO Assentos/.test(c.sql))).toBe(false);
+    expect(mockConsultas.some((c) => /<<ROLLBACK>>/.test(c.sql))).toBe(true);
+  });
   test("dois pedidos para o mesmo cargo: o segundo INSERT é recusado pelo banco → 409 amigável, sem auditoria", async () => {
     regras();
     quando(/INSERT INTO Assentos/, lancar(erroUnico("UX_Assentos_CargoAtivo")));
@@ -203,24 +223,17 @@ describe("GestaoComissoes — a mesma pessoa ativa duas vezes na comissão (UX_C
 describe("GestaoCatalogos — nome/sigla/código repetido (UX_Congregacoes_Nome e demais das migrações 127 e 130)", () => {
   // cada catálogo pede a permissão da própria área (pessoas, permissoes, financeiro...): o geral do teste tem todas
   const criar = (catalogo, corpo) => chamar(hCatalogos, { metodo: "POST", token: GERAL(["pessoas", "permissoes", "financeiro", "disciplina", "mediacao", "estrutura", "catalogos"]), ligado: { catalogo }, corpo });
-  test("congregação homônima ao criar → 409 com a frase da congregação (e nada na trilha)", async () => {
-    quando(/INSERT INTO Congregacoes/, lancar(erroUnico("UX_Congregacoes_Nome")));
-    const r = await criar("congregacoes", { nome: "Sede" });
+  test("renomear congregação para um nome que já existe (UPDATE) → 409 com a frase da congregação (e nada na trilha)", async () => {
+    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 3, Nome: "Betel" }]);
+    quando(/UPDATE Congregacoes SET/, lancar(erroUnico("UX_Congregacoes_Nome")));
+    const r = await criar("congregacoes", { id: 3, nome: "Sede" });
     expect(r.status).toBe(409);
     expect(r.body.sucesso).toBe(false);
     expect(r.body.mensagem).toMatch(/Já existe uma congregação com esse nome/);
     expect(registrarAuditoria).not.toHaveBeenCalled();
   });
-  test("renomear congregação para um nome que já existe (UPDATE) → 409", async () => {
-    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 3, Nome: "Betel" }]);
-    quando(/UPDATE Congregacoes SET/, lancar(erroUnico("UX_Congregacoes_Nome")));
-    const r = await criar("congregacoes", { id: 3, nome: "Sede" });
-    expect(r.status).toBe(409);
-    expect(r.body.mensagem).toMatch(/congregação com esse nome/);
-  });
   test("cada índice dos cadastros tem a SUA frase; um índice desconhecido (ou chave primária) cai na frase genérica, ainda 409", async () => {
     const casos = [
-      ["congregacoes", "INSERT INTO Congregacoes", "UX_Congregacoes_Slug", /endereço no site/],
       ["cargosMinisteriais", "INSERT INTO CargosMinisteriais", "UX_CargosMinisteriais_Sigla", /cargo ministerial com essa sigla/],
       ["departamentos", "INSERT INTO Departamentos", "UX_Departamentos_Sigla", /departamento com essa sigla/],
       ["papeis", "INSERT INTO Papeis", "UX_Papeis_Nome", /papel com esse nome/],
@@ -229,7 +242,7 @@ describe("GestaoCatalogos — nome/sigla/código repetido (UX_Congregacoes_Nome 
       ["prazos", "INSERT INTO Prazos", "UX_Prazos_Sigla", /prazo com essa sigla/],
       ["funcionalidades", "INSERT INTO Funcionalidades", "UX_Funcionalidades_Chave", /funcionalidade com essa chave/],
       ["orgaosLocais", "INSERT INTO OrgaosLocais", "UX_OrgaosLocais_Unidade_Sigla", /unidade já tem um órgão com essa sigla/],
-      ["areas", "INSERT INTO Areas", "PK__Areas__abc", /Já existe um registro com esses dados neste cadastro/]
+      ["regioes", "INSERT INTO Regioes", "PK__Regioes__abc", /Já existe um registro com esses dados neste cadastro/]
     ];
     for (const [catalogo, insert, indice, frase] of casos) {
       mockRegras = []; mockConsultas = [];
@@ -240,19 +253,19 @@ describe("GestaoCatalogos — nome/sigla/código repetido (UX_Congregacoes_Nome 
     }
   });
   test("criar a unidade já cria os órgãos territoriais: se outro pedido criou o mesmo órgão no meio (UX_OrgaosLocais_Unidade_Sigla), segue em frente e a unidade é criada", async () => {
-    quando(/INSERT INTO Congregacoes/, [{ CongregacaoId: 8 }]);
-    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 8, Nome: "Nova" }]);
+    quando(/INSERT INTO Regioes/, [{ RegiaoId: 8 }]);
+    quando(/SELECT \* FROM Regioes WHERE RegiaoId = @id/, [{ RegiaoId: 8, Nome: "Nova" }]);
     quando(/IF NOT EXISTS \(SELECT 1 FROM OrgaosLocais/, lancar(erroUnico("UX_OrgaosLocais_Unidade_Sigla")));
-    const r = await criar("congregacoes", { nome: "Nova" });
+    const r = await criar("regioes", { nome: "Nova" });
     expect(r.status).toBe(200);
     expect(r.body.sucesso).toBe(true);
     expect(registrarAuditoria).toHaveBeenCalledTimes(1);
   });
   test("na criação automática, uma falha que NÃO é de unicidade não é engolida", async () => {
-    quando(/INSERT INTO Congregacoes/, [{ CongregacaoId: 8 }]);
-    quando(/SELECT \* FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 8, Nome: "Nova" }]);
+    quando(/INSERT INTO Regioes/, [{ RegiaoId: 8 }]);
+    quando(/SELECT \* FROM Regioes WHERE RegiaoId = @id/, [{ RegiaoId: 8, Nome: "Nova" }]);
     quando(/IF NOT EXISTS \(SELECT 1 FROM OrgaosLocais/, lancar(falhaComum()));
-    await expect(criar("congregacoes", { nome: "Nova" })).rejects.toThrow("Timeout expired");
+    await expect(criar("regioes", { nome: "Nova" })).rejects.toThrow("Timeout expired");
   });
   test("o caminho comum não muda: cadastro novo grava e responde 200", async () => {
     quando(/INSERT INTO Departamentos/, [{ DepartamentoId: 4 }]);

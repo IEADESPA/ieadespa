@@ -101,7 +101,10 @@ function estatisticas(plano, T) {
   // modelo de respostas e plano: sempre a partir da ORIGINAL; ficam guardados pelo hash dela
   // (mude VERSAO_PLANO quando o instrumento/cobertor mudar de um jeito que altere o transcrito; ou use --redescobrir)
   // v2 (07/10/2026, vD.6): o retrato ganhou a rolagem lateral e a largura da janela (instrumento.js) — transcritos antigos não comparam
-  const VERSAO_PLANO = "v3";   // v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
+  // v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
+  // v4 (17/12/2026, #183): a espera conta a carga do módulo Svelte (cobertor.js) — a 1ª rodada feita com a espera antiga
+  // pode ter parado em "Abrindo Finanças…" e, comparada com a espera nova, vira divergência falsa
+  const VERSAO_PLANO = "v4";
   // --celular: janela de celular (360×740); plano e transcritos próprios (a tela descoberta é outra: gaveta do menu, tabelas roláveis)
   const celular = !!o.celular;
   const chave = sha(fs.readFileSync(path.join(original, "index.html")) + textoFront(original) + VERSAO_PLANO + perfis.join(",") + (celular ? "|celular" : ""));

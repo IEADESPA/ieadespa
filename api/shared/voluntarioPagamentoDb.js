@@ -8,7 +8,7 @@
 // e o termo pendente já é cobrado pela v7.5).
 "use strict";
 const { sql } = require("./db");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("./dataBrasilia");
 const vp = require("./voluntarioPagamento");
 
 const LIMITE_BUSCA = 15;
@@ -48,7 +48,7 @@ async function fatosDoFornecedor(pool, { fornecedorId, descricao = "", hoje = ho
   if (f.Tipo === "PF") {
     // A data da solicitação em Brasília (UTC-3): a semana do pagamento é a do calendário da Igreja.
     datas = (await pool.request().input("id", sql.Int, fornecedorId).input("janela", sql.Int, janela).query(`
-      SELECT CONVERT(varchar(10), DATEADD(HOUR, -3, s.SolicitadoEm), 23) AS Data
+      SELECT ${diaBrasiliaSql("s.SolicitadoEm")} AS Data
       FROM SaidasTesouraria s
       WHERE s.FornecedorId = @id AND s.Status NOT IN ('REJEITADA', 'CANCELADA') AND s.SolicitadoEm >= DATEADD(DAY, -@janela, SYSUTCDATETIME())`)).recordset.map((x) => x.Data);
   }

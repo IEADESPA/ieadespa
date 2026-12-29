@@ -23,24 +23,32 @@ describe("a coluna \"Entrega\" dos lançamentos da área: o jeito do repasse (o 
   });
 });
 
-describe("até a parte 8 (o cadastro das despesas congregacionais), o fechamento é provisório (I5 do portão de 03/12)", () => {
-  test("o fechamento do mês sai sem as despesas e marcado provisório", () => {
-    expect(r.DESPESAS_NO_FECHAMENTO).toBe(false);
-    expect(r.fechamentoDoMes(1652000)).toEqual({ arrecadado: 1652000, despesas: 0, liquido: 1652000, parteGeral: 991200, provisorio: true });
+describe("o fechamento do mês, com as despesas congregacionais no sistema (#217): nenhum novo é provisório", () => {
+  test("sem despesa fixa, a conta é a de antes (60% do arrecadado), só que não é mais provisória", () => {
+    expect(r.fechamentoDoMes(1652000)).toEqual({ arrecadado: 1652000, despesas: 0, liquido: 1652000, parteGeral: 991200, provisorio: false });
   });
-  test("a mensagem do aceite diz que é provisório e que será refeito", () => {
-    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000) }))
-      .toBe("Recibo 2026-0002. O relatório de novembro fechou provisório: saiu do saldo de Vila Nova a parte da Geral sobre o arrecadado inteiro, "
-        + "R$ 144,00, porque as despesas congregacionais ainda não entram no sistema. Quando entrarem, este fechamento é refeito.");
+  // a decisão de 11/12/2026 (com o rateio por repasse): a parte da Geral de cada repasse sai do saldo da congregação quando a Geral o confere;
+  // o último diz a parte do mês e a deste repasse (a dos outros já saiu)
+  test("a mensagem do aceite diz a parte do mês e a deste repasse", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000), parte: 6000 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou: a parte da Geral do mês é R$ 144,00. Do saldo de Vila Nova saiu agora a parte da Geral "
+        + "deste repasse, R$ 60,00.");
   });
-  test("com as despesas no sistema (a parte 8), a mensagem é a do desenho", () => {
+  test("com despesa fixa no mês: a parte do mês e a deste repasse", () => {
     expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova",
-      fechamento: { ...r.fechamento({ arrecadado: 1652000, despesas: 125000 }), provisorio: false } }))
-      .toBe("Recibo 2026-0002. O relatório de novembro fechou: saiu do saldo de Vila Nova só a parte da Geral, R$ 9.162,00.");
+      fechamento: { ...r.fechamento({ arrecadado: 1652000, despesas: 125000 }), provisorio: false }, parte: 300000 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou: a parte da Geral do mês é R$ 9.162,00. Do saldo de Vila Nova saiu agora a parte da Geral "
+        + "deste repasse, R$ 3.000,00.");
   });
-  test("não é o último: a espécie só entra no saldo", () => {
-    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null }))
+  test("não é o último: a espécie entra no saldo, e a parte da Geral do repasse sai dele", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null, parte: 60000 }))
+      .toBe("Recibo 2026-0001: a espécie entrou no saldo de Vila Nova na Geral, e saiu dele a parte da Geral deste repasse, R$ 600,00.");
+  });
+  test("o repasse que não trouxe dízimo nem oferta (parte R$ 0,00): só a espécie", () => {
+    expect(r.mensagemDoAceite({ recibo: "2026-0001", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: null, parte: 0 }))
       .toBe("Recibo 2026-0001: a espécie entrou no saldo de Vila Nova na Geral.");
+    expect(r.mensagemDoAceite({ recibo: "2026-0002", mes: "2026-11-01", congregacao: "Vila Nova", fechamento: r.fechamentoDoMes(24000), parte: 0 }))
+      .toBe("Recibo 2026-0002. O relatório de novembro fechou: a parte da Geral do mês é R$ 144,00.");
   });
 });
 
@@ -122,6 +130,14 @@ describe("mandar o repasse (a tesouraria da congregação)", () => {
   });
   test("tudo o que ela tem em espécie pode ir (o que ficou de antes também)", () => {
     expect(r.validarMandar({ vaiLevar: "1.930,00", ultimo: false }, { comEla: 193000 }).ok).toBe(true);
+  });
+  test("#159 (o M1 do portão): a espécie com ela negativa (a folha corrigida para menos já tinha ido à Geral) não trava o repasse sem espécie", () => {
+    expect(r.validarMandar({ vaiLevar: "0,00", ultimo: false }, { comEla: -10001, congregacao: "Vila Nova" })).toEqual({ ok: true, vaiLevar: 0, ultimo: false });
+    expect(r.validarMandar({ vaiLevar: "0,01", ultimo: false }, { comEla: -10001, congregacao: "Vila Nova" }))
+      .toEqual({ ok: false, mensagem: "Em espécie, Vila Nova tem R$ 0,00 para levar: confira o valor." });
+    expect(r.validarAceitar({ entregue: "0,00" }, { comEla: -10001, congregacao: "Vila Nova" })).toEqual({ ok: true, entregue: 0 });
+    expect(r.validarAceitar({ entregue: "5,00" }, { comEla: -10001, congregacao: "Vila Nova" }))
+      .toEqual({ ok: false, mensagem: "Vila Nova tem R$ 0,00 em espécie para entregar: confira o valor contado." });
   });
   test.each([
     [{ vaiLevar: "1.930,01", ultimo: false }, "Em espécie, Vila Nova tem R$ 1.930,00 para levar: confira o valor."],

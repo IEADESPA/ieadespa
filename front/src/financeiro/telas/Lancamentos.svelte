@@ -2,7 +2,8 @@
      - A congregação lança (o cadeado "A sua congregação"); a Tesouraria Geral lança por uma congregação de cada vez ("Lançando por · Trocar",
        o seletor comum da r20); a área acompanha ("Vendo · As 12 da área") e abre a planilha de uma congregação só para consultar.
      - Duas vistas: a Planilha (muitas folhas; "Salvar (Ctrl + S)" grava tudo de uma vez, tudo ou nada) e a Linha de lançar (poucas entradas;
-       "Lançar (Enter)" grava a folha). No celular, a linha de lançar em cartão.
+       "Lançar (Enter)" grava a folha). No celular, a linha de lançar em cartão e, desde a #163 (a regra dele de 11/12/2026: toda função do
+       notebook vai ao celular), a tira com o "Dia do lançamento", a folha clicada na lista (abre embaixo dela), a nota e os totais.
      - O "Dia do lançamento" vem com hoje e pode ser outro dia do mês de agora ou do anterior (enquanto o relatório dele não foi mandado), nunca
        depois de hoje: escolher um dia do mês anterior abre a planilha dele. O servidor confere tudo de novo.
      - O que se digitou e não se salvou não se perde sem aviso: trocar de congregação ou de mês pede para salvar ou descartar antes.
@@ -19,12 +20,14 @@
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
   import Vazio from "../partes/Vazio.svelte";
-  import { barra, nivelDaTesouraria } from "../estado.svelte";
+  import { dataBr } from "../../comum/formato";
+  import { comecoDosLancamentos, vazioDoLancar } from "../vazios";
+  import { barra, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
-    diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, rascunhoNovo,
-    rascunhoVazio, salvarLinhas, totaisComRascunhos, type Rascunho
+    diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, podeCorrigirFolha,
+    rascunhoNovo, rascunhoVazio, salvarLinhas, semFolhaEmBranco, totaisComRascunhos, type Rascunho
   } from "../lancamentos";
   import Tira from "./lancamentos/Tira.svelte";
   import Planilha from "./lancamentos/Planilha.svelte";
@@ -74,7 +77,12 @@
   let pixMudou = false;
   let pedido = 0;
 
-  const lancavel = $derived(planilha?.lancavel === true);
+  /** quem só vê o Financeiro (#142, o Secretário Geral) abre a planilha para consultar, como a área: nada se digita nem se desfaz */
+  const soVe = soVeOFinanceiro();
+  const lancavel = $derived(planilha?.lancavel === true && !soVe);
+  /** a Geral que só vê acompanha, como a área: "Vendo" no seletor e o título de quem consulta */
+  /** #265: quem é da área e também é o tesoureiro da congregação aberta lança por ela (o servidor diz, em podeLancar); as outras, acompanha */
+  const soAcompanha = $derived((nivel === "area" && planilha?.podeLancar !== true) || soVe);
   /** as folhas reservadas para um Pix (vêm preenchidas) e os Pix esperando a tesouraria (a trava do salvar) */
   const ligadas = $derived(new Map((planilha?.ligadas ?? []).map((x) => [x.folha, x] as const)));
   const paraLigar = $derived(planilha?.paraLigar ?? 0);
@@ -113,22 +121,33 @@
   /** o que vai ao servidor ao salvar: as digitadas e as do Pix que aparecem na planilha */
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
   const digitadas = $derived(Object.values(rascunhos).filter((r) => !rascunhoVazio(r)).length);
+  /** #187: por que não se lança, antes da digitação. Na produção antes da virada, o servidor manda o dia em que se começa (a planilha não é
+   *  lançável); sem folha em branco a digitar (#202: nem a próxima, nem a que ficou para trás), a congregação está sem bloco (nenhum entregue, ou o
+   *  que tinha acabou): o recado de cada nível, com o caminho (quem só vê o Financeiro, #142, recebe o de quem acompanha) */
+  const comecaEm = $derived(planilha?.lancaAPartirDe ?? null);
+  const virada = $derived(comecaEm ? comecoDosLancamentos(comecaEm) : null);
+  const semBloco = $derived(planilha?.congregacao && semFolhaEmBranco(planilha) ? vazioDoLancar(nivel === "area" && !soAcompanha ? "local" : nivel, planilha.congregacao.nome, soVe) : null);
+  /** sem bloco e sem nenhuma linha no mês: o recado fica no lugar da planilha */
+  const soORecado = $derived(!!semBloco && !planilha?.linhas?.length);
 
-  const titulo = $derived(nivel === "area" ? (congregacao ? `Lançamentos de ${congregacao.nome}` : "Lançamentos da área") : "Lançar dízimos e ofertas");
+  const titulo = $derived(soAcompanha ? (congregacao ? `Lançamentos de ${congregacao.nome}` : nivel === "area" ? "Lançamentos da área" : "Lançamentos") : "Lançar dízimos e ofertas");
   const subtitulo = $derived.by(() => {
     if (nivel === "area" && !congregacao) {
       const n = congregacoes.length;
       return `${congregacoes[0]?.area ? `${congregacoes[0].area} · ` : ""}${n} ${n === 1 ? "congregação" : "congregações"} · ${nomeDoMes(area?.mes ?? mesAgora)} de ${(area?.mes ?? mesAgora).slice(0, 4)}`;
     }
     if (!congregacao) return `${diaComSemana(hoje)} · escolha a congregação`;
-    if (!lancavel) return `${nomeDoMes(planilha?.mes ?? mesAgora)} de ${(planilha?.mes ?? mesAgora).slice(0, 4)} · ${congregacao.nome} · ${nivel === "area" ? "a área acompanha" : "só consulta"}`;
+    if (!lancavel) {
+      const quem = nivel === "area" && soAcompanha ? "a área acompanha" : comecaEm && !soVe ? `lança a partir de ${dataBr(comecaEm)}` : "só consulta";
+      return `${nomeDoMes(planilha?.mes ?? mesAgora)} de ${(planilha?.mes ?? mesAgora).slice(0, 4)} · ${congregacao.nome} · ${quem}`;
+    }
     return `${diaComSemana(dia || hoje)} · ${congregacao.nome} · ${nivel === "geral" ? "fica registrado que a Geral lançou" : "a hora entra sozinha ao salvar"}`;
   });
 
   // a barra do alto: "Lançar" no celular (a área: "Lançamentos"; os Dízimos por Pix com o menu, como no r22: a volta à planilha é o "Ver a
   // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
-    barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" ? "Lançamentos" : "Lançar";
+    barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" && soAcompanha ? "Lançamentos" : "Lançar";
     barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
@@ -298,7 +317,7 @@
 <svelte:window onkeydown={teclas} />
 
 {#snippet seletor()}
-  <SeletorCongregacao {nivel} rotulo={nivel === "area" ? "Vendo" : "Lançando por"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
+  <SeletorCongregacao {nivel} rotulo={soAcompanha ? "Vendo" : "Lançando por"} {congregacoes} {atual} {celular} bind:aberto={seletorAberto}
     semEscolha={nivel === "area" ? `As ${congregacoes.length} da ${celular && congregacoes[0]?.area ? congregacoes[0].area : "área"}` : "Escolha a congregação"} onescolher={escolherCongregacao} />
 {/snippet}
 
@@ -325,6 +344,12 @@
   </div>
 {/snippet}
 
+{#snippet avisoVirada()}
+  {#if virada}
+    <div class="aviso-inicio" role="status"><Icone nome="calendario" tam={17} traco={2} /><p><strong>{virada.titulo}</strong> {virada.texto}</p></div>
+  {/if}
+{/snippet}
+
 {#snippet recusaSnip()}
   {#if recusa}
     <div class="recusa" role="alert"><Icone nome="alerta" tam={17} traco={2} /><p>{recusa.mensagem}</p></div>
@@ -334,12 +359,12 @@
 {#snippet folhaClicada()}
   {#if clicada && clicada.situacao === "lancada"}
     {#key clicada.folha}
-      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={lancavel} oncorrigido={() => void corrigido()} />
+      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={!soVe && podeCorrigirFolha(clicada, lancavel)} oncorrigido={() => void corrigido()} />
     {/key}
   {:else if clicada && clicada.situacao === "excecao"}
     <FolhaMarcada {celular} blocoNumero={clicada.bloco} folha={clicada.folha} posicao={clicada.folha - clicada.bloco * 50}
-      destino={(clicada.destino ?? "").toLowerCase() as DestinoFolha} historico={historicoFolha} pode={nivel === "geral"}
-      trava="Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela." nota={nivel === "geral" ? "desfazer pede o motivo" : "só a Tesouraria Geral desfaz"}
+      destino={(clicada.destino ?? "").toLowerCase() as DestinoFolha} historico={historicoFolha} pode={nivel === "geral" && !soVe}
+      trava="Marcou errado? Só a Tesouraria Geral desfaz, com o motivo. Fale com ela." nota={nivel === "geral" && !soVe ? "desfazer pede o motivo" : "só a Tesouraria Geral desfaz"}
       gravando={desfazendo} falta={faltaDesfazer} bind:motivo={motivoDesfazer} ondesfazer={() => void desfazer()} oneditar={() => (faltaDesfazer = "")} />
   {/if}
 {/snippet}
@@ -354,13 +379,22 @@
       {#if carregando && !planilha && !area}<Estado tipo="carregando" linhas={4} />
       {:else if falhaCarga}<Estado tipo="erro" texto={falhaCarga} ontentar={() => void carregar()} />
       {:else if nivel === "area" && !congregacao && area}{@render entradaPixArea()}<Area {celular} {area} onver={escolherCongregacao} />
-      {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto="A Tesouraria Geral lança por uma congregação de cada vez. Fica registrado que a Geral lançou." {celular} />
+      {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto={soVe ? "Escolha em “Vendo” a congregação que quer consultar." : "A Tesouraria Geral lança por uma congregação de cada vez. Fica registrado que a Geral lançou."} {celular} />
       {:else if planilha}
+        {@render avisoVirada()}
         {#if travado}<AvisoDigital n={paraLigar} celular congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
-        <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
-        {@render recusaSnip()}
-        <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro="" {mesSeguinte}
-          onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} />
+        {#if !travado}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} celular />{/if}
+        {#if soORecado && semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} celular />
+        {:else}
+          <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
+          {@render recusaSnip()}
+          <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro="" {mesSeguinte}
+            onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()}
+            clicada={clicada?.folha ?? null} onclicar={(l) => void clicar(l)} folha={folhaClicada} />
+          {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} celular />{/if}
+          <Avisos tipo="nota" mes={planilha.mes} {marcadas} celular />
+          {#if planilha.totais}<Totais totais={totaisComRascunhos(planilha.totais, aGravar)} mes={planilha.mes} {marcadas} celular />{/if}
+        {/if}
       {/if}
     {/if}
   {:else}
@@ -369,7 +403,7 @@
       <div class="acoes">
         {#if nivel === "area" && !congregacao && area}{@render entradaPixArea()}{/if}
         {@render seletor()}
-        {#if congregacao && lancavel}
+        {#if congregacao && lancavel && !soORecado}
           {@render modos()}
           {#if modo === "planilha"}
             {#if travado}<button type="button" class="desligado" disabled><Icone nome="cadeado" tam={14} traco={2.2} />Salvar: ligue antes</button>
@@ -383,13 +417,19 @@
     {#if carregando && !planilha && !area}<Estado tipo="carregando" linhas={6} />
     {:else if falhaCarga}<Estado tipo="erro" texto={falhaCarga} ontentar={() => void carregar()} />
     {:else if nivel === "area" && !congregacao && area}<Area {celular} {area} onver={escolherCongregacao} />
-    {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto="A Tesouraria Geral lança por uma congregação de cada vez: escolha em “Lançando por”. Fica registrado que a Geral lançou." />
+    {:else if !congregacao}<Vazio titulo="Escolha a congregação" texto={soVe ? "Escolha em “Vendo” a congregação que quer consultar." : "A Tesouraria Geral lança por uma congregação de cada vez: escolha em “Lançando por”. Fica registrado que a Geral lançou."} />
     {:else if planilha}
-      {#if modo === "linha" && lancavel}
+      {@render avisoVirada()}
+      {#if soORecado && semBloco}
+        {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />
+        {:else}<Tira tira={null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} />{/if}
+        <Vazio titulo={semBloco.titulo} texto={semBloco.texto} />
+      {:else if modo === "linha" && lancavel}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
         <Avisos tipo="comeco" mes={planilha.mes} {marcadas} />
         <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro={recusa?.mensagem ?? ""} {mesSeguinte}
           onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} />
+        {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} />{/if}
         <Avisos tipo="nota" mes={planilha.mes} {marcadas} />
       {:else}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />
@@ -398,6 +438,7 @@
         <Planilha {planilha} {rascunhos} {novas} {lancavel} erroFolha={recusa?.folha ?? null} clicada={clicada?.folha ?? null} {mesSeguinte} {ligadas}
           onmudar={mudar} onenter={(f) => void proximaLinha(f)} onclicar={(l) => void clicar(l)} />
         {@render folhaClicada()}
+        {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} />{/if}
         <Avisos tipo="nota" mes={planilha.mes} {marcadas} />
         {#if planilha.totais}<Totais totais={totaisComRascunhos(planilha.totais, aGravar)} mes={planilha.mes} {marcadas} />{/if}
       {/if}
@@ -428,14 +469,14 @@
   :global(html[data-tema="escuro"]) .desligado { background: #1A3557; }
   .pix-area { display: flex; align-items: center; gap: 7px; }
   .cel .pix-area { align-self: flex-start; }
-  .recusa, .aviso-troca { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; }
+  .recusa, .aviso-troca, .aviso-inicio { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.4; }
   .recusa { background: var(--sv-atr-fundo); color: var(--sv-atr); font-weight: 600; }
   .recusa :global(svg) { flex: none; }
-  .aviso-troca { background: #FFF8E1; border: 1px solid #F2D27A; color: var(--sv-texto); }
-  :global(html[data-tema="escuro"]) .aviso-troca { background: #2A2410; border-color: #5C4A12; }
-  .aviso-troca > :global(svg) { color: #7A5800; flex: none; }
-  .aviso-troca p { flex: 1; min-width: 0; }
-  .aviso-troca strong { color: var(--sv-titulo); }
+  .aviso-troca, .aviso-inicio { background: #FFF8E1; border: 1px solid #F2D27A; color: var(--sv-texto); }
+  :global(html[data-tema="escuro"]) .aviso-troca, :global(html[data-tema="escuro"]) .aviso-inicio { background: #2A2410; border-color: #5C4A12; }
+  .aviso-troca > :global(svg), .aviso-inicio > :global(svg) { color: #7A5800; flex: none; }
+  .aviso-troca p, .aviso-inicio p { flex: 1; min-width: 0; }
+  .aviso-troca strong, .aviso-inicio strong { color: var(--sv-titulo); }
   .texto { border: 0; background: transparent; color: var(--sv-link); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
   .linha-botao { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-weight: 600; font-size: 13.5px; white-space: nowrap; }
   .cel .aviso-troca { flex-wrap: wrap; }

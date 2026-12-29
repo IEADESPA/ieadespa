@@ -527,6 +527,11 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
       .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)
       .input("ini", sql.Date, pedido.inicio).input("fim", sql.Date, pedido.fim).input("m", sql.Int, pessoa.MembroId);
+    // o cargo que é só da congregação: a ficha travada e conferida de novo, para a transferência no mesmo instante não passar sem se ver
+    if (soDaCongregacao(prep)) {
+      const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];
+      if (!ficha || Number(ficha.CongregacaoId) !== Number(escopoId)) { await desfazer(); return recusa(409, "A congregação desta pessoa mudou agora há pouco. Escolha a pessoa de novo."); }
+    }
     const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
     if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)

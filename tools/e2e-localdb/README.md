@@ -304,6 +304,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+  O `e2e-137-financeiro-despesas.js` (issue #137, as despesas da congregação; base `cenario-200`, com a 207 a 218 e a 219 três vezes
+  aplicadas pelo roteiro) faz o caminho inteiro da despesa, do cadastro ao pagamento do caixa, com as corridas (o RCSI ligado) e a bateria de
+  segurança; diz no alto o que cobre. Desde 18/12/2026, também a 507 (a permissão própria das despesas, três vezes e a volta) e a espécie que sai do
+  caixa único da Geral. Os roteiros do Financeiro de antes (159, 200j, 207, 207b, 208, 209, 212, 213, 214, 217 e 303b) aplicam a 219, porque o caixa
+  único e o das congregações leem as despesas pagas.
   O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
   números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
   a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
@@ -433,6 +438,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
   300 ms, 307,5 a 308,0 ms. Nos outros roteiros o `lib.js` desliga a espera (`ENTRAR_FALHA_MIN_MS=0`).
+- **O total de códigos por e-mail** (28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-500e-codigo-por-email.js`): 10 por minuto e 50 por hora ao todo, 30 por conexão, os números em Catálogos → Prazos, a mesma resposta no mesmo
+  tempo, o e-mail que o serviço recusa e as corridas com o READ_COMMITTED_SNAPSHOT ligado. Resultado de referência: **20/20** (cerca de 2 minutos).
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
@@ -526,6 +534,12 @@ Cada versão parte da base da anterior (`BASE=...`):
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
+
+- **O último lote da importação** (issue #79, 28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079b-ultimo-lote.js`). Com 1.000 pessoas inventadas, mede o que o comando que conclui a importação grava no registro (log) do banco e prova
+  a queda nesse último passo, pelo tempo esgotado e com o processo morto no meio: tudo se desfaz, a importação continua "em andamento", e o
+  "Continuar" termina sem ninguém entrar duas vezes. Resultado de referência: **22/22**. No código de antes, 20/22: o comando final regravava
+  todas as linhas (411.748 bytes de registro, para um teto de 34.000).
 
 - **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
   e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o

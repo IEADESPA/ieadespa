@@ -34,8 +34,8 @@ async function retrato(...tabelas) {
 const doDinheiro = () => retrato("FinLancamentos", "FinRepasses", "FinDizimosDigitais");
 
 (async () => {
-  // a base não tem a 218 (a de antes de 17/12/2026); no deploy, as migrações vêm todas antes do código
-  await L.aplicarMigracao(218);
+  // a base não tem a 218 nem as das despesas (#137); no deploy, as migrações vêm todas antes do código
+  for (const n of [218, 219, 235]) await L.aplicarMigracao(n);
   console.log("== o cenário: um bloco em cada congregação e um Pix em cada uma ==");
   let r = await POST(HB, "lote", geral, { serie: 2026, primeiraFolha: 260001, totalFolhas: 1000 });
   ok(r.status === 201, "o lote 260.001 a 261.000", r.body);

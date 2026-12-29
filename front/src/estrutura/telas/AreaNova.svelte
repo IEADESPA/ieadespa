@@ -12,7 +12,7 @@
   import BuscaPessoa from "../partes/BuscaPessoa.svelte";
   import LinhaMarca from "../partes/LinhaMarca.svelte";
   import Etiq from "../partes/Etiq.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";

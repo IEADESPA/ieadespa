@@ -13,11 +13,13 @@ const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finSaldos.js"));
 const abertura = require(path.join(__dirname, "..", "..", "api", "shared", "finAbertura.js"));
 
+const { caixaDoExtrato } = require(path.join(__dirname, "..", "..", "api", "shared", "finDespesas.js"));
+
 const ATAQUE = '<img src=x onerror="__xss(1)">';
 const c = (reais) => Math.round(reais * 100);
 const pix = (dia, valor, n) => ({ dia, valor: c(valor), n });
 const esp = (id, dia, valor, n, quem = "Rute Santos", ano = 2026) => ({ id, dia, valor: c(valor), recibo: `${ano}-${String(n).padStart(4, "0")}`, quem });
-const parte = (id, dia, de, ate, n, valor) => ({ id, dia, de, ate, recibo: `2026-${String(n).padStart(4, "0")}`, parteGeral: c(valor) });
+const parte = (id, dia, de, ate, n, valor) => ({ id, dia, de, ate, recibo: `2026-${String(n).padStart(4, "0")}`, parteGeral: c(valor), fixas: 0 });
 
 // a Área 2 do desenho (r26): o livro de cada uma, a espécie com ela e o relatório atrasado
 const AREA2 = [
@@ -58,12 +60,22 @@ const VILA_R27 = { id: 12, nome: "Vila Nova", comEla: c(260), atrasado: false, l
   pix: [pix("2027-01-02", 1100, 5), pix("2027-01-08", 1040, 4), pix("2027-01-11", 400, 2), pix("2027-01-12", 210, 1)],
   entregas: [esp(21, "2027-01-10", 2980, 7, "Rute Santos", 2027)], partes: [] } };
 
+// "r38" (terça, 16/02/2027, r38-depois, a tesoureira de Vila Nova): o caixa tinha R$ 7.140,00 em 01/02; a reforma, os produtos e a luz saem dele e o
+// aluguel, fixo, sai do repasse; a água espera a Geral
+const VILA_R38 = { id: 12, nome: "Vila Nova", comEla: 0, atrasado: false, livro: {
+  abertura: { valor: c(2450), dia: abertura.DIA_DA_ABERTURA }, pix: [pix("2027-01-10", 4690, 12)], entregas: [], partes: [],
+  despesas: [{ id: 101, dia: "2027-02-03", valor: c(6940), tipo: "Manutenção", detalhe: "reforma do banheiro", quemPaga: "GERAL" },
+    { id: 103, dia: "2027-02-10", valor: c(50), tipo: "Limpeza", detalhe: "produtos", quemPaga: "CONGREGACAO" },
+    { id: 104, dia: "2027-02-12", valor: c(180), tipo: "Luz", detalhe: "conta de janeiro", quemPaga: "GERAL" }] } };
+const FIXAS_R38 = [{ id: 102, dia: "2027-02-05", valor: c(900), tipo: "Aluguel", detalhe: "salão de fevereiro", quemPaga: "GERAL", mes: "2027-02-01" }];
+const HOJE = { r26: "2026-12-03", r27: "2027-01-12", r38: "2027-02-16" };
+
 /** o "agora" de cada caso (em UTC; Brasília é 3 horas antes): o r26 às 10h40 de 03/12/2026, o r27 às 11h00 de 12/01/2027 */
-const AGORA_SALDOS = { r26: "2026-12-03T13:40:00Z", r27: "2027-01-12T14:00:00Z" };
+const AGORA_SALDOS = { r26: "2026-12-03T13:40:00Z", r27: "2027-01-12T14:00:00Z", r38: "2027-02-16T14:00:00Z" };
 
 function apiSaldos(nivel, opcoes = {}) {
   const caso = opcoes.saldos || "r26";
-  const hoje = caso === "r27" ? "2027-01-12" : "2026-12-03";
+  const hoje = HOJE[caso];
   const estado = { pedidos: [] };
   const nomeDe = (x) => (opcoes.ataque && x.id === 14 ? `Bela ${ATAQUE}` : x.nome);
   const todas = AREAS.flatMap((a) => a.lista.map((x) => ({ ...x, areaId: a.id, area: a.nome })));
@@ -71,14 +83,23 @@ function apiSaldos(nivel, opcoes = {}) {
   // R$ 60,00, que voltam ao saldo dela no acerto da reabertura. A folha era em espécie e já tinha ido à Geral: a espécie com ela fica em
   // − R$ 100,00, o que falta acertar (o M1 do portão)
   const ACERTO_VILA = { ...AREA2[0], comEla: -c(100), livro: { ...AREA2[0].livro, acertos: [{ id: 1, dia: "2026-12-02", mes: "2026-11", valor: c(60) }] } };
-  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : opcoes.acerto && x.id === 12 ? ACERTO_VILA : x);
+  // opcoes.fixa (#217): a Geral pagou o aluguel de Vila Nova (R$ 900,00) e ele saiu do 3º repasse, antes de dividir
+  const FIXA_VILA = { ...AREA2[0], livro: { ...AREA2[0].livro, partes: AREA2[0].livro.partes.map((p, i) => (i === 2 ? { ...p, fixas: c(900), parteGeral: p.parteGeral - c(540) } : p)) } };
+  const daCongregacao = (x) => (caso === "r27" && x.id === 12 ? VILA_R27 : caso === "r38" && x.id === 12 ? VILA_R38 : opcoes.acerto && x.id === 12 ? ACERTO_VILA : opcoes.fixa && x.id === 12 ? FIXA_VILA : x);
   const item = (x) => regra.itemDaLista({ id: x.id, nome: nomeDe(x), extrato: regra.extrato(daCongregacao(x).livro), comEla: daCongregacao(x).comEla, atrasado: x.atrasado });
   const seletor = (lista) => lista.map((x) => ({ id: x.id, nome: nomeDe(x), area: x.area }));
   function extrato(x) {
     const y = daCongregacao(x);
     const e = regra.extrato(y.livro);
-    const ab = caso === "r27" && x.id === 12 ? { ...ABERTURA_VILA, ...abertura.situacaoTexto(ABERTURA_VILA) } : null;
+    const ab = caso !== "r26" && x.id === 12 ? { ...ABERTURA_VILA, ...abertura.situacaoTexto(ABERTURA_VILA) } : null;
     return { id: x.id, nome: nomeDe(x), area: x.area, naGeral: e.saldo, comEla: y.comEla, linhas: e.linhas, abertura: ab };
+  }
+  // a tela da própria congregação (o comDespesas de finSaldosDb.js)
+  function despesas(x) {
+    const { livro } = daCongregacao(x);
+    const mes = `${hoje.slice(0, 7)}-01`;
+    return { mes, caixa: caixaDoExtrato(regra.extrato(livro)), ...regra.despesasNoMes(livro, caso === "r38" ? FIXAS_R38 : [], mes),
+      esperando: caso === "r38" ? { n: 1, valor: c(64.2), tipo: "Água" } : { n: 0, valor: 0, tipo: null } };
   }
   const minhas = nivel === "local" ? todas.filter((x) => x.id === 12) : nivel === "area" ? todas.filter((x) => x.areaId === 2) : todas;
 
@@ -93,7 +114,7 @@ function apiSaldos(nivel, opcoes = {}) {
       if (!x) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
       return { corpo: { sucesso: true, hoje, congregacao: extrato(x) } };
     }
-    if (nivel === "local") return { corpo: { sucesso: true, hoje, congregacao: extrato(minhas[0]), nivel: "local" } };
+    if (nivel === "local") return { corpo: { sucesso: true, hoje, congregacao: { ...extrato(minhas[0]), despesas: despesas(minhas[0]) }, nivel: "local" } };
     if (nivel === "area") {
       const lista = regra.ordenarLista(minhas.map(item));
       const quantas = `As ${minhas.length}`;

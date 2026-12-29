@@ -8,7 +8,7 @@ const mockGravados = [];
 jest.mock("../db", () => {
   const request = () => { const i = {}; const r = { input: (n, _t, v) => { i[n] = v; return r; }, query: async (texto) => {
     if (/FROM MembroReferencia/.test(texto)) return { recordset: mockPessoas[i.id] ? [{ MembroId: i.id, Nome: "Ana Souza", Email: `${mockPessoas[i.id]}@exemplo.invalid` }] : [] };
-    if (/INSERT INTO CodigosAcessoMembro/.test(texto)) mockGravados.push(i.membroId);
+    if (/INSERT INTO CodigosAcessoMembro/.test(texto)) return { recordset: [{ CodigoId: mockGravados.push(i.membroId) }] };
     return { recordset: [] };
   } }; return r; };
   return { getPool: async () => ({ request }), sql: new Proxy({}, { get: () => () => undefined }) };

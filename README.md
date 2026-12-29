@@ -159,12 +159,13 @@ a partir de `CargoMinisterial`) ou por Função (Diretoria, Conselho Fiscal, CEI
 Dirigente de Congregação — cadastrado). Até a v0.3 a tabela existia e já era **lida**
 pela CLI, mas nada a **escrevia** — por isso a composição mista da CLI (Art. 15) só
 funcionava pela metade. CRUD em `GestaoAssentos`, embutido na aba **Órgãos** (mesma
-permissão, `pessoas`). O órgão sem regra própria (Diretoria, CEI, Conselho Fiscal)
-conta só quem tem cadeira valendo no dia, do começo ao fim do mandato no horário de
-Belém; sem ninguém valendo, `AbrirReuniao` não abre e diz onde pôr os nomes (#282). É
-também o que faz o cálculo de conflito de reunião do parágrafo acima funcionar. O
-card "Meus Órgãos" do Meu Painel (`MinhaFrequencia`) lê daqui — fica vazio até alguém
-cadastrar a primeira cadeira.
+permissão, `pessoas`). A Diretoria, o CEI e o Conselho Fiscal contam só quem tem cadeira
+valendo no dia, no horário de Belém; sem ninguém valendo, `AbrirReuniao` não abre e diz
+onde pôr os nomes (#282). Na Diretoria e no Conselho Fiscal conta também quem está no
+cargo pela Estrutura (`shared/cargosDaGeral.js`), cada pessoa uma vez, e o suplente do
+Conselho só conta no lugar de um titular (`REGRAS`, em `universo.js`, #227). É também o
+que faz o cálculo de conflito de reunião do parágrafo acima funcionar. O card "Meus
+Órgãos" do Meu Painel (`MinhaFrequencia`) só lê `Assentos`, não os cargos da Estrutura.
 
 **Sem cadastro duplicado:** quem já tem cadeira em Diretoria, Conselho Fiscal ou CEI
 entra na composição da CLI **automaticamente** por causa do cargo — não precisa

@@ -6,6 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **A reunião da Diretoria e do Conselho Fiscal reconhece quem foi posto na Estrutura (#227):** quem está no cargo pela Estrutura entra na
+  lista da reunião, no quórum e nas faltas, sem precisar ser posto de novo em Órgãos. Quem está nos dois lugares conta uma vez, e quem
+  começa em 01/01 só conta nesse dia. O suplente do Conselho Fiscal conta quando vem no lugar de um titular, e não leva falta quando não é
+  chamado.
+
 - **Primeiro acesso (#292, PR #301):** o pedido do código por e-mail tem uma frase só, que diz o que fazer se ele não chegar: olhar o
   spam, tentar mais tarde ou pedir a senha provisória à secretaria.
 

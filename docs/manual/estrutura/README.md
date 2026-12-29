@@ -167,6 +167,12 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
 
 - **Órgãos:** o cadastro dos órgãos gerais (o quórum e as faltas) e as cadeiras de quem participa deles. O Conselho
   Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
+  - **A reunião da Diretoria e do Conselho Fiscal** conta quem está no cargo pelos dois lugares, cada pessoa uma vez. Quem foi
+    posto com "Começa em 01/01" conta a partir desse dia; quem espera a confirmação ainda não conta.
+  - **O suplente do Conselho Fiscal** só conta quando vem no lugar de um titular: ele registra a presença e entra no quórum, mas
+    não leva falta quando não é chamado. Exemplo: dos 3 titulares vieram 2, e a suplente Ana veio no lugar do que faltou: são
+    3 de 3, e a falta é só do titular.
+  - **Se a reunião não abre,** ninguém está no cargo hoje. A mensagem diz onde pôr os nomes.
   - **A cadeira posta em Órgãos começa no mesmo dia:** a pessoa já conta na reunião e no voto. Por isso, ponha no dia em que
     ela começa. Exemplo: a irmã Ana começa no Conselho de Ética em 01/01; ponha a cadeira dela em 01/01, não em dezembro.
   - **Ao trocar quem tem cargo fixo** (o Conselho de Ética, por exemplo), encerre a cadeira antiga e ponha a nova no mesmo

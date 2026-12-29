@@ -312,7 +312,7 @@ const mantemVivo = setInterval(() => {}, 1000);
   const astroCfg = fs.readFileSync(path.join(RAIZ_SITE, "astro.config.mjs"), "utf8");
   verdade(astroCfg.includes("site: siteConfig.siteUrl"), "(o astro.config.mjs usa o mesmo siteUrl para o canonical)");
   const pkg = JSON.parse(fs.readFileSync(path.join(RAIZ_SITE, "package.json"), "utf8"));
-  eq(pkg.scripts.build, "astro build && node scripts/localizar-imagens.mjs", "o `npm run build` (usado pelo CI) roda o passo depois do astro build");
+  verdade(/(^|&& )astro build && node scripts\/localizar-imagens\.mjs$/.test(pkg.scripts.build), "o `npm run build` (usado pelo CI) roda o passo depois do astro build");
   const swa = JSON.parse(fs.readFileSync(path.join(RAIZ_SITE, "public/staticwebapp.config.json"), "utf8"));
   const rotaMedia = swa.routes.find((x) => x.route === "/media/*");
   eq(rotaMedia && rotaMedia.headers["Cache-Control"], "public, max-age=31536000, immutable", "/media/* com cache de 1 ano e immutable");

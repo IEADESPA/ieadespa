@@ -23,6 +23,8 @@ process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
 const { chamarRota } = require("./lib-afm");
+// o serviço de e-mail de mentira aceita tudo (o código que não sai não vale): nenhum e-mail sai daqui
+require.cache[require.resolve(L.path.join(L.API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { hojeBrasilia } = require(L.path.join(L.API, "shared/dataBrasilia.js"));
 
 const BASE_ID = 5000000;

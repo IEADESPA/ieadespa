@@ -21,6 +21,22 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   secretaria completa o sexo e o estado civil e aceita; a matrícula sai no aceite. O botão passou a ser "Enviar para a fila", e a frase
   que prometia a entrada sozinha no rol saiu. Nada mudou no que o sistema exige.
 
+- **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
+  começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
+  transferido pela Secretaria Geral, e o cargo continua.
+
+- **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
+  data continua podendo recebê-la da secretaria.
+
+- **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
+  completada. Quem tem cargo numa congregação fica nela ao juntar.
+
+- **Cadastro pelo site (#100):** o servidor do site também confere se o cadastro está aberto. Até a Igreja abrir, quem enviar recebe o
+  aviso para procurar a secretaria da congregação.
+
+- **Importação dos membros (#79):** o último passo ficou bem mais leve, para não parar no fim com a lista inteira. Os dados pessoais
+  da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.
+
 ## 23/12/2026
 
 - **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no

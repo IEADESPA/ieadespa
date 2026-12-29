@@ -136,11 +136,12 @@ describe("confirmarCodigo", () => {
     expect(codigoAcesso.LIMITE_TENTATIVAS_POR_MEMBRO).toBe(10);
   });
 
-  test("emitir um código novo invalida os anteriores ainda não usados (senão o antigo voltaria a ser o pendente)", async () => {
-    const { pool, chamadas } = criarPoolFalso([[], []]);
-    await codigoAcesso.registrarCodigo(pool, 1, "654321");
-    expect(chamadas[0].sql).toMatch(/UPDATE CodigosAcessoMembro SET Usado = 1 WHERE MembroId = @membroId AND Usado = 0/);
-    expect(chamadas[1].sql).toMatch(/INSERT INTO CodigosAcessoMembro/);
+  test("o código novo que saiu invalida os anteriores ainda não usados (senão o antigo voltaria a ser o pendente)", async () => {
+    const { pool, chamadas } = criarPoolFalso([[{ CodigoId: 9 }], []]);
+    expect(await codigoAcesso.registrarCodigo(pool, 1, "654321", { porHora: 50, porMinuto: 10 })).toBe(9);
+    await codigoAcesso.concluirCodigo(pool, 1, 9, { saiu: true });
+    expect(chamadas[0].sql).toMatch(/INSERT INTO CodigosAcessoMembro/);
+    expect(chamadas[1].sql).toMatch(/UPDATE CodigosAcessoMembro SET Usado = 1 WHERE MembroId = @membroId AND Usado = 0 AND CodigoId < @id/);
     expect(JSON.stringify(chamadas)).not.toContain("654321");        // só o hash
   });
 });

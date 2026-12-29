@@ -326,8 +326,9 @@ O código por e-mail serve para o **Primeiro acesso** e para o **Esqueci a senha
 1. A pessoa olha a caixa de spam e espera alguns minutos. Pedir várias vezes não ajuda.
 2. Está com pressa, ou não tem e-mail na ficha? **Dê a senha provisória.** Resolve na hora.
 3. A Geral quer saber o motivo? Abra **Conformidade & Auditoria › Auditoria** e procure, na coluna **Ação**, **E-mail do código não saiu**. Achou?
-   O sistema não conseguiu mandar: avise o suporte e use a senha provisória. Não achou? Confira o e-mail na ficha da pessoa.
-4. Apareceu "Muita gente está pedindo o código agora"? O limite de e-mails encheu. Use a senha provisória ou espere.
+   O e-mail não saiu, ou porque muita gente pediu ao mesmo tempo, ou por falha no envio: avise o suporte e use a senha provisória. Não
+   achou? Confira o e-mail na ficha da pessoa.
+4. A tela diz sempre a mesma frase, para qualquer pessoa: "o código **deve** chegar em poucos minutos". Ela não garante que o e-mail saiu.
 
 **Quando a Microsoft aumentar o limite de e-mails** (o suporte já pediu e avisa quando sair), a Geral conta ao sistema, em
 **Estrutura › Catálogos › Prazos (Estatuto/Regimento)**. São duas linhas novas, com **Adicionar** em cada uma:

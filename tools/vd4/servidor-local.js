@@ -4,11 +4,12 @@
 //   5051001 e 5051004  da Geral, com uma chave de acesso feita NOUTRO aparelho (que aqui não existe);
 //   5051002  do Conselho Fiscal da área, sem chave;       5051003  só membro.
 // Uso (com a base restaurada e a trava do LocalDB): node -r ../e2e-localdb/shim-mssql.js servidor-local.js [porta 4280]
-//   RAIZ=<outra cópia do repositório> serve outra versão (a de antes, para ver a prova falhar).
+//   RAIZ=<outra cópia do repositório> serve outra versão (a de antes, para ver a prova falhar);
+//   APP=<outra pasta app> cruza a tela de uma versão com o servidor da outra (os minutos da publicação).
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-da-prova-local-da-entrada-" + "x".repeat(24);
 const fs = require("fs"), http = require("http"), path = require("path");
 const RAIZ = path.resolve(process.env.RAIZ || path.join(__dirname, "..", ".."));
-const API = path.join(RAIZ, "api"), APP = path.join(RAIZ, "app");
+const API = path.join(RAIZ, "api"), APP = path.resolve(process.env.APP || path.join(RAIZ, "app"));
 const PORTA = Number(process.argv[2]) || 4280;
 const SENHA = process.env.SENHA_PROVA || "Jabuticabeira da prova local";
 const { getPool, sql } = require(path.join(API, "shared/db.js"));

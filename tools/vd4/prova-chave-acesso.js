@@ -4,14 +4,18 @@
 //      aparelho novo, faz um ato que pede confirmação (só com a senha, mesmo depois de tocar na chave sem querer), sai e entra de novo. O navegador só é
 //      chamado para a chave no toque do botão: nunca na entrada (era o QR Code sem saída);
 //   B) o Conselho Fiscal e o membro, no mesmo aparelho;
-//   C) quem QUER a chave: cadastra em Meu Perfil, com um autenticador virtual, e confirma um ato com ela; a entrada continua sendo a senha.
-// Uso: node prova-chave-acesso.js [--base http://localhost:4280]   (FOTOS=<pasta> guarda as telas; EDGE = o caminho do navegador)
+//   C) quem QUER a chave: cadastra em Meu Perfil, com um autenticador virtual, e confirma um ato com ela; num segundo aparelho, sem a chave, entra
+//      igual, só com a senha.
+// Uso: node prova-chave-acesso.js [--base http://localhost:4280]   (FOTOS=<pasta> guarda as telas; NAVEGADOR = o caminho do Chrome ou do Edge)
+// Contra a homologação (o fluxo "Sistema - prova em navegador"; --base <endereço>) roda só a parte C, com a pessoa fictícia da Geral (--matricula 900013).
 const fs = require("fs"), path = require("path");
 const puppeteer = require(process.env.PUPPETEER_CORE || path.join(__dirname, "..", "csp-e2e", "node_modules", "puppeteer-core"));
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
 const BASE = arg("base", "http://localhost:4280").replace(/\/+$/, "");
-const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const SENHA = process.env.SENHA_PROVA || "Jabuticabeira da prova local";
+const LOCAL = /^http:\/\/localhost\b/.test(BASE);
+const NAVEGADOR = process.env.NAVEGADOR || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+const SENHA = process.env.SENHA_PROVA || (LOCAL ? "Jabuticabeira da prova local" : process.env.SEED_SENHA || "Homolog@2026");
+const DA_CHAVE = Number(arg("matricula", LOCAL ? 5051002 : 900013));
 const FOTOS = process.env.FOTOS || "";
 if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
 const checks = [];
@@ -44,7 +48,7 @@ async function abrirAparelho(nav, qual) {
       return T.estado();
     },
     // o aparelho lembrado abre sozinho, sem valer como confirmação (o mesmo que passar dos 10 minutos)
-    reabrir: async () => { await page.evaluate(() => sessionStorage.clear()); await T.abrir(); await page.waitForFunction(() => !!sessionStorage.getItem("authToken"), { timeout: 20000 }).catch(() => {}); await pausa(500); },
+    reabrir: async () => { await page.evaluate(() => sessionStorage.clear()); await T.abrir(); await page.waitForFunction(() => sessionStorage.getItem("authToken") && getComputedStyle(document.querySelector("#cxPainelConteudo")).display !== "none", { timeout: 20000 }).catch(() => {}); await pausa(1500); },
     api: (rota) => page.evaluate(async (r) => (await fetch(r, { headers: { "x-auth-token": sessionStorage.getItem("authToken") } })).json(), rota),
     seguranca: async () => { await page.evaluate(() => mostrarSubAbaMeupainel("seguranca")); await page.waitForFunction(() => /Remover|Nenhuma chave|Cadastrar/.test(document.querySelector("#resultadoChavesAcesso").textContent), { timeout: 20000 }).catch(async () => { throw new Error("Meu Perfil > Segurança não abriu: " + JSON.stringify(await page.evaluate(() => [document.querySelector("#resultadoChavesAcesso").textContent, document.querySelector("#tituloModulo").textContent, !!sessionStorage.getItem("authToken")]))); }); await page.evaluate(() => document.querySelector("#resultadoChavesAcesso").scrollIntoView({ block: "center" })); },
     tocar: (seletor) => page.$eval(seletor, (el) => el.click()),
@@ -55,9 +59,9 @@ async function abrirAparelho(nav, qual) {
 const avisosDe = async (t) => { const d = await t.api("/api/notificacoes?status=abertas"); return (Array.isArray(d) ? d : d.notificacoes || d.itens || []).filter((n) => /aparelho novo/.test(n.titulo || "")); };
 
 (async () => {
-  const nav = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ["--disable-gpu", "--no-first-run", "--lang=pt-BR"], timeout: 90000 });
+  const nav = await puppeteer.launch({ executablePath: NAVEGADOR, headless: true, args: ["--disable-gpu", "--no-first-run", "--disable-dev-shm-usage", "--no-sandbox", "--lang=pt-BR"], timeout: 90000 });
   try {
-    for (const [qual, matricula] of [["notebook", 5051001], ["celular", 5051004]]) {
+    for (const [qual, matricula] of LOCAL ? [["notebook", 5051001], ["celular", 5051004]] : []) {
       console.log(`== A. o aparelho emprestado, no ${qual}, sem autenticador ==`);
       const t = await abrirAparelho(nav, qual);
       await t.abrir();
@@ -98,8 +102,8 @@ const avisosDe = async (t) => { const d = await t.api("/api/notificacoes?status=
       await t.ctx.close();
     }
 
-    console.log("== B. o Conselho Fiscal e o membro, no celular ==");
-    for (const [rotulo, matricula] of [["o Conselho Fiscal, sem chave", 5051002], ["o membro", 5051003]]) {
+    if (LOCAL) console.log("== B. o Conselho Fiscal e o membro, no celular ==");
+    for (const [rotulo, matricula] of LOCAL ? [["o Conselho Fiscal, sem chave", 5051002], ["o membro", 5051003]] : []) {
       const t = await abrirAparelho(nav, "celular");
       await t.abrir(); const e = await t.entrar(matricula);
       ok(e.token && !e.chave.get && !e.chave.create && !t.erros.length, `${rotulo}: a senha entra direto`, [e, t.erros]);
@@ -111,10 +115,14 @@ const avisosDe = async (t) => { const d = await t.api("/api/notificacoes?status=
     const cdp = await t.page.createCDPSession();
     await cdp.send("WebAuthn.enable");
     const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
-    await t.abrir(); await t.entrar(5051002); await t.seguranca();
+    await t.abrir(); await t.entrar(DA_CHAVE); await t.seguranca();
     await t.tocar("#resultadoChavesAcesso .btn-confirmar"); await t.page.waitForSelector("#modalTexto", { visible: true }); await t.page.type("#modalTexto", "Notebook da prova"); await t.tocar("#modalConfirmar");
     await t.page.waitForFunction(() => /Notebook da prova/.test(document.querySelector("#resultadoChavesAcesso").textContent), { timeout: 20000 }).catch(() => {});
     ok((await t.api("/api/chaves-acesso")).chaves.length === 1 && (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials.length === 1, "cadastra a chave deste aparelho, em Meu Perfil");
+    const outro = await abrirAparelho(nav, "celular");
+    await outro.abrir(); const e0 = await outro.entrar(DA_CHAVE);
+    ok(e0.token && !e0.chave.get && !e0.chave.create, "com a chave feita ali, entra noutro aparelho só com a senha", e0);
+    await outro.ctx.close();
     await t.reabrir(); await t.seguranca();
     await t.tocar("#resultadoChavesAcesso .btn-link-perigo"); await t.page.waitForSelector("#modalConfirmar", { visible: true }); await t.tocar("#modalConfirmar");
     await t.page.waitForFunction(() => { const b = document.querySelector("#modalUsarChave"); return b && !b.hidden; }, { timeout: 20000 });
@@ -122,7 +130,7 @@ const avisosDe = async (t) => { const d = await t.api("/api/notificacoes?status=
     await t.page.waitForFunction(() => /Nenhuma chave/.test(document.querySelector("#resultadoChavesAcesso").textContent), { timeout: 20000 }).catch(() => {});
     const fim = await t.api("/api/chaves-acesso");
     ok(fim.chaves.length === 0 && fim.fator.via === "CHAVE", "confirma o ato com a chave, sem digitar a senha", fim);
-    await t.sair(); const e3 = await t.entrar(5051002);
+    await t.sair(); const e3 = await t.entrar(DA_CHAVE);
     ok(e3.token && !e3.chave.get, "e a entrada continua sendo a senha", e3);
     ok(!t.erros.length, "nenhum erro na página", t.erros);
   } finally { await nav.close(); }

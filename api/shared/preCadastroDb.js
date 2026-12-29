@@ -121,8 +121,9 @@ const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.
   LEFT JOIN MembroReferencia mr ON mr.MembroId = p.MembroIdRepetido LEFT JOIN Congregacoes cr ON cr.CongregacaoId = mr.CongregacaoId
   LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId LEFT JOIN MembroReferencia dp ON dp.MembroId = p.DecididoPor`;
 
-// O descartado menor de idade vai à tela sem o contato: para achar um engano, bastam o nome, o motivo e quem descartou.
-const menorDeIdade = (l) => { const anos = regras.idadeEm(l.DataNascimento, hojeBrasilia()); return anos !== null && anos < 18; };
+// O descartado menor de idade, ou sem a data de nascimento (pode ser menor), vai à tela sem o contato: para achar um engano, bastam o nome,
+// o motivo e quem descartou.
+const podeSerMenor = (l) => { const anos = regras.idadeEm(l.DataNascimento, hojeBrasilia()); return anos === null || anos < 18; };
 // Uma linha para a tela. A ficha repetida só aparece (matrícula e nome) para quem a alcança; para os outros, só "está fora do seu escopo: foi à Secretaria Geral".
 function mapear(l, visao) {
   const pend = regras.lerPendencias(l.Pendencias);
@@ -139,7 +140,7 @@ function mapear(l, visao) {
     situacao: l.Situacao, pendencias: regras.pendenciasComRotulo(pend), matricula: l.MembroIdResultado == null ? null : Number(l.MembroIdResultado), repetido,
     responsavelConfirmado: !!l.ResponsavelConfirmado, repeticaoConferida: !!l.RepeticaoConferida, criadoEm: l.CriadoEm, decididoEm: l.DecididoEm,
     decididoComo: l.DecididoComo, motivoDescarte: l.MotivoDescarte, versao: l.Versao,
-    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null, ...(menorDeIdade(l) ? { email: null, telefone: null } : {}) } : {}),
+    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null, ...(podeSerMenor(l) ? { email: null, telefone: null } : {}) } : {}),
     // a pessoa foi chamada a completar pelo e-mail (migração 183) e ainda não respondeu: a coluna "a pessoa completa" da esteira
     pedidoPessoa: l.PedidoPessoaEm && !l.PedidoPessoaRespondidoEm ? { em: l.PedidoPessoaEm, expiraEm: l.PedidoPessoaExpiraEm, vencido: !!l.PedidoPessoaVencido } : null,
     podeResolver: !!visao && ["PENDENTE", "CORRECAO"].includes(l.Situacao) && (ehGeral(visao) || secretariaLocalDe(visao, l.CongregacaoNome)) };

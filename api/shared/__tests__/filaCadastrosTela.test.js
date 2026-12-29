@@ -76,13 +76,15 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
     expect(pdb.mapear({ ...linha, Situacao: "DESCARTADO" }, GERAL)).toMatchObject({ motivoDescarte: "Cadastro falso", descartadoPor: "Rute Teste", podeResolver: false });
     expect(pdb.mapear({ ...linha, Situacao: "ACEITO" }, GERAL)).not.toHaveProperty("descartadoPor");
   });
-  test("o descartado menor de 18 anos vem do servidor sem o celular e sem o e-mail; o adulto e quem está na fila, com eles", () => {
+  test("o descartado menor de 18 anos, ou sem a data de nascimento, vem do servidor sem o celular e sem o e-mail; o adulto e quem está na fila, com eles", () => {
     const { hojeBrasilia } = require("../dataBrasilia");
     const [a, resto] = [Number(hojeBrasilia().slice(0, 4)), hojeBrasilia().slice(4)];
     const linha = (DataNascimento, Situacao) => pdb.mapear({ PreCadastroId: 1, Origem: "SITE", Nome: "Ana Teste", Email: "ana@example.org", Telefone: "91988881234", DataNascimento, Situacao }, GERAL);
     const contato = (l) => [l.email, l.telefone];
     expect(contato(linha(`${a - 10}-01-01`, "DESCARTADO"))).toEqual([null, null]);
     if (resto !== "-02-29") expect(contato(linha(`${a - 18}${resto}`, "DESCARTADO"))).toEqual(["ana@example.org", "91988881234"]);   // faz 18 hoje
+    expect(contato(linha(null, "DESCARTADO"))).toEqual([null, null]);   // sem saber a idade, o sistema não supõe que é adulto
+    expect(contato(linha(null, "PENDENTE"))).toEqual(["ana@example.org", "91988881234"]);
     expect(contato(linha(`${a - 10}-01-01`, "PENDENTE"))).toEqual(["ana@example.org", "91988881234"]);   // na fila, a secretaria fala com o responsável
   });
   test("a tela mostra os descartados só para ler: nenhum botão de reabrir, e a lista só é pedida quando a pessoa abre", () => {

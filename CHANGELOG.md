@@ -26,7 +26,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   direita, que passa a se chamar "Entraram sozinhos ou pelo site em 7 dias", com a matrícula para passar à pessoa. O aviso com a
   matrícula é lido em voz alta pelo leitor de tela. No fim da página, "Descartados em 7 dias" mostra quem foi descartado, o motivo, o dia
   e quem descartou, com o **Ver mais** quando passa de 50. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido". O descartado
-  menor de idade aparece sem o celular e sem o e-mail.
+  menor de idade, ou sem a data de nascimento, aparece sem o celular e sem o e-mail.
 
 - **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
   Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.

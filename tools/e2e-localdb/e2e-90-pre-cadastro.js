@@ -363,16 +363,17 @@ async function principal() {
   await descartado("Descartada antiga E2E90", segundos(desde, -1));
   await descartado("Descartada no limite E2E90", desde);
   await descartado("Descartada ontem E2E90", segundos(hoje, -1));
-  await q("UPDATE PreCadastros SET Email = N'desc@example.org', Telefone = N'91900000000', DataNascimento = CASE WHEN Nome = N'Descartada no limite E2E90' THEN '2015-05-05' ELSE '1990-05-05' END WHERE Nome LIKE N'Descartada %E2E90'");
+  await descartado("Descartada sem nascimento E2E90", segundos(hoje, -2));
+  await q("UPDATE PreCadastros SET Email = N'desc@example.org', Telefone = N'91900000000', DataNascimento = CASE WHEN Nome = N'Descartada no limite E2E90' THEN '2015-05-05' WHEN Nome = N'Descartada sem nascimento E2E90' THEN NULL ELSE '1990-05-05' END WHERE Nome LIKE N'Descartada %E2E90'");
   const descartados = (quem) => fila(quem, { metodo: "GET", query: { caixa: "descartados", porPagina: "50" } });
   const dCj = await descartados("cj"), dVn = await descartados("vn"), dBp = await descartados("bp"), dArea = await descartados("area1");
   const quem9012 = await escalar("SELECT Nome FROM MembroReferencia WHERE MembroId = 9012");
-  ok(nomes(dCj) === "Descartada ontem E2E90|Descartada no limite E2E90" && dCj.body.total === 2, "a local vê os dos 7 dias, do mais novo ao mais antigo; o de antes fica fora", JSON.stringify([nomes(dCj), dCj.body.total]));
+  ok(nomes(dCj) === "Descartada ontem E2E90|Descartada sem nascimento E2E90|Descartada no limite E2E90" && dCj.body.total === 3, "a local vê os dos 7 dias, do mais novo ao mais antigo; o de antes fica fora", JSON.stringify([nomes(dCj), dCj.body.total]));
   ok(quem9012 && dCj.body.itens.every((i) => i.descartadoPor === quem9012 && i.motivoDescarte === "Teste de engano" && i.podeResolver === false), "com o motivo e o nome de quem descartou, sem poder resolver", JSON.stringify(dCj.body.itens.map((i) => [i.descartadoPor, i.motivoDescarte, i.podeResolver])));
-  ok(JSON.stringify(dCj.body.itens.map((i) => [i.email, i.telefone])) === JSON.stringify([["desc@example.org", "91900000000"], [null, null]]), "o descartado menor de idade vem sem o celular e sem o e-mail", JSON.stringify(dCj.body.itens.map((i) => [i.nome, i.email, i.telefone])));
+  ok(JSON.stringify(dCj.body.itens.map((i) => [i.email, i.telefone])) === JSON.stringify([["desc@example.org", "91900000000"], [null, null], [null, null]]), "o descartado menor de idade, ou sem a data de nascimento, vem sem o celular e sem o e-mail", JSON.stringify(dCj.body.itens.map((i) => [i.nome, i.email, i.telefone])));
   const falsaVn = dVn.body.itens.find((i) => i.preCadastroId === falsa.preCadastroId);
   ok(falsaVn && falsaVn.motivoDescarte === "Cadastro falso" && !!falsaVn.descartadoPor && congregacoesDe(dVn) === C.VN, "o cadastro falso de Vila Nova está na lista, com quem descartou", JSON.stringify(falsaVn && [falsaVn.motivoDescarte, falsaVn.descartadoPor]));
-  ok(dArea.body.total === dVn.body.total + 2 && dBp.body.itens.every((i) => i.congregacao === C.BP), "a área soma as suas; Bairro da Paz não vê os dos outros", JSON.stringify([dVn.body.total, dArea.body.total, dBp.body.total]));
+  ok(dArea.body.total === dVn.body.total + 3 && dBp.body.itens.every((i) => i.congregacao === C.BP), "a área soma as suas; Bairro da Paz não vê os dos outros", JSON.stringify([dVn.body.total, dArea.body.total, dBp.body.total]));
   ok((await descartados("professor")).status === 403 && (await descartados("membro")).status === 403, "o professor e o membro: 403");
   ok(!/"cpf":"\d{11}"|\d{3}\.\d{3}\.\d{3}-\d{2}/.test(JSON.stringify([dCj.body, dVn.body, dArea.body])), "nenhum CPF inteiro");
 

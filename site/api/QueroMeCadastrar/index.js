@@ -1,4 +1,5 @@
 const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const chave = require("../src/lib/cadastroPeloSite");
 
 /*
  * FASE 10 (20/11/2026) — o "Quero me cadastrar" do site (desenho aprovado r10-site, "Formulário ao lado do convite").
@@ -15,6 +16,8 @@ const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
  * PARA ONDE VAI: o site de produção fala com o sistema de produção; a PRÉVIA do site (o preview de um pull request) fala com a
  * homologação do sistema. Se o endereço não for nenhum dos dois conhecidos, FALHA FECHADA (503): uma prévia nunca grava gente na
  * produção por engano.
+ * ABERTO OU FECHADO (28/12/2026): o servidor também confere se o cadastro está aberto (src/lib/cadastroPeloSite.js). Fechado, o envio na produção
+ * recebe o aviso (409) e não vai ao sistema; a prévia aceita sempre.
  * A resposta de um envio válido é sempre a mesma ("recebemos"), quer a pessoa já tenha ficha, quer não (o sistema garante isso).
  */
 const SISTEMA = {
@@ -99,6 +102,7 @@ module.exports = async function (context, req) {
   }
 
   if (req.method !== "POST") return responder(405, { sucesso: false, mensagem: "Método não suportado." });
+  if (alvo !== "homologacao" && chave.ABERTO_NA_PRODUCAO !== true) return responder(409, { sucesso: false, mensagem: MSG_AINDA_FECHADO });
   // 20 por 5 minutos por IP: num culto, muita gente manda pelo mesmo Wi-Fi da igreja
   if (!permitir(`cadastro:${ip}`, 20)) return responder(429, { sucesso: false, mensagem: "Muita gente enviando por esta mesma internet agora. Espere 5 minutos e envie de novo." });
   const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};

@@ -80,7 +80,7 @@ async function principal() {
   const reunioes = () => escalar("SELECT COUNT(*) FROM Sessoes");
   const antes = await reunioes();
   const recusada = await abrir({ orgaoId: conselho });
-  ok(recusada.body.sucesso === false && /ninguém tem cadeira valendo hoje no órgão Conselho Fiscal\. Ponha os nomes em Órgãos/.test(recusada.body.mensagem), "não abre, e a mensagem diz onde pôr os nomes", resumo(recusada));
+  ok(recusada.body.sucesso === false && /nenhum titular do órgão Conselho Fiscal está no cargo hoje\. Veja no Painel da Estrutura/.test(recusada.body.mensagem), "não abre, e a mensagem diz onde pôr os nomes", resumo(recusada));
   ok((await reunioes()) === antes, "nenhuma reunião foi gravada");
   if (recusada.body.sessaoId) await q("UPDATE Sessoes SET Status = 'ENCERRADA' WHERE SessaoId = @s", { s: recusada.body.sessaoId });
   for (const [id, a] of [[ID.titular1, "TITULAR_1"], [ID.titular2, "TITULAR_2"]]) {

@@ -24,7 +24,8 @@ const R = require("./juntarFichas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
-const { diaBrasiliaSql } = require("./dataBrasilia");
+const { diaBrasiliaSql, hojeBrasilia } = require("./dataBrasilia");
+const { cargosSoDaCongregacao } = require("./transferenciasDb");
 
 const DIAS_DESFAZER = 30;
 const NAO_ENCONTRADA = "Ficha não encontrada.";
@@ -281,17 +282,22 @@ async function avaliar(rq, usuario, idA, idB) {
   // o registro reservado não impede (#141, a decisão A): fora da Geral, a resposta é a mesma com e sem ele (shared/juntarFichas.js, RESERVADAS)
   if (!geral && emProcessoDeCargo) bloqueios.push("Uma das fichas tem um processo de cargo em andamento: só a Secretaria Geral junta.");
 
+  const situacaoDaCompletada = R.situacaoDaCompletada(fica, sai);
+  const hoje = hojeBrasilia();
+  const cargosFica = await cargosSoDaCongregacao(rq, fica.MembroId, hoje), cargosSai = await cargosSoDaCongregacao(rq, sai.MembroId, hoje);
+  const sugeridoDaQueSai = { situacaoMembro: situacaoDaCompletada, congregacao: R.congregacaoDoCargoDaQueSai(fica, sai, cargosFica, cargosSai) };
+
   // os campos: só os diferentes vão para a tela (os iguais só contados)
   const nomes = await nomesDosCampos(rq, [fica, sai]);
   const campos = [];
   let iguais = 0;
   for (const chave of Object.keys(R.CAMPOS)) {
     if (R.iguais(chave, fica, sai)) { iguais++; continue; }
-    const p = R.podeEscolher(chave, { papel, ehProprio, valorFica: R.valorDoCampo(chave, fica), valorSai: R.valorDoCampo(chave, sai), emProcessoDeCargo, temExclusao });
+    const p = R.podeEscolher(chave, { papel, ehProprio, valorFica: R.valorDoCampo(chave, fica), valorSai: R.valorDoCampo(chave, sai), emProcessoDeCargo, temExclusao, situacaoDaCompletada });
     // o CPF: os dois preenchidos e diferentes = um deles está errado; quem escolhe é a Geral (o vazio, qualquer secretaria preenche — a regra do passo 5)
     campos.push({ campo: chave, rotulo: R.CAMPOS[chave].rotulo, grupo: R.CAMPOS[chave].grupo,
       fica: R.valorParaTela(chave, fica, { podeDisciplina, nomes }), sai: R.valorParaTela(chave, sai, { podeDisciplina, nomes }),
-      sugerido: R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null ? "SAI" : "FICA",
+      sugerido: (R.valorDoCampo(chave, fica) === null && R.valorDoCampo(chave, sai) !== null) || sugeridoDaQueSai[chave] ? "SAI" : "FICA",
       pode: p.pode, motivo: p.motivo, ...(p.automatico ? { automatico: true } : {}), ...(p.soDaGeral ? { soDaGeral: true } : {}) });
   }
   // as duas datas de admissão diferentes, fora da Geral: a dupla é da Geral, e a tela diz antes do clique (a decisão do responsável de 17/12/2026)
@@ -329,7 +335,7 @@ async function avaliar(rq, usuario, idA, idB) {
   const arquivadas = conflitos.filter((c) => c.politica === "ARQUIVAR").reduce((s, c) => s + c.linhas.length, 0);
   const descartadas = conflitos.filter((c) => c.politica === "DESCARTAR").reduce((s, c) => s + c.linhas.length, 0);
   return {
-    fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, campos, iguais, bloqueios, mapa, contagens, conflitos,
+    fica, sai, papel, geral, podeDisciplina, emProcessoDeCargo, temExclusao, cargosLocais: [...cargosFica, ...cargosSai], campos, iguais, bloqueios, mapa, contagens, conflitos,
     // fora da Geral, só a conta do que tem nome: o reservado e o sensível vão junto sem entrar nela (#141; shared/juntarFichas.js, soComNome)
     previa: R.previaParaTela((geral ? (x) => x : R.soComNome)([...porTabela.entries()].map(([t, n]) => ({ t, n })))), arquivadas, descartadas,
     versao: versaoDaDupla(fica, sai)
@@ -437,6 +443,13 @@ async function juntarUmaVez(pool, usuario, corpo) {
       if (lado === "SAI" && !campo.pode && !campo.automatico) { await desfazerTransacao(t); return { sucesso: false, status: 403, mensagem: campo.motivo || "Você não pode escolher este campo." }; }
       escolhas[campo.campo] = lado;
     }
+    // o cargo que é só da congregação fica na congregação dele: a ficha que resulta não muda de congregação com o cargo aberto (a regra da transferência)
+    const congregacaoFinal = Number((escolhas.congregacao === "SAI" ? av.sai : av.fica).CongregacaoId || 0);
+    const deFora = av.cargosLocais.filter((x) => x.congregacaoId !== congregacaoFinal);
+    if (deFora.length) {
+      await desfazerTransacao(t);
+      return { sucesso: false, status: 422, mensagem: `Esta pessoa tem cargo em ${deFora[0].congregacaoNome}: ${deFora[0].rotulo}. Ao juntar, escolha a congregação ${deFora[0].congregacaoNome}, ou tire do cargo primeiro, na Estrutura.` };
+    }
     const mapa = av.mapa;
     const fichaSai = (await rq().input("s", sql.Int, sai).query(`SELECT (SELECT * FROM MembroReferencia WHERE MembroId = @s FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER) AS j`)).recordset[0].j;
     const antes = paraGuardar(av.fica, { cpfMudou: escolhas.cpf === "SAI", retrato: "ANTES" });
@@ -461,6 +474,12 @@ async function juntarUmaVez(pool, usuario, corpo) {
                                         AND ISNULL(y.OutroMembroId, -1) = ISNULL(x.OutroMembroId, -1)))
         OR (x.OutroMembroId = @s AND EXISTS (SELECT 1 FROM FichasPendencias y WHERE y.Situacao = N'ABERTA' AND y.OutroMembroId = @f AND y.MembroId = x.MembroId AND y.Tipo = x.Tipo)))`);
     for (const l of pend.recordset) especiais.push({ e: "PENDENCIA", id: l.PendenciaId });
+    // a situação da ficha já completada passou para a que esperava completar: a pendência do arrolamento dela acaba junto (o desfazer a reabre)
+    if (escolhas.situacaoMembro === "SAI" && av.fica.SituacaoMembro === "ARROLAMENTO") {
+      const arr = await p().query(`UPDATE FichasPendencias SET Situacao = N'RESOLVIDA', Resolucao = N'JUNTADA', ResolvidaEm = SYSUTCDATETIME(), ResolvidaPor = @por, Nota = N'Fichas juntadas'
+        OUTPUT INSERTED.PendenciaId WHERE MembroId = @f AND Tipo = N'ARROLAMENTO' AND Situacao = N'ABERTA'`);
+      for (const l of arr.recordset) especiais.push({ e: "PENDENCIA", id: l.PendenciaId });
+    }
     // os casos abertos da Geral que ficariam repetidos (a mesma congregação que pediu, o mesmo tipo)
     const casos = await p().query(`
       UPDATE x SET Situacao = N'RESOLVIDO', ResolvidoEm = SYSUTCDATETIME(), ResolvidoPor = @por, Nota = LEFT(ISNULL(Nota + N' · ', N'') + N'Fichas juntadas', 500)

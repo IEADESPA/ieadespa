@@ -78,6 +78,13 @@ const semValor = (v) => v === null || v === undefined || String(v).trim() === ""
 // O campo da data de admissão com as duas datas diferentes, fora da Geral: a dupla é da Geral (o bloqueio, antes do clique). Só por essa razão (`soDaGeral`,
 // de podeEscolher): a própria ficha, que trava o campo por outra razão, não manda a dupla à Geral (a reconferência 2 do #141, R2-2).
 const admissaoSoDaGeral = (campo) => !!(campo && campo.soDaGeral);
+// A ficha que fica ainda espera completar e a que sai já foi completada (28/12/2026): a situação sugerida é a da completada, e quem junta pode escolher (as
+// duas foram gravadas por atos já feitos). A ficha que saiu do rol não conta como completada.
+const situacaoDaCompletada = (fica, sai) => fica.SituacaoMembro === "ARROLAMENTO" && !semValor(sai.SituacaoMembro) && sai.SituacaoMembro !== "ARROLAMENTO"
+  && !["DESLIGADO", "FALECIDO"].includes(sai.Status);
+// O cargo que é só da congregação está na ficha que sai, e a que fica não tem nenhum: a congregação sugerida é a do cargo (a outra seria recusada ao juntar).
+const congregacaoDoCargoDaQueSai = (fica, sai, cargosFica, cargosSai) => cargosFica.length === 0 && cargosSai.length > 0
+  && cargosSai.every((c) => Number(c.congregacaoId) === Number(sai.CongregacaoId)) && Number(fica.CongregacaoId) !== Number(sai.CongregacaoId);
 function podeEscolher(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: "Campo desconhecido." };
   const c = CAMPOS[chave];
@@ -91,6 +98,7 @@ function podeEscolher(chave, ctx) {
     return { pode: false, soDaGeral: true, motivo: `${c.rotulo}: as duas fichas têm datas diferentes; só a Secretaria Geral escolhe.` };
   }
   if (c.quem === "EDICAO") return regras.podeSecretariaMudar(chave, { papel: ctx.papel, ehProprio: false, valorAtual: ctx.valorFica, emProcessoDeCargo: ctx.emProcessoDeCargo, temExclusao: ctx.temExclusao });
+  if (chave === "situacaoMembro" && ctx.situacaoDaCompletada) return { pode: true, motivo: null };
   if (c.quem === "GERAL" && !geral) return { pode: false, motivo: `${c.rotulo}: muda por um ato da Igreja — ao juntar, só a Secretaria Geral escolhe.` };
   return { pode: true, motivo: null };
 }
@@ -396,4 +404,4 @@ function comoFicaAoDesfazer(voltam, antes, perdidas) {
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
   dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
-  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral };
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral, situacaoDaCompletada, congregacaoDoCargoDaQueSai };

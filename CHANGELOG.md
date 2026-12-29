@@ -6,6 +6,16 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
+  começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
+  transferido pela Secretaria Geral, e o cargo continua.
+
+- **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
+  data continua podendo recebê-la da secretaria.
+
+- **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
+  completada. Quem tem cargo numa congregação fica nela ao juntar.
+
 - **Cadastro pelo site (#100):** o servidor do site também confere se o cadastro está aberto. Até a Igreja abrir, quem enviar recebe o
   aviso para procurar a secretaria da congregação.
 

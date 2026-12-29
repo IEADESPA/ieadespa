@@ -55,6 +55,11 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.
+- **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral apaga
+  ou troca por uma anterior; se está errada, avise a Geral.
+- **Transferir de congregação** é em **Membros › Transferências**. Quem está na diretoria da congregação (o vice, os
+  secretários e os tesoureiros, também quem começa em 01/01) sai do cargo primeiro: a tela diz qual é o cargo, e quem tira
+  é quem cuida da Estrutura. Quem tem cargo da área ou da Geral, só a Secretaria Geral transfere.
 - **E-mail, celular, CPF e nome completo não repetem** entre as fichas. Se o dado já está em outra ficha, o sistema diz em
   qual. Se for a mesma pessoa, são fichas repetidas (seção 5).
 
@@ -109,7 +114,9 @@ Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
 
 **Juntar:** a tela mostra só o que é diferente, campo a campo. Toque no valor certo de cada linha e em **Juntar as
 fichas**. **Fica a matrícula mais antiga**; a outra ficha deixa de existir e o histórico das duas fica na que sobra. Fica
-registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. A data de admissão:
+registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. Se a ficha que fica ainda
+espera completar e a outra já foi completada, a situação da completada vem sugerida, e você pode trocar. Quem tem cargo na
+diretoria de uma congregação fica nela: escolha essa congregação (ela costuma vir sugerida), ou tire do cargo primeiro. A data de admissão:
 se só uma das fichas tem, ela vai sozinha para a que fica; se as duas têm datas diferentes, quem junta é a Geral. Se não for a mesma
 pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 

@@ -26,10 +26,10 @@ const DEPS = (token, metodo, acao, { query, corpo, id } = {}) => chamarRota("Dep
 const ESTRUTURA = (token, metodo, acao, { query, corpo, id } = {}) => chamarRota("Estrutura/index.js", { metodo, token, query, corpo, binding: { acao, ...(id ? { id: String(id) } : {}) } });
 const rotina = async () => (await chamarRota("EstruturaRotina/index.js", { metodo: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } })).body.departamentos;
 const recusa = async (fn) => { try { await fn(); return ""; } catch (e) { return String(e.message); } };
-/** quatro "Criar" no mesmo instante, cada um num processo com a conexão dele */
+/** os pedidos no mesmo instante, cada um num processo com a conexão dele: o corpo do "Criar" ou, com o id, o nome novo nos Catálogos */
 const corrida = (por, corpos) => {
-  const t0 = Date.now() + 3500;
-  return Promise.all(corpos.map((corpo) => new Promise((resolve) => execFile(process.execPath, ["-r", "./shim-mssql.js", "worker.js", JSON.stringify({ handler: "departamentosIgreja", acao: "criar", t0, token: { tipo: "GERAL", membroId: por, permissoes: ["pessoas"] }, corpo })],
+  const t0 = Date.now() + 3500, rota = (corpo) => (corpo.id ? { handler: "catalogos", catalogo: "departamentos" } : { handler: "departamentosIgreja", acao: "criar" });
+  return Promise.all(corpos.map((corpo) => new Promise((resolve) => execFile(process.execPath, ["-r", "./shim-mssql.js", "worker.js", JSON.stringify({ ...rota(corpo), t0, token: { tipo: "GERAL", membroId: por, permissoes: ["pessoas"] }, corpo })],
     { cwd: __dirname, env: process.env, maxBuffer: 1e7 }, (e, saida) => {
       const linha = String(saida).split("\n").find((x) => x.startsWith("@@RESULTADO@@"));
       resolve(linha ? JSON.parse(linha.slice(13)) : { status: 0, erro: String((e && e.message) || saida).slice(0, 300) });
@@ -212,6 +212,25 @@ async function principal() {
       `${caso}: um criado, com 3 cargos e 1 centro de custo, e três recusados (409)`, [res, nasceram]);
     for (const x of nasceram) ok((await DEPS(GERAL, "POST", "excluir", { id: x.id })).status === 200, "e ele se exclui");
   }
+  // o mesmo nome no mesmo instante: dois departamentos mudando de nome, e um mudando enquanto outro nasce com ele
+  const SEC = { tipo: "SECRETARIA_ADJUNTA", servico: "de mentira", porQue: "Para a prova da corrida dos nomes." };
+  const par = [];
+  for (const nome of ["Zeladoria E2E244", "Recepção E2E244"]) par.push((await DEPS(GERAL, "POST", "criar", { corpo: { ...SEC, nome } })).body.id);
+  const nomes = async (d) => { const x = await um(`SELECT d.Nome AS dep, f.Nome AS centro, (SELECT COUNT(*) FROM EstruturaCargos c WHERE c.DepartamentoId = d.DepartamentoId AND c.Nome LIKE N'% de ' + d.Nome) AS cargos
+    FROM Departamentos d JOIN FinCentrosCusto f ON f.DepartamentoId = d.DepartamentoId WHERE d.DepartamentoId = @d`, { d }); return [x.dep, x.centro, Number(x.cargos)]; };
+  for (let i = 1; i <= 3; i++) {
+    const nome = `Mesmo Nome ${i} E2E244`, antesDela = await Promise.all(par.map(nomes)), res = await corrida(secG, par.map((id) => ({ id, nome }))), depois = await Promise.all(par.map(nomes));
+    const venceu = res.findIndex((x) => x.status === 200), perdeu = 1 - venceu;
+    ok(res.map((x) => x.status).sort().join() === "200,409" && depois[venceu].join() === [nome, nome, 3].join() && depois[perdeu].join() === antesDela[perdeu].join(),
+      `dois mudando para o mesmo nome (${i}): um muda inteiro (nome, centro e cargos), e o recusado fica como estava`, [res, depois]);
+  }
+  for (let i = 1; i <= 2; i++) {
+    const nome = `Nome Disputado ${i} E2E244`, res = await corrida(secG, [{ id: par[0], nome }, { ...SEC, nome }]);
+    const deles = await q("SELECT DepartamentoId AS id FROM Departamentos WHERE Nome = @nome", { nome });
+    ok(deles.length === 1 && res.filter((x) => x.status === 409).length === 1, `mudar o nome e criar com o mesmo nome (${i}): só um fica com ele`, res);
+    for (const x of deles) if (Number(x.id) !== par[0]) await DEPS(GERAL, "POST", "excluir", { id: x.id });
+  }
+  for (const id of par) ok((await DEPS(GERAL, "POST", "excluir", { id })).status === 200, "a secretaria da prova se exclui");
 
   console.log("== quem lidera, em cada nível ==");
   const hoje = L.hojeBr();

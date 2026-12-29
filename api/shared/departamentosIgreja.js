@@ -10,6 +10,7 @@ const { nomeComTitulo, lerMotivo } = require("./estrutura");
 const daIdade = require("./departamentoDaIdade");
 
 const TIPOS = "(N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA')";
+const TRAVA = "departamentos-da-igreja";   // criar e mudar o nome (Catálogos), um de cada vez
 const IDADE_MAXIMA = 120;   // "até 120" quer dizer sem limite: a coluna fica vazia ("em diante")
 const NOME_CURTO = { UCADESPA: "Crianças", UMADESPA: "Mocidade", USADESPA: "Senhoras", UHADESPA: "Homens", EBD: "EBD", FAMILIA: "Família" };
 const GENTE = { UCADESPA: "Crianças", UMADESPA: "Jovens", USADESPA: "Senhoras", UHADESPA: "Homens" };
@@ -131,7 +132,7 @@ async function criar(pool, visao, novo, hoje) {
   let ok = false;
   try {
     await pedir().query("SET XACT_ABORT ON");
-    if (!(await obterTrava(pedir, "departamentos-da-igreja"))) return recusa(409, "Outra pessoa está mudando os departamentos agora. Tente de novo em um instante.");
+    if (!(await obterTrava(pedir, TRAVA))) return recusa(409, "Outra pessoa está mudando os departamentos agora. Tente de novo em um instante.");
     const repetido = (await pedir().input("n", sql.NVarChar(150), novo.nome).input("s", sql.NVarChar(30), novo.sigla)
       .query("SELECT TOP 1 Nome FROM Departamentos WHERE Nome = @n COLLATE Latin1_General_CI_AI OR Sigla = @s")).recordset[0];
     if (repetido) return recusa(409, `Já existe "${repetido.Nome}". Escolha outro nome.`);
@@ -183,4 +184,4 @@ const levarONome = (pool, id, nome) => pool.request().input("id", sql.Int, id).i
   .query(`UPDATE n SET Nome = LEFT(${NOME_DO_CARGO}, 80) FROM EstruturaCargos n JOIN Departamentos d ON d.DepartamentoId = n.DepartamentoId WHERE d.DepartamentoId = @id AND d.CriadoEm IS NOT NULL;
     UPDATE FinCentrosCusto SET Nome = @nome WHERE DepartamentoId = @id AND CongregacaoId IS NULL AND AreaId IS NULL`);
 
-module.exports = { cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, excluir, levarONome };
+module.exports = { TRAVA, cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, excluir, levarONome };

@@ -10,6 +10,7 @@
 // - o escritório cadastrado, o pacote mandado (só com um mês fechado; anota o dia, quem e até que mês) e a ECD do ano passado anotada, cada um
 //   com a linha na trilha (AuditLog; A5 do portão de 09/12); o pacote de um ano velho demais recusado com a explicação, sem 500 (A6);
 // - o pacote leva só o que o Conselho Fiscal fechou: o repasse de Central (janeiro não fechou; vai com fevereiro) fica fora (A7);
+// - o departamento que muda de nome depois do mês fechado (#244): os mesmos números, com o nome novo;
 // - a área e a congregação: tudo 403 (só a Tesouraria Geral vê, a observação dele na r38, 18/12/2026, #137);
 // - a bateria de segurança: sem sessão 401; sem "financeiro" 403 (o Conselho Fiscal sozinho também); a área e a congregação 403 em tudo, com o
 //   mesmo corpo para qualquer ano; o ano malformado 422; a ação que não existe 404; o método errado 405; o
@@ -173,6 +174,18 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   ok(g.body.anoPassado.ano === 2026 && g.body.anoPassado.entregas.ECD.dia === "2026-06-26", "o ano passado (2026): a ECD entregue em 26/06/2026", g.body.anoPassado);
   const trilha = await q(`SELECT Acao, COUNT(*) n FROM AuditLog WHERE Acao LIKE 'FIN[_]CONTADOR[_]%' AND UsuarioId = ${TESOUREIRO_GERAL} GROUP BY Acao`);
   const naTrilha = Object.fromEntries(trilha.map((x) => [x.Acao, Number(x.n)]));
+  // o nome de um departamento muda depois do mês fechado (#244): o mês continua fechado, com os mesmos números; só o nome na tela é o de hoje
+  console.log("== o departamento muda de nome depois do mês fechado ==");
+  {
+    for (const n of [220, 221, 222, 225, 226, 227, 228, 229, 233, 507, 508]) await aplicarMigracao(n);
+    const DEPOIS = "União Renomeada E2E", d = await um(`SELECT d.DepartamentoId AS id, d.Nome AS nome FROM Departamentos d JOIN FinCentrosCusto f ON f.DepartamentoId = d.DepartamentoId WHERE f.CentroCustoId = ${depId}`);
+    const doMes = async () => JSON.stringify([(await ver(geral, { ano: "2027" }, "resumo")).body, (await ver(geral, { ano: "2027" }, "pacote")).body, (await FDB.painel(pool, { nivel: "geral", eu: TESOUREIRO_GERAL, mes: "2027-01", hoje: "2027-02-17" }))]);
+    const antesDoNome = await doMes();
+    const mudou = await require("./lib-afm").chamarRota("GestaoCatalogos/index.js", { metodo: "POST", token: GERAL(TESOUREIRO_GERAL, ["pessoas"]), corpo: { id: Number(d.id), nome: DEPOIS }, binding: { catalogo: "departamentos" } });
+    const depoisDoNome = await doMes();
+    ok(mudou.status === 200 && antesDoNome.includes(d.nome) && !depoisDoNome.includes(d.nome) && depoisDoNome.replaceAll(DEPOIS, d.nome) === antesDoNome,
+      "o departamento muda de nome depois de janeiro fechado: o mês, o diário, o razão, o balancete e o resultado têm os mesmos números, com o nome novo", mudou.body);
+  }
   ok(naTrilha.FIN_CONTADOR_ESCRITORIO === 2 && naTrilha.FIN_CONTADOR_PACOTE === 1 && naTrilha.FIN_CONTADOR_ANOTACAO === 1,
     "A5: o escritório (2 vezes), o pacote mandado e a ECD anotada ficam na trilha (AuditLog), com quem fez", naTrilha);
   const entregasAntes = Number(await escalar(`SELECT COUNT(*) FROM FinContadorEntregas`));

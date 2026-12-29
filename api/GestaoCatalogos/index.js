@@ -12,7 +12,9 @@ const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
-const { levarONome } = require("../shared/departamentosIgreja");
+const { levarONome, TRAVA } = require("../shared/departamentosIgreja");
+const { obterTrava } = require("../shared/financeiroSeguro");
+const { fecharTransacao } = require("../shared/transacao");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
@@ -62,7 +64,7 @@ const CATALOGOS = {
     campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
     // #244: o departamento novo nasce, com a idade e o porquê, em Configurações (api/DepartamentosIgreja); aqui, só o nome
     soEdita: ["nome"], caminho: "O departamento ou a secretaria se cria, e se exclui enquanto está vazio, em Configurações › Departamentos. Aqui só se muda o nome.",
-    aposAtualizar: (pool, antes, depois) => levarONome(pool, depois.departamentoId, depois.nome)
+    trava: TRAVA, aposAtualizar: (pool, antes, depois) => levarONome(pool, depois.departamentoId, depois.nome)
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
@@ -469,6 +471,23 @@ async function atualizar(pool, config, id, dados) {
   return buscarPorId(pool, config, id);
 }
 
+// o catálogo com `trava` (os departamentos, #244): a conferência do nome e as gravações numa transação só, na fila do "Criar outro". Duas trocas para o mesmo nome no
+// mesmo instante: uma vale inteira, a outra não grava nada. Devolve { recusa } ou { dadosAntes, registro }.
+async function atualizarNaTrava(pool, config, catalogoNome, id, dados) {
+  const t = new sql.Transaction(pool), dentro = { request: () => new sql.Request(t) };
+  await t.begin();
+  let ok = false;
+  try {
+    await dentro.request().query("SET XACT_ABORT ON");
+    if (!(await obterTrava(dentro.request, config.trava))) return { recusa: "Outra pessoa está mudando os departamentos agora. Tente de novo em um instante." };
+    if (dados.nome !== undefined && await nomeHomonimo(dentro, catalogoNome, dados, id)) return { recusa: NOME_SEM_HOMONIMA[catalogoNome].mensagem };
+    const dadosAntes = await buscarPorId(dentro, config, id), registro = await atualizar(dentro, config, id, dados);
+    if (registro) await config.aposAtualizar(dentro, dadosAntes, registro);
+    ok = true;
+    return { dadosAntes, registro };
+  } finally { await fecharTransacao(t, ok); }
+}
+
 // o registro que outra tabela usa (a chave estrangeira: o erro 547 do banco), como a secretaria que já tem o centro de custo no Financeiro: a
 // mesma recusa do "em uso", não 500 (M1 do portão da issue #86, 03/12/2026). Os outros erros sobem como antes.
 const EM_USO = "Não é possível excluir: registro em uso. Desative em vez de excluir.";
@@ -535,7 +554,7 @@ module.exports = comConflito(async function (context, req) {
         return;
       }
       dados.nome = dados.nome.trim();
-      if (await nomeHomonimo(pool, catalogoNome, dados, idCorpo)) {
+      if (!config.trava && await nomeHomonimo(pool, catalogoNome, dados, idCorpo)) {   // com a trava, confere dentro dela (atualizarNaTrava)
         context.res = { status: 409, body: { sucesso: false, mensagem: NOME_SEM_HOMONIMA[catalogoNome].mensagem } };
         return;
       }
@@ -556,13 +575,18 @@ module.exports = comConflito(async function (context, req) {
         context.res = { status: 200, body: { sucesso: false, mensagem: bloqueio } };
         return;
       }
-      const dadosAntes = await buscarPorId(pool, config, idCorpo);
-      const registro = await atualizar(pool, config, idCorpo, dados);
+      const naTrava = config.trava ? await atualizarNaTrava(pool, config, catalogoNome, idCorpo, dados) : null;
+      if (naTrava && naTrava.recusa) {
+        context.res = { status: 409, body: { sucesso: false, mensagem: naTrava.recusa } };
+        return;
+      }
+      const dadosAntes = naTrava ? naTrava.dadosAntes : await buscarPorId(pool, config, idCorpo);
+      const registro = naTrava ? naTrava.registro : await atualizar(pool, config, idCorpo, dados);
       if (!registro) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Registro não encontrado." } };
         return;
       }
-      if (config.aposAtualizar) await config.aposAtualizar(pool, dadosAntes, registro, usuario);   // Trava 9-A — o efeito que a mudança pede (ex.: a Extensão desativada)
+      if (config.aposAtualizar && !naTrava) await config.aposAtualizar(pool, dadosAntes, registro, usuario);   // Trava 9-A — o efeito que a mudança pede (ex.: a Extensão desativada)
       const sessoesEncerradas = await derrubarSessoesSeMudouOToken(pool, catalogoNome, dadosAntes, registro, usuario);
       await registrarAuditoria({
         tabela: config.tabela, registroId: Number(idCorpo), acao: "Atualizou registro",

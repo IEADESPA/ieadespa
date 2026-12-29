@@ -252,8 +252,8 @@ async function ficha(largura) {
 async function fila(largura) {
   const rot = `fila ${largura} (local)`;
   const s = await abrir("local", largura, { tela: "fila" });
-  ok(await visivel(s.page, ".fila h2, .fila h3, .fila strong", "Entraram sozinhos em 7 dias"), `${rot}: "Entraram sozinhos em 7 dias" aparece`);
-  await rolarPara(s.page, "Entraram sozinhos em 7 dias");
+  ok(await visivel(s.page, ".fila h2, .fila h3, .fila strong", "Entraram sozinhos ou pelo site em 7 dias"), `${rot}: "Entraram sozinhos ou pelo site em 7 dias" aparece`);
+  await rolarPara(s.page, "Entraram sozinhos ou pelo site em 7 dias");
   await foto(s, "fila-entraram", largura);
   ok(await clicar(s.page, ".fila button", "~Elias Teste Sozinho"), `${rot}: toca em quem entrou sozinho`);
   ok(pediu(s.estado, "/pessoas", "matricula=4201"), `${rot}: abre a ficha dele (matrícula 4201)`);

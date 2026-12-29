@@ -6,6 +6,26 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na
+  ordem do número, e só aparecem no site quando o cadastro for aberto. Quem se cadastra pelo site espera na fila até a secretaria da
+  congregação aceitar; a ficha e a matrícula nascem nessa hora. O nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
+  política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está
+  aberto; fechado, quem enviar recebe o aviso para procurar a secretaria da congregação.
+
+- **Conferir e aceitar quem vem pelo site (#100):** ao abrir o cadastro na fila, a secretaria vê o nascimento com a idade, o celular, o
+  e-mail, o sexo, o estado civil e a congregação, com o CPF mascarado, e toca em **Aceitar**. Se for cadastro falso, toca em **É cadastro
+  falso** e em **Descartar**, sem abrir ficha. O cadastro abre à vista mesmo com a lista cheia e, resolvido um, a tela vai ao próximo. A
+  primeira coluna passa a se chamar "Você confere e aceita".
+
+- **Quem veio pelo site não some, e o descarte por engano se acha (#100):** quem a secretaria aceita continua por 7 dias na coluna da
+  direita, que passa a se chamar "Entraram sozinhos ou pelo site em 7 dias", com a matrícula para passar à pessoa. O aviso com a
+  matrícula é lido em voz alta pelo leitor de tela. No fim da página, "Descartados em 7 dias" mostra quem foi descartado, o motivo, o dia
+  e quem descartou, com o **Ver mais** quando passa de 50. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido". O descartado
+  menor de idade, ou sem a data de nascimento, aparece sem o celular e sem o e-mail.
+
+- **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
+  Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.
+
 - **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
   com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
   mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
@@ -42,9 +62,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
   completada. Quem tem cargo numa congregação fica nela ao juntar.
-
-- **Cadastro pelo site (#100):** o servidor do site também confere se o cadastro está aberto. Até a Igreja abrir, quem enviar recebe o
-  aviso para procurar a secretaria da congregação.
 
 - **Importação dos membros (#79):** o último passo ficou bem mais leve, para não parar no fim com a lista inteira. Os dados pessoais
   da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.

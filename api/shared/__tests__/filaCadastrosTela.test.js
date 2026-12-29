@@ -29,6 +29,19 @@ describe("o que se diz de quem entra sozinho", () => {
     const menor = { nome: "Ana Teste", cpf: "52998224725", email: "ana@exemplo.invalid", dataNascimento: "2015-01-01", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 7 };
     expect(regras.pendenciasSemBanco(menor, { hojeISO: "2026-12-28" })).toEqual(["MENOR_DE_IDADE"]);
   });
+  test("quem vem pelo site espera o aceite (#100): a faixa, o título da coluna e o cartão dizem isso, como o servidor faz", () => {
+    expect(faixa).toContain("Quem vem pelo site espera a secretaria aceitar.");
+    expect(visivel).toContain("Você confere e aceita");
+    expect(tela).not.toContain("Falta dado: você completa");
+    expect(tela).toContain('"confira os dados e aceite"');
+    expect(regras.lerPendencias("VEIO_DO_SITE")).toEqual(["VEIO_DO_SITE"]);
+  });
+  test("os dados para conferir já vêm na linha da fila, com o CPF mascarado, e só esses", () => {
+    const linha = pdb.mapear({ PreCadastroId: 1, Origem: "SITE", CongregacaoNome: "Vila Nova", Nome: "Ana Teste", CpfMascarado: "***.456.789-**", Cpf: "52998224725", Email: "ana@example.org", Telefone: "91988881234",
+      DataNascimento: "1988-04-12", Sexo: "F", EstadoCivil: "SOLTEIRO", Situacao: "PENDENTE", Pendencias: "VEIO_DO_SITE", OrigemHash: "0123456789abcdef" }, null);
+    expect(linha).toMatchObject({ cpfMascarado: "***.456.789-**", email: "ana@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", sexo: "F", estadoCivil: "SOLTEIRO", podeResolver: false });
+    expect(JSON.stringify(linha)).not.toMatch(/52998224725|0123456789abcdef/);
+  });
   test("a resposta a quem completou pelo link: sem e-mail prometido, e uma só para todos (não revela quem já é da Igreja)", () => {
     const fonte = ler("api", "shared", "preCadastroPessoa.js");
     const respostas = [...fonte.matchAll(/sucesso: true, mensagem: (?:"([^"]+)"|([\w.]+))/g)].map((m) => m[1] || m[2]);
@@ -53,11 +66,40 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
     return { visto, pool: { request: () => pedido } };
   }
   const GERAL = { nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] };
-  test("a caixa \"sozinhos\": só o aceite automático, desde o começo da janela, os mais novos primeiro, com a conta de hoje do banco", async () => {
+  test("a caixa \"descartados\": os 7 dias, os mais novos primeiro, com quem descartou e o motivo; o nome de quem decidiu só vem nela", async () => {
+    const { visto, pool } = banco();
+    expect(await pdb.listar(pool, GERAL, { caixa: "descartados", porPagina: 50 })).not.toHaveProperty("hoje");
+    expect(visto.texto.match(/p\.Situacao IN \(N'DESCARTADO'\) AND p\.DecididoEm >= @desde/g)).toHaveLength(2);
+    expect(visto.texto).toContain("ORDER BY p.DecididoEm DESC, p.PreCadastroId DESC");
+    expect(visto.entradas.desde).toEqual(regras.janelaDosSozinhos().desde);
+    const linha = { PreCadastroId: 1, Origem: "SITE", Nome: "Ana Teste", MotivoDescarte: "Cadastro falso", DecididoPorNome: "Rute Teste" };
+    expect(pdb.mapear({ ...linha, Situacao: "DESCARTADO" }, GERAL)).toMatchObject({ motivoDescarte: "Cadastro falso", descartadoPor: "Rute Teste", podeResolver: false });
+    expect(pdb.mapear({ ...linha, Situacao: "ACEITO" }, GERAL)).not.toHaveProperty("descartadoPor");
+  });
+  test("o descartado menor de 18 anos, ou sem a data de nascimento, vem do servidor sem o celular e sem o e-mail; o adulto e quem está na fila, com eles", () => {
+    const { hojeBrasilia } = require("../dataBrasilia");
+    const [a, resto] = [Number(hojeBrasilia().slice(0, 4)), hojeBrasilia().slice(4)];
+    const linha = (DataNascimento, Situacao) => pdb.mapear({ PreCadastroId: 1, Origem: "SITE", Nome: "Ana Teste", Email: "ana@example.org", Telefone: "91988881234", DataNascimento, Situacao }, GERAL);
+    const contato = (l) => [l.email, l.telefone];
+    expect(contato(linha(`${a - 10}-01-01`, "DESCARTADO"))).toEqual([null, null]);
+    if (resto !== "-02-29") expect(contato(linha(`${a - 18}${resto}`, "DESCARTADO"))).toEqual(["ana@example.org", "91988881234"]);   // faz 18 hoje
+    expect(contato(linha(null, "DESCARTADO"))).toEqual([null, null]);   // sem saber a idade, o sistema não supõe que é adulto
+    expect(contato(linha(null, "PENDENTE"))).toEqual(["ana@example.org", "91988881234"]);
+    expect(contato(linha(`${a - 10}-01-01`, "PENDENTE"))).toEqual(["ana@example.org", "91988881234"]);   // na fila, a secretaria fala com o responsável
+  });
+  test("a tela mostra os descartados só para ler: nenhum botão de reabrir, e a lista só é pedida quando a pessoa abre", () => {
+    expect(tela).toContain('caixa: "descartados"');
+    expect(visivel).toContain("Descartados em 7 dias");
+    expect(visivel).not.toMatch(/reabrir|restaurar|desfazer/i);
+  });
+  test("o aviso do aceite, com a matrícula, é anunciado pelo leitor de tela", () => {
+    expect(ler("app", "index.html")).toContain('<div id="toastContainer" role="status" aria-live="polite" aria-atomic="false"></div>');
+  });
+  test("a caixa \"sozinhos\": o aceite automático e quem veio pelo site e a secretaria aceitou, desde o começo da janela, os mais novos primeiro, com a conta de hoje do banco", async () => {
     const { visto, pool } = banco();
     const r = await pdb.listar(pool, GERAL, { caixa: "sozinhos", porPagina: 50 });
     expect(r).toMatchObject({ total: 60, hoje: 2, porPagina: 50 });
-    expect(visto.texto.match(/p\.DecididoComo = N'AUTOMATICO' AND p\.DecididoEm >= @desde/g)).toHaveLength(2);   // na conta e na lista
+    expect(visto.texto.match(/\(p\.DecididoComo = N'AUTOMATICO' OR p\.Origem = N'SITE'\) AND p\.DecididoEm >= @desde/g)).toHaveLength(2);   // na conta e na lista
     expect(visto.texto).toContain("ORDER BY p.DecididoEm DESC, p.PreCadastroId DESC");
     expect(visto.entradas.desde).toEqual(regras.janelaDosSozinhos().desde);
     expect(visto.entradas.hoje).toEqual(regras.janelaDosSozinhos().hoje);
@@ -65,7 +107,7 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
   test("a fila com mais de 50 (o I-2 do portão da #281): o servidor lê até 1.000 do começo, numa leitura só; a tela cresce de 50 em 50, até o mesmo teto", async () => {
     const lidos = async (caixa, porPagina) => { const { visto, pool } = banco(); await pdb.listar(pool, GERAL, { caixa, porPagina }); return visto.entradas.trazer; };
     expect([await lidos("fila", 100), await lidos("fila", 999999), await lidos("sozinhos", 100)]).toEqual([100, 1000, 100]);
-    expect([await lidos("aceitos", 999999), await lidos("descartados", 100), await lidos("fila", undefined)]).toEqual([50, 50, 30]);
+    expect([await lidos("aceitos", 999999), await lidos("descartados", 999999), await lidos("fila", undefined)]).toEqual([50, 1000, 30]);
     expect(tela).toMatch(/const PASSO = 50, TETO = 1000;/);
     expect(tela).toContain('caixa: "fila", porPagina: limite');
   });
@@ -77,13 +119,13 @@ describe("quem entrou sozinho nos últimos 7 dias", () => {
   test("as outras caixas não mudam", async () => {
     const { visto, pool } = banco();
     expect(await pdb.listar(pool, GERAL, { caixa: "aceitos" })).not.toHaveProperty("hoje");
-    expect(visto.texto).not.toMatch(/DecididoComo =|@desde|@hoje/);
+    expect(visto.texto).not.toMatch(/DecididoComo =|Origem =|@desde|@hoje/);
     expect(visto.texto).toContain("p.CriadoEm, p.PreCadastroId OFFSET");
   });
   test("a tela pede essa caixa, não calcula o dia por conta própria e diz o período em cada número", () => {
     expect(tela).toContain('caixa: "sozinhos"');
     expect(tela).not.toMatch(/toISOString|caixa: "aceitos"/);
-    expect(visivel).toContain("Entraram sozinhos em 7 dias");
+    expect(visivel).toContain("Entraram sozinhos ou pelo site em 7 dias");
     expect(visivel).toContain("Ninguém nos últimos 7 dias.");
     expect(visivel).not.toMatch(/Entraram sozinhos hoje|Ninguém ainda hoje|mais hoje/);
   });

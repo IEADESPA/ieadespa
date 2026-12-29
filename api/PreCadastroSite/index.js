@@ -11,8 +11,8 @@
 //    VERSÃO saem do mesmo lugar (shared/preCadastro.js): a página mostra o texto que este GET serve e devolve a versão; só a versão atual é aceita;
 //  - a resposta é SEMPRE a mesma para um envio válido ("recebemos…"), quer o CPF já exista numa ficha, quer não: o formulário público nunca revela se alguém já é da
 //    Igreja (filiação religiosa é dado sensível). A repetição é tratada na fila: o pré-cadastro não entra e vai para CORREÇÃO com o cadastro mais antigo;
-//  - limites: por servidor do site (memória, por instância), por visitante (o site manda um identificador; aqui fica só o hash — 3 por hora) e no total
-//    (200 por hora, contados no banco: vale para todas as instâncias). A contagem e a gravação andam na MESMA transação, debaixo da trava do formulário
+//  - limites: por servidor do site (memória, por instância), por conexão (o site manda o endereço medido por ele; aqui fica só o hash — 300 por hora)
+//    e no total (600 por hora), contados no banco: valem para todas as instâncias. A contagem e a gravação andam na MESMA transação, debaixo da trava do formulário
 //    (revisão de 20/11/2026: separadas, uma rajada passava do limite). O erro de formato (campo que falta ou inválido) é só de forma, nunca do banco;
 //  - o MESMO envio (envioId, gerado pela página) repetido devolve o mesmo resultado sem gravar de novo (revisão de 20/11/2026: o reenvio depois de um prazo
 //    esgotado gravava dois pré-cadastros). Se o primeiro ficou sem avaliar, o reenvio avalia;
@@ -34,8 +34,10 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 const matriculaNova = require("../shared/matriculaNova");
 
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
-const POR_VISITANTE_HORA = 3;
-const TOTAL_HORA = 200;
+// Os números (28/12/2026): 200 pessoas no mesmo Wi-Fi do templo no primeiro domingo, com metade de folga = 300 por conexão; uma conexão sozinha não passa da
+// metade do total = 600. No banco: 600 envios x 21 pedidos = 12.600 por hora, uns 3,5 por segundo
+const POR_CONEXAO_HORA = 300;
+const TOTAL_HORA = 600;
 const FOLGA_MS = 300;   // entre o fim do prazo do trabalho e a resposta: o banco confirma (ou desfaz) o último passo e a resposta sai no tempo fixo
 const tempoFixo = () => { const v = Number(process.env.PRE_CADASTRO_SITE_MIN_MS); return Number.isFinite(v) && v >= 0 ? Math.min(v, 20000) : 3000; };
 const dormirAte = (instante) => new Promise((r) => setTimeout(r, Math.max(0, instante - Date.now())));
@@ -54,7 +56,7 @@ async function receber(context, dados, corpo, ate, estado) {
     const cong = await pdb.lerCongregacao(() => pdb.pedidoNoPrazo(pool, ate), dados.congregacaoId);
     if (!cong || !cong.ativa) return { status: 400, body: { sucesso: false, mensagem: "Escolha uma congregação da lista." } };
     const gravado = await pdb.inserirDoSite(pool, dados, { envioId: corpo.envioId, consentimento: regras.CONSENTIMENTO, origemHash: pdb.hashOrigem(corpo.origemVisitante),
-      porVisitanteHora: POR_VISITANTE_HORA, totalHora: TOTAL_HORA, ate });
+      porConexaoHora: POR_CONEXAO_HORA, totalHora: TOTAL_HORA, ate });
     if (gravado.limite) return { status: 429, body: { sucesso: false, mensagem: "Recebemos muitos cadastros agora. Tente de novo daqui a pouco." }, extra: { "Retry-After": "600" } };
     estado.gravado = gravado.id;
     if (!gravado.avaliado) {
@@ -78,7 +80,7 @@ module.exports = async function (context, req) {
   const chave = conferirChaveDoSite(req);
   if (!chave.exigida || !chave.ok) return res(401, { sucesso: false, mensagem: "Não autorizado." });
   const limite = limitador.registrar(chaveDeOrigem(req));
-  if (!limite.permitido) return res(429, { sucesso: false, mensagem: "Muitas chamadas seguidas." }, { "Retry-After": String(limite.retryAposSegundos) });
+  if (!limite.permitido) return res(429, { sucesso: false, mensagem: "Recebemos muitos cadastros agora. Tente de novo daqui a pouco." }, { "Retry-After": String(limite.retryAposSegundos) });
   if (req.method === "GET") {
     try {
       const pool = await getPool();

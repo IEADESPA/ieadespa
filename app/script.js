@@ -894,9 +894,8 @@ async function carregarChavesAcesso() {
   if (!authToken) { c.innerHTML = "<p class='subtitle'>Entre no sistema para ver as suas chaves.</p>"; return; }
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso`, { semFator: true });
   if (res.status === 403) { c.innerHTML = "<p class='subtitle'>As chaves de acesso são da liderança. Para entrar, a sua senha basta.</p>"; return; }
-  const data = await jsonDaTela(res, c, "lista");
+  const data = await jsonDaTela(res, c, "objeto");   // { sucesso, chaves }: com "lista", a tela recusava a resposta certa e a chave não se cadastrava nem saía
   if (data === null) return;
-  if (data.sucesso === false) { c.innerHTML = `<p class='subtitle'>${escaparHtmlEbd(data.mensagem || "")}</p>`; return; }
   const chaves = Array.isArray(data.chaves) ? data.chaves : [];
   const linhas = chaves.map((k) => `<tr>
       <td>${escaparHtmlEbd(k.apelido || "(sem nome)")}</td>

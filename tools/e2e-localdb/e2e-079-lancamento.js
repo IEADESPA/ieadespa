@@ -66,7 +66,6 @@ async function primeiroAcesso(tokenDaSecretaria, id, { lembrar = false } = {}) {
   if (!e.body || e.body.criarSenha !== "PROVISORIA") return { passo: "entrar com a provisória", r: e };
   const c = await criarSenha(id, e.body.bilhete, lembrar);
   if (lembrar && c.headers && c.headers["Set-Cookie"]) COOKIE[id] = String(c.headers["Set-Cookie"]).split(";")[0];
-  const f = await aEtapaDaChave(id, c);
   return { passo: "criar a senha", r: c, token: await assinarPendentes(c.body && c.body.token) };
 }
 const permissoes = (token) => { const s = token && L.auth.getSessao(token); return s ? [...new Set([...(s.permissoes || []), ...(s.concessoes || []).flatMap((c) => c.permissoes || [])])].sort() : []; };

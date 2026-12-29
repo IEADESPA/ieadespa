@@ -308,8 +308,8 @@ async function handler() {
     h = handlerNovo();
     relogio += 1_000_000;
     let statuses = [];
-    for (let i = 0; i < 125; i++) statuses.push((await chamar(h, pedido({ path: "/x/", referrer_domain: null }, { ip: "203.0.113.9" }))).res.status);
-    eq([statuses.filter((s) => s === 204).length, statuses.filter((s) => s === 429).length], [120, 5], "120 visitas por IP em 5 min; da 121ª em diante, 429");
+    for (let i = 0; i < 965; i++) statuses.push((await chamar(h, pedido({ path: "/x/", referrer_domain: null }, { ip: "203.0.113.9" }))).res.status);
+    eq([statuses.filter((s) => s === 204).length, statuses.filter((s) => s === 429).length], [960, 5], "960 visitas por conexão em 5 min (4 páginas por pessoa do culto); da 961ª em diante, 429");
     r = await chamar(h, pedido({ path: "/x/", referrer_domain: null }, { ip: "203.0.113.10" }));
     eq(r.res.status, 204, "outro IP não é afetado");
     r = await chamar(h, pedido({ path: "/x/", referrer_domain: null }, { ip: "203.0.113.9" }));
@@ -320,7 +320,7 @@ async function handler() {
     // a entrada x-forwarded-for com valor inventado à esquerda não burla o limite (o IP é o penúltimo)
     h = handlerNovo();
     statuses = [];
-    for (let i = 0; i < 125; i++) statuses.push((await chamar(h, { ...pedido({ path: "/y/", referrer_domain: null }), headers: { "x-forwarded-for": `1.2.3.${i % 250}, 203.0.113.50, 10.0.0.1`, "user-agent": UA } })).res.status);
+    for (let i = 0; i < 965; i++) statuses.push((await chamar(h, { ...pedido({ path: "/y/", referrer_domain: null }), headers: { "x-forwarded-for": `1.2.3.${i % 250}, 203.0.113.50, 10.0.0.1`, "user-agent": UA } })).res.status);
     eq(statuses.filter((s) => s === 429).length, 5, "primeira entrada do x-forwarded-for inventada: o limite continua valendo (o IP real é o penúltimo)");
 
     // o Directus falha: a visita NUNCA falha

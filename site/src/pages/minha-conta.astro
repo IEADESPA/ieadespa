@@ -46,7 +46,8 @@ const config = await fetchConfiguracoes();
 
         <form class="mt-8 grid gap-4 max-w-sm" data-form-codigo hidden>
           <p class="text-sm text-muted-foreground">
-            Enviamos um código pro e-mail <strong data-codigo-email></strong>. Confira também a caixa de spam.
+            Enviamos um e-mail para <strong data-codigo-email></strong>. Se ele trouxer um código, digite-o abaixo.
+            Se você já é membro, ele mostra como entrar. Confira também a caixa de spam.
           </p>
           <div class="grid gap-2">
             <label class="text-sm font-semibold" for="conta-codigo">Código de 6 dígitos</label>
@@ -220,11 +221,16 @@ const config = await fetchConfiguracoes();
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token }),
         });
-        if (!res.ok) {
+        if (res.status === 401) {
           contaSair();
           location.reload();
           return;
         }
+        if (res.status === 429) {
+          conteudo.innerHTML = `<p class="text-sm text-muted-foreground">${escapeHtml((await res.json()).erro)}</p>`;
+          return;
+        }
+        if (!res.ok) throw new Error(`resposta ${res.status}`);
         const json = await res.json();
         const inscricoes: Inscricao[] = json?.inscricoes ?? [];
         const pedidos: Pedido[] = json?.pedidos ?? [];
@@ -276,7 +282,9 @@ const config = await fetchConfiguracoes();
       const email = (document.getElementById("conta-email") as HTMLInputElement).value.trim();
       if (!email) return;
 
-      avisoEmail.textContent = "Enviando…";
+      const botao = formEmail.querySelector<HTMLButtonElement>("button")!;
+      botao.disabled = true;
+      avisoEmail.textContent = "Enviando… Pode levar alguns segundos.";
       try {
         const res = await fetch(solicitarUrl, {
           method: "POST",
@@ -284,8 +292,7 @@ const config = await fetchConfiguracoes();
           body: JSON.stringify({ email }),
         });
         if (!res.ok) {
-          // vC.3 — 409: e-mail já é de um membro ativo, backend já devolve
-          // a orientação certa (usar o acesso de membro em vez de conta nova).
+          // o servidor já devolve a frase certa (esperar, ou tentar de novo)
           const corpo = await res.json().catch(() => null);
           avisoEmail.textContent = corpo?.erro || "Não foi possível enviar o código agora. Tente novamente em instantes.";
           return;
@@ -297,6 +304,8 @@ const config = await fetchConfiguracoes();
         formCodigo.hidden = false;
       } catch {
         avisoEmail.textContent = "Não foi possível enviar o código agora. Tente novamente em instantes.";
+      } finally {
+        botao.disabled = false;
       }
     });
 
@@ -306,6 +315,8 @@ const config = await fetchConfiguracoes();
       const codigo = (document.getElementById("conta-codigo") as HTMLInputElement).value.trim();
       if (!email || !codigo) return;
 
+      const botao = formCodigo.querySelector<HTMLButtonElement>("button")!;
+      botao.disabled = true;
       avisoCodigo.textContent = "Verificando…";
       try {
         const res = await fetch(confirmarUrl, {
@@ -323,6 +334,8 @@ const config = await fetchConfiguracoes();
         await carregarConta(json.token, json.email);
       } catch {
         avisoCodigo.textContent = "Não foi possível verificar agora. Tente novamente em instantes.";
+      } finally {
+        botao.disabled = false;
       }
     });
 

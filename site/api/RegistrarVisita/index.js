@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { LIMITE_CORPO_BYTES, ehRobo, validarVisita, criarRegistrador, tamanhoDoCorpo, lerCorpo, gravarNoDirectus } = require("../src/lib/visitas");
 
 /*
@@ -14,7 +14,7 @@ const { LIMITE_CORPO_BYTES, ehRobo, validarVisita, criarRegistrador, tamanhoDoCo
  *
  * Só `path` e `referrer_domain` são gravados (o `date_created` o Directus preenche); IP e user-agent não são guardados em lugar nenhum.
  */
-const LIMITE_VISITAS_POR_IP = 120; // 5 min; muita gente navega do mesmo Wi-Fi da igreja/evento
+const LIMITE_VISITAS_POR_IP = PESSOAS_POR_CONEXAO * 4; // 5 min; 4 páginas por pessoa
 
 const registrador = criarRegistrador({
   gravar: (linhas) => gravarNoDirectus({ url: process.env.DIRECTUS_URL, token: process.env.DIRECTUS_ADMIN_TOKEN })(linhas),

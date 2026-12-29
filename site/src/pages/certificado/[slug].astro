@@ -196,6 +196,10 @@ const dataEmissao = periodoPorExtenso(event.end_date || event.event_date, null);
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ evento: eventoId, modo: "codigo", codigo, telefone, detalhes: true }),
         });
+        if (res.status === 429) {
+          avisar((await res.json()).erro);
+          return;
+        }
         const pessoa = await res.json();
 
         if (!pessoa?.encontrado) {

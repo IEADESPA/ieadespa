@@ -1,5 +1,5 @@
 const sharp = require("sharp");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 
 /*
  * URL pública do site — não é segredo (é o próprio domínio público), então
@@ -67,7 +67,8 @@ async function versiculoDoDia() {
 
 module.exports = async function (context, req) {
   const chave = `versiculo-imagem:${ipDoPedido(req)}`;
-  if (!permitir(chave)) {
+  // 1 em cada 4 pessoas do culto compartilha o versículo (a imagem é pesada para montar)
+  if (!permitir(chave, PESSOAS_POR_CONEXAO / 4)) {
     context.res = { status: 429, body: "Muitas tentativas. Aguarde alguns minutos." };
     return;
   }

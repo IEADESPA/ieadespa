@@ -772,7 +772,7 @@ A moderação e os relatórios são **só da Diretoria** (funções "Semi-admini
   +1 a partir do valor real gravado no servidor, nunca um valor vindo do navegador (ver
   [Segurança](#segurança-privacidade-e-decisões-de-arquitetura) sobre o bug que isso corrigiu).
   **Envio (v7.11.1 do sistema, 22/10/2026):** o formulário chama a Function `EnviarPedidoMural`
-  (`/api/enviar-pedido-mural`, 10 envios por IP em 5 min), que grava em `mural_oracao` com o token
+  (`/api/enviar-pedido-mural`, 120 envios por conexão em 5 min), que grava em `mural_oracao` com o token
   de admin e avisa o cuidado pastoral do sistema (`app.ieadespa.org.br/api/cuidado-pastoral-site`,
   com a `CHAVE_SITE_SISTEMA` no cabeçalho `x-site-key`). O sistema confere o sinal de risco (autolesão
   ou violência): com risco, a Diretoria é avisada na hora, o item vira confidencial no Directus (nunca
@@ -789,7 +789,13 @@ A moderação e os relatórios são **só da Diretoria** (funções "Semi-admini
   tabela de sessão no banco. **Totalmente independente do Directus e do "Portal do Membro"**
   externo (`app.ieadespa.org.br`, sistema de gestão de membros/governança) — ver
   [Backlog](#backlog--ideias-registradas-para-o-futuro) sobre a fase "SSO" registrada para o
-  futuro.
+  futuro. O pedido do código tem uma resposta só, no mesmo prazo (8 s), para qualquer e-mail válido; quem
+  já é membro recebe por e-mail o caminho do acesso de membro. Saem até 30 e-mails por hora ao todo
+  (`CONTA_CODIGOS_POR_HORA`, nas configurações do aplicativo do site no Azure, muda sem publicar), e até 60%
+  deles (18) por conexão; no IPv6, a conexão é a rede /64, a mesma conta do sistema. As duas contas são de cada
+  instância da API. Vale só o último código pedido, uma vez e por até 5 tentativas: a API grava cada tentativa em
+  `contas_codigos` e conta as que já existem, e por isso **o cache de dados do Directus fica desligado**
+  (`CACHE_ENABLED` ausente ou `false` nas configurações do servidor do Directus).
 
 ### Mapas (Google Maps Platform)
 
@@ -848,8 +854,8 @@ Quality/Pollen/Solar/Roads/Time Zone/Weather (sem aplicação real para um site 
 - **Contador de visitas em lote (16/10/2026)**: o navegador chama `POST /api/registrar-visita`
   (`api/RegistrarVisita/`, mesma origem, sem pré-voo CORS) em vez de gravar direto no Directus (antes:
   duas requisições por visita; o Directus B1, de 1 núcleo, chegava a 100 % de CPU com ~60–70
-  visitantes por minuto). A Function ignora robôs, valida `{ path, referrer_domain }`, limita a 120
-  visitas por IP em 5 min e guarda a visita num buffer em memória; o Directus recebe UM
+  visitantes por minuto). A Function ignora robôs, valida `{ path, referrer_domain }`, limita a 960
+  visitas por conexão em 5 min e guarda a visita num buffer em memória; o Directus recebe UM
   `POST /items/pageviews` com o array de linhas a cada 25 visitas ou 10 s (uma gravação por vez por
   instância; falha devolve as linhas ao buffer, no máximo 500, e nunca derruba a visita).
   **Perda aceita**: se a instância reciclar, somem as visitas ainda no buffer (no máximo as dos
@@ -906,7 +912,8 @@ motivo concreto, não por acaso:
 - **O rate limiter nativo do Directus está confirmadamente sem efeito** (bug conhecido do próprio
   Directus, [issue #23067](https://github.com/directus/directus/issues/23067), fechada como "not
   planned") — 100% das tentativas de login passam, mesmo configurado corretamente. O limitador que
-  funciona de verdade é o das Azure Functions (`api/src/lib/rateLimit.js`, 20 tentativas/5min/IP,
+  funciona de verdade é o das Azure Functions (`api/src/lib/rateLimit.js`: conta pela conexão, com folga para um
+  culto inteiro no mesmo Wi-Fi, e onde se confere código ou telefone também os erros por código, telefone ou conta;
   em memória — melhor esforço, zera se a instância reiniciar), mas só protege os endpoints das
   próprias Functions, nunca o `/auth/login` do Directus em si.
 - **Directus não permite filtrar por campo `type: hash`**, e o sandbox de Flows (`Run Script`) não

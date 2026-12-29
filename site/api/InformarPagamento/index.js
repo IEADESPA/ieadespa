@@ -1,4 +1,5 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, comAviso, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 const { conferirHashAssincrono, chaveTelefone } = require("../src/lib/telefone");
 const { verificar } = require("../src/lib/contaToken");
 const { validarPagamentoInformado, camposDoAviso, avisoDoRegistro } = require("../src/lib/pagamentoInformado");
@@ -12,13 +13,17 @@ const { validarPagamentoInformado, camposDoAviso, avisoDoRegistro } = require(".
  *   - inscrição pela MINHA CONTA (o token assinado; o e-mail da inscrição tem de ser o da conta):  { tipo: "inscricao", token, inscricaoId, pagamento };
  *   - pedido de camiseta pelo TELEFONE do pedido ("Meus pedidos"):  { tipo: "pedido", telefone, pedidoId, pagamento };
  *   - pedido de camiseta pela MINHA CONTA:  { tipo: "pedido", token, pedidoId, pagamento }.
- * Dado que não confere responde sempre a mesma coisa (404 "não encontramos"), para a rota não servir para descobrir se um código ou um pedido existe. Limite: 50 chamadas por IP
- * em 5 minutos (o mesmo das outras consultas por telefone). Grava com o token de administrador, só os 5 campos do aviso.
+ * Dado que não confere responde sempre a mesma coisa (404 "não encontramos"), para a rota não servir para descobrir se um código ou um pedido existe. Limite por conexão
+ * e, nos erros, pelo código ou pelo pedido. Grava com o token de administrador, só os 5 campos do aviso.
  */
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
-// Revisão de 22/10/2026: 50 (era 20) — no dia do evento muita gente informa pelo mesmo Wi-Fi (mesmo IP de saída). Adivinhar código + telefone continua inviável.
-const LIMITE_POR_IP = 50; // 5 min
+
+/** O que a pessoa está provando que é dela: o código da inscrição ou o pedido. Pela Minha Conta não há o que errar (o token é assinado): `null`. */
+function chaveDaProva(body) {
+  if (typeof body.token === "string" && body.token.length > 0) return null;
+  return body.tipo === "pedido" ? chaveDoAlvo("pedido", Number(body.pedidoId)) : chaveDoAlvo("inscricao", String(body.codigo || "").trim().toUpperCase().toLowerCase());
+}
 
 /** Preço por peça (o mesmo de `ConsultarPedidosCamiseta`): o do tamanho, se a campanha tiver; senão o valor de venda; sem nada, grátis. */
 function precoTamanho(grupo, tamanho) {
@@ -41,7 +46,7 @@ async function telefoneConfere(telefone, registro) {
 const NAO_ACHOU = "Não encontramos esse registro com os dados informados. Confira e tente de novo.";
 
 async function lerUm(colecao, id, campos) {
-  const r = await fetch(`${DIRECTUS_URL}/items/${colecao}/${id}?fields=${campos}`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+  const r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${id}?fields=${campos}`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
   if (r.status === 404 || r.status === 403) return { naoAchou: true };
   if (!r.ok) return { falhou: r.status };
   return { item: (await r.json()).data };
@@ -72,7 +77,7 @@ async function acharRegistro(body) {
     const evento = Number(body.evento);
     const codigo = String(body.codigo || "").trim().toUpperCase();
     if (!Number.isInteger(evento) || evento <= 0 || !/^[A-Z0-9]{4,12}$/.test(codigo)) return { invalido: "Informe o código da inscrição e o telefone." };
-    const r = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${evento}&filter[codigo][_eq]=${encodeURIComponent(codigo)}&fields=${campos}&limit=2`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+    const r = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${evento}&filter[codigo][_eq]=${encodeURIComponent(codigo)}&fields=${campos}&limit=2`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
     if (!r.ok) return { falhou: r.status };
     const linhas = (await r.json()).data || [];
     for (const l of linhas) if (await telefoneConfere(body.telefone, l)) return { colecao: "inscricoes_eventos", item: l };
@@ -94,7 +99,7 @@ async function acharRegistro(body) {
 
 module.exports = async function (context, req) {
   const responder = (status, body) => { context.res = { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body }; };
-  if (!permitir(`informar-pagamento:${ipDoPedido(req)}`, LIMITE_POR_IP)) return responder(429, { erro: "Muitas tentativas. Aguarde alguns minutos." });
+  if (!permitir(`informar-pagamento:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) return responder(429, { erro: "Muitas tentativas. Aguarde alguns minutos." });
   if (!DIRECTUS_URL || !DIRECTUS_ADMIN_TOKEN || !process.env.TELEFONE_CHAVE_SEGREDO) {
     context.log.error("Configuração ausente (DIRECTUS_URL/DIRECTUS_ADMIN_TOKEN/TELEFONE_CHAVE_SEGREDO).");
     return responder(500, { erro: "Configuração ausente." });
@@ -105,6 +110,12 @@ module.exports = async function (context, req) {
   const validado = validarPagamentoInformado(body.pagamento);
   if (!validado.ok) return responder(400, { erro: validado.erro });
 
+  const prova = chaveDaProva(body);
+  if (!prova) return comAviso(context, () => informar(context, responder, body, validado.pagamento));
+  await contarErros(context, prova, () => informar(context, responder, body, validado.pagamento), (res) => res.status === 404);
+};
+
+async function informar(context, responder, body, pagamento) {
   let achado;
   try {
     achado = await acharRegistro(body);
@@ -127,28 +138,34 @@ module.exports = async function (context, req) {
     if (!(Number(item.valor) > 0)) return responder(409, { erro: "Esta inscrição não tem valor a pagar." });
   } else {
     if (item.avulso === true) return responder(409, { erro: "Venda de balcão: o pagamento é acertado direto com a equipe." });
-    const itens = await fetch(`${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_eq]=${item.id}&fields=tamanho,quantidade&limit=-1`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
+    const itens = await fetchComPrazo(`${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_eq]=${item.id}&fields=tamanho,quantidade&limit=-1`, { headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` } });
     if (!itens.ok) return responder(502, { erro: "Não foi possível conferir agora. Tente de novo em instantes." });
     const total = ((await itens.json()).data || []).reduce((s, i) => s + (Number(i.quantidade) || 0) * precoTamanho(item.grupo, i.tamanho), 0);
     if (!(total > 0)) return responder(409, { erro: "Este pedido não tem valor a pagar." });
     if (Number(item.valor_pago || 0) >= total) return responder(409, { erro: "Este pedido já está pago." });
   }
 
-  const campos = camposDoAviso(validado.pagamento);
-  const r = await fetch(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(campos),
-  });
+  const campos = camposDoAviso(pagamento);
+  let r, gravado;
+  try {
+    r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(campos),
+    });
+    if (r.ok) gravado = (await r.json()).data || {};
+  } catch (erro) {
+    context.log.error(`Sem resposta ao gravar o aviso de pagamento em ${colecao}/${item.id}:`, erro?.name, erro?.message);
+    return responder(502, { erro: "O servidor demorou, e não deu para saber se o aviso ficou registrado. Atualize a página e confira antes de informar de novo." });
+  }
   if (!r.ok) {
     context.log.error(`Falha ao gravar o aviso de pagamento em ${colecao}/${item.id}: ${r.status}`);
     return responder(502, { erro: "Não foi possível registrar agora. Tente de novo em instantes." });
   }
-  const gravado = (await r.json().catch(() => ({}))).data || {};
   // O Directus IGNORA em silêncio um campo que não existe: sem o esquema v7.13 o PATCH "dá certo" e nada fica guardado. Conferir na resposta.
   if (!gravado.pagamento_informado_em) {
     context.log.error(`O aviso de pagamento não ficou gravado em ${colecao}/${item.id}: aplique site/scripts/directus-eventos-v713-esquema.mjs`);
     return responder(503, { erro: "Este recurso ainda não está disponível. Avise a equipe do evento." });
   }
   return responder(200, { ok: true, informado: avisoDoRegistro(gravado) });
-};
+}

@@ -6,6 +6,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Site, muita gente no mesmo Wi-Fi:** os limites contam pela conexão, e um culto inteiro pode se inscrever, pedir camiseta, votar
+  na enquete e enviar pedido de oração ao mesmo tempo. Quem erra várias vezes o código ou o telefone recebe o aviso para esperar 15
+  minutos, em vez de "não confere", e a Minha Conta só pede para entrar de novo quando a entrada venceu.
+
+- **Site, Minha Conta:** vale só o último código enviado ao e-mail, uma vez e por até 5 tentativas. Depois disso, é só pedir outro.
+  Quem já é membro recebe por e-mail o caminho do acesso de membro. Se muitos códigos forem pedidos no mesmo Wi-Fi, a página avisa
+  para tentar mais tarde ou pelos dados móveis.
+
 - **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
   começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
   transferido pela Secretaria Geral, e o cargo continua.

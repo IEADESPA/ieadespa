@@ -1,5 +1,6 @@
 const { conferirHash } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -17,7 +18,7 @@ const norm = (v) => String(v || "").trim().toLowerCase();
  * (respostas do formulário antes da inscrição em si).
  */
 module.exports = async function (context, req) {
-  if (!permitir(`cancelar:${ipDoPedido(req)}`)) {
+  if (!permitir(`cancelar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -35,9 +36,14 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // a mesma conta de erros de `VerificarInscricao` e `InformarPagamento`
+  await contarErros(context, chaveDoAlvo("inscricao", norm(codigo)), () => cancelar(context, body), (res) => res.body.cancelado === false);
+};
+
+async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
-  const rosterRes = await fetch(
+  const rosterRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${encodeURIComponent(evento)}&fields=id,codigo,telefone,aguardando_vaga&limit=-1`,
     { headers },
   );
@@ -54,20 +60,20 @@ module.exports = async function (context, req) {
     return;
   }
 
-  const respostasRes = await fetch(
+  const respostasRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/respostas_inscricao?filter[inscricao][_eq]=${registro.id}&fields=id`,
     { headers },
   );
   const respostas = respostasRes.ok ? (await respostasRes.json()).data || [] : [];
   if (respostas.length) {
-    await fetch(`${DIRECTUS_URL}/items/respostas_inscricao`, {
+    await fetchComPrazo(`${DIRECTUS_URL}/items/respostas_inscricao`, {
       method: "DELETE",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(respostas.map((r) => r.id)),
     });
   }
 
-  const delRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
+  const delRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
     method: "DELETE",
     headers,
   });
@@ -81,22 +87,25 @@ module.exports = async function (context, req) {
   // esgotada (é a única forma de `aguardando_vaga` virar true no cadastro)
   // — então só faz sentido promover quando a vaga cancelada era uma vaga
   // CONFIRMADA de verdade, nunca quando quem cancelou já estava na fila.
+  // A inscrição já saiu: uma falha aqui não muda a resposta, e o registro avisa a equipe.
   let promovido = false;
-  if (!registro.aguardando_vaga) {
-    const esperaRes = await fetch(
+  if (!registro.aguardando_vaga) try {
+    const esperaRes = await fetchComPrazo(
       `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${encodeURIComponent(evento)}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
       { headers },
     );
     const espera = esperaRes.ok ? (await esperaRes.json()).data || [] : [];
     if (espera.length) {
-      const promoRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
+      const promoRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
         method: "PATCH",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ aguardando_vaga: false }),
       });
       promovido = promoRes.ok;
     }
+  } catch (erro) {
+    context.log.error(`Inscrição cancelada, mas a lista de espera do evento ${evento} não andou:`, erro?.name, erro?.message);
   }
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: true, promovido } };
-};
+}

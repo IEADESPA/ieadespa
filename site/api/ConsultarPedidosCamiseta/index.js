@@ -1,5 +1,6 @@
 const { conferirHash, chaveTelefone, normalizarNome, cifrarTelefone } = require("../src/lib/telefone");
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { pagamentoDosGrupos } = require("../src/lib/comoPagar");
 
@@ -67,7 +68,7 @@ async function buscar(headers, consulta) {
   // O Directus (plano B1) devolve 5xx de vez em quando sob rajada: até 3 tentativas, com pausa.
   let res;
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
-    res = await fetch(`${DIRECTUS_URL}/items/camiseta_pedidos?${consulta}`, { headers });
+    res = await fetchComPrazo(`${DIRECTUS_URL}/items/camiseta_pedidos?${consulta}`, { headers });
     if (res.status < 500) break;
     await new Promise((r) => setTimeout(r, 400 * tentativa));
   }
@@ -110,7 +111,7 @@ async function pelosAntigosComNome(headers, telefone, nome, chave, log) {
   const cifrado = cifrarTelefone(telefone);
   await Promise.all(
     meus.map((p) =>
-      fetch(`${DIRECTUS_URL}/items/camiseta_pedidos/${p.id}`, {
+      fetchComPrazo(`${DIRECTUS_URL}/items/camiseta_pedidos/${p.id}`, {
         method: "PATCH",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify(cifrado ? { telefone_chave: chave, telefone_cifrado: cifrado } : { telefone_chave: chave }),
@@ -121,7 +122,8 @@ async function pelosAntigosComNome(headers, telefone, nome, chave, log) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`camiseta:${ipDoPedido(req)}`)) {
+  // 2 consultas por pessoa: o pedido antigo pede também o nome
+  if (!permitir(`camiseta:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 2)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }
@@ -141,6 +143,12 @@ module.exports = async function (context, req) {
     return;
   }
 
+  // Só o nome que não confere com o telefone é erro; a consulta pelo telefone, não.
+  if (!nome) return consultar(context, telefone, nome, chave);
+  await contarErros(context, chaveDoAlvo("camiseta", chave), () => consultar(context, telefone, nome, chave), (res) => res.body.pedidos?.length === 0);
+};
+
+async function consultar(context, telefone, nome, chave) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
   let meusPedidos;
@@ -163,7 +171,7 @@ module.exports = async function (context, req) {
   }
 
   const idsPedidos = meusPedidos.map((p) => p.id).join(",");
-  const itensRes = await fetch(
+  const itensRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/camiseta_itens_pedido?filter[pedido][_in]=${idsPedidos}&fields=id,pedido,tamanho,modelo,quantidade,quantidade_retirada&sort=id&limit=-1`,
     { headers },
   );
@@ -219,4 +227,4 @@ module.exports = async function (context, req) {
   });
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { pedidos: resultado } };
-};
+}

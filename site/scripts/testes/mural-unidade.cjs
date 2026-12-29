@@ -112,9 +112,9 @@ const ok = (t) => console.log("ok -", t);
   // honeypot
   r = await chamar({ ...base, site: "http://spam" }); assert.strictEqual(r.status, 200); assert.strictEqual(chamadas.length, 0);
   ok("honeypot: finge sucesso sem gravar");
-  // limitador 10 por IP
-  let ultimo; for (let i = 0; i < 11; i++) ultimo = await chamar({ ...base, consentimento: false }, "9.9.9.9, 1.1.1.1");
+  // limitador: 120 por conexão (metade do culto)
+  let ultimo; for (let i = 0; i < 121; i++) ultimo = await chamar({ ...base, consentimento: false }, "9.9.9.9, 1.1.1.1");
   assert.strictEqual(ultimo.status, 429);
-  ok("limitador: 11º envio do mesmo IP em 5 min recebe 429");
+  ok("limitador: 121º envio da mesma conexão em 5 min recebe 429");
   console.log("TUDO OK");
 })().catch((e) => { console.error(e); process.exit(1); });

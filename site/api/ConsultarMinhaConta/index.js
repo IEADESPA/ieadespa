@@ -1,4 +1,4 @@
-const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const { permitir, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const { verificar } = require("../src/lib/contaToken");
 const { avisoDoRegistro } = require("../src/lib/pagamentoInformado");
 const { pagamentoDosGrupos } = require("../src/lib/comoPagar");
@@ -41,7 +41,7 @@ function alocarPagamento(itens, valorPago, grupo) {
 }
 
 module.exports = async function (context, req) {
-  if (!permitir(`conta-consultar:${ipDoPedido(req)}`)) {
+  if (!permitir(`conta-consultar:${ipDoPedido(req)}`, PESSOAS_POR_CONEXAO * 2)) {
     context.res = { status: 429, body: { erro: "Muitas tentativas. Aguarde alguns minutos." } };
     return;
   }

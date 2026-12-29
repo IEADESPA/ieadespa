@@ -15,7 +15,7 @@ const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
  * ele volta a ser número. Pedidos de antes de 07/10/2026 não têm o cifrado (só hash):
  * respondem 404 com a explicação.
  */
-const LIMITE_POR_IP = 60; // 5 min — a equipe clica muitas vezes seguidas na entrega
+const LIMITE_POR_IP = 120; // 5 min — 3 pessoas da equipe na entrega, 8 por minuto cada uma
 
 function formatar(digitos) {
   if (!digitos) return null;

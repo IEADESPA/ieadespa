@@ -16,6 +16,15 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
 - **A data de admissão ao juntar:** se só uma das fichas tem a data, ela vai sozinha para a ficha que fica, e a
   secretaria junta normalmente. Se as duas têm datas diferentes, só a Geral junta e escolhe a data.
 
+## A transferência e a data de entrada
+
+- **Transferir quem tem cargo:** a pessoa da diretoria da congregação sai do cargo primeiro, também quando é a Geral que
+  transfere (Estrutura, "Tirar do cargo"). Exemplo: o 1º tesoureiro de Monte Exemplo muda para Vila Exemplo; tire do cargo
+  e transfira no mesmo dia. Quem tem cargo da área ou da Geral, só a Geral transfere, e o cargo continua.
+- **O pedido de antes do cargo:** se a pessoa ganhou cargo depois do pedido, o aceite também avisa. Tire do cargo e
+  aceite, ou recuse o pedido.
+- **"Membro desde":** só a Geral apaga a data que já está na ficha ou põe uma anterior. A vazia, a secretaria preenche.
+
 ## Os meses do batismo
 
 - **Onde:** em **Vida Eclesiástica › Consagrações**, no bloco **Turmas de Batismo**. Enquanto a Geral não mudar, valem

@@ -1,6 +1,7 @@
 <!-- 6. A ESTEIRA DE CADASTROS (rodada 10; notebook opção 1 "quadro por quem completa", celular opção 2 "esteira com os números"): quem chega com o
      mínimo entra sozinho; na fila fica só quem tem pendência, em colunas por quem completa, com o ícone de onde veio. Tocar no cartão abre o que falta. -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { haQuanto, idade, numero, plural, dataBr } from "../../comum/formato";
@@ -13,7 +14,7 @@
   import Estado from "../../comum/Estado.svelte";
   import Campo from "../../comum/Campo.svelte";
   import Opcoes from "../../comum/Opcoes.svelte";
-  import { ir, escopo, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
+  import { ir, escopo, contadores, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
   import { origemDe, ESTADO_CIVIL } from "../rotulos";
   import type { PaginaPreCadastros, PreCadastro } from "../tipos";
 
@@ -21,9 +22,19 @@
   let { celular }: Props = $props();
 
   const sessao = ponte().sessao();
+  // a fila e os sozinhos crescem de 50 em 50, lidos sempre do começo: o total é o do servidor, o mesmo do menu (com mais de 50, a tela dizia "50")
+  const PASSO = 50, TETO = 1000;   // o teto é o do servidor (api/shared/preCadastroDb.js)
+  let limite = $state(PASSO);
+  let limiteSozinhos = $state(PASSO);
+  let trazendo = $state<"" | "fila" | "sozinhos">("");
+  let raiz = $state<HTMLElement>();
   let fila = $state<PreCadastro[]>([]);
-  let aceitos = $state<PreCadastro[]>([]);
-  let aceitosTotal = $state(0);
+  let filaTotal = $state(0);
+  // quem entrou sozinho nos últimos 7 dias (#281): o servidor escolhe e conta pelo dia de Belém; a secretaria passa a matrícula a cada um
+  let sozinhos = $state<PreCadastro[]>([]);
+  let sozinhosTotal = $state<number | null>(0);   // null = não deu para ler: a tela não diz um número (o zero seria mentira)
+  let sozinhosHoje = $state(0);
+  let verTodos = $state(false);
   let carregando = $state(true);
   let erro = $state("");
   let aberto = $state<PreCadastro | null>(null);
@@ -33,15 +44,19 @@
   // o recado de um cartão que saiu da fila no meio (o 409 "já foi resolvido": outra pessoa aceitou ou descartou), à vista no lugar dele até abrir outro
   let avisoFora = $state("");
 
-  async function carregar() {
+  let leitura = 0;
+  async function carregar(mais = false): Promise<boolean> {
+    const minha = ++leitura;
     carregando = true; erro = "";
     const [f, a] = await Promise.all([
-      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "fila", porPagina: 100 })),
-      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "aceitos", porPagina: 30 }))
+      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "fila", porPagina: limite })),
+      pedir<PaginaPreCadastros>("/pre-cadastros" + qs({ caixa: "sozinhos", porPagina: limiteSozinhos }))
     ]);
+    if (minha !== leitura) return true;   // outra leitura começou depois: vale a dela
     carregando = false;
-    if (!f.ok) { erro = f.mensagem; return; }
+    if (!f.ok) { if (mais) avisarFalha(f); else erro = f.mensagem; return false; }
     fila = [...f.dados.itens];
+    filaTotal = contadores.fila = f.dados.total;
     // o cartão aberto passa a ser o da lista nova (a versão e as pendências de agora): depois de um 409 "tente de novo" (#156: os campos já
     // ficaram guardados), tentar de novo não esbarra na versão velha; se ele saiu da fila, fecha, e o recado dele fica à vista fora do cartão
     if (aberto) {
@@ -49,10 +64,25 @@
       aberto = fila.find((p) => p.preCadastroId === antes.preCadastroId) ?? null;
       if (!aberto && erroResolver) { avisoFora = `${antes.nome}: ${erroResolver}`; erroResolver = ""; }
     }
-    aceitos = a.ok ? [...a.dados.itens] : [];
-    aceitosTotal = a.ok ? a.dados.total : 0;
+    sozinhos = a.ok ? [...a.dados.itens] : [];
+    sozinhosTotal = a.ok ? a.dados.total : null;
+    sozinhosHoje = a.ok ? a.dados.hoje ?? 0 : 0;
+    return true;
   }
   void carregar();
+  // "Ver mais": mais 50 da mesma lista; o foco vai para o primeiro que chegou (o botão desce, ou some no fim)
+  async function verMais(lista: "fila" | "sozinhos") {
+    if (trazendo) return;
+    const tinha = new Set((lista === "fila" ? fila : sozinhos).map((p) => p.preCadastroId));
+    trazendo = lista;
+    if (lista === "fila") limite += PASSO; else limiteSozinhos += PASSO;
+    const veio = await carregar(true);
+    if (!veio) { if (lista === "fila") limite -= PASSO; else limiteSozinhos -= PASSO; }
+    trazendo = "";
+    await tick();
+    const itens = [...(raiz?.querySelectorAll<HTMLElement>(lista === "fila" ? ".card" : ".ent") ?? [])];
+    (itens.find((e) => !tinha.has(Number(e.dataset.id))) ?? raiz?.querySelector<HTMLElement>(`[data-mais="${lista}"] button`))?.focus();
+  }
 
   // #124: o nome completo, o e-mail e o celular de outra ficha também pedem a pergunta "é a mesma pessoa?" (a pendência vem junto da ficha que já existe)
   const PARECIDA = ["POSSIVEL_REPETICAO", "CPF_REPETIDO", "CPF_EM_OUTRO_PRECADASTRO", "NOME_REPETIDO", "EMAIL_REPETIDO", "TELEFONE_REPETIDO"];
@@ -77,11 +107,12 @@
     void carregar();
   }
   const parecidas = $derived(fila.filter(ehParecida));
-  const hoje = new Date().toISOString().slice(0, 10);
-  const entraramHoje = $derived(aceitos.filter((p) => (p.decididoEm ?? p.criadoEm ?? "").slice(0, 10) === hoje));
+  const parcial = $derived(fila.length < filaTotal);   // a conta de cada coluna é só dos que estão na tela: leva o "+"
+  const NADA_POR_ENQUANTO = "Ninguém entre os que estão na tela.";
+  const conta = (n: number) => `${numero(n)}${parcial ? "+" : ""}`;
   const congs = $derived(escopo.resumo?.congregacoes ?? []);
   const lugar = $derived(textoEscopo(escopo.resumo));
-  const sub = $derived(`${lugar ? lugar + " · " : ""}hoje: ${numero(entraramHoje.length)} ${plural(entraramHoje.length, "entrou sozinho", "entraram sozinhos")} · ${numero(fila.length)} com pendência`);
+  const sub = $derived(`${lugar ? lugar + " · " : ""}${sozinhosTotal === null ? "" : `${numero(sozinhosHoje)} ${plural(sozinhosHoje, "entrou sozinho", "entraram sozinhos")} hoje, ${numero(sozinhosTotal)} em 7 dias · `}${numero(filaTotal)} com pendência`);
   const oQueFalta = (p: PreCadastro) => {
     const r = (p.pendencias ?? []).map((x) => x.rotulo.split(":")[0]!.replace(/^Falta /, "falta ").replace(/ \(.*\)$/, ""));
     const rep = p.repetido;
@@ -122,7 +153,7 @@
 
 {#snippet cartao(p: PreCadastro)}
   {@const o = origemDe(p.origem)}
-  <button type="button" class="card" class:sel={aberto?.preCadastroId === p.preCadastroId} onclick={() => abrir(p)}>
+  <button type="button" class="card" data-id={p.preCadastroId} class:sel={aberto?.preCadastroId === p.preCadastroId} onclick={() => abrir(p)}>
     <strong>{nomeComIdade(p)}</strong>
     <span class="origem"><Icone nome={o.icone} tam={15} traco={2} />{o.texto}</span>
     <span class="falta">{oQueFalta(p)}</span>
@@ -175,21 +206,30 @@
   {/if}
 {/snippet}
 
-<!-- quem entrou sozinho hoje (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
+<!-- com mais de 50: quantos estão na tela e em que ordem (em cima); o "Ver mais", no fim da lista -->
+{#snippet quantos()}
+  {#if filaTotal > PASSO}<p class="quantos" role="status">{parcial ? `Mostrando ${numero(fila.length)} de ${numero(filaTotal)}: primeiro os que repetem outro cadastro, depois os mais antigos.` : `Mostrando todos os ${numero(filaTotal)}.`}</p>{/if}
+{/snippet}
+{#snippet maisDaFila()}
+  {#if limite < Math.min(filaTotal, TETO)}<div data-mais="fila"><Botao tipo="linha" largo ocupado={trazendo === "fila"} onclick={() => void verMais("fila")}>Ver mais {numero(Math.min(PASSO, filaTotal - limite))}</Botao></div>{/if}
+{/snippet}
+
+<!-- quem entrou sozinho nos últimos 7 dias (tocar abre a ficha): a 4ª coluna do notebook; no celular, embaixo da lista (#163) -->
 {#snippet entraram()}
-  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos hoje<span class="sv-num">{entraramHoje.length}</span></h2>
+  <section class="col"><h2><i class="d verde"></i>Entraram sozinhos em 7 dias{#if sozinhosTotal !== null}<span class="sv-num">{numero(sozinhosTotal)}</span>{/if}</h2>
     <div class="entraram">
-      {#each entraramHoje.slice(0, 3) as p (p.preCadastroId)}
+      {#each verTodos ? sozinhos : sozinhos.slice(0, 3) as p (p.preCadastroId)}
         {@const o = origemDe(p.origem)}
-        <button type="button" class="ent" onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
-          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
+        <button type="button" class="ent" data-id={p.preCadastroId} onclick={() => p.matricula && ir({ tela: "ficha", id: p.matricula, secao: "resumo" })}>
+          <Avatar nome={p.nome} tam={30} /><span><strong>{p.nome}</strong><small>{o.texto}{p.matricula ? ` · matrícula ${p.matricula}` : ""} · {haQuanto(p.decididoEm)}</small></span><span class="ok"><Icone nome="check" tam={16} traco={2.6} /></span>
         </button>
-      {:else}<p class="vazio">Ninguém ainda hoje.</p>{/each}
-      {#if entraramHoje.length > 3}<span class="mais">+ {entraramHoje.length - 3} mais hoje · {numero(aceitosTotal)} no total</span>{/if}
+      {:else}{#if sozinhosTotal === null}<Estado tipo="erro" texto="Não deu para ler quem entrou sozinho." ontentar={() => void carregar()} />{:else}<p class="vazio">Ninguém nos últimos 7 dias.</p>{/if}{/each}
+      {#if verTodos && limiteSozinhos < Math.min(sozinhosTotal ?? 0, TETO)}<div data-mais="sozinhos"><Botao tipo="linha" largo ocupado={trazendo === "sozinhos"} onclick={() => void verMais("sozinhos")}>Ver mais {numero(Math.min(PASSO, (sozinhosTotal ?? 0) - limiteSozinhos))}</Botao></div>{/if}
+      {#if sozinhos.length > 3}<button type="button" class="mais" aria-expanded={verTodos} onclick={() => (verTodos = !verTodos)}>{verTodos ? "Mostrar menos" : `+ ${numero((sozinhosTotal ?? 0) - 3)} mais em 7 dias`}</button>{/if}
     </div></section>
 {/snippet}
 
-<div class="fila" class:celular>
+<div class="fila" class:celular bind:this={raiz}>
   {#if !celular}
     <Cabecalho titulo="Esteira de cadastros" {sub}>
       {#snippet acoes()}
@@ -198,31 +238,35 @@
       {/snippet}
     </Cabecalho>
   {/if}
-  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem chega com o mínimo (nome, CPF, e-mail, nascimento, congregação e departamento) e não é parecido com ninguém: a matrícula nasce na hora e a pessoa recebe o e-mail para criar a senha.</span></div>
-  {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />
+  <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail, nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém: a matrícula nasce na hora. O sistema não avisa a pessoa: a secretaria passa a matrícula para ela criar a senha em "Primeiro acesso". O Cadastro rápido sempre vai para a fila.</span></div>
+  {#if erro}<Estado tipo="erro" texto={erro} ontentar={() => void carregar()} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
   {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro hoje">
-      <div><strong class="sv-num">{numero(fila.length + entraramHoje.length)}</strong><span>chegaram</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{numero(entraramHoje.length)}</strong><span>entraram sozinhos</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div class="ouro"><strong class="sv-num">{numero(fila.length)}</strong><span>com pendência</span></div>
+    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho nos últimos 7 dias e quem está na fila">
+      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
+      <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
     </div>
     <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
+    {@render quantos()}
     <div class="lista-cel">
       {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
     </div>
+    {@render maisDaFila()}
     {@render resolverPainel()}
     {@render entraram()}
   {:else}
+    {@render quantos()}
     <div class="quadro">
-      <section class="col"><h2><i class="d marrom"></i>Falta dado: você completa<span class="sv-num">{voceCompleta.length}</span></h2>
-        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
-      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{pessoaCompleta.length}</span></h2>
-        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".</p>{/each}</section>
-      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{parecidas.length}</span></h2>
-        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">Nada aqui.</p>{/each}</section>
+      <section class="col"><h2><i class="d marrom"></i>Falta dado: você completa<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
+        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
+        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
+      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
+        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
       {@render entraram()}
     </div>
+    {@render maisDaFila()}
     {@render resolverPainel()}
   {/if}
 </div>
@@ -245,6 +289,7 @@
   .origem { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--sv-texto); }
   .falta { font-size: 13.5px; font-weight: 700; color: var(--sv-pend); }
   .card small { font-size: 12.5px; color: var(--sv-suave); }
+  .quantos { font-size: 13.5px; line-height: 1.4; color: var(--sv-texto); }
   .vazio { font-size: 13px; color: var(--sv-suave); padding: 6px 4px; }
   .entraram { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 12px; padding: 4px 12px; display: flex; flex-direction: column; }
   .ent { display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; cursor: pointer; }
@@ -253,7 +298,7 @@
   .ent strong { font-size: 14px; color: var(--sv-titulo); }
   .ent small { font-size: 12.5px; color: var(--sv-suave); }
   .ok { color: var(--sv-ok); display: flex; }
-  .mais { font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
+  .mais { border: 0; background: transparent; text-align: left; cursor: pointer; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--sv-link); padding: 8px 0; border-top: 1px solid var(--sv-linha); }
   .resolver { background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
   .r-topo { display: flex; align-items: center; }
   .r-topo strong { flex: 1; font-size: 17px; color: var(--sv-titulo); }

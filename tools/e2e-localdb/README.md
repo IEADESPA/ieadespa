@@ -304,6 +304,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+  O `e2e-137-financeiro-despesas.js` (issue #137, as despesas da congregação; base `cenario-200`, com a 207 a 218 e a 219 três vezes
+  aplicadas pelo roteiro) faz o caminho inteiro da despesa, do cadastro ao pagamento do caixa, com as corridas (o RCSI ligado) e a bateria de
+  segurança; diz no alto o que cobre. Desde 18/12/2026, também a 507 (a permissão própria das despesas, três vezes e a volta) e a espécie que sai do
+  caixa único da Geral. Os roteiros do Financeiro de antes (159, 200j, 207, 207b, 208, 209, 212, 213, 214, 217 e 303b) aplicam a 219, porque o caixa
+  único e o das congregações leem as despesas pagas.
   O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
   números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
   a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
@@ -315,6 +320,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
+  congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
   não provam: o PRIMEIRO mês do sistema, quando o anterior é dezembro de 2026 e já está no saldo de abertura. Anda pelo relógio, na produção: 30/12
   (os blocos entregues), 31/12 às 22h30, 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 e 03/02 (a planilha, o Pix do membro, o repasse, o
@@ -431,6 +438,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
   300 ms, 307,5 a 308,0 ms. Nos outros roteiros o `lib.js` desliga a espera (`ENTRAR_FALHA_MIN_MS=0`).
+- **O total de códigos por e-mail** (28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-500e-codigo-por-email.js`): 10 por minuto e 50 por hora ao todo, 30 por conexão, os números em Catálogos → Prazos, a mesma resposta no mesmo
+  tempo, o e-mail que o serviço recusa e as corridas com o READ_COMMITTED_SNAPSHOT ligado. Resultado de referência: **20/20** (cerca de 2 minutos).
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
@@ -513,6 +523,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
   confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
   cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
+
+- **Tirar do cargo** (#271, 23/12/2026; sem migração). O `e2e-271-tirar-do-cargo.js` (base `cenario-242`, com o relógio em 30/12/2026) prova: quem foi posto por engano na Geral
+  sai, com o acesso, a cadeira e a sessão, e o certo entra no mesmo dia; o cargo de 01/01; o que espera a confirmação de quem não pode ser confirmado; a congregação e a área (quem
+  põe, tira; o termo aceito fica); quem não tira, o lixo e o mesmo 404 para o que existe e o que não existe; e, em processos separados, dois tirando a mesma pessoa e os dois
+  últimos que administram os acessos tirando um ao outro. Referência: **34/34**.
 
 `bash tudo.sh` roda a bateria inteira, cada grupo sobre a sua base.
 

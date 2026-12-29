@@ -108,7 +108,7 @@ async function completar(pool, { token, campos }) {
   await registrarAuditoria({ tabela: "PreCadastros", registroId: id, acao: "A pessoa completou o próprio cadastro (link do e-mail)", usuarioId: null, dadosDepois: { pelaPessoa: true } });
   // de novo pela fila: entra sozinha se ficou completa e não é parecida com ninguém (a resposta à pessoa é a mesma em qualquer caso: nada revela se já é da Igreja)
   try { await pdb.processar(pool, id); } catch (e) { console.error("[preCadastroPessoa] processar:", e && e.message); }
-  return { sucesso: true, mensagem: "Pronto! Recebemos. A secretaria da sua congregação confere e você recebe um e-mail para criar a senha." };
+  return { sucesso: true, mensagem: regras.MSG.COMPLETOU };
 }
 
 module.exports = { DA_PESSOA, DIAS, pedir, desfazerPedido, textoDoEmail, ler, completar, faltaDaPessoa, RX_TOKEN };

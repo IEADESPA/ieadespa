@@ -48,6 +48,7 @@ function bancoDaPosse() {
   // Monte Sião sem dirigente hoje (a pergunta 14: o pastor de área também põe a diretoria)
   quando(/SELECT TOP 1 1 AS Tem FROM EstruturaMandatos/, []);
   quando(/FROM MembroReferencia m JOIN Congregacoes c/, (i) => [pessoa(Number(i.m))]);
+  quando(/SELECT CongregacaoId FROM MembroReferencia WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2 }]);
   quando(/INSERT INTO EstruturaMandatos/, [{ MandatoId: 77 }]);
   quando(/INSERT INTO EstruturaTermos/, [{ TermoId: 9 }]);
 }
@@ -64,6 +65,14 @@ describe("o \"Dar a posse\": ninguém põe a si mesmo", () => {
     bancoDaPosse();
     const r = await estruturaDb.porNoCargo(await getPool(), SECRETARIO_DA_AREA, posse(), HOJE);
     expect(r.status).toBe(201);
+  });
+  test("a pessoa transferida no mesmo instante (28/12/2026): a posse confere a congregação de novo, com a ficha travada, e recusa sem gravar", async () => {
+    quando(/SELECT CongregacaoId FROM MembroReferencia WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 9 }]);
+    bancoDaPosse();
+    const r = await estruturaDb.porNoCargo(await getPool(), SECRETARIO_DA_AREA, posse(), HOJE);
+    expect(r.erro.status).toBe(409);
+    expect(r.erro.body.mensagem).toMatch(/mudou agora há pouco/);
+    expect(gravou()).toHaveLength(0);
   });
   test("nem a Geral põe a si mesma (o pastor de área, o dirigente, um cargo da Geral)", async () => {
     for (const p of [posse({ cargoId: 6, lugarTipo: "AREA", lugarId: 3, membroId: 5 }), posse({ cargoId: 4, membroId: 5 }), posse({ cargoId: 9, lugarTipo: "GLOBAL", lugarId: null, membroId: 5 })]) {

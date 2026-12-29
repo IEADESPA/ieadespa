@@ -9,7 +9,7 @@ jest.mock("../estruturaPerfisDb", () => ({
   perfis: jest.fn(async () => ({ grupos: [{ nivel: "CONGREGACAO", cargos: [{ cargoId: 4, nome: "Tesoureiro", modulos: ["financeiro"], pessoas: 82 }] }] })),
   salvarPerfil: jest.fn(async (pool, visao, cargoId) => (cargoId === 404 ? { erro: { status: 404, body: { sucesso: false, mensagem: "Cargo não encontrado." } } }
     : { status: 200, body: { sucesso: true, cargo: { cargoId, modulos: ["financeiro"] }, sessoesEncerradas: 3 } })),
-  quemTem: jest.fn(async (pool, cargoId) => (cargoId === 404 ? null : { cargo: { cargoId, nome: "Tesoureiro" }, pessoas: [{ nome: "Sueli Rocha" }] }))
+  quemTem: jest.fn(async (pool, visao, cargoId) => (cargoId === 404 ? null : { cargo: { cargoId, nome: "Tesoureiro" }, pessoas: [{ nome: "Sueli Rocha" }] }))
 }));
 
 const auth = require("../auth");
@@ -71,6 +71,17 @@ describe("salvar o perfil de um cargo", () => {
       const r = await chamar({ metodo: "POST", id: c.id, token: tok.geral(), corpo: c.corpo });
       expect([c.id, r.status]).toEqual([c.id, 400]);
     }
+    expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
+  });
+  test("as despesas (#137): 'despesas' (cadastra) ou 'despesas_ver' (só vê) entram, depois dos três, na ordem da tela", async () => {
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas", "financeiro"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[0][3]).toEqual(["financeiro", "despesas"]);
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas_ver", "membros", "estrutura", "financeiro"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[1][3]).toEqual(["membros", "financeiro", "estrutura", "despesas_ver"]);
+  });
+  test("as despesas: os dois juntos (cadastra e só vê) é lixo: 400 sem ir ao banco", async () => {
+    const r = await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas", "despesas_ver"] } });
+    expect(r.status).toBe(400);
     expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
   });
   test("a confirmação passou de 10 minutos: 428 (a casca pede a chave do aparelho), sem ir ao banco", async () => {

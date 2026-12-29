@@ -6,6 +6,43 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 28/12/2026
 
+- **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
+  com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
+  mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
+  o pagamento. A Geral escolhe, em Perfis de acesso, quem cadastra e quem só vê.
+
+- **O aluguel sai antes de dividir (#217, PR #237):** a despesa fixa que a Tesouraria Geral paga (o aluguel, a parcela do lote) é tirada
+  do que a congregação arrecadou antes dos 60% e 40%. A conta se faz sozinha quando a Geral aceita o repasse e aparece no recibo, no
+  caixa e no relatório do mês.
+
+- **O Conselho Fiscal confere as despesas das congregações (#218, PR #239):** cada conta que a Tesouraria Geral paga ou repõe entra na
+  fila do Conselho Fiscal, com a nota e o comprovante. A que está sem a nota espera; se a nota não chegar, o mês fecha com advertência.
+
+- **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
+  verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem
+  repetir ninguém, mesmo que outra pessoa atenda alguém no meio. Se a lista de quem entrou sozinho não abrir, a tela diz isso, em vez de
+  mostrar zero.
+
+- **Fila de cadastros (#281):** a tela não promete mais um e-mail que não saía. Quem entra sozinho no rol não recebe aviso do sistema: a
+  secretaria passa a matrícula, e com ela a pessoa cria a senha em "Primeiro acesso". Para ninguém se perder, a coluna de quem entrou
+  sozinho mostra agora os **últimos 7 dias**, dos mais novos aos mais antigos, com o dia de cada um; antes, sumia no dia seguinte (e já às
+  21h). A lista do que é preciso para entrar sozinho passou a ser a verdadeira, com o sexo, o estado civil e os 18 anos. Nada mudou em quem
+  entra sozinho. No Cadastro rápido, quem lança como líder também passa a ver o que falta.
+
+- **Cadastro rápido (#278):** a tela agora diz o que acontece de verdade. O cadastro rápido vai para a **Fila de cadastros**, onde a
+  secretaria completa o sexo e o estado civil e aceita; a matrícula sai no aceite. O botão passou a ser "Enviar para a fila", e a frase
+  que prometia a entrada sozinha no rol saiu. Nada mudou no que o sistema exige.
+
+- **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
+  começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
+  transferido pela Secretaria Geral, e o cargo continua.
+
+- **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
+  data continua podendo recebê-la da secretaria.
+
+- **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
+  completada. Quem tem cargo numa congregação fica nela ao juntar.
+
 - **Cadastro pelo site (#100):** o servidor do site também confere se o cadastro está aberto. Até a Igreja abrir, quem enviar recebe o
   aviso para procurar a secretaria da congregação.
 
@@ -13,6 +50,20 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.
 
 ## 23/12/2026
+
+- **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no
+  computador e no celular, com o motivo escrito. O acesso que veio do cargo acaba na hora, o cargo fica vago e outra pessoa pode entrar
+  no mesmo dia. Vale para a congregação, a área e a Geral, também para quem ainda espera a confirmação ou começa em 01/01. Só tira quem
+  pode pôr aquele cargo, e ninguém tira a si mesmo.
+
+- **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
+  área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.
+
+- **Tesoureiro da congregação com cargo na área (#265):** quem tem os dois cargos lança, liga o dízimo por Pix e manda o repasse pela
+  congregação dele, e só por ela; nas outras da área, continua acompanhando.
+
+- **Acesso:** reforço da confirmação ao mudar permissões e cadeiras: o sistema pede que a pessoa confirme de novo quem é quando a
+  última confirmação já tem mais de 10 minutos.
 
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na
   hora. Ao renovar cargos em lote, quem tem medida cautelar fica de fora, e a lista diz por quê.

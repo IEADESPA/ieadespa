@@ -68,7 +68,7 @@ async function relatorio(pool, { congregacaoId, mes: mesPedido, hoje = hojeBrasi
   const primeiras = reps.map((x) => x.PrimeiraFolha).filter((x) => x !== null).map(Number);
   const ultimas = reps.map((x) => x.UltimaFolha).filter((x) => x !== null).map(Number);
   const cons = await doConselho(pedir, mes);
-  const notas = await fechamento.lerNotas(pedir, { mes, fechados: cons.fechados, congregacoes: new Set([congregacaoId]), movimentos: false });
+  const notas = await fechamento.lerNotas(pedir, { mes, fechados: cons.fechados, congregacoes: new Set([congregacaoId]), movimentos: false, despesas: false });
   // o relatório que não fechou num mês já fechado pelo Conselho vai com o mês seguinte
   const retrato = (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
     SELECT TOP 1 CONVERT(char(7), f.Mes, 126) AS Mes FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId AND f.ReabertoEm IS NULL

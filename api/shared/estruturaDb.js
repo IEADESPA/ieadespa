@@ -60,6 +60,13 @@ async function lerMandatos(pool, escopoTipo, ids, hoje) {
 // o endereço de verdade da página da congregação no site (site/src/pages/congregacao/[slug].astro)
 const SITE = "ieadespa.org.br/congregacao/";
 
+// a diretoria das fichas: as linhas, quem preenche o vago e quem tira do cargo (#271)
+function marcarADiretoria(visao, cargos, mandatos, hoje, nivel, nomes) {
+  const concessoes = auth.concessoesDaVisao(visao);
+  const diretoria = regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, concessoes, nivel, nomes);
+  return regras.marcarQuemTira(diretoria, cargos, concessoes, nivel, nomes, visao.membroId);
+}
+
 // ---------- a ficha da congregação (r32-ficha) ----------
 async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
   const id = auth.idDeRota(congregacaoId);
@@ -101,7 +108,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
     },
     cultos: daAgenda.cultos,
     ano: anoDe(hoje),
-    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargos, mandatos, hoje), cargos, auth.concessoesDaVisao(visao), "CONGREGACAO", [c.Nome]),
+    diretoria: marcarADiretoria(visao, cargos, mandatos, hoje, "CONGREGACAO", [c.Nome]),
     pontos: listaPontos,
     pessoas: { membros: num(p.membros), emComunhao: num(p.emComunhao), congregados: num(p.congregados), criancas: num(p.criancas) }
   };
@@ -162,7 +169,7 @@ async function fichaArea(pool, visao, areaIdRota, hoje) {
   return {
     area: { id: a.AreaId, nome: a.Nome, ativa: !!a.Ativa },
     ano: anoDe(hoje),
-    diretoria: regras.marcarQuemPreenche(regras.montarDiretoria(cargosArea, mandatosArea, hoje), cargosArea, auth.concessoesDaVisao(visao), "AREA", congs.map((c) => c.Nome)),
+    diretoria: marcarADiretoria(visao, cargosArea, mandatosArea, hoje, "AREA", congs.map((c) => c.Nome)),
     congregacoes: lista,
     pontos: { total: num(pt.total), congregacoes: num(pt.congregacoes) },
     pessoas: { membros: num(p.membros), congregados: num(p.congregados) }
@@ -520,6 +527,11 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
       .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)
       .input("ini", sql.Date, pedido.inicio).input("fim", sql.Date, pedido.fim).input("m", sql.Int, pessoa.MembroId);
+    // o cargo que é só da congregação: a ficha travada e conferida de novo, para a transferência no mesmo instante não passar sem se ver
+    if (soDaCongregacao(prep)) {
+      const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];
+      if (!ficha || Number(ficha.CongregacaoId) !== Number(escopoId)) { await desfazer(); return recusa(409, "A congregação desta pessoa mudou agora há pouco. Escolha a pessoa de novo."); }
+    }
     const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
     if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)

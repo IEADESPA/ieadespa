@@ -78,9 +78,9 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
 
 (async () => {
   console.log(`== hoje (Belém): ${hoje}; o mês de agora: ${nomeAgora}; o anterior: ${nomeAnterior} ==`);
-  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (a planilha da Geral, o retrato do mês reaberto); o deploy roda todas
+  // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 235 (a planilha da Geral, o retrato do mês reaberto); o deploy roda todas
   // as migrações antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
 
   console.log("== a migração 204 ==");
   for (const t of ["FinLancamentos", "FinLancamentosCorrecoes", "FinRelatoriosMes"]) ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.${t}', N'U')`)), `a tabela ${t} existe`);

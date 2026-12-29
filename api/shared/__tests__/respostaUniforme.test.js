@@ -11,9 +11,10 @@ jest.mock("../db", () => {
       if (mockFalha === "ficha") throw new Error("banco fora");
       return { recordset: i.id === 20 ? [{ MembroId: 20, Nome: "Ana Souza", Email: "ana@exemplo.invalid" }] : [] };
     }
+    if (/FROM Prazos/.test(texto)) return { recordset: [] };   // o teto geral, lido junto da ficha
     await new Promise((ok) => setTimeout(ok, 60));
     if (mockFalha === "codigo") throw new Error("banco fora");
-    if (/INSERT INTO CodigosAcessoMembro/.test(texto)) mockGravados.push(i.membroId);
+    if (/INSERT INTO CodigosAcessoMembro/.test(texto)) return { recordset: [{ CodigoId: mockGravados.push(i.membroId) }] };
     return { recordset: [] };
   } }; return r; };
   return { getPool: async () => ({ request }), sql: new Proxy({}, { get: () => () => undefined }) };

@@ -78,8 +78,8 @@ function cabecalho({ congregacao, mes, linhas }) {
   return { titulo, sub: `${blocosTexto(linhas.map((l) => l.bloco))} · ${folhas.length > 1 ? "folhas" : "folha"} ${faixasTexto(folhas)}` };
 }
 
-/** o quadro das contas (o r25): o fechamento gravado no aceite do último repasse. O provisório (as despesas congregacionais ainda fora do sistema,
- *  finRepasses.DESPESAS_NO_FECHAMENTO) diz isso na linha das despesas */
+/** o quadro das contas (o r25): o fechamento gravado no aceite do último repasse. O provisório (o de antes de as despesas congregacionais entrarem
+ *  no fechamento, #217) diz isso na linha das despesas */
 function contasDoMural({ fechamento: f, congregacao, mes }) {
   const despesas = f.provisorio ? "(−) Despesas congregacionais: ainda não entram no sistema"
     : f.despesas === 0 ? "(−) Despesas congregacionais: nenhuma neste mês" : "(−) Despesas congregacionais";

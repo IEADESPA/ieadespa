@@ -36,8 +36,10 @@ const ABERTO = `CASE WHEN cc.Ativo = 1 AND d.Ativo = 1 AND d.Tipo IN (N'DEPARTAM
 // os centros gerais dos departamentos e das secretarias (o nome e a sigla do catálogo, os de agora), na ordem do catálogo
 const DOS_DEPARTAMENTOS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`;
 const ORDEM = `ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`;
-// o livro começa no saldo de abertura: ele vem antes de tudo, mesmo de uma linha de dia anterior (a homologação aceita o de 2026; I1 do portão)
-const PRIMEIRO_A_ABERTURA = (t) => `CASE WHEN ${t}.Tipo = 'ABERTURA' THEN 0 ELSE 1 END`;
+// o livro começa no saldo de abertura: ele vem antes de tudo, mesmo de uma linha de dia anterior (a homologação aceita o de 2026; I1 do portão). O
+// estorno dele fica logo depois dele (#313): o saldo de cada linha de baixo já é o certo
+const PRIMEIRO_A_ABERTURA = (t) => `CASE WHEN ${t}.Tipo = 'ABERTURA' OR EXISTS (SELECT 1 FROM FinMovimentosCentro ab WHERE ab.MovimentoId = ${t}.EstornoDeId AND ab.Tipo = 'ABERTURA')
+  THEN CAST('19000101' AS DATE) ELSE ${t}.DataMovimento END`;
 const ESTORNADO = (col) => `CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WHERE e.EstornoDeId = ${col}) THEN 1 ELSE 0 END`;
 
 /** os centros dos departamentos e das secretarias: Map id → { id, tipo, ativo, nome, sigla } (na ordem do catálogo) */
@@ -135,10 +137,10 @@ async function livro(pool, centroId, paginaPedida, conjunto = "departamentos") {
   const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;
   const r = await pool.request().input("cc", sql.Int, centroId).input("pular", sql.Int, (pagina - 1) * POR_PAGINA).input("n", sql.Int, POR_PAGINA).query(`
     SELECT x.MovimentoId, x.Tipo, x.Categoria, x.Valor, x.DataMovimento, x.Descricao, x.EstornoDeId, x.ComprovanteArquivo, x.SaldoDepois, x.Estornado
-    FROM (SELECT m.*, SUM(m.Valor) OVER (ORDER BY ${PRIMEIRO_A_ABERTURA("m")}, m.DataMovimento, m.MovimentoId ROWS UNBOUNDED PRECEDING) AS SaldoDepois,
+    FROM (SELECT m.*, SUM(m.Valor) OVER (ORDER BY ${PRIMEIRO_A_ABERTURA("m")}, m.MovimentoId ROWS UNBOUNDED PRECEDING) AS SaldoDepois,
                  ${ESTORNADO("m.MovimentoId")} AS Estornado
           FROM FinMovimentosCentro m WHERE m.CentroCustoId = @cc) x
-    ORDER BY ${PRIMEIRO_A_ABERTURA("x")}, x.DataMovimento, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
+    ORDER BY ${PRIMEIRO_A_ABERTURA("x")}, x.MovimentoId OFFSET @pular ROWS FETCH NEXT @n ROWS ONLY`);
   return {
     sucesso: true, hoje: hojeBrasilia(), centro: { id: centro.id, tipo: centro.tipo, ativo: centro.ativo, ...cj.nomeDoCentro(centro) },
     saldo: c(tot.Saldo), pagina, paginas, total,
@@ -198,6 +200,15 @@ async function lancar(pool, tipo, { dados, por, comprovante, arquivo, guardar, a
   }
 }
 
+/** o movimento contrário de `de`, hoje, com o motivo (também o do saldo de abertura, finAberturaDb). Devolve o id dele */
+async function gravarEstorno(pedir, { centro, de, valor, motivo, por }) {
+  const r = await pedir().input("cc", sql.Int, centro).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(valor))).input("neg", sql.Bit, valor < 0)
+    .input("d", sql.Date, hojeBrasilia()).input("motivo", sql.NVarChar(300), motivo).input("de", sql.Int, de).input("por", sql.Int, por).query(`
+      INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, EstornoDeId, CriadoPor)
+      OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ESTORNO', CASE WHEN @neg = 1 THEN -@v ELSE @v END, @d, @motivo, @de, @por)`);
+  return Number(r.recordset[0].MovimentoId);
+}
+
 /** estornar uma entrada ou uma saída de um centro do conjunto: a linha travada, o movimento contrário com o motivo, hoje */
 async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
   const cj = conjuntoDe(conjunto);
@@ -218,12 +229,7 @@ async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
     if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
     // a parte 11b (#135): a nota travada pelo Conselho Fiscal (2 de 3) só muda pelo pedido de correção
     if (await trava.movimentoTravado(pedir, id)) return { sucesso: false, conflito: true, mensagem: MSG_NOTA_TRAVADA };
-    const hoje = hojeBrasilia();
-    const r = await pedir().input("cc", sql.Int, Number(m.CentroCustoId)).input("v", sql.Decimal(14, 2), L.decimalDoBanco(Math.abs(v.valor))).input("neg", sql.Bit, v.valor < 0)
-      .input("d", sql.Date, hoje).input("motivo", sql.NVarChar(300), v.motivo).input("de", sql.Int, id).input("por", sql.Int, por).query(`
-        INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, EstornoDeId, CriadoPor)
-        OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ESTORNO', CASE WHEN @neg = 1 THEN -@v ELSE @v END, @d, @motivo, @de, @por)`);
-    const novo = Number(r.recordset[0].MovimentoId);
+    const novo = await gravarEstorno(pedir, { centro: Number(m.CentroCustoId), de: id, valor: v.valor, motivo: v.motivo, por });
     await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: novo, acao: "FIN_CENTRO_ESTORNO", usuarioId: por,
       dadosDepois: { estornoDe: id, centro: Number(m.CentroCustoId), valor: v.valor, motivo: v.motivo } });
     ok = true;
@@ -262,4 +268,4 @@ async function criarDaCongregacao(rq, congregacaoId) {
       AND c.CongregacaoId = @cg`);
 }
 
-module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO, DOS_DEPARTAMENTOS, ORDEM };
+module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, gravarEstorno, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO, DOS_DEPARTAMENTOS, ORDEM };

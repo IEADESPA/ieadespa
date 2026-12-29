@@ -6,7 +6,7 @@ import { ponte } from "../comum/ponte";
 import { soVeAsPermissoes } from "./soVer";
 import type { EscopoTela } from "./tipos";
 
-/** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere os saldos de abertura e lê os relatórios) */
+/** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: vê os saldos de abertura e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
 /** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
@@ -46,7 +46,7 @@ export const MENU: readonly GrupoMenu[] = [
     // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
     // a rodada 38 (#137): o "Saldo na Geral" passa a se chamar "Caixa da congregação" (o saldo dos comprovantes na Geral, de onde saem as despesas comuns)
     it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Caixa da congregação", "banco", L),
-    // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha
+    // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal vê, a área acompanha
     it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
     // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
     // o nome abreviado no menu (e no título do celular) é o que ele aprovou em 03/12/2026 (I3 do portão); dentro da tela, o nome inteiro
@@ -82,7 +82,7 @@ const ITENS = new Map<string, ItemMenu>(MENU.flatMap((g) => g.itens.map((i) => [
 export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chave);
 
 /** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
- *  conselheiro) vê os saldos de abertura, para conferir. despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
+ *  conselheiro) vê os saldos de abertura. despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
  *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026) */
 export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum"): readonly GrupoMenu[] {
   const vale = (i: ItemMenu): boolean => {
@@ -151,7 +151,7 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere); quem
+/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (a 1ª tela que ele vê); quem
  *  só tem as despesas, nelas */
 const INICIO: Rota = { tela: "blocos", aba: "blocos" };
 export const inicioDoNivel = (n: Nivel, despesas: AcessoDespesas = "nenhum"): Rota =>
@@ -208,7 +208,7 @@ export function acessoDespesas(): AcessoDespesas {
   return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
 }
 
-/** quem é do Conselho Fiscal (confere os saldos de abertura), seja qual for o nível */
+/** quem é do Conselho Fiscal (vê os saldos de abertura), seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
 
 /** quem só VÊ o Financeiro (issue #142: o Secretário Geral, ou quem tiver só o "financeiro_ver"): as telas escondem lançar, fechar e pagar.

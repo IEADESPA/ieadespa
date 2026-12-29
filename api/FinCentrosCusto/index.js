@@ -1,9 +1,10 @@
 // FinCentrosCusto (FASE 10, Financeiro, parte 7, 03/12/2026) — OS SALDOS DE ABERTURA de cada centro de custo (migração 209; regra em
 // shared/finAbertura.js, consultas em shared/finAberturaDb.js). Tela aprovada: rodada 27, "r27-saldos-abertura", opção 1 (versão única).
-//  GET  financeiro/centros-custo                    a Tesouraria Geral: os gerais, as congregações e o formulário; o Conselho Fiscal (só a permissão
-//                                                   "conselho_fiscal"): o que espera a conferência e o que já vale; a área: as congregações dela
+//  GET  financeiro/centros-custo                    a Tesouraria Geral: os gerais, as congregações, os departamentos e o formulário; o Conselho Fiscal
+//                                                   (só a permissão "conselho_fiscal"): as mesmas listas, só para ver; a área: as congregações dela
 //  POST financeiro/centros-custo/lancar {centro, valor, sinal, comprovante: {tipo, base64, nome}}   só a Tesouraria Geral, com a confirmação recente
-//  POST financeiro/centros-custo/votar {id, voto: CONFIRMA|DEVOLVE, motivo}   só os titulares do Conselho Fiscal, com a confirmação recente
+//                                                   (vale na hora, sem o voto do Conselho Fiscal: #313, 29/12/2026)
+//  POST financeiro/centros-custo/estornar-abertura {id, motivo}   só a Tesouraria Geral, com a confirmação recente: o centro pode receber o saldo certo
 //  GET  financeiro/centros-custo/comprovante?id=    o endereço assinado e curto do comprovante (a Tesouraria Geral e o Conselho Fiscal)
 // Issue #86 (aprovado por ele em 03/12/2026): os centros GERAIS dos departamentos e das secretarias (migração 212; regra em shared/finCentros.js,
 // consultas em shared/finCentrosDb.js). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Tesouraria Geral lança. Telas: r21-tesouro, r27, r21-caixa.
@@ -15,7 +16,7 @@
 //  POST financeiro/centros-custo/saida {centro, dia, valor, descricao, comprovante}   a Geral (sempre com a foto da nota ou do recibo)
 //  POST financeiro/centros-custo/estornar {movimento, motivo}   a Geral, com a confirmação recente
 //  GET  financeiro/centros-custo/comprovante-movimento?id=   o comprovante de uma entrada ou de uma saída (a Geral e o Conselho Fiscal)
-// Sem "financeiro" nem "conselho_fiscal" é 403 em qualquer ação; quem não pode lançar ou votar recebe o mesmo 403, exista o saldo ou não; o
+// Sem "financeiro" nem "conselho_fiscal" é 403 em qualquer ação; quem não pode lançar nem estornar recebe o mesmo 403, exista o saldo ou não; o
 // comprovante que não existe, o 404.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
@@ -28,8 +29,8 @@ const db = require("../shared/finAberturaDb");
 const livros = require("../shared/finCentrosDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
-const MSG_SO_GERAL = "Quem lança o saldo de abertura é a Tesouraria Geral.";
-const MSG_SO_CONSELHO = "Só o Conselho Fiscal confere o saldo de abertura.";
+const MSG_SO_GERAL = "Quem lança e estorna o saldo de abertura é a Tesouraria Geral.";
+const MSG_COMPROVANTE = "O comprovante do saldo de abertura, só a Tesouraria Geral e o Conselho Fiscal abrem.";
 const MSG_VER_CENTROS = "Os livros dos departamentos e das secretarias, só a Tesouraria Geral e o Conselho Fiscal veem.";
 const MSG_LANCAR_CENTROS = "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral.";
 const erro = (context, status, mensagem) => { context.res = { status, headers: SEM_CACHE, body: { sucesso: false, mensagem } }; };
@@ -53,12 +54,12 @@ module.exports = comConflito(async function (context, req) {
 
   if (metodo === "GET" && !acao) {
     const pool = await getPool();
-    const corpo = daGeral ? await db.painelGeral(pool) : doConselho ? await db.painelConselho(pool, eu) : await db.painelArea(pool, financeiro);
+    const corpo = daGeral ? await db.painelGeral(pool) : doConselho ? await db.painelGeral(pool, "conselho") : await db.painelArea(pool, financeiro);
     context.res = { status: 200, headers: SEM_CACHE, body: corpo };
     return;
   }
   if (metodo === "GET" && acao === "comprovante") {
-    if (!daGeral && !doConselho) return erro(context, 403, MSG_SO_CONSELHO);
+    if (!daGeral && !doConselho) return erro(context, 403, MSG_COMPROVANTE);
     const id = auth.idDeRota((req.query || {}).id);
     if (!id) return erro(context, 404, "Registro não encontrado.");
     return responder(context, await db.comprovante(await getPool(), id, { urlAssinada: storage.urlDocumentoComSas }));
@@ -74,6 +75,14 @@ module.exports = comConflito(async function (context, req) {
     if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
     return responder(context, await db.lancar(await getPool(), { dados: corpo, por: eu, comprovante: v, arquivo,
       guardar: storage.salvarComprovanteAbertura, apagar: storage.excluirDocumento }), 201);
+  }
+  if (metodo === "POST" && acao === "estornar-abertura") {
+    if (!daGeral) return erro(context, 403, MSG_SO_GERAL);
+    if (!auth.exigirFatorRecente(req, context)) return;
+    const corpo = corpoDe(req);
+    const id = auth.idDeRota(corpo.id);
+    if (!id) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.estornar(await getPool(), { id, dados: corpo, por: eu }));
   }
   // ---- o livro dos centros dos departamentos e das secretarias (a Geral e o Conselho Fiscal veem; a Geral lança) ----
   const veCentros = daGeral || doConselho;
@@ -118,14 +127,6 @@ module.exports = comConflito(async function (context, req) {
     const id = auth.idDeRota(corpo.movimento);
     if (!id) return erro(context, 404, "Registro não encontrado.");
     return responder(context, await livros.estornar(await getPool(), { id, dados: corpo, por: eu }), 201);
-  }
-  if (metodo === "POST" && acao === "votar") {
-    if (!doConselho) return erro(context, 403, MSG_SO_CONSELHO);
-    if (!auth.exigirFatorRecente(req, context)) return;
-    const corpo = corpoDe(req);
-    const id = auth.idDeRota(corpo.id);
-    if (!id) return erro(context, 404, "Registro não encontrado.");
-    return responder(context, await db.votar(await getPool(), { id, dados: corpo, eu }));
   }
   return erro(context, 404, "Registro não encontrado.");
 });

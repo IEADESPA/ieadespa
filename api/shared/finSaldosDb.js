@@ -2,7 +2,7 @@
 // shared/finSaldos.js; a rota FinSaldoCongregacoes, financeiro/saldo-congregacoes). Tela aprovada: rodada 26, "r26-saldo-congregacoes", opção 1
 // (versão única), com o saldo de abertura da rodada 27 ("r27-saldos-abertura") como a 1ª linha do extrato e o cartão dele na tela da congregação.
 //
-// - O extrato de cada congregação, sem mês: o saldo de abertura que vale (o Conselho Fiscal confirmou; migração 209), o Pix lançado (somado por dia),
+// - O extrato de cada congregação, sem mês: o saldo de abertura que vale (migração 209), o Pix lançado (somado por dia),
 //   a espécie entregue (o repasse aceito, com o recibo) e a parte da Geral de cada repasse conferido (a decisão dele de 11/12/2026, com o rateio por
 //   repasse: os 60% do que o repasse trouxe saem no dia do aceite, a mesma conta do rateio; regra.partesDosRepasses).
 // - "Com a congregação": a espécie lançada e ainda não entregue. "Relatório atrasado": um mês que já passou tem lançamento e o relatório não fechou.
@@ -167,18 +167,17 @@ async function painelArea(pool, lista) {
     congregacoes: lista.map(paraOSeletor) };
 }
 
-/** o saldo de abertura de uma congregação (o cartão da tela dela): o que vale ou espera; senão o último devolvido; null se nunca foi lançado */
+/** o saldo de abertura de uma congregação (o cartão da tela dela): o que vale; senão o último devolvido ou estornado; null se nunca foi lançado */
 async function aberturaDaCongregacao(pool, congregacaoId) {
   const x = (await pool.request().input("c", sql.Int, congregacaoId).query(`
-    SELECT TOP 1 s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteArquivo, s.LancadoEm, s.ValeEm, s.DevolvidoEm, s.Motivo,
-           (SELECT COUNT(*) FROM FinSaldosAberturaVotos v WHERE v.SaldoAberturaId = s.SaldoAberturaId AND v.Voto = N'CONFIRMA') AS Confirmacoes
+    SELECT TOP 1 s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteArquivo, s.LancadoEm, s.DevolvidoEm, s.EstornadoEm, s.Motivo
     FROM FinSaldosAbertura s JOIN FinCentrosCusto cc ON cc.CentroCustoId = s.CentroCustoId
     WHERE cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId = @c
-    ORDER BY CASE WHEN s.Situacao = N'DEVOLVIDO' THEN 1 ELSE 0 END, s.SaldoAberturaId DESC`)).recordset[0];
+    ORDER BY CASE WHEN s.Situacao IN (N'DEVOLVIDO', N'ESTORNADO') THEN 1 ELSE 0 END, s.SaldoAberturaId DESC`)).recordset[0];
   if (!x) return null;
-  const s = { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, confirmacoes: Number(x.Confirmacoes) || 0,
-    lancadoEm: abertura.diaEHora(x.LancadoEm).dia, valeEm: x.ValeEm ? abertura.diaEHora(x.ValeEm).dia : null,
-    devolvidoEm: x.DevolvidoEm ? abertura.diaEHora(x.DevolvidoEm).dia : null, motivo: x.Motivo || null };
+  const dia = (em) => (em ? abertura.diaEHora(em).dia : null);
+  const s = { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, lancadoEm: dia(x.LancadoEm), devolvidoEm: dia(x.DevolvidoEm),
+    estornadoEm: dia(x.EstornadoEm), motivo: x.Motivo || null };
   return { ...s, ...abertura.situacaoTexto(s) };
 }
 

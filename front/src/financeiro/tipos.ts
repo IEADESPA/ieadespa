@@ -609,17 +609,17 @@ export interface ItemSaldo {
   readonly ultimoDia: string;
 }
 export interface NumeroSaldo { readonly valor: number; readonly rotulo: string; readonly sub: string; readonly tom: "" | "verde" | "verm" }
-export type SituacaoAbertura = "CONSELHO" | "VALE" | "DEVOLVIDO";
+/** "DEVOLVIDO": o Conselho Fiscal devolveu, quando ainda votava (antes da #313) */
+export type SituacaoAbertura = "CONSELHO" | "VALE" | "DEVOLVIDO" | "ESTORNADO";
 export type TomAbertura = "verde" | "ouro" | "verm" | "cinza";
 /** o saldo de abertura de um centro de custo (o cartão da congregação; a lista da Geral) */
 export interface SaldoAbertura {
   readonly situacao: SituacaoAbertura;
   readonly valor: number;
   readonly arquivo: string;
-  readonly confirmacoes: number;
   readonly lancadoEm: string;
-  readonly valeEm: string | null;
   readonly devolvidoEm: string | null;
+  readonly estornadoEm: string | null;
   readonly motivo: string | null;
   readonly etiqueta: string;
   readonly tom: TomAbertura;
@@ -697,54 +697,20 @@ export interface CentroAbertura {
 }
 /** um centro de custo na escolha do formulário */
 export interface OpcaoAbertura { readonly centro: number; readonly nome: string; readonly tipo: "CONGREGACAO" | TipoDoCentro }
-/** a Tesouraria Geral: lança */
+/** a Tesouraria Geral: lança; o Conselho Fiscal: as mesmas listas, só para ver */
 export interface AberturasGeral {
-  readonly nivel: "geral";
+  readonly nivel: "geral" | "conselho";
   readonly hoje: string;
   readonly saldoEm: string;
   readonly gerais: readonly CentroAbertura[];
-  /** as congregações que já começaram (ou que foram devolvidas), a mais nova primeiro */
+  /** as congregações que já começaram (ou que foram devolvidas ou estornadas), a mais nova primeiro */
   readonly congregacoes: readonly CentroAbertura[];
   /** quantas congregações ainda não começaram no sistema */
   readonly faltam: number;
-  /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido) */
+  /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido ou estornado) */
   readonly opcoes: readonly OpcaoAbertura[];
   /** issue #86: os centros gerais dos departamentos e das secretarias (a 3ª lista), na ordem do catálogo */
   readonly departamentos: readonly DepartamentoAbertura[];
-}
-export type EstadoDoVoto = "sim" | "nao" | "voce" | "falta";
-export interface VotoDoCartao { readonly id: number; readonly nome: string; readonly estado: EstadoDoVoto; readonly texto: string }
-/** um saldo que espera o Conselho Fiscal */
-export interface ParaConferir {
-  readonly id: number;
-  readonly nome: string;
-  /** "fundo convencional", "congregação", "geral" */
-  readonly tipo: string;
-  /** "lançado em 04/01", "lançado hoje, 10h05" */
-  readonly lancado: string;
-  readonly valor: number;
-  readonly arquivo: string;
-  /** "a Ana confirmou · falta você", "ninguém conferiu ainda" */
-  readonly quem: string;
-  readonly confirmacoes: number;
-  /** "negativo: em 2026, a Convenção pagou mais do que recebeu" */
-  readonly sinal: string;
-  readonly votos: readonly VotoDoCartao[];
-  readonly possoVotar: boolean;
-  /** issue #86: o grupo dos departamentos e das secretarias lançado junto, antes da #313 (uma conferência só), com cada um */
-  readonly grupo?: boolean;
-  readonly itens?: readonly { readonly nome: string; readonly valor: number }[];
-}
-/** o Conselho Fiscal: confere */
-export interface AberturasConselho {
-  readonly nivel: "conselho";
-  readonly hoje: string;
-  readonly saldoEm: string;
-  readonly maioria: number;
-  readonly conselheiros: number;
-  readonly souConselheiro: boolean;
-  readonly paraConferir: readonly ParaConferir[];
-  readonly jaValem: readonly { readonly id: number; readonly nome: string; readonly arquivo: string; readonly valor: number; readonly detalhe: string }[];
 }
 /** uma congregação na lista da área */
 export interface LinhaAberturaArea {
@@ -754,7 +720,6 @@ export interface LinhaAberturaArea {
   readonly noSistema: string;
   readonly valor: number | null;
   readonly situacao: SituacaoAbertura | null;
-  readonly confirmacoes: number;
   readonly etiqueta: string;
   readonly tom: TomAbertura;
   readonly lancadoEm: string | null;
@@ -769,7 +734,7 @@ export interface AberturasArea {
   readonly lista: readonly LinhaAberturaArea[];
   readonly congregacoes: readonly CongregacaoDoSeletor[];
 }
-export type PainelAberturas = AberturasGeral | AberturasConselho | AberturasArea;
+export type PainelAberturas = AberturasGeral | AberturasArea;
 
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----

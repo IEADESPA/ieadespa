@@ -1,9 +1,9 @@
 // Os saldos de abertura (parte 7; rodada 27, "r27-saldos-abertura", opção 1, versão única): o que cada centro de custo tinha em 31/12/2026. A
-// Tesouraria Geral lança com o comprovante, o Conselho Fiscal confere e confirma (vale com a maioria) e a área acompanha. Os pedidos ao servidor e os
-// textos como o desenho escreve; o servidor confere tudo de novo (a regra pura em api/shared/finAbertura.js).
+// Tesouraria Geral lança com o comprovante e vale na hora (#313, decisão dele de 29/12/2026: sem o voto do Conselho Fiscal, que só vê); o valor errado
+// se corrige com estorno. A área acompanha. Os pedidos ao servidor e os textos; o servidor confere tudo de novo (api/shared/finAbertura.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CentroAbertura, LinhaAberturaArea, OpcaoAbertura, PainelAberturas } from "./tipos";
+import type { CentroAbertura, LinhaAberturaArea, OpcaoAbertura, PainelAberturas, SituacaoAbertura } from "./tipos";
 import { centavos, diaComSemana } from "./lancamentos";
 import { saldoTexto } from "./saldos";
 
@@ -15,29 +15,20 @@ export const lerAberturas = () => pedir<PainelAberturas & { sucesso: true }>(BAS
 export const lancarAbertura = (d: { readonly centro: number; readonly valor: string; readonly sinal: Sinal; readonly comprovante: Comprovante }) =>
   pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/lancar`, { metodo: "POST", corpo: { centro: d.centro, valor: d.valor, sinal: d.sinal,
     comprovante: { tipo: d.comprovante.tipo, base64: d.comprovante.base64, nome: d.comprovante.nome } } });
-export const votarAbertura = (id: number, voto: "CONFIRMA" | "DEVOLVE", motivo?: string) =>
-  pedir<{ sucesso: true; id: number; situacao: string; mensagem: string }>(`${BASE}/votar`, { metodo: "POST", corpo: { id, voto, ...(voto === "DEVOLVE" ? { motivo } : {}) } });
+export const estornarAbertura = (id: number, motivo: string) =>
+  pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/estornar-abertura`, { metodo: "POST", corpo: { id, motivo } });
 export const lerComprovanteAbertura = (id: number) => pedir<{ sucesso: true; url: string; tipo: string }>(`${BASE}/comprovante${qs({ id })}`);
 
-/** os 3 passos do desenho: o título e a linha de baixo */
-export const PASSOS_ABERTURA: readonly (readonly [string, string])[] = [["A Tesouraria Geral lança", "com o comprovante anexado"],
-  ["O Conselho Fiscal confere", "e confirma, pela maioria"], ["Vale", "entra no tesouro ou no extrato"]];
-/** a Geral está no 1º passo; o Conselho Fiscal, no 2º (o 1º já foi feito) */
-export function estadoDoPassoAbertura(i: number, nivel: "geral" | "conselho"): "ok" | "agora" | "depois" {
-  const agora = nivel === "geral" ? 0 : 1;
-  return i < agora ? "ok" : i === agora ? "agora" : "depois";
-}
+/** o saldo que conta: nem devolvido nem estornado (esses ficam só com a etiqueta, sem o valor) */
+export const conta = <T extends { readonly situacao: SituacaoAbertura | null }>(s: T | null): s is T => !!s && s.situacao !== "DEVOLVIDO" && s.situacao !== "ESTORNADO";
 
 /** a linha de baixo do título, por nível */
 export function subDoTituloAbertura(x: { readonly nivel: "geral" | "conselho" | "area"; readonly hoje: string; readonly hora: string; readonly saldoEm: string }): string {
   const dia = diaComSemana(x.hoje);
-  if (x.nivel === "geral") return `o que cada centro de custo tinha em ${x.saldoEm} · só vale depois que o Conselho Fiscal confirma · ${dia}, ${x.hora}`;
-  if (x.nivel === "conselho") return `conferir com o comprovante e confirmar · ${dia}, ${x.hora}`;
+  if (x.nivel === "geral") return `o que cada centro de custo tinha em ${x.saldoEm} · vale assim que é lançado · ${dia}, ${x.hora}`;
+  if (x.nivel === "conselho") return `o que cada centro de custo tinha em ${x.saldoEm} · com o comprovante · ${dia}, ${x.hora}`;
   return `as congregações começam no sistema aos poucos · a área acompanha · ${dia}`;
 }
-
-/** "2 para conferir" (a pílula do alto) e "2 saldos" (o cabeçalho da lista) */
-export const quantosParaConferir = (n: number): { pilula: string; cab: string } => ({ pilula: `${n} para conferir`, cab: `${n} ${n === 1 ? "saldo" : "saldos"}` });
 
 /** a Convenção é "a"; o Tesouro Geral e o Presidente, "o" */
 const artigo = (nome: string): "a" | "o" => (/^Conven/i.test(nome) ? "a" : "o");
@@ -61,7 +52,7 @@ export const subCelularDoCentro = (s: { readonly etiqueta: string } | null): str
 
 /** a nota do sinal no formulário: "O negativo aparece em vermelho, como o da Convenção." (o 1º negativo da tela) */
 export function notaDoNegativo(linhas: readonly Pick<CentroAbertura, "nome" | "tipo" | "saldo">[]): string {
-  const neg = linhas.find((x) => x.saldo && x.saldo.situacao !== "DEVOLVIDO" && x.saldo.valor < 0);
+  const neg = linhas.find((x) => conta(x.saldo) && x.saldo.valor < 0);
   if (!neg) return "O negativo aparece em vermelho.";
   const de = neg.tipo === "CONGREGACAO" ? "de" : artigo(neg.nome) === "a" ? "da" : "do";
   return `O negativo aparece em vermelho, como o ${de} ${neg.nome}.`;
@@ -86,7 +77,7 @@ export function lancandoAgora(f: { readonly centro: number | null; readonly valo
 /** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 que ainda não começaram) */
 const VISTAS_GERAL = 3;
 /** as que ainda não começaram completam a lista da Geral até 3 linhas, pelo nome (a data prevista de começar não é guardada); o resto vai para a
- * linha "+ N congregações…". As que já estão na lista (começaram ou foram devolvidas) e a que está sendo lançada ocupam as 3 primeiro. */
+ * linha "+ N congregações…". As que já estão na lista (começaram, ou foram devolvidas ou estornadas) e a que está sendo lançada ocupam as 3 primeiro. */
 export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
   readonly opcoes: readonly OpcaoAbertura[] }, lancando: number | null):
   { vistas: { centro: number; nome: string }[]; resto: number } {
@@ -97,13 +88,6 @@ export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congr
   return { vistas, resto: Math.max(0, g.faltam - (lancando === null ? 0 : 1) - vistas.length) };
 }
 
-/** a pílula do cartão: "1 de 3 · vale com 2" */
-export const pilulaDoCartao = (confirmacoes: number, maioria: number, total: number): string => `${confirmacoes} de ${total} · vale com ${maioria}`;
-/** o tipo do comprovante, pela extensão do nome ("PDF", "JPG") */
-export function tipoDoArquivo(nome: string): string {
-  const ext = /\.([a-z0-9]{2,5})$/i.exec(nome)?.[1]?.toLowerCase() ?? "";
-  return ext === "jpeg" || ext === "jpg" ? "JPG" : ["pdf", "png", "webp"].includes(ext) ? ext.toUpperCase() : "";
-}
 /** o valor do saldo; sem saldo, o traço */
 export const valorTexto = (v: number | null): string => (v === null ? "—" : saldoTexto(v));
 
@@ -115,27 +99,12 @@ export function dividirArea<T extends Pick<LinhaAberturaArea, "situacao">>(lista
   const vistas = lista.filter((x) => x.situacao !== null || livres-- > 0);
   return { vistas: vistas.length === lista.length ? lista : vistas, resto: lista.length - vistas.length };
 }
-/** os 3 números do celular, curtos: "começaram 3 de 12", "no Conselho Fiscal 1" e "não começaram 9" (a regra de 11/12/2026: o que o notebook
- *  mostra, o celular também mostra; o desenho tinha só os 2 primeiros) */
+/** os 2 números do celular, curtos: "começaram 3 de 12" e "não começaram 9" */
 export function numerosCelular(n: readonly { readonly valor: string }[]): { rotulo: string; valor: string }[] {
-  return [{ rotulo: "começaram", valor: n[0]?.valor ?? "" }, { rotulo: "no Conselho Fiscal", valor: n[1]?.valor ?? "" },
-    { rotulo: "não começaram", valor: n[2]?.valor ?? "" }];
+  return [{ rotulo: "começaram", valor: n[0]?.valor ?? "" }, { rotulo: "não começaram", valor: n[1]?.valor ?? "" }];
 }
 /** a linha de baixo da área no celular: "começou em 05/01 · Vale" */
 export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => `${x.noSistema} · ${x.etiqueta}`;
 
 /** a nota da lista dos departamentos e das secretarias, ao lado do título (#313: cada um entra sozinho, em qualquer dia) */
 export const NOTA_DEPARTAMENTOS = "um por vez, cada um com o seu comprovante";
-
-// ---- issue #86: o grupo dos departamentos e das secretarias que foi lançado junto, antes da #313: uma conferência só no Conselho Fiscal ----
-/** o rótulo do valor grande no cartão do Conselho Fiscal: o saldo de um centro, ou a soma do grupo */
-export const rotuloDoValorDoCartao = (x: { readonly grupo?: boolean; readonly itens?: readonly unknown[] }, saldoEm: string): string =>
-  x.grupo ? `A soma dos ${x.itens?.length ?? 0} em ${saldoEm}` : `Saldo em ${saldoEm}`;
-
-/** a nota do cartão quando a pessoa não vota: já conferiu, não é titular, ou foi quem lançou */
-export function notaSemVoto(x: { readonly jaConferiu: boolean; readonly souConselheiro: boolean; readonly grupo: boolean }): string {
-  const o = x.grupo ? "o grupo" : "o saldo";
-  if (x.jaConferiu) return `Você já conferiu ${x.grupo ? "este grupo" : "este saldo"}.`;
-  if (!x.souConselheiro) return "Só os titulares do Conselho Fiscal conferem o saldo de abertura.";
-  return `Quem lançou ${o} não confere o próprio lançamento.`;
-}

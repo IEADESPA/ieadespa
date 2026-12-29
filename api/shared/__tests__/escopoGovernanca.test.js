@@ -346,10 +346,13 @@ describe("GestaoAssentos", () => {
         mockRegras = [];
         quando(/FROM Assentos a\s+JOIN MembroReferencia[\s\S]*ORDER BY/, [
           { assentoId: 8, dataTerminoPrevisao: "2026-10-04", dataFim: null },
-          { assentoId: 9, dataTerminoPrevisao: "2026-10-03", dataFim: null }
+          { assentoId: 9, dataTerminoPrevisao: "2026-10-03", dataFim: null },
+          { assentoId: 10, dataInicio: "2026-10-04", dataFim: null },
+          { assentoId: 11, dataInicio: "2026-10-05", dataFim: null },
+          { assentoId: 12, dataInicio: "2026-10-05", dataFim: "2026-10-04" }
         ]);
         const lista = await chamar(hAssentos, { token: GERAL(["pessoas"]) });
-        expect(lista.body.map((a) => a.situacaoEfetiva)).toEqual(["ATIVA", "MANDATO_VENCIDO"]);
+        expect(lista.body.map((a) => a.situacaoEfetiva)).toEqual(["ATIVA", "MANDATO_VENCIDO", "ATIVA", "A_COMECAR", "ENCERRADA"]);
 
         mockRegras = [];
         mockConsultas = [];

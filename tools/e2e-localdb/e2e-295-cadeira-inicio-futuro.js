@@ -69,7 +69,10 @@ async function principal() {
     await par("o voto do Conselho Fiscal", async (id) => tem(await m("finAberturaDb").conselheiros(() => pool.request()), id), ID.titularDeSempre, ID.titularNovo);
     await par("o Conselho Fiscal nos Distritos", async (id) => (await m("distritosDb").montarAlcance(pool, { membroId: id, geral: false, hoje })).nif, ID.titularDeSempre, ID.titularNovo);
     await par("o parecer do Conselho Consultivo", (id) => m("parecerViabilidade").membroNoConselhoConsultivo(pool, id), ID.tecDeSempre, ID.tecNovo);
-    await par("\"Meus órgãos\"", async (id) => (await orgaosDe(id)).length === 1, ID.titularDeSempre, ID.titularNovo);
+    await par("\"Meus órgãos\" (a cadeira aparece sempre, e diz se ainda vai começar)", async (id) => { const [x, ...resto] = await orgaosDe(id); return !!x && !resto.length && x.aComecar === false; }, ID.titularDeSempre, ID.titularNovo);
+    const lista = (await chamarRota("GestaoAssentos/index.js", { token: geral(), query: { orgaoId: o.conselho } })).body;
+    ok(Array.isArray(lista) && lista.find((x) => Number(x.membroId) === ID.titularNovo).situacaoEfetiva === (virou ? "ATIVA" : "A_COMECAR") && lista.find((x) => Number(x.membroId) === ID.titularDeSempre).situacaoEfetiva === "ATIVA",
+      `${hora}: a lista das cadeiras diz ${virou ? "ativa" : "que a nova ainda não começou"}`);
     ok((await diretoria.ehPresidenteAtual(pool, sql, ID.presidenteNovo)) === virou, `${hora}: o Presidente novo ${virou ? "já exerce" : "ainda não exerce"}`);
     const s = await diretoria.calcularSucessaoPresidencial(pool, sql, o.diretoria, o.cei);
     ok(virou ? s.vago === false && Number(s.presidente.membroId) === ID.presidenteNovo : s.vago === true && Number(s.interino.membroId) === ID.vice, `${hora}: ${virou ? "o Presidente é o novo" : "quem responde é o 1º vice"}`, s);

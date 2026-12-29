@@ -77,8 +77,8 @@ async function carregarOrgaos() {
 }
 
 function badgeSituacaoAssento(situacao) {
-  const classes = { ATIVA: "badge-ativo", MANDATO_VENCIDO: "badge-licenca", ENCERRADA: "badge-desligado" };
-  const rotulos = { ATIVA: "Ativa", MANDATO_VENCIDO: "Mandato vencido", ENCERRADA: "Encerrada" };
+  const classes = { ATIVA: "badge-ativo", A_COMECAR: "badge-licenca", MANDATO_VENCIDO: "badge-licenca", ENCERRADA: "badge-desligado" };
+  const rotulos = { ATIVA: "Ativa", A_COMECAR: "Ainda não começou", MANDATO_VENCIDO: "Mandato vencido", ENCERRADA: "Encerrada" };
   return `<span class="badge-status ${classes[situacao] || ""}">${rotulos[situacao] || escaparHtmlEbd(situacao)}</span>`;
 }
 

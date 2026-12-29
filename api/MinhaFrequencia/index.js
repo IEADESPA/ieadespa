@@ -29,9 +29,10 @@ module.exports = async function (context, req) {
 
   const assentosResult = await pool.request().input("mat", sql.Int, matricula).query(`
     SELECT o.Nome AS orgao, o.Sigla AS orgaoSigla, a.TipoAssento AS tipoAssento, a.CargoOuFuncao AS cargoOuFuncao,
-           CONVERT(varchar(10), a.DataInicio, 120) AS dataInicio
+           CONVERT(varchar(10), a.DataInicio, 120) AS dataInicio,
+           CAST(CASE WHEN ${cadeiraComecou("a")} THEN 0 ELSE 1 END AS BIT) AS aComecar   -- #295: a tela diz "a partir de"
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-    WHERE a.MembroId = @mat AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
+    WHERE a.MembroId = @mat AND a.DataFim IS NULL
     ORDER BY o.Nome`);
 
   const historicoResult = await pool.request().input("mat", sql.Int, matricula).query(`

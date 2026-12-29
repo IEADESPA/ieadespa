@@ -45,6 +45,7 @@ const SELECT_ASSENTO = `
 function comSituacaoEfetiva(assento, hoje) {
   let situacaoEfetiva = "ATIVA";
   if (assento.dataFim) situacaoEfetiva = "ENCERRADA";
+  else if (assento.dataInicio && assento.dataInicio > hoje) situacaoEfetiva = "A_COMECAR";   // #295: ainda não conta
   else if (assento.dataTerminoPrevisao && assento.dataTerminoPrevisao < hoje) situacaoEfetiva = "MANDATO_VENCIDO";
   return Object.assign({}, assento, { situacaoEfetiva });
 }

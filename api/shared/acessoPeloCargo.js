@@ -9,11 +9,13 @@
 // O ACESSO SEM CARGO (F6c, migração 432; shared/estruturaSemCargoDb.js) é um mandato do cargo "Outras funções com acesso", fora da lista: vale do mesmo
 // jeito (o aceite do termo, os 90 dias, a data), com os módulos do perfil do cargo escolhido pela Geral (PerfilCargoId).
 //
-// Os cargos da GERAL (Presidente, Secretário Geral, Tesoureiro Geral) não têm termo de posse e seguem com o acesso pela Lideranca (a tela de Permissões),
-// como hoje. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
+// Os cargos da GERAL (#242, 22/12/2026: a diretoria e o Conselho Fiscal) também dão o acesso, na igreja toda, com as permissões do PAPEL do cargo em Catálogos
+// (shared/cargosDaGeral.js), e não com o perfil da Estrutura: o perfil muda com a permissão "estrutura", e o acesso da Geral só muda quem tem "permissoes". Não
+// têm termo de posse: pedem a chave do aparelho e o termo de confidencialidade na entrada, como todo cargo da Geral. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
 // Quem lê: shared/sessaoLideranca.js (a entrada) e shared/estruturaTermoDb.js (o aceite liga o acesso na hora).
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes } = require("./escopo");
+const cargosDaGeral = require("./cargosDaGeral");
 const regras = require("./estrutura");
 
 const MODULOS = ["membros", "financeiro", "estrutura"];
@@ -118,15 +120,26 @@ const SQL_DO_MANDATO = consulta(`em.MandatoId = @id`, "@id INT", "@id = @id");
 
 const NADA = () => ({ concessoes: [], tipo: null, nivel: null });
 
+// As concessões dos cargos da Geral da pessoa hoje (a igreja toda, até o fim do mandato), e o nome do primeiro para a sessão.
+async function lerAcessoDaGeral(executor, membroId, hoje) {
+  const acessos = (await cargosDaGeral.acessosDaPessoa(executor, membroId, hoje)).filter((a) => regras.tempoDeMembro(a.admissao, hoje).pode);
+  return { tipo: acessos.length ? acessos[0].cargo : null, concessoes: acessos.map((a) => ({ origem: "CARGO", mandatoId: a.mandatoId, ate: a.fim, permissoes: a.permissoes,
+    nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null })) };
+}
+
 // As concessões do cargo da pessoa hoje, o nome do cargo para a sessão e o maior nível. `executor`: o pool (a entrada).
 async function lerAcessoDoCargo(executor, membroId, hoje) {
   const id = Number(membroId);
   if (!Number.isInteger(id) || id <= 0) return NADA();
-  const r = await executor.request().input("m", sql.Int, id).input("hoje", sql.Date, hoje).query(SQL_DA_PESSOA);
+  const [r, daGeral] = await Promise.all([
+    executor.request().input("m", sql.Int, id).input("hoje", sql.Date, hoje).query(SQL_DA_PESSOA),
+    lerAcessoDaGeral(executor, id, hoje)
+  ]);
   const ms = mandatosQueValem((r && r.recordset) || [], hoje);
-  if (!ms.length) return NADA();
+  if (!ms.length && !daGeral.concessoes.length) return NADA();
   const escopos = await Promise.all(ms.map((m) => resolverEscopoCongregacoes(executor, m.escopoTipo, m.escopoId)));
-  return { concessoes: ms.map((m, i) => concessaoDoMandato(m, escopos[i])), tipo: tipoDaSessao(ms), nivel: nivelMaior(ms) };
+  return { concessoes: [...daGeral.concessoes, ...ms.map((m, i) => concessaoDoMandato(m, escopos[i]))], tipo: daGeral.tipo || tipoDaSessao(ms),
+    nivel: daGeral.concessoes.length ? "GLOBAL" : nivelMaior(ms) };
 }
 
 // O acesso que o aceite do termo deste mandato liga (a resposta do aceite).
@@ -136,4 +149,4 @@ async function lerAcessoDoAceite(executor, mandatoId, hoje) {
 }
 
 module.exports = { MODULOS, PERMISSAO_DO_MODULO, permissoesDosModulos, mandatosQueValem, concessaoDoMandato, tipoDaSessao, nivelMaior, acessoDoAceite,
-  lerAcessoDoCargo, lerAcessoDoAceite };
+  lerAcessoDaGeral, lerAcessoDoCargo, lerAcessoDoAceite };

@@ -4,6 +4,8 @@
 // Assentos (mandato via duracaoMeses já calculado — Art. 30) e o padrão de
 // prazo calculado na leitura (estatuto.diasDesde), sem tabela nova.
 const estatuto = require("./estatuto");
+const cargosDaGeral = require("./cargosDaGeral");
+const { existeParentescoAte2Grau } = require("./parentesco");
 
 // Art. 29 — 10 cargos de preenchimento obrigatório, 1 ocupante ativo por vez
 // cada. ordemSucessao só existe pros 4 Vice-Presidentes (Art. 32).
@@ -81,6 +83,14 @@ const ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA = {
 // esses 3 — nenhum outro órgão é afetado.
 const ORGAOS_INCOMPATIVEIS = ["DIRETORIA_EXECUTIVA", "CONSELHO_FISCAL", "CEI"];
 
+// #242: a cadeira também vem do MANDATO da Estrutura (shared/cargosDaGeral.js). As conferências das duas telas enxergam os dois cadastros, e contam também o
+// mandato que ainda espera a confirmação; quem exerce a cadeira (o Presidente, a sucessão) é só o confirmado, com a pessoa ativa.
+const mandatosAbertos = (pool, orgao) => cargosDaGeral.ocupantes(() => pool.request(), { orgao, ate: cargosDaGeral.SEM_FIM, todos: true });
+const recusaDoAcumulo = (sigla) => ({
+  bloqueado: true,
+  mensagem: `Não é possível: essa pessoa já tem assento ativo em ${sigla} — é vedado o acúmulo de cargos entre CEI, Diretoria Executiva e Conselho Fiscal (Art. 38 §3º, II).`
+});
+
 const DIAS_INDICACAO_CIADSETA = 90; // Art. 32 §2º
 const DIAS_AGE_APOS_PRAZO = 30;     // Art. 32 §3º
 
@@ -96,21 +106,56 @@ async function validarIncompatibilidadeExecutiva(pool, sql, membroId, orgaoSigla
     WHERE a.MembroId = @membroId AND a.DataFim IS NULL
       AND o.Sigla IN ('${outros.join("','")}')
   `);
-  if (result.recordset.length === 0) return { bloqueado: false };
-  const conflito = result.recordset[0].sigla;
-  return {
-    bloqueado: true,
-    mensagem: `Não é possível: essa pessoa já tem assento ativo em ${conflito} — é vedado o acúmulo de cargos entre CEI, Diretoria Executiva e Conselho Fiscal (Art. 38 §3º, II).`
-  };
+  if (result.recordset.length > 0) return recusaDoAcumulo(result.recordset[0].sigla);
+  const peloMandato = (await mandatosAbertos(pool)).find((x) => x.membroId === Number(membroId) && x.orgao !== orgaoSiglaAlvo);
+  return peloMandato ? recusaDoAcumulo(peloMandato.orgao) : { bloqueado: false };
 }
 
-// Art. 29 — cargo único ativo por vez na Diretoria.
-async function cargoJaOcupado(pool, sql, orgaoIdDiretoria, cargoSigla) {
+// Art. 29 — cargo único ativo por vez na Diretoria. Com a sigla do órgão, conta também quem foi posto nele pela Estrutura (#242).
+async function cargoJaOcupado(pool, sql, orgaoIdDiretoria, cargoSigla, orgaoSigla) {
   const result = await pool.request()
     .input("orgaoId", sql.Int, orgaoIdDiretoria)
     .input("cargo", sql.NVarChar(50), cargoSigla)
     .query(`SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId = @orgaoId AND CargoOuFuncao = @cargo AND DataFim IS NULL`);
-  return result.recordset.length > 0;
+  if (result.recordset.length > 0) return true;
+  return !!orgaoSigla && (await mandatosAbertos(pool, orgaoSigla)).some((x) => x.cadeira === cargoSigla);
+}
+
+// #242 — pôr alguém num cargo da Geral pela Estrutura é ocupar uma cadeira: valem as regras das cadeiras, contra os dois cadastros (as abertas em Órgãos e os
+// mandatos que se cruzam com o período de `de` a `ate`): uma pessoa por cadeira; ninguém acumula a Diretoria, o Conselho Fiscal e o CEI; e o parente até o 2º
+// grau de quem está na Diretoria não entra no Conselho (nem o contrário: a ordem em que os dois são postos não muda a regra). Devolve a frase da recusa, ou
+// null. Roda dentro da transação da posse, com a trava dos cargos da Geral (`pedirSql` dá um pedido novo dela).
+const ROTULO_DO_ORGAO = { DIRETORIA_EXECUTIVA: "na Diretoria", CONSELHO_FISCAL: "no Conselho Fiscal", CEI: "no Conselho de Ética e Integridade", CONSELHO_CONSULTIVO_TECNICO: "no Conselho Consultivo Técnico" };
+async function recusaDaCadeira(pedirSql, { cargo, membroId, nome, de, ate }) {
+  const alvo = cargosDaGeral.doCargo(cargo);
+  if (!alvo) return null;
+  const abertas = (await pedirSql().query(`
+    SELECT a.MembroId AS membroId, m.Nome AS nome, o.Sigla AS sigla, a.CargoOuFuncao AS cargo
+    FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId
+    WHERE a.DataFim IS NULL AND o.Sigla IN ('${Object.keys(ROTULO_DO_ORGAO).join("','")}')`)).recordset.map((x) => ({ ...x, membroId: Number(x.membroId) }));
+  const naCadeira = abertas.find((x) => x.sigla === alvo.orgao && x.cargo === alvo.cadeira && x.membroId !== membroId);
+  if (naCadeira) return `Em Órgãos, a cadeira de ${CATALOGOS_CARGOS_POR_ORGAO[alvo.orgao][alvo.cadeira].rotulo} ainda está com ${naCadeira.nome}. Encerre a cadeira lá antes de pôr outra pessoa.`;
+
+  const todos = [...abertas, ...(await cargosDaGeral.ocupantes(pedirSql, { de, ate, todos: true })).map((x) => ({ membroId: x.membroId, nome: x.nome, sigla: x.orgao }))];
+  const outroOrgao = todos.find((x) => x.membroId === membroId && x.sigla !== alvo.orgao && ORGAOS_INCOMPATIVEIS.includes(x.sigla));
+  if (outroOrgao) return `${nome} já está ${ROTULO_DO_ORGAO[outroOrgao.sigla]}: ninguém acumula a Diretoria, o Conselho Fiscal e o Conselho de Ética e Integridade.`;
+
+  const doOutroLado = alvo.orgao === cargosDaGeral.DIRETORIA ? (x) => x.sigla in ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA : (x) => x.sigla === cargosDaGeral.DIRETORIA;
+  const outros = todos.filter((x) => x.membroId !== membroId && doOutroLado(x));
+  if (!outros.length) return null;
+  const parente = await existeParentescoAte2Grau({ request: pedirSql }, null, membroId, new Set(outros.map((x) => x.membroId)));
+  if (!parente.encontrado) return null;
+  const quem = outros.find((x) => x.membroId === parente.comMembroId);
+  return `${nome} é parente até o 2º grau de ${quem.nome}, que está ${ROTULO_DO_ORGAO[quem.sigla]}: parente de um não entra no outro.`;
+}
+
+// Os membros da Diretoria de agora (as cadeiras abertas em Órgãos e os mandatos da Estrutura), para a vedação de parentesco.
+async function idsDaDiretoria(pool) {
+  const r = await pool.request().query(`
+    SELECT a.MembroId AS membroId FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
+    WHERE o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.DataFim IS NULL
+  `);
+  return new Set([...r.recordset.map((x) => x.membroId), ...(await mandatosAbertos(pool, cargosDaGeral.DIRETORIA)).map((x) => x.membroId)]);
 }
 
 // Art. 32 — vacância/sucessão presidencial. Busca o Assento de PRESIDENTE mais
@@ -119,6 +164,9 @@ async function cargoJaOcupado(pool, sql, orgaoIdDiretoria, cargoSigla) {
 // prazos (90 dias indicação CIADSETA, +30 dias AGE) a partir da DataFim —
 // mesmo princípio de prazo calculado na leitura já usado em Abandono/Cartas.
 async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoIdCEI) {
+  const peloMandato = await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA });
+  const posto = peloMandato.find((x) => x.cadeira === "PRESIDENTE");
+  if (posto) return { vago: false, presidente: { membroId: posto.membroId, nome: posto.nome } };
   const presidenteResult = await pool.request().input("orgaoId", sql.Int, orgaoIdDiretoria).query(`
     SELECT TOP 1 a.AssentoId AS assentoId, a.MembroId AS membroId, m.Nome AS nome,
            CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.DataFim AS dataFimRaw
@@ -139,7 +187,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
     WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
       AND a.CargoOuFuncao IN ('VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE_PRESIDENTE_4')
   `);
-  const vicesPorOrdem = vicesResult.recordset
+  const vicesPorOrdem = [...vicesResult.recordset, ...peloMandato.filter((x) => /^VICE_/.test(x.cadeira)).map((x) => ({ cargo: x.cadeira, membroId: x.membroId, nome: x.nome }))]
     .map(v => Object.assign({}, v, { ordem: CARGOS_DIRETORIA[v.cargo].ordemSucessao }))
     .sort((a, b) => a.ordem - b.ordem);
 
@@ -178,6 +226,8 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
 // Fundo de Execução Estratégica do PDQ (Art. 27), ação "excepcional" que
 // só o próprio Presidente pode tomar.
 async function ehPresidenteAtual(pool, sql, membroId) {
+  const daEstrutura = await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA });
+  if (daEstrutura.some((x) => x.cadeira === "PRESIDENTE" && x.membroId === Number(membroId))) return true;
   const orgao = await pool.request().query(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA'`);
   if (!orgao.recordset[0]) return false;
   const result = await pool.request().input("orgaoId", sql.Int, orgao.recordset[0].OrgaoId).input("membroId", sql.Int, membroId).query(`
@@ -196,6 +246,8 @@ module.exports = {
   ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA,
   validarIncompatibilidadeExecutiva,
   cargoJaOcupado,
+  recusaDaCadeira,
+  idsDaDiretoria,
   calcularSucessaoPresidencial,
   ehPresidenteAtual
 };

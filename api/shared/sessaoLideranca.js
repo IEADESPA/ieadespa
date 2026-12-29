@@ -80,27 +80,31 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
     departamentoId: lideranca.escopoTipo === "DEPARTAMENTO" ? lideranca.escopoId : (lideranca.departamentoId || null)
   };
   const concessoes = [concessaoPropria, ...doCargo.concessoes.map(semExpiradas), ...delegadas];
-  return abrirSessaoDaLideranca(pool, req, { membroId: lideranca.membroId, nome: lideranca.nome, tipo: lideranca.papelNome, nivel: lideranca.papelNivel,
+  // #242: o cargo da Geral posto na Estrutura é o de maior alcance: a sessão se apresenta por ele (o acesso continua concessão por concessão)
+  const peloCargoDaGeral = doCargo.nivel === "GLOBAL" && lideranca.papelNivel !== "GLOBAL";
+  return abrirSessaoDaLideranca(pool, req, { membroId: lideranca.membroId, nome: lideranca.nome, tipo: peloCargoDaGeral ? doCargo.tipo : lideranca.papelNome,
+    nivel: peloCargoDaGeral ? "GLOBAL" : lideranca.papelNivel,
     concessoes, pendentes, delegacoesAtivas, fator, sid });
 }
 
 // F5 — quem entra SÓ pelo cargo da Estrutura (sem linha de Lideranca): a sessão da liderança com as concessões dos mandatos que valem hoje (`acesso`, de
 // acessoPeloCargo.lerAcessoDoCargo) e as delegações recebidas. Duas decisões (diário da Estrutura, 04/12/2026; para ele confirmar):
 //  - sem o termo de confidencialidade antigo (v2.7) na entrada: a parte 2 do termo de posse (LGPD), aceita com a senha, é o mesmo compromisso, e sem ela
-//    o cargo não dá acesso (nada assinado duas vezes);
+//    o cargo não dá acesso (nada assinado duas vezes). O cargo da Geral (#242) não tem termo de posse: para ele, o termo de confidencialidade vale na entrada;
 //  - a delegação não passa o que pede a chave do aparelho (o Conselho Fiscal, auth.PERMISSOES_COM_CHAVE): esta entrada é só com a senha (falha fechada).
 // `pessoa` = { membroId, nome }.
 async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = null }) {
   const hoje = hojeBrasilia();
-  const [delegados, expiradas] = await Promise.all([
+  const [delegados, expiradas, pendentes] = await Promise.all([
     concessoesDelegadas(pool, sql, pessoa.membroId, hoje),
-    permissoesComRecertificacaoExpirada(pool, sql, pessoa.membroId)
+    permissoesComRecertificacaoExpirada(pool, sql, pessoa.membroId),
+    acesso.nivel === "GLOBAL" ? termosPendentes(pool, sql, pessoa.membroId, "GLOBAL") : []
   ]);
   const semExpiradas = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) });
   const semChave = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !auth.PERMISSOES_COM_CHAVE.includes(p)) });
   const delegadas = delegados.concessoes.map(semExpiradas).map(semChave).filter((c) => c.permissoes.length > 0);
   const concessoes = [...acesso.concessoes.map(semExpiradas), ...delegadas];
-  return abrirSessaoDaLideranca(pool, req, { membroId: pessoa.membroId, nome: pessoa.nome, tipo: acesso.tipo, nivel: acesso.nivel, concessoes, pendentes: [],
+  return abrirSessaoDaLideranca(pool, req, { membroId: pessoa.membroId, nome: pessoa.nome, tipo: acesso.tipo, nivel: acesso.nivel, concessoes, pendentes,
     delegacoesAtivas: delegados.delegacoesAtivas, fator, sid });
 }
 

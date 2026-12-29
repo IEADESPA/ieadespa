@@ -43,6 +43,14 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   mudou depois do pedido, o primeiro "Aceitar" não vale. No notebook, também o atalho "Pedir mudança ›" do resumo da ficha.
 - `geralPoe` (#216, também a 1280 px): a Geral põe qualquer cargo: dos cargos vagos ao "Preencher o cargo" e ao "O 2º passa a 1º", e o
   "Preencher" da ficha da área; a área, no caso negativo, sem o "Pôr ›" do que não é dela.
+- `fimDoAno` (#251, também a 1280 px): o "Começa em" e o aviso de quando o cargo acaba, com o "hoje" do servidor em 19/12, 20/12, 31/12 e 01/01, na
+  congregação, na área e na Geral.
+- `anoSeguinte` (#255 e #256, também a 1280 px): o cargo posto para 01/01 com quem começa e quando, nas fichas, nos acessos, nos cargos vagos e no
+  painel, e o "Começa em" de hoje; e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
+- `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
+  tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
+- `confirmar` (#242, também a 1280 px): o cargo da Geral que já existia, no painel: o "Confirmar" em dois toques (o 1º só pergunta), o pedido que sai uma vez
+  só, quem não dá os acessos (só o aviso, sem o botão) e o "espera a confirmação" em Perfis de acesso.
 - `resto`: os meus termos de posse (a tela da Minha vida, montada pelo mesmo `montarMeuAcesso` da casca); "A área" da ficha da
   área; "O que vai acontecer" da área nova; o painel dos três níveis sem corte; a prévia dos próximos meses dos domingos.
 - `inventario` (o que o portão do PR #190 achou a mais): a virada do ano (o 4º número e "O que vai acontecer"); o painel de

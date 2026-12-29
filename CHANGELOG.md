@@ -11,12 +11,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   folha em branco que tenha sobrado do bloco devolvido continua podendo ser lançada.
 
 - **A reunião conta só quem é do órgão (#282):** a reunião da Diretoria, do Conselho Fiscal, do Conselho de Ética e do Conselho Consultivo
-  conta, na presença e nas faltas, só quem tem cadeira valendo naquele dia. Quem foi posto para começar em 01/01 só entra na conta em
-  01/01. Se ninguém estiver valendo, a reunião não abre, e o sistema diz onde pôr os nomes.
+  conta, na presença e nas faltas, só quem tem cadeira valendo naquele dia. Se ninguém estiver valendo, a reunião não abre, e o
+  sistema diz onde pôr os nomes.
 
-- **Escolhido em dezembro, conta em janeiro (#295):** quem foi posto num órgão ou numa comissão para começar em 01/01 passa a contar nesse
-  dia, e não antes: no voto do Conselho Fiscal, nos pareceres das comissões e do Conselho Consultivo, no cargo de Presidente e em "Meus
-  órgãos". Para quem já está no cargo, nada muda. A cadeira de quem começa depois já fica guardada: ninguém mais é posto nela.
+- **A cadeira conta a partir do dia em que começa (#295):** a regra das reuniões vale também no voto do Conselho Fiscal, nos pareceres das
+  comissões e do Conselho Consultivo e no cargo de Presidente. A cadeira posta em Órgãos começa no mesmo dia, como antes, e para quem já
+  está no cargo nada muda. Quem é posto numa comissão à noite conta no mesmo dia.
 
 - **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
   último dia, e não só até as 21h.

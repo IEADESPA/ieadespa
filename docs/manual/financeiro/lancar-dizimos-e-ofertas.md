@@ -18,6 +18,9 @@ papel vira uma linha, na ordem do papel. [Voltar ao índice](README.md).
   lançou.
 - **A área acompanha:** a lista das congregações dela, com o último lançamento, o lançado no mês, o bloco e a folha em
   que cada uma está e o que precisa de atenção. Tocar numa congregação abre a planilha dela, só para consultar.
+- **Quem tem os dois cargos** (a tesouraria da congregação e um cargo na área) entra pela lista da área e escolhe a
+  congregação dele: ali o alto diz **Lançando por**, e ele lança, liga o Pix e manda o repasse. Nas outras da área, o alto
+  diz **Vendo**, só para consultar. Vale igual para quem recebeu a tesouraria por delegação, até o dia em que ela acaba.
 
 ## 2. O dia do lançamento
 

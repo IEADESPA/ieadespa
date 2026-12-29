@@ -90,6 +90,17 @@ describe("o lote", () => {
     expect(mockTx).toEqual(["begin", "commit"]);
     expect(registrarAuditoriaEmLoteNaTransacao.mock.calls[0][2]).toEqual([expect.objectContaining({ registroId: 500, acao: "Importou pessoa do sistema pago" })]);
   });
+  // 28/12/2026 (#79): o último lote limpava as 6 mil linhas num comando só (2,6 MB de log no ensaio), que no banco menor pode passar dos 15 s do comando, desfazer
+  // o lote e falhar de novo a cada "Continuar". Cada linha se limpa quando a pessoa entra, no comando que já a marca; o fim só mexe no que sobrou.
+  test("os dados pessoais da linha saem no mesmo comando que a marca IMPORTADA (o nome fica, para a lista)", async () => {
+    cenario({ linhas: [linha()], gravar: () => ({ ocupada: false, donoCpf: null }) });
+    await db.importarLote(POOL, QUEM, 7);
+    const marca = mockConsultas.find((c) => /MatriculaFinal = @m/.test(c.sql)).sql;
+    for (const c of ["IgrejaArquivo", "CongregacaoId", "Sexo", "DataNascimento", "EstadoCivil", "Email", "Telefone", "NomeMae", "NomePai", "Cpf", "DataAdmissao",
+      "FormaAdmissao", "DataBatismo", "Escolaridade"]) expect(marca).toMatch(new RegExp(`\\b${c} = NULL`));
+    expect(marca).not.toMatch(/\bNome = NULL/);
+    expect(marca).toMatch(/WHERE ImportacaoId = @id AND Linha = @l/);
+  });
   test("a matrícula usada DEPOIS da prévia: a linha vira de número novo e vai para o FIM DA FILA (sem tomar a maior + 1 antes das outras do arquivo)", async () => {
     cenario({ linhas: [linha({ Cpf: "52998224725" }), linha({ Linha: 3, MatriculaArquivo: "501", Matricula: 501 })],
       gravar: (i) => ({ ocupada: i.id === 500, donoCpf: i.cpf ? 321 : null }) });
@@ -385,7 +396,8 @@ describe("o que fica nas linhas quando a importação termina", () => {
     expect(r).toMatchObject({ sucesso: true, concluida: true });
     const fim = mockConsultas.find((c) => /SET Situacao = N'CONCLUIDA'/.test(c.sql));
     const todas = comandos(fim.sql).find((s) => !/l\.Estado = N'FORA'/.test(s));
-    expect(todas).toMatch(/WHERE l\.ImportacaoId = @id$/);
+    // só a linha que ainda tem algum dado (as de fora): as importadas já se limparam na entrada (#79, 28/12/2026)
+    expect(todas).toMatch(/WHERE l\.ImportacaoId = @id AND \(l\.IgrejaArquivo IS NOT NULL OR .*l\.Cpf IS NOT NULL.*\)$/);
     expect(new Set(apagadas(todas))).toEqual(new Set(COLUNAS.filter((c) => !FICA_IMPORTADA.includes(c))));
   });
   test("a de fora fica SÓ com o nome e o motivo (a matrícula do arquivo, as marcas e os avisos também saem)", async () => {
@@ -399,7 +411,7 @@ describe("o que fica nas linhas quando a importação termina", () => {
     // o número novo e o motivo do número saem juntos (CK_ImportacoesMembrosLinhas_Numero)
     expect(fora).toMatch(/NumeroNovo = 0, MotivoNumero = NULL/);
   });
-  test("a limpeza é a última coisa da conclusão: depois das pendências de repetida e das contas do resultado (o 'sem congregação' lê a congregação da linha)", async () => {
+  test("a limpeza é a última coisa da conclusão: depois das pendências de repetida e das contas do resultado ", async () => {
     concluir();
     await db.importarLote(POOL, QUEM, 7);
     const ordem = (re) => mockConsultas.findIndex((c) => re.test(c.sql));

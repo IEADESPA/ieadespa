@@ -87,7 +87,7 @@
   }
   function escolher(l: LinhaDoAcesso) {
     ir({ tela: "preencher", alvo: { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: l.lugarTipo, lugarId: l.lugarId, rotulo: l.rotulo, lugarNome: l.lugarNome,
-      vagoDesde: l.vagoDesde ?? null } });
+      vagoDesde: l.vagoDesde ?? null, jaPosto: !!l.proximo } });
   }
   const abrirCongregacao = (id: number) => ir({ tela: "acessos", lugar: { tipo: "congregacao", id } });
   function diretoria(d: AcessosDosCargos) {
@@ -100,7 +100,7 @@
     { icone: "maleta", forte: "O acesso vem com o cargo.", texto: "Para dar acesso a alguém, ponha no cargo, na Diretoria." },
     { icone: "doc", texto: "Vale desde o aceite do termo de posse." },
     { icone: "pessoas", texto: "O 1º e o 2º têm o mesmo perfil e fazem as mesmas coisas." },
-    { icone: "fechar", texto: "O cargo só acaba por causa: a disciplina, a licença por candidatura ou a carta de mudança. Aí o 2º sobe a 1º." }
+    { icone: "fechar", texto: "O cargo acaba com a disciplina, a licença por candidatura ou a carta de mudança, e aí o 2º sobe a 1º. Quem pode pôr também pode tirar." }
   ];
 </script>
 
@@ -118,7 +118,7 @@
 {#snippet linhaDaDiretoria(l: LinhaDoAcesso)}
   <li class="pes" title={doPerfil(l)}>
     <span class="ic" aria-hidden="true"><Icone nome={l.semCargo ? "chave" : "escudo"} tam={15} traco={2} /></span>
-    <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}</small></span>
+    <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}</small>{#if l.proximo}<small class="depois">{l.proximo.texto}</small>{/if}</span>
     {#if l.voce}<span class="voce">você</span>{:else}<Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].texto}</Chip>{/if}
   </li>
 {/snippet}
@@ -179,7 +179,7 @@
         <ul class="lista-cel">
           {#each d.linhas as l (chave(l))}
             <li title={doPerfil(l)}>
-              <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}{l.voce ? " · você" : ""}{maisUm(l) ? ` · ${maisUm(l)}` : ""}</small></span>
+              <span class="txt"><strong>{l.rotulo} · {l.situacao === "vago" ? "ninguém" : l.nome}</strong><small>{desde(l)}{l.voce ? " · você" : ""}{maisUm(l) ? ` · ${maisUm(l)}` : ""}</small>{#if l.proximo}<small>{l.proximo.texto}</small>{/if}</span>
               <Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].curto}</Chip>
               {@render acaoCel(l)}
             </li>
@@ -208,7 +208,7 @@
                 {#each d.linhas as l (chave(l))}
                   <tr>
                     <td class="cargo" title={doPerfil(l)}>{l.rotulo}</td>
-                    <td>{#if l.situacao === "vago"}<span class="suave">ninguém</span>{:else}<strong class="nome">{l.nome}</strong>{/if}</td>
+                    <td>{#if l.situacao === "vago"}<span class="suave">ninguém</span>{:else}<strong class="nome">{l.nome}</strong>{/if}{#if l.proximo}<small class="depois">{l.proximo.texto}</small>{/if}</td>
                     <td><Chip tom={SITUACAO[l.situacao].tom}>{SITUACAO[l.situacao].texto}</Chip></td>
                     <td class="desde">{desde(l)}</td>
                     <td class="c-acao">{@render acaoDaLinha(l)}</td>
@@ -357,6 +357,7 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13px; color: var(--sv-titulo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txt small.depois, td .depois { display: block; font-size: 11.5px; line-height: 1.3; color: var(--sv-suave); white-space: normal; }
   /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163) */
   .celular .txt strong, .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
   .lista-cel { list-style: none; margin: 0; padding: 0; }

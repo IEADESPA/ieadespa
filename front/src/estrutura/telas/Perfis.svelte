@@ -1,9 +1,9 @@
-<!-- O PERFIL DE CADA CARGO (r36-perfis; só a Secretaria Geral). À esquerda, os 10 cargos da lista fixa por nível, com quantas pessoas estão no cargo e os
+<!-- O PERFIL DE CADA CARGO (r36-perfis; só a Secretaria Geral). À esquerda, os cargos da lista fixa por nível, com quantas pessoas estão no cargo e os
      módulos; à direita, o cargo escolhido: o alcance (vem do nível), o 1º e o 2º (o mesmo perfil) ou de quando vale, o que exige, os 3 módulos com a chave
      de ligar e, só para ler, as funções que cada módulo ligado traz no nível do cargo. "Salvar o perfil" vale na hora (o servidor derruba as sessões de
      quem está no cargo, que entra de novo com o perfil novo e a mesma senha); "Quem tem este cargo" abre a lista ali mesmo. No celular: a lista e, ao
      tocar, o cargo; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também "Quem tem este cargo", o que o cargo não vê
-     e, no "e mais N", as outras funções do módulo. -->
+     e, no "e mais N", as outras funções do módulo. O cargo da Geral (#242) é só para ler: o acesso dele é o do papel, em Permissões › Papéis. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -90,7 +90,7 @@
     else { erroQuem = r.mensagem; avisarFalha(r); }
   }
 
-  const SEM_PERFIL_NOVO = "Os 10 cargos da lista fixa já têm o perfil deles: é só abrir o cargo e ligar ou desligar os módulos.";
+  const SEM_PERFIL_NOVO = "Os cargos da lista fixa já têm o perfil deles: é só abrir o cargo e ligar ou desligar os módulos.";
 </script>
 
 {#snippet linhaDoCargo(c: PerfilDoCargo)}
@@ -137,16 +137,20 @@
     <div class="quem" aria-live="polite">
       {#if abrindoQuem}<Estado tipo="carregando" linhas={2} />
       {:else if erroQuem}<p class="erro" role="alert">{erroQuem}</p>
-      {:else if quem && !quem.pessoas.length}<p class="nota">Ninguém está neste cargo hoje.</p>
       {:else if quem}
-        <div class="subtit">Quem está no cargo hoje ({quem.pessoas.length})</div>
+        <!-- #271: quem ainda vai começar vem na mesma lista, com o dia; o "Tirar ›" é de quem pode pôr o cargo -->
+        {@const hoje = quem.pessoas.filter((p) => !p.comeca).length}
+        {#if hoje}<div class="subtit">Quem está no cargo hoje ({hoje})</div>{:else}<p class="nota">Ninguém está neste cargo hoje.</p>{/if}
         <ul class="lista">
           {#each quem.pessoas as p (p.mandatoId)}
             <li class="pessoa">
               <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small></span>
-              {#if p.valendo === null}<Chip tom="neutro">pela tela de Permissões</Chip>
+              {#if p.espera}<Chip tom="pendente">espera a confirmação</Chip>
+              {:else if p.comeca}<Chip tom="info">começa em {dataBr(p.comeca)}</Chip>
+              {:else if p.valendo === null}<Chip tom="neutro">só a cadeira</Chip>
               {:else if p.valendo}<Chip tom="ok">valendo</Chip>
               {:else}<Chip tom="pendente">falta aceitar o termo</Chip>{/if}
+              {#if p.podeTirar}<button type="button" class="tirar" aria-label="Tirar {p.nome} do cargo ({p.rotulo})" onclick={() => ir({ tela: "tirar", mandatoId: p.mandatoId, de: "perfis" })}>Tirar ›</button>{/if}
             </li>
           {/each}
         </ul>
@@ -157,18 +161,19 @@
 
 {#snippet perfil(c: PerfilDoCargo)}
   {@const dois = c.posicoes > 1}
+  {@const daGeral = c.nivel === "GERAL"}
   <Fatos {celular} linhas={[
     ["Alcance", `${ALCANCE[c.nivel]} (vem do nível, não se muda)`],
-    dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", "desde o aceite do termo até o cargo acabar"],
-    ["Exige", "membro há 90 dias ou mais · o termo de posse aceito"]
+    dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", daGeral ? "desde a posse até o cargo acabar" : "desde o aceite do termo até o cargo acabar"],
+    ["Exige", daGeral ? "membro há 90 dias ou mais · a chave do aparelho na entrada" : "membro há 90 dias ou mais · o termo de posse aceito"]
   ]} />
-  <div class="subtit">{celular ? "Os módulos do cargo" : "Os módulos do cargo: ligue o módulo, e as funções do nível vêm junto"}</div>
+  <div class="subtit">{celular || daGeral ? "Os módulos do cargo" : "Os módulos do cargo: ligue o módulo, e as funções do nível vêm junto"}</div>
   <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">
     {#each MODULOS as m (m.chave)}
       {@const on = ligados.includes(m.chave)}
       <!-- o que o cargo só vê (o Financeiro do Secretário Geral, 09/12/2026) não se liga: "só vê" -->
       {@const ve = c.soVe.includes(m.chave)}
-      <button type="button" class="mod" class:on role="switch" aria-checked={on} disabled={ve} onclick={() => alternar(m.chave)}>
+      <button type="button" class="mod" class:on role="switch" aria-checked={on} disabled={ve || daGeral} onclick={() => alternar(m.chave)}>
         {#if celular}
           <span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê" : on ? "entra" : "não entra"}</span>
         {:else}
@@ -180,9 +185,20 @@
   </div>
 {/snippet}
 
+<!-- salvar (a congregação e a área) ou, na Geral, onde se muda -->
+{#snippet salvarOuOnde(c: PerfilDoCargo)}
+  {#if c.papel}
+    <p class="nota">O acesso deste cargo é o do papel “{c.papel}”, em Permissões › Papéis: lá só muda quem dá os acessos.</p>
+  {:else}
+    <Botao tipo="ouro" icone="chave" tam={celular ? "grande" : "normal"} largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao>
+  {/if}
+{/snippet}
+
 {#snippet caixas(c: PerfilDoCargo)}
   {@const mods = naOrdem(ligados)}
-  {#if !mods.length}
+  {#if !mods.length && c.soVe.length}
+    <!-- só vê: a nota de baixo diz o quê -->
+  {:else if !mods.length}
     <p class="nota">Sem módulo nenhum, o cargo não dá acesso pelo sistema: a pessoa entra como membro.</p>
   {:else if mods.length === 1}
     {@render funcoes(c, mods[0] ?? "membros", celular ? 4 : 0)}
@@ -207,8 +223,8 @@
       </Cartao>
       {@render caixas(c)}
       {#if ligados.length <= 1}<p class="nota">As funções vêm do nível do cargo. Não se marca uma por uma.</p>{/if}
-      <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"))}</p>
-      <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao>
+      <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"), c.papel)}</p>
+      {@render salvarOuOnde(c)}
       <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
       {@render quemTem()}
     {:else if celular}
@@ -235,9 +251,9 @@
             {#snippet direita()}<Chip tom="info">{pessoas(c.pessoas)}</Chip>{/snippet}
             {@render perfil(c)}
             {@render caixas(c)}
-            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"))}</p>
+            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"), c.papel)}</p>
             <div class="botoes">
-              <span class="principal"><Botao tipo="ouro" icone="chave" largo ocupado={salvando} onclick={salvar}>Salvar o perfil</Botao></span>
+              <span class="principal">{@render salvarOuOnde(c)}</span>
               <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
             </div>
             {@render quemTem()}
@@ -306,6 +322,10 @@
   .botoes > .principal { flex: 1.3; display: flex; }
   .quem { border-top: 1px solid var(--sv-linha); padding-top: 6px; }
   .pessoa { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 3px 0; }
+  .tirar { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sv-suave); background: transparent; border: 0; cursor: pointer; white-space: nowrap; padding: 4px 0; flex: none; }
+  .tirar:hover { color: #B91C1C; text-decoration: underline; }
+  .tirar:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
+  .celular .tirar { min-height: 44px; min-width: 44px; text-align: right; }
   .nota { margin: 0; font-size: 12px; line-height: 1.55; color: var(--sv-suave); }
   .erro { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--sv-atr); }
   .link { font: inherit; font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 4px 0; text-align: left; align-self: flex-start; }

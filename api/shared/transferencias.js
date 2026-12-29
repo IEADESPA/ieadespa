@@ -2,6 +2,8 @@
 // shared/transferenciasDb.js). Decisão 3 do responsável (13/11/2026), plano da fase 10, v10.1a–e:
 //  - quem pede: a secretaria da congregação de ORIGEM, a PRÓPRIA pessoa ou a Secretaria GERAL; a pessoa não precisa aceitar;
 //  - pedido pela Geral → entra na hora; MESMA ÁREA → entra na hora; ÁREAS DIFERENTES → a secretaria de DESTINO (ou a Geral) aceita ou recusa, com motivo;
+//  - quem tem cargo (28/12/2026): o cargo que é só da congregação de origem acaba antes; quem tem cargo da área ou da Geral, só a Geral transfere, e o cargo
+//    continua (recusaPeloCargo; vale ao pedir e, de novo, ao aceitar);
 //  - a área ACOMPANHA (vê os pedidos das suas congregações), mas não pede nem decide (desenho aprovado da rodada 8: "a área acompanha; quem aceita é o destino").
 // O nome é TRANSFERÊNCIA: a carta de mudança/recomendação para OUTRA igreja continua em CartasTransito.
 const auth = require("./auth");
@@ -87,6 +89,23 @@ function visivelPara(visao, t) {
   return cobreCongregacaoInteira(visao, t.origemNome) || cobreCongregacaoInteira(visao, t.destinoNome);
 }
 
+// A recusa por causa do cargo, ou null. `como`: GERAL | ORIGEM | PROPRIO (quem pede) ou GERAL | DESTINO (quem aceita). `locais`: os cargos que são só da
+// congregação de origem, já com o ano ("1º tesoureiro (2027)"). `temDeCima`: tem cargo da área ou da Geral. `proibido` = não é desta pessoa (403);
+// `conflito` = falta tirar do cargo (409).
+function recusaPeloCargo({ como, locais, temDeCima, nome, origemNome }) {
+  const proprio = como === "PROPRIO";
+  if (temDeCima && como !== "GERAL") {
+    return { sucesso: false, proibido: true, mensagem: proprio ? "Você tem cargo da área ou da Geral: quem faz a sua transferência é a Secretaria Geral. O cargo continua."
+      : `${nome} tem cargo da área ou da Geral: só a Secretaria Geral faz esta transferência. O cargo continua.` };
+  }
+  if (!locais.length) return null;
+  const fazer = proprio ? "Para se transferir, saia do cargo primeiro: fale com o dirigente ou com a secretaria."
+    : como === "DESTINO" ? `É preciso tirar do cargo primeiro: peça a quem cuida da Estrutura em ${origemNome} e depois aceite.`
+      : "Tire do cargo primeiro, na Estrutura, e depois faça a transferência.";
+  const lista = new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(locais);
+  return { sucesso: false, conflito: true, mensagem: `${proprio ? "Você" : nome} tem cargo em ${origemNome}: ${lista}. ${fazer}` };
+}
+
 // Quantos dias o pedido está parado (para a caixa "paradas" da Geral e o aviso de "há N dias").
 function diasParado(pedidoEm, agora = new Date()) {
   const d = pedidoEm instanceof Date ? pedidoEm : new Date(pedidoEm);
@@ -96,5 +115,5 @@ function diasParado(pedidoEm, agora = new Date()) {
 
 module.exports = {
   DIAS_PARADO, MOTIVO_MAX, STATUS_SEM_TRANSFERENCIA, MSG,
-  textoLimpo, regraDaTransferencia, entraNaHora, secretariaLocalDe, cobreCongregacaoInteira, papelParaPedir, papelParaDecidir, podeCancelar, visivelPara, diasParado
+  textoLimpo, regraDaTransferencia, entraNaHora, secretariaLocalDe, cobreCongregacaoInteira, papelParaPedir, papelParaDecidir, podeCancelar, visivelPara, recusaPeloCargo, diasParado
 };

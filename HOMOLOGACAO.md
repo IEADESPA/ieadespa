@@ -349,9 +349,8 @@ prova de conceito válida, só não era possível replicar em produção.
 ## Chave de acesso (vD.4) na homologação
 
 - A semeadura **zera as chaves de acesso** das matrículas fictícias (900001–900060) e apaga os desafios pendentes a cada
-  deploy do `homolog`: a prova sempre parte do zero. O pastor fictício (900007) fica **sem e-mail** de propósito, para
-  entrar com aviso quando não tem chave.
+  deploy do `homolog`: a prova sempre parte do zero. O pastor fictício (900007) fica **sem e-mail** de propósito.
 - Prova de ponta a ponta com **autenticador virtual** (o Chrome cria e usa uma chave de verdade, sem aparelho):
-  fluxo `Sistema - prova em navegador` → roteiro `chave-acesso` (sob demanda; `--ref` do ramo em prova). Em 08/10/2026:
-  13/13. Se duas rodadas correrem juntas, a segunda encontra a chave da primeira e falha no passo 1 — uma por vez, ou
-  republicar o `homolog` entre elas.
+  fluxo `Sistema - prova em navegador` → roteiro `chave-acesso` (sob demanda; `--ref` do ramo em prova). Desde a #320
+  (29/12/2026), a prova confere que a entrada é só com a senha e que a chave, opcional, confirma os atos. Rode uma por vez. A prova
+  inteira, com o aparelho sem chave nenhuma, é local: [`tools/vd4/README.md`](tools/vd4/README.md).

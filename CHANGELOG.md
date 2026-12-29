@@ -6,6 +6,15 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
+  aparelho. O sistema não pede mais a chave de acesso (a digital ou o rosto) na entrada. Quando um ato importante pede para **confirmar
+  que é você**, a janela abre no campo da senha; quem cadastrou a chave pode tocar em **Usar a chave de acesso**. A chave virou opcional,
+  em **Meu Perfil › Segurança**, e quem já tinha continua com a dela.
+
+- **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
+  tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
+  desta versão, o aviso também aparece.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

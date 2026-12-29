@@ -26,7 +26,7 @@ congregações** (as que ainda não começaram aparecem como "Ainda não começo
 4. Digite o valor que tinha em 31/12/2026 (por exemplo, 2.450,00).
 5. Anexe **O comprovante**: o extrato ou a planilha do fechamento, em foto ou PDF (até 5 MB).
 6. Toque em **Lançar e mandar ao Conselho Fiscal**. Se a última confirmação passou de 10 minutos, o sistema pede para
-   confirmar que é você, com a chave do aparelho.
+   confirmar que é você, com a sua senha.
 
 **Os departamentos e as secretarias vão juntos:** escolha "Os departamentos e as secretarias", digite o valor de cada um
 (0,00 se não tinha nada), anexe a planilha do fechamento e toque em **Mandar os 8 ao Conselho Fiscal**. O Conselho
@@ -44,8 +44,7 @@ que já foi confirmado.
 2. Toque em **Abrir o comprovante** e confira o valor com o extrato ou a planilha.
 3. Se confere, toque em **Confere: confirmo**. Se não confere, toque em **Não confere: devolver**, escreva **Por que não
    confere?** e toque em **Devolver à Tesouraria Geral**.
-4. Se a última confirmação passou de 10 minutos, o sistema pede para confirmar que é você (na Geral, com a chave do
-   aparelho; nos outros cargos, com a senha de novo).
+4. Se a última confirmação passou de 10 minutos, o sistema pede para confirmar que é você, com a sua senha.
 
 **Vale quando a maioria confirma: 2 dos 3 titulares.** Uma devolução basta para o saldo voltar à Tesouraria Geral. Quem
 lançou o saldo não confere o próprio lançamento, e cada conselheiro vota uma vez.

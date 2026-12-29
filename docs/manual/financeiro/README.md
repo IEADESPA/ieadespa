@@ -73,8 +73,8 @@ um dia de 2026, a tela responde: "O que é de 2026 já está no saldo de abertur
 
 **Alguns atos pedem para confirmar que é você.** Lançar um saldo de abertura, votar nele, estornar uma linha do livro
 dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
-fechamento do mês abrem a janela **Confirme que é você** quando a última confirmação passou de 10 minutos. Na Geral, a
-confirmação é com a chave do aparelho; nos outros cargos, com a senha de novo. Confirmado, o ato segue sozinho.
+fechamento do mês abrem a janela **Confirme que é você** quando a última confirmação passou de 10 minutos. Digite a
+sua senha de novo. Quem cadastrou uma chave de acesso também pode tocar em **Usar a chave de acesso**. Confirmado, o ato segue sozinho.
 
 ## O que ainda não está no sistema
 

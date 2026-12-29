@@ -256,7 +256,7 @@ module.exports = async function provarLotes(f) {
     await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
     await calmo(s.page);
     t = await textoTela(s.page);
-    ok(/Procurar pelo número do bloco ou de uma folha/.test(t) && /Bloco 1\.401/.test(t) && /Cadastrar lote da gráfica$/.test(t.trim()) && pedidos(s.api, LOTES).length === 0,
+    ok(/Procurar o bloco pelo número de um recibo/.test(t) && /70\.051 a 70\.100/.test(t) && /Cadastrar lote da gráfica$/.test(t.trim()) && pedidos(s.api, LOTES).length === 0,
       `celular ${w}: a lista dos blocos com o botão dourado do lote no fim`, t.slice(-300));
     const alto = await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Cadastrar lote da gráfica"); return b ? Math.round(b.getBoundingClientRect().height) : 0; });
     ok(alto >= 44, `celular ${w}: o botão do lote tem 44 px de altura`, alto);

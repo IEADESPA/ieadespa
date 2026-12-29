@@ -241,7 +241,7 @@ const bloco = (primeira) => um(`SELECT * FROM FinBlocos WHERE PrimeiraFolha = ${
     const f = r.body.bloco;
     ok(r.status === 200 && f.usadosAntes.primeiraFolha === 60501 && f.usadosAntes.ultimaFolha === 60529 && f.usadas === 4 && f.livres === 17 && f.pendentes === 0, `as folhas para ${nome}: 29 de antes, 4 usadas, 17 livres`, f);
   }
-  r = await GET(HB, "livro", geral, { porPagina: 5 });
+  r = await GET(HB, "livro", geral, { porPagina: 20 });
   ok(r.body.registros.some((x) => x.tipo === "saida" && x.jaEstava === true && x.folhas.primeiraFolha === 60530), "o livro mostra o registro como \"já estava\"", r.body.registros);
   r = await GET(HB, "rastreio", geral, { folha: 60505 });
   ok(r.body.contagem.lancadas === 3 && r.body.contagem.livres === 17 && r.body.primeiraEmBranco === 60534, "o rastreio conta só a parte do sistema", r.body);

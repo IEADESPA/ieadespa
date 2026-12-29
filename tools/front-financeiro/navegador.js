@@ -895,7 +895,7 @@ async function provarLivro() {
   dEz = await esperarPedido(api, "/api/financeiro/blocos/devolver", "POST", dAntes);
   ok(dEz && JSON.stringify(dEz.corpo) === JSON.stringify({ primeiraFolha: 68001, folha: 68001, pessoa: { nome: "Marta Lima" }, parcial: false }), "geral: outra pessoa vai pelo nome escrito", dEz && dEz.corpo);
   await calmo(page);
-  ok(/^O bloco 1\.360 já foi devolvido em 03\/11\/2026\.$/.test(await ultimoAviso(page)), "geral: a recusa do bloco que já voltou aparece para a pessoa", await ultimoAviso(page));
+  ok(/^O bloco 68\.001 a 68\.050 já foi devolvido em 03\/11\/2026\.$/.test(await ultimoAviso(page)), "geral: a recusa do bloco que já voltou aparece para a pessoa", await ultimoAviso(page));
   // o bloco que ainda está na Geral e o já devolvido: o rastreio não quebra e não oferece o registro
   await digitar(page, "Primeira folha do bloco", "70101");
   await espera(700);
@@ -1167,7 +1167,7 @@ async function provarVazios() {
   });
   ok(ordem && ordem.busca < ordem.pilulas && ordem.larg >= 356 && ordem.alt >= 40, "geral celular: a procura largura inteira, acima das pílulas", ordem);
   const c0 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "99.999");
+  await digitar(s.page, "Procurar o bloco pelo número", "99.999");
   ok(await esperarPedido(s.api, "/api/financeiro/blocos", "GET", c0, 3000), "geral celular: a procura pede a lista");
   await calmo(s.page);
   t = await textoTela(s.page);
@@ -1208,7 +1208,7 @@ async function provarVazios() {
   // a procura sem resultado, no lugar da tabela
   s = await abrir("geral", "notebook");
   const b0 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "99.999");
+  await digitar(s.page, "Procurar o bloco pelo número", "99.999");
   ok(await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b0, 3000), "geral: a procura pede a lista");
   await calmo(s.page);
   t = await textoTela(s.page);
@@ -1218,7 +1218,7 @@ async function provarVazios() {
   await clicar(s.page, "Fechado");
   await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b1, 3000);
   const b2 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "1.401");
+  await digitar(s.page, "Procurar o bloco pelo número", "70.051");
   await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b2, 3000);
   await calmo(s.page);
   t = await textoTela(s.page);
@@ -1524,7 +1524,7 @@ async function provarRastreioVelho() {
   ok(rn && rn.busca.folha === "64436", "saída: o rastreio do número novo", rn && rn.busca);
   await calmo(page);
   const cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto.startsWith("Folhas 64.401 a 64.450"), "saída: com o bloco novo, a caixa dele", cx);
+  ok(cx && !cx.erro && cx.texto.startsWith("Bloco 64.401 a 64.450"), "saída: com o bloco novo, a caixa dele", cx);
   await clicar(page, "Registrar a saída");
   const ent = await esperarPedido(api, "/api/financeiro/blocos/entregar", "POST", e0);
   ok(ent && ent.corpo.primeiraFolha === 64436 && ent.corpo.folha === 64436, "saída: grava o bloco do número digitado, com a folha digitada junto", ent && ent.corpo);

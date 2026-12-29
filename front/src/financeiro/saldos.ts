@@ -85,10 +85,10 @@ export function subDoTitulo(x: { readonly nivel: "geral" | "area" | "local"; rea
 }
 
 /** as linhas do cartão do saldo de abertura (o r27, a tela da congregação); sem saldo lançado, nenhuma */
-export function linhasDoCartao(a: Pick<SaldoAbertura, "situacao" | "valor" | "arquivo" | "confirmacoes" | "lancadoEm" | "valeEm" | "devolvidoEm"> | null): [string, string][] {
+export function linhasDoCartao(a: Pick<SaldoAbertura, "valor" | "arquivo" | "lancadoEm" | "devolvidoEm" | "estornadoEm"> | null): [string, string][] {
   if (!a) return [];
-  const conferido = a.situacao === "VALE" ? `${dm(a.valeEm)} · ${a.confirmacoes} de 3`
-    : a.situacao === "DEVOLVIDO" ? `devolvido em ${dm(a.devolvidoEm)}` : `${a.confirmacoes} de 3 até agora`;
-  return [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo],
-    ["Conferido pelo Conselho Fiscal", conferido]];
+  const linhas: [string, string][] = [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo]];
+  if (a.estornadoEm) linhas.push(["Estornado pela Tesouraria Geral", dm(a.estornadoEm)]);
+  else if (a.devolvidoEm) linhas.push(["Devolvido à Tesouraria Geral", dm(a.devolvidoEm)]);
+  return linhas;
 }

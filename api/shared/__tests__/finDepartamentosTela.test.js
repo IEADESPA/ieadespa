@@ -110,7 +110,7 @@ describe("o livro (o extrato do r27)", () => {
   test("a nota do centro: negativo, inativo, nada ainda", () => {
     expect(T.notaDoCentro({ saldo: -c(149.5), ativo: true, total: 4 })).toBe("O livro está negativo: o departamento gastou mais do que tinha na conta geral.");
     expect(T.notaDoCentro({ saldo: c(10), ativo: false, total: 4 })).toBe("Este centro está fechado: o livro fica, e não recebe lançamento.");
-    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: o saldo de abertura entra quando o Conselho Fiscal confirmar (se era zero, o livro começa no 1º lançamento).");
+    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: o saldo de abertura entra quando a Tesouraria Geral lançar (se era zero, o livro começa no 1º lançamento).");
     expect(T.notaDoCentro({ saldo: c(10), ativo: true, total: 4 })).toBe("");
   });
 });

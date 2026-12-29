@@ -83,7 +83,7 @@ module.exports = async function provarSoVer(f) {
     { nome: "Fechamento do mês", opcoes: { fechamento: "pedido", agora: AGORA_FECHAMENTO.pedido }, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Fechamento do mês"),
       grava: [/^Pedir correção$/, /^Corrigir ›$/, /^Corrigido: volta para a conferência$/] },
     { nome: "Saldos de abertura", opcoes: { agora: AGORA_ABERTURAS.geral }, ir: (s) => irItem(s, "Contas e bancos", "Saldos de abertura"),
-      grava: [/^Lançar e mandar ao Conselho Fiscal$/, /^Mandar os \d+ ao Conselho Fiscal$/, /^Lançar um saldo de abertura$/] },
+      grava: [/^Lançar o saldo$/, /^Estornar$/, /^Estornar com o motivo$/, /^Lançar um saldo de abertura$/] },
     { nome: "Deptos. e secretarias (o painel)", opcoes: { agora: AGORA_DEPARTAMENTOS }, ir: (s) => irItem(s, "Contas e bancos", "Deptos. e secretarias"),
       grava: [], geral: ["Toque num centro para lançar."], soVerNao: ["Toque num centro para lançar."] },
     { nome: "Deptos. e secretarias (o livro de um centro)", opcoes: { agora: AGORA_DEPARTAMENTOS },

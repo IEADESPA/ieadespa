@@ -12,7 +12,7 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
   do recibo. Se faltar, a congregação cobre com a espécie.
 - **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
   repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
-- **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
+- **O extrato começa no saldo de abertura** de 31/12/2026, assim que a Tesouraria Geral o lança
   ([saldos-de-abertura.md](saldos-de-abertura.md)).
 
 ## A congregação
@@ -30,7 +30,7 @@ Depois, o extrato, com duas caixas:
   que as folhas dizem. O próximo repasse vai normalmente (sem espécie até a congregação ter espécie de novo).
 
 Embaixo, o extrato, linha a linha, com o saldo de abertura como a 1ª linha. No computador, ao lado, o cartão do saldo de
-abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal.
+abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou e o comprovante.
 
 **O acerto da reabertura:** quando um mês reaberto pelo Conselho Fiscal fecha de novo com a parte da Geral diferente, entra
 a linha **"Acerto da reabertura de (mês)"** ("o relatório refeito"), em destaque, no dia do voto: com **+** se a Geral tirou a

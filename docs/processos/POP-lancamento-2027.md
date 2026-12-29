@@ -73,10 +73,13 @@ O passo a passo inteiro está na seção de 30/12.
 7. **Cada pessoa digita a própria senha.** Ninguém anota nem manda senha em grupo.
 8. **A ordem de cada pessoa:** junte as fichas repetidas **antes** de completar e de pôr no cargo; transfira **antes** do cargo;
    complete a ficha; e só então ponha no cargo.
-9. **Não abra no sistema reunião** da Diretoria, do Conselho Fiscal, do CEI nem do Conselho Consultivo antes de pôr os nomes de 2027
-   em **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. **O motivo:** o cargo posto na Estrutura dá o acesso e o voto nos
-   saldos. A reunião ainda não lê esse cargo: ela só lê os nomes de **Órgãos**. Aberta antes, ela sai com os nomes errados. Por
-   enquanto, são dois lugares; um conserto futuro junta os dois (#282 e #227).
+9. **Reuniões no sistema, por enquanto, não.** O cargo posto na Estrutura dá o acesso e o voto nos saldos. Mas a reunião ainda não lê esse
+   cargo: ela só lê os nomes de **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. Sem os nomes lá, ela conta a igreja toda e marca
+   falta em quem não é do órgão. Por isso:
+   - **Diretoria e Conselho Fiscal:** não abra reunião no sistema. Faça a ata no papel até o suporte avisar que o conserto saiu (#282 e
+     #227). Pôr o nome também em Órgãos não resolve: com o cargo já posto na Estrutura, o sistema recusa.
+   - **CEI:** só abra depois de pôr os nomes de 2027 em **Órgãos Centrais**, na página do CEI: a matrícula, o cargo da lista e **Adicionar**.
+   - **Conselho Consultivo:** ainda não tem página própria. Fale com o suporte antes de pôr os nomes e de abrir a reunião.
 10. **De 30/12 a 03/01, nenhum comunicado por e-mail.** O código de quem entra sai pelo mesmo envio, que tem limite por hora. Um
     comunicado para muita gente segura os códigos. Avise pelo celular ou no culto.
 
@@ -148,6 +151,8 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
   completar, e ele não deixa procurar pelo nome.
 - **Veja os cargos da Geral** em **Estrutura › Só a Geral › Perfis de acesso**, tocando em cada cargo. Já tem alguém de 2026? O de 2027 só se põe em
   01/01 (veja "Cargo da Geral que já tem alguém", em 30/12).
+- **Veja também as cadeiras de 2026** em **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. Se a cadeira da Diretoria ou do Conselho
+  Fiscal está aberta com **outra pessoa**, o sistema não deixa pôr a de 2027. Se quem está lá é a mesma pessoa, não precisa fazer nada.
 - Resolva o que ficou de ontem. Não deixe congregação nova, nome de congregação nem planilha para o dia 30.
 - Combine com o Conselho Fiscal a conferência dos saldos em 02/01, com o aparelho de cada um na mão.
 - **Vai ou não vai:** à noite, o Presidente decide. **Só vai** se os dois da Geral entram, a planilha está conferida, a prévia
@@ -266,7 +271,8 @@ No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é del
 
 **O Tesoureiro Geral e o Conselho Fiscal se põem só na Estrutura,** como os outros. O acesso e o voto nos saldos vêm com o cargo, em
 01/01. Não é preciso mexer em Permissões. Duas regras: quem é da Diretoria não pode ser do Conselho Fiscal, nem quem é parente
-até o 2º grau de alguém da Diretoria (filho, irmão, neto, sogro, cunhado).
+até o 2º grau de alguém da Diretoria (marido ou mulher, filho, irmão, neto, sogro, cunhado). O
+sistema só percebe o parentesco que está cadastrado: confiram vocês também.
 
 **Cargo da Geral que já tem alguém:** se ele está ocupado até 31/12/2026, **não aparece como vago**, e a tela ainda não deixa pôr o de 2027.
 Espere: em 01/01 ele aparece vago, e então se põe. Não tire a pessoa de 2026 por causa disso.
@@ -307,6 +313,8 @@ acesso**, em **Quem tem este cargo**. Escreva o motivo e confirme em **Sim, tira
 | "Membro desde: a data de entrada já está na ficha, e só a Secretaria Geral apaga ou põe uma data anterior." | A congregação avisa a Geral, e a Geral corrige a data na ficha |
 | "A congregação desta pessoa mudou agora há pouco." | Alguém a transferiu nesse instante. Escolha a pessoa de novo |
 | O cargo foi posto com começo em dezembro | Ele acaba em 31/12. Em 01/01, ponha a pessoa de novo; ela aceita outro termo |
+| "Em Órgãos, a cadeira de ... ainda está com ... Encerre a cadeira lá antes de pôr outra pessoa." | Em **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**, toque em **Encerrar** na linha dessa pessoa e escreva o motivo. Depois ponha a de 2027. A de 2026 ainda precisa do cargo até 31/12? Deixe os dois passos para 01/01 |
+| "... já está na Diretoria: ninguém acumula..." ou "... é parente até o 2º grau de ..." | A regra não deixa. Escolha outra pessoa |
 | "Este cargo já foi preenchido. Veja a diretoria de agora." | Outra pessoa já pôs. Confira quem está no cargo |
 | A senha provisória se perdeu ou venceu | Gere outra: a anterior deixa de valer |
 | "Não chegou o código" do e-mail | Veja "Não chegou o código", logo abaixo |
@@ -448,7 +456,7 @@ Situação de 29/12/2026, com as atualizações do dia no ar. Nada disto impede 
 | Completar a ficha de uma pessoa escolhida: não há busca nem botão na ficha | A lista em ordem de matrícula e o **Pular esta** (passo 2 da tarde de 30/12) |
 | Pôr o de 2027 num cargo da Geral ocupado até 31/12 | Pôr em 01/01, quando o cargo aparece vago |
 | Em dezembro, o tesoureiro novo não aparece na lista de quem recebe o bloco | Escolher **Outra pessoa (escrever o nome)** |
-| A reunião não lê os nomes postos na Estrutura (#282 e #227) | Pôr os nomes de 2027 também em **Estrutura › Órgãos**, antes de abrir a reunião (regra 9) |
+| A reunião não lê os nomes postos na Estrutura (#282 e #227) | Diretoria e Conselho Fiscal: a ata no papel. CEI e Conselho Consultivo: pôr os nomes antes, como na regra 9 |
 | O Presidente e o Secretário Geral não assinam os termos em dezembro | Assinar a partir de 01/01. O termo aceito pela pessoa fica guardado |
 
 ## A prova deste roteiro

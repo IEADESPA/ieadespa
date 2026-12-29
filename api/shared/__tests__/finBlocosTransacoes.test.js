@@ -290,7 +290,7 @@ describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter 
   const LOTE = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000 }];
   const CHEGADAS = [{ Observacao: "60.001 a 65.000 e 70.001 a 75.000", Quantidade: 200, DataRegistro: new Date("2026-02-05T00:00:00Z") }];
   const caminho = ({ chegaram = 200, chegadas = CHEGADAS, usado = [] } = {}) => [
-    [/FROM FinLotesGrafica WHERE LoteId = @id/, LOTE],
+    [/FROM FinLotesGrafica l WHERE l\.LoteId = @id/, LOTE],
     [/FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK[^)]*\) WHERE b\.LoteId = @id/, [{ Blocos: 200, Chegaram: chegaram }]],
     [/FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId/, chegadas],
     [/AS Saiu/, usado]];

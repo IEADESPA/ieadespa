@@ -687,7 +687,7 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
     const r = await chamar({ acao: "lotes", token: GERAL() });
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ sucesso: true, proximaFolha: 75001, lotes: [{ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 0,
-      pulados: 100, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1, cadastro: "2026-01-10" }] });
+      pulados: 100, jaEstavam: 0, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1, cadastro: "2026-01-10" }] });
     // o dia do cadastro em Belém (a chegada não vem antes dele)
     expect(mockConsultas.find((c) => /FROM FinLotesGrafica l/.test(c.sql)).sql).toMatch(/CONVERT\(char\(10\), DATEADD\(HOUR, -3, l\.CriadoEm\), 23\) AS Cadastro/);
   });
@@ -696,7 +696,7 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
       BlocosChegaram: 200, Esperando: 0, NoPedido: 100 }]]);
     const r = await chamar({ token: GERAL() });
     expect(r.body.resumo).toEqual({ tipo: "lote", lote: { id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000,
-      folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 } });
+      folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100, jaEstavam: 0 } });
   });
   test("o lote que não existe: 404, a mesma mensagem", async () => {
     const r = await chamar({ acao: "lotes", query: { id: 999 }, token: GERAL() });

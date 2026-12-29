@@ -14,7 +14,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
 const ambiente = require("./ambiente");
-const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao } = require("./finBlocosDb");
+const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao, recusaUsadaAntes } = require("./finBlocosDb");
 const regraBlocos = require("./finBlocos");
 const regra = require("./finLancamentos");
 const regraPix = require("./finDizimoDigital");
@@ -52,11 +52,13 @@ const PROCURAVEL = `m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}`;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
 // As entregas às congregações (cada saída do livro), com a faixa de folhas: a fechada pela devolução parcial vai até a folha antes da primeira em
-// branco; a que voltou sem uso (a primeira em branco na primeira folha da entrega) fica de fora. "Aberta" = ainda não voltou.
+// branco; a que voltou sem uso (a primeira em branco na primeira folha da entrega) fica de fora. "Aberta" = ainda não voltou. "Comecado" (#316) = o
+// bloco que já estava com a congregação com recibos usados antes do sistema: é o que ela está usando, e a próxima folha sai dele primeiro.
 const FAIXAS = (cond) => `
   SELECT s.RegistroId AS SaidaId, s.CongregacaoId, s.BlocoId, b.Numero, s.PrimeiraFolha AS De,
          CASE WHEN e.Parcial = 1 THEN e.PrimeiraFolha - 1 ELSE b.UltimaFolha END AS Ate,
-         CASE WHEN e.RegistroId IS NULL THEN 1 ELSE 0 END AS Aberta, b.PrimeiraFolha AS BlocoDe, b.UltimaFolha AS BlocoAte
+         CASE WHEN e.RegistroId IS NULL THEN 1 ELSE 0 END AS Aberta, b.PrimeiraFolha AS BlocoDe, b.UltimaFolha AS BlocoAte,
+         CASE WHEN s.JaEstava = 1 AND s.PrimeiraFolha > b.PrimeiraFolha THEN 1 ELSE 0 END AS Comecado
   FROM FinLivroBlocos s
   JOIN FinBlocos b ON b.BlocoId = s.BlocoId
   LEFT JOIN FinLivroBlocos e ON e.Tipo = 'ENTRADA' AND e.SaidaId = s.RegistroId
@@ -64,7 +66,7 @@ const FAIXAS = (cond) => `
 
 const faixaDaLinha = (f) => ({
   saidaId: Number(f.SaidaId), blocoId: Number(f.BlocoId), bloco: Number(f.Numero), de: Number(f.De), ate: Number(f.Ate), aberta: Number(f.Aberta) === 1,
-  blocoDe: Number(f.BlocoDe), blocoAte: Number(f.BlocoAte)
+  blocoDe: Number(f.BlocoDe), blocoAte: Number(f.BlocoAte), comecado: Number(f.Comecado) === 1
 });
 
 // a linha de FinLancamentos lida do banco, como a regra pura recebe (valores em centavos)
@@ -155,7 +157,7 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
       lancamentos: doBloco.filter((x) => x.LancamentoId).map(lancamentoDoBanco),
       excecoes: doBloco.filter((x) => x.Destino !== "LANCADA").map((x) => ({ folha: Number(x.Folha), dia: x.Marcada })),
       lancadasSemDados: doBloco.filter((x) => x.Destino === "LANCADA" && !x.LancamentoId).map((x) => Number(x.Folha)),
-      proxima: p.proxima, mes
+      proxima: p.proxima, mes, comecaEm: Math.min(...faixas.filter((f) => f.blocoId === blocoDaTira && f.comecado).map((f) => f.de))
     });
     delete tira.blocoId;
   }
@@ -284,7 +286,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
       const n = milhar(l.folha);
       const recusa = (mensagem) => ({ sucesso: false, mensagem, folha: l.folha });
       const fx = faixas.find((f) => l.folha >= f.de && l.folha <= f.ate);
-      if (!fx) return recusa(`A folha ${n} não é de um bloco entregue a ${c.Nome}.`);
+      if (!fx) return recusa((await recusaUsadaAntes(pedir(), { folha: l.folha, congregacaoId })) || `A folha ${n} não é de um bloco entregue a ${c.Nome}.`);
       const x = estado.get(l.folha);
       const marca = l.excecao !== undefined;
       const pix = doPix.get(l.folha);
@@ -514,7 +516,7 @@ async function area(pool, usuario, { mes }) {
     SELECT fx.CongregacaoId, fx.SaidaId, fx.Numero, fx.De, fx.Ate, fx.Aberta, u.Usadas, u.Ultima FROM faixas fx
     CROSS APPLY (SELECT COUNT(*) AS Usadas, MAX(f.Folha) AS Ultima FROM FinFolhas f WHERE f.Folha BETWEEN fx.De AND fx.Ate) u
     WHERE fx.Aberta = 1 OR u.Usadas < fx.Ate - fx.De + 1
-    ORDER BY fx.De`);
+    ORDER BY fx.Comecado DESC, fx.De`);
   const [congs, faixas] = r.recordsets;
   const porCong = new Map();
   for (const f of faixas) {

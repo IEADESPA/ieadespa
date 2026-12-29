@@ -270,8 +270,9 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
   const ordenadas = [...faixas].sort((a, b) => a.de - b.de);
   const ultimaUsada = (fx) => { let u = fx.de - 1; for (let f = fx.de; f <= fx.ate; f++) if (porFolha.has(f)) u = f; return u; };
 
+  // a próxima folha: a do bloco que a congregação já tinha começado antes do sistema (#316), senão a do primeiro bloco aberto
   let proxima = null;
-  for (const fx of ordenadas.filter((x) => x.aberta)) {
+  for (const fx of ordenadas.filter((x) => x.aberta).sort((a, b) => Number(!!b.comecado) - Number(!!a.comecado))) {
     const u = ultimaUsada(fx);
     if (u < fx.ate) { proxima = { folha: u + 1, blocoId: fx.blocoId, bloco: fx.bloco, saidaId: fx.saidaId }; break; }
   }
@@ -342,9 +343,9 @@ function posicoesEmTexto(lista) {
 /**
  * A tira do bloco (os 50 quadradinhos do desenho) vista de um mês: cada posição "antes" (somou num mês anterior), "posterior" (marcada "mês
  * posterior" e ainda não somou num mês que passou), "mes", "depois" (só na planilha de um mês que passou), "proxima" ou "livre" (a folha sem
- * destino, também a que ficou para trás). Com a legenda escrita.
+ * destino, também a que ficou para trás). Com a legenda escrita. #316: antes do `comecaEm`, as usadas "antes-do-sistema".
  */
-function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, mes }) {
+function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, mes, comecaEm = Infinity }) {
   const estado = new Map(), mesDoAntes = new Map();
   for (const f of lancadasSemDados) { estado.set(f, "antes"); mesDoAntes.set(f, null); }
   for (const x of excecoes) if (x.dia) { const e = comparado(mesDe(x.dia), mes); estado.set(x.folha, e); if (e === "antes") mesDoAntes.set(x.folha, mesDe(x.dia)); }
@@ -353,13 +354,15 @@ function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, 
     estado.set(l.folha, e);
     if (e === "antes") mesDoAntes.set(l.folha, l.mesSoma);
   }
-  const posicoes = [], grupos = { antes: [], posterior: [], mes: [], depois: [] };
+  const usadaAntes = (f) => Number.isFinite(comecaEm) && f < comecaEm;
+  const posicoes = [], grupos = { "antes-do-sistema": [], antes: [], posterior: [], mes: [], depois: [] };
   for (let f = bloco.primeiraFolha; f <= bloco.ultimaFolha; f++) {
-    const e = proxima && proxima.folha === f ? "proxima" : estado.get(f) || "livre";
+    const e = proxima && proxima.folha === f ? "proxima" : estado.get(f) || (usadaAntes(f) ? "antes-do-sistema" : "livre");
     posicoes.push(e);
     if (grupos[e]) grupos[e].push(f - bloco.primeiraFolha + 1);
   }
   const legenda = [];
+  if (grupos["antes-do-sistema"].length) legenda.push({ estado: "antes-do-sistema", texto: `usados antes do sistema: ${posicoesEmTexto(grupos["antes-do-sistema"])}` });
   if (grupos.antes.length) {
     const anterior = mesAnterior(mes);
     const todosNoAnterior = [...mesDoAntes.entries()].filter(([f]) => estado.get(f) === "antes" && f >= bloco.primeiraFolha && f <= bloco.ultimaFolha).every(([, m]) => m === anterior);

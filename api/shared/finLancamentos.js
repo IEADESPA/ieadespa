@@ -252,6 +252,11 @@ function mudancas(antes, depois) {
 
 const comparado = (m, mes) => (m < mes ? "antes" : m === mes ? "mes" : "depois");
 
+/** #316 (o I1 do portão): o bloco em que se lança, entre os que têm recibo em branco: o que a tesouraria escolheu (`escolhido`: o primeiro recibo dele);
+ *  senão, o usado por último pela congregação (`uso`: o lançamento mais novo nele); sem uso, o de menor número. `blocos` na ordem dos recibos. */
+const blocoDeAgora = (blocos, escolhido = null) => blocos.find((b) => b.blocoDe === escolhido)
+  || blocos.reduce((a, b) => (!a || b.uso > a.uso ? b : a), null);
+
 /**
  * A planilha de um mês de uma congregação.
  * - faixas: as folhas de cada entrega à congregação (uma por saída do livro): { blocoId, bloco, de, ate, saidaId, aberta }; a fechada pela
@@ -260,9 +265,10 @@ const comparado = (m, mes) => (m < mes ? "antes" : m === mes ? "mes" : "depois")
  *   lancadasSemDados: as folhas lançadas antes da migração 204, sem o lançamento (a semeadura e os roteiros antigos).
  * Em cada faixa, as linhas vão da primeira à última folha que importa para o mês (o que soma nele, o que foi entregue nele, a exceção marcada
  * nele, a folha sem destino que ficou para trás); as do meio que não importam vêm com a tarja (anterior, posterior) para a sequência do papel.
- * A próxima é a primeira folha livre depois da última usada, na primeira entrega em curso que ainda tem folha.
+ * `blocos`: as entregas em curso com folha em branco, cada uma com a próxima (a primeira livre depois da última usada); a `proxima` da planilha é a
+ * do bloco de agora (blocoDeAgora).
  */
-function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }) {
+function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes, escolhido = null }) {
   const porFolha = new Map();
   for (const f of lancadasSemDados) porFolha.set(f, { natureza: "antiga" });
   for (const x of excecoes) porFolha.set(x.folha, { natureza: "excecao", ...x });
@@ -270,12 +276,9 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
   const ordenadas = [...faixas].sort((a, b) => a.de - b.de);
   const ultimaUsada = (fx) => { let u = fx.de - 1; for (let f = fx.de; f <= fx.ate; f++) if (porFolha.has(f)) u = f; return u; };
 
-  // a próxima folha: a do bloco que a congregação já tinha começado antes do sistema (#316), senão a do primeiro bloco aberto
-  let proxima = null;
-  for (const fx of ordenadas.filter((x) => x.aberta).sort((a, b) => Number(!!b.comecado) - Number(!!a.comecado))) {
-    const u = ultimaUsada(fx);
-    if (u < fx.ate) { proxima = { folha: u + 1, blocoId: fx.blocoId, bloco: fx.bloco, saidaId: fx.saidaId }; break; }
-  }
+  const blocos = ordenadas.filter((x) => x.aberta).map((fx) => ({ ...fx, uso: fx.uso || 0, folha: ultimaUsada(fx) + 1 })).filter((x) => x.folha <= x.ate);
+  const agora = blocoDeAgora(blocos, escolhido);
+  const proxima = agora ? { folha: agora.folha, blocoId: agora.blocoId, bloco: agora.bloco, saidaId: agora.saidaId } : null;
 
   const importa = (f, fx, u) => {
     const x = porFolha.get(f);
@@ -307,7 +310,7 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
     }
   }
   const marcadasNoAnterior = lancamentos.filter((l) => l.referente === "MES_POSTERIOR" && l.mesSoma === mes).map((l) => l.folha).sort((a, b) => a - b);
-  return { mes, comeca: linhas.length ? linhas[0].folha : proxima ? proxima.folha : null, proxima, linhas, marcadasNoAnterior };
+  return { mes, comeca: linhas.length ? linhas[0].folha : proxima ? proxima.folha : null, proxima, blocos, linhas, marcadasNoAnterior };
 }
 
 /** os totais do mês (o que soma nele, em centavos): os quadros da planilha; "adiantado" é o que entrou no mês anterior marcado "mês posterior" */
@@ -387,5 +390,5 @@ module.exports = {
   DIA_DA_ABERTURA, NO_SALDO_DE_ABERTURA, jaNoSaldoDeAbertura, lancaAPartirDe, lancaDesdeNaVirada,
   mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, primeiroMesAberto, recusaDasMarcadas, recusaDoUltimoComMarcadas, mesDaTela, ultimoDia,
   lerPessoa, validarLinha, excecaoNaPlanilha, validarCorrecao, mudancas,
-  montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco
+  blocoDeAgora, montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco
 };

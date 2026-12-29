@@ -99,13 +99,28 @@ describe("a porta da rota", () => {
   });
 });
 
+test("o que falta no pedido só é \"pulado\" depois de uma chegada (o M2 do portão); a faixa do bloco pelo número", () => {
+  const l = { pedidos: 10, esperando: 9, noPedido: 9, jaEstavam: 0 };
+  expect(regra.faltaNoPedido({ ...l, chegaram: 0 })).toEqual({ esperando: 10, pulados: 0 });
+  expect(regra.faltaNoPedido({ ...l, chegaram: 9, esperando: 0 })).toEqual({ esperando: 0, pulados: 1 });
+  expect([0, 1203].map(regra.faixaDoBloco)).toEqual(["1 a 50", "60.151 a 60.200"]);
+});
+
 describe("o lançamento no bloco já começado", () => {
-  const fx = (blocoId, de, ate, comecado) => ({ saidaId: blocoId, blocoId, bloco: (ate - 50) / 50, de, ate, aberta: true, blocoDe: ate - 49, blocoAte: ate, comecado });
+  const fx = (blocoId, de, ate, uso = 0) => ({ saidaId: blocoId, blocoId, bloco: (ate - 50) / 50, de, ate, aberta: true, blocoDe: ate - 49, blocoAte: ate, uso });
   const vazio = { lancamentos: [], excecoes: [], lancadasSemDados: [], mes: "2027-01-01" };
-  test("a próxima folha sai do bloco que a congregação já estava usando, mesmo com um inteiro de número menor; sem pendência antes do começo", () => {
-    const p = L.montarPlanilha({ ...vazio, faixas: [fx(1, 60151, 60200, false), fx(2, 60530, 60550, true)] });
-    expect(p.proxima.folha).toBe(60530);
-    expect(p.linhas).toEqual([]);
+  test("sem uso, o de menor número; a escolhida vale; sem pendência antes do começo (o I1 do portão)", () => {
+    const faixas = [fx(2, 60530, 60550), fx(1, 60180, 60200), fx(3, 61001, 61050)];
+    const p = L.montarPlanilha({ ...vazio, faixas });
+    expect([p.proxima.folha, p.linhas]).toEqual([60180, []]);
+    expect(p.blocos.map((b) => [b.blocoDe, b.blocoAte, b.folha])).toEqual([[60151, 60200, 60180], [60501, 60550, 60530], [61001, 61050, 61001]]);
+    expect(L.montarPlanilha({ ...vazio, faixas, escolhido: 60501 }).proxima).toMatchObject({ folha: 60530, blocoId: 2 });
+    expect(L.montarPlanilha({ ...vazio, faixas, escolhido: 99951 }).proxima.folha).toBe(60180);
+  });
+  test("o usado por último fica, mesmo com outro de número menor registrado depois; o que acabou dá a vez", () => {
+    expect(L.montarPlanilha({ ...vazio, faixas: [fx(4, 60060, 60100), fx(1, 60180, 60200, 7), fx(2, 60530, 60550, 9)] }).proxima.folha).toBe(60530);
+    const acabou = L.montarPlanilha({ ...vazio, faixas: [fx(4, 60060, 60100), fx(1, 60180, 60200, 7), fx(2, 60550, 60550, 9)], lancadasSemDados: [60550], escolhido: 60501 });
+    expect([acabou.proxima.folha, acabou.blocos.length]).toEqual([60180, 2]);
   });
   test("a tira mostra os de antes como usados antes do sistema, e não como livres", () => {
     const t = L.tiraDoBloco({ ...vazio, bloco: { blocoId: 2, numero: 1210, primeiraFolha: 60501, ultimaFolha: 60550 }, proxima: { folha: 60530 }, comecaEm: 60530 });

@@ -53,14 +53,14 @@ describe("as folhas, o livro e a saída", () => {
       folhas: { primeiraFolha: 60180, ultimaFolha: 60200 }, blocoPrimeiraFolha: 60151 };
     igual(B.linhaDoLivro(r), { titulo: "Já estava na congregação: bloco 60.151 a 60.200, com Rute Santos (Vila Nova)", detalhe: "começa no 60.180, 29 usados antes do sistema · registrou João da Silva" });
     expect(B.linhaDoLivro({ ...r, folhas: { primeiraFolha: 60151, ultimaFolha: 60200 } }).detalhe).toBe("registrou João da Silva");
-    expect(B.linhaDoLivro({ ...r, jaEstava: false }).titulo).toMatch(/^Saída: bloco 1\.203, parcial/);
+    expect(B.linhaDoLivro({ ...r, jaEstava: false }).titulo).toMatch(/^Saída: bloco 60\.151 a 60\.200, parcial/);
   });
   test("no celular, as usadas antes do sistema se recolhem como as com destino", () => {
     expect(B.recolhidasNoCelular([...Array(29).fill(B.USADA_ANTES), ...Array(21).fill(null)])).toBe(25);
   });
-  test("a caixa da saída destaca a faixa das folhas, com o número do bloco ao lado", () => {
+  test("a caixa da saída destaca a faixa das folhas, sem o número calculado do bloco", () => {
     const bloco = { numero: 1203, primeiraFolha: 60151, ultimaFolha: 60200, situacao: "na-geral", chegouEm: "2026-12-01", livres: 50 };
-    igual(B.caixaDaSaida({ bloco, volta: null }, false), { negrito: "Folhas 60.151 a 60.200", texto: " (bloco 1.203, veio sozinho) · chegou em 01/12/2026 · está na Tesouraria Geral", erro: false });
+    igual(B.caixaDaSaida({ bloco, volta: null }, false), { negrito: "Bloco 60.151 a 60.200", texto: " (veio sozinho) · chegou em 01/12/2026 · está na Tesouraria Geral", erro: false });
   });
 });
 

@@ -10,13 +10,14 @@ o sistema sabe onde cada bloco está e o que aconteceu com cada folha. [Voltar a
   exceção.
 - **O bloco só fica com a Tesouraria Geral ou com a congregação.** A área pode levar o bloco, mas é só intermediária: o
   bloco nunca fica com ela.
-- **Ninguém digita o número do bloco:** ele sai da primeira folha (o bloco das folhas 70.051 a 70.100 é o bloco 1.401).
+- **O que vale é o número do recibo:** o bloco aparece pela faixa dos recibos dele ("70.051 a 70.100"). O número da capa não
+  entra. Só as telas do lote da gráfica numeram os blocos, pela primeira folha.
 
 A tela tem três abas: **Blocos**, **Folhas do bloco** e **Livro de entrada e saída**.
 
 ## 1. A aba Blocos
 
-A lista dos blocos, em páginas de 40, com a procura **pelo número do bloco ou de uma folha** e as situações: **em uso**,
+A lista dos blocos, em páginas de 40, com a procura **pelo número de um recibo do bloco** e as situações: **em uso**,
 **esperando** (já chegou à congregação, mas ela ainda usa outro) e **fechado** (devolvido). A congregação vê os blocos
 dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Geral, todos.
 
@@ -41,7 +42,8 @@ Ao lado aparecem os blocos que a congregação já tem no sistema. **Registrou e
 motivo: o registro sai e os números voltam para as linhas, para acertar. Só dá enquanto nenhum recibo do bloco foi
 lançado, marcado ou ligado a um Pix.
 
-Com mais de um bloco, a planilha de Lançamentos começa pelo que já estava em uso. Na aba Folhas, os recibos de antes
+Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**
+([lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md)); registrar outro bloco não muda o que está em uso. Na aba Folhas, os recibos de antes
 aparecem em cinza, "usada antes do sistema", e não se marcam. O bloco volta à Tesouraria Geral como os outros. O **lote
 da gráfica** pode ser cadastrado depois, mesmo que cerque esses blocos: eles ficam como estão, sem repetir recibo, e o
 lote diz quantos "já estavam nas congregações".
@@ -104,7 +106,7 @@ blocos que vieram**), a chegada desfeita aparece com quem desfez e as faixas que
 
 ## 2. A aba Folhas do bloco: a folha que não foi usada
 
-Escolha o bloco no seletor do alto ("Bloco 1.401 · em uso"). Aparecem os 50 quadradinhos, com a legenda.
+Escolha o bloco no seletor do alto ("70.051 a 70.100 · em uso"). Aparecem os 50 quadradinhos, com a legenda.
 
 1. Toque na **folha livre** que não foi usada. O número vai sozinho para o formulário.
 2. Em **O que aconteceu**, escolha:
@@ -144,8 +146,8 @@ a área veem o livro e os blocos que estão com elas agora.
 
 ## 4. Exemplos do dia a dia
 
-- **A congregação Vila Exemplo acabou o bloco 1.401:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
-  saída do bloco 1.402 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
+- **A congregação Vila Exemplo acabou o bloco 70.051 a 70.100:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
+  saída do bloco 70.101 a 70.150 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
 - **A congregação Vila Exemplo está com três blocos, um deles pela metade:** a Tesouraria Geral registra um recibo de cada
   um e, no que já começou, o próximo em branco, o 60.180. Em janeiro, Ana Modelo começa a lançar no 60.180.
 - **O bloco veio da gráfica sem a folha 70.150:** a congregação marca a 70.150 como Inexistente, com a observação "a

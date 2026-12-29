@@ -29,6 +29,10 @@ function numeroDoBloco(primeiraFolha, folhasPorBloco = FOLHAS_POR_BLOCO) {
   return Math.floor((primeiraFolha - 1) / folhasPorBloco);
 }
 
+/** #316: o bloco para quem lê é a faixa dos recibos dele ("70.051 a 70.100"): o número calculado não está em papel nenhum ("não confio no número do
+ *  bloco, só no número do recibo"). O número continua nas telas do lote da gráfica, que explicam a conta */
+const faixaDoBloco = (numero) => `${milhar(Number(numero) * FOLHAS_POR_BLOCO + 1)} a ${milhar((Number(numero) + 1) * FOLHAS_POR_BLOCO)}`;
+
 /** confere o lote da gráfica e devolve os blocos que ele cria (ou a mensagem do que não confere) */
 function blocosDoLote(dados) {
   const d = dados && typeof dados === "object" ? dados : {};
@@ -228,13 +232,13 @@ function faixaLivre(de, ate, inexistentes) {
 
 /** a mensagem da devolução parcial: as folhas que voltam livres, da primeira em branco ao fim do bloco (menos as inexistentes) */
 function mensagemDaParcial(numero, de, ate, menos) {
-  return `Bloco ${milhar(numero)} de volta, parcial: ${livresPorExtenso(de, ate, menos)} para outra entrega.`;
+  return `Bloco ${faixaDoBloco(numero)} de volta, parcial: ${livresPorExtenso(de, ate, menos)} para outra entrega.`;
 }
 
 /** a recusa da devolução do bloco que já voltou em parte e está na Geral (revisão m3): ele só volta de novo depois de sair; data em aaaa-mm-dd */
 function mensagemJaVoltouParcial(numero, data, de, ate, menos) {
   const dia = String(data).slice(0, 10).split("-").reverse().join("/");
-  return `O bloco ${milhar(numero)} já voltou, parcial, em ${dia}: ${livresPorExtenso(de, ate, menos)} na Tesouraria Geral para outra entrega.`;
+  return `O bloco ${faixaDoBloco(numero)} já voltou, parcial, em ${dia}: ${livresPorExtenso(de, ate, menos)} na Tesouraria Geral para outra entrega.`;
 }
 
 // ---- o histórico da folha (r30-blocos-desfazer): quem marcou, quem desfez, quando e por quê ----
@@ -266,7 +270,7 @@ function recusaDaSaidaEntregue({ numero, congregacao, entregueEm, minutosDesdeAS
     return { conflito: true, mensagem: "Este bloco acabou de sair por outra pessoa. Confira o livro." };
   }
   const desde = String(entregueEm).slice(0, 10).split("-").reverse().join("/");
-  return { conflito: false, mensagem: `O bloco ${milhar(numero)} já saiu: está com ${congregacao} desde ${desde}.` };
+  return { conflito: false, mensagem: `O bloco ${faixaDoBloco(numero)} já saiu: está com ${congregacao} desde ${desde}.` };
 }
 
 // ---- a folha digitada (portão da parte 2, I1): a saída e a entrada vão pela primeira folha do bloco, e a tela manda junto a folha que a pessoa
@@ -283,7 +287,7 @@ function folhaDigitada(v) {
 function folhaForaDoBloco(folha, { numero, primeiraFolha, ultimaFolha }) {
   if (folha === null || folha === undefined) return null;
   if (folha >= Number(primeiraFolha) && folha <= Number(ultimaFolha)) return null;
-  return `A folha ${milhar(folha)} não é do bloco ${milhar(numero)}: confira o número.`;
+  return `A folha ${milhar(folha)} não é do bloco ${faixaDoBloco(numero)}: confira o número.`;
 }
 
 // ---- #155 (10/12/2026): a chegada do lote com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
@@ -365,6 +369,13 @@ function travaDoPedido({ pedido, faixas, blocos, chegaram, chegaramNoPedido }) {
   return "";
 }
 
+/** os blocos do pedido que ainda não chegaram: os pulados são os que não existem, mas só depois de uma chegada; antes dela, o que falta (o registro de
+ *  um que "já estava" foi corrigido, #316) também espera a gráfica, e a chegada o cria */
+function faltaNoPedido({ pedidos, chegaram, esperando, noPedido, jaEstavam }) {
+  const semBloco = Math.max(0, pedidos - Number(noPedido || 0) - Number(jaEstavam || 0)), chegou = Number(chegaram || 0) > 0;
+  return { esperando: Number(esperando || 0) + (chegou ? 0 : semBloco), pulados: chegou ? semBloco : 0 };
+}
+
 /** as faixas como a trilha escreve: "60.001 a 65.000 e 70.001 a 75.000" */
 function textoDasFaixas(faixas) {
   const t = faixas.map((f) => `${milhar(f.primeiraFolha)} a ${milhar(f.ultimaFolha)}`);
@@ -420,7 +431,7 @@ const textoJaEstavam = (n) => (!n ? "" : n === 1 ? " 1 bloco já estava com a co
 
 module.exports = {
   FOLHAS_POR_BLOCO, POR_PAGINA, MAX_BLOCOS_POR_LOTE, MAX_FAIXAS,
-  numeroDoBloco, blocosDoLote, faixasDaChegada, travaDoPedido, textoDasFaixas, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
+  numeroDoBloco, faixaDoBloco, blocosDoLote, faixasDaChegada, travaDoPedido, faltaNoPedido, textoDasFaixas, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
   destinoDaTela, contagemDasFolhas, pessoaDoLivro, nomeDoDestino, porPaginaDoLivro, blocosAgora,
   levadoPelaArea, desfazimentoDaFolha, devolucaoParcial, faixaLivre, mensagemDaParcial, mensagemJaVoltouParcial, horaBrasilia, papelNoHistorico,
   folhaDigitada, folhaForaDoBloco, recusaDaSaidaEntregue, lerMotivo, blocosJaEntregues, recusaDoJaEntregue, mensagemUsadaAntes, textoJaEstavam

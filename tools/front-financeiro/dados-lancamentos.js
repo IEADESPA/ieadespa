@@ -63,14 +63,17 @@ const FAIXA = { saidaId: 31, blocoId: 1403, bloco: 1403, de: 70151, ate: 70200, 
  *  relatório foi mandado e o repasse aceito) e o Conselho Fiscal o reabriu: a Geral (só ela) corrige as folhas lançadas nele (`corrigivel`) */
 //  #187 (17/12/2026): `semBloco`, a congregação sem bloco entregue (a planilha vem vazia, sem a próxima folha e sem a tira, como o servidor);
 //  `producao`, a produção antes da virada (o servidor manda o dia em que se começa, `lancaAPartirDe`, pela regra de verdade, e nada se lança);
+//  `maisBlocos` (#316), outras entregas de Vila Nova com recibo em branco, e `bloco`, o escolhido na tela; o usado por último é o do lançamento mais novo
 //  `acabaNa` (o portão do #193), a entrega que acaba nessa folha: lançada ela, o bloco acabou (sem a próxima folha), com as linhas do mês
-function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null } = {}) {
+function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null, maisBlocos = [], bloco = null } = {}) {
   const lancamentos = semBloco ? [] : estado.lancamentos, excecoes = semBloco ? [] : estado.excecoes;
   const faixa = acabaNa ? { ...FAIXA, ate: acabaNa } : FAIXA;
-  const p = regra.montarPlanilha({ faixas: semBloco ? [] : [faixa], lancamentos, excecoes, lancadasSemDados: [], mes: MES });
+  const faixas = semBloco ? [] : [faixa, ...maisBlocos].map((x) => ({ ...x, uso: lancamentos.reduce((u, l, i) => (l.folha >= x.blocoDe && l.folha <= x.blocoAte ? i + 1 : u), 0) }));
+  const p = regra.montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados: [], mes: MES, escolhido: bloco });
+  const daTira = faixas.find((x) => p.proxima && x.blocoId === p.proxima.blocoId) || faixa;
   const tira = semBloco ? null : regra.tiraDoBloco({
-    bloco: { blocoId: 1403, numero: 1403, primeiraFolha: 70151, ultimaFolha: 70200 },
-    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
+    bloco: { blocoId: daTira.blocoId, numero: daTira.bloco, primeiraFolha: daTira.blocoDe, ultimaFolha: daTira.blocoAte },
+    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES, comecaEm: daTira.de
   });
   if (tira) delete tira.blocoId;
   const aPartirDe = regra.lancaAPartirDe(HOJE, { homologacao: !producao });
@@ -81,7 +84,7 @@ function planilha(estado, congregacao, podeLancar, reaberto = false, geral = fal
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
     lancavel: podeLancar && !reaberto && !aPartirDe, lancaAPartirDe: aPartirDe, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
-    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
+    blocos: p.blocos.map((b) => ({ primeiraFolha: b.blocoDe, ultimaFolha: b.blocoAte, proxima: b.folha })), marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
     paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
 }
@@ -268,7 +271,8 @@ function apiLancamentos(nivel, opcoes = {}) {
       if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lancaPor(null) } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null }) };
+      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null,
+        maisBlocos: opcoes.maisBlocos, bloco: Number(q.get("bloco")) || null }) };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));

@@ -10,6 +10,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Quadro from "../../partes/Quadro.svelte";
   import type { FormaLancamento, HistoricoLancamento, LinhaPlanilha, TipoLancamento } from "../../tipos";
+  import { faixaDoBloco } from "../../blocos";
   import { NOME_FORMA, NOME_TIPO, corrigirLinha, folhaTxt, horaCurta, mudouNaCorrecao, nomeDoMes, quemDeu, reais, soValor, type Pessoa } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
 
@@ -64,7 +65,7 @@
 <Quadro titulo={celular ? `Folha ${folhaTxt(l.folha)}` : "A folha que você clicou"} nota={pode ? "corrigir pede o motivo" : "só consulta"} {celular}>
   <div class="topo" class:cel={celular}>
     {#if !celular}
-      <div class="campo"><span class="rot">Folha (bloco {folhaTxt(l.bloco)})</span><span class="auto"><Icone nome="livro" tam={15} traco={2} />{folhaTxt(l.folha)}</span></div>
+      <div class="campo"><span class="rot">Folha (bloco {faixaDoBloco(l.bloco)})</span><span class="auto"><Icone nome="livro" tam={15} traco={2} />{folhaTxt(l.folha)}</span></div>
     {/if}
     <div class="campo largo"><span class="rot">Lançada</span><span class="resumo">{resumo}</span></div>
     {#if pode && !corrigindo}

@@ -13,7 +13,7 @@
   import Estado from "../../../comum/Estado.svelte";
   import type { TomChip } from "../../../comum/tipos";
   import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
-  import { plural, diaMes } from "../../blocos";
+  import { plural, diaMes, textoFaixa } from "../../blocos";
   import { textoDoQuadro } from "../../lotes";
   import type { Bloco, FiltroBlocos, PaginaBlocos, SituacaoBloco } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -95,7 +95,6 @@
     return b.chegouEm ? `chegou da gráfica ${diaMes(b.chegouEm)}` : "ainda na gráfica";
   }
   const ondeEsta = (b: Bloco) => b.congregacao?.nome ?? "Tesouraria Geral";
-  const folhas = (b: Bloco) => `${numero(b.primeiraFolha)} a ${numero(b.ultimaFolha)}`;
 
   const textoPaginas = $derived.by(() => {
     if (!dados) return "";
@@ -130,7 +129,7 @@
         {#each dados.blocos as b (b.id)}
           <li>
             <div class="txt">
-              <strong>Bloco {numero(b.numero)} · {folhas(b)}</strong>
+              <strong>{textoFaixa(b)}</strong>
               <span>{ondeEsta(b)} · {uso(b)}</span>
             </div>
             <Chip tom={TOM[b.situacao]}>{ROTULO[b.situacao]}</Chip>
@@ -148,12 +147,11 @@
   {:else}
     <div class="tabela" role="table" aria-label="Blocos de recibo" aria-busy={carregando}>
       <div class="linha cab" role="row">
-        <span role="columnheader">Bloco</span><span role="columnheader">Folhas</span><span role="columnheader">Congregação</span><span role="columnheader">Situação</span><span role="columnheader">Uso</span>
+        <span role="columnheader">Bloco (recibos)</span><span role="columnheader">Congregação</span><span role="columnheader">Situação</span><span role="columnheader">Uso</span>
       </div>
       {#each dados.blocos as b (b.id)}
         <div class="linha" role="row">
-          <span role="cell" class="num">{numero(b.numero)}</span>
-          <span role="cell" class="folhas">{folhas(b)}</span>
+          <span role="cell" class="num">{textoFaixa(b)}</span>
           <span role="cell">{ondeEsta(b)}</span>
           <span role="cell"><Chip tom={TOM[b.situacao]}>{ROTULO[b.situacao]}</Chip></span>
           <span role="cell" title={uso(b)}>{uso(b)}</span>
@@ -198,8 +196,8 @@
 {#snippet busca()}
   <label class="busca">
     <Icone nome="busca" tam={celular ? 16 : 18} traco={celular ? 2 : 1.8} />
-    <span class="sv-escondido">Procurar pelo número do bloco ou de uma folha</span>
-    <input type="search" inputmode="numeric" autocomplete="off" placeholder="Nº do bloco ou de uma folha" maxlength="12" bind:value={procura} />
+    <span class="sv-escondido">Procurar o bloco pelo número de um recibo</span>
+    <input type="search" inputmode="numeric" autocomplete="off" placeholder="Nº de um recibo do bloco" maxlength="12" bind:value={procura} />
   </label>
 {/snippet}
 
@@ -271,15 +269,12 @@
 
   .tabela { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .linha {
-    display: grid; grid-template-columns: 0.6fr 1.25fr 1.45fr 0.9fr 1.45fr; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center;
+    display: grid; grid-template-columns: 1.4fr 1.5fr 0.9fr 1.6fr; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center;
     border-top: 1px solid var(--sv-linha); font-size: 13.5px; color: var(--sv-texto);
   }
   .linha > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .linha.cab { height: 38px; min-height: 38px; border-top: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); background: var(--sv-fundo); }
   .num { font-weight: 600; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
-  /* "70.051 a 70.100" tem formato fixo e enche a coluna no notebook de 1280 px (no desenho cabe no limite; a Inter local mede 1 px a mais):
-     sem corte, usa o vão de 10 px até a congregação */
-  .linha > span.folhas { overflow: visible; text-overflow: clip; }
   .vazio { padding: 6px 16px; border-top: 1px solid var(--sv-linha); }
 
   .lote { font-size: 12.5px; color: var(--sv-texto); line-height: 1.35; }

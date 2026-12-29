@@ -34,7 +34,7 @@ congregação não fez e trouxe o bloco.
 1. Toque em **Ligar agora** (no celular, **Ligar**). Abre **Dízimos por Pix dos membros**.
 2. Escolha o Pix na lista.
 3. Escreva o recibo na **próxima folha em branco do bloco de papel** e digite o número dela em **O número da folha do
-   recibo de papel**. O sistema confere na hora e mostra, por exemplo, "livre · bloco 1.401".
+   recibo de papel**. O sistema confere na hora e mostra, por exemplo, "livre · bloco 70.051 a 70.100".
 4. Toque em **Ligar à folha** (com o número). A folha fica reservada para o Pix.
 5. Ligados todos, toque em **Ver a planilha**. A folha reservada vem preenchida (o nome com o chip **Pix ligado**,
    Dízimo, Pix e o valor); só o "Referente a" se escolhe. Salve a planilha como sempre.

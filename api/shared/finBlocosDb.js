@@ -122,7 +122,7 @@ async function listar(pool, usuario, { geral, congregacaoId, filtro, procura, pa
   }
   if (congregacaoId) { pedido.input("cong", sql.Int, congregacaoId); onde.push("b.CongregacaoId = @cong"); }
   if (procura === undefined) onde.push("1 = 0");
-  else if (procura !== null) { pedido.input("n", sql.Int, procura); onde.push("(b.Numero = @n OR @n BETWEEN b.PrimeiraFolha AND b.UltimaFolha)"); }
+  else if (procura !== null) { pedido.input("n", sql.Int, procura); onde.push("@n BETWEEN b.PrimeiraFolha AND b.UltimaFolha"); }
   if (filtro === "na-geral") onde.push(geral ? "b.Situacao = 'NA_GERAL'" : "1 = 0");
   else if (filtro === "fechado") onde.push("b.Situacao = 'DEVOLVIDO'");
   else if (filtro === "esperando") onde.push("b.Situacao = 'ENTREGUE' AND ue.UsadasDaEntrega = 0");
@@ -179,11 +179,12 @@ async function resumo(pool, usuario, { geral, congregacaoId, variasCongregacoes 
     const porBloco = Number(l.FolhasPorBloco);
     const folhas = Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1;
     const pedidos = folhas / porBloco;
+    const faltam = regra.faltaNoPedido({ pedidos, chegaram: l.BlocosChegaram, esperando: l.Esperando, noPedido: l.NoPedido, jaEstavam: l.JaEstavam });
     return {
       tipo: "lote",
       lote: { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), folhasPorBloco: porBloco,
         blocos: pedidos, folhas, folhasChegaram: Number(l.BlocosChegaram || 0) * porBloco, blocosChegaram: Number(l.BlocosChegaram || 0),
-        folhasFaltam: Number(l.Esperando || 0) * porBloco, pulados: Math.max(0, pedidos - Number(l.NoPedido || 0) - Number(l.JaEstavam || 0)), jaEstavam: Number(l.JaEstavam || 0) }
+        folhasFaltam: faltam.esperando * porBloco, pulados: faltam.pulados, jaEstavam: Number(l.JaEstavam || 0) }
     };
   }
   const pedido = pool.request();
@@ -444,7 +445,7 @@ const LINHA_DO_LOTE = `
 const loteDaLinha = (l) => {
   const pedidos = (Number(l.UltimaFolha) - Number(l.PrimeiraFolha) + 1) / Number(l.FolhasPorBloco);
   return { id: Number(l.LoteId), serie: Number(l.Serie), primeiraFolha: Number(l.PrimeiraFolha), ultimaFolha: Number(l.UltimaFolha), pedidos,
-    criados: Number(l.Criados || 0), esperando: Number(l.Esperando || 0), pulados: pedidos - Number(l.NoPedido || 0) - Number(l.JaEstavam || 0), jaEstavam: Number(l.JaEstavam || 0), entregues: Number(l.Entregues || 0),
+    criados: Number(l.Criados || 0), ...regra.faltaNoPedido({ pedidos, chegaram: l.Criados, esperando: l.Esperando, noPedido: l.NoPedido, jaEstavam: l.JaEstavam }), jaEstavam: Number(l.JaEstavam || 0), entregues: Number(l.Entregues || 0),
     menorFolha: Math.min(Number(l.PrimeiraFolha), Number(l.Menor || l.PrimeiraFolha)), maiorFolha: Math.max(Number(l.UltimaFolha), Number(l.Maior || 0)), chegadas: Number(l.Chegadas || 0),
     cadastro: l.Cadastro ? String(l.Cadastro) : null };
 };
@@ -577,14 +578,14 @@ async function entregar(pool, { primeiraFolha, folha, congregacaoId, pessoa, lev
     // nunca saiu, pela primeira folha; o entregue ou devolvido, pela primeira folha ou por onde saiu da última vez (para a recusa certa)
     const voltouParcial = b.Situacao === "NA_GERAL" && !!volta && volta.Parcial === true;
     if (voltouParcial) {
-      if (pf !== Number(volta.PrimeiraFolha)) return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} volta a sair pela folha ${milhar(volta.PrimeiraFolha)}, a primeira livre.` };
+      if (pf !== Number(volta.PrimeiraFolha)) return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} volta a sair pela folha ${milhar(volta.PrimeiraFolha)}, a primeira livre.` };
     } else {
       const saiuPor = b.Situacao === "NA_GERAL" ? null : ((await ultimaSaida(t, b.BlocoId)) || {}).primeiraFolha;
       if (pf !== Number(b.PrimeiraFolha) && pf !== saiuPor) return naoComeca;
     }
     // os textos da r30: o devolvido voltou completo (o parcial fica na Geral); o entregue há pouco é a corrida de duas pessoas registrando a mesma
     // saída (409); o entregue há mais tempo diz com quem está e desde quando (portão da parte 2, M3)
-    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} voltou completo em ${dataBr(b.DevolvidoEm)}: não tem folha livre para sair.` };
+    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} voltou completo em ${dataBr(b.DevolvidoEm)}: não tem folha livre para sair.` };
     if (b.Situacao !== "NA_GERAL") {
       const s = (await pedidoNaTransacao(t).input("id", sql.Int, b.BlocoId).query(`
         SELECT TOP 1 c.Nome AS Congregacao, DATEDIFF(MINUTE, s.RegistradoEm, SYSUTCDATETIME()) AS Minutos
@@ -594,7 +595,7 @@ async function entregar(pool, { primeiraFolha, folha, congregacaoId, pessoa, lev
         minutosDesdeASaida: s ? Number(s.Minutos) : null });
       return recusa.conflito ? MUDOU(recusa.mensagem) : { sucesso: false, mensagem: recusa.mensagem };
     }
-    if (!b.ChegouEm) return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} ainda não chegou da gráfica.` };
+    if (!b.ChegouEm) return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} ainda não chegou da gráfica.` };
     // a entrega não vem antes da chegada da gráfica (revisão M2; a devolução já confere a data contra a entrega) nem antes da volta do bloco (r30)
     if (dia < iso(b.ChegouEm)) return { sucesso: false, mensagem: `Antes da chegada do bloco (${dataBr(b.ChegouEm)}).` };
     if (voltouParcial && dia < iso(volta.DataRegistro)) return { sucesso: false, mensagem: `Antes da volta do bloco (${dataBr(volta.DataRegistro)}).` };
@@ -612,8 +613,8 @@ async function entregar(pool, { primeiraFolha, folha, congregacaoId, pessoa, lev
     await registrarAuditoriaNaTransacao(t, { tabela: "FinBlocos", registroId: b.BlocoId, acao: "FIN_BLOCO_ENTREGUE", usuarioId: por,
       dadosDepois: { congregacaoId: cong, livro: reg, levadoPelaArea: area, primeiraFolha: inicio, ultimaFolha: ultima } });
     ok = true;
-    const faixa = inicio === Number(b.PrimeiraFolha) ? "" : ` (${milhar(inicio)} a ${milhar(ultima)})`;
-    return { sucesso: true, mensagem: `Bloco ${milhar(b.Numero)}${faixa} entregue a ${c.Nome}. Está no livro.` };
+    const faixa = inicio === Number(b.PrimeiraFolha) ? "" : ` (folhas ${milhar(inicio)} a ${milhar(ultima)})`;
+    return { sucesso: true, mensagem: `Bloco ${regra.faixaDoBloco(b.Numero)}${faixa} entregue a ${c.Nome}. Está no livro.` };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -715,7 +716,7 @@ async function corrigirJaEntregue(pool, { blocoId, motivo, por }) {
     await pedidoNaTransacao(t).input("id", sql.Int, blocoId).input("s", sql.Int, b.RegistroId).query(`DELETE FROM FinLivroBlocos WHERE RegistroId = @s; ${b.LoteId === null
       ? "DELETE FROM FinBlocos WHERE BlocoId = @id" : "UPDATE FinBlocos SET Situacao = 'NA_GERAL', CongregacaoId = NULL, EntregueEm = NULL WHERE BlocoId = @id"}`);
     await registrarAuditoriaNaTransacao(t, { tabela: "FinBlocos", registroId: blocoId, acao: "FIN_BLOCO_JA_ENTREGUE_CORRIGIDO", usuarioId: por,
-      dadosAntes: { congregacaoId: Number(b.CongregacaoId), livro: Number(b.RegistroId), primeiraFolha: Number(b.Inicio), ultimaFolha: Number(b.UltimaFolha), pessoaMembroId: b.PessoaMembroId, pessoaNome: b.PessoaNome },
+      dadosAntes: { congregacaoId: Number(b.CongregacaoId), livro: Number(b.RegistroId), primeiraFolha: Number(b.Inicio), ultimaFolha: Number(b.UltimaFolha), pessoaMembroId: b.PessoaMembroId, comNomeDigitado: !!b.PessoaNome },
       dadosDepois: { motivo: m.motivo } });
     ok = true;
     return { sucesso: true, mensagem: `O registro do bloco ${milhar(b.PrimeiraFolha)} a ${milhar(b.UltimaFolha)} saiu. Registre de novo com os números certos.` };
@@ -899,12 +900,12 @@ async function marcarExcecaoNaTransacao(t, usuario, { geral, v, por }) {
   // fora do escopo e "não existe" dão a mesma resposta; o bloco que ainda está na Geral só a Geral sabe que existe (a regra do escopo é a de
   // escopoRotas.congregacaoNoEscopo: auth.estaNoEscopo pelo nome da congregação)
   if (!b || (!geral && (!b.CongregacaoId || !auth.estaNoEscopo(usuario, b.Congregacao)))) return { sucesso: false, naoExiste: true };
-  if (b.Situacao === "NA_GERAL") return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} ainda está na Tesouraria Geral: a folha só tem destino depois da entrega.` };
-  if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} já foi devolvido: as folhas dele não mudam mais.` };
+  if (b.Situacao === "NA_GERAL") return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} ainda está na Tesouraria Geral: a folha só tem destino depois da entrega.` };
+  if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} já foi devolvido: as folhas dele não mudam mais.` };
   if (v.folha < Number(b.SaidaDe)) {
     const antes = await recusaUsadaAntes(pedidoNaTransacao(t), { folha: v.folha, congregacaoId: b.CongregacaoId });
     if (antes) return { sucesso: false, mensagem: antes };
-    return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} é de uma entrega anterior do bloco ${milhar(b.Numero)}: aqui só se marcam as folhas desta entrega (a partir da ${milhar(b.SaidaDe)}).` };
+    return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} é de uma entrega anterior do bloco ${regra.faixaDoBloco(b.Numero)}: aqui só se marcam as folhas desta entrega (a partir da ${milhar(b.SaidaDe)}).` };
   }
   const ja = (await pedidoNaTransacao(t).input("f", sql.Int, v.folha).query(`SELECT Destino FROM FinFolhas WHERE Folha = @f`)).recordset[0];
   if (ja) return MUDOU(`A folha ${milhar(v.folha)} já tem destino (${regra.destinoDaTela(ja.Destino)}).`);
@@ -920,7 +921,7 @@ async function marcarExcecaoNaTransacao(t, usuario, { geral, v, por }) {
   await registrarAuditoriaNaTransacao(t, { tabela: "FinFolhas", registroId: id, acao: "FIN_FOLHA_EXCECAO", usuarioId: por,
     dadosDepois: { bloco: Number(b.Numero), folha: v.folha, destino: v.destino } });
   const posicao = v.folha - Number(b.PrimeiraFolha) + 1;
-  return { sucesso: true, mensagem: `Folha ${milhar(v.folha)} (${posicao}ª do bloco ${milhar(b.Numero)}) registrada como ${regra.destinoDaTela(v.destino)}.` };
+  return { sucesso: true, mensagem: `Folha ${milhar(v.folha)} (${posicao}ª do bloco ${regra.faixaDoBloco(b.Numero)}) registrada como ${regra.destinoDaTela(v.destino)}.` };
 }
 
 async function registrarFolha(pool, usuario, { geral, dados, por }) {
@@ -1114,7 +1115,7 @@ async function devolver(pool, { primeiraFolha, folha, pessoa, parcial, primeiraE
     // a folha digitada tem de ser deste bloco (portão da parte 2, I1)
     const fora = regra.folhaForaDoBloco(digitada.folha, { numero: b.Numero, primeiraFolha: b.PrimeiraFolha, ultimaFolha: b.UltimaFolha });
     if (fora) return { sucesso: false, mensagem: fora };
-    if (b.Situacao === "NA_GERAL" && !saida) return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} ainda está na Tesouraria Geral: não saiu para voltar.` };
+    if (b.Situacao === "NA_GERAL" && !saida) return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} ainda está na Tesouraria Geral: não saiu para voltar.` };
     if (b.Situacao === "NA_GERAL") {
       // na Geral depois de sair: voltou em parte (revisão m3); só volta de novo depois de sair outra vez
       const volta = (await pedidoNaTransacao(t).input("b", sql.Int, b.BlocoId).query(`
@@ -1124,13 +1125,13 @@ async function devolver(pool, { primeiraFolha, folha, pessoa, parcial, primeiraE
       const livres = regra.faixaLivre(volta.PrimeiraFolha, volta.UltimaFolha, inexistentes);
       return { sucesso: false, mensagem: regra.mensagemJaVoltouParcial(b.Numero, iso(volta.DataRegistro), livres.de, livres.ate, livres.menos) };
     }
-    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} já foi devolvido em ${dataBr(b.DevolvidoEm)}.` };
+    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} já foi devolvido em ${dataBr(b.DevolvidoEm)}.` };
     if (dia < iso(b.EntregueEm)) return { sucesso: false, mensagem: "A data da devolução é antes da entrega do bloco." };
     const ultima = Number(b.UltimaFolha);
     let livresDaParcial = null;
     if (emParte) {
       if (branco < saida.primeiraFolha || branco > ultima) {
-        return { sucesso: false, mensagem: `A folha ${milhar(branco)} não é desta entrega do bloco ${milhar(b.Numero)} (${milhar(saida.primeiraFolha)} a ${milhar(ultima)}).` };
+        return { sucesso: false, mensagem: `A folha ${milhar(branco)} não é desta entrega do bloco ${regra.faixaDoBloco(b.Numero)} (${milhar(saida.primeiraFolha)} a ${milhar(ultima)}).` };
       }
       // resposta dele (24/11/2026): a primeira em branco é procurada ignorando as inexistentes; elas continuam inexistentes (a faixa guardada vai
       // até o fim do bloco, como sempre; a mensagem diz as livres sem elas)
@@ -1160,7 +1161,7 @@ async function devolver(pool, { primeiraFolha, folha, pessoa, parcial, primeiraE
     const u = await pedidoNaTransacao(t).input("id", sql.Int, b.BlocoId).input("d", sql.Date, dia).query(emParte
       ? `UPDATE FinBlocos SET Situacao = 'NA_GERAL', CongregacaoId = NULL, EntregueEm = NULL WHERE BlocoId = @id AND Situacao = 'ENTREGUE'`
       : `UPDATE FinBlocos SET Situacao = 'DEVOLVIDO', DevolvidoEm = @d WHERE BlocoId = @id AND Situacao = 'ENTREGUE'`);
-    if (!u.rowsAffected || !u.rowsAffected[0]) return MUDOU(`O bloco ${milhar(b.Numero)} acabou de mudar. Confira e tente de novo.`);
+    if (!u.rowsAffected || !u.rowsAffected[0]) return MUDOU(`O bloco ${regra.faixaDoBloco(b.Numero)} acabou de mudar. Confira e tente de novo.`);
     const reg = (await pedidoNaTransacao(t).input("id", sql.Int, b.BlocoId).input("c", sql.Int, b.CongregacaoId).input("m", sql.Int, p.membroId)
       .input("n", sql.NVarChar(200), p.nome).input("d", sql.Date, dia).input("por", sql.Int, por)
       .input("saida", sql.Int, saida.id).input("parcial", sql.Bit, emParte).input("de", sql.Int, emParte ? branco : null).input("ate", sql.Int, emParte ? ultima : null)
@@ -1171,7 +1172,7 @@ async function devolver(pool, { primeiraFolha, folha, pessoa, parcial, primeiraE
       dadosDepois: { livro: reg, parcial: emParte, primeiraEmBranco: emParte ? branco : null } });
     ok = true;
     return { sucesso: true, mensagem: emParte ? regra.mensagemDaParcial(b.Numero, livresDaParcial.de, livresDaParcial.ate, livresDaParcial.menos)
-      : `Bloco ${milhar(b.Numero)} devolvido: está de novo com a Tesouraria Geral.` };
+      : `Bloco ${regra.faixaDoBloco(b.Numero)} devolvido: está de novo com a Tesouraria Geral.` };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -1229,14 +1230,14 @@ async function desfazerFolha(pool, { dados, por }) {
     const b = achado && (await pedidoNaTransacao(t).input("id", sql.Int, achado.BlocoId)
       .query(`SELECT BlocoId, Numero, PrimeiraFolha, Situacao FROM FinBlocos WITH (UPDLOCK, ROWLOCK) WHERE BlocoId = @id`)).recordset[0];
     if (!b) return { sucesso: false, mensagem: `Nenhum bloco tem a folha ${milhar(v.folha)}.` };
-    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${milhar(b.Numero)} já foi devolvido: as folhas dele não mudam mais.` };
+    if (b.Situacao === "DEVOLVIDO") return { sucesso: false, mensagem: `O bloco ${regra.faixaDoBloco(b.Numero)} já foi devolvido: as folhas dele não mudam mais.` };
     const f = (await pedidoNaTransacao(t).input("f", sql.Int, v.folha)
       .query(`SELECT FolhaId, Destino, SaidaId FROM FinFolhas WITH (UPDLOCK, ROWLOCK) WHERE Folha = @f`)).recordset[0];
     if (!f) return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} não tem exceção para desfazer: ela está livre.` };
     if (f.Destino === "LANCADA") return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} foi lançada: aqui só se desfaz a exceção (cancelada, arrancada, extraviada ou inexistente).` };
     const emCurso = b.Situacao === "ENTREGUE" ? await ultimaSaida(t, b.BlocoId) : null;
     if (!emCurso || Number(f.SaidaId) !== emCurso.id) {
-      return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} voltou com o bloco ${milhar(b.Numero)} numa devolução: as folhas que já voltaram não mudam mais.` };
+      return { sucesso: false, mensagem: `A folha ${milhar(v.folha)} voltou com o bloco ${regra.faixaDoBloco(b.Numero)} numa devolução: as folhas que já voltaram não mudam mais.` };
     }
     // vai inteira, com o papel de quem marcou; o de quem desfez é a Tesouraria Geral (só ela desfaz: a rota confere a sessão)
     const desfeita = (await pedidoNaTransacao(t).input("id", sql.Int, f.FolhaId).input("por", sql.Int, por).input("motivo", sql.NVarChar(300), v.motivo)

@@ -12,9 +12,11 @@
   import type { Snippet } from "svelte";
   import Icone from "../../../comum/Icone.svelte";
   import type { FormaLancamento, LinhaPlanilha, PlanilhaMes, TipoLancamento } from "../../tipos";
+  import { textoFaixa } from "../../blocos";
   import { MARCAS_DA_PLANILHA, NOME_FORMA, NOME_MARCA, NOME_TIPO, ehMarca, emReais, folhaTxt, nomeDoMes, NomeDoMes, reais, soValor, type MarcaDaPlanilha, type Rascunho } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
   import PixLigado from "./PixLigado.svelte";
+  import TrocarBloco from "./TrocarBloco.svelte";
 
   interface Props {
     celular: boolean;
@@ -29,12 +31,14 @@
     mesSeguinte: string;
     onmudar: (patch: Partial<Rascunho>) => void;
     onlancar: () => void;
+    /** no notebook, a troca do bloco (#316), que nesta vista não tem a tira */
+    ontrocarbloco?: (primeiraFolha: number) => void;
     /** no celular (#163): a folha clicada na lista (a lançada e a marcada se tocam, como na planilha do notebook) e o cartão dela */
     clicada?: number | null;
     onclicar?: (l: LinhaPlanilha) => void;
     folha?: Snippet;
   }
-  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar, clicada = null, onclicar, folha }: Props = $props();
+  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar, ontrocarbloco, clicada = null, onclicar, folha }: Props = $props();
 
   const TIPOS: readonly { readonly chave: TipoLancamento; readonly tecla: string }[] = [
     { chave: "DIZIMO", tecla: "D" }, { chave: "OFERTA_CULTO", tecla: "C" }, { chave: "OFERTA_VOLUNTARIA", tecla: "V" }
@@ -253,7 +257,7 @@
     </div>
   {/if}
   <section class="seq">
-    <div class="topo-seq"><h2>{NomeDoMes(planilha.mes)}{primeira ? `, a partir da ${folhaTxt(primeira)}` : ""}</h2>{#if planilha.tira}<span class="nota">a sequência contínua do bloco {folhaTxt(planilha.tira.numero)}</span>{/if}</div>
+    <div class="topo-seq"><h2>{NomeDoMes(planilha.mes)}{primeira ? `, a partir da ${folhaTxt(primeira)}` : ""}</h2>{#if planilha.tira}<span class="nota">a sequência contínua do bloco {textoFaixa(planilha.tira)}</span>{#if ontrocarbloco}<TrocarBloco blocos={planilha.blocos ?? []} atual={planilha.tira.primeiraFolha} ontrocar={ontrocarbloco} />{/if}{/if}</div>
     <div class="grade cab"><span>Folha</span><span>Quem deu</span><span>Tipo e forma</span><span>Referente a</span><span class="dir">Valor</span></div>
     <div class="itens">
     {#each outras as l (l.folha)}

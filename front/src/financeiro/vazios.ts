@@ -64,8 +64,8 @@ export function vazioDaSituacao(procura: string): TextoVazio {
   return { titulo: procura.trim() ? "Nenhum bloco nesta situação com esse número." : "Nenhum bloco nesta situação.", texto: "" };
 }
 
-/** a procura sem resultado, no lugar da lista: "Nenhum bloco tem o número 99.999." */
+/** a procura sem resultado, no lugar da lista: "Nenhum bloco tem o recibo 99.999." */
 export function vazioDaProcura(procura: string): TextoVazio {
   const s = procura.trim().replace(/\./g, "");
-  return { titulo: `Nenhum bloco tem o número ${/^\d{1,9}$/.test(s) ? numero(Number(s)) : procura.trim()}.`, texto: "Confira o número do bloco ou da folha." };
+  return { titulo: `Nenhum bloco tem o recibo ${/^\d{1,9}$/.test(s) ? numero(Number(s)) : procura.trim()}.`, texto: "Confira o número do recibo." };
 }

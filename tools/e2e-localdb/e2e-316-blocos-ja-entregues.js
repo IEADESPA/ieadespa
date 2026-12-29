@@ -4,7 +4,7 @@
 //   E2E_INSTANCIA=psc7 E2E_BANCO=ieadespa_x E2E_CS='Server=(localdb)\psc7;Database=ieadespa_x;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-316-blocos-ja-entregues.js
 // Cobre: fora de sequência, pela metade, o último recibo, o bloco 1 a 50, dois blocos da mesma congregação, o repetido, o de outra congregação, o do lote
 // que já chegou, corrigir, o lote novo e o lote que cerca os blocos, a chegada e o desfazer dela, lançar e mandar o repasse a partir do recibo do meio,
-// devolver (em parte e completo), as leituras (folhas, livro, rastreio, painel da área, quadro) e a segurança (quem pode, o lixo, a injeção, a corrida).
+// escolher o bloco (dois começados, o usado por último, um registrado no meio do uso), devolver (em parte e completo), as leituras (folhas, livro, rastreio, painel da área, quadro) e a segurança (quem pode, o lixo, a injeção, a corrida).
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-29T15:00:00Z");
 const { spawn } = require("child_process");
@@ -131,7 +131,8 @@ const bloco = (primeira) => um(`SELECT * FROM FinBlocos WHERE PrimeiraFolha = ${
   r = await corrigir(errado);
   ok(r.status === 200 && r.body.mensagem === "O registro do bloco 64.001 a 64.050 saiu. Registre de novo com os números certos." && !(await bloco(64001)), "o registro sai, com o motivo", r.body);
   const aud = await um(`SELECT TOP 1 DadosAntes, DadosDepois FROM AuditLog WHERE Tabela = 'FinBlocos' AND RegistroId = ${errado} ORDER BY AuditId DESC`);
-  ok(/"primeiraFolha":64010/.test(aud.DadosAntes) && /número trocado/.test(aud.DadosDepois), "a auditoria guarda o que dizia e o motivo", aud);
+  ok(/"primeiraFolha":64010/.test(aud.DadosAntes) && /"comNomeDigitado":true/.test(aud.DadosAntes) && !aud.DadosAntes.includes(pessoa.nome) && /número trocado/.test(aud.DadosDepois),
+    "a auditoria guarda o que dizia e o motivo, sem o nome digitado", aud);
   ok((await corrigir(errado)).status === 404, "corrigir de novo: não existe mais");
   ok((await registrar(VILA_NOVA, [{ recibo: 64001 }])).status === 200, "e o bloco se registra com a congregação certa");
 
@@ -163,6 +164,18 @@ const bloco = (primeira) => um(`SELECT * FROM FinBlocos WHERE PrimeiraFolha = ${
   ok(r.status === 422 && /já estão registrados com as congregações/.test(r.body.mensagem), "o lote só de blocos que já estavam: nada a cadastrar", r.body);
   r = await POST(HB, "lote", geral, { serie: 2027, primeiraFolha: 80001, totalFolhas: 1000 });
   ok(r.status === 201 && r.body.blocos === 20 && Number(await escalar("SELECT COUNT(*) - COUNT(DISTINCT PrimeiraFolha) FROM FinBlocos")) === 0, "o lote novo da gráfica: 20 blocos, nenhum recibo repetido", r.body);
+  await registrar(CENTRAL, [{ recibo: 90101 }]);
+  r = await POST(HB, "lote", geral, { serie: 2028, primeiraFolha: 90001, totalFolhas: 500 });
+  const cercado = r.body.loteId;
+  await corrigir(Number((await bloco(90101)).BlocoId));
+  lt = (await GET(HB, "lotes", geral, { id: cercado })).body.lote;
+  quadro = (await GET(HB, "", geral, {})).body.resumo.lote;
+  ok(r.body.blocos === 9 && lt.esperando === 10 && lt.pulados === 0 && lt.jaEstavam === 0 && quadro.pulados === 0 && quadro.folhasFaltam === 500, "corrigido antes de qualquer chegada, o do meio espera a gráfica: nada \"pulado\"", [lt, quadro]);
+  ok((await registrar(CENTRAL, [{ recibo: 90101, proximo: 90110 }])).status === 200, "e se registra de novo com o número certo");
+  await corrigir(Number((await bloco(90101)).BlocoId));
+  r = await POST(HB, "chegada", geral, { loteId: cercado, faixas: [{ primeiraFolha: 90001, ultimaFolha: 90450 }] });
+  lt = (await GET(HB, "lotes", geral, { id: cercado })).body.lote;
+  ok(r.status === 200 && r.body.blocos === 9 && lt.esperando === 0 && lt.pulados === 1 && Number((await bloco(90101)).LoteId) === cercado, "a chegada cria o do meio; aí sim, o que não veio é pulado", [r.body, lt]);
 
   console.log("== 6. lançar e mandar o repasse a partir do recibo do meio ==");
   irPara("2027-01-05T15:00:00Z");
@@ -193,28 +206,57 @@ const bloco = (primeira) => um(`SELECT * FROM FinBlocos WHERE PrimeiraFolha = ${
   ok(r.status === 422 && /já tem recibo lançado/.test(r.body.mensagem), "depois de lançar, o registro não se corrige mais", r.body);
   ok((await daCongregacao(VILA_NOVA)).find((x) => x.id === id).corrigivel === false, "e a lista já não oferece");
 
+  console.log("== 6b. mais de um bloco com recibo em branco: a tesouraria escolhe ==");
+  const pl = async (busca = {}, tok = local) => (await GET(HL, "", tok, busca)).body;
+  const agoraDaArea = async () => (await GET(HL, "area", area, {})).body.congregacoes.find((c) => c.id === VILA_NOVA).agora.folha;
+  r = await registrar(VILA_NOVA, [{ recibo: 65051, proximo: 65060 }, { recibo: 58051, proximo: 58060 }]);   // no meio do uso do 60.501, um maior e um menor
+  let p = await pl();
+  ok(r.status === 200 && p.proxima.folha === 60532 && p.tira.primeiraFolha === 60501 && (await agoraDaArea()) === 60532, "registrar outros dois começados não muda o bloco em uso (nem no painel da área)", p.proxima);
+  ok(JSON.stringify(p.blocos) === JSON.stringify([[58051, 58100, 58060], [60501, 60550, 60532], [61001, 61050, 61001], [65051, 65100, 65060]].map(([a, u, x]) => ({ primeiraFolha: a, ultimaFolha: u, proxima: x }))),
+    "a planilha traz os blocos com recibo em branco e o próximo de cada um", p.blocos);
+  p = await pl({ bloco: 65051 });
+  ok(p.proxima.folha === 65060 && p.tira.primeiraFolha === 65051 && p.tira.posicoes.filter((x) => x === "antes-do-sistema").length === 9, "escolhido o 65.051: a próxima e a tira são dele", p.proxima);
+  for (const lixo of ["abc", "-1", "0", "1 OR 1=1", "64001", "99999951"]) ok((await pl({ bloco: lixo })).proxima.folha === 60532, `um bloco que não é dela (${lixo}): fica o de agora`);
+  r = await salvar([linha(65061, "10,00")]);
+  ok(r.status === 422 && /a próxima folha deste bloco é a 65\.060/.test(r.body.mensagem), "no bloco escolhido, a ordem dos recibos continua obrigatória", r.body);
+  r = await salvar([linha(65060, "30,00")]);
+  p = await pl();
+  ok(r.status === 200 && p.proxima.folha === 65061 && (await agoraDaArea()) === 65061, "lançado nele, ele passa a ser o de agora, na planilha e no painel da área", p.proxima);
+  ok((await pl({ congregacaoId: VILA_NOVA, bloco: 60501 }, geral)).proxima.folha === 60532, "a Geral, lançando pela congregação, também escolhe");
+  r = await salvar([linha(60532, "20,00")]);
+  p = await pl();
+  ok(r.status === 200 && p.proxima.folha === 60533, "de volta ao 60.501: vale o usado por último", p.proxima);
+  r = await POST(HB, "folha", geral, { folha: 60533, oQueAconteceu: "cancelada", observacao: "x" });
+  ok(r.status === 200 && r.body.mensagem === "Folha 60.533 (33ª do bloco 60.501 a 60.550) registrada como cancelada.", "a mensagem diz a faixa do bloco", r.body);
+  await registrar(CENTRAL, [{ recibo: 62001, proximo: 62030 }]);
+  r = await POST(HB, "devolver", geral, { primeiraFolha: 62001, pessoa, parcial: true, primeiraEmBranco: 62030 });
+  ok(r.status === 200 && r.body.mensagem === "Bloco 62.001 a 62.050 de volta, parcial: as folhas 62.030 a 62.050 estão livres para outra entrega.", "a volta em parte, pela faixa", r.body);
+  r = await POST(HB, "entregar", geral, { primeiraFolha: 62030, congregacaoId: VILA_NOVA, pessoa, data: "2027-01-05" });
+  p = await pl({ bloco: 62001 });
+  ok(r.status === 200 && p.proxima.folha === 62030 && p.tira.posicoes.filter((x) => x === "antes-do-sistema").length === 29, "o bloco começado que mudou de congregação: a tira dela mostra os 29 de antes, não livres", [r.body, p.tira]);
+
   console.log("== 7. as leituras: as folhas, o livro e o rastreio ==");
   for (const [nome, tok] of [["a Geral", geral], ["a congregação", local]]) {
     r = await GET(HB, "folhas", tok, { bloco: id });
     const f = r.body.bloco;
-    ok(r.status === 200 && f.usadosAntes.primeiraFolha === 60501 && f.usadosAntes.ultimaFolha === 60529 && f.usadas === 2 && f.livres === 19 && f.pendentes === 0, `as folhas para ${nome}: 29 de antes, 2 usadas, 19 livres`, f);
+    ok(r.status === 200 && f.usadosAntes.primeiraFolha === 60501 && f.usadosAntes.ultimaFolha === 60529 && f.usadas === 4 && f.livres === 17 && f.pendentes === 0, `as folhas para ${nome}: 29 de antes, 4 usadas, 17 livres`, f);
   }
   r = await GET(HB, "livro", geral, { porPagina: 5 });
   ok(r.body.registros.some((x) => x.tipo === "saida" && x.jaEstava === true && x.folhas.primeiraFolha === 60530), "o livro mostra o registro como \"já estava\"", r.body.registros);
   r = await GET(HB, "rastreio", geral, { folha: 60505 });
-  ok(r.body.contagem.lancadas === 2 && r.body.contagem.livres === 19 && r.body.primeiraEmBranco === 60532, "o rastreio conta só a parte do sistema", r.body);
+  ok(r.body.contagem.lancadas === 3 && r.body.contagem.livres === 17 && r.body.primeiraEmBranco === 60534, "o rastreio conta só a parte do sistema", r.body);
 
   console.log("== 8. a devolução ==");
   r = await POST(HB, "devolver", geral, { primeiraFolha: 60501, pessoa, parcial: true, primeiraEmBranco: 60520 });
   ok(r.status === 422, "devolver a partir de um recibo de antes do sistema: recusado", r.body);
-  r = await POST(HB, "devolver", geral, { primeiraFolha: 60501, pessoa, parcial: true, primeiraEmBranco: 60532 });
-  ok(r.status === 200, "volta em parte, com o 60.532 em branco", r.body);
-  r = await registrar(CENTRAL, [{ recibo: 60501, proximo: 60532 }]);
+  r = await POST(HB, "devolver", geral, { primeiraFolha: 60501, pessoa, parcial: true, primeiraEmBranco: 60534 });
+  ok(r.status === 200, "volta em parte, com o 60.534 em branco", r.body);
+  r = await registrar(CENTRAL, [{ recibo: 60501, proximo: 60534 }]);
   ok(r.status === 422 && /use “Registrar saída”, no livro/.test(r.body.mensagem), "o que voltou sai pelo livro, não por aqui", r.body);
-  r = await POST(HB, "entregar", geral, { primeiraFolha: 60532, congregacaoId: CENTRAL, pessoa, data: "2027-01-05" });
+  r = await POST(HB, "entregar", geral, { primeiraFolha: 60534, congregacaoId: CENTRAL, pessoa, data: "2027-01-05" });
   ok(r.status === 200, "e sai de novo para outra congregação", r.body);
   r = await GET(HB, "folhas", geral, { bloco: id });
-  ok(r.body.bloco.usadosAntes.ultimaFolha === 60529 && r.body.bloco.livres === 19, "os de antes continuam os 29, na entrega nova também", r.body.bloco);
+  ok(r.body.bloco.usadosAntes.ultimaFolha === 60529 && r.body.bloco.livres === 17, "os de antes continuam os 29, na entrega nova também", r.body.bloco);
   r = await POST(HB, "devolver", geral, { primeiraFolha: 60501, pessoa, parcial: false });
   ok(r.status === 200 && (await bloco(60501)).Situacao === "DEVOLVIDO", "a devolução completa fecha o bloco", r.body);
   r = await registrar(VILA_NOVA, [{ recibo: 60501 }]);

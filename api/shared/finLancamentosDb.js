@@ -52,13 +52,13 @@ const PROCURAVEL = `m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}`;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
 // As entregas às congregações (cada saída do livro), com a faixa de folhas: a fechada pela devolução parcial vai até a folha antes da primeira em
-// branco; a que voltou sem uso (a primeira em branco na primeira folha da entrega) fica de fora. "Aberta" = ainda não voltou. "Comecado" (#316) = o
-// bloco que já estava com a congregação com recibos usados antes do sistema: é o que ela está usando, e a próxima folha sai dele primeiro.
+// branco; a que voltou sem uso (a primeira em branco na primeira folha da entrega) fica de fora. "Aberta" = ainda não voltou. "Uso" (#316) = o
+// lançamento mais novo da congregação no bloco: diz qual ela usou por último (finLancamentos.blocoDeAgora).
 const FAIXAS = (cond) => `
   SELECT s.RegistroId AS SaidaId, s.CongregacaoId, s.BlocoId, b.Numero, s.PrimeiraFolha AS De,
          CASE WHEN e.Parcial = 1 THEN e.PrimeiraFolha - 1 ELSE b.UltimaFolha END AS Ate,
          CASE WHEN e.RegistroId IS NULL THEN 1 ELSE 0 END AS Aberta, b.PrimeiraFolha AS BlocoDe, b.UltimaFolha AS BlocoAte,
-         CASE WHEN s.JaEstava = 1 AND s.PrimeiraFolha > b.PrimeiraFolha THEN 1 ELSE 0 END AS Comecado
+         (SELECT MAX(n.LancamentoId) FROM FinLancamentos n WHERE n.CongregacaoId = s.CongregacaoId AND n.Folha BETWEEN b.PrimeiraFolha AND b.UltimaFolha) AS Uso
   FROM FinLivroBlocos s
   JOIN FinBlocos b ON b.BlocoId = s.BlocoId
   LEFT JOIN FinLivroBlocos e ON e.Tipo = 'ENTRADA' AND e.SaidaId = s.RegistroId
@@ -66,7 +66,7 @@ const FAIXAS = (cond) => `
 
 const faixaDaLinha = (f) => ({
   saidaId: Number(f.SaidaId), blocoId: Number(f.BlocoId), bloco: Number(f.Numero), de: Number(f.De), ate: Number(f.Ate), aberta: Number(f.Aberta) === 1,
-  blocoDe: Number(f.BlocoDe), blocoAte: Number(f.BlocoAte), comecado: Number(f.Comecado) === 1
+  blocoDe: Number(f.BlocoDe), blocoAte: Number(f.BlocoAte), uso: Number(f.Uso || 0)
 });
 
 // a linha de FinLancamentos lida do banco, como a regra pura recebe (valores em centavos)
@@ -112,8 +112,9 @@ async function congregacoesDoEscopo(pool, usuario) {
 }
 
 // A planilha de um mês de uma congregação (já conferida no escopo pela rota): as linhas, a próxima folha, os totais e a tira do bloco.
+// `bloco`: o primeiro recibo do bloco que a tesouraria escolheu na tira (#316; sem ele, ou se já acabou, o usado por último).
 // `podeLancar`: a sessão lança (a congregação ou a Geral); a área só vê. `corrige` (#159): a Geral com o financeiro de verdade (não o só ver)
-async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, corrige = false }) {
+async function planilha(pool, { congregacaoId, mes, bloco = null, podeLancar, geral = false, corrige = false }) {
   const c = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
   if (!c) return { naoExiste: true };
@@ -141,7 +142,7 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
     else if (x.Destino === "LANCADA") lancadasSemDados.push(Number(x.Folha));
     else excecoes.push({ folha: Number(x.Folha), destino: x.Destino, observacao: x.Observacao || null, dia: x.Marcada });
   }
-  const p = regra.montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes });
+  const p = regra.montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes, escolhido: bloco });
   const doMes = (await pool.request().input("c", sql.Int, congregacaoId).input("mes", sql.Date, mes).query(`
     SELECT Folha, Referente, MesSoma, Tipo, Forma, Valor, Voluntaria FROM FinLancamentos WHERE CongregacaoId = @c AND MesSoma = @mes`)).recordset.map(lancamentoDoBanco);
   // a tira: o bloco da próxima folha (ou o da última linha), com o destino de todas as folhas dele
@@ -149,15 +150,17 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
   let tira = null;
   if (blocoDaTira) {
     const fx = faixas.find((f) => f.blocoId === blocoDaTira);
-    const doBloco = (await pool.request().input("b", sql.Int, blocoDaTira).query(`
+    // com os usados antes do sistema (#316), que são do bloco: valem também para a congregação que o recebeu depois
+    const [doBloco, [antes]] = (await pool.request().input("b", sql.Int, blocoDaTira).query(`
       SELECT f.Folha, f.Destino, ${DIA_BRASILIA("f.RegistradoEm")} AS Marcada, l.LancamentoId, l.Dia, l.Referente, l.MesSoma, l.Valor
-      FROM FinFolhas f LEFT JOIN FinLancamentos l ON l.Folha = f.Folha WHERE f.BlocoId = @b`)).recordset;
+      FROM FinFolhas f LEFT JOIN FinLancamentos l ON l.Folha = f.Folha WHERE f.BlocoId = @b;
+      SELECT MAX(PrimeiraFolha) AS ComecaEm FROM FinLivroBlocos WHERE BlocoId = @b AND JaEstava = 1`)).recordsets;
     tira = regra.tiraDoBloco({
       bloco: { blocoId: fx.blocoId, numero: fx.bloco, primeiraFolha: fx.blocoDe, ultimaFolha: fx.blocoAte },
       lancamentos: doBloco.filter((x) => x.LancamentoId).map(lancamentoDoBanco),
       excecoes: doBloco.filter((x) => x.Destino !== "LANCADA").map((x) => ({ folha: Number(x.Folha), dia: x.Marcada })),
       lancadasSemDados: doBloco.filter((x) => x.Destino === "LANCADA" && !x.LancamentoId).map((x) => Number(x.Folha)),
-      proxima: p.proxima, mes, comecaEm: Math.min(...faixas.filter((f) => f.blocoId === blocoDaTira && f.comecado).map((f) => f.de))
+      proxima: p.proxima, mes, comecaEm: antes.ComecaEm === null ? undefined : Number(antes.ComecaEm)
     });
     delete tira.blocoId;
   }
@@ -203,6 +206,7 @@ async function planilha(pool, { congregacaoId, mes, podeLancar, geral = false, c
     // o "Dia do lançamento": hoje no mês de agora; no anterior, o último dia dele (pode ser outro, dentro do mês)
     diaPadrao: mes === agora ? hoje : regra.ultimoDia(mes),
     comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
+    blocos: p.blocos.map((b) => ({ primeiraFolha: b.blocoDe, ultimaFolha: b.blocoAte, proxima: b.folha })),
     marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(doMes, mes), tira,
     paraLigar: Number(contagem[0].n), ligadas
   };
@@ -295,7 +299,7 @@ async function salvar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
         const v = marca ? regra.excecaoNaPlanilha(l) : pix ? regraPix.linhaDaFolhaLigada(l, pix) : regra.validarLinha(l);
         if (!v.ok) return recusa(v.mensagem);
         // a marca vale só na entrega em curso, como na aba Folhas: a folha sem destino de uma entrega que já voltou só se lança
-        if (marca && !fx.aberta) return recusa(`Folha ${n}: o bloco ${milhar(fx.bloco)} já voltou desta entrega; a folha que ficou sem destino só se lança.`);
+        if (marca && !fx.aberta) return recusa(`Folha ${n}: o bloco ${regraBlocos.faixaDoBloco(fx.bloco)} já voltou desta entrega; a folha que ficou sem destino só se lança.`);
         // a folha depois da última usada da entrega em curso vem na sequência (a sem destino que ficou para trás é um pendente e vale)
         if (fx.aberta && (fx.ultima === null || l.folha > fx.ultima)) {
           const proxima = esperada.has(fx.saidaId) ? esperada.get(fx.saidaId) : (fx.ultima === null ? fx.de : fx.ultima + 1);
@@ -513,23 +517,24 @@ async function area(pool, usuario, { mes }) {
     WHERE ${onde}
     ORDER BY c.Nome;
     WITH faixas AS (${FAIXAS("s.CongregacaoId IN (SELECT c.CongregacaoId FROM Congregacoes c WHERE " + onde + ")")})
-    SELECT fx.CongregacaoId, fx.SaidaId, fx.Numero, fx.De, fx.Ate, fx.Aberta, u.Usadas, u.Ultima FROM faixas fx
+    SELECT fx.CongregacaoId, fx.SaidaId, fx.Numero, fx.De, fx.Ate, fx.Aberta, fx.Uso, u.Usadas, u.Ultima FROM faixas fx
     CROSS APPLY (SELECT COUNT(*) AS Usadas, MAX(f.Folha) AS Ultima FROM FinFolhas f WHERE f.Folha BETWEEN fx.De AND fx.Ate) u
     WHERE fx.Aberta = 1 OR u.Usadas < fx.Ate - fx.De + 1
-    ORDER BY fx.Comecado DESC, fx.De`);
+    ORDER BY fx.De`);
   const [congs, faixas] = r.recordsets;
   const porCong = new Map();
   for (const f of faixas) {
     const id = Number(f.CongregacaoId), de = Number(f.De), ate = Number(f.Ate), usadas = Number(f.Usadas), ultima = f.Ultima === null ? null : Number(f.Ultima);
-    const x = porCong.get(id) || { pendentes: 0, agora: null };
+    const x = porCong.get(id) || { pendentes: 0, blocos: [] };
     if (Number(f.Aberta) === 1) {
       if (ultima !== null) x.pendentes += ultima - de + 1 - usadas;
-      if (!x.agora && (ultima === null || ultima < ate)) x.agora = { bloco: Number(f.Numero), folha: ultima === null ? de : ultima + 1 };
+      if (ultima === null || ultima < ate) x.blocos.push({ bloco: Number(f.Numero), folha: ultima === null ? de : ultima + 1, uso: Number(f.Uso || 0) });
     } else x.pendentes += ate - de + 1 - usadas;
     porCong.set(id, x);
   }
   const lista = congs.map((c) => {
-    const x = porCong.get(Number(c.CongregacaoId)) || { pendentes: 0, agora: null };
+    const x = porCong.get(Number(c.CongregacaoId)) || { pendentes: 0, blocos: [] };
+    const agora = regra.blocoDeAgora(x.blocos);   // o mesmo bloco em que a planilha dela abre
     const precisa = [];
     // o dízimo digital primeiro: sem ligar, a congregação não salva (r22)
     const pl = Number(c.ParaLigar) || 0;
@@ -538,7 +543,7 @@ async function area(pool, usuario, { mes }) {
     if (Number(c.Esperando)) precisa.push(Number(c.Esperando) === 1 ? "1 folha do mês posterior sem o nome e o valor" : `${c.Esperando} folhas do mês posterior sem o nome e o valor`);
     return {
       id: Number(c.CongregacaoId), nome: c.Nome, ultimoLancamento: c.Ultimo ? new Date(c.Ultimo).toISOString() : null,
-      lancadoNoMes: regra.centavosDoBanco(c.Total) || 0, folhasNoMes: Number(c.Folhas) || 0, agora: x.agora, precisa,
+      lancadoNoMes: regra.centavosDoBanco(c.Total) || 0, folhasNoMes: Number(c.Folhas) || 0, agora: agora && { bloco: agora.bloco, folha: agora.folha }, precisa,
       // a coluna "Entrega" (o r24; o portão de 03/12, M1): o jeito do repasse no mês ou, sem nenhum, o do mês anterior
       entrega: regraRepasse.entregaTexto({ nMes: Number(c.NMes) || 0, nAnterior: Number(c.NAnterior) || 0, ultimoDia: c.UltimoDia || null })
     };

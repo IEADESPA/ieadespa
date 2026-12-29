@@ -425,6 +425,8 @@ fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site
 
 1. O tesoureiro abre **Finanças › Tesouraria do dia a dia › Lançamentos** e digita as folhas do bloco, **na ordem do papel**.
    No bloco que já estava em uso, a planilha começa no próximo recibo em branco; os de antes não se digitam.
+   Está com mais de um bloco? No alto, toque em **Trocar de bloco** e escolha o que está usando no papel ("60.151 a 60.200 · próximo 60.180").
+   Da próxima vez, vem aberto o usado por último.
 2. Se aparecer "dízimo por Pix para ligar", escreva o recibo na próxima folha em branco, ligue o Pix a essa folha e volte à
    planilha.
 3. **Confira:** o total da tela é o do papel e o do dinheiro contado. Só então toque em **Salvar**.

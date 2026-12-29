@@ -224,7 +224,7 @@
 {/snippet}
 
 {#snippet grade()}
-  <div class="grade" role="group" aria-label={bloco ? `As folhas do bloco ${numero(bloco.numero)}` : "As folhas do bloco"} aria-busy={carregando}>
+  <div class="grade" role="group" aria-label={bloco ? `As folhas do bloco ${textoFaixa(bloco)}` : "As folhas do bloco"} aria-busy={carregando}>
     {#each visiveis as f (f.n)}
       <button type="button" class="folha {f.destino ?? (f.antes ? 'usada-antes' : 'livre')}" class:escolhida={f.n === escolhida && f.destino === null && !f.antes} class:anel={f.n === escolhida && f.destino !== null}
         disabled={!clicavel(f)} aria-pressed={clicavel(f) ? f.n === escolhida : undefined} aria-label={rotuloFolha(f)}
@@ -246,7 +246,7 @@
   {#if bloco}
     <div class="cartao-info">
       <Icone nome="cadeado" tam={17} traco={2} />
-      <p><strong>O bloco {numero(bloco.numero)} voltou {bloco.parcial ? "parcial" : "completo"} à Tesouraria Geral em {diaMes(bloco.devolvidoEm)}.</strong> As folhas dele não mudam mais: ficam só para
+      <p><strong>O bloco {textoFaixa(bloco)} voltou {bloco.parcial ? "parcial" : "completo"} à Tesouraria Geral em {diaMes(bloco.devolvidoEm)}.</strong> As folhas dele não mudam mais: ficam só para
         consulta.{celular ? "" : " Clique numa folha para ver o histórico dela."}</p>
     </div>
   {/if}
@@ -260,7 +260,7 @@
   {#if bloco && faixa}
     <div class="cartao-info estoque">
       <p>
-        <strong>O bloco {numero(bloco.numero)} voltou parcial{bloco.volta ? ` em ${diaMes(bloco.volta.data)}` : ""} e está na Tesouraria Geral.</strong>
+        <strong>O bloco {textoFaixa(bloco)} voltou parcial{bloco.volta ? ` em ${diaMes(bloco.volta.data)}` : ""} e está na Tesouraria Geral.</strong>
         {#if celular}
           As {numero(bloco.livres)} livres ({textoFaixa(faixa)}) podem sair de novo.
         {:else if bloco.volta}
@@ -329,7 +329,7 @@
     <Quadro titulo="A folha que você clicou" nota="só escolha o que aconteceu">
         <div class="formulario">
           <div class="campo">
-            <span class="rot">Folha (bloco {numero(bloco.numero)})</span>
+            <span class="rot">Folha (bloco {textoFaixa(bloco)})</span>
             <span class="auto" class:vazio={escolhida === null} aria-live="polite"><Icone nome="livro" tam={15} traco={2} />{escolhida !== null ? textoFolha(escolhida) : "clique numa folha livre"}</span>
           </div>
           {@render escolhas()}
@@ -341,7 +341,7 @@
         {#if historico}<Historico {historico} {celular} />{/if}
     </Quadro>
     {/if}
-    <Quadro titulo={`As ${numero(folhas.length)} folhas do bloco ${numero(bloco.numero)}`} nota={notaGrade}>
+    <Quadro titulo={`As ${numero(folhas.length)} folhas do bloco ${textoFaixa(bloco)}`} nota={notaGrade}>
       {@render grade()}
       {@render legenda()}
     </Quadro>

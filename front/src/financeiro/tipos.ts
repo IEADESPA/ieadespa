@@ -324,6 +324,8 @@ export interface TiraBloco {
   readonly numero: number; readonly primeiraFolha: number; readonly ultimaFolha: number;
   readonly posicoes: readonly EstadoTira[]; readonly legenda: readonly { readonly estado: EstadoTira; readonly texto: string }[];
 }
+/** #316: um bloco da congregação com recibo em branco, e o próximo a lançar nele */
+export interface BlocoParaLancar { readonly primeiraFolha: number; readonly ultimaFolha: number; readonly proxima: number }
 export interface PlanilhaMes {
   readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null } | null;
   readonly mes: string;
@@ -338,6 +340,8 @@ export interface PlanilhaMes {
   readonly diaPadrao?: string;
   readonly comeca?: number | null;
   readonly proxima?: { readonly folha: number; readonly bloco: number } | null;
+  /** os blocos com recibo em branco: com mais de um, a tesouraria escolhe em qual lança (a `proxima` e a `tira` são do de agora) */
+  readonly blocos?: readonly BlocoParaLancar[];
   readonly marcadasNoAnterior?: readonly number[];
   readonly linhas?: readonly LinhaPlanilha[];
   readonly totais?: TotaisMes;

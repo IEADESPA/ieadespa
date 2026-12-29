@@ -92,3 +92,4 @@
 | 29/12/2026 | #284 | O cargo de quem vai junto quando o ponto de culto vira congregação (PR #297), aprovado; entra em janeiro | 2,0 | 1,7 | −0,3 |
 | 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
 | 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), aprovado; espera o OK do responsável | 1,0 | 0,3 | −0,7 |
+| 29/12/2026 | #227 | Só o pedaço das reuniões: a Diretoria e o Conselho Fiscal contam quem está no cargo pela Estrutura; publica depois da abertura (a #227 inteira foi estimada em 8 h) | — | ~0,4 | — |

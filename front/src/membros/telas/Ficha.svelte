@@ -3,6 +3,7 @@
      Cada parte mostra o que o sistema já sabe da pessoa — o que estava nas abas antigas do perfil foi redistribuído aqui dentro. -->
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
+  import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
   import { dataBr, mesAnoBr, anoDe, idade, telefoneMascarado, iniciais, numero, haQuanto } from "../../comum/formato";
   import Botao from "../../comum/Botao.svelte";
@@ -216,7 +217,7 @@
   {#if !saiu && cuidaDoCadastro()}<Botao tipo="linha" icone="seta" onclick={() => ir({ tela: "transferir", membroId: id })}>Transferência</Botao>{/if}
   <!-- r37-senha: a senha provisória (ninguém gera a própria: o servidor também recusa) -->
   {#if !saiu && cuidaDoCadastro() && String(id) !== sessao.matricula}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "senha", id })}>Senha para entrar</Botao>{/if}
-  {#if !celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
+  {#if !tela.celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
   {#if !celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
 {/snippet}
 

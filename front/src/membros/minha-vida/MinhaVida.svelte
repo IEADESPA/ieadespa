@@ -531,9 +531,9 @@
   h1 { font-size: 22px; font-weight: 800; color: var(--sv-titulo); }
   .quem p { font-size: 13.5px; color: var(--sv-suave); }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-  /* #319: lado a lado só quando o e-mail e o endereço cabem inteiros */
+  /* #319: com o menu da esquerda aberto, lado a lado só quando o e-mail e o endereço cabem inteiros */
   @media (min-width: 641px) { .minha:not(.celular) .centro { container-type: inline-size; } }
-  @container (max-width: 770px) { .duas { grid-template-columns: 1fr; } }
+  @container (max-width: 820px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
   .lista { display: flex; flex-direction: column; }
   .lista :global(.dado:first-child) { border-top: 0; }
   .acao { border: 0; background: transparent; font-weight: 700; font-size: 13.5px; color: var(--sv-suave); cursor: pointer; padding: 6px 4px; }

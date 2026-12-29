@@ -2,6 +2,7 @@
      linha em chips (o nível, a situação e o departamento), a tabela ordenada pelo cabeçalho e "Mostrar 20 / 40 / 80 por página". No celular, cartões. -->
 <script lang="ts">
   import { pedir, qs } from "../../comum/api";
+  import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
   import { numero, partesRealce } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -135,7 +136,7 @@
 {/snippet}
 
 <div class="pessoas" class:celular>
-  {#if !celular}
+  {#if !tela.celular}
     <Cabecalho titulo="Pessoas" {sub}>
       {#snippet acoes()}{#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}{/snippet}
     </Cabecalho>

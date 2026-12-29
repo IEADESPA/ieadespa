@@ -32,7 +32,7 @@
   // o espaço da tela ao lado do menu (#319): com pouco, no tablet ou no notebook com zoom, vale o desenho do celular, que já cabe em 640 px
   let largura = $state(0);
   // a ficha tem o próprio menu à direita; as outras desta lista, colunas lado a lado que não encolhem
-  const ESPACO: Partial<Record<typeof nav.rota.tela, number>> = { ficha: 820, transferir: 820, juntar: 820, repetidas: 900, importar: 900 };
+  const ESPACO: Partial<Record<typeof nav.rota.tela, number>> = { ficha: 820, transferir: 820, juntar: 820, completar: 820, repetidas: 900, importar: 900 };
   const apertada = $derived(poucoEspaco(largura, ESPACO[nav.rota.tela]));
   void lerContadores();
 

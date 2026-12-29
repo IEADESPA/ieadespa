@@ -29,6 +29,10 @@ Resultado de referência (15/12/2026): **528/528**. No build de antes das corre�
 telas do Membros, na Minha vida, nos outros módulos e depois de recarregar; e, com ele aberto, nada fica cortado, apertado nem rolando para
 o lado. Referência: **192/192**; no build de antes, caem os casos do menu em cada tela.
 
+**`SO=tablet`** (issue #319, 29/12/2026): com o menu aberto, em oito larguras de 641 a 1536 px (`LARGURAS=641,1280` escolhe outras), todas as
+telas do Membros e a Minha vida: nada quebra no meio da palavra, corta, passa do cartão nem rola para o lado, a barra do alto cabe e nenhum
+botão do notebook some. Referência: **1314/1314**; no build de antes (o do #315), 1005/1314.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

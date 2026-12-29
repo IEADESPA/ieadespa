@@ -198,7 +198,7 @@
   {:else}
     <div class="modelos" class:local={!geral}>
       {#each ativos as m (m.modeloId)}{@render cartaoModelo(m, !geral)}{/each}
-      {#if geral && !tela.celular}
+      {#if geral && !celular}
         <button type="button" class="modelo novo" onclick={() => (novo = true)}><span class="mais"><Icone nome="mais" tam={26} traco={2.4} /></span><strong>Novo modelo</strong><small>ex.: visitante</small></button>
       {/if}
     </div>
@@ -327,7 +327,12 @@
     <Pilulas rotulo="Carteirinhas" ativa={aba} onescolher={(k) => (aba = k)} cheias={false}
       itens={[{ chave: "modelos", rotulo: "Modelos" }, { chave: "imprimir", rotulo: "Imprimir" }, { chave: "bloqueadas", rotulo: "Bloqueadas", n: (congAtual !== null ? bloqueadas.length : totalBloq) || undefined }]} />
     {#if aba === "modelos"}
-      {#if tela.celular}<Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>{/if}
+      {#if tela.celular}
+        <Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>
+      {:else}
+        {#if geral}<div><Botao tipo="ouro" icone="mais" onclick={() => (novo = true)}>Novo modelo</Botao></div>{/if}
+        {@render formNovo()}
+      {/if}
       {@render listaModelos()}
       {@render listaGuardados()}
     {:else if aba === "imprimir"}

@@ -2,6 +2,7 @@
      o cadastro) e, à direita no notebook (no alto, numa faixa, no celular), os AVISOS SÓ DE MEMBROS com "só o que eu preciso resolver". -->
 <script lang="ts">
   import { pedir, qs } from "../../comum/api";
+  import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
   import { numero, pct, mesCurto, mesLongo } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -295,9 +296,9 @@
         <Escolha rotulo="Recorte" prefixo="Recorte: " valor={ajuste.recorte} opcoes={RECORTES.map((r) => ({ valor: r.valor, rotulo: r.rotulo }))} onescolher={(v) => v && guardar({ recorte: v })} />
         <Escolha rotulo="Agrupar" prefixo="Por " valor={ajuste.agrupar} opcoes={AGRUPAR} onescolher={(v) => v && guardar({ agrupar: v })} />
         <!-- no notebook o "Mostrar" fica na gaveta "Ajustar os gráficos"; no celular, um chip a mais (#163) -->
-        {#if celular}<Escolha rotulo="Mostrar" prefixo="Mostrar: " valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => v && guardar({ modo: v })} />{/if}
+        {#if tela.celular}<Escolha rotulo="Mostrar" prefixo="Mostrar: " valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => v && guardar({ modo: v })} />{/if}
       </div>
-      {#if !celular}<Botao tipo="linha" tam="pequeno" icone="engrenagem" onclick={() => (gaveta = true)}>Ajustar os gráficos</Botao>{/if}
+      {#if !tela.celular}<Botao tipo="linha" tam="pequeno" icone="engrenagem" onclick={() => (gaveta = true)}>Ajustar os gráficos</Botao>{/if}
     </div>
     <div class="legenda">
       <span><i class="c1"></i>{rec.sim} <strong class="sv-num">{ajuste.modo === "pct" ? pct(totSim, totSim + totNao) + "%" : numero(totSim)}</strong></span>

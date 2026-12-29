@@ -558,7 +558,7 @@ const TELAS_MENU = [
 ];
 // as outras telas do Membros, que nunca encolheram o menu (issue #319)
 const TELAS_OUTRAS = [
-  { tela: "cadastrar" }, { tela: "rapido" }, { tela: "transferencias", aba: "chegando" }, { tela: "transferir", membroId: 4101 }, { tela: "desligamentos" }, { tela: "repetidas", aba: "parecidas" },
+  { tela: "cadastrar" }, { tela: "rapido" }, { tela: "transferencias", aba: "chegando" }, { tela: "transferir", membroId: 4101 }, { tela: "desligamentos" }, ...["parecidas", "numeros", "juncoes", "marcar"].map((aba) => ({ tela: "repetidas", aba })),
   { tela: "juntar", a: 4301, b: 4302 }, { tela: "importar" }, { tela: "completar", matricula: 4401, congregacaoId: null }, { tela: "endereco", id: 4101 }, { tela: "senha", id: 4101 }
 ];
 const SUGESTAO = { solicitacaoId: 901, membroId: 4101, nome: "Ana Paula Teste Conceição dos Santos", congregacao: "Jardim das Flores", dataSolicitacao: "2026-10-01T12:00:00Z", status: "PENDENTE",
@@ -601,16 +601,19 @@ const apertos = (page) => page.evaluate(() => {
 const topoCabe = (page) => page.evaluate(() => {
   const fora = [...document.querySelectorAll(".cabecalho-secretaria button, .cabecalho-secretaria input")].filter((b) => b.offsetParent !== null && b.getBoundingClientRect().right > innerWidth + 1).map((b) => `FORA DA TELA ${b.id || b.className}`);
   const t = document.querySelector(".trilha-atual");
-  if (t && t.offsetParent !== null && !/^(Ana Paula|Joana)/.test(t.textContent) && (t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1)) fora.push(`CAMINHO CORTADO "${t.textContent}"`);
+  if (t && t.offsetParent !== null && !/^(Ana Paula|Joana|Gabriel)/.test(t.textContent) && (t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1)) fora.push(`CAMINHO CORTADO "${t.textContent}"`);
   return fora;
 });
-const dadosDoMenu = (e) => { e.sugestoes = [SUGESTAO]; e.camposFicha = CAMPOS_FICHA; e.modelos = e.modelos.map((m) => Object.assign({}, m, { desenho: desenhoPadrao(m.publico) })); };
+const NUMERO = { pendenciaId: 71, matricula: 4401, nome: "Joana Teste Conceição dos Santos", congregacao: "Jardim das Flores", area: "Área 3", abertaEm: "2026-12-10", detalhe: null, nota: "veio sem matrícula", podeConferir: true, fatos: [{ rotulo: "Número de agora", valor: "4401" }] };
+const JUNCAO = { juncaoId: 1, fica: 4101, sai: 4201, nome: "Ana Paula Teste Conceição dos Santos", congregacao: "Jardim das Flores", juntadaDia: "2026-12-10", juntadaPor: "Secretaria Teste", situacao: "FEITA", desfeitaDia: null,
+  registrosMovidos: 2, motivoDesfazer: null, estado: "PODE", prazoAte: "2027-01-09", faltamDias: 18, mexeuEm: null, editadosDepois: [], voltamParaASai: [], ficaSemAoDesfazer: [], semComoAntes: [], podeDesfazer: true };
+const dadosDoMenu = (e) => { e.numeros = [NUMERO]; e.juncoes = [JUNCAO]; e.sugestoes = [SUGESTAO]; e.camposFicha = CAMPOS_FICHA; e.modelos = e.modelos.map((m) => Object.assign({}, m, { desenho: desenhoPadrao(m.publico) })); };
 const irTela = async (s, r) => { await s.page.evaluate((x) => abrirMembrosCasca(x), r); await calmo(s.page); await pausa(300); await calmo(s.page); };
 /** cada tela do Membros, como a Geral, com o menu aberto (quem nunca escolheu): o menu fica e tudo cabe */
 async function telasCabem(rot, largura, telas) {
   const s = await abrir("geral", largura, null, dadosDoMenu);
   for (const r of telas) {
-    const nome = r.tela + (r.secao ? ` (${r.secao})` : r.congregacaoId ? " (imprimir)" : "");
+    const nome = r.tela + (r.secao ? ` (${r.secao})` : r.congregacaoId ? " (imprimir)" : r.aba ? ` (${r.aba})` : "");
     await irTela(s, r);
     const m = await menu(s.page);
     ok(!m.encolhido && m.largura === 280 && m.guardado === null, `${rot}, ${nome}: o menu continua aberto`, m);
@@ -623,7 +626,7 @@ async function telasCabem(rot, largura, telas) {
       const linhas = await s.page.evaluate(() => [...document.querySelectorAll(".botoes > button")].map((b) => Math.round(b.getBoundingClientRect().top)));
       ok(linhas.length === 4 && new Set(linhas).size === (largura >= 1366 ? 1 : 2), `${rot}, ${nome}: os quatro botões da ficha à vista${largura >= 1366 ? ", numa linha só" : ""}`, linhas);
     }
-    await foto(s, `menu-${r.tela}${r.secao || ""}${r.congregacaoId || ""}`, largura);
+    await foto(s, `menu-${r.tela}${r.secao || r.aba || ""}${r.congregacaoId || ""}`, largura);
   }
   ok(!s.erros.length, `${rot}: nenhum erro de script nas telas do Membros`, s.erros);
   return s;
@@ -686,7 +689,12 @@ async function tablet(largura) {
   const rot = `tablet ${largura}`;
   const s = await telasCabem(rot, largura, [...TELAS_MENU, ...TELAS_OUTRAS]);
   await irTela(s, { tela: "carteirinhas", congregacaoId: null });
-  ok(await visivel(s.page, ".modelos button", "Editar o modelo") && await visivel(s.page, ".modelos button", "Novo modelo"), `${rot}: o modelo da carteirinha continua se criando e se editando`);
+  // no espaço apertado vale o desenho do celular, mas nenhuma função do notebook some
+  ok(await visivel(s.page, ".modelos button", "Editar o modelo") && await clicar(s.page, "#membrosRaiz button", "Novo modelo") && await s.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz input")].some((i) => i.offsetParent !== null)), `${rot}: o modelo da carteirinha continua se criando e se editando`);
+  for (const [r, botao] of [[{ tela: "painel" }, "Ajustar os gráficos"], [{ tela: "pessoas" }, "Cadastrar pessoa"], [{ tela: "fila" }, "Cadastro rápido"], [{ tela: "ficha", id: 4101, secao: "resumo" }, "Carteirinha"]]) {
+    await irTela(s, r);
+    ok(await visivel(s.page, "#membrosRaiz button", botao), `${rot}, ${r.tela}: o botão "${botao}" continua à vista`);
+  }
   await s.ctx.close();
   await vidaCabe(rot, largura);
 }

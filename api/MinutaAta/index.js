@@ -12,7 +12,7 @@ const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const { ehGeral } = require("../shared/escopoRotas");
 const { membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
-const { universoDoOrgao } = require("../shared/universo");
+const { universoDoOrgao, presentesNoQuorum } = require("../shared/universo");
 const estatuto = require("../shared/estatuto");
 const { encerrarEnquete, recuperarResultado } = require("../shared/enquetes");
 
@@ -81,7 +81,7 @@ module.exports = async function (context, req) {
     nivel: sessao.orgaoLocalNivel, referenciaId: sessao.orgaoLocalReferenciaId
   });
   const totalUniverso = universo.length;
-  const totalPresentes = presentes.length;
+  const totalPresentes = presentesNoQuorum(sessao.orgaoSigla, presentes.length, totalUniverso);
 
   // v7.14 (revisão) — a enquete que passou do fechamento marcado é encerrada de verdade antes de ir para a minuta (com o resultado da vinculante gravado); a vinculante
   // encerrada sem resultado (caiu entre os passos) tem o resultado refeito. Sem isso, até a rotina das 7h a minuta dizia "em andamento" ou "REPROVADA".
@@ -119,6 +119,7 @@ module.exports = async function (context, req) {
   // que a lei não define pra aquele órgão.
   // Sem ninguém valendo no órgão hoje (os mandatos acabaram depois da reunião), a ata diz só quantos compareceram.
   const linhasQuorum = [totalUniverso ? `${totalPresentes} de ${totalUniverso} do universo do órgão compareceram.` : `Compareceram: ${totalPresentes}.`];
+  if (presentes.length > totalPresentes) linhasQuorum.push("O suplente só conta no lugar de um titular ausente; por isso, a lista de presentes tem mais nomes do que o quórum.");
   const quorumInstalacao = estatuto.avaliarQuorumInstalacao(sessao.orgaoSigla, totalPresentes, totalUniverso);
   if (quorumInstalacao) linhasQuorum.push(quorumInstalacao.mensagem);
   if (sessao.ReformaNucleoFundamental) {

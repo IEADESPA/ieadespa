@@ -7,7 +7,7 @@
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
-const { universoDoOrgao } = require("../shared/universo");
+const { universoDoOrgao, presentesNoQuorum } = require("../shared/universo");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirAlgumaPermissao(req, context, ["reunioes", "assembleia", "cli"]);
@@ -62,7 +62,7 @@ module.exports = async function (context, req) {
   const universo = await universoDoOrgao(pool, orgao);
   const totalAtivos = universo.length;
   // v8.1 (revisão): na Sessão Magna a turma da Academia também bate ponto; o quórum da CLI conta só quem a CLI esperava (EsperadoCLI; nulo = reunião antiga ou outro órgão)
-  const totalPresentesGeral = presencasResult.recordset.filter(f => f.presente && f.esperadoCLI !== false).length;
+  const totalPresentesGeral = presentesNoQuorum(orgao && orgao.sigla, presencasResult.recordset.filter(f => f.presente && f.esperadoCLI !== false).length, totalAtivos);
   const percentualPresenca = totalAtivos > 0 ? Math.round((totalPresentesGeral / totalAtivos) * 100) : 0;
 
   // v2.2 — o quórum aplicável agora vem do QuorumTipo gravado na própria sessão

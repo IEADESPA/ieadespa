@@ -2,10 +2,12 @@
 // do começo ao do fim, e o órgão sem ninguém valendo não abre reunião nem gera falta. As rotas e o universo são os de verdade; o banco é simulado pelo texto
 // da consulta (a virada do dia, no SQL Server de verdade: tools/e2e-localdb/e2e-282-universo-orgaos.js).
 let mockCadeiras = [];
+let mockPostos = [];   // #227: os cargos postos na Estrutura
 let mockAbertas = [];
 let mockSessao = null;
 let mockPresencas = [];
 let mockConsultas = [];
+let mockMembro = null;   // quem registra a presença
 const mockOrgao = { orgaoId: 5, orgaoLocalId: null, sigla: "CONSELHO_FISCAL", nome: "Conselho Fiscal", nivel: null, referenciaId: null, quorumMinimoPct: 50 };
 const mockAtivos = [31, 32, 33].map((membroId) => ({ membroId, nome: `Membro ${membroId}`, situacaoMembro: "EM_COMUNHAO" }));
 jest.mock("../db", () => {
@@ -16,10 +18,16 @@ jest.mock("../db", () => {
     if (/WHERE s\.Status = 'ABERTA'/.test(t)) return { recordset: mockAbertas };
     if (/FROM Sessoes/.test(t)) return { recordset: mockSessao ? [mockSessao] : [] };
     if (/INSERT INTO Presencas/.test(t)) return { recordset: [] };
+    if (/FROM Presencas WHERE SessaoId = @sessaoId AND MembroId = @mat/.test(t)) return { recordset: [] };
     if (/FROM Presencas/.test(t)) return { recordset: mockPresencas };
     if (/FROM Orgaos o WHERE o\.OrgaoId = @id/.test(t)) return { recordset: [mockOrgao] };
     if (/FROM Assentos/.test(t)) return { recordset: mockCadeiras };
-    if (/WHERE MembroId = @mat/.test(t)) return { recordset: [mockAtivos[0]] };
+    if (/FROM EstruturaMandatos/.test(t)) return { recordset: mockPostos };
+    if (/m\.MembroId IN \(/.test(t)) {
+      const ids = /m\.MembroId IN \(([\d,]+)\)/.exec(t)[1].split(",").map(Number);
+      return { recordset: mockPostos.filter((x) => ids.includes(x.MembroId)).map((x) => ({ membroId: x.MembroId, nome: x.Nome, congregacao: "Vila Exemplo", situacaoMembro: x.comunhao || "EM_COMUNHAO" })) };
+    }
+    if (/WHERE MembroId = @mat/.test(t)) return { recordset: [mockMembro || mockAtivos[0]] };
     if (/FROM MembroReferencia/.test(t)) return { recordset: mockAtivos };
     return { recordset: [] };
   };
@@ -49,7 +57,7 @@ const rodou = (padrao) => mockConsultas.filter((c) => padrao.test(c.sql));
 const CADEIRA = { membroId: 40, nome: "Conselheiro De Mentira", situacaoMembro: "EM_COMUNHAO" };
 
 beforeEach(() => {
-  mockCadeiras = []; mockAbertas = []; mockSessao = null; mockPresencas = []; mockConsultas = [];
+  mockCadeiras = []; mockPostos = []; mockAbertas = []; mockSessao = null; mockPresencas = []; mockConsultas = []; mockMembro = null;
   resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao });
 });
 
@@ -84,8 +92,12 @@ describe("AbrirReuniao", () => {
   test("o órgão central sem ninguém valendo não abre, e a mensagem diz onde pôr os nomes", async () => {
     const r = await abrir();
     expect(r.body.sucesso).toBe(false);
-    expect(r.body.mensagem).toBe("A reunião não abre: ninguém tem cadeira valendo hoje no órgão Conselho Fiscal. Ponha os nomes em Órgãos, na parte \"Cadeiras (Assentos)\", e tente de novo.");
+    expect(r.body.mensagem).toBe("A reunião não abre: nenhum titular do órgão Conselho Fiscal está no cargo hoje. Veja no Painel da Estrutura os cargos vagos e ponha os nomes. Se já foram postos, confira se algum espera a confirmação ou ainda não começou.");
     expect(rodou(/INSERT INTO Sessoes/)).toEqual([]);
+  });
+  test("no órgão que só tem cadeira em Órgãos (o CEI), a mensagem aponta para lá", async () => {
+    resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao, sigla: "CEI", nome: "CEI" });
+    expect((await abrir()).body.mensagem).toBe("A reunião não abre: ninguém tem cadeira valendo hoje no órgão CEI. Ponha os nomes em Órgãos, na parte \"Cadeiras (Assentos)\", e tente de novo.");
   });
   test("com uma cadeira valendo, abre", async () => {
     mockCadeiras = [CADEIRA];
@@ -138,5 +150,110 @@ describe("a reunião que já estava aberta num órgão que ficou sem ninguém", 
     const xml = await require("jszip").loadAsync(r.body).then((z) => z.file("word/document.xml").async("string"));
     expect(xml).toContain("Compareceram: 1.");
     expect(xml).not.toContain("do universo do órgão");
+  });
+});
+
+// #227 — a reunião da Diretoria e do Conselho Fiscal soma os dois lugares: a cadeira de Órgãos e o cargo posto na Estrutura.
+describe("quem está no cargo pela Estrutura (#227)", () => {
+  const posto = (MembroId, Cargo, mais = {}) => ({ MembroId, Nome: `Posto ${MembroId}`, Situacao: "ATIVO", DataAdmissao: "2020-01-01", Cargo, Confirmado: 1, ...mais });
+  const cadeira = (membroId, cargoOuFuncao) => ({ membroId, nome: `Cadeira ${membroId}`, situacaoMembro: "EM_COMUNHAO", cargoOuFuncao });
+  const quem = async (sigla, opcoes) => (await universo.universoDoOrgao(await getPool(), { orgaoId: 5, sigla }, opcoes)).map((m) => m.membroId).sort();
+  const TITULARES = [posto(51, "1º Titular do Conselho Fiscal"), posto(52, "2º Titular do Conselho Fiscal"), posto(53, "3º Titular do Conselho Fiscal")];
+  const SUPLENTE = posto(54, "1º Suplente do Conselho Fiscal");
+  afterEach(() => { universo.REGRAS.suplenteDoConselhoSempreConta = false; });
+
+  test("só na Estrutura, só em Órgãos e nos dois: cada pessoa uma vez, cada cargo no seu órgão", async () => {
+    mockPostos = [posto(51, "Presidente"), posto(52, "Secretário Geral"), posto(60, "1º Titular do Conselho Fiscal")];
+    mockCadeiras = [cadeira(52, "SECRETARIO_1"), cadeira(53, "TESOUREIRO_1")];
+    expect(await quem("DIRETORIA_EXECUTIVA")).toEqual([51, 52, 53]);
+  });
+  test("a pessoa vem com o nome e a congregação", async () => {
+    mockPostos = [posto(51, "Presidente")];
+    expect(await universo.universoDoOrgao(await getPool(), { orgaoId: 5, sigla: "DIRETORIA_EXECUTIVA" }))
+      .toEqual([expect.objectContaining({ membroId: 51, nome: "Posto 51", congregacao: "Vila Exemplo", situacaoMembro: "EM_COMUNHAO" })]);
+  });
+  test("não conta: quem espera a confirmação, quem não é ativo e quem está sem comunhão", async () => {
+    mockPostos = [posto(51, "Presidente", { Confirmado: 0 }), posto(52, "Secretário Geral", { Situacao: "INATIVO" }), posto(53, "Tesoureiro Geral", { comunhao: "SEM_COMUNHAO" })];
+    expect(await quem("DIRETORIA_EXECUTIVA")).toEqual([]);
+  });
+  test("a data: pergunta ao banco quem está no cargo hoje, no dia de Belém (o de 01/01 só conta em 01/01)", async () => {
+    jest.useFakeTimers({ now: new Date("2027-01-01T01:00:00Z"), doNotFake: ["nextTick", "setImmediate"] });   // 31/12, 22h em Belém
+    try { await quem("DIRETORIA_EXECUTIVA"); } finally { jest.useRealTimers(); }
+    expect(rodou(/FROM EstruturaMandatos/).map((c) => [c.inputs.de, c.inputs.ate])).toEqual([["2026-12-31", "2026-12-31"]]);
+  });
+  test("os outros órgãos não leem a Estrutura", async () => {
+    mockPostos = [posto(51, "Presidente")];
+    expect(await quem("CEI")).toEqual([]);
+    expect(rodou(/FROM EstruturaMandatos/)).toEqual([]);
+  });
+
+  test("o suplente do Conselho não é esperado; pode registrar a presença; titular nos dois lugares continua titular", async () => {
+    mockPostos = [...TITULARES, SUPLENTE];
+    mockCadeiras = [cadeira(55, "SUPLENTE_2"), cadeira(51, "SUPLENTE_3")];
+    expect(await quem("CONSELHO_FISCAL")).toEqual([51, 52, 53]);
+    expect(await quem("CONSELHO_FISCAL", { comSuplentes: true })).toEqual([51, 52, 53, 54, 55]);
+  });
+  test("virando a regra, o suplente é esperado como os titulares", async () => {
+    universo.REGRAS.suplenteDoConselhoSempreConta = true;
+    mockPostos = [...TITULARES, SUPLENTE];
+    expect(await quem("CONSELHO_FISCAL")).toEqual([51, 52, 53, 54]);
+  });
+  test("o suplente do CEI continua contando, como hoje", async () => {
+    mockCadeiras = [cadeira(61, "TITULAR_1"), cadeira(62, "SUPLENTE_1")];
+    expect(await quem("CEI")).toEqual([61, 62]);
+  });
+
+  test("abrir: com o Presidente só na Estrutura abre; no Conselho só com suplente, não", async () => {
+    mockPostos = [posto(51, "Presidente")];
+    resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao, sigla: "DIRETORIA_EXECUTIVA", nome: "Diretoria Executiva" });
+    expect((await abrir()).status).toBe(201);
+    mockPostos = [SUPLENTE];
+    resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao });
+    expect((await abrir()).body.mensagem).toMatch(/nenhum titular do órgão Conselho Fiscal está no cargo hoje/);
+  });
+
+  describe("a reunião do Conselho, com 3 titulares e 1 suplente", () => {
+    const presente = (membroId) => ({ membroId, nome: `Posto ${membroId}`, presente: true, faltaJustificada: false });
+    const faltas = () => rodou(/INSERT INTO Presencas/).map((c) => c.inputs.mat).sort();
+    const quorum = async () => (await chamar("ListarFrequencia", { sessaoId: "7", metodo: "GET" })).body.quorum;
+    beforeEach(() => {
+      mockPostos = [...TITULARES, SUPLENTE];
+      mockSessao = { sessaoId: 7, orgaoId: 5, orgaoLocalId: null, status: "ABERTA", sigla: "CONSELHO_FISCAL", orgaoSigla: "CONSELHO_FISCAL", orgaoNome: "Conselho Fiscal",
+        SessaoId: 7, OrgaoId: 5, OrgaoLocalId: null, dataSessao: "2027-01-10", Status: "ENCERRADA", TipoSessao: "ORDINARIA" };
+    });
+    test.each([
+      ["o suplente que não foi chamado não leva falta", false, [51, 52], [53]],
+      ["o suplente no lugar do titular: a falta é só do titular", false, [51, 52, 54], [53]],
+      ["virando a regra, o suplente ausente leva falta", true, [51, 52], [53, 54]]
+    ])("faltas: %s", async (_nome, sempre, vieram, esperadas) => {
+      universo.REGRAS.suplenteDoConselhoSempreConta = sempre;
+      mockPresencas = vieram.map(presente);
+      expect((await chamar("EncerrarReuniao", { sessaoId: "7" })).body.sucesso).toBe(true);
+      expect(faltas()).toEqual(esperadas);
+    });
+    test.each([
+      ["2 titulares", false, [51, 52], 2, 3],
+      ["2 titulares e o suplente no lugar do 3º", false, [51, 52, 54], 3, 3],
+      ["os 3 titulares e o suplente: ele não soma", false, [51, 52, 53, 54], 3, 3],
+      ["virando a regra: 3 titulares sem o suplente", true, [51, 52, 53], 3, 4],
+      ["virando a regra: os quatro", true, [51, 52, 53, 54], 4, 4]
+    ])("quórum: %s", async (_nome, sempre, vieram, totalPresentes, totalAtivos) => {
+      universo.REGRAS.suplenteDoConselhoSempreConta = sempre;
+      mockPresencas = vieram.map(presente);
+      expect(await quorum()).toMatchObject({ totalPresentes, totalAtivos });
+    });
+    test("a presença: o suplente entra na lista; quem não é do Conselho, não", async () => {
+      mockAbertas = [{ ...mockSessao, sessaoId: 8, senhaAcesso: "senha-282" }];   // outra reunião: a rota lembra a lista de cada uma por 2 minutos
+      const registrar = async (matricula) => { mockMembro = { membroId: matricula, nome: `Posto ${matricula}` }; return (await chamar("RegistrarPresenca", { corpo: { matricula, senha: "senha-282" } })).body.sucesso; };
+      expect(await registrar(54)).toBe(true);
+      expect(await registrar(31)).toBe(false);
+    });
+    test("a minuta da ata: 3 de 3, e diz por que há um nome a mais", async () => {
+      mockPresencas = [51, 52, 53, 54].map(presente);
+      const r = await chamar("MinutaAta", { sessaoId: "7", metodo: "GET" });
+      const xml = await require("jszip").loadAsync(r.body).then((z) => z.file("word/document.xml").async("string"));
+      expect(xml).toContain("3 de 3 do universo do órgão compareceram.");
+      expect(xml).toContain("O suplente só conta no lugar de um titular ausente");
+    });
   });
 });

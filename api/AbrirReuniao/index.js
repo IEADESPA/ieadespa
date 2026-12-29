@@ -17,7 +17,7 @@
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
-const { universoDoOrgao } = require("../shared/universo");
+const { universoDoOrgao, pelaEstrutura } = require("../shared/universo");
 const { resolverOrgao, membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
 const afm = require("../shared/afm");
 const { ehGeral } = require("../shared/escopoRotas");
@@ -158,7 +158,11 @@ module.exports = async function (context, req) {
   // #282 — o órgão central formado por cadeiras (Diretoria, Conselho Fiscal, CEI, Conselho Consultivo) só se reúne com alguém valendo. A CLI e o Colégio de
   // Dirigentes têm composição calculada, e o órgão local, a do território: abrem como sempre.
   if (orgao.orgaoId && orgao.sigla !== "CLI" && orgao.sigla !== "COLEGIO_DIRIGENTES" && !universoNovo.length) {
-    context.res = { status: 200, body: { sucesso: false, mensagem: `A reunião não abre: ninguém tem cadeira valendo hoje no órgão ${orgao.nome}. Ponha os nomes em Órgãos, na parte "Cadeiras (Assentos)", e tente de novo.` } };
+    // #227 — os nomes da Diretoria e do Conselho Fiscal se põem na Estrutura; os dos outros órgãos, em Órgãos
+    const mensagem = pelaEstrutura(orgao.sigla)
+      ? `A reunião não abre: ${orgao.sigla === "CONSELHO_FISCAL" ? "nenhum titular" : "ninguém"} do órgão ${orgao.nome} está no cargo hoje. Veja no Painel da Estrutura os cargos vagos e ponha os nomes. Se já foram postos, confira se algum espera a confirmação ou ainda não começou.`
+      : `A reunião não abre: ninguém tem cadeira valendo hoje no órgão ${orgao.nome}. Ponha os nomes em Órgãos, na parte "Cadeiras (Assentos)", e tente de novo.`;
+    context.res = { status: 200, body: { sucesso: false, mensagem } };
     return;
   }
 

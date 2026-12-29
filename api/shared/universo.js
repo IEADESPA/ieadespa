@@ -8,8 +8,9 @@
 //   (Diretoria, Conselho Fiscal, CEI, Dirigente de Congregação, Líder Geral).
 // - Demais órgãos centrais (Diretoria, Conselho Fiscal, CEI, Conselho
 //   Consultivo...): quem ocupa cadeira valendo hoje NAQUELE órgão (aba
-//   Órgãos → Cadeiras). Sem ninguém valendo, a lista é vazia, e AbrirReuniao
-//   pede que se ponham os nomes (#282).
+//   Órgãos → Cadeiras); na Diretoria e no Conselho Fiscal, também quem está no
+//   cargo pela Estrutura (#227), cada pessoa uma vez. Sem ninguém valendo, a
+//   lista é vazia, e AbrirReuniao pede que se ponham os nomes (#282).
 //
 // v1.6 — Suspensão automática de direitos (Art. 11/23): Sem Comunhão ou sob
 // processo disciplinar ativo tira a pessoa do universo de QUALQUER órgão, não
@@ -22,11 +23,33 @@ const estatuto = require("./estatuto");
 const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
+const cargosDaGeral = require("./cargosDaGeral");
 const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // #282 — a cadeira (Assentos a) que vale hoje, no dia de Belém: aberta, já começada e com o mandato por vencer.
 const CADEIRA_VALENDO = `a.DataFim IS NULL AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})`;
+
+// #227 — O SUPLENTE DO CONSELHO FISCAL NA REUNIÃO, a regra num ponto só. `false`: ele só conta quando substitui um titular (pode registrar a presença e entra
+// no quórum no lugar de quem faltou, mas não é esperado nem leva falta). `true`: é esperado em toda reunião, como o titular. O padrão vem do Estatuto, Art. 43
+// §1º (bastam os titulares para o Conselho funcionar; o suplente ocupa a vaga) e do voto do Financeiro, que é só dos titulares (finAberturaDb.js).
+const REGRAS = { suplenteDoConselhoSempreConta: false };
+const ehSuplenteDoConselho = (sigla, cadeira) => sigla === cargosDaGeral.CONSELHO && /^SUPLENTE/i.test(cadeira || "");
+// Quantos dos presentes contam no quórum: no Conselho, o suplente entra no lugar de quem faltou, nunca além do número de esperados.
+const presentesNoQuorum = (sigla, presentes, esperados) => (sigla === cargosDaGeral.CONSELHO && esperados > 0 ? Math.min(presentes, esperados) : presentes);
+
+// #227 — quem está hoje num cargo da Diretoria ou do Conselho Fiscal pela Estrutura, com as colunas do universo.
+const pelaEstrutura = (sigla) => sigla === cargosDaGeral.DIRETORIA || sigla === cargosDaGeral.CONSELHO;
+async function postosPelaEstrutura(pool, sigla) {
+  const postos = pelaEstrutura(sigla) ? await cargosDaGeral.ocupantes(() => pool.request(), { orgao: sigla }) : [];
+  if (!postos.length) return [];
+  const r = await pool.request().query(`
+    SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro
+    FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
+    WHERE m.MembroId IN (${postos.map((p) => p.membroId).join(",")})`);
+  const cadeira = new Map(postos.map((p) => [p.membroId, p.cadeira]));
+  return r.recordset.map((m) => ({ ...m, cargoOuFuncao: cadeira.get(Number(m.membroId)) }));
+}
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO
 // (ainda não é membro) "não votam em nada e não contam em nada" — saem de todo universo, também da presença e do quórum das reuniões de todo órgão ("não
@@ -174,6 +197,7 @@ async function composicaoColegioDirigentes(pool) {
 // v8.1 — `opcoes.magnaAFM`: na Sessão Magna da AFM (Regimento Art. 69, integrada à reunião da CLI) esperam-se duas turmas ao mesmo tempo — quem compõe a CLI E todo
 // obreiro com matrícula ativa na Academia. Cada pessoa volta marcada com esperadoCLI/esperadoAFM: um único registro de presença vale para as duas (Art. 69 §1º, I) e a
 // falta de quem está nas duas conta nas duas (falta dupla, §1º, II). Sem a opção, a CLI devolve só a composição (esperadoCLI = true) — é o que o quórum usa.
+// #227 — `opcoes.comSuplentes`: também o suplente do Conselho Fiscal que não é esperado mas pode vir no lugar de um titular (a lista de quem registra a presença).
 async function universoDoOrgao(pool, orgao, opcoes = {}) {
   const idsSobDisciplina = await disciplina.membrosSobDisciplina(pool);
 
@@ -258,13 +282,16 @@ async function universoDoOrgao(pool, orgao, opcoes = {}) {
   }
 
   const porAssento = await pool.request().input("orgaoId", sql.Int, orgao.orgaoId).query(`
-    SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro
+    SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro, a.CargoOuFuncao AS cargoOuFuncao
     FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     WHERE a.OrgaoId = @orgaoId AND ${CADEIRA_VALENDO}
   `);
-  return porAssento.recordset.filter(m => emComunhaoAtiva(m, idsSobDisciplina));
+  const lugares = porAssento.recordset.concat(await postosPelaEstrutura(pool, orgao.sigla));
+  const suplente = (m) => ehSuplenteDoConselho(orgao.sigla, m.cargoOuFuncao);
+  const contam = REGRAS.suplenteDoConselhoSempreConta || opcoes.comSuplentes ? lugares : lugares.filter((m) => !suplente(m));
+  return [...new Map(contam.map((m) => [Number(m.membroId), m])).values()].filter(m => emComunhaoAtiva(m, idsSobDisciplina));
 }
 
-module.exports = { universoDoOrgao, membrosComCartaMudancaEmitida, composicaoCLI, composicaoColegioDirigentes };
+module.exports = { REGRAS, presentesNoQuorum, pelaEstrutura, universoDoOrgao, membrosComCartaMudancaEmitida, composicaoCLI, composicaoColegioDirigentes };

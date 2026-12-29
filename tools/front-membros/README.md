@@ -25,6 +25,10 @@ e o cadeado da local de uma congregação só.
 
 Resultado de referência (15/12/2026): **528/528**. No build de antes das correções do portão, 481/528: as 47 falhas são os achados.
 
+**`SO=menu`** (issue #312, 29/12/2026): no notebook, a 1366 e a 1280 px, o menu da esquerda fica como a pessoa deixou pelo ☰ em todas as
+telas do Membros, na Minha vida, nos outros módulos e depois de recarregar; e, com ele aberto, nada fica cortado, apertado nem rolando para
+o lado. Referência: **190/190**; no build de antes, caem os casos do menu em cada tela.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

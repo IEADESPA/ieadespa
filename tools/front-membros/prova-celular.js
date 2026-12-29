@@ -17,6 +17,7 @@ const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { novoEstado, responder } = require("./dados-celular.js");
+const { desenhoPadrao } = require("../../api/shared/carteirinha.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const FOTOS = process.env.FOTOS || "";
@@ -547,6 +548,110 @@ async function minhaVida(largura) {
   await fim(s, rot);
 }
 
+// ---------------------------------------------------------------- o menu da esquerda no notebook (issue #312): fica como a pessoa deixou
+const TELAS_MENU = [
+  { tela: "painel" }, ...["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"].map((secao) => ({ tela: "ficha", id: 4101, secao })),
+  { tela: "fila" }, { tela: "sugestoes" },
+  { tela: "carteirinhas", congregacaoId: null }, { tela: "carteirinhas", congregacaoId: 7 }, { tela: "editor", modeloId: 51 }, { tela: "pessoas" }
+];
+const SUGESTAO = { solicitacaoId: 901, membroId: 4101, nome: "Ana Paula Teste Conceição dos Santos", congregacao: "Jardim das Flores", dataSolicitacao: "2026-10-01T12:00:00Z", status: "PENDENTE",
+  podeAplicar: true, temAnexo: true, campos: [
+    { campoId: 1, nomeCampo: "email", rotulo: "E-mail", valorAnterior: "ana.paula.teste@exemplo.invalid", valorProposto: "ana.paula.conceicao.teste@exemplo.invalid", status: "PENDENTE", podeAplicar: true, podeRecusar: true },
+    { campoId: 2, nomeCampo: "nome", rotulo: "Nome completo", valorAnterior: "Ana Paula Teste", valorProposto: "Ana Paula Teste Conceição dos Santos", status: "PENDENTE", podeAplicar: true, podeRecusar: true }
+  ] };
+const campo = (chave, rotulo, grupo, tipo, valor, extra = {}) => Object.assign({ chave, rotulo, grupo, tipo, opcoes: null, valor, pode: true, motivo: null }, extra);
+const CAMPOS_FICHA = [
+  campo("nome", "Nome completo", "Dados pessoais", "texto", "Ana Paula Teste Conceição dos Santos"), campo("cpf", "CPF", "Dados pessoais", "cpf", "***.456.789-**", { pode: false, motivo: "só a Secretaria Geral muda" }),
+  campo("dataNascimento", "Nascimento", "Dados pessoais", "data", "1988-04-12"), campo("nomeMae", "Nome da mãe", "Filiação", "texto", "Maria Teste Conceição dos Santos"),
+  campo("telefone", "Celular", "Contato", "telefone", "63900000000"), campo("email", "E-mail", "Contato", "email", "ana.paula.conceicao.teste@exemplo.invalid"),
+  campo("dataBatismoAguas", "Batismo nas águas", "Vida espiritual", "data", "2010-03-07"), campo("departamentoId", "Departamento", "Na igreja", "departamento", "1")
+];
+const menu = (page) => page.evaluate(() => {
+  const sb = document.getElementById("sidebar");
+  return { encolhido: sb.classList.contains("recolhido"), largura: Math.round(sb.getBoundingClientRect().width), guardado: localStorage.getItem("ieadespaMenuRecolhido") };
+});
+// o aperto que o `cortes` não pega no notebook: a caixa que rola de lado por dentro (o conteúdo da casca rola sozinho: a página inteira nunca acusa), o
+// texto numa caixa sem largura (o nome escrito letra a letra), o botão que passa da borda do cartão e o nome ou o detalhe cortado com "…"
+const apertos = (page) => page.evaluate(() => {
+  const out = [], raiz = document.querySelector("#membrosRaiz .sv, #mvFicha .sv");
+  const caixas = raiz ? [raiz, ...raiz.querySelectorAll("*")] : [];
+  for (let p = raiz && raiz.parentElement; p; p = p.parentElement) caixas.push(p);
+  for (const el of caixas) {
+    if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(`${el.tagName}.${el.className} [cabe ${el.clientWidth}, precisa ${el.scrollWidth}]`);
+  }
+  for (const el of raiz ? raiz.querySelectorAll("*") : []) {
+    if (el.offsetParent === null || el.closest("svg, .escondido, input[type=file]")) continue;
+    const r = el.getBoundingClientRect(), t = (el.textContent || "").trim().slice(0, 48), cs = getComputedStyle(el);
+    if (r.width < 2 && r.height > 2 && t && cs.position !== "absolute") out.push(`SEM LARGURA ${el.tagName}.${el.className} "${t}"`);
+    const cartao = el.tagName === "BUTTON" && el.closest(".cartao-base, .cartao, .caixa");
+    if (cartao && r.right > cartao.getBoundingClientRect().right + 1) out.push(`PASSA DO CARTÃO "${t}"`);
+    if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push(`RETICÊNCIAS ${el.tagName}.${el.className} "${t}"`);
+  }
+  return raiz ? out : ["a tela não abriu"];
+});
+async function menuFixo(largura) {
+  const rot = `menu ${largura}`;
+  const dados = (e) => { e.sugestoes = [SUGESTAO]; e.camposFicha = CAMPOS_FICHA; e.modelos = e.modelos.map((m) => Object.assign({}, m, { desenho: desenhoPadrao(m.publico) })); };
+  const irTela = async (s, r) => { await s.page.evaluate((x) => abrirMembrosCasca(x), r); await calmo(s.page); await pausa(300); await calmo(s.page); };
+  // quem nunca escolheu: aberto em todas as telas, e tudo cabe
+  let s = await abrir("geral", largura, null, dados);
+  for (const r of TELAS_MENU) {
+    const nome = r.tela + (r.secao ? ` (${r.secao})` : r.congregacaoId ? " (imprimir)" : "");
+    await irTela(s, r);
+    const m = await menu(s.page);
+    ok(!m.encolhido && m.largura === 280 && m.guardado === null, `${rot}, ${nome}: o menu continua aberto`, m);
+    await semCortes(s, `${rot}, ${nome}`);
+    const aperto = await apertos(s.page);
+    ok(!aperto.length, `${rot}, ${nome}: nada apertado nem rolando para o lado`, aperto);
+    await foto(s, `menu-${r.tela}${r.secao || ""}${r.congregacaoId || ""}`, largura);
+  }
+  ok(!s.erros.length, `${rot}: nenhum erro de script nas telas do Membros`, s.erros);
+  ok(!s.erros.length, `${rot}: nenhum erro de script nas telas do Membros`, s.erros);
+  // o ☰ encolhe, a escolha fica guardada, vale nas outras telas, fora do módulo e depois de recarregar; de novo, abre
+  for (const [encolhido, guardado] of [[true, "1"], [false, "0"]]) {
+    const certo = (m) => m.encolhido === encolhido && m.guardado === guardado;
+    const como = encolhido ? "encolhido" : "aberto";
+    await s.page.click("#btnRecolherMenu");
+    let m = await menu(s.page);
+    ok(certo(m), `${rot}: o ☰ deixa o menu ${como} e guarda a escolha`, m);
+    for (const r of [{ tela: "pessoas" }, { tela: "painel" }, { tela: "fila" }, { tela: "pessoas" }]) {
+      await irTela(s, r);
+      m = await menu(s.page);
+      ok(certo(m), `${rot}, ${r.tela}: continua ${como}`, m);
+    }
+    for (const modulo of ["financeiro", "territorio"]) {
+      await s.page.evaluate((x) => { sairDoModulo(); entrarModulo(x); }, modulo);
+      await calmo(s.page); await pausa(200);
+      m = await menu(s.page);
+      ok(certo(m), `${rot}, módulo ${modulo}: continua ${como}`, m);
+    }
+    await s.page.reload({ waitUntil: "load" });
+    await calmo(s.page);
+    await s.page.evaluate(() => entrarModulo("membresia"));
+    await irTela(s, { tela: "painel" });
+    m = await menu(s.page);
+    ok(certo(m), `${rot}: depois de recarregar, continua ${como}`, m);
+  }
+  await s.ctx.close();
+  // a Minha vida, em cada parte do menu da direita
+  s = await abrir("membro", largura, "minhavida");
+  const partes = await s.page.evaluate(() => [...document.querySelectorAll("#mvFicha nav.sub button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));
+  ok(partes.length >= 6, `${rot}, Minha vida: as partes no menu da direita`, partes);
+  for (const parte of partes) {
+    // estas duas saem da ficha: a página cheia (a prova dela é tools/front-financeiro/prova-contribuicoes.js) e a tela antiga da Escola Bíblica
+    if (/^(Minhas contribuições|Escola Bíblica)/.test(parte)) continue;
+    await clicar(s.page, "#mvFicha nav.sub button", parte);
+    const m = await menu(s.page);
+    ok(!m.encolhido && m.largura === 276 && m.guardado === null, `${rot}, Minha vida, ${parte}: o menu continua aberto`, m);
+    await semCortes(s, `${rot}, Minha vida, ${parte}`);
+    const aperto = await apertos(s.page);
+    ok(!aperto.length, `${rot}, Minha vida, ${parte}: nada apertado nem rolando para o lado`, aperto);
+    await foto(s, `menu-vida-${partes.indexOf(parte)}`, largura);
+  }
+  ok(!s.erros.length, `${rot}, Minha vida: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -558,6 +663,7 @@ async function minhaVida(largura) {
   try {
     for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
+    if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {
         if (so && !so.includes(nome)) continue;

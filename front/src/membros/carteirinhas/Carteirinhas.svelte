@@ -447,4 +447,6 @@
   .celular .fila li { grid-template-columns: 22px 32px minmax(0, 1fr) auto; }
   .celular .fila .detalhe { grid-column: 3 / -1; white-space: normal; }
   @media (max-width: 1100px) { .dupla { grid-template-columns: 1fr; } }
+  /* #312: com o menu da esquerda aberto, o nome e o detalhe que não cabem numa linha descem para a segunda, inteiros */
+  @media (min-width: 641px) { .fila .nome, .detalhe { white-space: normal; } }
 </style>

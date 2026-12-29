@@ -506,11 +506,12 @@
   .foto span { font-size: 11px; margin-top: 6px; opacity: .8; }
   .foto img { width: 100%; height: 100%; object-fit: cover; }
   .quem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  .linha1 { display: flex; align-items: flex-start; gap: 12px; }
-  .nomes { flex: 1; min-width: 0; }
+  /* #312: com o menu da esquerda aberto, os botões descem para baixo do nome quando não cabem ao lado dele */
+  .linha1 { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  .nomes { flex: 1 1 260px; min-width: 0; }
   h1 { font-size: 24px; font-weight: 800; color: var(--sv-titulo); line-height: 1.2; overflow-wrap: anywhere; }
   .nomes p { font-size: 14px; color: var(--sv-suave); margin-top: 2px; }
-  .botoes { display: flex; gap: 8px; flex: none; }
+  .botoes { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .fatos { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 2px; }
   .fatos div { display: flex; flex-direction: column; gap: 2px; }
@@ -572,6 +573,18 @@
   .tit-sec { font-size: 19px; font-weight: 800; color: var(--sv-titulo); }
   .ficha-cel .resumo, .ficha-cel .duas { grid-template-columns: 1fr; }
   @media (max-width: 1180px) { .resumo, .duas { grid-template-columns: 1fr; } }
+  /* #312: o menu aberto toma 204 px a mais que o encolhido; a coluna única entra antes, e o "Mostrar" desce quando partiria o CPF ao meio */
+  @media (max-width: 1400px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
+  @media (max-width: 1320px) { :global(body:has(.sidebar:not(.recolhido))) .resumo { grid-template-columns: 1fr; } }
+  /* até 1400 px, os quatro botões numa linha só; e a nota do cartão estreito vai para baixo do título */
+  @media (max-width: 1400px) { .botoes :global(.botao) { padding: 0 12px; } }
+  @media (min-width: 641px) {
+    .lado :global(.cartao > .topo) { flex-wrap: wrap; }
+    .lado :global(.cartao > .topo > h2) { flex: 1 1 auto; }
+  }
+  .resumo :global(.dado:has(.cpf)) { flex-wrap: wrap; gap: 4px 12px; }
+  .resumo :global(.dado:has(.cpf) .val) { flex: 1 1 140px; }
+  .resumo :global(.dado:has(.cpf) .acao) { margin-left: auto; }
   .sub-cart { margin: 6px 0 0; font-size: 13px; color: var(--sv-suave); }
   .foto-caixa { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
   .trocar-foto { position: relative; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; }

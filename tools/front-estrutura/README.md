@@ -11,8 +11,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `prova-telas.js` e `dados-telas.js`: a 2ª passada (os dados de mentira das telas que a 1ª não abria; o resto vem de
   `dados-celular.js`).
 - `prova-tabelas-celular.js`: as tabelas das telas antigas no celular (#305). Lê do código todas as `.tabela-frequencia`, desenha cada
-  uma e confere que ela rola de lado, que a última coluna aparece e que a página não rola; nas cadeiras dos Órgãos, com o toque do
-  dedo. A 1280 px, `SALVAR=<arquivo>` grava as medidas de uma versão e `COMPARAR=<arquivo>` confere as da outra.
+  uma e confere que ela rola de lado, que a última coluna aparece e que a página não rola; nas cadeiras dos Órgãos e nas 6 tabelas
+  do Território (as telas de verdade), com o toque do dedo. A 1280 px, `SALVAR=<arquivo>` grava as medidas de uma versão e `COMPARAR=<arquivo>` confere as da outra.
 
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
 

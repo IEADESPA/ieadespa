@@ -1,18 +1,35 @@
 // prova-tabelas-celular.js — as tabelas das telas antigas no celular (#305): a 360 e a 390 px a tabela rola de lado e mostra a última coluna e o botão,
 // sem a página inteira rolar; a 1280 px nada muda. Lê do próprio código TODAS as tabelas .tabela-frequencia (o index.html, o script.js e os módulos) e
-// desenha cada uma, com o cabeçalho de verdade, na aba Órgãos; a tabela das cadeiras (o caso da issue) é a da função de verdade.
+// desenha cada uma, com o cabeçalho de verdade, na aba Órgãos; a tabela das cadeiras (o caso da issue) é a da função de verdade. As 6 tabelas do
+// Território (Expansão), que são de outro tipo (.tabela-simples dentro de .tabela-rolavel), são as das telas de verdade, também no tablet (768 px).
 // Prova a versão de antes com APP=<outra pasta app>. No notebook, SALVAR=<arquivo> grava as medidas e COMPARAR=<arquivo> confere que são as mesmas.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { ok, abrir, limpo, calmo, pausa, semRolagemLado, rodar, foto } = require("./equipamento.js");
 const { responder: base } = require("./dados-celular.js");
+const PERMISSOES = [...require("../csp-e2e/modelo-respostas.json").permissoes, "expansao"];
 const APP = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");
 
 const cadeira = (assentoId, nome, cargoOuFuncao, situacaoEfetiva) => ({ assentoId, membroId: 1000 + assentoId, nome, orgaoNome: "Câmara de Liderança Institucional",
   tipoAssento: "FUNCAO", cargoOuFuncao, dataInicio: "2026-01-01", dataTerminoPrevisao: "2027-12-31", situacaoEfetiva });
-const responder = (e, metodo, u, corpo) => /\/assentos$/.test(u.pathname)
-  ? { status: 200, corpo: [cadeira(1, "Otávio Teste da Silva", "1º Tesoureiro", "ATIVA"), cadeira(2, "Ana Teste de Souza", "Dirigente de Congregação", "ATIVA")] }
+const bairro = (bairroId, nome, mais) => ({ bairroId, nome, cidade: "Parauapebas", uf: "PA", membros: 12, distanciaKm: 7.4, lat: -6.07, lng: -49.9, ativo: true,
+  maisPerto: { nome: "Congregação Teste Vila Nova", tipo: "CONGREGACAO" }, ...mais });
+const TERRITORIO = {
+  catalogos: { papeis: { geral: true }, mapa: { chave: null }, indicadores: [{ codigo: "MEMBROS", rotulo: "Membros em comunhão na Extensão" }] },
+  mapa: { escopo: "TODOS", raioKm: 3, totais: { membros: 24, localizados: 24, semLocalizacao: 0, descobertos: 1, bairrosSemPonto: 0, unidadesSemPonto: 0 }, unidades: [], fila: [],
+    bairros: [bairro(1, "Bairro Teste das Palmeiras", { descoberto: true }), bairro(2, "Bairro Teste do Lago")],
+    densidade: [{ nome: "Congregação Teste Vila Nova", tipo: "CONGREGACAO", membrosLocalizados: 24, distanciaMediaKm: 2.5, maisPertoDeOutra: 3 }] },
+  simulacao: { criterios: [{ indicador: "MEMBROS", operador: "MINIMO", valor: 30 }], extensoes: [{ extensaoId: 1, nome: "Extensão Teste", maeNome: "Vila Nova Teste", avaliacao: { situacao: "NAO_ATENDE", atendidos: 0, total: 1,
+    itens: [{ indicador: "MEMBROS", operador: "MINIMO", valor: 30, medido: 12, resultado: "NAO_ATENDE" }] } }] },
+  bairros: { bairros: [bairro(1, "Bairro Teste das Palmeiras"), bairro(2, "Bairro Teste do Lago")] },
+  criterios: { raioKm: 3, versaoParametros: 1, criterios: [{ criterioId: 1, ordem: 1, indicador: "MEMBROS", operador: "MINIMO", valor: 30, ativo: true, observacao: "Conta quem está em comunhão" }] },
+  extensoes: { extensoes: [{ extensaoId: 1, nome: "Extensão Teste das Palmeiras", maeNome: "Congregação Teste Vila Nova", endereco: "Rua de Teste, 100", lat: null, lng: null, podeMarcar: true }] }
+};
+// as congregações de onde a Expansão pode pedir uma Extensão: com elas aparece o "Pedir Extensão aqui" do bairro descoberto
+const EXPANSAO = { sucesso: true, papeis: { geral: false }, maes: [{ congregacaoId: 1, nome: "Congregação Teste Vila Nova" }] };
+const responder = (e, metodo, u, corpo) => /\/expansao\/catalogos$/.test(u.pathname) ? { status: 200, corpo: EXPANSAO } : /\/territorio\/\w+$/.test(u.pathname) ? { status: 200, corpo: { sucesso: true, ...TERRITORIO[u.pathname.split("/").pop()] } }
+  : /\/assentos$/.test(u.pathname) ? { status: 200, corpo: [cadeira(1, "Otávio Teste da Silva", "1º Tesoureiro", "ATIVA"), cadeira(2, "Ana Teste de Souza", "Dirigente de Congregação", "ATIVA")] }
   : base(e, metodo, u, corpo);
 
 /** tira os ${...} de um modelo de texto (as chaves de dentro também) */
@@ -40,10 +57,13 @@ function tabelasDoCodigo() {
   return achadas;
 }
 
-async function orgaos(largura) {
-  const s = await abrir("geral", largura, { responder });
+async function abrirOrgaos(s) {
   await s.page.evaluate(async () => { mostrarAbaSecretaria("orgaos"); await carregarAssentos(); });
   await calmo(s.page); await pausa(300);
+}
+async function orgaos(largura) {
+  const s = await abrir("geral", largura, { responder });
+  await abrirOrgaos(s);
   return s;
 }
 /** a tabela `sel`: as medidas, e se a última célula aparece inteira depois de rolar a tabela até o fim */
@@ -117,9 +137,47 @@ async function todas(largura) {
   await s.ctx.close();
 }
 
+/** as 6 tabelas do Território, cada uma na sua parte da tela: [nome, a parte, a caixa] */
+const DO_TERRITORIO = [["por bairro", "mapa", "terTabelaBairros"], ["por unidade", "mapa", "terDensidade"], ["a simulação", "simulacao", "terSimulacao"], ["os bairros", "bairros", "terBairros"],
+  ["os critérios", "criterios", "terCriterios"], ["os pontos das Extensões", "pontos", "terPontos"]];
+async function abrirTerritorio(s) {
+  await s.page.evaluate(() => mostrarAbaSecretaria("expansao"));
+  await calmo(s.page); await pausa(300);
+  await s.page.evaluate(() => expMostrarSecaoAcao("territorio"));
+  await calmo(s.page); await pausa(300);
+}
+async function parteDoTerritorio(s, parte, caixa) {
+  await s.page.evaluate((p) => terMostrarSubAcao(p), parte);
+  await calmo(s.page); await pausa(200);
+  await s.page.evaluate((c) => { const el = document.querySelector(`#${c} .tabela-rolavel`); if (el) el.scrollIntoView({ block: "center" }); }, caixa);
+}
+async function territorio(largura) {
+  const s = await abrir("geral", largura, { responder, permissoes: PERMISSOES });
+  await abrirTerritorio(s);
+  for (const [nome, parte, caixa] of DO_TERRITORIO) {
+    await parteDoTerritorio(s, parte, caixa);
+    const sel = `#${caixa} .tabela-rolavel`;
+    const m = await s.page.evaluate((q) => { const c = document.querySelector(q); return c && c.offsetParent !== null ? { rola: getComputedStyle(c).overflowX, sobra: c.scrollWidth - c.clientWidth } : null; }, sel);
+    ok(m && m.rola === "auto", `Território, ${nome}: a caixa da tabela rola (${largura})`, m);
+    if (!m) continue;
+    if (m.sobra > 1 && largura < 700) { const dedo = await arrastar(s.page, sel); ok(dedo >= Math.min(m.sobra, 100) - 1, `Território, ${nome}: anda com o dedo (${largura})`, { dedo, ...m }); }
+    const v = await s.page.evaluate((q) => {
+      const c = document.querySelector(q); c.scrollLeft = 99999;
+      const cel = [...c.querySelectorAll("tbody tr:first-child td")].pop(), alvo = [...cel.querySelectorAll("button")].pop() || cel, r = alvo.getBoundingClientRect(), k = c.getBoundingClientRect();
+      return { texto: alvo.textContent.trim(), direita: Math.round(r.right), caixa: Math.round(k.right), tela: window.innerWidth, vista: r.width > 0 && r.right <= Math.min(k.right, window.innerWidth) + 1 };
+    }, sel);
+    ok(v.vista, `Território, ${nome}: a última coluna aparece inteira (${largura})`, v);
+    ok(await semRolagemLado(s.page), `Território, ${nome}: a página não rola de lado (${largura})`);
+    await foto(s, `305-territorio-${caixa}`);
+  }
+  ok(!s.erros.length, `Território: nenhum erro de script (${largura})`, s.erros);
+  await s.ctx.close();
+}
+
 /** o notebook: as medidas e o estilo de cada tabela, para comparar com a versão de antes */
 async function notebook() {
-  const s = await orgaos(1280), medidas = [];
+  const s = await abrir("geral", 1280, { responder, permissoes: PERMISSOES }), medidas = [];
+  await abrirOrgaos(s);
   await foto(s, "305-orgaos");
   const retrato = () => s.page.evaluate(() => ["#resultadoListaAssentos table", "#prova305 table"].map((q) => document.querySelector(q)).filter(Boolean).map((t) => {
     const r = t.getBoundingClientRect(), e = getComputedStyle(t), doc = document.documentElement;
@@ -127,6 +185,12 @@ async function notebook() {
   }));
   medidas.push({ onde: "as cadeiras", m: await retrato() });
   for (const t of tabelasDoCodigo()) { await desenhar(s.page, t); medidas.push({ onde: t.onde, m: await retrato() }); }
+  await abrirTerritorio(s);
+  for (const [nome, parte, caixa] of DO_TERRITORIO) {
+    await parteDoTerritorio(s, parte, caixa);
+    medidas.push({ onde: `Território, ${nome}`, m: await s.page.evaluate((q) => { const c = document.querySelector(q), t = c.firstElementChild, k = c.getBoundingClientRect(), r = t.getBoundingClientRect();
+      return [k.left, k.width, k.height, r.width, r.height, ...[...t.rows[0].cells].map((x) => x.offsetWidth)].join("|"); }, `#${caixa} .tabela-rolavel`) });
+  }
   ok(medidas.length > 200, "mediu as tabelas a 1280 px", medidas.length);
   ok(await semRolagemLado(s.page), "a página não rola de lado (1280)");
   if (process.env.SALVAR) fs.writeFileSync(process.env.SALVAR, JSON.stringify(medidas));
@@ -138,4 +202,4 @@ async function notebook() {
   await s.ctx.close();
 }
 
-rodar("As tabelas antigas no celular (#305)", { cadeiras: [cadeiras], todas: [todas] }, notebook);
+rodar("As tabelas antigas no celular (#305)", { cadeiras: [cadeiras], todas: [todas], territorio: [territorio] }, async () => { await notebook(); await territorio(768); });

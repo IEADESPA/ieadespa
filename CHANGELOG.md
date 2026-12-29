@@ -7,7 +7,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 ## 29/12/2026
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
-  dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". No computador nada muda.
+  dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
+  Expansão. No computador nada muda.
 
 ## 28/12/2026
 

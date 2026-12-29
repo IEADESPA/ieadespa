@@ -18,7 +18,7 @@
   import CampoSenha from "../partes/CampoSenha.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import CaixaFeito from "../partes/CaixaFeito.svelte";
-  import { tituloDaParte, depoisDoAceite } from "../termos";
+  import { anoNaLinha, tituloDaParte, depoisDoAceite } from "../termos";
   import type { AceiteFeito, TermoAberto, TermoDaLista, TermosDoNivel } from "../tipos";
 
   interface Props { termoId: number | null; celular: boolean }
@@ -31,6 +31,7 @@
 
   // ---------- quem toma posse: os termos sem aceite do alcance ----------
   let pendentes = $state<TermoDaLista[] | null>(null);
+  let ano = $state(0);
   let erroLista = $state("");
   let tentativaLista = $state(0);
   $effect(() => {
@@ -40,7 +41,7 @@
     void (async () => {
       const r = await pedir<TermosDoNivel>("/termos-posse/lista", { sinal: ctl.signal });
       if (ctl.signal.aborted) return;
-      if (r.ok) pendentes = r.dados.lista.filter((t) => !t.aceito);
+      if (r.ok) { pendentes = r.dados.lista.filter((t) => !t.aceito); ano = r.dados.ano; }
       else { erroLista = r.mensagem; avisarFalha(r); }
     })();
     return () => ctl.abort();
@@ -118,7 +119,7 @@
       <ul class="achados">
         {#each achados.slice(0, 30) as t (t.termoId)}
           <li><button type="button" onclick={() => (escolhido = t.termoId)}><Avatar nome={semTitulo(t.pessoa)} tam={28} cor="#15803D" />
-            <span class="txt"><strong>{t.pessoa}</strong><small>{t.rotulo} · {t.onde}</small></span></button></li>
+            <span class="txt"><strong>{t.pessoa}</strong><small>{anoNaLinha({ ano, lista: pendentes }, t)}{t.rotulo} · {t.onde}</small></span></button></li>
         {/each}
       </ul>
     {/if}
@@ -241,6 +242,7 @@
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .trocar, .link { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 6px 2px; flex: none; }
   .achados { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sv-borda); border-radius: 10px; overflow: hidden; max-height: 360px; overflow-y: auto; }
+  .achados .txt small { white-space: normal; }
   .achados li + li { border-top: 1px solid var(--sv-linha); }
   .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }
   .achados button:hover { background: var(--sv-campo); }

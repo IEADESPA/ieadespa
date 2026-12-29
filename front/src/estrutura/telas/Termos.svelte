@@ -13,7 +13,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { dataBr, numero, plural } from "../../comum/formato";
   import { ir } from "../estado.svelte";
-  import { baixarPdf } from "../termos";
+  import { anoNaLinha, anosDaLista, baixarPdf, temOutroAno } from "../termos";
   import type { GrupoTermo, TermoDaLista, TermosDoNivel } from "../tipos";
 
   interface Props { celular: boolean }
@@ -36,8 +36,8 @@
   });
 
   // "Os termos de 2027 da Área 2" / "de Vila Nova" / "da igreja toda"
-  const titulo = $derived(!dados ? "" : dados.nivel === "geral" ? `Os termos de ${dados.ano} da igreja toda`
-    : dados.nivel === "area" ? `Os termos de ${dados.ano} da ${dados.lugar}` : `Os termos de ${dados.ano} de ${dados.lugar}`);
+  const titulo = $derived(!dados ? "" : dados.nivel === "geral" ? `Os termos de ${anosDaLista(dados)} da igreja toda`
+    : dados.nivel === "area" ? `Os termos de ${anosDaLista(dados)} da ${dados.lugar}` : `Os termos de ${anosDaLista(dados)} de ${dados.lugar}`);
   const naArea = $derived(!dados ? "" : dados.nivel === "geral" ? "na igreja" : dados.nivel === "area" ? "na área" : "na congregação");
 
   // as pílulas (r34-area): Todos e os grupos que existem neste nível
@@ -103,7 +103,7 @@
           <ul class="lista-cel">
             {#each visiveis as t (t.termoId)}
               <li>
-                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{t.onde} · {t.falta}{t.postoPor ? ` · pôs no cargo: ${t.postoPor}` : ""}</small></span>
+                <span class="txt"><strong>{t.pessoa} · {t.rotulo}</strong><small>{anoNaLinha(d, t)}{t.onde} · {t.falta}{t.postoPor ? ` · pôs no cargo: ${t.postoPor}` : ""}</small></span>
                 {#if podePdf(t)}<button type="button" class="link" onclick={() => abrirPdf(t)}>PDF</button>
                 {:else}<span class="cad" title="O PDF tem CPF e endereço"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
               </li>
@@ -123,7 +123,7 @@
         {/snippet}
       </Cabecalho>
       <div class="nums">
-        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>{plural(d.numeros.termos, "termo", "termos")} de {d.ano} {naArea}</span></div>
+        <div class="num"><strong class="sv-num">{numero(d.numeros.termos)}</strong><span>{plural(d.numeros.termos, "termo", "termos")}{temOutroAno(d) ? "" : ` de ${d.ano}`} {naArea}</span></div>
         <div class="num"><strong class="sv-num">{numero(d.numeros.completos)}</strong><span>com as 4 assinaturas</span></div>
         <div class="num"><strong class="sv-num">{numero(d.numeros.faltaGeral)}</strong><span>faltam o Presidente ou o Sec. Geral</span></div>
         <div class="num"><strong class="sv-num" class:ouro={d.numeros.esperandoPessoa > 0}>{numero(d.numeros.esperandoPessoa)}</strong><span>esperando a pessoa</span></div>
@@ -140,7 +140,7 @@
               {#each linhas as t (t.termoId)}
                 <tr>
                   <td>{#if podePdf(t)}<button type="button" class="link nome" onclick={() => abrirPdf(t)}>{t.pessoa}</button>{:else}<strong class="nome">{t.pessoa}</strong>{/if}</td>
-                  <td><span class="dois-l">{t.rotulo}<small>{t.onde}</small></span></td>
+                  <td><span class="dois-l">{t.rotulo}<small>{anoNaLinha(d, t)}{t.onde}</small></span></td>
                   <td>{t.postoPor ?? "—"}</td>
                   <td><span class="dois-l">{@render bolinhas(t)}<small>{t.falta}</small></span></td>
                   <td class="c-pdf">

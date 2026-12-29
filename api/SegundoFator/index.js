@@ -1,6 +1,6 @@
 // SegundoFator (vD.4, 07/10/2026; login novo, issue #120, 03/12/2026) — a 2ª etapa da entrada da GERAL: a chave do aparelho (a digital, o rosto ou o
 // bloqueio de tela). Anônima de propósito: ainda não há sessão, há o BILHETE que a senha certa abriu (5 min, assinado, fase "fator": shared/segundoFator.js).
-// Nada aqui concede permissão pelo bilhete: a linha de Lideranca é relida do banco na conclusão (shared/sessaoLideranca.js).
+// Nada aqui concede permissão pelo bilhete: o cargo é relido do banco na conclusão (shared/entradaPessoa.js relerDoBilhete).
 // Decisão do responsável (03/12/2026): nada de código por e-mail; quem ainda não tem a chave a cadastra aqui, uma vez, com a senha (fica na auditoria).
 //
 // POST /api/auth/segundo-fator/chave/opcoes     body:{bilhete}                     -> { opcoes }   (o desafio para a chave)
@@ -9,11 +9,9 @@
 // POST /api/auth/segundo-fator/cadastro         body:{bilhete, resposta, apelido}  -> grava a 1ª chave e abre a sessão
 // POST /api/auth/segundo-fator/codigo[/enviar]                                     -> 410 (o código por e-mail acabou)
 const { getPool } = require("../shared/db");
-const { hojeBrasilia } = require("../shared/dataBrasilia");
 const pinMembro = require("../shared/pinMembro");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
-const sessaoLideranca = require("../shared/sessaoLideranca");
 const segundoFator = require("../shared/segundoFator");
 const entrada = require("../shared/entradaPessoa");
 const rotaAposentada = require("../shared/rotaAposentada");
@@ -38,13 +36,13 @@ module.exports = async function (context, req) {
   if (!bilhete) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
 
   const pool = await getPool();
-  const lideranca = await sessaoLideranca.reler(pool, bilhete);
-  if (!lideranca || sessaoLideranca.suspensa(lideranca, hojeBrasilia())) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
-  const membroId = lideranca.membroId;
-  const pessoa = { membroId, nome: lideranca.nome };
+  const relido = await entrada.relerDoBilhete(pool, bilhete);
+  if (!relido) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
+  const { pessoa, cargo } = relido;
+  const membroId = pessoa.membroId;
   const lembrar = bilhete.lembrar === true;
   // A conclusão: a sessão da liderança com a confirmação recente da chave (e o aparelho lembrado, se pedido na senha).
-  const entrar = async () => entrada.responder(context, await entrada.concluir(pool, req, pessoa, lideranca, { fator: { via: "CHAVE", em: Date.now() }, lembrar }));
+  const entrar = async () => entrada.responder(context, await entrada.concluir(pool, req, pessoa, cargo, { fator: { via: "CHAVE", em: Date.now() }, lembrar }));
   // O cadastro na entrada vale só para quem a senha deixou cadastrar (o bilhete) e que, AGORA, não tem chave nenhuma: quem já tem entra com a dele.
   const podeCadastrar = async () => bilhete.cadastrar === true && !(await segundoFator.situacaoDaPessoa(pool, membroId)).temChaves;
 

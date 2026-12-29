@@ -32,7 +32,7 @@ const HOJE = "2026-12-08";
 const SE_POE = "Ninguém põe a si mesmo num cargo. Peça a outra pessoa que tenha a Estrutura.";
 // o secretário da área 2 (membroId 30): membros e estrutura na área, sem o Financeiro
 const SECRETARIO_DA_AREA = { membroId: 30, nome: "Secretário da Área", nivel: "AREA", escopoCongregacoes: ["Monte Sião"], _daVisao: [{ nivel: "AREA", escopoCongregacoes: ["Monte Sião"] }] };
-const GERAL = { membroId: 5, nome: "Secretária Geral", nivel: "GLOBAL", escopoCongregacoes: "TODAS", _daVisao: [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }] };
+const GERAL = { membroId: 5, nome: "Secretária Geral", nivel: "GLOBAL", escopoCongregacoes: "TODAS", _daVisao: [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }] };
 const CARGOS = {
   4: { CargoId: 4, Nome: "Dirigente", Nivel: "CONGREGACAO", Posicoes: 1 }, 6: { CargoId: 6, Nome: "Pastor de área", Nivel: "AREA", Posicoes: 1 },
   7: { CargoId: 7, Nome: "Tesoureiro", Nivel: "CONGREGACAO", Posicoes: 2 }, 8: { CargoId: 8, Nome: "Secretário", Nivel: "AREA", Posicoes: 2 },
@@ -48,6 +48,7 @@ function bancoDaPosse() {
   // Monte Sião sem dirigente hoje (a pergunta 14: o pastor de área também põe a diretoria)
   quando(/SELECT TOP 1 1 AS Tem FROM EstruturaMandatos/, []);
   quando(/FROM MembroReferencia m JOIN Congregacoes c/, (i) => [pessoa(Number(i.m))]);
+  quando(/SELECT CongregacaoId FROM MembroReferencia WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2 }]);
   quando(/INSERT INTO EstruturaMandatos/, [{ MandatoId: 77 }]);
   quando(/INSERT INTO EstruturaTermos/, [{ TermoId: 9 }]);
 }
@@ -64,6 +65,14 @@ describe("o \"Dar a posse\": ninguém põe a si mesmo", () => {
     bancoDaPosse();
     const r = await estruturaDb.porNoCargo(await getPool(), SECRETARIO_DA_AREA, posse(), HOJE);
     expect(r.status).toBe(201);
+  });
+  test("a pessoa transferida no mesmo instante (28/12/2026): a posse confere a congregação de novo, com a ficha travada, e recusa sem gravar", async () => {
+    quando(/SELECT CongregacaoId FROM MembroReferencia WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 9 }]);
+    bancoDaPosse();
+    const r = await estruturaDb.porNoCargo(await getPool(), SECRETARIO_DA_AREA, posse(), HOJE);
+    expect(r.erro.status).toBe(409);
+    expect(r.erro.body.mensagem).toMatch(/mudou agora há pouco/);
+    expect(gravou()).toHaveLength(0);
   });
   test("nem a Geral põe a si mesma (o pastor de área, o dirigente, um cargo da Geral)", async () => {
     for (const p of [posse({ cargoId: 6, lugarTipo: "AREA", lugarId: 3, membroId: 5 }), posse({ cargoId: 4, membroId: 5 }), posse({ cargoId: 9, lugarTipo: "GLOBAL", lugarId: null, membroId: 5 })]) {
@@ -90,7 +99,7 @@ describe("a frase de quem põe diz a regra da r36 (quem tem a Estrutura naquele 
     [posse(), "A diretoria da congregação, quem põe é quem tem a Estrutura nela ou na Geral; sem dirigente, também quem a tem na área."],
     [posse({ cargoId: 6, lugarTipo: "AREA", lugarId: 3 }), "Quem põe o pastor de área é quem tem a Estrutura na Geral."],
     [posse({ cargoId: 8, lugarTipo: "AREA", lugarId: 3 }), "A diretoria da área, quem põe é quem tem a Estrutura na área inteira ou na Geral."],
-    [posse({ cargoId: 9, lugarTipo: "GLOBAL", lugarId: null }), "Os cargos da Geral, quem põe é quem tem a Estrutura na Geral."]
+    [posse({ cargoId: 9, lugarTipo: "GLOBAL", lugarId: null }), "Os cargos da Geral dão o acesso da Geral: só põe quem tem, na Geral, a Estrutura e as Permissões."]
   ])("%#", async (p, frase) => {
     bancoDaPosse();
     const r = await estruturaDb.porNoCargo(await getPool(), SEM, p, HOJE);

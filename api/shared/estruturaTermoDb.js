@@ -5,7 +5,7 @@
 //  - a pessoa: os termos dela (o texto inteiro, com o CPF dela) e o aceite com a senha;
 //  - a secretaria (local, área ou Geral, pela permissão "estrutura"): a lista dos termos do alcance dela, a situação e o QR de cada um, e o aceite no
 //    balcão (a pessoa digita a senha dela); o PDF, só de quem ela mesma pôs no cargo;
-//  - o Presidente e o Secretário Geral (pelo mandato vigente do cargo da Geral): todos os termos, para assinar em lote, e o PDF de todos;
+//  - o Presidente e o Secretário Geral (pelo cargo da Geral, confirmado e valendo): todos os termos, para assinar em lote, e o PDF de todos;
 //  - qualquer um com o QR: a página pública, sem CPF nem endereço.
 // O termo fora do alcance responde igual ao que não existe (404). Nada de consulta dentro de laço (api/CLAUDE.md, regra 1): cada lista é uma consulta.
 const { sql } = require("./db");
@@ -219,10 +219,11 @@ async function aceitarNoBalcao(pool, visao, termoId, senha, aparelho, hoje) {
 // ---------- a secretaria: os termos do alcance (r34-area; o mesmo para o local e a Geral) ----------
 // os grupos das pílulas de r34-area: a diretoria da área, os dirigentes, as diretorias locais e as outras funções com acesso (EBD, departamentos)
 const GRUPO = (t) => (t.lugar.tipo === "AREA" ? "AREA" : t.modeloChave === "DIRIGENTE" ? "DIRIGENTE" : t.modeloChave === "OUTRAS" ? "OUTRAS" : "LOCAL");
+// Sem o ano pedido, as listas trazem o de hoje e o que vem: o termo de quem foi posto em dezembro para 01/01 já se aceita e se assina antes da virada (#256).
 async function listaDoNivel(pool, visao, hoje, anoPedido) {
   const { nivel, congs, areas } = await lugaresDoNivel(pool, visao);
   const ano = anoPedido || anoDe(hoje);
-  const rq = pool.request().input("ano", sql.SmallInt, ano);
+  const rq = pool.request().input("ano", sql.SmallInt, ano).input("anoAte", sql.SmallInt, anoPedido || ano + 1);
   let filtro = "";
   if (nivel !== "geral") {
     rq.input("congs", sql.NVarChar(sql.MAX), JSON.stringify(congs.map((c) => c.id))).input("areas", sql.NVarChar(sql.MAX), JSON.stringify(areas.map((a) => a.id)));
@@ -230,14 +231,14 @@ async function listaDoNivel(pool, visao, hoje, anoPedido) {
       OR (em.EscopoTipo = N'AREA' AND em.EscopoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@areas))))`;
   }
   const [r, papeis] = await Promise.all([
-    rq.query(`${SELECT_TERMO} WHERE t.Ano = @ano AND em.EncerradoEm IS NULL ${filtro}`),
+    rq.query(`${SELECT_TERMO} WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL ${filtro}`),
     papeisDaGeral(pool, visao.membroId, hoje)
   ]);
   const eu = { membroId: visao.membroId, papeis };
   const termos = r.recordset.map(mapear);
   // a ordem: primeiro a diretoria da área, depois os dirigentes, depois as diretorias locais; dentro, pelo número da congregação e pelo cargo
   const pesoGrupo = { AREA: 0, DIRIGENTE: 1, LOCAL: 2, OUTRAS: 3 };
-  termos.sort((a, b) => pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || (a.congNumero ?? 9999) - (b.congNumero ?? 9999)
+  termos.sort((a, b) => a.ano - b.ano || pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || (a.congNumero ?? 9999) - (b.congNumero ?? 9999)
     || String(a.lugar.nome).localeCompare(String(b.lugar.nome), "pt-BR", { numeric: true }) || a.termoId - b.termoId);
   const lista = termos.map((t) => ({ ...resumoDoTermo(t), grupo: GRUPO(t), pdf: regras.podeBaixarPdf(t, eu) }));
   const numeros = {
@@ -285,13 +286,14 @@ async function loteDoAssinante(pool, membroId, hoje, anoPedido) {
   if (!papeis.length) return NAO_ACHOU();
   const papel = papeis[0];
   const ano = anoPedido || anoDe(hoje);
-  const r = await pool.request().input("ano", sql.SmallInt, ano).query(`${SELECT_TERMO} WHERE t.Ano = @ano AND em.EncerradoEm IS NULL`);
+  const r = await pool.request().input("ano", sql.SmallInt, ano).input("anoAte", sql.SmallInt, anoPedido || ano + 1)
+    .query(`${SELECT_TERMO} WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL`);
   const termos = r.recordset.map(mapear);
   termos.sort((a, b) => String(a.areaNome || "").localeCompare(String(b.areaNome || ""), "pt-BR", { numeric: true })
     || (a.lugar.tipo === "AREA" ? -1 : 0) - (b.lugar.tipo === "AREA" ? -1 : 0) || (a.congNumero ?? 9999) - (b.congNumero ?? 9999) || a.termoId - b.termoId);
   const meu = (t) => (papel === "PRESIDENTE" ? t.presidenteEm : t.secretarioEm);
   const lista = termos.map((t) => ({
-    termoId: t.termoId, pessoa: t.pessoaNome, rotulo: t.rotulo, onde: onde(t), areaId: t.areaId, area: t.areaNome || "Sem área", grupo: GRUPO(t),
+    termoId: t.termoId, ano: t.ano, pessoa: t.pessoaNome, rotulo: t.rotulo, onde: onde(t), areaId: t.areaId, area: t.areaNome || "Sem área", grupo: GRUPO(t),
     aceito: !!t.aceitoEm, aceitoEm: t.aceitoEm ? (t.aceitoComo === "BALCAO" ? `${quandoCurto(t.aceitoEm).slice(0, 5)}, no balcão` : quandoCurto(t.aceitoEm)) : "",
     deuPosse: t.postoPorNome || "", presidenteAssinou: !!t.presidenteEm, secretarioAssinou: !!t.secretarioEm,
     pronto: !!t.aceitoEm && !meu(t) && mandatoAberto(t, hoje), euAssinei: !!meu(t)

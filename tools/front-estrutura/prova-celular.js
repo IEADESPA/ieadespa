@@ -7,7 +7,7 @@
 // Em cada página: nenhum erro de script e nenhuma rolagem para o lado.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-estrutura/prova-celular.js   (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as
-//   fotos de 360, 412 e 1280 px; SO=ficha,endereco,painel,agenda,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
+//   fotos de 360, 412 e 1280 px; SO=menu,ficha,endereco,painel,agenda,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
 const path = require("path");
 const { ok, abrir, limpo, achar, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, fim, rodar, calmo, pausa, FOTOS } = require("./equipamento.js");
@@ -28,6 +28,28 @@ async function escolherVendo(page, nome) {
 }
 const h1Ficha = (page) => page.evaluate(() => { const h = [...document.querySelectorAll(".sv.estrutura .ficha h1")].find((x) => x.offsetParent !== null); return h ? (h.textContent || "").trim() : ""; });
 const PILULA = ".sv.estrutura .ficha [role='radiogroup'] button";
+
+// ---------------------------------------------------------------- o cartão da Estrutura no Início (#264: o acesso do cargo é "estrutura")
+const CARTAO = "#gradeModulos .card-modulo, #gradeModulos [data-args-click]";
+async function menuPeloCargo(largura) {
+  // o pastor de área, com o acesso de verdade do cargo: vê as pessoas e tem a Estrutura
+  let rot = `cartão ${largura} (pastor de área)`;
+  let s = await abrir("area", largura, { permissoes: ["pessoas_ver", "estrutura"], pelosCartoes: true });
+  ok(await visivel(s.page, CARTAO, "~Estrutura"), `${rot}: o Início mostra o cartão "Estrutura"`, await s.page.evaluate(() => (document.getElementById("gradeModulos") || {}).innerText));
+  await clicar(s.page, CARTAO, "~Estrutura");
+  await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 15000 }).catch(() => null);
+  await calmo(s.page);
+  ok(await visivel(s.page, ".sv.estrutura .painel", "~") && pediu(s.estado, "/estrutura/painel"), `${rot}: o cartão abre o painel da Estrutura`);
+  const antigas = await s.page.evaluate(() => ["btnAbaOrgaos", "btnAbaCatalogos"].filter((id) => { const b = document.getElementById(id); return b && b.offsetParent !== null; }));
+  ok(!antigas.length, `${rot}: nenhum botão das telas só da Geral`, antigas);
+  await foto(s, "264-pastor-de-area");
+  await fim(s, rot, { medirCortes: true });
+  // quem só cadastra as pessoas não tem a Estrutura: o cartão não aparece (antes aparecia e a tela era recusada)
+  rot = `cartão ${largura} (só as pessoas)`;
+  s = await abrir("local", largura, { permissoes: ["pessoas"], pelosCartoes: true });
+  ok(!(await visivel(s.page, CARTAO, "~Estrutura")) && await visivel(s.page, CARTAO, "~"), `${rot}: sem o cartão "Estrutura", com os outros`);
+  await fim(s, rot);
+}
 
 // ---------------------------------------------------------------- a ficha da congregação
 async function fichaLocal(largura) {
@@ -230,5 +252,6 @@ async function notebook() {
   ok(MUDANCAS.every((m) => t.includes(m.texto)), "notebook (Geral): o rascunho continua com as 3 mudanças", t);
   await fim(s, "notebook (Geral, agenda)");
   await mapa(L);
+  await menuPeloCargo(L);
 }
-rodar("prova-celular (os caminhos novos da Estrutura no celular, #163)", { ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco, enderecoSemDirigente], painel: [painel], agenda: [agenda], mapa: [mapa] }, notebook);
+rodar("prova-celular (os caminhos novos da Estrutura no celular, #163)", { menu: [menuPeloCargo], ficha: [fichaLocal, fichaArea, fichaGeral], endereco: [endereco, enderecoSemDirigente], painel: [painel], agenda: [agenda], mapa: [mapa] }, notebook);

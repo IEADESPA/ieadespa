@@ -26,10 +26,11 @@
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
+// Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir ou SO=lotes roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -77,6 +78,7 @@ const { apiContador } = require("./dados-contador.js");
 const { apiDespesas } = require("./dados-despesas.js");
 const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
+const provarBusca = require("./prova-busca.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -403,6 +405,7 @@ async function abrir(nivel, disp, opcoes = {}) {
   page.on("request", (req) => {
     const u = new URL(req.url());
     const doFinanceiro = u.pathname.startsWith("/api/financeiro/");
+    if (opcoes.busca && u.pathname === "/api/busca-global") { req.respond({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(opcoes.busca) }); return; }   // #317
     if (!doFinanceiro && !(membro && membro.atende(u.pathname))) { req.continue(); return; }
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
@@ -1644,6 +1647,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lotes") {
       console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");
       await provarLotes({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "busca") {
+      console.log("A busca do alto e o Financeiro novo (#317)");
+      await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela });
     }
   } finally {
     await nav.close();

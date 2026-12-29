@@ -1188,19 +1188,24 @@ function desenharResultadosBusca() {
     return;
   }
   caixa.innerHTML = `<p class="painel-lado-rotulo">${lista.length} resultado(s)</p>` + lista.map((r) => `
-      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
+      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null, r.tela ? String(r.tela) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
         <span class="titulo-notificacao">${escaparHtmlEbd(r.titulo)}</span>
         <span>${escaparHtmlEbd(r.tipo)} — ${escaparHtmlEbd(r.subtitulo || "")}</span>
       </div>
     `).join("");
 }
 
-function irParaResultadoBusca(aba, membroId) {
+function irParaResultadoBusca(aba, membroId, tela) {
   fecharPaineisLado();
   document.getElementById("campoBuscaGlobal").value = "";
   document.getElementById("campoBuscaLado").value = "";
   // FASE 10 (19/11/2026) — a pessoa achada abre direto na ficha 360 das telas novas de Membros (app/svelte, por modulos/casca.js)
   if (aba === "pessoas" && typeof abrirMembrosCasca === "function") { abrirMembrosCasca(membroId ? { tela: "ficha", id: Number(membroId), secao: "resumo" } : { tela: "pessoas" }); return; }
+  // #317: o que tem tela nova em Finanças abre nela; o fornecedor (e o documento dele), que não tem, na lista de fornecedores da antiga
+  if (aba === "financeiro") {
+    if (tela && typeof abrirFinancasCasca === "function") { abrirFinancasCasca({ tela }); return; }
+    subAbaFinanceiroAtual = "saidas";
+  }
   if (aba) mostrarAbaSecretaria(aba);
 }
 

@@ -28,6 +28,9 @@ construídos: ao tocar, aparece "Esta parte do Financeiro novo ainda vai ser con
 departamento continua na tela antiga, a das Saídas do departamento. O membro chega às contribuições e ao dízimo por Pix pela
 **Minha vida na igreja › Minhas contribuições**.
 
+A **busca** do alto também abre o módulo novo: o lançamento achado leva a **Lançamentos**. Só o fornecedor, que só a
+Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda não tem tela nova.
+
 ## Uma página por tela
 
 | Tela | Quem usa | Página |
@@ -70,6 +73,23 @@ departamento continua na tela antiga, a das Saídas do departamento. O membro ch
 **Nada de 2026 entra no sistema.** O dinheiro de 2026 está nos saldos de abertura de 31/12/2026. O lançamento, o Pix que
 o membro informa, o repasse e o livro dos departamentos e das secretarias só aceitam dia a partir de **01/01/2027**. Com
 um dia de 2026, a tela responde: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027."
+
+**E o de 2027 só entra no Financeiro novo.** As telas antigas recusam e dizem em qual tela nova lançar:
+
+- **o dízimo e a oferta** de 2027 em diante, também em Contas a Receber, e o **fechamento** de um mês de 2027, mesmo que
+  alguém tente adiantar em dezembro;
+- a partir de 01/01/2027, a **saída** da congregação, da Geral ou da convenção e a **despesa do fundo fixo de caixa** (no
+  novo, a congregação paga e a Geral repõe, em **Saídas**);
+- a partir de 01/01/2027, **aprovar, pagar ou pôr em remessa** uma saída dessas que ficou pendente: cadastre no Financeiro
+  novo e cancele a antiga. O retorno do banco de uma remessa já enviada continua sendo registrado.
+
+**O que segue nas telas antigas,** porque ainda não tem tela nova: as saídas dos departamentos, a prebenda, as missões, o
+PDQ (o plano estratégico), o combustível do veículo, as campanhas, as outras entradas (como a revista e o congresso), as
+contas a receber que não são dízimo nem oferta e a reposição do fundo fixo de caixa. O repasse e o rateio antigos ficam só
+para os meses de 2026, que fecham no jeito antigo.
+
+**Quem consulta o antigo:** a Tesouraria Geral, abrindo a tela antiga por um fornecedor achado na busca. A congregação e a
+área não têm caminho para essas telas: precisando de um dado de 2026, peçam à Tesouraria Geral.
 
 **Alguns atos pedem para confirmar que é você.** Lançar um saldo de abertura, votar nele, estornar uma linha do livro
 dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no

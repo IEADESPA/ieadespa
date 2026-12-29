@@ -1831,6 +1831,7 @@ html[data-tema="escuro"] .conteudo [style*="solid #e0e0e0"], html[data-tema="esc
   .aba-secretaria:not(:has(> .sub-aba-secretaria)),
   .aba-secretaria > .sub-aba-secretaria:not(#subMeupainelPerfil):not(#subMeupainelMinhavida):not(#subMeupainelMeuperfil) { padding: 16px 14px; border-radius: 12px; }
   .tabela-frequencia, .tabela-simples { border-radius: 10px; }
+  .tabela-frequencia { overflow-x: auto; }   /* #305: o overflow: hidden do cartão, acima, travava a rolagem da vD.6 */
   .cal-pilula, .btn-tab-perfil { padding: 7px 13px; font-size: 0.84rem; }
 }
 

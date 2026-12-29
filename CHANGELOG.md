@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 29/12/2026
+
+- **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
+  dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". No computador nada muda.
+
 ## 28/12/2026
 
 - **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que

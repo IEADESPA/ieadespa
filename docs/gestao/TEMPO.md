@@ -83,3 +83,4 @@
 | 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
 | 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
 | 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |
+| 29/12/2026 | #305 | As tabelas antigas voltam a rolar de lado no celular (PR em rascunho) | 1,0 | ~0,2 | −0,8 |

@@ -4,6 +4,8 @@
 //        — lançar: a secretaria (permissão "pessoas" na congregação), um professor ativo da EBD da congregação ou a liderança da congregação.
 //          Com o mínimo obrigatório e sem pendência, ENTRA SOZINHO (a ficha nova, como congregado, com a matrícula gerada); senão fica na fila.
 //   GET  /api/pre-cadastros?caixa=fila|aceitos|descartados&pagina=   — a fila, no escopo da permissão "pessoas" (a área e a Geral acompanham)
+//        "descartados": só os dos últimos 7 dias, com o motivo e quem descartou (#100)
+//   GET  /api/pre-cadastros?caixa=sozinhos                           — quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias
 //   GET  /api/pre-cadastros?caixa=meus                               — os que EU lancei (só o nome e a situação)
 //   GET  /api/pre-cadastros/{id}                                     — um pré-cadastro (no escopo)
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra
@@ -45,7 +47,7 @@ module.exports = async function (context, req) {
     if (!idBruto && req.query && req.query.caixa === "meus") return responder(context, 200, { sucesso: true, itens: await pdb.meus(pool, eu) });
     if (!visao) return responder(context, 403, { sucesso: false, mensagem: "A fila de cadastros é da secretaria." });
     if (!idBruto) {
-      const caixa = req.query && ["fila", "aceitos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
+      const caixa = req.query && ["fila", "aceitos", "sozinhos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
       const r = await pdb.listar(pool, visao, { caixa, pagina: req.query && req.query.pagina, porPagina: req.query && req.query.porPagina });
       return responder(context, 200, { sucesso: true, ...r });
     }

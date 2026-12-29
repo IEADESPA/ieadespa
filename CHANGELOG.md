@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 29/12/2026
+
+- **Primeiro acesso (#292, PR #301):** o pedido do código por e-mail tem uma frase só, que diz o que fazer se ele não chegar: olhar o
+  spam, tentar mais tarde ou pedir a senha provisória à secretaria.
+
 ## 28/12/2026
 
 - **O aviso de que falta bloco (#211):** quando o bloco de recibo já voltou para a Tesouraria Geral e a congregação ficou sem outro, a
@@ -21,6 +26,26 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
   último dia, e não só até as 21h.
 
+- **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na
+  ordem do número, e só aparecem no site quando o cadastro for aberto. Quem se cadastra pelo site espera na fila até a secretaria da
+  congregação aceitar; a ficha e a matrícula nascem nessa hora. O nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
+  política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está
+  aberto; fechado, quem enviar recebe o aviso para procurar a secretaria da congregação.
+
+- **Conferir e aceitar quem vem pelo site (#100):** ao abrir o cadastro na fila, a secretaria vê o nascimento com a idade, o celular, o
+  e-mail, o sexo, o estado civil e a congregação, com o CPF mascarado, e toca em **Aceitar**. Se for cadastro falso, toca em **É cadastro
+  falso** e em **Descartar**, sem abrir ficha. O cadastro abre à vista mesmo com a lista cheia e, resolvido um, a tela vai ao próximo. A
+  primeira coluna passa a se chamar "Você confere e aceita".
+
+- **Quem veio pelo site não some, e o descarte por engano se acha (#100):** quem a secretaria aceita continua por 7 dias na coluna da
+  direita, que passa a se chamar "Entraram sozinhos ou pelo site em 7 dias", com a matrícula para passar à pessoa. O aviso com a
+  matrícula é lido em voz alta pelo leitor de tela. No fim da página, "Descartados em 7 dias" mostra quem foi descartado, o motivo, o dia
+  e quem descartou, com o **Ver mais** quando passa de 50. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido". O descartado
+  menor de idade, ou sem a data de nascimento, aparece sem o celular e sem o e-mail.
+
+- **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
+  Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.
+
 - **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
   com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
   mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
@@ -32,6 +57,34 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **O Conselho Fiscal confere as despesas das congregações (#218, PR #239):** cada conta que a Tesouraria Geral paga ou repõe entra na
   fila do Conselho Fiscal, com a nota e o comprovante. A que está sem a nota espera; se a nota não chegar, o mês fecha com advertência.
+
+- **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
+  verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem
+  repetir ninguém, mesmo que outra pessoa atenda alguém no meio. Se a lista de quem entrou sozinho não abrir, a tela diz isso, em vez de
+  mostrar zero.
+
+- **Fila de cadastros (#281):** a tela não promete mais um e-mail que não saía. Quem entra sozinho no rol não recebe aviso do sistema: a
+  secretaria passa a matrícula, e com ela a pessoa cria a senha em "Primeiro acesso". Para ninguém se perder, a coluna de quem entrou
+  sozinho mostra agora os **últimos 7 dias**, dos mais novos aos mais antigos, com o dia de cada um; antes, sumia no dia seguinte (e já às
+  21h). A lista do que é preciso para entrar sozinho passou a ser a verdadeira, com o sexo, o estado civil e os 18 anos. Nada mudou em quem
+  entra sozinho. No Cadastro rápido, quem lança como líder também passa a ver o que falta.
+
+- **Cadastro rápido (#278):** a tela agora diz o que acontece de verdade. O cadastro rápido vai para a **Fila de cadastros**, onde a
+  secretaria completa o sexo e o estado civil e aceita; a matrícula sai no aceite. O botão passou a ser "Enviar para a fila", e a frase
+  que prometia a entrada sozinha no rol saiu. Nada mudou no que o sistema exige.
+
+- **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
+  começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
+  transferido pela Secretaria Geral, e o cargo continua.
+
+- **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
+  data continua podendo recebê-la da secretaria.
+
+- **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
+  completada. Quem tem cargo numa congregação fica nela ao juntar.
+
+- **Importação dos membros (#79):** o último passo ficou bem mais leve, para não parar no fim com a lista inteira. Os dados pessoais
+  da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.
 
 ## 23/12/2026
 

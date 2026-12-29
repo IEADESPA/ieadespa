@@ -35,7 +35,7 @@ const pool = { request: (o) => new (require("../db").sql.Request)(null, o) };
 
 const ENVIO = "0123456789abcdef0123456789abcdef";
 const dados = { nome: "Maria Nova Teste", cpf: "52998224725", email: "maria@example.org", telefone: null, dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 };
-const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porVisitanteHora: 3, totalHora: 200, ...extra });
+const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, totalHora: 200, ...extra });
 // o banco simulado: a trava concedida; o envio não existe; a contagem; a gravação devolve o id 501
 const banco = ({ envio = null, total = 0, daOrigem = 0, trava = 0 } = {}) => (texto) => {
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
@@ -64,13 +64,13 @@ describe("(b) a contagem e a gravação na mesma transação, depois da trava do
     expect(grava.inputs).toMatchObject({ e: ENVIO, h: "abcdef0123456789", cv: "2026-11", cb: "CONSENTIMENTO", cpf: "52998224725" });
     expect(grava.sql).toMatch(/VALUES \(N'SITE'/);
   });
-  test("passou do limite (3 por visitante, 200 no total): nada é gravado", async () => {
+  test("passou do limite (da conexão ou do total): nada é gravado", async () => {
     mockResponder = banco({ total: 10, daOrigem: 3 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     mockResponder = banco({ total: 200, daOrigem: 0 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     expect(passos().filter((p) => p === "GRAVA")).toHaveLength(0);
-    // sem identificador de visitante, só o total conta
+    // sem a conexão, só o total conta
     mockResponder = banco({ total: 10, daOrigem: 9 });
     expect((await pdb.inserirDoSite(pool, dados, opcoes({ origemHash: null }))).id).toBe(501);
   });
@@ -115,6 +115,43 @@ describe("(c) o mesmo envio repetido não grava de novo", () => {
       await expect(pdb.inserirDoSite(pool, dados, opcoes({ envioId: e }))).rejects.toThrow(/envioId/);
     }
     expect(mockLog).toHaveLength(0);
+  });
+});
+
+describe("quem vem pelo site fica na fila até a secretaria aceitar (28/12/2026)", () => {
+  const linha = (extra = {}) => ({ PreCadastroId: 501, Origem: "SITE", Nome: "Maria Nova Teste", Cpf: "52998224725", Email: "maria@example.org", Telefone: null, DataNascimento: "1990-05-10",
+    Sexo: "F", EstadoCivil: "SOLTEIRO", CongregacaoId: 2, Situacao: "PENDENTE", Pendencias: null, VersaoTexto: "1", ...extra });
+  const semRepetido = (l) => (texto) => {
+    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: l.Cpf }];
+    if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
+    if (/SELECT p\.\*/.test(texto)) return [l];
+    if (/INSERT INTO MembroReferencia/.test(texto)) throw new Error("ficha nova");   // chegou a criar a ficha
+    return [];
+  };
+  const criouFicha = async (l, opcoesDe) => {
+    mockLog = []; mockResponder = semRepetido(linha(l));
+    const matriculas = require("../matriculaNova");
+    const espia = jest.spyOn(matriculas, "matriculasLiberadas").mockResolvedValue(true), numero = jest.spyOn(matriculas, "proximaMatricula").mockResolvedValue(700001);
+    try { return await pdb.processar(pool, 501, opcoesDe); } catch (e) { if (e.message === "ficha nova") return "ficha nova"; throw e; } finally { espia.mockRestore(); numero.mockRestore(); }
+  };
+  test("completo e sem repetição, pelo site: PENDENTE com 'Veio pelo site', sem ficha", async () => {
+    expect(await criouFicha({})).toEqual({ sucesso: true, situacao: "PENDENTE", pendencias: ["VEIO_DO_SITE"] });
+    expect(mockLog.find((l) => /UPDATE PreCadastros SET Situacao = @s/.test(l.sql)).inputs).toMatchObject({ s: "PENDENTE", p: "VEIO_DO_SITE" });
+  });
+  test("a pessoa que completou pelo e-mail também espera a secretaria", async () => {
+    expect((await criouFicha({ Pendencias: "FALTA_CPF" })).pendencias).toEqual(["VEIO_DO_SITE"]);
+  });
+  test("a secretaria local ou a Geral aceita: a ficha nasce", async () => {
+    for (const como of ["LOCAL", "GERAL"]) expect(await criouFicha({ Pendencias: "VEIO_DO_SITE" }, { porQuem: 9002, como })).toBe("ficha nova");
+  });
+  test("as outras entradas continuam como estão: o líder e a secretaria, completo, entra sozinho", async () => {
+    for (const Origem of ["LIDER", "SECRETARIA"]) expect(await criouFicha({ Origem })).toBe("ficha nova");
+  });
+  test("com outra pendência, é ela que aparece (o menor de idade)", async () => {
+    expect((await criouFicha({ DataNascimento: "2015-05-10" })).pendencias).toEqual(["MENOR_DE_IDADE"]);
+  });
+  test("a fila mostra o que fazer", () => {
+    expect(regras.pendenciasComRotulo(regras.lerPendencias("VEIO_DO_SITE"))).toEqual([{ codigo: "VEIO_DO_SITE", rotulo: "Veio pelo site: confira os dados e aceite", quem: "a secretaria local" }]);
   });
 });
 

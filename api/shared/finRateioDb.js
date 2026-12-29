@@ -35,10 +35,11 @@ const MSG_TRAVA = "Outro rateio está saindo agora. Tente de novo.";
 const numeroDe = (x) => regra.numeroDoRateio(Number(x.Ano), Number(x.Numero));
 
 // o repasse conferido que trouxe dinheiro e ainda não está num rateio que vale (r: FinRepasses); TROUXE e ANTES: o que ele e os anteriores do mesmo
-// mês trouxeram (os dízimos e as ofertas lançados), de onde sai os 60% dele (regra.parteDoRepasse)
-const TROUXE = `(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria)`;
+// mês trouxeram (os dízimos e as ofertas lançados), já sem a despesa fixa que saiu antes de dividir (Fixas, #217), de onde sai os 60% dele
+// (regra.parteDoRepasse). O repasse que a fixa consumiu inteiro não tem o que ratear: não aparece
+const TROUXE = `(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria - r.Fixas)`;
 const CONFERIDO = `r.Situacao = N'ACEITO' AND ${TROUXE} > 0`;
-const ANTES = `ISNULL((SELECT SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria) FROM FinRepasses a
+const ANTES = `ISNULL((SELECT SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria - a.Fixas) FROM FinRepasses a
       WHERE a.CongregacaoId = r.CongregacaoId AND a.Mes = r.Mes AND a.Numero < r.Numero), 0)`;
 const sessentaDoRepasse = (x) => regra.parteDoRepasse({ antes: c(x.Antes), trouxe: c(x.Trouxe) });
 const SEM_RATEIO = `NOT EXISTS (SELECT 1 FROM FinRateioRepasses x WHERE x.RepasseId = r.RepasseId AND x.EstornadoEm IS NULL)`;

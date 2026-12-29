@@ -8,7 +8,7 @@
   import Botao from "../../comum/Botao.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import Escolhas from "../partes/Escolhas.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { voltar } from "../estado.svelte";

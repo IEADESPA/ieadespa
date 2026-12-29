@@ -52,9 +52,8 @@ mostra os repasses do mês no alto e os passos:
 
 Toque em **Aceitar e dar o recibo** (no último do mês, **Aceitar, fechar janeiro e dar o recibo**).
 
-**O fechamento é provisório.** As despesas da congregação (o aluguel, a conta de luz) ainda não entram no sistema: por
-enquanto, a parte da Geral sai do arrecadado inteiro, e o fechamento é refeito quando elas entrarem. A tela e o recibo
-dizem "Provisório".
+**A despesa fixa sai antes de dividir.** Se a Geral pagou uma despesa fixa da congregação (o aluguel, o lote), ela é tirada
+deste repasse antes dos 60% e 40%, e a tela mostra quanto ([a conta](despesas-da-congregacao.md#a-despesa-fixa-sai-antes-de-dividir)).
 
 **A congregação trouxe o dinheiro sem ter mandado pelo sistema?** Sem repasse esperando, a Tesouraria Geral manda pela
 congregação, na mesma tela de mandar. Fica registrado que a Geral mandou.
@@ -93,7 +92,7 @@ mesma tabela com a Igreja toda.
   o número e o código, e Ana passa a vê-lo em Os repasses de janeiro. Do saldo de Vila Exemplo na Geral sai a parte da
   Geral desse repasse: 60% de R$ 2.480,00, R$ 1.488,00.
 - **No último domingo do mês, 31/01/2027,** Ana manda o 3º repasse com "Sim: mandar o relatório junto". Na Geral, ao
-  aceitar, janeiro fecha, marcado como provisório, e sai do saldo da congregação só a parte da Geral desse repasse, como
+  aceitar, janeiro fecha, e sai do saldo da congregação só a parte da Geral desse repasse, como
   nos outros.
 - **A congregação Monte Exemplo levou só R$ 800,00 dos R$ 900,00 em espécie:** ficam R$ 100,00 com ela, e o recibo mostra
   "Ficou com a congregação, em espécie".

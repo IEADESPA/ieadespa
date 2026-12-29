@@ -13,7 +13,8 @@ const regras = require("./estrutura");
 const cargosDaGeral = require("./cargosDaGeral");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
+// as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
+const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const SEM_ACESSO = { permissoes: [], modulos: [], soVe: [] };
 const papelDoCargo = (c) => (c.Nivel === "GERAL" ? (cargosDaGeral.doCargo(c.Nome) || {}).papel || null : null);
@@ -81,7 +82,7 @@ async function quemTem(pool, visao, cargoId, hoje) {
 }
 
 // POST estrutura/perfis/{cargoId}: troca os módulos do perfil numa transação, com a trilha; depois, as sessões de quem está no cargo (da congregação ou
-// da área) e de quem tem o acesso sem cargo com este perfil (F6c) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três, sem repetir, na ordem da tela).
+// da área) e de quem tem o acesso sem cargo com este perfil (F6c) caem, para a entrada seguinte nascer com o perfil novo. `modulos` já vem limpo pela rota (os três e as despesas, sem repetir, na ordem da tela).
 async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
   const t = new sql.Transaction(pool);
   await t.begin();

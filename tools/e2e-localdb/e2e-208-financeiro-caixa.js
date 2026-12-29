@@ -80,6 +80,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await aplicarMigracao(207);
   await aplicarMigracao(208);
   await aplicarMigracao(208);
+  // o deploy roda todas antes do código: a 219 (as despesas pagas no caixa, #137) e a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinCaixaViradas', N'U')`)), "a tabela FinCaixaViradas existe (a 208 rodou duas vezes)");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.indexes WHERE name IN ('IX_FinCaixaViradas_AnotadoEm', 'IX_FinRepasses_AceitoEm')`)) === 2, "os 2 índices do livro do dia");
   const ins = (v, como, nome, tipo) => `INSERT INTO FinCaixaViradas (Valor, Como, ComprovanteNome, ComprovanteTipo, AnotadoPor) VALUES (${v}, N'${como}', N'${nome}', N'${tipo}', ${TESOUREIRO_GERAL})`;

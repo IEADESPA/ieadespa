@@ -8,8 +8,7 @@
 const RAIZ = "/api/financeiro/contador";
 const ATAQUE = '<img src=x onerror="__xss(1)">';
 const NEGADO = { status: 403, corpo: { sucesso: false, mensagem: "Você não tem permissão para isso. Fale com quem administra as Permissões." } };
-const SO_GERAL = { status: 403, corpo: { sucesso: false, mensagem: "O pacote do contador é da Tesouraria Geral." } };
-const NAO_ACHOU = { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
+const SO_GERAL = { status: 403, corpo: { sucesso: false, mensagem: "“Para o contador” é da Tesouraria Geral." } };
 const c = (reais) => Math.round(reais * 100);
 const HOJE = "2027-11-24";
 const ANO = 2027;
@@ -37,13 +36,6 @@ const RAZAO = [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: c(11256.9
   { dia: "2027-01-12", tipo: "Rateio", historico: "Rateio dos repasses de 11/01", valor: c(2102.4), saldo: c(12102.4) },
   { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", valor: -c(845.5), saldo: c(11256.9) }] }];
 
-// as 12 da Área 2: as que faltam e as em dia (a ordem do servidor: a área, depois o nome)
-const DA_AREA = [
-  [2, "Vila Nova", [["2027-10", null]], 31, 9], [5, "Bela Vista", [["2027-09", "2027-10"], ["2027-10", null]], 27, 8], [4, "Monte Sião", [["2027-08", "2027-09"]], 30, 9],
-  [3, "Cidade Jardim", [], 30, 10], [9, "Jardim das Oliveiras", [], 22, 10], [8, "Betel", [], 20, 10], [6, "Jardim Ipê", [], 25, 10], [7, "Nova Esperança", [], 18, 10],
-  [21, "Bom Pastor", [], 19, 10], [22, "Vale de Bênçãos", [], 17, 10], [23, "Rosa de Saron", [], 16, 10], [24, "Filadélfia", [], 15, 10]
-].map(([id, nome, p, repasses, relatorios]) => ({ id, nome, area: "Área 2", repasses, relatorios, ate: "2027-10", pendentes: p.map(([mes, vaiCom]) => ({ mes, vaiCom })) }));
-
 /** perfil: geral, area, local, conselho e membro (sem o financeiro: 403) */
 function apiContador(perfil, opcoes = {}) {
   const estado = { pedidos: [], mandados: [], escritorios: [], anotados: [] };
@@ -63,7 +55,6 @@ function apiContador(perfil, opcoes = {}) {
     ...refeitos });
   const ACERTO = { dia: "2027-03-12", tipo: "Acerto da reabertura", historico: "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas", onde: "Vila Nova",
     entrada: -c(60), saida: 0, entreCentros: 0 };
-  const doEscopo = nivel === "area" ? DA_AREA : nivel === "local" ? [DA_AREA[0]] : [];
   function responder(metodo, u, corpo) {
     const p = u.pathname, q = u.searchParams;
     if (p !== RAIZ && !p.startsWith(`${RAIZ}/`)) return null;
@@ -73,20 +64,10 @@ function apiContador(perfil, opcoes = {}) {
     const METODO = { "": "GET", resumo: "GET", pacote: "GET", mandar: "POST", escritorio: "POST", anotar: "POST" };
     if (!(acao in METODO)) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
     if (METODO[acao] !== metodo) return { status: 405, corpo: { sucesso: false, mensagem: "Método não permitido." } };
+    if (nivel !== "geral") return SO_GERAL;
     if (opcoes.contadorFalha) return { status: 500, corpo: { sucesso: false, mensagem: "Falha simulada." } };
     if (q.get("ano") && q.get("ano") !== String(ANO)) return { status: 422, corpo: { sucesso: false, mensagem: "Ano inválido." } };
-    if (!acao) {
-      if (nivel === "geral") return { corpo: daGeral() };
-      const pedida = q.get("congregacao");
-      let alvo = doEscopo;
-      if (pedida) {
-        alvo = doEscopo.filter((x) => String(x.id) === pedida);
-        if (!alvo.length) return NAO_ACHOU;
-      }
-      return { corpo: { sucesso: true, ...ano(), prazos: PRAZOS, congregacoes: alvo, nivel: nivel === "local" ? "local" : "area", area: nivel === "local" ? null : "Área 2",
-        total: doEscopo.length, umaSo: nivel !== "local" && alvo.length === 1, todas: nivel === "local" ? [] : doEscopo.map((x) => ({ id: x.id, nome: x.nome, area: x.area })) } };
-    }
-    if (nivel !== "geral") return SO_GERAL;
+    if (!acao) return { corpo: daGeral() };
     if (acao === "resumo") return { corpo: resumo() };
     if (acao === "pacote") return { corpo: { ...resumo(), diario: opcoes.refeito ? [...DIARIO, ACERTO] : DIARIO, razao: RAZAO, balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [{ centro: "Tesouro Geral", saldo: c(11256.9) }] }] } };
     if (acao === "mandar") {

@@ -11,7 +11,7 @@ const cortes = (page) => page.evaluate(() => {
     const r = el.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 2) continue;   // o que está escondido de propósito (o campo do arquivo, o texto só para o leitor de tela)
     if (r.width && (r.right > w + 1 || r.left < -1) && !rola(el)) achados.push(`fora da tela: ${el.tagName} ${el.textContent.trim().slice(0, 30)}`);
-    if (getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) achados.push(`reticências: ${el.textContent.trim().slice(0, 40)}`);
+    if (getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) achados.push(`reticências: ${el.textContent.trim().slice(0, 40) || `${el.tagName} ${el.type || ""} ${el.value || el.className}`}`);
   }
   return achados.slice(0, 6);
 });

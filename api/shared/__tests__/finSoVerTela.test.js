@@ -89,7 +89,10 @@ describe("toda tela que grava esconde a gravação de quem só vê", () => {
     const usa = importados(src).filter((n) => G.has(n) && !PODE_GRAVAR.has(n));
     // as telas que esta abre (import X from "./x/X.svelte")
     const filhas = [...src.matchAll(/import\s+\w+\s+from\s+"(\.[^"]+\.svelte)"/g)].map((m) => path.resolve(path.dirname(arq), m[1]));
-    return { caminho: arq, arq: path.relative(FIN, arq).replace(/\\/g, "/"), usa, post: /metodo: "POST"/.test(src), propria: /\bsoVe\b/.test(src), filhas };
+    const nome = path.relative(FIN, arq).replace(/\\/g, "/");
+    // as despesas da congregação (#137) têm permissão própria ("despesas" × "despesas_ver"): quem só vê é quem o servidor diz que não cadastra
+    const guarda = /^telas\/(Despesas\.svelte$|despesas\/)/.test(nome) ? /\b(soVe|cadastra)\b/ : /\bsoVe\b/;
+    return { caminho: arq, arq: nome, usa, post: /metodo: "POST"/.test(src), propria: guarda.test(src), filhas };
   });
   const maes = (t) => todas.filter((m) => m.filhas.includes(t.caminho));
   const telas = todas.filter((t) => t.usa.length || t.post)

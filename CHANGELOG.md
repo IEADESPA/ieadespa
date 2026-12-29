@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 29/12/2026
+
+- **Primeiro acesso (#292, PR #301):** o pedido do código por e-mail tem uma frase só, que diz o que fazer se ele não chegar: olhar o
+  spam, tentar mais tarde ou pedir a senha provisória à secretaria.
+
 ## 28/12/2026
 
 - **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,

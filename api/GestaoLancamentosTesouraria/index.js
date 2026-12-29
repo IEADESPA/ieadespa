@@ -42,6 +42,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
+const antigo = require("../shared/finAntigo");
 const { condicaoSqlEscopoCongregacao } = require("../shared/escopoRotas");
 
 const POR_PAGINA_PADRAO = 50;
@@ -155,7 +156,7 @@ module.exports = async function (context, req) {
       }
     }
     const categoria = await pool.request().input("codigo", sql.NVarChar(30), tipo)
-      .query(`SELECT Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
+      .query(`SELECT Codigo, Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
     if (categoria.recordset.length === 0) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Categoria de entrada inválida ou inativa. Cadastre-a em Catálogos → Categorias de Entrada." } };
       return;
@@ -191,6 +192,13 @@ module.exports = async function (context, req) {
     const congNome = await nomeCongregacao(congregacaoId);
     if (!congNome || !auth.estaNoEscopo(usuario, congNome)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
+      return;
+    }
+
+    // #317: a tela nova já recebe isto (shared/finAntigo.js)
+    const recusa = antigo.recusaDaEntrada(categoria.recordset[0].Codigo, mesReferencia);
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
       return;
     }
 

@@ -8,6 +8,7 @@ const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const tesouraria = require("../shared/tesouraria");
+const antigo = require("../shared/finAntigo");
 const { DISTRITO_DO_MES } = require("../shared/distritos");
 
 const REGEX_MES = /^\d{4}-\d{2}$/;
@@ -34,6 +35,13 @@ module.exports = async function (context, req) {
   const congregacao = cong.recordset[0];
   if (!auth.estaNoEscopo(usuario, congregacao.Nome)) {
     context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
+    return;
+  }
+
+  // #317: a tela nova já recebe isto (shared/finAntigo.js)
+  const recusa = antigo.recusaDoFechamento(mesReferencia);
+  if (recusa) {
+    context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
     return;
   }
 

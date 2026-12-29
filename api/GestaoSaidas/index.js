@@ -48,6 +48,7 @@ const { getPool, sql } = require("../shared/db");
 const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
+const antigo = require("../shared/finAntigo");
 const compliance = require("../shared/compliance");
 const psc = require("../shared/psc");
 const conferencia = require("../shared/conferenciaPagamento");
@@ -251,6 +252,12 @@ module.exports = async function (context, req) {
       return;
     }
     const cat = categoria.recordset[0];
+    // #317: a tela nova já recebe isto (shared/finAntigo.js)
+    const recusa = antigo.recusaDaSaida(cat, tipo);
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
+      return;
+    }
     // v7.1 (PSC, Art. 129 §3º, I) — o caixa local de uma Extensão da Tenda
     // (congregação rebaixada) é recolhido: nada de despesa nova no centro de
     // custo local nem no departamental dela.

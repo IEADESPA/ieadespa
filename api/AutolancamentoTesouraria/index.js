@@ -14,6 +14,7 @@ const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
 const storage = require("../shared/storage");
 const auth = require("../shared/auth");
+const antigo = require("../shared/finAntigo");
 
 const FORMAS = ["DINHEIRO", "PIX", "MISTO"];
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
@@ -63,9 +64,15 @@ module.exports = async function (context, req) {
   const { DizimistaId: dizimistaId, CongregacaoId: congregacaoId } = dizimista.recordset[0];
 
   const categoria = await pool.request().input("codigo", sql.NVarChar(30), tipo)
-    .query(`SELECT Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
+    .query(`SELECT Codigo, Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
   if (categoria.recordset.length === 0) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Categoria de entrada inválida ou inativa." } };
+    return;
+  }
+  // #317: a tela nova já recebe isto (shared/finAntigo.js)
+  const recusa = antigo.recusaDoMembro(categoria.recordset[0].Codigo, mesReferencia);
+  if (recusa) {
+    context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
     return;
   }
   if (campanhaId) {

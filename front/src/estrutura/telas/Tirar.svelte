@@ -1,7 +1,7 @@
 <!-- "TIRAR DO CARGO" (#271, a construção aprovada pelo responsável em 23/12/2026): a mesma forma do "O 2º passa a 1º". Quem sai (a pessoa, o cargo e a
      situação), o motivo escrito, "O que vai acontecer" e o botão, que pergunta antes de tirar. Abre pela diretoria da congregação e da área, por "Quem tem
      este cargo" (Perfis de acesso) e pelo aviso do painel de quem espera a confirmação. O servidor confere de novo quem pode (GET e POST
-     estrutura/tirar/{mandatoId}) e pede a confirmação reforçada (a chave do aparelho), como o "Dar a posse". -->
+     estrutura/tirar/{mandatoId}) e pede a confirmação reforçada (a senha de novo ou a chave de acesso), como o "Dar a posse". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";

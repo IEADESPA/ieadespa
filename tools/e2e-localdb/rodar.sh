@@ -404,6 +404,16 @@ case "$1" in
     migrar 504 2
     base salvar cenario-500
     ;;
+  preparar-509)
+    # A SENHA SEMPRE BASTA (issue #320, 29/12/2026): a "cenario-prod" passada pelo executor deste ramo (todas as migrações), com a 509 mais duas vezes (o número
+    # do aparelho na sessão e a regra do aviso; prova a idempotência); salva "cenario-509" (e2e-500b).
+    cd "$AQUI"
+    base restaurar cenario-prod
+    saida="$(cd "$API" && SQL_CONNECTION_STRING=x node -r "$AQUI/shim-mssql.js" scripts/executar-migracoes.js 2>&1)"
+    if ! echo "$saida" | grep -qE "^✅ .*executada\(s\) com sucesso"; then echo "$saida" | tail -5; echo "O EXECUTOR DE MIGRAÇÕES FALHOU — o preparo parou aqui."; exit 1; fi
+    migrar 509 2
+    base salvar cenario-509
+    ;;
   preparar-400)
     # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-500" (o login novo vai à produção antes da Estrutura: rode preparar-500 antes),
     # aplica a 400 duas vezes (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo

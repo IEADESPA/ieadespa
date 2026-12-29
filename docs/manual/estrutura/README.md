@@ -73,7 +73,7 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - Só põe quem tem, na Geral, a Estrutura **e** as Permissões, porque o cargo dá o acesso da Geral. Quem só tem a
     Estrutura recebe o aviso e nada é gravado.
   - O cargo leva a **cadeira** (o Financeiro sabe quem é o Presidente e quais são os 3 titulares que votam) e o
-    **acesso**, sem termo de posse. A pessoa entra com a senha e a chave do aparelho (a digital ou o rosto).
+    **acesso**, sem termo de posse. A pessoa entra com a matrícula e a senha dela.
   - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
     no outro. Só membro ativo no rol.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.

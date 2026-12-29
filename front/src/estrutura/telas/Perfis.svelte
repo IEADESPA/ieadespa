@@ -179,7 +179,7 @@
   <Fatos {celular} linhas={[
     ["Alcance", `${ALCANCE[c.nivel]} (vem do nível, não se muda)`],
     dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", daGeral ? "desde a posse até o cargo acabar" : "desde o aceite do termo até o cargo acabar"],
-    ["Exige", daGeral ? "membro há 90 dias ou mais · a chave do aparelho na entrada" : "membro há 90 dias ou mais · o termo de posse aceito"]
+    ["Exige", daGeral ? "membro há 90 dias ou mais" : "membro há 90 dias ou mais · o termo de posse aceito"]
   ]} />
   <div class="subtit">{celular || daGeral ? "Os módulos do cargo" : "Os módulos do cargo: ligue o módulo, e as funções do nível vêm junto"}</div>
   <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">

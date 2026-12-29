@@ -1,8 +1,8 @@
 // A ENTRADA NOVA (login novo, issue #120, 03/12/2026): auth/entrar, auth/criar-senha, auth/renovar e o sair com o aparelho lembrado.
 // O banco é simulado pelo TEXTO da consulta (cada teste diz o que responder). O que importa aqui:
 //  - uma porta só para o membro e a liderança, pela matrícula e a senha própria; a mesma resposta para quem não existe, quem errou e quem está bloqueado;
-//  - o membro sem cargo recebe a sessão de membro (sem permissão, via MEMBRO); quem tem cargo, a da liderança (via SENHA); na Geral, a chave do aparelho
-//    (ou o cadastro dela, na 1ª vez), nunca código por e-mail;
+//  - o membro sem cargo recebe a sessão de membro (sem permissão, via MEMBRO); quem tem cargo, a da liderança (via SENHA), também na Geral
+//    e no Conselho Fiscal: a senha basta (#320);
 //  - o PIN antigo, a provisória e a senha velha fraca só abrem "crie a sua senha" (um bilhete de 5 minutos, que morre quando a senha é criada);
 //  - "Lembrar este aparelho" põe o cookie; renovar devolve a MESMA sessão (o mesmo sid) relendo a pessoa; o sair esquece o aparelho.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-a-entrada-nova-0123456789";
@@ -162,7 +162,7 @@ describe("auth/entrar", () => {
       expect(r.status).toBe(nunca.status);
     });
 
-    test("o cargo da Geral que acabou: entra como membro, sem a etapa da chave do aparelho", async () => {
+    test("o cargo da Geral que acabou: entra como membro", async () => {
       basicoDaEntrada({ cargos: daGeral({ ativoAte: "2025-06-30" }) });
       quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
       const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
@@ -215,70 +215,34 @@ describe("auth/entrar", () => {
     });
   });
 
-  test("a Geral com chave: a senha certa pede a chave do aparelho (bilhete), sem sessão e sem e-mail", async () => {
-    basicoDaEntrada({ cargos: daGeral() });
-    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
-    quando(/SELECT Nome, Email FROM dbo\.MembroReferencia/, [{ Nome: "Ana Souza", Email: "ana@exemplo.org" }]);
+  // Decisão do responsável (29/12/2026, #320): a senha certa sempre entra; a chave de acesso nunca é etapa da entrada (substitui as de 03 e 04/12/2026).
+  test.each([
+    ["a Geral com a chave feita noutro aparelho", () => daGeral(), chave, "Tesoureiro Geral"],
+    ["a Geral sem chave nenhuma", () => daGeral(), [], "Tesoureiro Geral"],
+    ["o Conselho Fiscal fora da Geral, com chave", () => conselheiro(), chave, "Conselheiro fiscal da área"],
+    ["o Conselho Fiscal fora da Geral, sem chave", () => conselheiro(), [], "Conselheiro fiscal da área"]
+  ])("%s: a senha certa abre a sessão, sem etapa nenhuma, e vale como confirmação recente", async (_n, cargos, chaves, tipo) => {
+    basicoDaEntrada({ cargos: cargos() });
+    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chaves);
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA, lembrar: true } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "chave", nome: "Ana Souza" });
-    expect(r.body.token).toBeUndefined();
-    expect(r.body.opcoes && r.body.opcoes.challenge).toBeTruthy();
-    expect(segundoFator.lerBilhete(r.body.bilhete)).toMatchObject({ membroId: 20, papelId: 9, lembrar: true, cadastrar: false });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-    expect(enviarEmailNotificacao).not.toHaveBeenCalled();
-    expect(JSON.stringify(r.body)).not.toMatch(/email|ana@/i);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ sucesso: true, tipo });
+    expect(r.body.segundoFator).toBeUndefined();
+    const s = auth.getSessao(r.body.token);
+    expect(s).toMatchObject({ membroId: 20, sid: SID, via: "SENHA" });
+    expect(s.fator.via).toBe("SENHA");
+    expect(auth.exigirFatorRecente({ headers: { "x-auth-token": r.body.token } }, {})).toBe(true);
+    expect(setCookie(r)).toMatch(/^ieadespa_aparelho=/);
+    expect(rodou(/DesafiosWebAuthn/)).toHaveLength(0);
   });
 
-  test("a Geral sem chave: a 1ª chave se cadastra ali (bilhete de cadastro), sem sessão", async () => {
-    basicoDaEntrada({ cargos: daGeral() });
-    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "cadastrar" });
-    expect(r.body.opcoes && r.body.opcoes.challenge).toBeTruthy();
-    expect(segundoFator.lerBilhete(r.body.bilhete)).toMatchObject({ membroId: 20, cadastrar: true });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
-
-  // Decisão do Presidente (04/12/2026): quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, seja qual for o nível
-  // do cargo (o Conselho Fiscal vê os livros e as fotos das notas).
-  test("o Conselho Fiscal fora da Geral (a permissão no cargo): a senha certa pede a chave do aparelho, sem sessão", async () => {
-    basicoDaEntrada({ cargos: conselheiro() });
-    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
-    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "chave" });
-    expect(r.body.token).toBeUndefined();
-    expect(segundoFator.lerBilhete(r.body.bilhete)).toMatchObject({ membroId: 20, papelId: 31, escopoTipo: "AREA", escopoId: 2 });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
-
-  test("o Conselho Fiscal sem chave ainda: a 1ª se cadastra ali, como na Geral", async () => {
-    basicoDaEntrada({ cargos: conselheiro() });
-    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "cadastrar" });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
-
-  test("a permissão do Conselho Fiscal recebida por delegação também pede a chave; a delegação de outra permissão, não", async () => {
+  test("a permissão do Conselho Fiscal recebida por delegação: entra com a senha, com a permissão", async () => {
     basicoDaEntrada({ cargos: cargo() });
     quando(/FROM DelegacoesAcesso d/, [{ DelegacaoId: 5, LiderancaId: 40, DataFimTexto: "2099-12-31", EscopoTipo: "AREA", EscopoId: 2, papelNivel: "AREA",
       papelNome: "Conselheiro fiscal da área", permissoesStr: "conselho_fiscal", deleganteNome: "Rui Andrade" }]);
-    quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chave);
-    let r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "chave" });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-    mockRegras = []; mockConsultas = [];
-    basicoDaEntrada({ cargos: cargo() });
-    quando(/FROM DelegacoesAcesso d/, [{ DelegacaoId: 6, LiderancaId: 41, DataFimTexto: "2099-12-31", EscopoTipo: "CONGREGACAO", EscopoId: 7, papelNivel: "CONGREGACAO",
-      papelNome: "Secretário", permissoesStr: "pessoas", deleganteNome: "Rui Andrade" }]);
-    r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
+    const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
     expect(r.body).toMatchObject({ sucesso: true, tipo: "Dirigente" });
-    expect(auth.getSessao(r.body.token).fator.via).toBe("SENHA");
-  });
-
-  test("a confirmação reforçada do Conselho Fiscal é a chave do aparelho, como na Geral; o cargo comum confirma com a senha", () => {
-    const sessao = (permissoes, nivel = "AREA") => ({ membroId: 20, concessoes: [{ origem: "PROPRIA", nivel, permissoes, escopoCongregacoes: ["Vila Nova"] }] });
-    expect(auth.confirmarCom(sessao(["conselho_fiscal"]))).toBe("CHAVE");
-    expect(auth.confirmarCom(sessao(["pessoas"]))).toBe("SENHA");
-    expect(auth.confirmarCom(sessao(["financeiro"], "GLOBAL"))).toBe("CHAVE");
+    expect(auth.visaoDaPermissao(auth.getSessao(r.body.token), "conselho_fiscal")).not.toBeNull();
   });
 
   test("o PIN antigo: só abre 'crie a sua senha' (bilhete de 5 minutos), sem sessão", async () => {
@@ -384,12 +348,12 @@ describe("auth/criar-senha", () => {
     expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(0);
   });
 
-  test("na Geral, depois de criar a senha vem a chave do aparelho (sem sessão ainda)", async () => {
+  test("na Geral, criada a senha, a sessão abre na hora", async () => {
     const bilhete = await bilheteDaProvisoria();
     basicoDaEntrada({ registro: registroProvisorio(), cargos: daGeral() });
     const r = await chamar(hCriar, { corpo: { bilhete, senha: SENHA } });
-    expect(r.body).toMatchObject({ sucesso: true, segundoFator: "cadastrar" });
-    expect(r.body.token).toBeUndefined();
+    expect(r.body).toMatchObject({ sucesso: true, tipo: "Tesoureiro Geral" });
+    expect(auth.getSessao(r.body.token)).toMatchObject({ membroId: 20, sid: SID });
     expect(rodou(/SenhasPessoa WITH \(UPDLOCK/)).toHaveLength(1);
   });
 });
@@ -407,7 +371,7 @@ describe("auth/renovar e o sair", () => {
   });
 
   test("o cookie certo: a MESMA sessão (o mesmo sid), a pessoa relida, sem confirmação recente, e o cookie trocado", async () => {
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
     quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
     quando(/FROM Lideranca l\s/, daGeral());
@@ -415,48 +379,31 @@ describe("auth/renovar e o sair", () => {
     expect(r.status).toBe(200);
     const s = auth.getSessao(r.body.token);
     expect(s).toMatchObject({ membroId: 20, sid: SID, via: "SENHA" });
-    expect(s.fator.via).toBe("NENHUM");                 // a Geral: a digital volta nos atos de dinheiro grande, não ao abrir
+    expect(s.fator.via).toBe("NENHUM");                 // abrir o aparelho lembrado não é confirmação: os atos sensíveis pedem a senha ou a chave
     expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
     expect(setCookie(r)).toMatch(/^ieadespa_aparelho=11111111-2222-3333-4444-555555555555\./);
     expect(setCookie(r)).not.toContain(seg);
   });
 
-  test("o cargo de hoje é da Geral e o aparelho foi lembrado sem a chave (era membro, ou de outro cargo): 401, encerrado; entra pela senha e a chave", async () => {
-    for (const marca of [false, null, undefined]) {
+  test("a Geral e o Conselho Fiscal no aparelho lembrado sem a chave (inclusive os lembrados antes da #320): renova, a sessão não cai", async () => {
+    for (const [marca, cargos] of [[false, daGeral()], [null, daGeral()], [undefined, daGeral()], [false, conselheiro()]]) {
       mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
       quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: marca }));
       quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
       quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
-      quando(/FROM Lideranca l\s/, daGeral());
-      quando(/SELECT MembroId FROM SessoesAtivas WHERE SessaoId = @id/, [{ MembroId: 20 }]);
+      quando(/FROM Lideranca l\s/, cargos);
       const r = await chamar(hRenovar, { cookie });
-      expect([marca, r.status]).toEqual([marca, 401]);
-      expect(r.body.token).toBeUndefined();
-      expect(setCookie(r)).toMatch(/Max-Age=0/);
-      expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
+      expect(r.status).toBe(200);
+      const s = auth.getSessao(r.body.token);
+      expect(s).toMatchObject({ sid: SID, tipo: cargos[0].papelNome });
+      expect(s.fator.via).toBe("NENHUM");
+      expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(0);
     }
-    // o Conselho Fiscal fora da Geral (04/12/2026): também não renova o aparelho lembrado sem a chave
-    mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: false }));
-    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
-    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
-    quando(/FROM Lideranca l\s/, conselheiro());
-    quando(/SELECT MembroId FROM SessoesAtivas WHERE SessaoId = @id/, [{ MembroId: 20 }]);
-    const rc = await chamar(hRenovar, { cookie });
-    expect(rc.status).toBe(401);
-    expect(rodou(/UPDATE SessoesAtivas SET Encerrada = 1/)).toHaveLength(1);
-    // o cargo que não é da Geral renova sem a marca
-    mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes();
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
-    quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
-    quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
-    quando(/FROM Lideranca l\s/, cargo());
-    expect((await chamar(hRenovar, { cookie })).status).toBe(200);
   });
 
   // #207: o aparelho lembrado segue a mesma regra da senha
   test("o cargo acabou depois que o aparelho foi lembrado (sem medida): renova como MEMBRO, a MESMA sessão", async () => {
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
     quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
     quando(/FROM Lideranca l\s/, daGeral({ ativoAte: "2025-06-30" }));
@@ -468,7 +415,7 @@ describe("auth/renovar e o sair", () => {
   });
 
   test("a medida cautelar com o acesso suspenso: 401 'Acesso suspenso', a sessão encerrada e o cookie apagado", async () => {
-    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao({ LembradoComChave: true }));
+    quando(/FROM SessoesAtivas WHERE SessaoId = @sid/, linhaSessao());
     quando(/SET AparelhoAnteriorHash = AparelhoHash/, [{ n: 1 }]);
     quando(/FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'/, membroAtivo());
     quando(/FROM Lideranca l\s/, cargo({ ativoAte: "2020-01-01" }));

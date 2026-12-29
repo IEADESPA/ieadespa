@@ -29,7 +29,7 @@ mesmo jeito.
 4. Digite o valor que tinha em 31/12/2026 (por exemplo, 2.450,00).
 5. Anexe **O comprovante**: o extrato ou a planilha do fechamento, em foto ou PDF (até 5 MB).
 6. Toque em **Lançar o saldo**. Se a última confirmação passou de 10 minutos, o sistema pede para
-   confirmar que é você, com a chave do aparelho.
+   confirmar que é você, com a sua senha.
 
 **Os departamentos e as secretarias vão um por vez,** cada um com o valor e o comprovante dele (0,00 se não tinha nada).
 Os que faltam continuam na lista, sem atrapalhar os outros. O departamento ou a secretaria que nascer depois também

@@ -385,23 +385,22 @@ Cada versão parte da base da anterior (`BASE=...`):
   302, e da 500 à 504 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
   própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
   segredo novo a cada uso, o anterior por 1 minuto, o cookie copiado que derruba a sessão, quem sai do rol), sair, encerrar e trocar a senha esquecendo o
-  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (a etapa
-  da chave, sem código por e-mail), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
-  A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado sem a chave não abre a Geral,
+  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (só
+  com a senha, desde a #320), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
+  A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado de antes abre já com o cargo,
   a chave só se cadastra com a confirmação recente, a provisória do nível de cima (e o aviso ao Presidente), a Geral que não se delega, a junção de
   fichas e a origem do aplicativo no renovar e no sair. O renovar e o sair do roteiro vão com a origem do aplicativo.
   A seção 13 traz a reconferência (03/12): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (com o aviso na Geral, que
   vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (as sessões da ficha que fica caem quando o cargo vem da
   que sai, a senha dela fica; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
-  A seção 15 traz a decisão do Presidente de 04/12: quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em
-  qualquer nível (o cargo comum continua só com a senha).
+  A seção 15 traz o Conselho Fiscal fora da Geral, que desde a #320 também entra só com a senha.
   A decisão final do Presidente de 08/12 (a senha nunca cai por causa de cargo) está nas seções 9 e 13: o 1º cargo, o que sobe para a Geral, o cargo
   tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
-  Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
+  Resultado de referência (29/12/2026): **111/111**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 - **As regras de acesso de 24/11 no login novo** (#205, 18/12/2026), mesma base `cenario-500`: o `e2e-150-acesso.js` e o `e2e-151-acesso.js` entram
-  pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a etapa da chave da Geral, a
-  senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **58/58**.
+  pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a Geral, a
+  senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **54/54**.
   O `e2e-151` prova as delegações que caem com o cargo e a gestão do PSC só no escopo dela. A homologação recebida vem de um cargo de área, porque a Geral
   não se delega. Resultado de referência: **68/68**. Quem perdeu o cargo e continua ATIVO entra só como membro (a #207).
 - **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
@@ -421,18 +420,16 @@ Cada versão parte da base da anterior (`BASE=...`):
   para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
   93/105, 103/110, 112/120 e 122/129. Desde a #201 (22/12/2026), o CPF que a ficha que ficou não tinha antes "fica sem, como era", e não "volta ao de
   antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
-- **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
-  nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
-  certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
-  Fiscal fora da Geral (no cargo da congregação, no da área e por delegação; o dirigente e o Tesoureiro Local, sem ele, entram só com a senha), a
-  provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
-  Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
-  (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
+- **A senha certa sempre entra; a chave de acesso é um atalho** (issue #320, 29/12/2026; migração 509), base `cenario-509` (`bash rodar.sh
+  preparar-509`: a `cenario-prod` passada pelo executor deste ramo). O `e2e-500b-geral-chave.js` (até 28/12 provava o contrário, a #92) passa por **cada
+  papel da Geral**, sem chave e com a chave feita noutro aparelho, pelo Conselho Fiscal (congregação, área e delegação), pelo cargo posto na Estrutura,
+  pelo dirigente e pelo membro: a senha abre a sessão. Prova também a provisória, o aparelho lembrado de antes do cargo, a etapa antiga aposentada (410),
+  a confirmação dos atos (continua, com a senha ou a chave; 5 erros trancam a pessoa ali e na porta) e o aviso do aparelho novo (quando sai, quando não
+  sai, e a entrada que segue se ele falha ou se a migração ainda não rodou). Resultado de referência: **49/49**; no código de antes, 5/27.
 - **O cargo que acabou não derruba a entrada** (issue #207, 18/12/2026; sem migração), na mesma base `cenario-500`: o
   `e2e-500c-cargo-que-acabou.js` prova que quem teve um cargo que acabou (o mandato, o da Geral, o aparelho lembrado depois do fim) entra como membro,
   com a resposta igual à de quem nunca teve cargo; que a Lideranca que acabou não derruba o cargo da Estrutura que vale; que a medida cautelar com o
-  acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
-  no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
+  acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a Geral que perde o cargo; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
   Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
   medida que não suspende o acesso: **36/36**; sem a #212, 34/36. Desde a #224 (22/12/2026, migração 230, que o `rodar.sh` aplica sobre a base), também
   a reposição pela Estrutura (a posse e o acesso sem cargo), os três atos no mesmo dia, a gravação que cai no meio, o lote que deixa de fora quem tem a
@@ -517,8 +514,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 - **A diretoria da Geral e o Conselho Fiscal pela Estrutura** (#242, 22/12/2026; migração 226). O `e2e-226-diretoria-geral.js` roda na `cenario-prod`
-  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
-  aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
+  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a
+  senha. Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes e o cargo nos dois anos), o quadro do dia 1º com todos os
   cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
   parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
   Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
@@ -549,7 +546,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os
   saldos de abertura, a meia-noite, a primeira tarefa de cada perfil e o primeiro repasse. O passo que não dá certo e já tem issue sai na lista "AS
   TRAVAS CONHECIDAS" do fim, sem derrubar o roteiro, que segue pelo contorno; consertado, vira "resolvida". Na prova final, `E2E79_FINAL=1` faz de cada
-  trava uma falha. O `lib-chave.js` é a chave do aparelho de mentira. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
+  trava uma falha. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
   trava (#238, #242, #251, #255, #256 e #257). A #251 se confere no código da tela: numa cópia sem a pasta `front/src`, o roteiro segue e avisa que
   ela não foi conferida; com `E2E79_FINAL=1`, a falta da pasta é falha.
 

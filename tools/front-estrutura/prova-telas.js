@@ -384,7 +384,7 @@ async function cargosDaGeral(largura) {
   ok(await noTitular(s), `${rot}: abre "Preencher o cargo" do 1º titular e escolhe a pessoa`);
   let t = limpo(await textoDaPosse(s.page));
   ok(t.includes("Os cargos da Geral dão o acesso da Geral: põe quem tem, na Geral, a Estrutura e as Permissões."), `${rot}: diz quem põe`, t.slice(0, 600));
-  ok(t.includes("O cargo leva a cadeira na Geral e o acesso dele") && t.includes("a chave do aparelho") && !t.includes("termo de posse"), `${rot}: diz o que o cargo leva (sem termo de posse)`, t.slice(-600));
+  ok(t.includes("O cargo leva a cadeira na Geral e o acesso dele") && !t.includes("a chave do aparelho") && !t.includes("termo de posse"), `${rot}: diz o que o cargo leva (sem termo de posse)`, t.slice(-600));
   await foto(s, "geral-242-preencher");
   // "Começa em" 01/01 do ano que vem: a posse da virada
   const jan = `${new Date().getFullYear() + 1}-01-01`;

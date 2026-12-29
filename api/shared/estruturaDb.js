@@ -562,8 +562,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     await reporSeForDaGeral(t, visao, pessoa.MembroId);
     const termoId = await criarTermoNaTransacao(t, novo.MandatoId);
     if (prep.cargo.nivel === "GERAL") await cargosDaGeral.gravarConfirmacao(() => new sql.Request(t), novo.MandatoId, visao.membroId);   // quem põe já confirma
-    // o cargo da Geral dá o acesso na hora (sem termo de posse para aceitar): as sessões abertas caem, e a pessoa entra de novo com a chave do aparelho. O que
-    // começa depois não derruba ninguém: no dia, a entrada já pede a chave (shared/entradaPessoa.js pedeChave)
+    // o cargo da Geral dá o acesso na hora (sem termo de posse para aceitar): as sessões abertas caem, e a pessoa entra de novo. O que
+    // começa depois não derruba ninguém: no dia, a próxima entrada (ou o aparelho lembrado) já traz o acesso
     if (prep.cargo.nivel === "GERAL" && pedido.inicio <= hoje) await auth.revogarSessoesDoMembro({ request: () => new sql.Request(t) }, sql, pessoa.MembroId);
     await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: novo.MandatoId, acao: "INSERT", usuarioId: visao.membroId || null,
       dadosDepois: { cargoId: prep.cargo.cargoId, posicao: pedido.posicao, escopoTipo, escopoId, membroId: pessoa.MembroId, inicio: pedido.inicio, fim: pedido.fim,

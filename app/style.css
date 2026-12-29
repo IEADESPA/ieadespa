@@ -1690,6 +1690,7 @@ html[data-tema="escuro"] .cal-pilula.ativo { background: var(--cor-ouro); border
   background: var(--cor-superficie); font-size: 0.9rem; font-variant-numeric: tabular-nums;
 }
 .rolagem-tabela, .cpa-rolagem { border-radius: 12px; }
+.tabela-rolavel { overflow-x: auto; }   /* #305: as tabelas do Território (Expansão) passavam da tela no celular e no tablet */
 .tabela-frequencia th, .tabela-simples th {
   background: var(--cor-tabela-cabecalho); color: var(--cor-texto-suave); font-size: 0.8rem; font-weight: 700; text-transform: none; letter-spacing: .01em;
   padding: 11px 12px; border-bottom: 1px solid var(--cor-borda); text-align: left; vertical-align: bottom;
@@ -1831,6 +1832,7 @@ html[data-tema="escuro"] .conteudo [style*="solid #e0e0e0"], html[data-tema="esc
   .aba-secretaria:not(:has(> .sub-aba-secretaria)),
   .aba-secretaria > .sub-aba-secretaria:not(#subMeupainelPerfil):not(#subMeupainelMinhavida):not(#subMeupainelMeuperfil) { padding: 16px 14px; border-radius: 12px; }
   .tabela-frequencia, .tabela-simples { border-radius: 10px; }
+  .tabela-frequencia { overflow-x: auto; }   /* #305: o overflow: hidden do cartão, acima, travava a rolagem da vD.6 */
   .cal-pilula, .btn-tab-perfil { padding: 7px 13px; font-size: 0.84rem; }
 }
 

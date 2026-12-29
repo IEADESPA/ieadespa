@@ -185,6 +185,7 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
   Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
 - **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
   uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
+  O nome novo de um departamento vai também para o centro de custo dele, e não pode ser igual ao de outro.
 
 Para trocar o nome, por exemplo, de Vila Nova: em Catálogos, escolha a congregação, escreva o nome novo e toque em
 "Salvar a congregação". Quem estiver com o sistema aberto entra de novo, para o nome novo valer. Para abrir uma

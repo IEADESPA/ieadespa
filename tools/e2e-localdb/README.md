@@ -592,7 +592,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).
 - **Os departamentos pela idade e quem lidera (#244, migração 233)**, sobre a `cenario-prod`: `e2e-244-departamentos-idade` (a 233 duas vezes, a volta e a ida;
   cada idade de borda, o dia 29/02, casado, viúvo, sem nascimento e sem sexo; a rotina das 7h, que não repete; a sugestão do cadastro; a prévia, o criar e o excluir, só
-  da Geral; quem lidera na congregação, na área e na Geral, e o que cada um pode pôr; lixo e injeção): **110/110**. Com a regra quebrada de propósito, 14 falhas.
+  da Geral; quatro processos criando no mesmo instante; o nome mudado nos Catálogos, que não repete e vai para o centro de custo; quem lidera na congregação, na área e na Geral, e o que cada um pode pôr; lixo e injeção): **129/129**. Com a regra quebrada de propósito, 14 falhas.
 - **Os vínculos de família até o 2º grau (#245, migração 232)**, sobre a `cenario-prod` (ou a `cenario-242`): `e2e-245-vinculos-ate-2-grau` (a 232 duas vezes, com
   ligações já gravadas, que ficam idênticas; os 8 vínculos com o grau; o nome que a Geral mudou fica; a lista das Configurações, só da Geral; "neto dela" e
   "avó dele", nos dois sentidos gravados, com e sem nascimento, na ficha, na lista do membro e no "Meus dados"; a volta da 232 e a ida de novo; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **47/47**. O `e2e-109` e o `e2e-144` aplicam a 232.

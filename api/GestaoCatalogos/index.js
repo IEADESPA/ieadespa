@@ -12,7 +12,7 @@ const { getPool, sql } = require("../shared/db");
 const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
-const { nomeNosCargos } = require("../shared/departamentosIgreja");
+const { levarONome } = require("../shared/departamentosIgreja");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
@@ -62,7 +62,7 @@ const CATALOGOS = {
     campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
     // #244: o departamento novo nasce, com a idade e o porquê, em Configurações (api/DepartamentosIgreja); aqui, só o nome
     soEdita: ["nome"], caminho: "O departamento ou a secretaria se cria, e se exclui enquanto está vazio, em Configurações › Departamentos. Aqui só se muda o nome.",
-    aposAtualizar: (pool, antes, depois) => nomeNosCargos(pool, depois.departamentoId, depois.nome)
+    aposAtualizar: (pool, antes, depois) => levarONome(pool, depois.departamentoId, depois.nome)
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
@@ -349,7 +349,8 @@ function fraseDeRepeticao(erro) {
 // o índice único do banco (migração 130, que distingue acento): o lado seguro. O nome é gravado sem os espaços das pontas.
 const NOME_SEM_HOMONIMA = {
   congregacoes: { mensagem: "Já existe uma congregação com esse nome (maiúsculas, acentos e espaços nas pontas não diferenciam). Escolha outro nome ou ajuste a que já existe." },
-  extensoes: { mensagem: "Essa congregação-mãe já tem uma extensão com esse nome (maiúsculas, acentos e espaços nas pontas não diferenciam). Escolha outro nome." }
+  extensoes: { mensagem: "Essa congregação-mãe já tem uma extensão com esse nome (maiúsculas, acentos e espaços nas pontas não diferenciam). Escolha outro nome." },
+  departamentos: { mensagem: "Já existe um departamento ou uma secretaria com esse nome (maiúsculas, acentos e espaços nas pontas não diferenciam). Escolha outro nome." }
 };
 async function nomeHomonimo(pool, catalogoNome, dados, idCorpo) {
   const id = idCorpo ? auth.idDeRota(idCorpo) : null;
@@ -357,6 +358,12 @@ async function nomeHomonimo(pool, catalogoNome, dados, idCorpo) {
   if (catalogoNome === "congregacoes") {
     const r = await pool.request().input("nome", sql.NVarChar(150), dados.nome).input("id", sql.Int, id)
       .query(`SELECT TOP 1 CongregacaoId FROM Congregacoes WHERE ${comparar} AND (@id IS NULL OR CongregacaoId <> @id)`);
+    return (r.recordset || []).length > 0;
+  }
+  // Departamento (#244): nem o nome nem a sigla de outro, como no "Criar outro" (shared/departamentosIgreja.js)
+  if (catalogoNome === "departamentos") {
+    const r = await pool.request().input("nome", sql.NVarChar(150), dados.nome).input("id", sql.Int, id)
+      .query(`SELECT TOP 1 DepartamentoId FROM Departamentos WHERE (${comparar} OR Sigla = @nome) AND (@id IS NULL OR DepartamentoId <> @id)`);
     return (r.recordset || []).length > 0;
   }
   // Extensão: homônima dentro da MESMA congregação-mãe (a do corpo ou, numa edição sem ela, a que já está gravada).

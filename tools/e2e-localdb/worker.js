@@ -33,6 +33,8 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   estrutura: "Estrutura/index.js",
   // a posse na Estrutura e a cadeira em Órgãos no mesmo instante (e2e-226b)
   assentos: "GestaoAssentos/index.js",
+  // o "Criar outro" de Configurações › Departamentos (e2e-244)
+  departamentosIgreja: "DepartamentosIgreja/index.js",
   // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
   termos: "EstruturaTermos/index.js",
   // a Carta de Recomendação (e2e-103, #241): os pedidos juntos da mesma pessoa

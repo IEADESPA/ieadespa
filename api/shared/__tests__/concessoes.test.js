@@ -284,6 +284,25 @@ describe("GestaoCatalogos — congregação sem homônima e derrubada geral das 
     expect(rodou(REVOGA_TODAS)).toHaveLength(1);
     expect(rodou(REVOGA_TODAS)[0].inputs.exceto).toBe(SID);
   });
+  // #244: o "Criar outro" já recusava; o catálogo deixava dois com o mesmo nome
+  const DEP_IGUAL = /SELECT TOP 1 DepartamentoId FROM Departamentos WHERE \(LTRIM\(RTRIM\(Nome\)\) COLLATE Latin1_General_CI_AI = LTRIM\(RTRIM\(@nome\)\) COLLATE Latin1_General_CI_AI OR Sigla = @nome\)/;
+  test("departamento: o nome (ou a sigla) de outro é 409, sem UPDATE; em branco, 400", async () => {
+    quando(DEP_IGUAL, [{ DepartamentoId: 2 }]);
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: " uniao de mocidade " }, ligado: { catalogo: "departamentos" } });
+    expect([r.status, r.body.mensagem]).toEqual([409, expect.stringMatching(/Já existe um departamento ou uma secretaria com esse nome/)]);
+    expect(rodou(DEP_IGUAL)[0].inputs).toMatchObject({ nome: "uniao de mocidade", id: 9 });
+    expect((await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: "  " }, ligado: { catalogo: "departamentos" } })).status).toBe(400);
+    expect(rodou(/UPDATE Departamentos SET/)).toHaveLength(0);
+  });
+  test("departamento: o nome novo vai também para o centro de custo geral dele", async () => {
+    quando(/SELECT \* FROM Departamentos WHERE DepartamentoId = @id/, [{ DepartamentoId: 9, Nome: "União dos Adolescentes" }]);
+    quando(/UPDATE Departamentos SET/, []);
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: "União dos Adolescentes" }, ligado: { catalogo: "departamentos" } });
+    expect(r.body.sucesso).toBe(true);
+    const centro = rodou(/UPDATE FinCentrosCusto SET Nome = @nome WHERE DepartamentoId = @id AND CongregacaoId IS NULL AND AreaId IS NULL/);
+    expect(centro).toHaveLength(1);
+    expect(centro[0].inputs).toMatchObject({ id: 9, nome: "União dos Adolescentes" });
+  });
   test("renomear para o nome de outra: 409, sem UPDATE e sem derrubar", async () => {
     quando(HOMONIMA, [{ CongregacaoId: 2 }]);
     const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 1, nome: "VILA NOVA" }, ligado: { catalogo: "congregacoes" } });

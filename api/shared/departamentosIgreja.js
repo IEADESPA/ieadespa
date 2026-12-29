@@ -81,6 +81,14 @@ async function lerDepartamentos(pedir) {
 const CONTAGEM = (coluna, filtro = "1 = 1") => `SELECT x.DepartamentoId, ${coluna} AS Lugar, COUNT(*) AS N FROM MembroReferencia m
   CROSS APPLY (SELECT m.DepartamentoId UNION SELECT s.DepartamentoId FROM MembrosMinisterios s WHERE s.MembroId = m.MembroId AND s.EncerradoEm IS NULL) x
   WHERE ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO') AND x.DepartamentoId IS NOT NULL AND ${filtro} GROUP BY x.DepartamentoId${coluna === "NULL" ? "" : `, ${coluna}`}`;
+/** os criados que alguma linha do banco usa: as mesmas chaves que barram o excluir(), lidas do próprio banco (tabela nova com chave entra sozinha) */
+const EM_USO = `DECLARE @s NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(CONCAT(N'SELECT d.DepartamentoId FROM ', QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)), N'.', QUOTENAME(OBJECT_NAME(k.parent_object_id)), N' x JOIN ',
+      QUOTENAME(OBJECT_NAME(k.referenced_object_id)), N' r ON r.', QUOTENAME(cr.name), N' = x.', QUOTENAME(cp.name), N' JOIN Departamentos d ON d.DepartamentoId = r.DepartamentoId AND d.CriadoEm IS NOT NULL') AS NVARCHAR(MAX)), N' UNION ')
+    FROM sys.foreign_keys k JOIN sys.foreign_key_columns kc ON kc.constraint_object_id = k.object_id JOIN sys.columns cp ON cp.object_id = kc.parent_object_id AND cp.column_id = kc.parent_column_id
+      JOIN sys.columns cr ON cr.object_id = kc.referenced_object_id AND cr.column_id = kc.referenced_column_id
+    WHERE k.referenced_object_id IN (OBJECT_ID(N'dbo.Departamentos'), OBJECT_ID(N'dbo.EstruturaCargos'), OBJECT_ID(N'dbo.FinCentrosCusto'))
+      AND k.parent_object_id NOT IN (OBJECT_ID(N'dbo.EstruturaCargos'), OBJECT_ID(N'dbo.FinCentrosCusto'), OBJECT_ID(N'dbo.EstruturaPerfis')));
+  EXEC sp_executesql @s`;
 async function listar(pool, hoje) {
   const [deps, gente, lideres, usados] = await Promise.all([
     lerDepartamentos(() => pool.request()),
@@ -88,12 +96,12 @@ async function listar(pool, hoje) {
     pool.request().input("hoje", sql.Date, hoje).query(`SELECT c.DepartamentoId, p.Nome, p.CargoMinisterial FROM EstruturaMandatos em
       JOIN EstruturaCargos c ON c.CargoId = em.CargoId AND c.Nivel = N'GERAL' AND c.DepartamentoId IS NOT NULL JOIN MembroReferencia p ON p.MembroId = em.MembroId
       WHERE em.EncerradoEm IS NULL AND em.Inicio <= @hoje AND em.Fim >= @hoje`),
-    pool.request().query("SELECT DISTINCT c.DepartamentoId FROM EstruturaMandatos em JOIN EstruturaCargos c ON c.CargoId = em.CargoId WHERE c.DepartamentoId IS NOT NULL")
+    pool.request().query(EM_USO)
   ]);
   const doDep = faixas(deps), n = new Map(gente.recordset.map((x) => [Number(x.DepartamentoId), Number(x.N)]));
-  const lider = new Map(lideres.recordset.map((x) => [Number(x.DepartamentoId), nomeComTitulo(x.Nome, x.CargoMinisterial)])), comGente = new Set(usados.recordset.map((x) => Number(x.DepartamentoId)));
+  const lider = new Map(lideres.recordset.map((x) => [Number(x.DepartamentoId), nomeComTitulo(x.Nome, x.CargoMinisterial)])), emUso = new Set(usados.recordset.map((x) => Number(x.DepartamentoId)));
   return deps.map((d) => ({ id: d.id, nome: d.nome, sigla: d.sigla, curto: d.curto, tipo: d.tipo, quem: d.tipo === "DEPARTAMENTO" ? textoDaFaixa(doDep.get(d.id)) : d.servico || "", pessoas: n.get(d.id) || 0,
-    lider: lider.get(d.id) || null, cargo: cargoDoNivel(d.codigo, "GERAL"), podeExcluir: d.criado && !n.get(d.id) && !comGente.has(d.id) }));
+    lider: lider.get(d.id) || null, cargo: cargoDoNivel(d.codigo, "GERAL"), podeExcluir: d.criado && !emUso.has(d.id) }));
 }
 
 // ---------- criar outro ----------
@@ -103,6 +111,7 @@ async function previa(pedir, faixa, hoje) {
   const antes = faixas(deps), depois = faixas([...deps, { id: NOVO, ...faixa }]);
   const mudou = deps.filter((d) => antes.has(d.id) && JSON.stringify(antes.get(d.id)) !== JSON.stringify(depois.get(d.id)));
   const semSobra = mudou.find((d) => antes.get(d.id).sobra && !depois.get(d.id).sobra);
+  if (semSobra && faixa.sexo && !antes.get(semSobra.id).sexo) return { recusa: `Essa idade não dá: ${semSobra.nome} é ${textoDaFaixa(antes.get(semSobra.id))}, para homens e mulheres, e ficaria com idades diferentes para eles e para elas. Crie para homens e mulheres, ou escolha uma idade fora da faixa dela.` };
   if (semSobra) return { recusa: `Essa idade não dá: ${semSobra.nome} é ${textoDaFaixa(antes.get(semSobra.id))} e ficaria sem ninguém ou partida em dois pedaços. Escolha uma idade no começo ou no fim da faixa dela.` };
   const vao = await daIdade.quemIria(pedir, faixa, hoje), quantos = (id) => (vao.find((x) => x.departamentoId === id) || { pessoas: 0 }).pessoas;
   return {
@@ -169,8 +178,9 @@ async function excluir(pool, visao, id) {
   } finally { await fecharTransacao(t, ok); }
 }
 
-/** mudar o nome (Catálogos): os cargos do departamento criado levam o nome junto; os dos 8 têm a sigla no nome */
-const nomeNosCargos = (pool, id, nome) => pool.request().input("id", sql.Int, id).input("nome", sql.NVarChar(150), nome)
-  .query(`UPDATE n SET Nome = LEFT(${NOME_DO_CARGO}, 80) FROM EstruturaCargos n JOIN Departamentos d ON d.DepartamentoId = n.DepartamentoId WHERE d.DepartamentoId = @id AND d.CriadoEm IS NOT NULL`);
+/** mudar o nome (Catálogos): o centro de custo geral leva o nome junto, e os cargos do criado também; os cargos dos 8 têm a sigla no nome */
+const levarONome = (pool, id, nome) => pool.request().input("id", sql.Int, id).input("nome", sql.NVarChar(150), nome)
+  .query(`UPDATE n SET Nome = LEFT(${NOME_DO_CARGO}, 80) FROM EstruturaCargos n JOIN Departamentos d ON d.DepartamentoId = n.DepartamentoId WHERE d.DepartamentoId = @id AND d.CriadoEm IS NOT NULL;
+    UPDATE FinCentrosCusto SET Nome = @nome WHERE DepartamentoId = @id AND CongregacaoId IS NULL AND AreaId IS NULL`);
 
-module.exports = { cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, excluir, nomeNosCargos };
+module.exports = { cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, excluir, levarONome };

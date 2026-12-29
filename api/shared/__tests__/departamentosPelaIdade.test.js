@@ -54,6 +54,30 @@ describe("o pedido de criar", () => {
   });
 });
 
+describe("a recusa e o Excluir dizem a verdade", () => {
+  const LINHAS = [[1, "UCADESPA", "União de Crianças", 0, 11], [2, "UMADESPA", "União de Mocidade", 12, 30], [3, "USADESPA", "União de Senhoras", 31, null, "F"], [4, "UHADESPA", "União de Homens", 31, null, "M"], [9, "CAPELANIA", "Capelania", null, null, null, "2026-12-28"]]
+    .map(([DepartamentoId, Sigla, Nome, IdadeDe, IdadeAte, Sexo = null, CriadoEm = null]) => ({ DepartamentoId, Sigla, Nome, Tipo: IdadeDe === null ? "SECRETARIA_ADJUNTA" : "DEPARTAMENTO", IdadeDe, IdadeAte, Sexo, CriadoEm }));
+  const banco = (usos = [], linhas = LINHAS) => ({ request: () => { const r = { input: () => r, query: async (t) => ({ recordset: /IdadeDe, IdadeAte, Sexo, Servico/.test(t) ? linhas : /sys\.foreign_keys/.test(t) ? usos : [] }) }; return r; } });
+  const recusa = async (de, ate, sexo) => (await D.previa(() => banco().request(), { de, ate, sexo }, "2027-02-28")).recusa;
+  test("só de um dos sexos num que é dos dois: a recusa fala dos homens e das mulheres, e não de dois pedaços", async () => {
+    for (const [de, ate] of [[12, 20], [15, 20], [12, 30]]) for (const sexo of ["M", "F"]) {
+      const frase = await recusa(de, ate, sexo);
+      expect(frase).toMatch(/^Essa idade não dá: União de Mocidade é de 12 a 30 anos, para homens e mulheres, e ficaria com idades diferentes para eles e para elas\./);
+      expect(frase).not.toMatch(/pedaços|sem ninguém/);
+    }
+  });
+  test("para todos, partida ou engolida: a frase de sempre", async () => {
+    expect(await recusa(15, 20, null)).toMatch(/União de Mocidade é de 12 a 30 anos e ficaria sem ninguém ou partida em dois pedaços/);
+    expect(await recusa(12, 30, null)).toMatch(/sem ninguém/);
+    expect(await recusa(40, 50, "F")).toMatch(/União de Senhoras é mulheres, de 31 anos em diante e ficaria sem ninguém ou partida/);
+  });
+  test("o Excluir só aparece quando nada no banco aponta para o criado, mesmo que a contagem dê zero", async () => {
+    const da = async (usos) => (await D.listar(banco(usos), "2027-02-28")).find((d) => d.id === 9);
+    expect(await da([])).toMatchObject({ pessoas: 0, podeExcluir: true });
+    expect(await da([{ DepartamentoId: 9 }])).toMatchObject({ pessoas: 0, podeExcluir: false });
+  });
+});
+
 describe("a rota e a migração", () => {
   const { chamar, tokenDe } = (() => {
     process.env.AUTH_SECRET = process.env.AUTH_SECRET || "s".repeat(40);

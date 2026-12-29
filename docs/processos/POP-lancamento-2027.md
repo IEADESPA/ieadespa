@@ -356,6 +356,9 @@ por vez. Não passam pelo lote da gráfica, e o número da capa não entra. Peç
 **Confira:** os blocos aparecem à direita, em **No sistema, com** a congregação. **Errou?** Toque em **Corrigir** no bloco e escreva o motivo: dá
 enquanto nenhum recibo dele foi lançado. O bloco sem nenhum recibo em branco não se registra.
 
+**O próximo em branco vale para 01/01.** Se a congregação ainda usar recibos em dezembro, depois do registro, toque em **Corrigir** e
+registre de novo com o número certo, antes do primeiro lançamento de janeiro. Senão, o sistema vai pedir em janeiro os recibos de dezembro.
+
 **Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
 Registrar saída**. O lote pode ser cadastrado depois: os blocos que já estavam com as congregações não se repetem.
 

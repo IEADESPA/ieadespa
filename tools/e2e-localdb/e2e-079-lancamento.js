@@ -292,7 +292,7 @@ async function principal() {
   const lancados = [];
   for (const [centro, valor, sinal] of [[centros[0], "12.500,00", "POSITIVO"], [centros[1], "2.450,00", "POSITIVO"], [centros[2], "300,00", "NEGATIVO"]]) lancados.push(await rota("FinCentrosCusto", "lancar", exp.token, "POST", { centro, valor, sinal, comprovante: PDF }));
   ok(lancados.every((x) => x.status === 200 || x.status === 201), "os saldos de 31/12 se lançam no próprio dia 31, com o comprovante", lancados.map(res));
-  const saldos = (await q(`SELECT SaldoAberturaId AS id FROM FinSaldosAbertura WHERE CentroCustoId IN (${centros.join(",")}) ORDER BY SaldoAberturaId`)).map((x) => x.id);
+  ok(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND CentroCustoId IN (${centros.join(",")})`) === 3, "e já valem, sem esperar o Conselho Fiscal (#313)");
   r = await rota("FinLancamentos", "salvar", exp.token, "POST", { congregacaoId: quatro[0].id, dia: "2026-12-31", linhas: [{ folha: 870001, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "10,00" }] });
   ok(r.status === 422 && /saldo de abertura/.test(r.body.mensagem), "o culto de 31/12 não entra no sistema novo: está no saldo de abertura", res(r));
 
@@ -388,11 +388,10 @@ async function principal() {
     ok(r.status === 200 && r.body.assinados > 0, `${quem}: assina de uma vez os termos aceitos (${(await prontos(e.token)).length} na lista)`, res(r));
   }
 
-  DIA("02/01, sábado: o Conselho Fiscal confere os saldos", "2027-01-02T13:00:00Z");
+  DIA("02/01, sábado: o Conselho Fiscal vê os saldos", "2027-01-02T13:00:00Z");
   for (const p of cf) p.token = (await entrar(p.id)).token;
-  const votos = [];
-  for (const id of saldos) for (const p of cf.slice(0, 2)) votos.push(await rota("FinCentrosCusto", "votar", p.token, "POST", { id, voto: "CONFIRMA" }));
-  ok(votos.every((x) => x.status === 200) && await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND SaldoAberturaId IN (${saldos.join(",")})`) === saldos.length, "com 2 dos 3 votos, cada saldo vale", votos.map(res));
+  const vistos = await rota("FinCentrosCusto", "", cf[0].token);
+  ok(vistos.status === 200 && vistos.body.nivel === "conselho" && vistos.body.gerais.some((x) => x.saldo && x.saldo.valor === 1250000), "o conselheiro vê os saldos lançados, com o comprovante", res(vistos));
 
   DIA("03/01, domingo: o primeiro culto", "2027-01-03T23:00:00Z");
   t0.tes.token = (await entrar(t0.tes.id)).token;

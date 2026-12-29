@@ -1,15 +1,16 @@
 // e2e-313-saldos-sem-prazo.js — FASE 10, Financeiro (módulo 2), issue #313 (pedido dele de 29/12/2026): JANEIRO ABRE SEM NENHUM SALDO DE ABERTURA, e os
-// saldos entram depois, um centro de custo por vez. Anda pela linha do tempo, na PRODUÇÃO (o banco sem "homolog" no nome): 30/12/2026, 05/01, 03/02 e
-// 28/02/2027. Base: cenario-200, com as migrações 207 a 219, a 235 e a 236 aplicadas aqui:
+// saldos entram depois, um centro de custo por vez, VALENDO NA HORA (a decisão dele do mesmo dia: sem o voto do Conselho Fiscal). Anda pela linha do tempo, na PRODUÇÃO (o banco sem "homolog" no nome): 30/12/2026, 05/01, 03/02 e
+// 28/02/2027. Base: cenario-200, com as migrações 207 a 219, a 235, a 236 e a 237 aplicadas aqui:
 //   E2E_INSTANCIA=psc7 E2E_BANCO=ieadespa_x E2E_CS='Server=(localdb)\psc7;Database=ieadespa_x;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-313-saldos-sem-prazo.js
 // Cobre:
 // - sem nenhum saldo: a congregação lança, manda o repasse, a Geral aceita, o relatório fecha e o Conselho Fiscal fecha janeiro;
 // - a despesa comum com o caixa zerado espera entrar dinheiro (a regra não mudou);
 // - com janeiro fechado, os saldos entram um por vez (um geral, uma congregação, um departamento, uma secretaria criada depois), cada um com o seu
-//   comprovante e a sua conferência; os que faltam continuam na lista; nada disso muda o relatório, os gráficos nem o retrato de janeiro (na tela do
+//   comprovante; o errado se estorna e o certo entra; os que faltam continuam na lista; nada disso muda o relatório, os gráficos nem o retrato de janeiro (na tela do
 //   fechamento só muda o caixa que a nota da despesa comum mostra, lido do extrato na hora);
 // - no pacote do contador, o resultado de janeiro não muda; o saldo de cada centro, sim (o saldo é de 31/12/2026 e entra no 1º dia do ano);
-// - o grupo lançado junto antes da #313 continua legível, com uma conferência só. Dados de mentira.
+// - a migração 237: os saldos que esperavam o Conselho Fiscal (sem voto, com 1 voto, negativo, zero e o grupo lançado junto) passam a valer, com um movimento
+//   ABERTURA cada um; rodada três vezes, não repete nada; o devolvido, o estornado, o que já valia e os votos ficam como estavam. Dados de mentira.
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-30T15:00:00Z");
 const L = require("./lib");
@@ -46,13 +47,11 @@ const salvar = (dia, linhas) => POST(HL, "salvar", local, { congregacaoId: VILA_
 const centroDe = async (sigla) => Number(await escalar(`SELECT cc.CentroCustoId FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
   WHERE d.Sigla = N'${sigla}' AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`));
 const lancar = (centro, valor, sinal = "POSITIVO", nome = "extrato-2026.pdf") => POST(HC, "lancar", geral, { centro, valor, sinal, comprovante: { ...PDF, nome } });
-const votar = (id, quem, voto = "CONFIRMA", motivo) => POST(HC, "votar", conselheiro(quem), { id, voto, motivo });
+const estornar = (id, motivo) => POST(HC, "estornar-abertura", geral, { id, motivo });
 async function valer(centro, valor, sinal, rotulo, nome) {
   const r = await lancar(centro, valor, sinal, nome);
-  ok(r.status === 201, `${rotulo}: lançado sozinho, com o comprovante dele`, r.body);
-  await votar(r.body.id, CF_ANA);
-  const v = await votar(r.body.id, CF_PAULO);
-  ok(v.status === 200 && v.body.situacao === "VALE", `${rotulo}: 2 de 3, vale`, v.body);
+  ok(r.status === 201 && (await escalar(`SELECT Situacao FROM FinSaldosAbertura WHERE SaldoAberturaId = ${r.body.id}`)) === "VALE", `${rotulo}: lançado sozinho, com o comprovante dele, já vale`, r.body);
+  return r.body.id;
 }
 
 /** tudo o que mostra janeiro (a hora de cada resposta não conta) */
@@ -67,7 +66,7 @@ async function janeiro() {
 }
 
 (async () => {
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await L.aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await L.aplicarMigracao(n);
 
   irPara("2026-12-30T15:00:00Z", "30/12/2026: o bloco entregue e o Conselho Fiscal");
   let r = await POST(HB, "lote", geral, { serie: 2027, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -136,11 +135,11 @@ async function janeiro() {
   ok(r.body.opcoes.length === nLivres - 1 && !r.body.opcoes.some((o) => o.centro === UMA) && uma.saldo.situacao === "VALE" && uma.saldo.arquivo === "extrato-mocidade.pdf"
     && r.body.departamentos.filter((x) => !x.saldo).length === r.body.departamentos.length - 1, "só ela sai da escolha; os outros departamentos continuam a faltar", r.body.departamentos);
   ok((await lancar(UMA, "1,00")).status === 409, "ela de novo: 409");
-  r = await lancar(MISSOES, "80,00", "NEGATIVO");
-  const card = (await GET(HC, "", conselheiro(CF_ANA), {})).body.paraConferir;
-  ok(card.length === 1 && card[0].id === r.body.id && !card[0].grupo && card[0].tipo === "secretaria" && card[0].valor === -8000, "o Conselho Fiscal vê o cartão só dela", card);
-  ok((await votar(r.body.id, CF_ANA, "DEVOLVE", "o extrato é de 2025")).body.situacao === "DEVOLVIDO", "devolvida, com o motivo");
+  const errado = await valer(MISSOES, "80,00", "NEGATIVO", "Missões, com o valor errado");
+  r = await estornar(errado, "o extrato é de 2025");
+  ok(r.status === 200 && (await GET(HC, "", geral, {})).body.opcoes.some((o) => o.centro === MISSOES), "estornada, com o motivo: volta à escolha", r.body);
   await valer(MISSOES, "0,00", "POSITIVO", "Missões, de novo, com zero");
+  await estornar(await valer(CC_VILA, "2.540,00", "POSITIVO", "Vila Nova, com o valor trocado"), "o valor é 2.450,00");
   await valer(CC_VILA, "2.450,00", "POSITIVO", "Vila Nova");
   await valer(TESOURO, "48.320,00", "POSITIVO", "o Tesouro Geral");
   ok((await q("SELECT DISTINCT CONVERT(char(10), DataMovimento, 23) AS D FROM FinMovimentosCentro WHERE Tipo = 'ABERTURA'")).map((x) => x.D).join() === "2027-01-01", "os saldos que valem entram no livro em 01/01/2027");
@@ -171,17 +170,50 @@ async function janeiro() {
   ok(JSON.stringify(contador.balancetes[0].saldos) !== JSON.stringify(contadorAntes.balancetes[0].saldos) && contador.balancetes[0].saldos.some((x) => x.saldo === 340050),
     "o contador: o saldo de cada centro no balancete de janeiro passa a somar o saldo de abertura", contador.balancetes[0].saldos);
 
-  console.log("== o grupo lançado junto, antes da #313: continua numa conferência só ==");
-  await q(`INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES
-    (${UCA}, 850, N'abr-1798000000000-grupo', N'application/pdf', N'planilha-dos-dois.pdf', ${TESOUREIRO_GERAL}), (${EBD}, -150, N'abr-1798000000000-grupo', N'application/pdf', N'planilha-dos-dois.pdf', ${TESOUREIRO_GERAL})`);
-  const G = Number(await escalar(`SELECT MIN(SaldoAberturaId) FROM FinSaldosAbertura WHERE CentroCustoId IN (${UCA}, ${EBD})`));
-  await q(`UPDATE FinSaldosAbertura SET GrupoId = ${G} WHERE CentroCustoId IN (${UCA}, ${EBD})`);
+  ok(contador.balancetes[0].saldos.every((x) => x.saldo !== -8000) && !JSON.stringify(contador.diario).includes("2.540") && contador.diario.every((x) => !/abertura/i.test(x.tipo)),
+    "o contador: o saldo errado e o estorno dele não aparecem no diário nem no balancete", contador.diario);
+
+  console.log("== a migração 237: quem esperava o Conselho Fiscal passa a valer, uma vez só ==");
+  const CONVENCAO = Number(await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_CONVENCAO'"));
+  const PRESIDENTE = Number(await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_PRESIDENTE'"));
+  const CC_CENTRAL = Number(await escalar(`SELECT CentroCustoId FROM FinCentrosCusto WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = ${CENTRAL}`));
+  const como = (cc, v, nome) => `INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES
+    (${cc}, ${v}, N'abr-1798000000000-${nome}', N'application/pdf', N'${nome}.pdf', ${TESOUREIRO_GERAL})`;
+  const saldoDe = async (cc) => Number(await escalar(`SELECT MAX(SaldoAberturaId) FROM FinSaldosAbertura WHERE CentroCustoId = ${cc}`));
+  // o devolvido de antes (a Convenção), que espera de novo com 1 voto; o negativo com centavos sem voto; o zero; e o grupo de 2, com 1 voto em cada um
+  await q(como(CONVENCAO, -10, "devolvido"));
+  const DEVOLVIDO = await saldoDe(CONVENCAO);
+  await q(`UPDATE FinSaldosAbertura SET Situacao = N'DEVOLVIDO', DevolvidoEm = SYSUTCDATETIME(), Motivo = N'a planilha é de 2025' WHERE SaldoAberturaId = ${DEVOLVIDO};
+    INSERT INTO FinSaldosAberturaVotos (SaldoAberturaId, MembroId, Voto, Motivo) VALUES (${DEVOLVIDO}, ${CF_ANA}, N'DEVOLVE', N'a planilha é de 2025')`);
+  for (const [cc, v, nome] of [[CONVENCAO, -2150.5, "convencao"], [CC_CENTRAL, 300, "central"], [PRESIDENTE, 0, "presidente"], [UCA, 850, "grupo"], [EBD, -150, "grupo"]]) await q(como(cc, v, nome));
+  const G = await saldoDe(UCA);
+  await q(`UPDATE FinSaldosAbertura SET GrupoId = ${G} WHERE CentroCustoId IN (${UCA}, ${EBD});
+    INSERT INTO FinSaldosAberturaVotos (SaldoAberturaId, MembroId, Voto) SELECT SaldoAberturaId, ${CF_ANA}, N'CONFIRMA' FROM FinSaldosAbertura WHERE Situacao = N'CONSELHO' AND CentroCustoId IN (${CONVENCAO}, ${UCA}, ${EBD})`);
+  const ESPERAVAM = [CONVENCAO, CC_CENTRAL, PRESIDENTE, UCA, EBD];
+  r = await GET(HC, "", geral, {});
+  ok(Number(await escalar("SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'CONSELHO'")) === 5 && (await lancar(EBD, "1,00")).status === 409
+    && r.body.gerais.find((x) => x.centro === CONVENCAO).saldo.etiqueta === "Ainda não vale", "5 esperando, como o código de antes gravava: a tela diz que ainda não valem", r.body.gerais);
+  const outros = async () => JSON.stringify([await q("SELECT * FROM FinSaldosAbertura WHERE Situacao IN (N'DEVOLVIDO', N'ESTORNADO') ORDER BY SaldoAberturaId"),
+    await q(`SELECT * FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND CentroCustoId NOT IN (${ESPERAVAM}) ORDER BY SaldoAberturaId`), await q("SELECT * FROM FinSaldosAberturaVotos ORDER BY 1"),
+    await q(`SELECT * FROM FinMovimentosCentro WHERE CentroCustoId NOT IN (${ESPERAVAM}) ORDER BY MovimentoId`), await q("SELECT COUNT(*) AS n FROM AuditLog")]);
+  const tudo = async () => JSON.stringify([await outros(), await q("SELECT * FROM FinSaldosAbertura ORDER BY SaldoAberturaId"), await q("SELECT * FROM FinMovimentosCentro ORDER BY MovimentoId"),
+    await q("SELECT * FROM Funcionalidades ORDER BY 1")]);
+  const outrosAntes = await outros();
+  await L.aplicarMigracao(237);
+  const valem = await q(`SELECT s.CentroCustoId, s.Valor, s.Situacao, s.ValeEm, s.MovimentoId, m.Tipo, m.Valor AS ValorMov, CONVERT(char(10), m.DataMovimento, 23) AS Dia, m.CriadoPor
+    FROM FinSaldosAbertura s LEFT JOIN FinMovimentosCentro m ON m.MovimentoId = s.MovimentoId AND m.CentroCustoId = s.CentroCustoId WHERE s.CentroCustoId IN (${ESPERAVAM}) AND s.SaldoAberturaId <> ${DEVOLVIDO}`);
+  ok(valem.length === 5 && valem.every((x) => x.Situacao === "VALE" && x.ValeEm && (Number(x.Valor) === 0 ? x.MovimentoId === null
+    : x.Tipo === "ABERTURA" && Number(x.ValorMov) === Number(x.Valor) && x.Dia === "2027-01-01" && Number(x.CriadoPor) === TESOUREIRO_GERAL)), "os 5 valem, cada um com o ABERTURA dele em 01/01/2027 (o zero, sem)", valem);
+  ok((await outros()) === outrosAntes, "o devolvido, o estornado, os que já valiam, os votos dados e a trilha: iguais");
+  const umaVez = await tudo();
+  await L.aplicarMigracao(237); await L.aplicarMigracao(237);
+  ok((await tudo()) === umaVez, "a 237, mais duas vezes: nada muda");
+  ok(Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro WHERE Tipo = 'ABERTURA' AND CentroCustoId IN (${ESPERAVAM})`)) === 4, "um só ABERTURA por centro (4; o zero não tem)");
   r = await GET(HC, "", conselheiro(CF_ANA), {});
-  const grupo = r.body.paraConferir.find((x) => x.grupo);
-  ok(r.body.paraConferir.length === 1 && grupo.id === G && grupo.itens.length === 2 && grupo.valor === 70000, "o Conselho Fiscal vê um cartão, com os dois", r.body.paraConferir);
-  ok((await lancar(EBD, "1,00")).status === 409, "quem está no grupo não se lança de novo");
-  await votar(G, CF_ANA);
-  r = await votar(G, CF_PAULO);
-  ok(r.body.situacao === "VALE" && Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro WHERE Tipo = 'ABERTURA' AND CentroCustoId IN (${UCA}, ${EBD})`)) === 2, "2 votos: os dois valem juntos", r.body);
+  ok(r.body.nivel === "conselho" && r.body.departamentos.filter((x) => [UCA, EBD].includes(x.centro)).every((x) => x.saldo.etiqueta === "Vale" && x.saldo.arquivo === "grupo.pdf"), "o Conselho Fiscal vê os do grupo valendo, com a planilha", r.body.departamentos);
+  ok((await POST(HC, "votar", conselheiro(CF_ANA), { id: G, voto: "CONFIRMA" })).status === 404, "o voto não existe mais: 404");
+  r = await estornar(G, "a União de Crianças tinha menos");
+  ok(r.status === 200 && (await lancar(UCA, "800,00")).status === 201 && (await escalar(`SELECT Situacao FROM FinSaldosAbertura WHERE CentroCustoId = ${EBD}`)) === "VALE"
+    && Number(await escalar(`SELECT SUM(Valor) FROM FinMovimentosCentro WHERE CentroCustoId = ${UCA}`)) === 800, "um do grupo se estorna sozinho e recebe o certo; o outro continua valendo", r.body);
   fim("e2e-313 (os saldos de abertura sem prazo, um centro por vez)");
 })().catch((e) => { console.error("ERRO", e); ok(false, "o roteiro parou no meio", e.message); fim("e2e-313 (os saldos de abertura sem prazo, um centro por vez)"); });

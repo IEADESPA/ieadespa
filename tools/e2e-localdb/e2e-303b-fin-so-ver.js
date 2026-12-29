@@ -51,7 +51,7 @@ async function principal() {
   await obterPool();
   // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo das congregações lê a FinMesesAcertos); o deploy roda todas as
   // migrações antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicar(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicar(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   console.log("== 1. a 303 duas vezes e o cenário ==");
   for (let vez = 0; vez < 2; vez++) await aplicar(303);
@@ -115,7 +115,7 @@ async function principal() {
     ["lançar uma entrada num departamento", "FinCentrosCusto/index.js", "entrada", { centro: 1, valor: 10 }],
     ["lançar uma saída num departamento", "FinCentrosCusto/index.js", "saida", { centro: 1, valor: 10 }],
     ["estornar no departamento", "FinCentrosCusto/index.js", "estornar", { id: 1 }],
-    ["votar um saldo de abertura (o Conselho Fiscal)", "FinCentrosCusto/index.js", "votar", { id: 1, voto: "APROVA" }],
+    ["estornar um saldo de abertura", "FinCentrosCusto/index.js", "estornar-abertura", { id: 1, motivo: "x" }],
     ["ligar o Pix de uma folha", "FinDizimoDigital/index.js", "ligar", { folha: 1 }],
     ["desligar o Pix de uma folha", "FinDizimoDigital/index.js", "desligar", { folha: 1 }],
     ["excluir o Pix de uma folha", "FinDizimoDigital/index.js", "excluir", { folha: 1 }],
@@ -139,7 +139,6 @@ async function principal() {
   console.log("== 4. o Presidente e a Tesouraria Geral passam da permissão nas mesmas gravações ==");
   for (const [quem, token] of [["o Presidente", tPres], ["a Tesouraria Geral", tTes]]) {
     for (const [rotulo, rota, acao] of gravacoes) {
-      if (acao === "votar") continue;   // votar é do Conselho Fiscal (outra regra)
       const r = await chamarRota(rota, { metodo: "POST", token, binding: { acao }, corpo: {} });
       ok(r.status !== 403 && r.status !== 401, `${quem} passa da permissão ao ${rotulo}`, curto(r));
     }

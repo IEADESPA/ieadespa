@@ -138,8 +138,8 @@ No computador, o menu desta tela começa fechado; o **☰** abre, como nas fotos
   senha em **Primeiro acesso**. Olhe esta lista junto com a fila: depois de 7 dias, o nome sai dela e se acha em
   **Pessoas**. Se houver mais gente do que aparece, toque em **+ N mais em 7 dias**.
 - **Descartou por engano?** No fim da tela, **Descartados em 7 dias** mostra quem foi descartado, o motivo, o dia, quem
-  descartou e o contato (o menor de idade aparece sem o contato). É só para ler: faça o cadastro de novo pelo **Cadastro
-  rápido**.
+  descartou e o contato (o menor de idade, ou quem não tem a data de nascimento, aparece sem o contato). É só para ler:
+  faça o cadastro de novo pelo **Cadastro rápido**.
 - **Muita gente na fila:** a tela mostra 50 de cada vez e avisa, por exemplo, "Mostrando 50 de 210". O **Ver mais**, no
   fim da lista, traz os seguintes. Primeiro vêm os que repetem outro cadastro; depois, os que esperam há mais tempo.
 

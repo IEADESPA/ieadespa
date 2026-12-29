@@ -226,6 +226,35 @@ async function main() {
       feito.push("blocos de recibo fictícios (lote 2026 de 200 blocos, 100 chegaram, 6 entregues, 38 folhas com destino)");
     }
   } catch (e) { console.log("(blocos de recibo: " + e.message.slice(0, 160) + ")"); }
+  // 29/12/2026 (só no ramo homolog): TODA congregação ativa com folha em branco para lançar. Sem bloco entregue a planilha não abre folha nenhuma, e só as três
+  // fictícias tinham bloco (as da massa grande, não). Quem não tem bloco com folha livre recebe um do mesmo lote, pela função da rota; quem já tem fica como está.
+  try {
+    const por = quartoAlfa && quartoAlfa.matricula;
+    const lote = await lerUma("SELECT LoteId, UltimaFolha FROM dbo.FinLotesGrafica WHERE Serie = 2026 AND PrimeiraFolha = 70001");
+    const semFolha = lote && por ? (await q(`SELECT c.CongregacaoId, c.Nome FROM dbo.Congregacoes c WHERE c.Ativa = 1 AND NOT EXISTS (
+        SELECT 1 FROM dbo.FinBlocos b WHERE b.CongregacaoId = c.CongregacaoId AND b.Situacao = 'ENTREGUE'
+          AND NOT EXISTS (SELECT 1 FROM dbo.FinFolhas f WHERE f.BlocoId = b.BlocoId AND f.Folha = b.UltimaFolha))
+      ORDER BY c.CongregacaoId`)).recordset : [];
+    if (semFolha.length) {
+      const finDb = require("../shared/finBlocosDb");
+      // os blocos do lote que chegaram e nunca saíram da Geral (o 1º, da folha 70.001, fica lá de exemplo)
+      const naGeral = async () => (await q(`SELECT b.PrimeiraFolha FROM dbo.FinBlocos b WHERE b.LoteId = @l AND b.PrimeiraFolha > 70050 AND b.Situacao = 'NA_GERAL' AND b.ChegouEm IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM dbo.FinLivroBlocos s WHERE s.Tipo = 'SAIDA' AND s.BlocoId = b.BlocoId) ORDER BY b.PrimeiraFolha`, { l: lote.LoteId })).recordset;
+      let livres = await naGeral();
+      if (livres.length < semFolha.length) {
+        const chegada = await finDb.registrarChegada(pool, { loteId: lote.LoteId, ateFolha: lote.UltimaFolha, por });
+        if (!chegada.sucesso) throw new Error(chegada.mensagem);
+        livres = await naGeral();
+      }
+      let entregues = 0;
+      for (const [i, c] of semFolha.slice(0, livres.length).entries()) {
+        const r = await finDb.entregar(pool, { primeiraFolha: livres[i].PrimeiraFolha, congregacaoId: c.CongregacaoId, pessoa: { nome: "Tesouraria (fictícia)" }, por });
+        if (!r.sucesso) throw new Error(`${c.Nome}: ${r.mensagem}`);
+        entregues++;
+      }
+      feito.push(`${entregues} bloco(s) entregue(s) a congregações sem folha em branco${entregues < semFolha.length ? ` (faltaram blocos para ${semFolha.length - entregues})` : ""}`);
+    }
+  } catch (e) { console.log("(blocos para todas as congregações: " + e.message.slice(0, 160) + ")"); }
 
   await pool.close();
   console.log(feito.length ? `Semeado em "${banco}": ${feito.join("; ")}.` : `Nada a criar em "${banco}": a massa fictícia já existia.`);

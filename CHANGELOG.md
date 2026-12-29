@@ -11,6 +11,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   janeiro mesmo sem nenhum saldo lançado: a congregação lança, manda o repasse e o mês fecha. O saldo que entrar depois não muda o
   relatório do mês já fechado.
 
+- **O saldo de abertura vale na hora (#313):** assim que a Tesouraria Geral lança, com o comprovante, o saldo já vale, sem esperar o voto
+  do Conselho Fiscal. Lançou errado? Agora há o botão **Estornar**: a Geral escreve o motivo, o saldo deixa de valer, sem apagar nada, e
+  ela lança o certo. O Conselho Fiscal continua vendo os saldos e abrindo os comprovantes. Os que esperavam o voto passam a valer.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

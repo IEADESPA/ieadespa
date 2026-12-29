@@ -64,7 +64,7 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 206 | `FinDizimosDigitais` | o incremento 4 (27/11/2026, construída): o Pix que o membro informa (o valor e o dia e a hora; a congregação vem do cadastro); ligado a uma folha do bloco (quem liga escolhe a folha livre: a folha fica reservada, `Folha` com índice único filtrado e a entrega pela chave composta, como a 202) ou excluído com o motivo (o membro é avisado; a regra `DIZIMO_DIGITAL_EXCLUIDO` semeada). Ver a seção 8 |
 | 207 | `FinRepasses`, `FinLancamentos.RepasseId` | a parte 5 (02/12/2026, construída): o repasse de cada congregação à Tesouraria Geral (manda, a Geral aceita e dá o recibo com o QR; o último do mês fecha o relatório) e o repasse em que cada folha lançada foi |
 | 208 | `FinCaixaViradas` | a parte 6 (02/12/2026, construída): o caixa único da Geral; o repasse aceito já é a linha do livro do caixa, e a tabela guarda cada vez que a espécie virou Pix (no banco ou por Pix à conta geral), com a foto do comprovante |
-| 209 | `FinSaldosAbertura`, `FinSaldosAberturaVotos` | a parte 7 (03/12/2026, construída): o saldo de abertura de cada centro de custo (o de 31/12/2026, com o comprovante), conferido pelo Conselho Fiscal (2 dos 3 titulares), e o saldo de cada congregação na Geral (r26) |
+| 209 | `FinSaldosAbertura`, `FinSaldosAberturaVotos` | a parte 7 (03/12/2026, construída): o saldo de abertura de cada centro de custo (o de 31/12/2026, com o comprovante), conferido pelo Conselho Fiscal (2 dos 3 titulares; **desde a 237, sem o voto**), e o saldo de cada congregação na Geral (r26) |
 | 210 | `FinRepasses.FechamentoProvisorio` | o portão das partes 3 a 7 (03/12/2026, I5): o fechamento do mês fica provisório (sem as despesas congregacionais) até a parte 8 |
 | 211 | a regra `DIZIMO_DIGITAL_DESLIGADO` | a decisão dele de 03/12/2026 (I7): desligar o Pix da folha, com o motivo e o aviso ao membro |
 | 212 | `FinCentrosCusto.DepartamentoId`, a entrada e a saída no `FinMovimentosCentro`, `FinSaldosAbertura.GrupoId` | a issue #86 (03/12/2026, construída): os centros de custo dos 8 departamentos e secretarias gerais (nascem sozinhos do catálogo), a entrada e a saída com a foto da nota no livro de cada um e o saldo de abertura deles em grupo, conferido pelo Conselho Fiscal numa conferência só (desde a #313, 29/12/2026, lança-se um por vez; o grupo antigo continua legível). O plano de volta está logo abaixo |
@@ -73,6 +73,7 @@ motivo), e toda ação grava na trilha. Toda migração é idempotente (`IF NOT 
 | 215 | `FinNotas`, `FinNotasVotos`, `FinNotasRespostas`, `FinNotasCorrecoes`, `FinNotasCorrecoesVotos`, `FinMesesFechamento`, `FinMesesFechamentoVotos`, `FinMesesRelatorios`, `FinMesesReaberturas`, `FinMesesReaberturaVotos` | a parte 11b (issue #135, 08/12/2026, construída): a auditoria ao vivo pelo Conselho Fiscal (cada nota trava com 2 dos 3 conselheiros), o pedido de correção, o fechamento do mês pela maioria, o retrato dos relatórios fechados e a reabertura com a maioria e o Ministério |
 | 216 | `FinContadorEscritorio`, `FinContadorEntregas` | a parte 13 (issue #129, 08/12/2026, construída): o escritório de contabilidade e o que foi entregue de cada ano (o pacote, a ECD, a ECF e as demonstrações, anotados pela Geral) |
 | 217 | `FinRepasses.CodigoMural` | a parte 10 (issue #127, 10/12/2026, A8 do portão de 09/12): a folha do mural com código próprio, sorteado no aceite do último repasse do mês (o que já fechou ganha o dele, uma vez) |
+| 237 | `FinSaldosAbertura.EstornadoEm`, `EstornadoPor` | a issue #313 (29/12/2026, construída): o saldo de abertura vale direto, sem o voto; a situação `ESTORNADO`; os que esperavam o Conselho Fiscal passam a valer, com um só `ABERTURA` no livro; os devolvidos e os votos ficam como estavam. O plano de volta está no alto da migração |
 
 As 213 a 217 vão à produção com a 2ª leva; o plano de volta de cada uma está no cabeçalho dela e o da leva inteira em
 [`financeiro-2a-leva-producao.md`](financeiro-2a-leva-producao.md). O que o plano ainda tem a construir (o extrato da Cora e as
@@ -187,7 +188,8 @@ incremento 1b. A produção só com o OK dele, numa missão própria, com a troc
    aprovado. Já se sabe: só o Conselho Fiscal fecha o mês, cada conselheiro vota com o próprio acesso e o mês fecha (ou reabre)
    pela maioria; a reabertura ainda precisa da autorização do Ministério, com a data; a Geral pode travar os lançamentos durante a
    auditoria. O saldo de abertura a Tesouraria Geral lança (pode ser negativo) com o comprovante e o Conselho Fiscal confere e
-   confirma antes de valer (primeiro o Tesouro Geral e a Convenção).
+   confirma antes de valer (primeiro o Tesouro Geral e a Convenção). **Mudou em 29/12/2026 (#313):** o saldo vale assim que é lançado,
+   sem o voto, e se corrige com estorno.
 
 ### O que o incremento 1b decidiu na construção (sem mudar regra)
 

@@ -19,7 +19,7 @@ O **Presidente** continua lançando. [Voltar ao índice](README.md).
 | Repasses | escolhe a congregação em **Vendo** e vê os repasses e os recibos | Mandar, Aceitar e dar o recibo |
 | Blocos de recibo | os blocos, as folhas e o livro de entrada e saída | Cadastrar lote, Registrar saída e entrada, marcar a folha |
 | Caixa único | o livro do caixa e o fim do dia | Anotar: virou Pix |
-| Saldos e saldos de abertura | os extratos e os saldos de abertura, com o comprovante | Lançar um saldo de abertura |
+| Saldos e saldos de abertura | os extratos e os saldos de abertura, com o comprovante | Lançar um saldo de abertura, Estornar |
 | Saídas (as despesas) | a fila das despesas de todas as congregações | Aceitar, Não aceitar, Anotar o pagamento |
 | Deptos. e secretarias | o painel e o livro de cada um | Lançar, Estornar |
 

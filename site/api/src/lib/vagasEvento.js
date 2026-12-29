@@ -191,8 +191,47 @@ async function gravarInscricoesComTrava({ directus, eventoId, cupomCodigo = null
   return { erroHttp: { status: 502, body: { erro: "Falha ao registrar a inscrição." } } };
 }
 
+/**
+ * Uma vaga abriu: chama a primeira pessoa da lista de espera, se houver vaga E alguém esperando. Usa a mesma senha das inscrições, então quem decide é a CONTAGEM das vagas, e não
+ * quem abriu a vaga: pode ser chamada quantas vezes for, ao mesmo tempo ou de novo, que nunca passa do número. Não lança erro (o cancelamento já valeu; a falha vai para o registro).
+ * Devolve se alguém foi chamado.
+ */
+async function chamarDaEspera({ directus, eventoId, log = () => {} }) {
+  const ler = (caminho) => lerComRepeticao(async () => {
+    const r = await directus(caminho);
+    if (!r.ok) throw new Error(`falha ao ler ${caminho.split("?")[0]} (${r.status})`);
+    return (await r.json()).data;
+  });
+  const ops = operacoesDoEvento(directus, eventoId);
+  try {
+    const fila = await enfileirar(`evento:${eventoId}`, () => reservarEGravarEvento({
+      lerUltimaSenha: ops.lerUltimaSenha,
+      async lerEstado() {
+        const [contagem, evento, espera] = await Promise.all([
+          ops.lerEstado(),
+          ler(`/items/eventos/${eventoId}?fields=vagas_limite`),
+          ler(`/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${eventoId}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created,id&fields=id&limit=1`),
+        ]);
+        return { ...contagem, limite: Number(evento.vagas_limite) || Infinity, espera };
+      },
+      montar: ({ confirmados, limite, espera }) => (espera.length && confirmados < limite ? { registros: espera, confirmadosNovos: 1, usosNovos: 0 } : { recusa: true }),
+      gravar: async ([pessoa], numero) => classificarGravacaoLote(await directus(`/items/inscricoes_eventos/${pessoa.id}`, {
+        method: "PATCH",
+        // "create" acrescenta a senha nova sem soltar a que a inscrição já tem no livro
+        body: JSON.stringify({ aguardando_vaga: false, controle: { create: [{ evento: eventoId, n: numero, chave: `${eventoId}:${numero}`, pessoas: 1 }] } }),
+      })),
+    }));
+    const r = fila.valor || {};
+    if (!r.ok && !r.recusa) log(`a lista de espera do evento ${eventoId} não andou: ${fila.motivo || (r.falhou ? `${r.falhou.status} ${r.falhou.texto}` : "senhas disputadas demais")}`);
+    return Boolean(r.ok);
+  } catch (erro) {
+    log(`a lista de espera do evento ${eventoId} não andou: ${erro?.name} ${erro?.message}`);
+    return false;
+  }
+}
+
 module.exports = {
   MAX_TENTATIVAS_SENHA, VALIDADE_MEMORIA_MS, FILTRO_CONFIRMADOS, FILTRO_LOTE, MENSAGEM_OCUPADO,
   chaveDoEstado, lembrarEstado, esquecerEstado, estadoRecente, esquecerMemoria,
-  reservarEGravarEvento, operacoesDoEvento, classificarGravacaoLote, gravarInscricoesComTrava, lerComRepeticao,
+  reservarEGravarEvento, operacoesDoEvento, classificarGravacaoLote, gravarInscricoesComTrava, chamarDaEspera, lerComRepeticao,
 };

@@ -1,5 +1,7 @@
 const { conferirHash } = require("../src/lib/telefone");
 const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
+const { chamarDaEspera } = require("../src/lib/vagasEvento");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -79,19 +81,8 @@ module.exports = async function (context, req) {
   const eventosComVagaLiberada = [...new Set(inscricoes.filter((i) => !i.aguardando_vaga).map((i) => i.evento))];
   let promovidos = 0;
   for (const eventoId of eventosComVagaLiberada) {
-    const esperaRes = await fetch(
-      `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${eventoId}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
-      { headers },
-    );
-    const espera = esperaRes.ok ? (await esperaRes.json()).data || [] : [];
-    if (espera.length) {
-      const promoRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ aguardando_vaga: false }),
-      });
-      if (promoRes.ok) promovidos += 1;
-    }
+    const directus = (caminho, init = {}) => fetchComPrazo(`${DIRECTUS_URL}${caminho}`, { ...init, headers });
+    if (await chamarDaEspera({ directus, eventoId, log: (m) => context.log.error(m) })) promovidos += 1;
   }
 
   context.res = {

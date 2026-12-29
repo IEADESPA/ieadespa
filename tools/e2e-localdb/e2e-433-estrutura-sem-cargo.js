@@ -129,7 +129,7 @@ async function principal() {
 
   console.log("== as recusas ==");
   const velho = await DAR("geralVelho", bom());
-  ok(velho.status === 428 && velho.body.confirmarCom === "CHAVE", "a confirmação passou de 10 minutos: 428", resumo(velho));
+  ok(velho.status === 428 && velho.body.confirmarCom === "SENHA", "a confirmação passou de 10 minutos: 428", resumo(velho));
   const recusas = [
     ["o motivo curto", bom({ motivo: "ajuda" }), 400, /motivo/],
     ["o fim depois de 31/12", bom({ fim: `${Number(ano) + 1}-01-31` }), 400, /31\/12/],

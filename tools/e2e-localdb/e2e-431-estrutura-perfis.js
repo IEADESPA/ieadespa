@@ -68,7 +68,7 @@ async function principal() {
   const velho = L.auth.reassinarSessao({ membroId: M.geral, via: "SENHA", fator: { via: "CHAVE", em: Date.now() - 11 * 60 * 1000 }, nivel: "GLOBAL",
     escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] });
   const sem = await PERFIS(velho, "POST", K.tes, { modulos: ["membros"] });
-  ok(sem.status === 428 && sem.body.confirmarCom === "CHAVE" && achar("Tesoureiro").modulos.join(",") === "financeiro", "a confirmação passou de 10 minutos: 428, nada muda",
+  ok(sem.status === 428 && sem.body.confirmarCom === "SENHA" && achar("Tesoureiro").modulos.join(",") === "financeiro", "a confirmação passou de 10 minutos: 428, nada muda",
     resumo(sem));
 
   console.log("== a Sueli no cargo, com o termo aceito ==");

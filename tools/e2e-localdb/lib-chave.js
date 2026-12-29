@@ -1,5 +1,5 @@
-// lib-chave.js — uma chave de aparelho de mentira (WebAuthn, ES256, sem atestado) para os roteiros entrarem na Geral pela porta de verdade: a senha, o
-// desafio e a resposta assinada (auth/entrar e auth/segundo-fator). A chave privada nasce e morre no processo do roteiro.
+// lib-chave.js — uma chave de aparelho de mentira (WebAuthn, ES256, sem atestado) para os roteiros cadastrarem uma chave e confirmarem um ato
+// com ela pela porta de verdade: o desafio e a resposta assinada (chaves-acesso). A chave privada nasce e morre no processo do roteiro.
 const crypto = require("crypto");
 
 const ORIGEM = "http://localhost:4280";

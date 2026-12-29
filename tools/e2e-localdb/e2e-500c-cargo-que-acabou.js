@@ -3,7 +3,7 @@
 // a entrada. Só a medida cautelar com o acesso suspenso (Art. 45 §1º, I) barra, com a mesma mensagem de antes ("Acesso suspenso — procure a Secretaria Geral.").
 // O irmão João foi dirigente até 30/06/2025 e hoje é só membro: antes da correção, a senha certa dele recebia "Acesso suspenso". Prova:
 //   1. o mandato que acabou: a sessão de membro, sem permissão, e a resposta igual, campo a campo, à de quem nunca teve cargo (não conta que teve);
-//   2. o cargo da Geral que acabou: entra como membro, sem a etapa da chave do aparelho;
+//   2. o cargo da Geral que acabou: entra como membro;
 //   3. o cargo que vale e o que acabou: a Lideranca que acabou não derruba o cargo da Estrutura que vale (o termo aceito: o Financeiro de Vila Nova);
 //      o dirigente com o cargo valendo entra como sempre (o controle);
 //   4. o aparelho lembrado: o cargo acabou depois que o aparelho foi lembrado — renova a MESMA sessão, agora de membro;
@@ -14,8 +14,7 @@
 //      pela Geral também repõe; a medida, a reposição e o fim do cargo no MESMO dia: entra como membro; o cargo que não gravou não deixa a marca; o lote deixa
 //      de fora quem tem a medida e diz na lista; reposta e depois sem cargo, a pessoa volta a ser posta também pelo pastor de área (a regra é uma só);
 //      medida nova depois da reposição barra de novo. E a migração 230 sobre dados antigos: preenche pela regra do dia, e o que não dá para decidir fica barrado;
-//   6. a 2ª etapa da Geral: o cargo acaba entre a senha e a chave — a etapa não abre sessão ("entre de novo"); a senha de novo entra como membro, sem a chave;
-//      a medida aplicada depois barra, com a mesma mensagem;
+//   6. a Geral entra com a senha (#320); o cargo que acaba depois: a senha de novo entra como membro; a medida aplicada depois barra, com a mesma mensagem;
 //   7. a resposta errada é a MESMA para quem teve cargo, quem nunca teve, quem tem a medida e quem não existe; lixo e injeção: nunca 500, nunca sessão.
 // Monta o próprio cenário sobre a base cenario-500 (`BASE=cenario-500 bash rodar.sh roteiro e2e-500c-cargo-que-acabou.js`).
 // Dados de mentira: "Pessoa ... E2E500C", na faixa de matrícula 5.070.000.
@@ -29,7 +28,6 @@ const VN = "Vila Nova E2E500C";
 const ORIGEM_APP = { origin: "http://localhost:4280" };
 const SENHA = "Açaizeiro na beira do rio";
 const SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
-const BILHETE_VENCIDO = "A confirmação venceu. Entre de novo com a matrícula e a senha.";
 const resumo = (r) => `${r && r.status} ${JSON.stringify((r && r.body) || {}).slice(0, 220)}`;
 let ipSeq = 0;
 const ip = () => ({ "x-forwarded-for": `177.75.${(ipSeq >> 8) & 255}.${ipSeq++ & 255}` });   // cada chamada com a sua conexão: o roteiro não esbarra no freio por origem
@@ -38,7 +36,6 @@ const UA = { "user-agent": "Roteiro E2E500C" };
 // com a origem do aplicativo: a etapa da chave da Geral só monta as opções do aparelho para ela
 const entrar = (matricula, senha, extra = {}) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha, ...extra }, headers: { ...ip(), ...UA, ...ORIGEM_APP } });
 const renovar = (cookie) => chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: { ...ip(), ...UA, ...ORIGEM_APP, ...(cookie ? { cookie } : {}) } });
-const sf = (acao, corpo) => chamarRota("SegundoFator/index.js", { metodo: "POST", binding: { acao }, corpo, headers: { ...ORIGEM_APP, ...ip(), ...UA } });
 const cookieDe = (r) => { const c = r && r.headers && r.headers["Set-Cookie"]; return c ? String(c).split(";")[0] : null; };
 const sessaoDe = (r) => (r && r.body && r.body.token ? L.auth.getSessao(r.body.token) : null);
 const sessoesAbertas = (id) => escalar("SELECT COUNT(*) FROM SessoesAtivas WHERE MembroId = @id AND Encerrada = 0", { id });
@@ -96,12 +93,12 @@ async function principal() {
     "a linha do cargo que acabou fica como estava (nada regravado pela entrada)");
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 2. o cargo da Geral que acabou: membro, sem a etapa da chave ==");
+  console.log("== 2. o cargo da Geral que acabou: membro ==");
   const exGeral = await pessoa("Ex-tesoureiro geral");
   await cargo(exGeral, tesGeral, "GLOBAL", null, "2025-12-31");
   const eExGeral = await entrar(exGeral, SENHA);
   ok(ehMembro(eExGeral) && eExGeral.body.segundoFator === undefined && eExGeral.body.bilhete === undefined,
-    "o ex-tesoureiro geral entra como membro, sem pedir a chave do aparelho", resumo(eExGeral));
+    "o ex-tesoureiro geral entra como membro, só com a senha", resumo(eExGeral));
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 3. o cargo que vale e o que acabou ==");
@@ -248,7 +245,8 @@ async function principal() {
   const lia = await pessoa("Lia com acesso sem cargo", { sexo: "F" });
   await cargo(lia, dirigente, "CONGREGACAO", vn, null);
   await MEDIDA(lia);
-  const daqui30 = await escalar("SELECT CONVERT(char(10), DATEADD(day, 5, CAST(@h AS date)), 23)", { h: hoje });
+  const daqui5 = await escalar("SELECT CONVERT(char(10), DATEADD(day, 5, CAST(@h AS date)), 23)", { h: hoje }), fimDoAno = `${String(hoje).slice(0, 4)}-12-31`;
+  const daqui30 = daqui5 < fimDoAno ? daqui5 : fimDoAno;   // o "Até" não passa de 31/12
   const semCargo = await chamarRota("Estrutura/index.js", { metodo: "POST", binding: { acao: "sem-cargo" }, token: GERAL(),
     corpo: { membroId: lia, perfilCargoId: sec, lugar: { tipo: "CONGREGACAO", id: vn }, fim: daqui30, motivo: "Ajuda na secretaria (roteiro, dado de mentira)" } });
   ok(semCargo.status === 201 && ehMembro(await entrar(lia, SENHA)), "o acesso sem cargo dado pela Geral também repõe", resumo(semCargo));
@@ -281,21 +279,15 @@ async function principal() {
   ok(barrado(await entrar(antigos.mesmoDia, SENHA)), "a migração 230: o caso que os dados antigos não decidem (o mesmo dia) continua barrado");
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 6. a 2ª etapa da Geral ==");
+  console.log("== 6. a Geral que perde o cargo ==");
   const rita = await pessoa("Rita tesoureira geral", { sexo: "F" });
   await cargo(rita, tesGeral, "GLOBAL", null, null);
   const etapa = await entrar(rita, SENHA);
-  ok(etapa.status === 200 && etapa.body.segundoFator === "cadastrar" && typeof etapa.body.bilhete === "string" && !etapa.body.token,
-    "a Tesouraria Geral: a senha certa abre só a etapa da chave (o cadastro da 1ª)", resumo(etapa));
+  ok(etapa.status === 200 && !etapa.body.segundoFator && typeof etapa.body.token === "string" && L.auth.getSessao(etapa.body.token).nivel === "GLOBAL",
+    "a Tesouraria Geral: a senha certa entra com o cargo", resumo(etapa));
   await q("UPDATE Lideranca SET AtivoAte = @o WHERE MembroId = @m", { o: ontem, m: rita });
-  const antesDaEtapa = await escalar("SELECT COUNT(*) FROM SessoesAtivas WHERE MembroId = @m", { m: rita });
-  for (const acao of ["cadastro/opcoes", "cadastro", "chave/opcoes", "chave"]) {
-    const r = await sf(acao, { bilhete: etapa.body.bilhete, resposta: { id: "Y3JlZA" } });
-    ok(r.status === 401 && r.body.mensagem === BILHETE_VENCIDO && !r.body.token, `o cargo acabou entre a senha e a chave: ${acao} responde 401 "entre de novo"`, resumo(r));
-  }
-  ok((await escalar("SELECT COUNT(*) FROM SessoesAtivas WHERE MembroId = @m", { m: rita })) === antesDaEtapa, "a 2ª etapa não abriu sessão nenhuma");
   const eRita = await entrar(rita, SENHA);
-  ok(ehMembro(eRita) && eRita.body.segundoFator === undefined, "a senha de novo: entra como membro, sem a chave (o cargo acabou, sem medida)", resumo(eRita));
+  ok(ehMembro(eRita) && eRita.body.segundoFator === undefined, "a senha de novo: entra como membro (o cargo acabou, sem medida)", resumo(eRita));
   const medidaRita = await MEDIDA(rita);
   ok(medidaRita.status === 201, "a Geral aplica a medida à Rita (o cargo dela já tinha acabado)", resumo(medidaRita));
   ok(barrado(await entrar(rita, SENHA)), "com a medida, a senha certa recebe \"Acesso suspenso\", sem sessão");

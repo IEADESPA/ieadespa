@@ -1,5 +1,5 @@
 <!-- A faixa do bloco no alto da planilha (r24-lancamento, opção 1): o bloco, os 50 quadradinhos com a cor de cada folha (o mês anterior, o "mês
-     posterior", o mês da planilha, a próxima, as livres), a legenda que o servidor escreve, na ordem do papel, e o "Dia do lançamento" (hoje, ou
+     posterior", o mês da planilha, a próxima, as livres; em cinza, os usados antes do sistema, #316), a legenda que o servidor escreve, na ordem do papel, e o "Dia do lançamento" (hoje, ou
      outro dia do mês de agora ou do anterior, nunca depois de hoje). No celular (#163), um embaixo do outro: o bloco, os quadradinhos em duas
      fileiras e o dia, na largura inteira. -->
 <script lang="ts">
@@ -23,7 +23,7 @@
 <section class="tira" class:cel={celular} aria-label="O bloco e o dia do lançamento">
   {#if tira}
     <Icone nome="livro" tam={18} traco={2} />
-    <div class="bloco"><strong>Bloco {folhaTxt(tira.numero)}</strong><span>{folhaTxt(tira.primeiraFolha)} a {folhaTxt(tira.ultimaFolha)}</span></div>
+    <div class="bloco"><strong>{folhaTxt(tira.primeiraFolha)} a {folhaTxt(tira.ultimaFolha)}</strong><span>bloco {folhaTxt(tira.numero)}</span></div>
     <div class="faixa">
       <span class="quadros" aria-hidden="true">{#each tira.posicoes as e, i (i)}<span class="q {e}"></span>{/each}</span>
       <div class="legenda">{#each tira.legenda as l (l.estado)}<span><span class="q {l.estado}"></span>{l.texto}</span>{/each}</div>
@@ -52,6 +52,8 @@
   .legenda > span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .legenda .q { width: 10px; height: 10px; border-radius: 2px; }
   /* as cores do desenho: o mês anterior (verde-claro), o "mês posterior" (azul), o mês da planilha (a cor do módulo), a próxima (ouro) */
+  /* #316: os usados antes do sistema, no bloco que já estava com a congregação: cinza */
+  .q.antes-do-sistema { background: var(--sv-campo-borda); }
   .q.antes { background: #A7D8CF; }
   .q.posterior { background: #1D4ED8; }
   .q.mes { background: var(--fin-forte); }

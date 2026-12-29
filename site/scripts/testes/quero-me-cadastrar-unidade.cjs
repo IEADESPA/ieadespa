@@ -70,11 +70,31 @@ console.log("== (c) o identificador do envio ==");
   eq(novaPagina()(dados) !== a, true, "outra página (outra pessoa, ou a página recarregada): outro identificador, ao acaso");
 }
 
+console.log("== a lista das congregações (#100, 28/12/2026) ==");
+{
+  const emOrdem = new Function(`${trecho("const emOrdem = (lista) =>", ";\n")}; return emOrdem;`)();
+  const lista = ["1 - Sede", "10 - Jardim", "11 - Nova", "2 - Gênesis", "3 - Águas"].map((nome) => ({ nome }));
+  eq(emOrdem(lista).map((c) => c.nome), ["1 - Sede", "2 - Gênesis", "3 - Águas", "10 - Jardim", "11 - Nova"], "na ordem do número (1, 2, 3, 10), não na das letras (1, 10, 11, 2)");
+  eq(pagina.includes("for (const c of emOrdem(j.congregacoes))"), true, "…e a página usa essa ordem");
+}
+
 console.log("== a página ==");
 eq(pagina.includes("Autorizo a Igreja a guardar"), false, "a página não tem mais o texto do consentimento escrito nela");
 eq(/<input type="checkbox" name="aceito" required disabled \/>/.test(pagina), true, "a caixa de concordar começa desligada (só se marca depois que o texto chega)");
 eq(pagina.includes("form.aceito.disabled = false;"), true, "…e liga quando o texto e a versão chegam");
 eq(pagina.includes("corpo.envio = idDoEnvio(corpo);"), true, "o envio vai com o identificador");
+eq(pagina.includes("recusar(j.mensagem ||"), true, "a recusa do servidor (o cadastro fechado com o formulário já aberto, o limite, um campo errado) chega com a mensagem dele");
+eq(/visitante|localStorage/.test(pagina.slice(pagina.indexOf("<script is:inline>"), pagina.indexOf("</script>"))), false, "a página não guarda nem manda identificador do navegador");
+{
+  const passos = [];
+  const status = { scrollIntoView: () => passos.push("à vista") };
+  const botao = { disabled: true, focus() { passos.push(this.disabled ? "foco perdido" : "foco no botão"); } };
+  // eslint-disable-next-line no-new-func
+  const recusar = new Function("avisar", "status", "botao", `${trecho("const recusar = (t) =>", ";\n")}; return recusar;`)((t, erro) => passos.push([t, erro]), status, botao);
+  recusar("O cadastro pelo site abre em breve.");
+  eq(passos, [["O cadastro pelo site abre em breve.", true], "foco no botão", "à vista"], "recusado o envio: a mensagem, o botão ligado de novo com o foco nele, e a mensagem à vista");
+  eq(botao.disabled, false, "…e dá para enviar de novo");
+}
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");
 process.exitCode = falhas ? 1 : 0;

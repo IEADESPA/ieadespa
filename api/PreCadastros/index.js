@@ -4,7 +4,8 @@
 //        — lançar: a secretaria (permissão "pessoas" na congregação), um professor ativo da EBD da congregação ou a liderança da congregação.
 //          Com o mínimo obrigatório e sem pendência, ENTRA SOZINHO (a ficha nova, como congregado, com a matrícula gerada); senão fica na fila.
 //   GET  /api/pre-cadastros?caixa=fila|aceitos|descartados&pagina=   — a fila, no escopo da permissão "pessoas" (a área e a Geral acompanham)
-//   GET  /api/pre-cadastros?caixa=sozinhos                           — quem entrou sozinho nos últimos 7 dias (e quantos hoje), no mesmo escopo (#281)
+//        "descartados": só os dos últimos 7 dias, com o motivo e quem descartou (#100)
+//   GET  /api/pre-cadastros?caixa=sozinhos                           — quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias
 //   GET  /api/pre-cadastros?caixa=meus                               — os que EU lancei (só o nome e a situação)
 //   GET  /api/pre-cadastros/{id}                                     — um pré-cadastro (no escopo)
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra

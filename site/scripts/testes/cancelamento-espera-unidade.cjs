@@ -42,6 +42,7 @@ async function chamar(funcao, body) {
 const TEL = (i) => `(94) 99000-${1000 + i}`;
 const hashes = Array.from({ length: 12 }, (_, i) => gerarHash(TEL(i)));
 let banco;
+let filaFora = false; // o livro de senhas não responde: a lista de espera não tem como andar
 function preparar({ limite = 5, confirmados = 5, espera = 3, repetida = 204, exclusao = () => "normal" } = {}) {
   const linha = (i, aguardando) => ({ id: i + 1, evento: 9, codigo: `COD${100 + i}`, telefone: hashes[i], aguardando_vaga: aguardando, date_created: `2026-12-01T10:00:${10 + i}` });
   banco = {
@@ -86,6 +87,7 @@ async function directus(u, op) {
   }
   if (metodo !== "GET") return resposta(204);
   if (u.pathname === "/users/me") return resposta(200, { id: "equipe" });
+  if (u.pathname === "/items/evento_controle" && filaFora) return resposta(503, null, "OCUPADO");
   if (u.pathname === "/items/evento_controle") return resposta(200, [...banco.livro].sort((a, b) => b.n - a.n).slice(0, 1));
   if (u.pathname === "/items/eventos/9") return resposta(200, { id: 9, vagas_limite: banco.limite });
   if (u.pathname === "/items/inscricoes_eventos") {
@@ -173,6 +175,20 @@ const manterVivo = setInterval(() => {}, 1000);
     if (confirmadas() === 5 && new Set(banco.chamadas).size === 2 && banco.chamadas.length === 2) certas++;
   }
   eq(certas, 20, "cancelamento e exclusão de dados da mesma pessoa, juntos com outro cancelamento, 20 vezes: duas vagas, duas pessoas chamadas");
+
+
+  console.log("== exclusão dos dados de quem tem mais de uma vaga ==");
+  const excluir = () => chamar(instancia().excluir, { staffToken: "x", confirmar: true, telefone: TEL(0) });
+  const comTresLinhas = (opcoes) => { preparar(opcoes); for (const i of [1, 5]) banco.linhas[i].telefone = hashes[0]; }; // duas vagas confirmadas e um lugar na lista de espera
+  comTresLinhas();
+  eq([(await excluir()).body, banco.chamadas, confirmadas()], [{ inscricoesExcluidas: 3, pedidosExcluidos: 0, promovidos: 2 }, [7, 8], 5], "duas vagas abertas: duas pessoas chamadas, na ordem");
+  comTresLinhas({ espera: 2 });
+  eq([(await excluir()).body.promovidos, banco.chamadas], [1, [7]], "duas vagas e uma pessoa esperando: só ela é chamada");
+  comTresLinhas();
+  filaFora = true;
+  const semFila = await excluir();
+  filaFora = false;
+  eq([semFila.status, semFila.body, banco.linhas.some((l) => l.telefone === hashes[0])], [200, { inscricoesExcluidas: 3, pedidosExcluidos: 0, promovidos: 0 }, false], "a lista de espera não responde: os dados são excluídos do mesmo jeito");
 
   console.log("== junto com inscrições novas ==");
   let passou = 0;

@@ -75,14 +75,16 @@ module.exports = async function (context, req) {
     await fetch(`${DIRECTUS_URL}/items/camiseta_pedidos/${pedido.id}`, { method: "DELETE", headers });
   }
 
-  // Promove 1 pessoa da lista de espera por evento onde uma vaga
-  // CONFIRMADA (não quem já esperava) foi apagada — mesmo critério de
-  // `CancelarInscricao`.
-  const eventosComVagaLiberada = [...new Set(inscricoes.filter((i) => !i.aguardando_vaga).map((i) => i.evento))];
+  // Os dados já saíram. Agora, uma pessoa da lista de espera por vaga
+  // CONFIRMADA (não quem já esperava) que foi apagada — mesmo critério de
+  // `CancelarInscricao`. Não chamou ninguém? Aquele evento não precisa de outra tentativa.
+  const directus = (caminho, init = {}) => fetchComPrazo(`${DIRECTUS_URL}${caminho}`, { ...init, headers });
+  const terminados = new Set();
   let promovidos = 0;
-  for (const eventoId of eventosComVagaLiberada) {
-    const directus = (caminho, init = {}) => fetchComPrazo(`${DIRECTUS_URL}${caminho}`, { ...init, headers });
+  for (const { evento: eventoId } of inscricoes.filter((i) => !i.aguardando_vaga)) {
+    if (terminados.has(eventoId)) continue;
     if (await chamarDaEspera({ directus, eventoId, log: (m) => context.log.error(m) })) promovidos += 1;
+    else terminados.add(eventoId);
   }
 
   context.res = {

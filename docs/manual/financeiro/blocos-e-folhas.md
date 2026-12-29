@@ -22,6 +22,30 @@ dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Gera
 
 **Bloco novo:** a congregação pede à Tesouraria Geral.
 
+### Os blocos que já estão na congregação (só a Tesouraria Geral)
+
+Quando o sistema começou, as congregações já tinham blocos em casa, fora de sequência e alguns pela metade. O botão
+**Blocos que já estão na congregação**, na aba Blocos, registra esses blocos direto com ela, sem o lote da gráfica nem a
+chegada. O que vale é o **número do recibo**: o da capa não é pedido.
+
+1. Escolha a **Congregação** e **Quem está com os blocos** (alguém da liderança dela ou outra pessoa, escrita).
+2. Em **Um recibo do bloco**, digite o número de qualquer recibo dele. O sistema mostra do primeiro ao último ("60.151 a
+   60.200"): confira com o papel.
+3. Se o bloco já começou, digite **o próximo em branco**. O lançamento começa nele, e os recibos de antes ficam "usados
+   antes do sistema": não viram pendência nem entram em conta nenhuma. Bloco inteiro: deixe vazio.
+4. Use **+ outro bloco** para os outros da mesma congregação (até 20 de cada vez, em qualquer ordem) e toque em
+   **Registrar**. Ou entram todos, ou nenhum: a linha errada mostra o motivo (o recibo repetido, o bloco que já está com
+   outra congregação, o próximo em branco que não é daquele bloco).
+
+Ao lado aparecem os blocos que a congregação já tem no sistema. **Registrou errado?** Toque em **Corrigir** e escreva o
+motivo: o registro sai e os números voltam para as linhas, para acertar. Só dá enquanto nenhum recibo do bloco foi
+lançado, marcado ou ligado a um Pix.
+
+Com mais de um bloco, a planilha de Lançamentos começa pelo que já estava em uso. Na aba Folhas, os recibos de antes
+aparecem em cinza, "usada antes do sistema", e não se marcam. O bloco volta à Tesouraria Geral como os outros. O **lote
+da gráfica** pode ser cadastrado depois, mesmo que cerque esses blocos: eles ficam como estão, sem repetir recibo, e o
+lote diz quantos "já estavam nas congregações".
+
 ### O lote da gráfica (só a Tesouraria Geral)
 
 Os blocos novos entram no sistema pelo lote que a gráfica imprime. Quem cadastra, marca e desfaz a chegada é a
@@ -122,6 +146,8 @@ a área veem o livro e os blocos que estão com elas agora.
 
 - **A congregação Vila Exemplo acabou o bloco 1.401:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
   saída do bloco 1.402 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
+- **A congregação Vila Exemplo está com três blocos, um deles pela metade:** a Tesouraria Geral registra um recibo de cada
+  um e, no que já começou, o próximo em branco, o 60.180. Em janeiro, Ana Modelo começa a lançar no 60.180.
 - **O bloco veio da gráfica sem a folha 70.150:** a congregação marca a 70.150 como Inexistente, com a observação "a
   gráfica pulou o número".
 - **A folha 70.077 sumiu e ninguém sabe dela:** na aba Folhas do bloco, Extraviada, com a observação do que aconteceu.

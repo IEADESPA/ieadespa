@@ -5,7 +5,7 @@
   fique sem entrar e sem dinheiro lançado errado.
 - **Quando é executado:** uma vez só, de 28/12/2026 a 05/01/2027.
 - **Entradas (documentos/dados necessários):** a planilha do sistema pago (`.csv`), já conferida; os saldos de cada conta em
-  31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo da gráfica; o celular ou o notebook com a
+  31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo, os da gráfica e os que já estão nas congregações; o celular ou o notebook com a
   chave do aparelho de quem é da Geral.
 - **Passo a passo:** um dia por vez, nas seções abaixo. Faça na ordem. **Confira** antes de passar ao passo seguinte.
 - **Saídas:** os membros no sistema, a diretoria de 2027 com acesso, os saldos de abertura valendo e o primeiro repasse com
@@ -343,9 +343,21 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 
 ### Os blocos
 
-O Secretário Geral entrega um bloco a cada congregação que começa: **Finanças › Tesouraria do dia a dia ›
-Blocos de recibo › Livro de entrada e saída › Registrar saída**. **Confira:** o bloco aparece com a congregação e com o nome de quem recebeu. Em
-dezembro, o tesoureiro novo ainda não está na lista de **Entregue a**: escolha **Outra pessoa (escrever o nome)**, escreva o nome dele e toque em **Registrar a saída**.
+**Os blocos que já estão com as congregações** (mesmo fora de sequência ou pela metade) se registram pelo número do recibo, uma congregação
+por vez. Não passam pelo lote da gráfica, e o número da capa não entra. Peça a cada tesoureiro, antes, um recibo de cada bloco e o próximo em branco.
+
+1. O Secretário Geral abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** e toca em **Blocos que já estão na congregação**.
+2. Escolhe a congregação e quem está com os blocos. Em dezembro, o tesoureiro novo ainda não está na lista: escolha **Outra pessoa (escrever
+   o nome)** e escreva o nome dele.
+3. Para cada bloco, digita **um recibo** dele e, se já começou, **o próximo em branco**. Exemplo: 60.180 e 60.180. O sistema mostra "60.151 a
+   60.200 · começa no 60.180: 21 em branco, 29 usados antes do sistema". **+ outro bloco** abre mais uma linha.
+4. Confere a faixa com o papel e toca em **Registrar**. Se uma linha estiver errada, nada é gravado, e o motivo aparece nela.
+
+**Confira:** os blocos aparecem à direita, em **No sistema, com** a congregação. **Errou?** Toque em **Corrigir** no bloco e escreva o motivo: dá
+enquanto nenhum recibo dele foi lançado. O bloco sem nenhum recibo em branco não se registra.
+
+**Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
+Registrar saída**. O lote pode ser cadastrado depois: os blocos que já estavam com as congregações não se repetem.
 
 ## 31/12, quinta-feira: os saldos e a virada
 
@@ -381,7 +393,7 @@ pessoa de 2027, com **Começa em** no dia de hoje.
 | Quem | A primeira tarefa | Confira |
 | --- | --- | --- |
 | A secretaria da congregação | Acha uma pessoa em **Membros › Pessoas** e completa uma ficha | Só vê a congregação dela |
-| O tesoureiro | Abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** | Vê o bloco que recebeu |
+| O tesoureiro | Abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** | Vê os blocos que estão com ele, e o começado diz quantos faltam |
 | O dirigente | Abre a **Estrutura** e preenche um cargo vago | Vê a congregação dele |
 | O pastor de área | Abre a **Estrutura** e **Membros** | Vê as congregações da área, sem mudar ficha |
 | O Presidente e o Secretário Geral | Em **Estrutura › Diretoria › Termos para assinar**, assinam os termos aceitos. Esta tela só aparece para eles a partir de hoje | O número de "prontos" cai |
@@ -409,6 +421,7 @@ fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site
 ## 03/01, domingo: o primeiro culto
 
 1. O tesoureiro abre **Finanças › Tesouraria do dia a dia › Lançamentos** e digita as folhas do bloco, **na ordem do papel**.
+   No bloco que já estava em uso, a planilha começa no próximo recibo em branco; os de antes não se digitam.
 2. Se aparecer "dízimo por Pix para ligar", escreva o recibo na próxima folha em branco, ligue o Pix a essa folha e volte à
    planilha.
 3. **Confira:** o total da tela é o do papel e o do dinheiro contado. Só então toque em **Salvar**.

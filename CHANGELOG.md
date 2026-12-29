@@ -6,6 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **Os blocos de recibo que já estão nas congregações (#316):** a Tesouraria Geral registra os blocos que cada congregação já tem, na ordem
+  que quiser, só com o número de um recibo de cada um. No bloco já começado, ela diz o próximo recibo em branco, e o lançamento começa nele: os
+  de antes ficam "usados antes do sistema", sem precisar preencher. O número da capa não é pedido. Se errar, dá para corrigir enquanto nenhum
+  recibo foi lançado. O lote novo da gráfica continua sendo cadastrado depois. Na entrega e no lançamento, o destaque agora é a faixa dos recibos.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

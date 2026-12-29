@@ -22,6 +22,9 @@ toque em **Confirmar** e aparece **Crie a sua senha**:
 - não pode ser fácil de adivinhar (12345678), nem a sua matrícula, nem a sua data de nascimento;
 - pode ser uma frase fácil de lembrar, que só você saiba.
 
+O código não chegou em poucos minutos? Olhe a caixa de spam. Quando muita gente pede ao mesmo tempo, ele pode não sair: tente
+mais tarde ou peça a senha provisória.
+
 Toque em **Salvar a senha e entrar**. Sem e-mail na ficha, o código não tem para onde ir: peça a **senha provisória**
 (seção 6). A sua, como você tem cargo na congregação, quem gera é a secretaria da sua área. **No lançamento, é a Secretaria
 Geral**, porque a área ainda não tem o acesso.

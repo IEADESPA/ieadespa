@@ -32,6 +32,13 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   pronto para receber o saldo e os lançamentos. Nos saldos de abertura, quem ainda não tem o valor aparece como "Sem saldo de abertura", e não
   mais como "Ainda não começou": a congregação sem saldo lança e manda o repasse normalmente.
 
+- **Os blocos de recibo que já estão nas congregações (#316):** a Tesouraria Geral registra os blocos que cada congregação já tem, na ordem
+  que quiser, só com o número de um recibo de cada um. No bloco já começado, ela diz o próximo recibo em branco, e o lançamento começa nele: os
+  de antes ficam "usados antes do sistema", sem precisar preencher. O número da capa não é pedido. Se errar, dá para corrigir enquanto nenhum
+  recibo foi lançado. O lote novo da gráfica continua sendo cadastrado depois. Com mais de um bloco com recibo em branco, a tesouraria escolhe em
+  qual lança, em **Trocar de bloco**; vem aberto o usado por último. E o bloco agora aparece pela faixa dos recibos ("60.151 a 60.200"), que é o
+  que está no papel, e não por um número calculado.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

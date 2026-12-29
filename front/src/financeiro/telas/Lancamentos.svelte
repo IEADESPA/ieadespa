@@ -6,7 +6,9 @@
        notebook vai ao celular), a tira com o "Dia do lançamento", a folha clicada na lista (abre embaixo dela), a nota e os totais.
      - O "Dia do lançamento" vem com hoje e pode ser outro dia do mês de agora ou do anterior (enquanto o relatório dele não foi mandado), nunca
        depois de hoje: escolher um dia do mês anterior abre a planilha dele. O servidor confere tudo de novo.
-     - O que se digitou e não se salvou não se perde sem aviso: trocar de congregação ou de mês pede para salvar ou descartar antes.
+     - Com mais de um bloco com recibo em branco (#316), a tesouraria escolhe em qual lança ("Trocar de bloco", na tira e na linha de lançar); vem o
+       usado por último.
+     - O que se digitou e não se salvou não se perde sem aviso: trocar de congregação, de mês ou de bloco pede para salvar ou descartar antes.
      - O dízimo digital (incremento 4, r22 e r24): com Pix esperando, a planilha abre para ver e não se salva ("Salvar: ligue antes"); o aviso
        amarelo fica no lugar da faixa do bloco e o "Ligar agora" abre os Dízimos por Pix dos membros (Digitais), dentro de Lançamentos. A folha
        reservada para um Pix vem preenchida e vai junto ao salvar.
@@ -50,6 +52,8 @@
   let atual = $state<number | null>(null);
   /** o mês pedido ("AAAA-MM"); null = o de agora */
   let mesPedido = $state<string | null>(null);
+  /** o bloco em que se lança (o primeiro recibo dele); null = o usado por último (o servidor diz) */
+  let blocoPedido: number | null = null;
   let planilha = $state.raw<PlanilhaMes | null>(null);
   let area = $state.raw<AreaLancamentos | null>(null);
   let carregando = $state(true);
@@ -115,8 +119,10 @@
     ...(lancavel ? (planilha?.linhas ?? []).filter((l) => l.situacao === "preencher" || l.situacao === "pendente").map((l) => ({ folha: l.folha, como: (l.situacao === "preencher" ? "preencher" : "nova") as Rascunho["como"] })) : []),
     ...novas.map((f) => ({ folha: f, como: "nova" as const }))
   ]);
+  /** a folha de um bloco que se pode escolher e não é o de agora: a sem destino dele espera a troca (#316) */
+  const deOutroBloco = (f: number): boolean => (planilha?.blocos ?? []).some((b) => b.primeiraFolha !== planilha?.tira?.primeiraFolha && f >= b.primeiraFolha && f <= b.ultimaFolha);
   /** a folha de agora na linha de lançar e no celular: a primeira que se digita */
-  const folhaDaLinha = $derived(ordem[0] ?? null);
+  const folhaDaLinha = $derived(ordem.find((o) => o.como === "preencher" || !deOutroBloco(o.folha)) ?? ordem[0] ?? null);
   const rascunhoDaLinha = $derived(folhaDaLinha ? (rascunhos[folhaDaLinha.folha] ?? rascunhoNovo(folhaDaLinha.folha, folhaDaLinha.como, ligadas.get(folhaDaLinha.folha) ?? null)) : null);
   /** o que vai ao servidor ao salvar: as digitadas e as do Pix que aparecem na planilha */
   const aGravar = $derived(paraGravar(rascunhos, ordem, ligadas));
@@ -148,7 +154,7 @@
   // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
     barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" && soAcompanha ? "Lançamentos" : "Lançar";
-    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; void carregar(); }) } : null;
+    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; blocoPedido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -168,13 +174,14 @@
       return;
     }
     if (nivel === "geral" && atual === null) { planilha = null; carregando = false; return; }
-    const r = await lerPlanilha(atual, mesPedido);
+    const r = await lerPlanilha(atual, mesPedido, blocoPedido);
     if (n !== pedido) return;
     carregando = false;
     if (!r.ok) { falhaCarga = r.mensagem; avisarFalha(r); return; }
     planilha = r.dados;
     if (r.dados.congregacao) atual = r.dados.congregacao.id;
     ate = r.dados.proxima?.folha ?? null;
+    blocoPedido = r.dados.proxima ? (r.dados.tira?.primeiraFolha ?? null) : null;
     const desejado = diaDesejado;
     diaDesejado = null;
     dia = desejado && mesDe(desejado) === r.dados.mes ? desejado : (r.dados.diaPadrao ?? r.dados.hoje ?? hojeBrasilia());
@@ -188,7 +195,7 @@
     void carregar();
   });
 
-  /** trocar de congregação ou de mês com folhas digitadas e não salvas: pergunta antes */
+  /** trocar de congregação, de mês ou de bloco com folhas digitadas e não salvas: pergunta antes */
   function pedirTroca(acao: () => void): void {
     if (digitadas) { trocaPendente = acao; return; }
     acao();
@@ -202,8 +209,9 @@
 
   function escolherCongregacao(id: number | null): void {
     if (id === atual) return;
-    pedirTroca(() => { atual = id; mesPedido = null; void carregar(); });
+    pedirTroca(() => { atual = id; mesPedido = null; blocoPedido = null; void carregar(); });
   }
+  function trocarBloco(primeiraFolha: number): void { pedirTroca(() => { blocoPedido = primeiraFolha; void carregar(); }); }
   function trocarDia(d: string): void {
     if (!planilha || d < minimo || d > hoje) return;
     if (mesDe(d) === planilha.mes) { dia = d; return; }
@@ -383,7 +391,7 @@
       {:else if planilha}
         {@render avisoVirada()}
         {#if travado}<AvisoDigital n={paraLigar} celular congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
-        {#if !travado}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} celular />{/if}
+        {#if !travado}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} blocos={planilha.blocos} ontrocarbloco={trocarBloco} celular />{/if}
         {#if soORecado && semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} celular />
         {:else}
           <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
@@ -428,12 +436,12 @@
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
         <Avisos tipo="comeco" mes={planilha.mes} {marcadas} />
         <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro={recusa?.mensagem ?? ""} {mesSeguinte}
-          onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} />
+          onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} ontrocarbloco={trocarBloco} />
         {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} />{/if}
         <Avisos tipo="nota" mes={planilha.mes} {marcadas} />
       {:else}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />
-        {:else}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} />{/if}
+        {:else}<Tira tira={planilha.tira ?? null} dia={dia || hoje} {hoje} {minimo} desligado={!lancavel} ondia={trocarDia} blocos={planilha.blocos} ontrocarbloco={trocarBloco} />{/if}
         {@render recusaSnip()}
         <Planilha {planilha} {rascunhos} {novas} {lancavel} erroFolha={recusa?.folha ?? null} clicada={clicada?.folha ?? null} {mesSeguinte} {ligadas}
           onmudar={mudar} onenter={(f) => void proximaLinha(f)} onclicar={(l) => void clicar(l)} />

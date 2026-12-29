@@ -208,7 +208,7 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
 
   console.log("== a conferência da folha ==");
   r = await GET(H, "folha", local, { folha: 70053 });
-  ok(r.status === 200 && r.body.livre === true && r.body.bloco === 1401 && r.body.folha === 70053, "a 70.053: livre, bloco 1.401", r.body);
+  ok(r.status === 200 && r.body.livre === true && r.body.bloco === 1401 && r.body.folha === 70053, "a 70.053: livre, bloco 70.051 a 70.100", r.body);
   r = await GET(H, "folha", local, { folha: 70051 });
   ok(r.body.livre === false && r.body.mensagem === "A folha 70.051 já está lançada: confira no papel a próxima folha em branco.", "a 70.051 já está lançada", r.body);
   r = await GET(H, "folha", local, { folha: 70120 });

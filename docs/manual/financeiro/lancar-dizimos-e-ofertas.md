@@ -49,8 +49,13 @@ Embaixo da planilha ficam os totais do mês: **Dízimos**, **Oferta de culto**, 
 **Poucas folhas?** Troque para **Linha de lançar**: uma folha por vez, e **Lançar (Enter)** grava só aquela. **No
 celular**, a linha de lançar vem num cartão, com o tipo e a forma em botões.
 
-**Trocou de congregação ou de mês com folhas digitadas e não salvas?** A tela avisa: salve antes ou toque em **Descartar
-e trocar**.
+**Está com mais de um bloco com recibo em branco?** No alto, embaixo da faixa do bloco, aparece **Trocar de bloco**, com a
+faixa e o próximo recibo de cada um ("60.151 a 60.200 · próximo 60.180"). Escolha o que está usando no papel. A tela abre
+no bloco usado por último e, se nenhum foi usado ainda, no de menor número. Dentro de cada bloco, os recibos continuam
+sendo lançados na ordem.
+
+**Trocou de congregação, de mês ou de bloco com folhas digitadas e não salvas?** A tela avisa: salve antes ou toque em
+**Descartar e trocar**.
 
 ## 4. A folha que não foi usada
 
@@ -101,7 +106,8 @@ Antes de digitar qualquer coisa, a tela avisa:
   O caminho de cada um:
   - **a congregação:** fale com a Tesouraria Geral;
   - **a Tesouraria Geral:** entregue o bloco em **Blocos de recibo › Livro de entrada e saída › Registrar saída**
-    ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha. Se ainda não há
+    ([blocos-e-folhas.md](blocos-e-folhas.md)); depois da entrega, as folhas aparecem na planilha. O bloco que
+    já estava com ela antes do sistema se registra em **Blocos que já estão na congregação**, na aba Blocos. Se ainda não há
     nenhum bloco no sistema, comece pelo botão **Cadastrar lote da gráfica**, na aba Blocos, e marque a chegada do lote;
   - **a área e quem só consulta o Financeiro:** acompanham; o bloco sai da Tesouraria Geral e, quando chega à
     congregação, as folhas dele aparecem na planilha.

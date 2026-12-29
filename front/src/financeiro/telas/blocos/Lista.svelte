@@ -2,7 +2,8 @@
      esperando, fechado), a lista em páginas de 40 e, à direita, o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação). O número do bloco
      sai da primeira folha (70.051 → 1.401): ninguém digita. No celular: as abas, a procura e as pílulas no alto (a procura veio da r30, "o desenho
      mais novo vale", 26/11), a lista em linhas e "Próxima página". O botão do lote é dourado, como na r30, e abre o cadastro do lote da gráfica
-     (#155, r27); no celular ele fica no fim da página (#163: a regra dele de 11/12/2026, toda função do notebook vai ao celular; é a porta do lote). -->
+     (#155, r27); no celular ele fica no fim da página (#163: a regra dele de 11/12/2026, toda função do notebook vai ao celular; é a porta do lote).
+     Embaixo do quadro do lote, "Blocos que já estão na congregação" (#316): registra, pelo número do recibo, os que elas já tinham quando o sistema começou. -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
   import { numero } from "../../../comum/formato";
@@ -12,7 +13,7 @@
   import Estado from "../../../comum/Estado.svelte";
   import type { TomChip } from "../../../comum/tipos";
   import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
-  import { plural, diaMes } from "../../blocos";
+  import { plural, diaMes, textoFaixa } from "../../blocos";
   import { textoDoQuadro } from "../../lotes";
   import type { Bloco, FiltroBlocos, PaginaBlocos, SituacaoBloco } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
@@ -88,12 +89,12 @@
   const TOM: Record<SituacaoBloco, TomChip> = { "na-geral": "neutro", esperando: "pendente", "em-uso": "ok", fechado: "ok" };
   function uso(b: Bloco): string {
     if (b.situacao === "em-uso") return `${plural(b.usadas, "usada", "usadas")} · ${plural(b.livres, "livre", "livres")}`;
-    if (b.situacao === "esperando") return "entregue, não aberto";
+    // o que saiu já começado (voltou em parte, ou já estava com ela antes do sistema, #316): quantas folhas livres tem
+    if (b.situacao === "esperando") return b.livres < 50 ? `entregue com ${plural(b.livres, "livre", "livres")}` : "entregue, não aberto";
     if (b.situacao === "fechado") return `devolvido ${diaMes(b.devolvidoEm)}`.trim();
     return b.chegouEm ? `chegou da gráfica ${diaMes(b.chegouEm)}` : "ainda na gráfica";
   }
   const ondeEsta = (b: Bloco) => b.congregacao?.nome ?? "Tesouraria Geral";
-  const folhas = (b: Bloco) => `${numero(b.primeiraFolha)} a ${numero(b.ultimaFolha)}`;
 
   const textoPaginas = $derived.by(() => {
     if (!dados) return "";
@@ -128,7 +129,7 @@
         {#each dados.blocos as b (b.id)}
           <li>
             <div class="txt">
-              <strong>Bloco {numero(b.numero)} · {folhas(b)}</strong>
+              <strong>{textoFaixa(b)}</strong>
               <span>{ondeEsta(b)} · {uso(b)}</span>
             </div>
             <Chip tom={TOM[b.situacao]}>{ROTULO[b.situacao]}</Chip>
@@ -146,12 +147,11 @@
   {:else}
     <div class="tabela" role="table" aria-label="Blocos de recibo" aria-busy={carregando}>
       <div class="linha cab" role="row">
-        <span role="columnheader">Bloco</span><span role="columnheader">Folhas</span><span role="columnheader">Congregação</span><span role="columnheader">Situação</span><span role="columnheader">Uso</span>
+        <span role="columnheader">Bloco (recibos)</span><span role="columnheader">Congregação</span><span role="columnheader">Situação</span><span role="columnheader">Uso</span>
       </div>
       {#each dados.blocos as b (b.id)}
         <div class="linha" role="row">
-          <span role="cell" class="num">{numero(b.numero)}</span>
-          <span role="cell" class="folhas">{folhas(b)}</span>
+          <span role="cell" class="num">{textoFaixa(b)}</span>
           <span role="cell">{ondeEsta(b)}</span>
           <span role="cell"><Chip tom={TOM[b.situacao]}>{ROTULO[b.situacao]}</Chip></span>
           <span role="cell" title={uso(b)}>{uso(b)}</span>
@@ -181,6 +181,9 @@
       {/if}
     </Quadro>
     <Aviso><strong>Bloco só fica com a Tesouraria Geral ou com a congregação.</strong> A área é só intermediária.</Aviso>
+    {#if cadastraLote}
+      <button type="button" class="contorno" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "ja-estavam" } })}><Icone nome="livro" tam={17} traco={2} />Blocos que já estão na congregação</button>
+    {/if}
   {/if}
 {/snippet}
 
@@ -193,8 +196,8 @@
 {#snippet busca()}
   <label class="busca">
     <Icone nome="busca" tam={celular ? 16 : 18} traco={celular ? 2 : 1.8} />
-    <span class="sv-escondido">Procurar pelo número do bloco ou de uma folha</span>
-    <input type="search" inputmode="numeric" autocomplete="off" placeholder="Nº do bloco ou de uma folha" maxlength="12" bind:value={procura} />
+    <span class="sv-escondido">Procurar o bloco pelo número de um recibo</span>
+    <input type="search" inputmode="numeric" autocomplete="off" placeholder="Nº de um recibo do bloco" maxlength="12" bind:value={procura} />
   </label>
 {/snippet}
 
@@ -231,7 +234,13 @@
     height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: inline-flex; align-items: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
-  .cel .ouro { height: 44px; justify-content: center; }
+  .contorno {
+    height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: transparent; color: var(--sv-titulo); display: flex;
+    align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .contorno :global(svg) { color: var(--sv-icone); }
+  .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .cel .ouro, .cel .contorno { height: 44px; justify-content: center; }
   .ouro:active { transform: scale(.97); }
   @media (hover: hover) { .ouro:hover { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
 
@@ -260,15 +269,12 @@
 
   .tabela { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .linha {
-    display: grid; grid-template-columns: 0.6fr 1.25fr 1.45fr 0.9fr 1.45fr; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center;
+    display: grid; grid-template-columns: 1.4fr 1.5fr 0.9fr 1.6fr; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center;
     border-top: 1px solid var(--sv-linha); font-size: 13.5px; color: var(--sv-texto);
   }
   .linha > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .linha.cab { height: 38px; min-height: 38px; border-top: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); background: var(--sv-fundo); }
   .num { font-weight: 600; color: var(--sv-titulo); font-variant-numeric: tabular-nums; }
-  /* "70.051 a 70.100" tem formato fixo e enche a coluna no notebook de 1280 px (no desenho cabe no limite; a Inter local mede 1 px a mais):
-     sem corte, usa o vão de 10 px até a congregação */
-  .linha > span.folhas { overflow: visible; text-overflow: clip; }
   .vazio { padding: 6px 16px; border-top: 1px solid var(--sv-linha); }
 
   .lote { font-size: 12.5px; color: var(--sv-texto); line-height: 1.35; }

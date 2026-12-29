@@ -29,6 +29,10 @@ function numeroDoBloco(primeiraFolha, folhasPorBloco = FOLHAS_POR_BLOCO) {
   return Math.floor((primeiraFolha - 1) / folhasPorBloco);
 }
 
+/** #316: o bloco para quem lê é a faixa dos recibos dele ("70.051 a 70.100"): o número calculado não está em papel nenhum ("não confio no número do
+ *  bloco, só no número do recibo"). O número continua nas telas do lote da gráfica, que explicam a conta */
+const faixaDoBloco = (numero) => `${milhar(Number(numero) * FOLHAS_POR_BLOCO + 1)} a ${milhar((Number(numero) + 1) * FOLHAS_POR_BLOCO)}`;
+
 /** confere o lote da gráfica e devolve os blocos que ele cria (ou a mensagem do que não confere) */
 function blocosDoLote(dados) {
   const d = dados && typeof dados === "object" ? dados : {};
@@ -183,10 +187,16 @@ function desfazimentoDaFolha(dados) {
   const d = dados && typeof dados === "object" ? dados : {};
   const folha = inteiro(d.folha);
   if (folha === null || folha < 1 || folha > MAX_FOLHA) return { erro: "Escolha a folha." };
-  const motivo = typeof d.motivo === "string" ? d.motivo.trim() : "";
-  if (!motivo) return { erro: "Escreva o motivo para desfazer." };
+  const m = lerMotivo(d.motivo, "Escreva o motivo para desfazer.");
+  return m.erro ? m : { folha, motivo: m.motivo };
+}
+
+/** o motivo escrito, obrigatório (`falta` = o que dizer quando está vazio) */
+function lerMotivo(v, falta) {
+  const motivo = typeof v === "string" ? v.trim() : "";
+  if (!motivo) return { erro: falta };
   if (motivo.length > 300) return { erro: "O motivo passou de 300 letras." };
-  return { folha, motivo };
+  return { motivo };
 }
 
 // ---- a regra dele de 24/11/2026 (no lugar da "devolução só de bloco cheio" de 23/11), com o detalhe da r30: a devolução é COMPLETA ou PARCIAL ----
@@ -222,13 +232,13 @@ function faixaLivre(de, ate, inexistentes) {
 
 /** a mensagem da devolução parcial: as folhas que voltam livres, da primeira em branco ao fim do bloco (menos as inexistentes) */
 function mensagemDaParcial(numero, de, ate, menos) {
-  return `Bloco ${milhar(numero)} de volta, parcial: ${livresPorExtenso(de, ate, menos)} para outra entrega.`;
+  return `Bloco ${faixaDoBloco(numero)} de volta, parcial: ${livresPorExtenso(de, ate, menos)} para outra entrega.`;
 }
 
 /** a recusa da devolução do bloco que já voltou em parte e está na Geral (revisão m3): ele só volta de novo depois de sair; data em aaaa-mm-dd */
 function mensagemJaVoltouParcial(numero, data, de, ate, menos) {
   const dia = String(data).slice(0, 10).split("-").reverse().join("/");
-  return `O bloco ${milhar(numero)} já voltou, parcial, em ${dia}: ${livresPorExtenso(de, ate, menos)} na Tesouraria Geral para outra entrega.`;
+  return `O bloco ${faixaDoBloco(numero)} já voltou, parcial, em ${dia}: ${livresPorExtenso(de, ate, menos)} na Tesouraria Geral para outra entrega.`;
 }
 
 // ---- o histórico da folha (r30-blocos-desfazer): quem marcou, quem desfez, quando e por quê ----
@@ -260,7 +270,7 @@ function recusaDaSaidaEntregue({ numero, congregacao, entregueEm, minutosDesdeAS
     return { conflito: true, mensagem: "Este bloco acabou de sair por outra pessoa. Confira o livro." };
   }
   const desde = String(entregueEm).slice(0, 10).split("-").reverse().join("/");
-  return { conflito: false, mensagem: `O bloco ${milhar(numero)} já saiu: está com ${congregacao} desde ${desde}.` };
+  return { conflito: false, mensagem: `O bloco ${faixaDoBloco(numero)} já saiu: está com ${congregacao} desde ${desde}.` };
 }
 
 // ---- a folha digitada (portão da parte 2, I1): a saída e a entrada vão pela primeira folha do bloco, e a tela manda junto a folha que a pessoa
@@ -277,7 +287,7 @@ function folhaDigitada(v) {
 function folhaForaDoBloco(folha, { numero, primeiraFolha, ultimaFolha }) {
   if (folha === null || folha === undefined) return null;
   if (folha >= Number(primeiraFolha) && folha <= Number(ultimaFolha)) return null;
-  return `A folha ${milhar(folha)} não é do bloco ${milhar(numero)}: confira o número.`;
+  return `A folha ${milhar(folha)} não é do bloco ${faixaDoBloco(numero)}: confira o número.`;
 }
 
 // ---- #155 (10/12/2026): a chegada do lote com os números pulados (rodada 28, "r28-lote-chegada", aprovada sem mudança) ----
@@ -359,16 +369,70 @@ function travaDoPedido({ pedido, faixas, blocos, chegaram, chegaramNoPedido }) {
   return "";
 }
 
+/** os blocos do pedido que ainda não chegaram: os pulados são os que não existem, mas só depois de uma chegada; antes dela, o que falta (o registro de
+ *  um que "já estava" foi corrigido, #316) também espera a gráfica, e a chegada o cria */
+function faltaNoPedido({ pedidos, chegaram, esperando, noPedido, jaEstavam }) {
+  const semBloco = Math.max(0, pedidos - Number(noPedido || 0) - Number(jaEstavam || 0)), chegou = Number(chegaram || 0) > 0;
+  return { esperando: Number(esperando || 0) + (chegou ? 0 : semBloco), pulados: chegou ? semBloco : 0 };
+}
+
 /** as faixas como a trilha escreve: "60.001 a 65.000 e 70.001 a 75.000" */
 function textoDasFaixas(faixas) {
   const t = faixas.map((f) => `${milhar(f.primeiraFolha)} a ${milhar(f.ultimaFolha)}`);
   return t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t[t.length - 1]}` : t.join("");
 }
 
+// ---- #316 (29/12/2026): os blocos que já estavam com as congregações quando o sistema começou ----
+// A Tesouraria Geral digita um recibo de cada bloco (o número que vale é o do recibo; o da capa muda de um ano para outro) e, no bloco já começado, o
+// próximo em branco. O bloco vai de 50 em 50: o 60.180 é do bloco 60.151 a 60.200. Os recibos antes do próximo em branco foram usados antes do
+// sistema. Aqui o bloco dos recibos 1 a 50 vale: o papel existe, e o número calculado (0) não aparece para quem registra.
+const MAX_JA_ENTREGUES = 20;
+
+/** confere as linhas [{recibo, proximo?}] e devolve os blocos, cada um com o `inicio` (o próximo em branco), ou o erro com a posição da linha */
+function blocosJaEntregues(linhas) {
+  if (!Array.isArray(linhas) || !linhas.length) return { erro: "Informe um recibo de cada bloco." };
+  if (linhas.length > MAX_JA_ENTREGUES) return { erro: `Registre no máximo ${MAX_JA_ENTREGUES} blocos de cada vez.` };
+  const blocos = [];
+  for (const [linha, x] of linhas.entries()) {
+    const recusa = (erro) => ({ erro, linha });
+    const recibo = folhaDaFaixa(x && x.recibo);
+    if (recibo === null) return recusa("Confira o número do recibo.");
+    const numero = numeroDoBloco(recibo);
+    const primeiraFolha = numero * FOLHAS_POR_BLOCO + 1, ultimaFolha = primeiraFolha + FOLHAS_POR_BLOCO - 1;
+    const faixa = `${milhar(primeiraFolha)} a ${milhar(ultimaFolha)}`;
+    const semProximo = x.proximo === undefined || x.proximo === null || x.proximo === "";
+    const inicio = semProximo ? primeiraFolha : folhaDaFaixa(x.proximo);
+    if (inicio === null) return recusa("Confira o número do próximo recibo em branco.");
+    if (inicio < primeiraFolha || inicio > ultimaFolha) {
+      return recusa(`O próximo em branco, ${milhar(inicio)}, não é do bloco ${faixa}. Se todos os recibos já foram usados, este bloco não precisa ser registrado.`);
+    }
+    const igual = blocos.findIndex((b) => b.numero === numero);
+    if (igual >= 0) return recusa(`O bloco ${faixa} está repetido: é o mesmo da linha ${igual + 1}.`);
+    blocos.push({ linha, numero, primeiraFolha, ultimaFolha, inicio });
+  }
+  return { blocos };
+}
+
+/** por que o bloco que já existe não se registra como "já estava com a congregação"; "" = pode (está com a Geral e nunca saiu) */
+function recusaDoJaEntregue({ primeiraFolha, ultimaFolha, situacao, congregacao, entregueEm, chegou, jaSaiu }) {
+  const bloco = `O bloco ${milhar(primeiraFolha)} a ${milhar(ultimaFolha)}`;
+  if (situacao === "ENTREGUE") return `${bloco} já está registrado com ${congregacao}, desde ${String(entregueEm).slice(0, 10).split("-").reverse().join("/")}.`;
+  if (situacao === "DEVOLVIDO") return `${bloco} já foi devolvido por ${congregacao}: não tem recibo em branco.`;
+  if (!chegou) return `${bloco} está num lote que ainda espera a gráfica: marque a chegada do lote e registre de novo.`;
+  if (jaSaiu) return `${bloco} já voltou para a Tesouraria Geral: use “Registrar saída”, no livro.`;
+  return "";
+}
+
+/** a folha usada antes do sistema (o bloco que já estava com a congregação começa no `inicio`) */
+const mensagemUsadaAntes = (folha, inicio) => `O recibo ${milhar(folha)} foi usado antes do sistema: neste bloco, o sistema começa no ${milhar(inicio)}.`;
+
+/** o fim da frase do lote e da chegada: quantos blocos já estavam com as congregações (não se repetem) */
+const textoJaEstavam = (n) => (!n ? "" : n === 1 ? " 1 bloco já estava com a congregação e fica como está." : ` ${milhar(n)} blocos já estavam com as congregações e ficam como estão.`);
+
 module.exports = {
   FOLHAS_POR_BLOCO, POR_PAGINA, MAX_BLOCOS_POR_LOTE, MAX_FAIXAS,
-  numeroDoBloco, blocosDoLote, faixasDaChegada, travaDoPedido, textoDasFaixas, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
+  numeroDoBloco, faixaDoBloco, blocosDoLote, faixasDaChegada, travaDoPedido, faltaNoPedido, textoDasFaixas, posicaoDaFolha, situacaoDoBloco, filtroDaLista, procuraDaLista, paginaDaLista, excecaoDaFolha,
   destinoDaTela, contagemDasFolhas, pessoaDoLivro, nomeDoDestino, porPaginaDoLivro, blocosAgora,
   levadoPelaArea, desfazimentoDaFolha, devolucaoParcial, faixaLivre, mensagemDaParcial, mensagemJaVoltouParcial, horaBrasilia, papelNoHistorico,
-  folhaDigitada, folhaForaDoBloco, recusaDaSaidaEntregue
+  folhaDigitada, folhaForaDoBloco, recusaDaSaidaEntregue, lerMotivo, blocosJaEntregues, recusaDoJaEntregue, mensagemUsadaAntes, textoJaEstavam
 };

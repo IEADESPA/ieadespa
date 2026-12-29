@@ -14,6 +14,15 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 23/12/2026
 
+- **O pastor de área e a Estrutura (#264):** o módulo Estrutura aparece no menu de quem tem um cargo que cuida dela, como o pastor de
+  área, no computador e no celular. Quem só cadastra pessoas não vê mais o módulo, que não abria para ele.
+
+- **Tesoureiro da congregação com cargo na área (#265):** quem tem os dois cargos lança, liga o dízimo por Pix e manda o repasse pela
+  congregação dele, e só por ela; nas outras da área, continua acompanhando.
+
+- **Acesso:** reforço da confirmação ao mudar permissões e cadeiras: o sistema pede que a pessoa confirme de novo quem é quando a
+  última confirmação já tem mais de 10 minutos.
+
 - **Entrada (#224, PR #248):** quem a Geral põe de volta num cargo, pela Estrutura ou pela Liderança, volta a entrar no sistema na
   hora. Ao renovar cargos em lote, quem tem medida cautelar fica de fora, e a lista diz por quê.
 

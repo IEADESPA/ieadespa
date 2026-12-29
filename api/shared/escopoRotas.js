@@ -44,6 +44,19 @@ function exigirGeral(req, context, permissao) {
   return geral;
 }
 
+// Quem AGE pela congregação (#265: lançar, mandar o repasse, ligar o Pix), com a permissão `chave`: a visão só com os cargos da CONGREGAÇÃO, e o alcance
+// só deles. O cargo da área acompanha e não alarga o da congregação (a pessoa pode ter os dois). null = só acompanha; a Geral age por qualquer uma.
+const daCongregacao = (c) => !!c && c.nivel === "CONGREGACAO";
+function visaoPelaCongregacao(usuario, chave) {
+  if (!usuario) return null;
+  if (ehGeral(usuario) || auth.concessoesDaVisao(usuario).every(daCongregacao)) return usuario;
+  return auth.restringirVisao(auth.visaoParaAgir(usuario, chave), daCongregacao);
+}
+// Nesta congregação, já conferida no alcance de `usuario`, a pessoa age ou só acompanha? `agir`: o que a visaoPelaCongregacao devolveu.
+async function ageNaCongregacao(pool, usuario, agir, congregacaoId) {
+  return agir === usuario || (!!agir && (await congregacaoNoEscopo(pool, agir, congregacaoId)));
+}
+
 // A pessoa (congregação e extensão) está dentro do escopo de quem pergunta? Congregação ausente só é alcançada por quem tem escopo TODAS (auth.estaNoEscopo).
 // Escopo por Extensão da Tenda é mais estreito que a Congregação-Mãe: a pessoa precisa ser da mesma Extensão. v7.6 — concessão por concessão: a extensão de uma
 // delegação não estreita a congregação inteira do cargo próprio, nem o contrário.
@@ -133,4 +146,4 @@ async function condicaoSqlEscopoCongregacao(pool, usuario, pedido, colCongregaca
   return `${colCongregacaoId} IN (SELECT CAST(value AS INT) FROM OPENJSON(@${nomeParametro}))`;
 }
 
-module.exports = { ehGeral, exigirGeral, noEscopoDaPessoa, carregarPessoa, pessoaAlcancavel, filtrarPorEscopo, congregacaoNoEscopo, condicaoSqlEscopoPessoa, condicaoSqlEscopoCongregacao, FORA_DO_ESCOPO, MSG_GERAL };
+module.exports = { ehGeral, exigirGeral, visaoPelaCongregacao, ageNaCongregacao, noEscopoDaPessoa, carregarPessoa, pessoaAlcancavel, filtrarPorEscopo, congregacaoNoEscopo, condicaoSqlEscopoPessoa, condicaoSqlEscopoCongregacao, FORA_DO_ESCOPO, MSG_GERAL };

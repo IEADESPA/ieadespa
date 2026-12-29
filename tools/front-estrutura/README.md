@@ -15,6 +15,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 
 **A 1ª passada (`prova-celular.js`):**
 
+- **O cartão no Início** (`SO=menu`, #264): o pastor de área, com o acesso do cargo, vê o cartão "Estrutura" e ele abre o painel; quem
+  só cadastra pessoas não vê o cartão.
 - **Ficha da congregação:** a parte "Histórico" (a mesma do notebook); o "Vendo:" da área e da Geral (escolher outra
   congregação pede a ficha dela ao servidor); o "Ver no site" (a congregação e a área sempre; a Geral, na aba do endereço,
   como no notebook).

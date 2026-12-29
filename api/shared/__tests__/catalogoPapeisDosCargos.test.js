@@ -18,7 +18,7 @@ const { PAPEIS_RESERVADOS } = require("../cargosDaGeral");
 const handler = require("../../GestaoCatalogos/index.js");
 
 async function chamar(metodo, body) {
-  const token = auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["permissoes"] });
+  const token = auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["permissoes"] });
   const context = { bindingData: { catalogo: "papeis", id: metodo === "DELETE" ? "1" : undefined }, log: { error() {} } };
   await handler(context, { method: metodo, query: { id: "1" }, body, headers: { "x-auth-token": token } });
   return context.res;

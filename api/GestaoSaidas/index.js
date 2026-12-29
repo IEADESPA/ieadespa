@@ -389,7 +389,7 @@ module.exports = async function (context, req) {
       return;
     }
     const atual = await pool.request().input("id", sql.Int, id).query(`
-      SELECT s.*, c.Nome AS congregacaoNome, cs.CentroCusto AS centroCusto FROM SaidasTesouraria s
+      SELECT s.*, c.Nome AS congregacaoNome, cs.CentroCusto AS centroCusto, cs.TipoFundo AS tipoFundo FROM SaidasTesouraria s
       JOIN Congregacoes c ON c.CongregacaoId = s.CongregacaoId
       JOIN CategoriasSaida cs ON cs.Codigo = s.Tipo
       WHERE s.SaidaId = @id
@@ -407,6 +407,12 @@ module.exports = async function (context, req) {
     if (acao === "APROVAR") {
       if (registro.Status !== "PENDENTE") {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Esta solicitação não está mais pendente de aprovação." } };
+        return;
+      }
+      // #317: a tela nova já recebe isto (shared/finAntigo.js); a do pagamento e a da remessa são conferidas em shared/conferenciaPagamento.js
+      const recusa = antigo.recusaDaSaidaPendente({ tipo: registro.Tipo, centroCusto: registro.centroCusto, tipoFundo: registro.tipoFundo });
+      if (recusa) {
+        context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
         return;
       }
       if (registro.SolicitadoPor === usuario.membroId) {
@@ -550,7 +556,7 @@ module.exports = async function (context, req) {
           context.res = { status: 200, body: { sucesso: false, mensagem: "Só é possível pagar uma solicitação já aprovada." } };
           return;
         }
-        const conferido = await conferencia.criarConferidor(execucao, sql, { reservas: "todas" }).conferir(travada, { verificarRemessaPendente: true });
+        const conferido = await conferencia.criarConferidor(execucao, sql, { reservas: "todas" }).conferir(travada, { dinheiroNovo: true, verificarRemessaPendente: true });
         if (!conferido.ok) {
           await desfazerTransacao(transaction);
           context.res = { status: 200, body: { sucesso: false, mensagem: conferido.motivos[0].mensagem, motivos: conferido.motivos } };

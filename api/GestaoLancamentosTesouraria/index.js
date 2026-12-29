@@ -43,6 +43,7 @@ const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
 const antigo = require("../shared/finAntigo");
+const { mesReferenciaValido } = require("../shared/financeiroSeguro");
 const { condicaoSqlEscopoCongregacao } = require("../shared/escopoRotas");
 
 const POR_PAGINA_PADRAO = 50;
@@ -50,7 +51,6 @@ const POR_PAGINA_MAX = 200;
 const FORMAS = ["DINHEIRO", "PIX", "MISTO"];
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const TAMANHO_MAXIMO_BYTES = 15 * 1024 * 1024;
-const REGEX_MES = /^\d{4}-\d{2}$/;
 
 function validarEProcessarComprovante(comprovanteBase64, mimeType) {
   if (!MIME_PERMITIDOS.includes(mimeType)) {
@@ -96,7 +96,7 @@ module.exports = async function (context, req) {
       request.input("congregacaoId", sql.Int, idCong); where += " AND l.CongregacaoId = @congregacaoId";
     }
     if (mesReferencia) {
-      if (!REGEX_MES.test(String(mesReferencia))) { context.res = { status: 400, body: { sucesso: false, mensagem: "mesReferencia deve estar no formato AAAA-MM." } }; return; }
+      if (!mesReferenciaValido(mesReferencia)) { context.res = { status: 400, body: { sucesso: false, mensagem: "mesReferencia deve estar no formato AAAA-MM." } }; return; }
       request.input("mesReferencia", sql.Char(7), mesReferencia); where += " AND l.MesReferencia = @mesReferencia";
     }
     if (statusConfirmacao) { request.input("statusConfirmacao", sql.NVarChar(20), String(statusConfirmacao).slice(0, 20)); where += " AND l.StatusConfirmacao = @statusConfirmacao"; }
@@ -172,7 +172,7 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: `Forma de pagamento inválida. Use um de: ${FORMAS.join(", ")}.` } };
       return;
     }
-    if (!REGEX_MES.test(mesReferencia)) {
+    if (!mesReferenciaValido(mesReferencia)) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "mesReferencia deve estar no formato AAAA-MM." } };
       return;
     }

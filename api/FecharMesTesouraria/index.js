@@ -9,9 +9,9 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const tesouraria = require("../shared/tesouraria");
 const antigo = require("../shared/finAntigo");
+const { mesReferenciaValido } = require("../shared/financeiroSeguro");
 const { DISTRITO_DO_MES } = require("../shared/distritos");
 
-const REGEX_MES = /^\d{4}-\d{2}$/;
 
 module.exports = async function (context, req) {
   if (!auth.exigirPost(req, context)) return;   // só POST: o GET e o HEAD não entram nem para quem só vê (#158, portão de 10/12/2026)
@@ -19,7 +19,7 @@ module.exports = async function (context, req) {
   if (!usuario) return;
 
   const { congregacaoId, mesReferencia } = req.body || {};
-  if (!congregacaoId || !mesReferencia || !REGEX_MES.test(mesReferencia)) {
+  if (!congregacaoId || !mesReferenciaValido(mesReferencia)) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe congregacaoId e mesReferencia (AAAA-MM)." } };
     return;
   }

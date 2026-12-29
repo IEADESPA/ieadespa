@@ -1,6 +1,7 @@
 // #317 (29/12/2026) — as telas antigas do Financeiro gravam em LancamentosTesouraria, SaidasTesouraria e FechamentosTesouraria, que o Financeiro novo não
 // lê: um dízimo de 2027 lançado ali não entraria no caixa nem no repasse. A busca do alto leva à tela nova quando ela existe, e as rotas antigas que têm
-// substituta recusam o que é de 2027 em diante. O que é de 2026 continua ("dezembro fecha no jeito antigo", docs/PROJETO.md), e o que não tem tela nova
+// substituta recusam o que é de 2027 em diante (o portão de 29/12 somou Contas a Receber, a saída pendente, o fundo fixo e o mês adiantado ou de mentira;
+// pagar, remessa e retorno estão em remessaConferencias.test.js). O que é de 2026 continua ("dezembro fecha no jeito antigo"), e o que não tem tela nova
 // também. O banco é simulado por texto; o app/script.js e o app/modulos/casca.js são os de verdade.
 const fs = require("fs");
 const path = require("path");
@@ -14,7 +15,9 @@ jest.mock("../db", () => {
     for (const [padrao, linhas] of mockRegras) if (padrao.test(texto)) return { recordset: typeof linhas === "function" ? linhas(inputs) : linhas, rowsAffected: [1] };
     return { recordset: [], recordsets: [[]], rowsAffected: [1] };
   } }; return r; };
-  return { getPool: async () => ({ request: pedido }), sql: new Proxy({}, { get: () => () => undefined }) };
+  class Transaction { async begin() {} async commit() {} async rollback() {} }
+  function Request() { return pedido(); }
+  return { getPool: async () => ({ request: pedido }), sql: new Proxy({ Transaction, Request }, { get: (alvo, p) => alvo[p] || (() => undefined) }) };
 });
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../storage", () => ({ urlComSas: (u) => u, urlDocumentoComSas: (u) => u, salvarFoto: jest.fn(async () => "u"), salvarDocumento: jest.fn(async () => "u") }));
@@ -27,6 +30,8 @@ const hAuto = require("../../AutolancamentoTesouraria/index.js");
 const hConfirma = require("../../ConfirmarAutolancamentoTesouraria/index.js");
 const hFecha = require("../../FecharMesTesouraria/index.js");
 const hSaidas = require("../../GestaoSaidas/index.js");
+const hReceber = require("../../GestaoContasReceber/index.js");
+const hFundoFixo = require("../../GestaoMovimentosFundoFixo/index.js");
 
 const DEZEMBRO = "2026-12-29T15:00:00Z", JANEIRO = "2027-01-05T15:00:00Z";
 const hoje = (iso) => jest.useFakeTimers({ now: new Date(iso), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
@@ -114,15 +119,23 @@ describe("o dízimo e a oferta pela tela antiga (#317)", () => {
     hoje(JANEIRO);
     expect((await chamar(hLanc, { corpo: { ...DIZIMO, mesReferencia: "2026-12" } })).status).toBe(201);
   });
-  test("em dezembro nada muda: o Financeiro novo ainda não recebe, nem o de janeiro adiantado", async () => {
+  test("em dezembro o de dezembro continua, e o de janeiro adiantado já é recusado, dizendo a partir de quando se lança", async () => {
     hoje(DEZEMBRO);
-    expect((await chamar(hLanc, { corpo: DIZIMO })).status).toBe(201);
+    expect((await chamar(hLanc, { corpo: { ...DIZIMO, mesReferencia: "2026-12" } })).status).toBe(201);
+    const r = await chamar(hLanc, { corpo: DIZIMO });
+    expect(r.body.mensagem).toMatch(/Finanças › Lançamentos, a partir de 01\/01\/2027/);
+    expect(rodou(/INSERT INTO/)).toHaveLength(1);
   });
-  test("a virada é a de Brasília: às 23h de 31/12 ainda vale o antigo; à meia-noite, não", async () => {
-    hoje("2027-01-01T02:59:00Z");
-    expect((await chamar(hLanc, { corpo: DIZIMO })).status).toBe(201);
-    hoje("2027-01-01T03:00:00Z");
-    expect((await chamar(hLanc, { corpo: DIZIMO })).body.sucesso).toBe(false);
+  test.each(["2026-13", "2026-00", "2026-99", "0000-00", ["2026-12"], "2026-12\n"])("o mês que não existe (%j) é recusado, em qualquer categoria e nas quatro rotas", async (mesReferencia) => {
+    for (const dia of [DEZEMBRO, JANEIRO]) {
+      hoje(dia);
+      expect((await chamar(hLanc, { corpo: { ...DIZIMO, tipo: "REVISTA", mesReferencia } })).status).toBe(400);
+      expect((await chamar(hAuto, { ligado: { matricula: "5" }, corpo: { tipo: "REVISTA", valor: 50, formaPagamento: "PIX", mesReferencia } })).status).toBe(400);
+      expect((await chamar(hFecha, { corpo: { congregacaoId: 1, mesReferencia } })).status).toBe(400);
+    }
+    quando(/FROM ContasAReceber cr JOIN Congregacoes/, [{ ContaReceberId: 4, CongregacaoId: 1, Tipo: "REVISTA", Valor: 100, Status: "PREVISTO", congregacaoNome: "Vila Nova" }]);
+    expect((await chamar(hReceber, { metodo: "PUT", ligado: { id: "4" }, corpo: { acao: "CONFIRMAR", formaPagamento: "DINHEIRO", mesReferencia } })).status).toBe(400);
+    expect(rodou(/INSERT INTO/)).toHaveLength(0);
   });
   test.each(["REVISTA", "CONGRESSO", "SECRETARIA", "DEPARTAMENTO", "OFERTA_CULTO_DEPARTAMENTO", "CAMPANHA"])("%s não tem tela nova: continua", async (tipo) => {
     hoje(JANEIRO);
@@ -138,6 +151,70 @@ describe("o dízimo e a oferta pela tela antiga (#317)", () => {
     expect((await chamar(hLanc, { metodo: "GET" })).status).toBe(200);
     expect((await chamar(hLanc, { metodo: "PUT", ligado: { id: "7" }, corpo: { comprovanteBase64: "QUJD", mimeType: "image/png" } })).body.sucesso).toBe(true);
     expect((await chamar(hLanc, { metodo: "DELETE", ligado: { id: "7" }, corpo: { motivo: "engano" } })).body.sucesso).toBe(true);
+  });
+});
+
+describe("Contas a Receber (#317): o dízimo e a oferta de 2027 não entram por ali", () => {
+  const CONTA = { congregacaoId: 1, nomeAvulso: "Dizimista de mentira", tipo: "DIZIMO", valor: 100, dataVencimento: "2027-01-20" };
+  const criar = (extra = {}) => chamar(hReceber, { corpo: { ...CONTA, ...extra } });
+  const confirmar = (Tipo, mesReferencia) => {
+    mockRegras = mockRegras.filter(([p]) => !/ContasAReceber cr/.test(p.source));
+    quando(/FROM ContasAReceber cr JOIN Congregacoes/, [{ ContaReceberId: 4, CongregacaoId: 1, Tipo, Valor: 100, Status: "PREVISTO", congregacaoNome: "Vila Nova", NomeAvulso: "De mentira" }]);
+    return chamar(hReceber, { metodo: "PUT", ligado: { id: "4" }, corpo: { acao: "CONFIRMAR", formaPagamento: "DINHEIRO", mesReferencia } });
+  };
+  beforeEach(() => {
+    quando(/INSERT INTO ContasAReceber/, [{ ContaReceberId: 4 }]);
+    quando(/SELECT Status FROM ContasAReceber WITH/, [{ Status: "PREVISTO" }]);
+  });
+  test.each([[DEZEMBRO, "DIZIMO"], [JANEIRO, "DIZIMO"], [JANEIRO, "oferta "]])("em %s, criar e confirmar %s de 2027 são recusados, e nada é gravado", async (dia, tipo) => {
+    hoje(dia);
+    for (const r of [await criar({ tipo }), await criar({ tipo, dataVencimento: "01/20/2027" }), await confirmar(tipo, "2027-01")]) {
+      expect(r.body.sucesso).toBe(false);
+      expect(r.body.mensagem).toMatch(/Finanças › Lançamentos/);
+    }
+    expect(rodou(/INSERT INTO|UPDATE/)).toHaveLength(0);
+  });
+  test("o dízimo de 2026 e as outras categorias continuam", async () => {
+    hoje(JANEIRO);
+    expect((await criar({ dataVencimento: "2026-12-20" })).status).toBe(201);
+    expect((await confirmar("DIZIMO", "2026-12")).body.sucesso).toBe(true);
+    for (const tipo of ["REVISTA", "CESSAO_TEMPLO", "OFERTA_CULTO_DEPARTAMENTO"]) {
+      expect([tipo, (await criar({ tipo })).status]).toEqual([tipo, 201]);
+      expect([tipo, (await confirmar(tipo, "2027-01")).body.sucesso]).toEqual([tipo, true]);
+    }
+  });
+  test("cancelar a conta de dízimo que ficou continua; e fora do escopo a resposta é 403", async () => {
+    hoje(JANEIRO);
+    await confirmar("DIZIMO", "2027-01");
+    const r = await chamar(hReceber, { metodo: "PUT", ligado: { id: "4" }, corpo: { acao: "CANCELAR", motivo: "vai pelo novo" } });
+    expect(r.body.sucesso).toBe(true);
+    const outra = sessao({ nivel: "CONGREGACAO", escopoCongregacoes: ["Outra"] });
+    expect((await chamar(hReceber, { corpo: CONTA, token: outra })).status).toBe(403);
+  });
+});
+
+describe("o fundo fixo de caixa (#317)", () => {
+  const mover = (tipo) => chamar(hFundoFixo, { ligado: { fundoId: "2" }, corpo: { tipo, valor: 10, descricao: "Pão da ceia", documentoBase64: "QUJD", mimeType: "image/png" } });
+  beforeEach(() => {
+    quando(/FROM FundosFixosCaixa f JOIN Congregacoes/, [{ FundoId: 2, CongregacaoId: 1, Status: "ATIVO", ValorTeto: 500, congregacaoNome: "Vila Nova" }]);
+    quando(/FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 1, Nome: "Vila Nova", Categoria: "CONGREGACAO" }]);
+    quando(/INSERT INTO FundoFixoMovimentos/, [{ MovimentoId: 6 }]);
+    quando(/FROM FundoFixoMovimentos/, [{ totalReposicoes: 200, totalDespesas: 100 }]);
+  });
+  test("em janeiro a despesa é recusada (a congregação cadastra em Finanças › Saídas e a Geral repõe); a reposição continua", async () => {
+    hoje(JANEIRO);
+    const r = await mover("DESPESA");
+    expect(r.body.sucesso).toBe(false);
+    expect(r.body.mensagem).toMatch(/Finanças › Saídas[^]*a Geral repõe/);
+    expect(rodou(/INSERT INTO/)).toHaveLength(0);
+    expect(storage.salvarDocumento).not.toHaveBeenCalled();
+    expect((await mover("REPOSICAO")).status).toBe(201);
+  });
+  test("em dezembro a despesa ainda entra; a virada é a de Brasília", async () => {
+    hoje("2027-01-01T02:59:00Z");
+    expect((await mover("DESPESA")).status).toBe(201);
+    hoje("2027-01-01T03:00:00Z");
+    expect((await mover("DESPESA")).body.mensagem).toMatch(/Finanças › Saídas/);
   });
 });
 
@@ -199,9 +276,19 @@ describe("a saída nova pela tela antiga (#317)", () => {
       hoje(DEZEMBRO);
       expect((await chamar(hSaidas, { corpo: SAIDA })).status).toBe(201);
     });
-  test("o departamento, o PDQ e a prebenda não têm tela nova que os cubra: continuam", async () => {
+  test("a de departamento, com a categoria como a migração 097 cria (RESTRITO), segue a regra de sempre: pede a campanha, e com ela entra", async () => {
     hoje(JANEIRO);
-    for (const centro of ["DEPTO_JOVENS", "PDQ", "PREBENDA_PASTORAL"]) {
+    categoria("DEPTO_JOVENS", "RESTRITO", "DEPTO_JOVENS");
+    quando(/SELECT Status FROM Campanhas/, [{ Status: "ATIVA" }]);
+    quando(/FROM LancamentosTesouraria WHERE CampanhaId/, [{ total: 1000 }]);
+    quando(/FROM SaidasTesouraria WHERE CampanhaId/, [{ total: 0 }]);
+    expect((await chamar(hSaidas, { corpo: { ...SAIDA, tipo: "DEPTO_JOVENS" } })).body.mensagem).toMatch(/informe a campanhaId/);
+    const r = await chamar(hSaidas, { corpo: { ...SAIDA, tipo: "DEPTO_JOVENS", campanhaId: 3 } });
+    expect([r.status, r.body.sucesso]).toEqual([201, true]);
+  });
+  test("o PDQ e a prebenda não têm tela nova que os cubra: continuam", async () => {
+    hoje(JANEIRO);
+    for (const centro of ["PDQ", "PREBENDA_PASTORAL"]) {
       mockRegras = mockRegras.filter(([p]) => !/CategoriasSaida/.test(p.source));
       categoria(centro);
       expect([centro, (await chamar(hSaidas, { corpo: SAIDA })).status]).toEqual([centro, 201]);
@@ -216,6 +303,37 @@ describe("a saída nova pela tela antiga (#317)", () => {
     categoria("LOCAL", "RESTRITO");
     const r = await chamar(hSaidas, { corpo: SAIDA });
     expect(r.body.mensagem).toMatch(/fundo restrito/);   // segue a regra de sempre (pede a campanha), sem a recusa nova
+  });
+  describe("a antiga ainda pendente", () => {
+    const pendente = (centroCusto, tipoFundo = "LIVRE", Tipo = "MANUTENCAO") => {
+      mockRegras = mockRegras.filter(([p]) => !/SELECT s/.test(p.source));
+      quando(/SELECT s\.\*, c\.Nome AS congregacaoNome/, [{ SaidaId: 10, Status: "PENDENTE", Valor: 100, SolicitadoPor: 9, Tipo, congregacaoNome: "Vila Nova", centroCusto, tipoFundo }]);
+    };
+    const aprovar = () => chamar(hSaidas, { metodo: "PUT", ligado: { id: "10" }, corpo: { acao: "APROVAR" } });
+    beforeEach(() => {
+      quando(/FROM AlcadasAprovacao/, [{ NivelMinimoAprovador: "CONGREGACAO", QuantidadeAprovadores: 1 }]);
+      quando(/SELECT Status FROM SaidasTesouraria WITH/, [{ Status: "PENDENTE" }]);
+      quando(/COUNT\(\*\) AS total FROM SaidaAprovacoes/, [{ total: 1 }]);
+      quando(/ValorCritico|ParametrosCompliance/, [{ ValorCriticoQuatroOlhos: 100000, valor: 100000 }]);
+    });
+    test.each([["LOCAL", /Finanças › Saídas/], ["GERAL", /Finanças › Situação do tesouro/], ["CONVENCAO", /Finanças › Situação do tesouro/]])(
+      "a do centro %s não se aprova em janeiro: diz onde cadastrar e manda cancelar; em dezembro ainda se aprova", async (centro, onde) => {
+        pendente(centro);
+        hoje(JANEIRO);
+        const r = await aprovar();
+        expect(r.body.sucesso).toBe(false);
+        expect(r.body.mensagem).toMatch(onde);
+        expect(r.body.mensagem).toMatch(/cancele a daqui/);
+        expect(rodou(/INSERT INTO|UPDATE/)).toHaveLength(0);
+        hoje(DEZEMBRO);
+        expect((await aprovar()).body.sucesso).toBe(true);
+      });
+    test.each([["DEPTO_JOVENS", "RESTRITO", "DEPTO_JOVENS"], ["PDQ", "LIVRE", "EXECUCAO_PDQ"], ["GERAL", "LIVRE", "SUSTENTO_MISSIONARIO"], ["LOCAL", "LIVRE", "SUSTENTO_MISSIONARIO_LOCAL"], ["GERAL", "LIVRE", "COMBUSTIVEL"]])(
+      "a que não tem tela nova (%s, %s, %s) continua sendo aprovada", async (...a) => {
+        hoje(JANEIRO);
+        pendente(...a);
+        expect((await aprovar()).body.sucesso).toBe(true);
+      });
   });
   test("a que já existe continua: consultar e cancelar", async () => {
     hoje(JANEIRO);

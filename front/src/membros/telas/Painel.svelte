@@ -584,5 +584,10 @@
   .lc-t strong { font-size: 14.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lc-t small { font-size: 12.5px; color: var(--sv-suave); }
   .lc-f { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; }
+  /* #319: pelo espaço do painel ao lado do menu. Os números em 2 colunas quando "Congregados" não cabe em 4; os avisos embaixo quando apertam os gráficos.
+     Só no computador e no tablet: a gaveta "Ajustar os gráficos" fica fora da caixa medida */
+  @media (min-width: 641px) { .painel:not(.celular) { container-type: inline-size; } }
+  @container (max-width: 880px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } .avisos-col { width: 280px; } }
   @media (max-width: 1100px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } .avisos-col { width: 280px; } }
+  @container (max-width: 740px) { .duas { flex-direction: column; align-items: stretch; } .avisos-col { width: auto; } }
 </style>

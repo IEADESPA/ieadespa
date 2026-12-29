@@ -4,6 +4,7 @@
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
+  import { tela } from "../../comum/tela.svelte";
   import { numero, plural } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Botao from "../../comum/Botao.svelte";
@@ -182,9 +183,9 @@
     <strong>{m.nome}</strong>
     <small>{m.ativo ? (m.publico === "OUTRO" ? "não sai sozinho" : `usado por ${numero(m.usadoPor)}`) : `guardado · ${ROTULO_PUBLICO[m.publico].toLowerCase()}`}</small>
     <!-- editar o modelo é a personalização da credencial: só no computador (a exceção dele de 11/12/2026); usar um modelo guardado, também no celular (#163) -->
-    {#if geral && (!celular || !m.ativo)}
+    {#if geral && (!tela.celular || !m.ativo)}
       <div class="acoes-modelo">
-        {#if !celular}<Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>{/if}
+        {#if !tela.celular}<Botao tipo="linha" tam="pequeno" icone="lapis" onclick={() => ir({ tela: "editor", modeloId: m.modeloId })}>Editar o modelo</Botao>{/if}
         {#if !m.ativo}<Botao tipo="texto" tam="pequeno" ocupado={ativando === m.modeloId} onclick={() => usar(m)}>Usar este modelo</Botao>{/if}
       </div>
     {/if}
@@ -197,7 +198,7 @@
   {:else}
     <div class="modelos" class:local={!geral}>
       {#each ativos as m (m.modeloId)}{@render cartaoModelo(m, !geral)}{/each}
-      {#if geral && !celular}
+      {#if geral && !tela.celular}
         <button type="button" class="modelo novo" onclick={() => (novo = true)}><span class="mais"><Icone nome="mais" tam={26} traco={2.4} /></span><strong>Novo modelo</strong><small>ex.: visitante</small></button>
       {/if}
     </div>
@@ -326,7 +327,7 @@
     <Pilulas rotulo="Carteirinhas" ativa={aba} onescolher={(k) => (aba = k)} cheias={false}
       itens={[{ chave: "modelos", rotulo: "Modelos" }, { chave: "imprimir", rotulo: "Imprimir" }, { chave: "bloqueadas", rotulo: "Bloqueadas", n: (congAtual !== null ? bloqueadas.length : totalBloq) || undefined }]} />
     {#if aba === "modelos"}
-      <Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>
+      {#if tela.celular}<Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>{/if}
       {@render listaModelos()}
       {@render listaGuardados()}
     {:else if aba === "imprimir"}

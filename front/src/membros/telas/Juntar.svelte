@@ -7,6 +7,7 @@
   import Botao from "../../comum/Botao.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Icone from "../../comum/Icone.svelte";
+  import Valor from "../../comum/Valor.svelte";
   import Estado from "../../comum/Estado.svelte";
   import { ir, lerContadores } from "../estado.svelte";
 
@@ -74,7 +75,7 @@
           {#each [["FICA", x.fica, c.fica.matricula], ["SAI", x.sai, c.sai.matricula]] as [lado, valor, mat] (lado)}
             <button type="button" class="op" class:sel={escolhas[x.campo] === lado} role="radio" aria-checked={escolhas[x.campo] === lado} disabled={!x.pode}
               title={x.pode ? undefined : x.motivo ?? undefined} onclick={() => (escolhas = { ...escolhas, [x.campo]: lado as "FICA" | "SAI" })}>
-              <span class="radio" class:on={escolhas[x.campo] === lado} aria-hidden="true"></span><strong>{valor ?? `(sem ${x.rotulo.toLowerCase()})`}</strong><small class="sv-num">{mat}</small>
+              <span class="radio" class:on={escolhas[x.campo] === lado} aria-hidden="true"></span><strong><Valor texto={valor ?? `(sem ${x.rotulo.toLowerCase()})`} /></strong><small class="sv-num">{mat}</small>
             </button>
           {/each}
         </div>

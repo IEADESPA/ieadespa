@@ -318,7 +318,7 @@
       <div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>
     </div>
   {:else if secao === "dados"}
-    <div class="duas">
+    <div class="duas dados-pessoais">
       <section class="cartao-base editar" aria-label="Dados pessoais">
         {#if falhas.campos}<div class="pad"><Estado tipo="erro" texto={falhas.campos} ontentar={carregarCampos} /></div>{:else if !campos}<div class="pad"><Estado tipo="carregando" linhas={7} /></div>
         {:else}
@@ -575,6 +575,8 @@
   @media (max-width: 1180px) { .resumo, .duas { grid-template-columns: 1fr; } }
   /* #312: o menu aberto toma 204 px a mais que o encolhido; a coluna única entra antes, e o "Mostrar" desce quando partiria o CPF ao meio */
   @media (max-width: 1400px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
+  /* #319: os dados pessoais têm o lápis ao lado do valor: até 1580 px o e-mail comprido partia ao meio na coluna estreita */
+  @media (max-width: 1580px) { :global(body:has(.sidebar:not(.recolhido))) .duas.dados-pessoais { grid-template-columns: 1fr; } }
   @media (max-width: 1320px) { :global(body:has(.sidebar:not(.recolhido))) .resumo { grid-template-columns: 1fr; } }
   /* até 1400 px, os quatro botões numa linha só; e a nota do cartão estreito vai para baixo do título */
   @media (max-width: 1400px) { .botoes :global(.b) { padding: 0 12px; } }

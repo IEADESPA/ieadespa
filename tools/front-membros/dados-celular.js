@@ -74,6 +74,10 @@ function estadoImp(feita, passo1) {
 }
 
 /** o estado de uma página: os pedidos gravados e o que cada rota responde (as provas mudam o que precisarem) */
+const CONTATO_MEMBRO = {
+  dados: { nome: "Rute Teste Membro", telefone: "63900000000", email: "rute.teste.membro@exemplo.invalid", endereco: "Rua das Acácias de Teste, 100, Setor Sul" },
+  campos: [["telefone", "Celular"], ["email", "E-mail"], ["endereco", "Endereço"]].map(([chave, rotulo]) => ({ chave, rotulo, grupo: "Contato", tipo: chave, opcoes: null, modo: "MUDA", sugestaoPendente: false }))
+};
 function novoEstado() {
   return {
     pedidos: [],
@@ -123,6 +127,13 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }
   if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: [], total: 0, ondeEstao: [] }); }
   if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: estado.juncoes || [], total: (estado.juncoes || []).length, diasParaDesfazer: 30 }); }
+  if (p === "/fichas-repetidas/comparar") {
+    registra();
+    const lado = (matricula, nome, congregacao) => ({ matricula, nome, congregacao, criadaEm: "2026-01-10" });
+    const c = (campo, rotulo, fica, sai) => ({ campo, rotulo, grupo: "Dados", fica, sai, sugerido: "FICA", pode: true, motivo: null });
+    return json({ fica: lado(4301, "Gabriel Teste Conceição dos Santos", "Vila Nova"), sai: lado(4302, "Gabriel Teste", "Jardim das Flores"), iguais: 9, bloqueios: [], podeJuntar: true, versao: "v1",
+      campos: [c("nome", "Nome completo", "Gabriel Teste Conceição dos Santos", "Gabriel Teste"), c("congregacao", "Congregação", "Vila Nova", "Jardim das Flores"), c("email", "E-mail", "gabriel.teste@exemplo.invalid", null)] });
+  }
   if (p === "/fichas-repetidas/alerta") { registra(); return json({ precisaConfirmar: false }); }
   if (p === "/fichas-repetidas/pendencias") { registra(); return json({ pendencias: [], impressaoFisicaBloqueada: false }); }
   if (p === "/fila-aprovacoes") { registra(); return json(estado.sugestoes || []); }
@@ -183,7 +194,7 @@ function responder(estado, metodo, u, corpo) {
     return json({ carteirinha: { nome: "Rute Teste Membro", matricula: 4501, tipo: "MEMBRO", tipoRotulo: "Membro", cargo: null, funcao: null, congregacao: "Vila Nova", area: "Área 3",
       membroDesde: "2015-05-05", situacao: "EM_COMUNHAO", exerceCargo: null, foto: null, qrSvg: FOTO_SVG, url: "https://exemplo.invalid/conferir" } });
   }
-  if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json({ dados: { nome: "Rute Teste Membro" }, campos: [] }); }
+  if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json(estado.contatoMembro ? CONTATO_MEMBRO : { dados: { nome: "Rute Teste Membro" }, campos: [] }); }
   if (/^\/minha-linha-do-tempo\//.test(p)) { registra(); return json({ membroId: 4501, nome: "Rute Teste Membro", congregacao: "Vila Nova", situacao: "EM_COMUNHAO", dataAdmissao: "2015-05-05", eventos: [], total: 0, vidaEspiritual: null }); }
   if (/^\/solicitacoes-edicao\//.test(p) && metodo === "GET") { registra(); return json([]); }
   if (/^\/minha-transferencia\//.test(p) && metodo === "GET") { registra(); return json({ congregacaoAtual: "Vila Nova", pedidos: [], congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome })) }); }

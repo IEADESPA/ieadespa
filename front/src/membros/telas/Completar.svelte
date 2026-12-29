@@ -228,6 +228,7 @@
   .quem-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .quem-t strong { font-size: 15px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quem-t small { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (min-width: 641px) { .celular .quem-t small { white-space: normal; } }   /* o tablet com o menu aberto (#319) */
   .colunas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .dir { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .form { display: flex; flex-direction: column; gap: 14px; }

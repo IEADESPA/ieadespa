@@ -695,6 +695,8 @@ export interface CentroAbertura {
   readonly nome: string;
   readonly saldo: SaldoDoCentro | null;
 }
+/** um centro de custo na escolha do formulário */
+export interface OpcaoAbertura { readonly centro: number; readonly nome: string; readonly tipo: "CONGREGACAO" | TipoDoCentro }
 /** a Tesouraria Geral: lança */
 export interface AberturasGeral {
   readonly nivel: "geral";
@@ -706,11 +708,9 @@ export interface AberturasGeral {
   /** quantas congregações ainda não começaram no sistema */
   readonly faltam: number;
   /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido) */
-  readonly opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[];
-  /** issue #86: os centros gerais dos departamentos e das secretarias (o 3º grupo), na ordem do catálogo */
+  readonly opcoes: readonly OpcaoAbertura[];
+  /** issue #86: os centros gerais dos departamentos e das secretarias (a 3ª lista), na ordem do catálogo */
   readonly departamentos: readonly DepartamentoAbertura[];
-  /** os que ainda não têm o saldo (nunca lançado ou devolvido): entram juntos no lançamento do grupo */
-  readonly livresDoGrupo: readonly { readonly centro: number; readonly nome: string; readonly sub: string }[];
 }
 export type EstadoDoVoto = "sim" | "nao" | "voce" | "falta";
 export interface VotoDoCartao { readonly id: number; readonly nome: string; readonly estado: EstadoDoVoto; readonly texto: string }
@@ -731,7 +731,7 @@ export interface ParaConferir {
   readonly sinal: string;
   readonly votos: readonly VotoDoCartao[];
   readonly possoVotar: boolean;
-  /** issue #86: o grupo dos departamentos e das secretarias (uma conferência só), com cada um */
+  /** issue #86: o grupo dos departamentos e das secretarias lançado junto, antes da #313 (uma conferência só), com cada um */
   readonly grupo?: boolean;
   readonly itens?: readonly { readonly nome: string; readonly valor: number }[];
 }
@@ -846,7 +846,7 @@ export interface LivroCentro {
   readonly total: number;
   readonly linhas: readonly LinhaLivroCentro[];
 }
-/** o saldo de abertura de um departamento ou secretaria (o 3º grupo da tela dos saldos de abertura) */
+/** o saldo de abertura de um departamento ou secretaria (a 3ª lista da tela dos saldos de abertura) */
 export interface DepartamentoAbertura {
   readonly centro: number;
   readonly codigo: string;

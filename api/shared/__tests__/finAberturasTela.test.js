@@ -13,8 +13,7 @@ const NOMES_LANC = ["reais", "emReais", "diaComSemana", "centavos", "soValor"];
 const NOMES = ["PASSOS_ABERTURA", "estadoDoPassoAbertura", "subDoTituloAbertura", "quaisGerais", "restoDaGeral", "restoDaArea", "pilulaDoCartao",
   "quantosParaConferir", "rotuloDoCentro", "subCelularDoCentro", "notaDoNegativo", "tipoDoArquivo", "dividirArea", "numerosCelular", "subDaLinhaArea",
   "valorTexto", "lancandoAgora", "naoComecadasDaGeral",
-  // issue #86: o grupo dos departamentos e das secretarias
-  "rotuloDoGrupo", "quaisDepartamentos", "valorDoItem", "conferirGrupo", "somaDoGrupo", "rotuloDoValorDoCartao", "notaSemVoto"];
+  "valorDigitado", "NOTA_DEPARTAMENTOS", "rotuloDoValorDoCartao", "notaSemVoto"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -133,33 +132,28 @@ describe("a área acompanha", () => {
   });
 });
 
-// issue #86 (aprovado por ele em 03/12/2026): o saldo de abertura dos departamentos e das secretarias gerais, num lançamento só, com um comprovante,
-// e uma conferência só no Conselho Fiscal. Dados de mentira.
-describe("o grupo dos departamentos e das secretarias", () => {
-  const LIVRES = [{ centro: 21, nome: "União de Crianças", sub: "UCADESPA · departamento" }, { centro: 22, nome: "União de Mocidade", sub: "UMADESPA · departamento" },
-    { centro: 23, nome: "Missões", sub: "SEMIADESPA · secretaria" }];
-  test("a opção do formulário e a nota da lista", () => {
-    expect([T.rotuloDoGrupo(8), T.rotuloDoGrupo(1)]).toEqual(["Os departamentos e as secretarias (os 8, juntos)", "Os departamentos e as secretarias (falta 1)"]);
-    expect([T.quaisDepartamentos(8), T.quaisDepartamentos(1)]).toEqual(["os 8 num lançamento só", "1 centro geral"]);
+// #313 (29/12/2026): os departamentos e as secretarias, um por vez, no mesmo formulário dos outros centros. Dados de mentira.
+describe("os departamentos e as secretarias", () => {
+  const TELA = fs.readFileSync(path.join(PASTA, "telas", "Aberturas.svelte"), "utf8");
+  test("no formulário, pelo nome; a lista das congregações não muda", () => {
+    const uniao = { centro: 22, nome: "União de Mocidade", tipo: "DEPARTAMENTO" };
+    expect(T.rotuloDoCentro(uniao)).toBe("União de Mocidade");
+    expect(T.lancandoAgora({ centro: 22, valor: "10,00", sinal: "POSITIVO" }, [uniao], [])).toBe(null);
+    expect(json(T.naoComecadasDaGeral({ faltam: 0, congregacoes: [], opcoes: [uniao] }, null))).toEqual({ vistas: [], resto: 0 });
+    expect(T.NOTA_DEPARTAMENTOS).toBe("um por vez, cada um com o seu comprovante");
   });
-  test("o valor de cada um: o zero vale (não tinha nada); o que não dá para ler, não", () => {
-    expect(["0", "0,00", "2.450,00", "12,5", "", "abc", "-3"].map((v) => T.valorDoItem(v))).toEqual([0, 0, 245000, 1250, null, null, null]);
+  test("o valor digitado, com o sinal: o zero vale (não tinha nada); o que não dá para ler, não", () => {
+    expect(["0", "0,00", "2.450,00", "12,5", "", "abc", "-3"].map((v) => T.valorDigitado(v, "POSITIVO"))).toEqual([0, 0, 245000, 1250, null, null, null]);
+    expect(["0,00", "350,00", ""].map((v) => T.valorDigitado(v, "NEGATIVO"))).toEqual([0, -35000, null]);
   });
-  test("conferir antes de mandar: cada um com o valor e o sinal; o zero vai positivo", () => {
-    const ok = T.conferirGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" }, 22: { valor: "350,00", sinal: "NEGATIVO" }, 23: { valor: "0", sinal: "NEGATIVO" } }, "31/12/2026");
-    expect(json(ok)).toEqual({ ok: true, total: 85000, valores: [{ centro: 21, valor: "1.200,00", sinal: "POSITIVO" }, { centro: 22, valor: "350,00", sinal: "NEGATIVO" },
-      { centro: 23, valor: "0", sinal: "POSITIVO" }] });
-    expect(json(T.conferirGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" }, 22: { valor: " ", sinal: "POSITIVO" } }, "31/12/2026")))
-      .toEqual({ ok: false, mensagem: "União de Mocidade: digite quanto tinha em 31/12/2026 (0,00 se não tinha nada)." });
-    expect(json(T.conferirGrupo(LIVRES, { 21: { valor: "12a", sinal: "POSITIVO" } }, "31/12/2026")))
-      .toEqual({ ok: false, mensagem: "União de Crianças: confira o valor, como 2.450,00." });
+  test("a tela não lança em grupo e nenhum texto dá prazo para os saldos", () => {
+    const TEXTOS = TELA + fs.readFileSync(path.join(PASTA, "aberturas.ts"), "utf8");
+    expect(TEXTOS).not.toMatch(/GRUPO|lancar-grupo|livresDoGrupo|num lançamento só/);
+    expect(TEXTOS).not.toMatch(/\bprazo\b|até (o dia|janeiro|fevereiro)/i);
   });
-  test("a soma ao pé do formulário: quantos faltam, depois o total com o sinal", () => {
-    expect(T.somaDoGrupo(LIVRES, { 21: { valor: "1.200,00", sinal: "POSITIVO" } })).toBe("Faltam 2 dos 3");
-    expect(T.somaDoGrupo(LIVRES, { 21: { valor: "100,00", sinal: "POSITIVO" }, 22: { valor: "350,00", sinal: "NEGATIVO" }, 23: { valor: "0", sinal: "POSITIVO" } }))
-      .toBe("A soma dos 3: − R$ 250,00");
-    expect(T.somaDoGrupo(LIVRES.slice(0, 1), { 21: { valor: "1.200,00", sinal: "POSITIVO" } })).toBe("A soma: R$ 1.200,00");
-  });
+});
+
+describe("o grupo lançado antes da #313 (o Conselho Fiscal ainda o confere junto)", () => {
   test("o cartão do Conselho Fiscal: o rótulo do valor e a nota de quem não vota", () => {
     expect(T.rotuloDoValorDoCartao({ grupo: true, itens: [{}, {}, {}] }, "31/12/2026")).toBe("A soma dos 3 em 31/12/2026");
     expect(T.rotuloDoValorDoCartao({}, "31/12/2026")).toBe("Saldo em 31/12/2026");

@@ -262,4 +262,4 @@ async function criarDaCongregacao(rq, congregacaoId) {
       AND c.CongregacaoId = @cg`);
 }
 
-module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO };
+module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO, DOS_DEPARTAMENTOS, ORDEM };

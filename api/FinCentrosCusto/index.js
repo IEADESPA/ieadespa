@@ -7,8 +7,7 @@
 //  GET  financeiro/centros-custo/comprovante?id=    o endereço assinado e curto do comprovante (a Tesouraria Geral e o Conselho Fiscal)
 // Issue #86 (aprovado por ele em 03/12/2026): os centros GERAIS dos departamentos e das secretarias (migração 212; regra em shared/finCentros.js,
 // consultas em shared/finCentrosDb.js). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Tesouraria Geral lança. Telas: r21-tesouro, r27, r21-caixa.
-//  POST financeiro/centros-custo/lancar-grupo {valores: [{centro, valor, sinal}], comprovante}   o saldo de abertura dos departamentos e das
-//                                                   secretarias, juntos (o Conselho Fiscal confere o grupo num voto só); a Geral, com a confirmação recente
+// O saldo de abertura de cada um entra pela mesma ação "lancar", um por vez (#313, 29/12/2026; antes, os 8 juntos).
 //  GET  financeiro/centros-custo/departamentos?todas=1   o painel do mês: os 3 números, cada centro e as 20 entradas e as 20 saídas mais novas do
 //                                                   mês, com quantas são (todas=1: todas, até 1.000)
 //  GET  financeiro/centros-custo/livro?centro=&pagina=   o livro de um centro (40 por página; sem página, a última)
@@ -74,18 +73,6 @@ module.exports = comConflito(async function (context, req) {
     const arquivo = regra.nomeDoArquivo(corpo.comprovante.nome);
     if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
     return responder(context, await db.lancar(await getPool(), { dados: corpo, por: eu, comprovante: v, arquivo,
-      guardar: storage.salvarComprovanteAbertura, apagar: storage.excluirDocumento }), 201);
-  }
-  if (metodo === "POST" && acao === "lancar-grupo") {
-    if (!daGeral) return erro(context, 403, MSG_SO_GERAL);
-    if (!auth.exigirFatorRecente(req, context)) return;
-    const corpo = corpoDe(req);
-    if (corpo.comprovante === undefined || corpo.comprovante === null) return erro(context, 422, "Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias).");
-    const v = anexo.validar(corpo.comprovante);
-    if (!v.ok) return erro(context, 422, v.mensagem);
-    const arquivo = regra.nomeDoArquivo(corpo.comprovante.nome);
-    if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
-    return responder(context, await db.lancarGrupo(await getPool(), { dados: corpo, por: eu, comprovante: v, arquivo,
       guardar: storage.salvarComprovanteAbertura, apagar: storage.excluirDocumento }), 201);
   }
   // ---- o livro dos centros dos departamentos e das secretarias (a Geral e o Conselho Fiscal veem; a Geral lança) ----

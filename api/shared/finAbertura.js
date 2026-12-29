@@ -6,6 +6,7 @@
 //   nem no extrato da congregação (a 1ª linha do extrato, a tela da 26).
 // - O Conselho Fiscal confere com o próprio acesso: vale quando a maioria confirma (2 de 3, como no fechamento do mês). Quem não confere devolve à
 //   Tesouraria Geral com o motivo; uma devolução basta, e a Geral lança de novo. Quem lançou não confere o próprio lançamento.
+// - Sem prazo (#313, 29/12/2026): cada centro de custo recebe o seu em qualquer dia, um por vez; os que faltam não travam nada.
 // - Um saldo por centro de custo (o que espera o Conselho ou o que já vale). Depois de valer, um erro só se corrige com estorno (fora desta tela).
 // Valores em centavos.
 const L = require("./finLancamentos");
@@ -31,31 +32,6 @@ function validarLancamento(d, { centros, comAbertura }) {
   if (!SINAIS.includes(d.sinal)) return { ok: false, mensagem: "Diga se o saldo é positivo (tinha) ou negativo (devia)." };
   if (comAbertura.has(id)) return { ok: false, conflito: true, mensagem: "Este centro de custo já tem o saldo de abertura lançado." };
   return { ok: true, centro: id, valor: d.sinal === "NEGATIVO" && v ? -v : v };
-}
-
-/** issue #86 (aprovado por ele em 03/12/2026): os centros gerais dos departamentos e das secretarias lançam juntos, num grupo, com um comprovante.
- *  livres: os que ainda não têm o saldo (o que espera ou vale), na ordem da lista. Cada um com o valor (zero vale) e o sinal; todos, uma vez cada. */
-function validarGrupo(d, { livres }) {
-  if (!livres.length) return { ok: false, conflito: true, mensagem: "Os departamentos e as secretarias já têm o saldo de abertura lançado." };
-  const todos = { ok: false, mensagem: `Lance o saldo de cada um dos ${livres.length} departamentos e secretarias.` };
-  const valores = Array.isArray(d.valores) ? d.valores : null;
-  if (!valores || valores.length !== livres.length) return todos;
-  const porCentro = new Map();
-  for (const x of valores) {
-    if (!x || typeof x !== "object" || Array.isArray(x)) return todos;
-    const id = inteiro(x.centro);
-    if (!id || porCentro.has(id) || !livres.some((l) => l.id === id)) return todos;
-    porCentro.set(id, x);
-  }
-  const itens = [];
-  for (const l of livres) {
-    const x = porCentro.get(l.id);
-    const v = typeof x.valor === "string" && ZERO.test(x.valor) ? 0 : typeof x.valor === "string" ? L.lerValor(x.valor) : null;
-    if (v === null) return { ok: false, mensagem: `${l.nome}: digite quanto tinha em ${SALDO_EM}, como 2.450,00.` };
-    if (!SINAIS.includes(x.sinal)) return { ok: false, mensagem: `${l.nome}: diga se o saldo é positivo (tinha) ou negativo (devia).` };
-    itens.push({ centro: l.id, valor: x.sinal === "NEGATIVO" && v ? -v : v });
-  }
-  return { ok: true, itens };
 }
 
 /** o voto do conselheiro: confirmar, ou devolver com o motivo */
@@ -142,7 +118,7 @@ function sinalTexto({ valor, codigo, nome }) {
   return `zero: ${quem} não tinha nada em ${SALDO_EM}`;
 }
 
-/** issue #86: a frase do grupo no cartão do conselheiro ("5 tinham saldo, 1 devia e 2 não tinham nada em 31/12/2026") */
+/** issue #86: a frase do grupo lançado junto, antes da #313, no cartão do conselheiro ("5 tinham saldo, 1 devia e 2 não tinham nada em 31/12/2026") */
 function sinalDoGrupo(itens) {
   const n = (f) => itens.filter(f).length;
   const partes = [[n((x) => x.valor > 0), "tinha saldo", "tinham saldo"], [n((x) => x.valor < 0), "devia", "deviam"], [n((x) => x.valor === 0), "não tinha nada", "não tinham nada"]]
@@ -169,5 +145,5 @@ function lancadoTexto(em, hoje) {
   return x.dia === hoje ? `lançado hoje, ${x.hora}` : `lançado em ${dm(x.dia)}`;
 }
 
-module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarGrupo, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
+module.exports = { SALDO_EM, DIA_DA_ABERTURA, MAIORIA, CONSELHEIROS, validarLancamento, validarVoto, apurar, situacaoTexto, quemConferiu, votosDoCartao, numerosDaArea,
   nomeDoArquivo, tipoTexto, sinalTexto, sinalDoGrupo, diaEHora, lancadoTexto, noSistemaTexto };

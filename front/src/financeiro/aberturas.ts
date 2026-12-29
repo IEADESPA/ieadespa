@@ -3,7 +3,7 @@
 // textos como o desenho escreve; o servidor confere tudo de novo (a regra pura em api/shared/finAbertura.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CentroAbertura, LinhaAberturaArea, PainelAberturas } from "./tipos";
+import type { CentroAbertura, LinhaAberturaArea, OpcaoAbertura, PainelAberturas } from "./tipos";
 import { centavos, diaComSemana } from "./lancamentos";
 import { saldoTexto } from "./saldos";
 
@@ -55,7 +55,7 @@ export const restoDaArea = (n: number, area: string | null): string =>
   `+ ${n} ${n === 1 ? "congregação" : "congregações"}${area ? ` da ${area}` : ""} que ainda não ${n === 1 ? "começou" : "começaram"}`;
 
 /** o centro de custo no formulário: "Congregação Vila Nova", "Tesouro Geral" */
-export const rotuloDoCentro = (o: { readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }): string => (o.tipo === "CONGREGACAO" ? `Congregação ${o.nome}` : o.nome);
+export const rotuloDoCentro = (o: Pick<OpcaoAbertura, "nome" | "tipo">): string => (o.tipo === "CONGREGACAO" ? `Congregação ${o.nome}` : o.nome);
 /** a linha de baixo de um centro no celular: "Vale · com comprovante" */
 export const subCelularDoCentro = (s: { readonly etiqueta: string } | null): string => (s ? `${s.etiqueta} · com comprovante` : "Ainda não começou");
 
@@ -67,14 +67,20 @@ export function notaDoNegativo(linhas: readonly Pick<CentroAbertura, "nome" | "t
   return `O negativo aparece em vermelho, como o ${de} ${neg.nome}.`;
 }
 
+const ZERO = /^\s*0+(,0{1,2})?\s*$/;
+/** o valor digitado no formulário, com o sinal, em centavos: o zero vale (não tinha nada); null: vazio ou não dá para ler */
+export function valorDigitado(valor: string, sinal: Sinal): number | null {
+  const v = ZERO.test(valor) ? 0 : valor.trim() ? centavos(valor) : null;
+  return v && sinal === "NEGATIVO" ? -v : v;
+}
+
 /** a linha "Lançando agora" na lista das congregações: a congregação escolhida no formulário que ainda não está na lista, com o valor digitado */
 export function lancandoAgora(f: { readonly centro: number | null; readonly valor: string; readonly sinal: Sinal },
-  opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[],
+  opcoes: readonly OpcaoAbertura[],
   naLista: readonly { readonly centro: number }[]): { centro: number; nome: string; valor: number | null } | null {
   const o = opcoes.find((x) => x.centro === f.centro);
   if (!o || o.tipo !== "CONGREGACAO" || naLista.some((x) => x.centro === o.centro)) return null;
-  const v = f.valor.trim() ? centavos(f.valor) : null;
-  return { centro: o.centro, nome: o.nome, valor: v === null ? null : f.sinal === "NEGATIVO" && v ? -v : v };
+  return { centro: o.centro, nome: o.nome, valor: valorDigitado(f.valor, f.sinal) };
 }
 
 /** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 que ainda não começaram) */
@@ -82,7 +88,7 @@ const VISTAS_GERAL = 3;
 /** as que ainda não começaram completam a lista da Geral até 3 linhas, pelo nome (a data prevista de começar não é guardada); o resto vai para a
  * linha "+ N congregações…". As que já estão na lista (começaram ou foram devolvidas) e a que está sendo lançada ocupam as 3 primeiro. */
 export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
-  readonly opcoes: readonly { readonly centro: number; readonly nome: string; readonly tipo: "GERAL" | "CONGREGACAO" }[] }, lancando: number | null):
+  readonly opcoes: readonly OpcaoAbertura[] }, lancando: number | null):
   { vistas: { centro: number; nome: string }[]; resto: number } {
   const ja = new Set(g.congregacoes.map((x) => x.centro));
   if (lancando !== null) ja.add(lancando);
@@ -118,56 +124,10 @@ export function numerosCelular(n: readonly { readonly valor: string }[]): { rotu
 /** a linha de baixo da área no celular: "começou em 05/01 · Vale" */
 export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => `${x.noSistema} · ${x.etiqueta}`;
 
-// ---- issue #86 (aprovado por ele em 03/12/2026): o saldo de abertura dos departamentos e das secretarias gerais, num lançamento só, com um comprovante,
-// e uma conferência só no Conselho Fiscal (o voto vale para o grupo inteiro) ----
+/** a nota da lista dos departamentos e das secretarias, ao lado do título (#313: cada um entra sozinho, em qualquer dia) */
+export const NOTA_DEPARTAMENTOS = "um por vez, cada um com o seu comprovante";
 
-/** o valor e o sinal de cada um, como a pessoa digitou */
-export type ItemDoGrupo = { readonly valor: string; readonly sinal: Sinal };
-type Livre = { readonly centro: number; readonly nome: string };
-
-export const lancarGrupoAbertura = (d: { readonly valores: readonly { readonly centro: number; readonly valor: string; readonly sinal: Sinal }[]; readonly comprovante: Comprovante }) =>
-  pedir<{ sucesso: true; id: number; mensagem: string }>(`${BASE}/lancar-grupo`, { metodo: "POST", corpo: { valores: d.valores,
-    comprovante: { tipo: d.comprovante.tipo, base64: d.comprovante.base64, nome: d.comprovante.nome } } });
-
-/** a opção do grupo no formulário: "Os departamentos e as secretarias (os 8, juntos)" */
-export const rotuloDoGrupo = (n: number): string => `Os departamentos e as secretarias (${n === 1 ? "falta 1" : `os ${n}, juntos`})`;
-/** a nota da lista dos departamentos e das secretarias, ao lado do título */
-export const quaisDepartamentos = (n: number): string => (n > 1 ? `os ${n} num lançamento só` : `${n} centro geral`);
-
-const ZERO = /^\s*0+(,0{1,2})?\s*$/;
-/** o valor de um deles, em centavos: o zero vale (não tinha nada); null: não dá para ler */
-export const valorDoItem = (v: string): number | null => (ZERO.test(v) ? 0 : centavos(v));
-
-/** confere o grupo antes de mandar (o servidor confere de novo): cada um com o valor (o zero vale e vai positivo) e o sinal; e o total, com o sinal */
-export function conferirGrupo(livres: readonly Livre[], valores: Readonly<Record<number, ItemDoGrupo>>, saldoEm: string):
-  { ok: true; total: number; valores: { centro: number; valor: string; sinal: Sinal }[] } | { ok: false; mensagem: string } {
-  const lista: { centro: number; valor: string; sinal: Sinal }[] = [];
-  let total = 0;
-  for (const l of livres) {
-    const x = valores[l.centro];
-    if (!x || !x.valor.trim()) return { ok: false, mensagem: `${l.nome}: digite quanto tinha em ${saldoEm} (0,00 se não tinha nada).` };
-    const v = valorDoItem(x.valor);
-    if (v === null) return { ok: false, mensagem: `${l.nome}: confira o valor, como 2.450,00.` };
-    const sinal: Sinal = v === 0 ? "POSITIVO" : x.sinal;
-    lista.push({ centro: l.centro, valor: x.valor, sinal });
-    total += sinal === "NEGATIVO" ? -v : v;
-  }
-  return { ok: true, total, valores: lista };
-}
-
-/** a soma ao pé do formulário do grupo: "Faltam 2 dos 8" enquanto falta algum; depois "A soma dos 8: − R$ 250,00" */
-export function somaDoGrupo(livres: readonly Livre[], valores: Readonly<Record<number, ItemDoGrupo>>): string {
-  let total = 0, faltam = 0;
-  for (const l of livres) {
-    const x = valores[l.centro];
-    const v = x && x.valor.trim() ? valorDoItem(x.valor) : null;
-    if (v === null || !x) { faltam++; continue; }
-    total += x.sinal === "NEGATIVO" ? -v : v;
-  }
-  if (faltam) return `Faltam ${faltam} dos ${livres.length}`;
-  return `A soma${livres.length > 1 ? ` dos ${livres.length}` : ""}: ${saldoTexto(total)}`;
-}
-
+// ---- issue #86: o grupo dos departamentos e das secretarias que foi lançado junto, antes da #313: uma conferência só no Conselho Fiscal ----
 /** o rótulo do valor grande no cartão do Conselho Fiscal: o saldo de um centro, ou a soma do grupo */
 export const rotuloDoValorDoCartao = (x: { readonly grupo?: boolean; readonly itens?: readonly unknown[] }, saldoEm: string): string =>
   x.grupo ? `A soma dos ${x.itens?.length ?? 0} em ${saldoEm}` : `Saldo em ${saldoEm}`;

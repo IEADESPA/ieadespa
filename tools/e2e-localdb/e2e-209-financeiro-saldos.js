@@ -231,7 +231,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   r = await aberturas(geral);
   ok(r.status === 200 && r.body.nivel === "geral" && r.body.saldoEm === "31/12/2026" && r.body.gerais.map((x) => x.nome).join() === "Tesouro Geral,Convenção,Presidente"
     && r.body.gerais.every((x) => x.saldo === null) && r.body.congregacoes.length === 0 && r.body.faltam === nAtivas
-    && r.body.opcoes.length === nAtivas + 3, "os 3 gerais (o Tesouro Geral e a Convenção primeiro), nenhuma congregação começou", r.body);
+    && r.body.opcoes.length === nAtivas + 3 + r.body.departamentos.length && r.body.departamentos.length === 8, "na escolha, os 3 gerais (o Tesouro Geral e a Convenção primeiro), as congregações e os 8 departamentos e secretarias (#313); nenhuma congregação começou", r.body);
 
   console.log("== lançar: as recusas (nada gravado, nenhum comprovante) ==");
   let antes = await retrato();

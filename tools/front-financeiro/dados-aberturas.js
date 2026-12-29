@@ -7,8 +7,8 @@
 // - a área (terça, 12/01/2027, 11h00): as 12 da Área 2, com Vila Nova e Monte Sião valendo e Jardim das Oliveiras no Conselho Fiscal.
 // Os textos saem da REGRA DE VERDADE (api/shared/finAbertura.js); o formato das respostas é o de api/shared/finAberturaDb.js. Lançar e votar
 // mudam o estado da página (o que o servidor faria). opcoes.ataque: um nome e um arquivo com HTML (a tela escapa).
-// Issue #86: os 8 centros gerais dos departamentos e das secretarias (a 3ª lista da Geral, ainda sem o saldo: lançam juntos, em lancar-grupo, com um
-// comprovante); opcoes.grupo: no Conselho Fiscal, o grupo dos 8 espera, numa conferência só (o voto vale para o grupo inteiro).
+// Issue #86: os 8 centros gerais dos departamentos e das secretarias (a 3ª lista da Geral, ainda sem o saldo). Desde a #313 (29/12/2026) lançam um por
+// vez, em lancar, como os outros; opcoes.grupo: no Conselho Fiscal, um grupo de antes da #313 espera, numa conferência só (o voto vale para os 8).
 "use strict";
 const path = require("path");
 const regra = require(path.join(__dirname, "..", "..", "api", "shared", "finAbertura.js"));
@@ -25,7 +25,6 @@ const EU = 702;
 const DEPARTAMENTOS = [[31, "UCADESPA", "União de Crianças", "DEPARTAMENTO", 850], [32, "UMADESPA", "União de Mocidade", "DEPARTAMENTO", 3400.5],
   [33, "USADESPA", "União de Senhoras", "DEPARTAMENTO", 2100], [34, "UHADESPA", "União de Homens", "DEPARTAMENTO", -150], [35, "SEMIADESPA", "Missões", "SECRETARIA", 12800],
   [36, "ACAO_DA_FE", "Ação Social", "SECRETARIA", 1950], [37, "EBD", "Escola Bíblica Dominical", "SECRETARIA", 600], [38, "FAMILIA", "Ministério de Família", "SECRETARIA", 0]];
-const dep = (id) => DEPARTAMENTOS.find((x) => x[0] === id);
 const AREA2 = ["Vila Nova", "Cidade Jardim", "Bela Vista", "Jardim das Oliveiras", "Monte Sião", "Boa Esperança", "Getsêmani", "Nova Canaã", "Monte Moriá", "Esmirna",
   "Filadélfia", "Siloé"];
 
@@ -66,20 +65,15 @@ function apiAberturas(nivel, opcoes = {}) {
       .map((g) => ({ ...g, tipo: "GERAL", saldo: linha(doCentro(g.centro)) }));
     const cong = congregacoes.map((x) => ({ centro: x.centro, codigo: null, tipo: "CONGREGACAO", nome: nomeAtaque(x.nome), saldo: linha(doCentro(x.centro)) }));
     const livre = (x) => !x.saldo || x.saldo.situacao === "DEVOLVIDO";
-    const deps = departamentosDoGrupo();
+    const departamentos = departamentosGerais();
     return { sucesso: true, nivel: "geral", hoje, saldoEm: regra.SALDO_EM, gerais,
       congregacoes: cong.filter((x) => x.saldo).sort((a, b) => b.saldo.id - a.saldo.id),
       faltam: 33 + cong.filter((x) => !x.saldo).length,   // as 12 da Área 2 e mais 33 de outras áreas, todas sem o saldo
-      opcoes: [...gerais, ...cong].filter(livre).map((x) => ({ centro: x.centro, nome: x.nome, tipo: x.tipo })),
-      departamentos: deps.map(({ livre: _l, ...x }) => x), livresDoGrupo: deps.filter((x) => x.livre).map((x) => ({ centro: x.centro, nome: x.nome, sub: x.sub })) };
+      opcoes: [...gerais, ...cong, ...departamentos].filter(livre).map((x) => ({ centro: x.centro, nome: x.nome, tipo: x.tipo })),
+      departamentos };
   }
-  // os 8 com o saldo de cada um (livre: ainda sem o saldo, ou devolvido), como departamentosDoGrupo do servidor
-  function departamentosDoGrupo() {
-    return DEPARTAMENTOS.map(([centro, sigla, nome, tipo]) => {
-      const s = linha(doCentro(centro));
-      return { centro, codigo: `DEP_${centro}`, tipo, ...centrosRegra.nomeDoCentro({ nome, sigla, tipo }), saldo: s, livre: !s || s.situacao === "DEVOLVIDO" };
-    });
-  }
+  // os 8 com o saldo de cada um, como departamentosGerais do servidor
+  const departamentosGerais = () => DEPARTAMENTOS.map(([centro, sigla, nome, tipo]) => ({ centro, codigo: `DEP_${centro}`, tipo, ...centrosRegra.nomeDoCentro({ nome, sigla, tipo }), saldo: linha(doCentro(centro)) }));
   function painelConselho() {
     const souConselheiro = CONSELHEIROS.some((x) => x.id === EU);
     const cartao = (s) => ({ lancado: regra.lancadoTexto(s.lancadoEm, hoje), arquivo: s.arquivo, quem: regra.quemConferiu({ votos: s.votos, eu: EU, conselheiros: CONSELHEIROS }),
@@ -153,21 +147,6 @@ function apiAberturas(nivel, opcoes = {}) {
       saldos.push({ id, centro: o.centro, codigo: null, tipo: o.tipo, nome: cong ? cong.nome : o.nome, valor: corpo.sinal === "NEGATIVO" ? -v : v, situacao: "CONSELHO",
         arquivo: corpo.comprovante && corpo.comprovante.nome, lancadoEm: em("2027-01-05"), lancadoPor: 900, votos: [] });
       return { corpo: { sucesso: true, id, mensagem: `Lançado: o saldo de ${o.nome} foi ao Conselho Fiscal. Só vale depois que a maioria confirmar.` } };
-    }
-    if (p === "/api/financeiro/centros-custo/lancar-grupo" && metodo === "POST") {
-      if (nivel !== "geral") return { status: 403, corpo: { sucesso: false, mensagem: "Quem lança o saldo de abertura é a Tesouraria Geral." } };
-      if (!corpo.comprovante) return { status: 422, corpo: { sucesso: false, mensagem: "Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias)." } };
-      const livres = departamentosDoGrupo().filter((x) => x.livre).map((x) => ({ id: x.centro, nome: x.nome }));
-      const v = regra.validarGrupo(corpo, { livres });
-      if (!v.ok) return { status: v.conflito ? 409 : 422, corpo: { sucesso: false, mensagem: v.mensagem } };
-      const grupo = proximoId;
-      for (const it of v.itens) {
-        const [centro, , nome, tipo] = dep(it.centro);
-        saldos.push({ id: proximoId++, centro, codigo: `DEP_${centro}`, tipo, nome, valor: it.valor, situacao: "CONSELHO", arquivo: corpo.comprovante.nome, lancadoEm: em("2027-01-05"),
-          lancadoPor: 900, votos: [], grupo });
-      }
-      const n = v.itens.length;
-      return { corpo: { sucesso: true, id: grupo, mensagem: `Lançado: ${n === 1 ? "o saldo foi" : `os saldos dos ${n} departamentos e secretarias foram`} ao Conselho Fiscal, numa conferência só. Só ${n === 1 ? "vale" : "valem"} depois que a maioria confirmar.` } };
     }
     if (p === "/api/financeiro/centros-custo/votar" && metodo === "POST") {
       const s = saldos.find((x) => x.id === corpo.id && x.situacao === "CONSELHO");

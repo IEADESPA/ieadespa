@@ -2,7 +2,8 @@
 // navegador.js (SO=aberturas), que passa as ferramentas. Os dados são de mentira (dados-aberturas.js, a regra de verdade do servidor).
 // Prova o que cada nível vê (a Tesouraria Geral lança, o Conselho Fiscal confere, a área acompanha), no notebook e no celular, o que a tela manda
 // ao servidor (o corpo do lançamento com o comprovante; o voto), as recusas na tela, o menu do Conselho Fiscal e que o nome com HTML fica texto.
-// Issue #86: o grupo dos departamentos e das secretarias (a 3ª lista, o formulário dos 8 com um comprovante, o cartão único do Conselho Fiscal).
+// Issue #86: os departamentos e as secretarias (a 3ª lista). Issue #313 (29/12/2026): um por vez, pelo mesmo formulário e com o comprovante de cada um;
+// o grupo lançado antes dela continua num cartão único do Conselho Fiscal.
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -297,87 +298,57 @@ module.exports = async function provarAberturas(f) {
     && !t.includes("Monte Sião"), "área celular: o \"Vendo\" mostra só a escolhida", t.slice(0, 400));
   await fechar(s, "aberturas área (celular)");
 
-  // ================= issue #86: o grupo dos departamentos e das secretarias, a Geral (notebook) =================
+  // ================= issue #313: os departamentos e as secretarias, um por vez, a Geral (notebook) =================
   s = await abrir("geral", "notebook", { agora: AGORA_ABERTURAS.geral });
   await irMenu(s);
-  const NAO_DEP = (nome, sigla, tipo) => `${nome} ainda sem o comprovante — Ainda não começou`;
-  const DEPS = [["União de Crianças", "UCADESPA", "departamento"], ["União de Mocidade", "UMADESPA", "departamento"], ["União de Senhoras", "USADESPA", "departamento"],
-    ["União de Homens", "UHADESPA", "departamento"], ["Missões", "SEMIADESPA", "secretaria"], ["Ação Social", "Ação da Fé", "secretaria"], ["Escola Bíblica Dominical", "EBD", "secretaria"],
-    ["Ministério de Família", "FAMILIA", "secretaria"]];
+  const DEPS = ["União de Crianças", "União de Mocidade", "União de Senhoras", "União de Homens", "Missões", "Ação Social", "Escola Bíblica Dominical", "Ministério de Família"];
+  const SEM = (nome) => `${nome} ainda sem o comprovante — Ainda não começou`;
+  const NOTA = "um por vez, cada um com o seu comprovante";
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l === `Os departamentos e as secretarias os 8 num lançamento só ${DEPS.map((d) => NAO_DEP(...d)).join(" ")}`, "grupo: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);
-  const opcoesDoSelect = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz select option")].map((o) => o.textContent.trim()));
-  ok(opcoesDoSelect[opcoesDoSelect.length - 1] === "Os departamentos e as secretarias (os 8, juntos)", "grupo: a escolha do grupo no fim da lista dos centros", opcoesDoSelect.slice(-2));
-  await escolherCentro(s.page, "Os departamentos e as secretarias (os 8, juntos)");
-  // o texto do formulário sem as opções do select (o innerText de um select traz todas)
-  const formSemSelect = (page) => page.evaluate(() => {
-    const f = document.querySelector("#financeiroRaiz section.form"), sel = f.querySelector("select");
-    sel.style.display = "none";
-    const tx = f.innerText.replace(/\s+/g, " ").trim();
-    sel.style.display = "";
-    return tx;
-  });
-  t = await formSemSelect(s.page);
-  ok((await s.page.evaluate(() => { const x = document.querySelector("#financeiroRaiz select"); return x.options[x.selectedIndex].textContent.trim(); })) === "Os departamentos e as secretarias (os 8, juntos)"
-    && t.startsWith(`Lançar: os departamentos e as secretarias Centro de custo* Quanto cada um tinha em 31/12/2026* ${DEPS.map(([n, sg, tp]) => `${n} ${sg} · ${tp} R$ tinha devia`).join(" ")} Faltam 8 dos 8 O comprovante* Anexar a planilha do fechamento (foto ou PDF)`)
-    && t.includes("Mandar os 8 ao Conselho Fiscal Os 8 vão ao Conselho Fiscal numa conferência só: valem juntos ou voltam juntos."), "grupo: o formulário dos 8 (o valor e tinha/devia de cada um, a soma, um comprovante)", t);
-  l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l.startsWith("Os departamentos e as secretarias os 8 num lançamento só União de Crianças UCADESPA · departamento — Lançando agora"), "grupo: na lista, os 8 \"Lançando agora\"", l.slice(0, 200));
-  const VALORES = ["850,00", "3.400,50", "2.100,00", "150,00", "12.800,00", "1.950,00", "600,00", "0"];
-  for (let i = 0; i < DEPS.length - 1; i++) {
-    const el = await s.page.$(`#financeiroRaiz input[aria-label="Quanto ${DEPS[i][0]} tinha"]`);
-    await el.type(VALORES[i]);
-  }
-  await calmo(s.page);
-  await s.page.evaluate(() => { const b = [...document.querySelectorAll('#financeiroRaiz [aria-label="O saldo de União de Homens é"] button')].find((x) => x.textContent.trim() === "devia"); if (b) b.click(); });
-  await calmo(s.page);
+  ok(l === `Os departamentos e as secretarias ${NOTA} ${DEPS.map(SEM).join(" ")}`, "departamentos: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);
+  const escolhas = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz select option")].map((o) => o.textContent.trim()));
+  const e0 = await escolhas(s.page);
+  ok(DEPS.every((n, i) => e0[e0.length - 8 + i].startsWith(n)) && !e0.some((x) => x.includes("juntos")), "departamentos: cada um é uma escolha, no fim da lista dos centros", e0.slice(-9));
+  const rotuloUH = e0.find((x) => x.startsWith("União de Homens"));
+  await escolherCentro(s.page, rotuloUH);
   t = await textoTela(s.page);
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(t.includes("Faltam 1 dos 8") && l.includes("União de Homens UHADESPA · departamento − R$ 150,00 Lançando agora") && l.includes("Missões SEMIADESPA · secretaria R$ 12.800,00 Lançando agora"),
-    "grupo: o que se digita aparece na lista, com o sinal; a soma diz quantos faltam", l);
-  // faltou um: a recusa na tela, nada ao servidor
-  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
-  t = await textoTela(s.page);
-  ok(t.includes("Ministério de Família: digite quanto tinha em 31/12/2026 (0,00 se não tinha nada).") && !posts(s, "lancar-grupo").length, "grupo: faltou o valor de um: a recusa na tela e nada ao servidor");
-  await (await s.page.$('#financeiroRaiz input[aria-label="Quanto Ministério de Família tinha"]')).type("0");
-  await calmo(s.page);
-  ok((await textoTela(s.page)).includes("A soma dos 8: R$ 21.550,50"), "grupo: a soma dos 8, com o negativo descontado");
-  const cortados = await s.page.evaluate(() => [...document.querySelectorAll('#financeiroRaiz .g-lin input[inputmode="decimal"]')].filter((i) => i.scrollWidth > i.clientWidth + 1).map((i) => i.value));
-  ok(!cortados.length, "grupo: cada valor aparece inteiro no campo (\"12.800,00\")", cortados);
-  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
-  ok((await textoTela(s.page)).includes("Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias).") && !posts(s, "lancar-grupo").length,
-    "grupo: sem o comprovante, a recusa na tela e nada ao servidor");
+  ok(t.includes("Lançar: União de Homens") && !t.includes("começa hoje") && t.includes("Lançar e mandar ao Conselho Fiscal") && t.includes("nem no livro do departamento ou da secretaria")
+    && l.includes("União de Homens UHADESPA · departamento — Lançando agora") && l.includes(SEM("Missões")), "departamentos: o mesmo formulário dos outros; só o escolhido fica \"Lançando agora\"", l);
+  await (await s.page.$('#financeiroRaiz section.form input[inputmode="decimal"]')).type("150,00");
+  await clicarTexto(s.page, "Negativo (devia)");
+  l = await lista(s.page, "Os departamentos e as secretarias");
+  ok(l.includes("União de Homens UHADESPA · departamento − R$ 150,00 Lançando agora"), "departamentos: o que se digita aparece na lista, com o sinal", l);
+  await clicarTexto(s.page, "Lançar e mandar ao Conselho Fiscal");
+  ok((await textoTela(s.page)).includes("Anexe o comprovante (o extrato ou a planilha do fechamento de 2026).") && !posts(s, "lancar").length, "departamentos: sem o comprovante dele, a recusa na tela e nada ao servidor");
   await anexar(s.page);
+  if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, "313-geral-notebook.png") });
   const antesG = pedidos(s.api, P).length;
-  await clicarTexto(s.page, "Mandar os 8 ao Conselho Fiscal");
-  const pg = await esperarPedido(s.api, `${P}/lancar-grupo`, "POST", 0);
+  await clicarTexto(s.page, "Lançar e mandar ao Conselho Fiscal");
+  const pg = await esperarPedido(s.api, `${P}/lancar`, "POST", 0);
   await esperarPedido(s.api, P, "GET", antesG);
   await calmo(s.page);
-  const esperado = DEPS.map((d, i) => ({ centro: 31 + i, valor: VALORES[i], sinal: i === 3 ? "NEGATIVO" : "POSITIVO" }));
-  ok(pg && JSON.stringify(pg.corpo.valores) === JSON.stringify(esperado) && pg.corpo.comprovante.tipo === "image/png" && pg.corpo.comprovante.nome === "planilha-2026-vila-nova.png"
-    && pg.corpo.comprovante.base64 === PNG && Object.keys(pg.corpo).length === 2, "grupo: lançar manda {valores: [{centro, valor, sinal}] dos 8, comprovante: {tipo, base64, nome}}",
-    pg && { ...pg.corpo, comprovante: { ...pg.corpo.comprovante, base64: "…" } });
+  ok(pg && pg.corpo.centro === 34 && pg.corpo.valor === "150,00" && pg.corpo.sinal === "NEGATIVO" && pg.corpo.comprovante.nome === "planilha-2026-vila-nova.png" && pg.corpo.comprovante.base64 === PNG,
+    "departamentos: lançar manda {centro, valor, sinal, comprovante} de um só", pg && { ...pg.corpo, comprovante: "…" });
   l = await lista(s.page, "Os departamentos e as secretarias");
-  t = await textoTela(s.page);
-  ok(l.includes("União de Homens planilha-2026-vila-nova.png − R$ 150,00 Conselho Fiscal: 0 de 3 lançado em 05/01") && l.includes("Ministério de Família planilha-2026-vila-nova.png R$ 0,00 Conselho Fiscal: 0 de 3")
-    && !t.includes("(os 8, juntos)") && !t.includes("Lançando agora") && t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo"),
-    "grupo: depois de lançar, os 8 esperam o Conselho Fiscal, a escolha do grupo sai e o formulário fica limpo", l);
-  await okSemCorte(s.page, "grupo geral");
-  await fechar(s, "aberturas grupo geral (notebook)");
+  const e1 = await escolhas(s.page);
+  ok(l.includes("União de Homens planilha-2026-vila-nova.png − R$ 150,00 Conselho Fiscal: 0 de 3 lançado em 05/01") && DEPS.filter((n) => n !== "União de Homens").every((n) => l.includes(SEM(n)))
+    && e1.length === e0.length - 1 && !e1.includes(rotuloUH) && !l.includes("Lançando agora"), "departamentos: só ele espera o Conselho Fiscal; os outros 7 continuam a faltar e na escolha", l);
+  await okSemCorte(s.page, "departamentos geral");
+  await fechar(s, "aberturas departamentos geral (notebook)");
 
-  // o formulário do grupo no celular: cada um em duas linhas (o nome; o valor e tinha/devia), sem rolar para o lado
+  // no celular: a mesma lista e o mesmo formulário
   s = await abrir("geral", "celular", { agora: AGORA_ABERTURAS.geral });
   await irMenu(s);
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l.startsWith("Os departamentos e as secretarias União de Crianças Ainda não começou — União de Mocidade Ainda não começou —"), "grupo celular: a 3ª lista", l.slice(0, 160));
+  ok(l.startsWith("Os departamentos e as secretarias União de Crianças Ainda não começou — União de Mocidade Ainda não começou —"), "departamentos celular: a 3ª lista", l.slice(0, 160));
   await clicarTexto(s.page, "Lançar um saldo de abertura");
-  await escolherCentro(s.page, "Os departamentos e as secretarias (os 8, juntos)");
-  const linhasG = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .g-lin")].map((li) => {
-    const n = li.querySelector(".oq").getBoundingClientRect(), v = li.querySelector(".valor").getBoundingClientRect(), p = li.querySelector(".mini").getBoundingClientRect();
-    return { nomeEmCima: n.bottom <= v.top + 1, juntos: Math.abs(v.top - p.top) < 6, dentro: p.right <= li.getBoundingClientRect().right + 0.5 };
-  }));
-  ok(linhasG.length === 8 && linhasG.every((x) => x.nomeEmCima && x.juntos && x.dentro), "grupo celular: cada um com o nome em cima e o valor ao lado de tinha/devia, dentro do cartão", linhasG.slice(0, 2));
-  await fechar(s, "aberturas grupo geral (celular)");
+  await escolherCentro(s.page, (await escolhas(s.page)).find((x) => x.startsWith("Missões")));
+  t = await textoTela(s.page);
+  ok(t.includes("Lançar: Missões") && t.includes("Lançar e mandar ao Conselho Fiscal"), "departamentos celular: o mesmo formulário, para a secretaria escolhida", t.slice(0, 200));
+  if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, "313-geral-celular.png") });
+  await okSemCorte(s.page, "departamentos celular");
+  await fechar(s, "aberturas departamentos geral (celular)");
 
   // ================= issue #86: o Conselho Fiscal confere o grupo numa conferência só =================
   s = await abrir("conselho", "notebook", { agora: AGORA_ABERTURAS.conselho, grupo: true });

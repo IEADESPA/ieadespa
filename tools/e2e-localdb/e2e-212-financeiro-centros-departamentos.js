@@ -5,13 +5,14 @@
 // Cobre:
 // - a migração 212: os 8 centros gerais (um por departamento e secretaria do catálogo), a secretaria nova que nasce no deploy seguinte, o
 //   ministério e a inativa que não ganham centro; os CHECKs da entrada, da saída e do comprovante; o grupo do saldo de abertura;
-// - o saldo de abertura em GRUPO: a Tesouraria Geral lança os 8 juntos, com um comprovante; o Conselho Fiscal confere numa conferência só (uma
-//   devolução volta o grupo inteiro; 2 confirmações valem e nasce o ABERTURA de cada um que não é zero);
+// - o saldo de abertura UM POR VEZ (#313, 29/12/2026): cada departamento e secretaria com o valor e o comprovante dele, pela mesma via dos outros
+//   centros. O GRUPO lançado antes da #313 (aqui, gravado direto no banco) continua numa conferência só (uma devolução volta o grupo inteiro; 2
+//   confirmações valem e nasce o ABERTURA de cada um que não é zero);
 // - o livro de cada centro: a entrada (com ou sem comprovante), a saída (sempre com a foto), o saldo negativo, o estorno com o motivo (uma vez só),
 //   as páginas e o painel do mês (o que foi estornado não conta);
 // - a bateria de segurança: só a Geral e o Conselho Fiscal veem; só a Geral lança; a área e a congregação recebem o MESMO 403, exista o centro ou
-//   não; a confirmação recente (428); o 404 igual; lixo em cada campo (nada gravado e nenhum comprovante guardado); as corridas (dois grupos
-//   juntos; o 2º e o 3º voto juntos; dois estornos juntos).
+//   não; a confirmação recente (428); o 404 igual; lixo em cada campo (nada gravado e nenhum comprovante guardado); as corridas (o mesmo departamento
+//   lançado duas vezes juntas; o 2º e o 3º voto juntos; dois estornos juntos).
 // Dados de mentira.
 const L = require("./lib");
 const { q, um, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, LIXO, hojeBr, sessao } = L;
@@ -70,7 +71,7 @@ const livro = (token, query) => GET(HC, "livro", token, query);
 const entrada = (token, corpo) => POST(HC, "entrada", token, corpo);
 const saida = (token, corpo) => POST(HC, "saida", token, corpo);
 const estornar = (token, corpo) => POST(HC, "estornar", token, corpo);
-const lancarGrupo = (token, corpo) => POST(HC, "lancar-grupo", token, corpo);
+const lancar = (token, corpo) => POST(HC, "lancar", token, corpo);
 const votar = (token, corpo) => POST(HC, "votar", token, corpo);
 const centro = async (codigo) => Number(await escalar(`SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'${codigo}'`));
 const centroDe = async (sigla) => Number(await escalar(`SELECT cc.CentroCustoId FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
@@ -116,7 +117,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   ok(novos.join() === "SEC_E2E" && Number(await escalar(`SELECT COUNT(*) FROM FinCentrosCusto WHERE Tipo IN ('DEPARTAMENTO', 'SECRETARIA')`)) === 9,
     "a 3ª vez: só a secretaria nova e ativa ganhou centro", novos);
   const SEC_NOVA = await centroDe("SEC_E2E");
-  // o centro da secretaria nova fica inativo neste roteiro (o grupo do saldo de abertura é dos 8 do catálogo de hoje)
+  // o centro da secretaria nova fica inativo neste roteiro (as contas são dos 8 do catálogo de hoje)
   await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${SEC_NOVA}`);
   // a 213 a 215 da 2ª leva (T1 do portão de 09/12): desde a 2ª leva o lançar e o estornar consultam a trava do mês fechado (finTravaMes, a
   // FinMesesFechamento da 215); o deploy aplica todas, em ordem. Até a 218 (o I3 do portão da #159): o saldo das congregações lê a FinMesesAcertos
@@ -168,7 +169,7 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
 
   console.log("== a porta: só a Geral e o Conselho Fiscal veem; só a Geral lança ==");
   for (const [rot, f] of [["painel", () => departamentos(null)], ["livro", () => livro(null, { centro: UMA })], ["entrada", () => entrada(null, {})],
-    ["saída", () => saida(null, {})], ["estorno", () => estornar(null, {})], ["grupo", () => lancarGrupo(null, {})],
+    ["saída", () => saida(null, {})], ["estorno", () => estornar(null, {})], ["saldo de abertura", () => lancar(null, {})],
     ["comprovante", () => GET(HC, "comprovante-movimento", null, { id: 1 })]]) {
     ok((await f()).status === 401, `sem sessão: 401 (${rot})`);
   }
@@ -181,15 +182,16 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     const h = await estornar(tok, { movimento: 1, motivo: "x" }), i = await estornar(tok, { movimento: 999999, motivo: "x" });
     ok(e.status === 403 && igual(e, f) && igual(f, g) && igual(g, h) && igual(h, i) && e.body.mensagem === "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral.",
       `${rot}: o MESMO 403 para lançar e estornar, exista ou não`, [e, f, h]);
-    ok((await lancarGrupo(tok, { valores: [] })).status === 403, `${rot}: o grupo do saldo de abertura, 403`);
+    const s = await lancar(tok, { centro: UMA, valor: "10,00", sinal: "POSITIVO", comprovante: PDF });
+    ok(s.status === 403 && igual(s, await lancar(tok, { centro: 999999 })), `${rot}: o saldo de abertura de um departamento, o MESMO 403, exista ou não`, s);
     const p = await painelAbertura(tok);
-    ok(p.status === 200 && p.body.nivel === "area" && !("departamentos" in p.body) && !("livresDoGrupo" in p.body), `${rot}: a tela dos saldos de abertura sem os departamentos`);
+    ok(p.status === 200 && p.body.nivel === "area" && !("departamentos" in p.body) && !("opcoes" in p.body), `${rot}: a tela dos saldos de abertura sem os departamentos`);
   }
   ok((await departamentos(paulo)).status === 200 && (await livro(paulo, { centro: UMA })).status === 200, "o Conselho Fiscal vê o painel e o livro");
   {
     const a = await entrada(paulo, { centro: UMA }), b = await entrada(paulo, { centro: 999999 }), c = await estornar(paulo, { movimento: 999999, motivo: "x" });
     ok(a.status === 403 && igual(a, b) && igual(b, c), "o Conselho Fiscal não lança nem estorna: o mesmo 403", [a, c]);
-    ok((await lancarGrupo(paulo, { valores: [] })).status === 403, "o Conselho Fiscal não lança o grupo");
+    ok((await lancar(paulo, { centro: UMA })).status === 403, "o Conselho Fiscal não lança o saldo de abertura");
   }
   ok((await GET(HC, "nao-existe", geral, {})).status === 404, "a ação que não existe: 404");
 
@@ -197,64 +199,74 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
   const r26antes = await GET(HS, "", geral, {}), r26areaAntes = await GET(HS, "", area, {});
   ok(r26antes.status === 200 && r26antes.body.numeros[0].sub === "a conta na Cora e o caixa da Geral", "o r26 antes: a conta geral sem departamentos", r26antes.body.numeros);
 
-  console.log("== o saldo de abertura em grupo: a Tesouraria Geral lança os 8 juntos ==");
+  console.log("== o saldo de abertura, um departamento por vez (#313) ==");
   // o nome do catálogo, lido na hora: a Ação Social muda de nome e a tela mostra o de agora
   await q(`UPDATE Departamentos SET Nome = N'Ação Social E2E' WHERE Sigla = N'ACAO_DA_FE'`);
   let r = await painelAbertura(geral);
-  ok(r.status === 200 && r.body.departamentos.length === 8 && r.body.livresDoGrupo.map((x) => x.centro).join() === OITO.join()
-    && r.body.livresDoGrupo[0].nome === "União de Crianças" && r.body.livresDoGrupo[0].sub === "UCADESPA · departamento"
-    && r.body.livresDoGrupo[4].nome === "Missões" && r.body.livresDoGrupo[4].sub === "SEMIADESPA · secretaria" && r.body.livresDoGrupo[5].nome === "Ação Social E2E"
-    && !r.body.opcoes.some((x) => OITO.includes(x.centro)), "a Geral: os 8, na ordem do catálogo, com o nome de agora; fora das opções de um por um", r.body.livresDoGrupo);
-  let a = await POST(HC, "lancar", geral, { centro: UMA, valor: "10,00", sinal: "POSITIVO", comprovante: PDF });
-  let b = await POST(HC, "lancar", geral, { centro: 999999, valor: "10,00", sinal: "POSITIVO", comprovante: PDF });
-  ok(a.status === 422 && igual(a, b), "o departamento não se lança sozinho: o mesmo 422 do centro que não existe", a.body);
-  const V = (valores) => OITO.map((c, i) => ({ centro: c, ...valores[i] }));
-  const CERTO = V([{ valor: "1.250,00", sinal: "POSITIVO" }, { valor: "3.400,50", sinal: "POSITIVO" }, { valor: "0,00", sinal: "POSITIVO" }, { valor: "0,00", sinal: "POSITIVO" },
-    { valor: "12.800,00", sinal: "POSITIVO" }, { valor: "350,00", sinal: "NEGATIVO" }, { valor: "0,00", sinal: "POSITIVO" }, { valor: "0,00", sinal: "POSITIVO" }]);
-  const TOTAL = 125000 + 340050 + 1280000 - 35000;
-  let antes = await retrato();
-  ok((await lancarGrupo(geralSemFator, { valores: CERTO, comprovante: PDF })).status === 428, "sem a confirmação recente: 428");
-  r = await lancarGrupo(geral, { valores: CERTO });
-  ok(r.status === 422 && r.body.mensagem === "Anexe o comprovante (a planilha do fechamento de 2026 dos departamentos e das secretarias).", "sem o comprovante: 422", r.body);
-  r = await lancarGrupo(geral, { valores: CERTO.slice(1), comprovante: PDF });
-  ok(r.status === 422 && r.body.mensagem === "Lance o saldo de cada um dos 8 departamentos e secretarias.", "faltou um: 422", r.body);
-  r = await lancarGrupo(geral, { valores: [...CERTO.slice(0, 7), CERTO[0]], comprovante: PDF });
-  ok(r.status === 422 && r.body.mensagem === "Lance o saldo de cada um dos 8 departamentos e secretarias.", "um repetido no lugar de outro: 422", r.body);
-  r = await lancarGrupo(geral, { valores: CERTO.map((x, i) => (i === 1 ? { ...x, valor: "três mil" } : x)), comprovante: PDF });
-  ok(r.status === 422 && r.body.mensagem === "União de Mocidade: digite quanto tinha em 31/12/2026, como 2.450,00.", "o valor errado diz de quem é: 422", r.body);
-  r = await lancarGrupo(geral, { valores: CERTO.map((x, i) => (i === 5 ? { ...x, sinal: "TALVEZ" } : x)), comprovante: PDF });
-  ok(r.status === 422 && r.body.mensagem === "Ação Social E2E: diga se o saldo é positivo (tinha) ou negativo (devia).", "o sinal errado: 422", r.body);
-  const lixoGrupo = [];
+  const deptos = (corpo) => corpo.opcoes.filter((x) => ["DEPARTAMENTO", "SECRETARIA"].includes(x.tipo));
+  ok(r.status === 200 && r.body.departamentos.length === 8 && !("livresDoGrupo" in r.body) && deptos(r.body).map((x) => x.centro).join() === OITO.join()
+    && deptos(r.body)[0].nome === "União de Crianças" && deptos(r.body)[4].nome === "Missões" && deptos(r.body)[4].tipo === "SECRETARIA" && deptos(r.body)[5].nome === "Ação Social E2E"
+    && !r.body.opcoes.some((x) => x.centro === SEC_NOVA), "a Geral: os 8 na escolha, na ordem do catálogo, com o nome de agora; o inativo, não", deptos(r.body));
+  ok((await POST(HC, "lancar-grupo", geral, { valores: [], comprovante: PDF })).status === 404, "a ação do grupo não existe mais: 404");
+  let a, b, antes = await retrato();
+  const UM = { centro: UMA, valor: "3.400,50", sinal: "POSITIVO", comprovante: PDF };
+  ok((await lancar(geralSemFator, UM)).status === 428, "sem a confirmação recente: 428");
+  ok((await lancar(geral, { ...UM, comprovante: undefined })).status === 422, "sem o comprovante: 422");
+  a = await lancar(geral, { ...UM, centro: SEC_NOVA }); b = await lancar(geral, { ...UM, centro: 999999 });
+  ok(a.status === 422 && igual(a, b), "o departamento inativo: o mesmo 422 do centro que não existe", a.body);
+  ok((await lancar(geral, { ...UM, valor: "três mil" })).status === 422 && (await lancar(geral, { ...UM, sinal: "TALVEZ" })).status === 422, "o valor e o sinal errados: 422");
+  const lixoUm = [];
   for (const v of LIXO) {
-    for (const corpo of [{ valores: v, comprovante: PDF }, { valores: [v, ...CERTO.slice(1)], comprovante: PDF }, { valores: CERTO.map((x, i) => (i === 2 ? { ...x, centro: v } : x)), comprovante: PDF },
-      // o valor que vale de verdade ("20261008" é R$ 20.261.008,00) lançaria: fica de fora do lixo
-      ...(typeof v === "string" && R.lerValor(v) !== null ? [] : [{ valores: CERTO.map((x, i) => (i === 3 ? { ...x, valor: v } : x)), comprovante: PDF }]),
-      { valores: CERTO.map((x, i) => (i === 4 ? { ...x, sinal: v } : x)), comprovante: PDF },
-      { valores: CERTO, comprovante: v }, v, ...(RA.nomeDoArquivo(v) ? [] : [{ valores: CERTO, comprovante: { ...PDF, nome: v } }])]) {
-      const x = await lancarGrupo(geral, corpo);
-      if (![409, 422].includes(x.status)) lixoGrupo.push({ corpo: JSON.stringify(corpo).slice(0, 90), status: x.status, body: x.body });
+    // o valor que vale de verdade ("20261008" é R$ 20.261.008,00) lançaria: fica de fora do lixo
+    for (const corpo of [{ ...UM, centro: v }, { ...UM, sinal: v }, { ...UM, comprovante: v }, v, ...(typeof v === "string" && R.lerValor(v) !== null ? [] : [{ ...UM, valor: v }]),
+      ...(RA.nomeDoArquivo(v) ? [] : [{ ...UM, comprovante: { ...PDF, nome: v } }])]) {
+      const x = await lancar(geral, corpo);
+      if (x.status !== 422) lixoUm.push({ corpo: JSON.stringify(corpo)?.slice(0, 90), status: x.status, body: x.body });
     }
   }
-  ok(lixoGrupo.length === 0, "lixo em cada campo do grupo: só 409 ou 422", lixoGrupo.slice(0, 5));
+  ok(lixoUm.length === 0, "lixo em cada campo: só 422", lixoUm.slice(0, 5));
   ok((await retrato()) === antes && guardadas.length === 0, "nenhuma recusa gravou nada nem guardou comprovante", guardadas);
-  r = await lancarGrupo(geral, { valores: CERTO, comprovante: arq(PDF, "C:\\Tesouraria\\fechamento dos departamentos 2026.pdf") });
-  ok(r.status === 201 && r.body.mensagem === "Lançado: os saldos dos 8 departamentos e secretarias foram ao Conselho Fiscal, numa conferência só. Só valem depois que a maioria confirmar.",
-    "201: os 8 juntos, ao Conselho Fiscal", r.body);
-  const G1 = Number(r.body.id);
-  const linhasG1 = (await q(`SELECT SaldoAberturaId, CentroCustoId, Valor, Situacao, GrupoId, ComprovanteNome, ComprovanteArquivo FROM FinSaldosAbertura WHERE GrupoId = ${G1} ORDER BY SaldoAberturaId`));
-  ok(linhasG1.length === 8 && Number(linhasG1[0].SaldoAberturaId) === G1 && linhasG1.map((x) => Number(x.CentroCustoId)).join() === OITO.join()
-    && linhasG1.every((x) => x.Situacao === "CONSELHO" && x.ComprovanteNome === guardadas[0].nome && x.ComprovanteArquivo === "fechamento dos departamentos 2026.pdf")
-    && linhasG1.map((x) => centavos(x.Valor)).join() === "125000,340050,0,0,1280000,-35000,0,0" && guardadas.length === 1,
-  "8 linhas, o mesmo grupo (o 1º aponta para si), o mesmo comprovante (um só guardado) e os valores com o sinal", linhasG1);
-  ok(Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'FinSaldosAbertura' AND RegistroId = ${G1} AND Acao = 'FIN_ABERTURA_GRUPO_LANCADO'`)) === 1, "a auditoria do grupo");
-  r = await lancarGrupo(geral, { valores: CERTO, comprovante: PDF });
-  ok(r.status === 409 && r.body.mensagem === "Os departamentos e as secretarias já têm o saldo de abertura lançado." && guardadas.length === 1, "o 2º grupo: 409 (e nada sobe)", r.body);
+  r = await lancar(geral, { ...UM, comprovante: arq(PDF, "C:\\Tesouraria\\extrato da mocidade 2026.pdf") });
+  ok(r.status === 201, "201: a União de Mocidade, sozinha", r.body);
+  const S_UMA = Number(r.body.id);
+  let linha = await um(`SELECT * FROM FinSaldosAbertura WHERE SaldoAberturaId = ${S_UMA}`);
+  ok(linha.Situacao === "CONSELHO" && linha.GrupoId === null && centavos(linha.Valor) === 340050 && linha.ComprovanteArquivo === "extrato da mocidade 2026.pdf"
+    && linha.ComprovanteNome === guardadas[0].nome && guardadas.length === 1, "uma linha só, sem grupo, com o comprovante dela", linha);
+  ok((await lancar(geral, UM)).status === 409 && guardadas.length === 1, "ela de novo: 409 (e nada sobe)");
   r = await painelAbertura(geral);
-  ok(r.body.livresDoGrupo.length === 0 && r.body.departamentos.every((x) => x.saldo && x.saldo.situacao === "CONSELHO"), "a Geral: nenhum livre, os 8 no Conselho Fiscal");
+  ok(deptos(r.body).length === 7 && !deptos(r.body).some((x) => x.centro === UMA) && r.body.departamentos.filter((x) => x.saldo).map((x) => x.centro).join() === String(UMA),
+    "a Geral: os outros 7 continuam a faltar, e nada espera por eles", r.body.departamentos);
+  let card = (await painelAbertura(paulo)).body.paraConferir;
+  ok(card.length === 1 && card[0].id === S_UMA && !card[0].grupo && card[0].nome === "União de Mocidade" && card[0].tipo === "departamento", "o Conselho Fiscal: o cartão só dela", card);
+  r = await votar(paulo, { id: S_UMA, voto: "DEVOLVE", motivo: "falta a 2ª folha do extrato" });
+  ok(r.status === 200 && r.body.situacao === "DEVOLVIDO" && deptos((await painelAbertura(geral)).body).length === 8, "devolvida: volta à escolha, e só ela", r.body);
+  const [l1, l2] = await disparar([{ handler: "finCentrosCusto", acao: "lancar", token: TOK_GERAL, corpo: UM }, { handler: "finCentrosCusto", acao: "lancar", token: TOK_GERAL, corpo: UM }]);
+  ok([l1.status, l2.status].sort().join() === "201,409" && Number(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE CentroCustoId = ${UMA} AND Situacao = N'CONSELHO'`)) === 1,
+    "a mesma lançada duas vezes juntas: uma vence, a outra 409", [l1, l2]);
+  await votar(paulo, { id: await escalar(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE CentroCustoId = ${UMA} AND Situacao = N'CONSELHO'`), voto: "DEVOLVE", motivo: "de novo, para o grupo" });
+
+  console.log("== o grupo dos 8, lançado junto antes da #313 (gravado direto no banco) ==");
+  const TOTAL = 125000 + 340050 + 1280000 - 35000;
+  // como o lançamento de antes gravava: 8 linhas, o 1º aponta para si, um comprovante só
+  async function gravarGrupo(valores) {
+    let g = null;
+    for (const [i, v] of valores.entries()) {
+      const id = Number((await q(`INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor, GrupoId) OUTPUT INSERTED.SaldoAberturaId AS Id
+        VALUES (${OITO[i]}, ${v}, N'abr-1234567890-grupo', N'application/pdf', N'fechamento dos departamentos 2026.pdf', ${TESOUREIRO_GERAL}, ${g ?? "NULL"})`))[0].Id);
+      if (g === null) { g = id; await q(`UPDATE FinSaldosAbertura SET GrupoId = ${g} WHERE SaldoAberturaId = ${g}`); }
+    }
+    return g;
+  }
+  const G1 = await gravarGrupo([1250, 3400.5, 0, 0, 12800, -350, 0, 0]);
+  const linhasG1 = await q(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE GrupoId = ${G1} ORDER BY SaldoAberturaId`);
+  r = await lancar(geral, UM);
+  ok(r.status === 409, "quem está no grupo não se lança de novo: 409", r.body);
+  r = await painelAbertura(geral);
+  ok(deptos(r.body).length === 0 && r.body.departamentos.every((x) => x.saldo && x.saldo.situacao === "CONSELHO"), "a Geral: nenhum na escolha, os 8 no Conselho Fiscal");
 
   console.log("== o Conselho Fiscal confere o grupo numa conferência só ==");
   r = await painelAbertura(paulo);
-  let card = r.body.paraConferir.find((x) => x.grupo);
+  card = r.body.paraConferir.find((x) => x.grupo);
   ok(r.body.paraConferir.length === 1 && card && card.id === G1 && card.nome === "Os departamentos e as secretarias" && card.tipo === "8 centros gerais · uma conferência só"
     && card.valor === TOTAL && card.sinal === "3 tinham saldo, 1 devia e 4 não tinham nada em 31/12/2026"
     && JSON.stringify(card.itens.map((x) => [x.nome, x.valor])) === JSON.stringify([["União de Crianças", 125000], ["União de Mocidade", 340050], ["União de Senhoras", 0],
@@ -268,16 +280,9 @@ const TOK_CF = (id) => ({ tipo: "LIDER", membroId: id, permissoes: ["conselho_fi
     && Number(await escalar(`SELECT COUNT(*) FROM FinMovimentosCentro WHERE CentroCustoId IN (${OITO.join()})`)) === 0, "os 8 devolvidos, com o motivo e o voto de cada um; nenhum movimento");
   ok((await votar(ana, { id: linhasG1[3].SaldoAberturaId, voto: "CONFIRMA" })).status === 409, "o grupo devolvido não recebe voto (nem por outro do grupo)");
   r = await painelAbertura(geral);
-  ok(r.body.livresDoGrupo.length === 8 && r.body.departamentos[5].saldo.etiqueta === "Devolvido", "a Geral: os 8 livres de novo; a Ação Social mostra o devolvido", r.body.departamentos[5]);
-  console.log("== dois grupos lançados juntos: um vence, o outro 409 ==");
-  const CERTO2 = CERTO.map((x, i) => (i === 5 ? { ...x, valor: "320,00" } : x));
-  const [g1, g2] = await disparar([{ handler: "finCentrosCusto", acao: "lancar-grupo", token: TOK_GERAL, corpo: { valores: CERTO2, comprovante: PDF } },
-    { handler: "finCentrosCusto", acao: "lancar-grupo", token: TOK_GERAL, corpo: { valores: CERTO2, comprovante: PDF } }]);
-  ok([g1.status, g2.status].sort().join() === "201,409" && Number(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE CentroCustoId IN (${OITO.join()}) AND Situacao = N'CONSELHO'`)) === 8,
-    "os dois juntos: um grupo só (8 linhas)", [g1, g2]);
-  const G2 = Number(await escalar(`SELECT MIN(SaldoAberturaId) FROM FinSaldosAbertura WHERE CentroCustoId IN (${OITO.join()}) AND Situacao = N'CONSELHO'`));
+  ok(deptos(r.body).length === 8 && r.body.departamentos[5].saldo.etiqueta === "Devolvido", "a Geral: os 8 livres de novo; a Ação Social mostra o devolvido", r.body.departamentos[5]);
+  const G2 = await gravarGrupo([1250, 3400.5, 0, 0, 12800, -320, 0, 0]);
   const linhasG2 = (await q(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE GrupoId = ${G2} ORDER BY SaldoAberturaId`)).map((x) => Number(x.SaldoAberturaId));
-  ok(linhasG2.length === 8, "o grupo novo tem os 8", linhasG2);
   r = await votar(paulo, { id: G2, voto: "CONFIRMA" });
   ok(r.status === 200 && r.body.situacao === "CONSELHO" && r.body.mensagem === "Confirmado. Falta 1 voto para os saldos do grupo valerem.", "Paulo confirma: falta 1 voto", r.body);
   r = await votar(paulo, { id: linhasG2[6], voto: "CONFIRMA" });

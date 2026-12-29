@@ -112,7 +112,6 @@ async function principal() {
     ["registrar a devolução de blocos", "FinBlocos/index.js", "devolver", {}],
     ["anotar que o caixa virou Pix", "FinCaixa/index.js", "virar", { data: "2026-11-30" }],
     ["lançar um saldo de abertura", "FinCentrosCusto/index.js", "lancar", { centro: 1, valor: 10 }],
-    ["lançar o grupo de saldos de abertura", "FinCentrosCusto/index.js", "lancar-grupo", { itens: [] }],
     ["lançar uma entrada num departamento", "FinCentrosCusto/index.js", "entrada", { centro: 1, valor: 10 }],
     ["lançar uma saída num departamento", "FinCentrosCusto/index.js", "saida", { centro: 1, valor: 10 }],
     ["estornar no departamento", "FinCentrosCusto/index.js", "estornar", { id: 1 }],

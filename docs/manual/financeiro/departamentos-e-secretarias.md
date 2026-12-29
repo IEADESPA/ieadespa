@@ -7,8 +7,9 @@ lança. [Voltar ao índice](README.md).
 
 - **O dinheiro está todo na conta geral.** O livro de cada departamento e secretaria geral (são 8) separa quanto é de
   cada um. Esse dinheiro fica fora da conta do 60/40 e aparece à parte na conta geral.
-- **O livro começa no saldo de abertura** de 31/12/2026, lançado para os 8 juntos e conferido pelo Conselho Fiscal num
-  voto só ([saldos-de-abertura.md](saldos-de-abertura.md)).
+- **O livro começa no saldo de abertura** de 31/12/2026, lançado para um por vez, com o comprovante dele, e conferido
+  pelo Conselho Fiscal ([saldos-de-abertura.md](saldos-de-abertura.md)). Não tem prazo: o livro já aceita entradas e
+  saídas antes dele.
 - **Nada se apaga:** o erro se corrige com o estorno, com o motivo.
 
 ## O painel do mês

@@ -6,6 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **Saldos de abertura, um por vez e sem prazo (#313):** a Tesouraria Geral lança o saldo de cada departamento e de cada secretaria no
+  dia em que tiver o valor, com o comprovante dele. Antes, era preciso ter os 8 na mão para lançar todos juntos. O Financeiro abre em
+  janeiro mesmo sem nenhum saldo lançado: a congregação lança, manda o repasse e o mês fecha. O saldo que entrar depois não muda o
+  relatório do mês já fechado.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

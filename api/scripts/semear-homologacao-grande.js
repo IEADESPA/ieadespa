@@ -120,6 +120,7 @@
 "use strict";
 const crypto = require("crypto");
 const sql = require("mssql");
+const { desfazerTransacao } = require("../shared/transacao");
 
 // ------------------------------------------------------------------ opções ------------------------------------------------------------------
 const ARGS = process.argv.slice(2);
@@ -280,7 +281,7 @@ async function emTransacao(pool, fn) {
     await tx.commit();
     return r;
   } catch (e) {
-    try { await tx.rollback(); } catch { /* a transação já foi desfeita pelo banco */ }
+    await desfazerTransacao(tx);
     throw e;
   }
 }

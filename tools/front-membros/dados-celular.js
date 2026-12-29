@@ -3,8 +3,8 @@
 "use strict";
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
 
-// "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila conta "entraram sozinhos
-// hoje" pelo dia de decididoEm
+// "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila diz o dia de quem
+// entrou sozinho por decididoEm
 const HOJE = "2026-10-04";
 const CONGS = [
   { congregacaoId: 7, nome: "Vila Nova", areaNome: "Área 3", total: 120 },
@@ -79,7 +79,7 @@ function novoEstado() {
     pedidos: [],
     congs: CONGS,
     fila: [preCad(301, "Débora Teste Fila", "PENDENTE", { pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }] })],
-    aceitos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
+    sozinhos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
     duplas: [dupla(4301, 4302, "MESMA", false, "Gabriel Teste", "Gabriel Teste"), dupla(4303, 4304, "CONGREGACOES", true, "Helena Teste", "Helena Teste R."), dupla(4305, 4306, "CONGREGACOES", false, "Igor Teste", "Igor Teste")],
     filaCarteirinhas: [naFila(4101, "Ana Paula Teste"), naFila(4102, "Bruno Teste Lima", { semFoto: true }), naFila(4103, "Carla Teste Souza", { tipo: "CONGREGADO", detalhe: "nova" }),
       naFila(4104, "Davi Teste Conceição dos Santos", { semFoto: true, motivo: "SEGUNDA_VIA", detalhe: "segunda via (perdeu na mudança)" }),
@@ -116,8 +116,8 @@ function responder(estado, metodo, u, corpo) {
   if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: [] } : { itens: [], total: 0 }); }
   if (p === "/pre-cadastros" && metodo === "GET") {
     registra();
-    const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "aceitos" ? estado.aceitos : [];
-    return json({ itens, total: itens.length });
+    const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "sozinhos" ? estado.sozinhos : [];
+    return json({ itens, total: itens.length, ...(q("caixa") === "sozinhos" ? { hoje: itens.length } : {}) });
   }
   if (p === "/transferencias" && metodo === "GET") { registra(); return json({ itens: [], total: 0, congregacoes: estado.congs }); }
   if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }

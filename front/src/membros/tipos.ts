@@ -206,7 +206,8 @@ export interface PreCadastro {
   /** a própria pessoa foi chamada a completar pelo e-mail e ainda não respondeu (migração 183) */
   readonly pedidoPessoa?: { readonly em: string; readonly expiraEm: string; readonly vencido: boolean } | null;
 }
-export interface PaginaPreCadastros { readonly itens: readonly PreCadastro[]; readonly total: number }
+/** `hoje`: só na caixa "sozinhos" (o total é o dos últimos 7 dias; hoje, os do dia de Belém) */
+export interface PaginaPreCadastros { readonly itens: readonly PreCadastro[]; readonly total: number; readonly hoje?: number }
 
 export interface CampoSugestao {
   readonly campoId: number;

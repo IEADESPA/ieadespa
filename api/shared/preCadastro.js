@@ -7,6 +7,7 @@
 //  - menor de 18 anos não entra sozinho: a secretaria confirma o consentimento do responsável (LGPD, art. 14) antes de aceitar.
 const ficha = require("./fichaMembro");
 const dadosUnicos = require("./dadosUnicos");
+const { hojeBrasilia, instanteDeBrasilia } = require("./dataBrasilia");
 
 const ORIGENS = new Set(["SITE", "LIDER", "SECRETARIA"]);
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
@@ -45,6 +46,8 @@ const PENDENCIAS = {
 
 const MSG = {
   RECEBIDO: "Recebemos o seu cadastro. A secretaria da congregação vai conferir e falar com você.",
+  // quem completou pelo link do e-mail: a mesma resposta em todos os casos; nenhum e-mail sai depois dela (#281)
+  COMPLETOU: "Recebemos o seu cadastro. A secretaria da sua congregação vai conferir e falar com você: é ela quem passa a matrícula do primeiro acesso.",
   QUEM_LANCA: "Pré-cadastro é feito pela secretaria, pelo professor da EBD ou pela liderança da congregação.",
   QUEM_RESOLVE: "Quem completa, aceita ou descarta é a secretaria da congregação (ou a Secretaria Geral). A área acompanha.",
   SO_GERAL_CONGREGACAO: "Só a Secretaria Geral muda a congregação de um pré-cadastro.",
@@ -126,6 +129,12 @@ function lerEntrada(corpo, { exigirTudo = false, hojeISO } = {}) {
   return { ok: true, dados };
 }
 
+// Quem entrou sozinho fica à vista da secretaria (que passa a matrícula) por 7 dias de Belém, contando hoje (#281): o começo de hoje e o da janela.
+function janelaDosSozinhos(agora = new Date()) {
+  const hoje = instanteDeBrasilia(`${hojeBrasilia(agora)}T00:00`);
+  return { hoje, desde: new Date(hoje.getTime() - 6 * 86400000) };
+}
+
 // Os campos que faltam (as pendências de campo), na ordem do formulário.
 function pendenciasDeCampo(d) {
   const p = [];
@@ -175,4 +184,4 @@ function motivoLimpo(v) {
 }
 
 module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
-  nomesParecidos, lerPendencias, pendenciasComRotulo, motivoLimpo, lerNome, lerEmail, lerTelefone };
+  nomesParecidos, lerPendencias, pendenciasComRotulo, janelaDosSozinhos, motivoLimpo, lerNome, lerEmail, lerTelefone };

@@ -30,4 +30,5 @@
   .celular .q { padding: 6px 10px; }
   .celular .q:first-child { grid-column: span 2; }
   .celular .n { font-size: 18px; }
+  @media (min-width: 641px) { .celular .sub { white-space: normal; } }   /* o tablet com o menu aberto (#319) */
 </style>

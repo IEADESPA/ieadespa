@@ -208,7 +208,6 @@
     }
     // as telas de dentro (a ficha aberta pela lista da área) têm o ←
     p.trilha(partes, titulo, nav.pilha.length ? () => voltar({ tela: "painel" }) : null);
-    p.menuRecolhido(null);
   });
   $effect(() => { if (inicio.dados?.escopo) ponte().escopoDoModulo(inicio.dados.escopo); });
 

@@ -442,7 +442,7 @@
 {/if}
 
 <style>
-  .pilha { display: flex; flex-direction: column; gap: 14px; }
+  .pilha { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
   .ver-so { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
   .editor { display: grid; grid-template-columns: 270px minmax(0, 1fr) 290px; gap: 14px; align-items: start; }
   .painel { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -524,4 +524,6 @@
   .cartao-info strong { color: var(--sv-titulo); }
   .nao-salvo { color: var(--sv-pend); font-size: 12.5px; text-align: center; }
   @media (max-width: 1250px) { .editor { grid-template-columns: 240px minmax(0, 1fr); } .painel.dir { grid-column: 1 / -1; } }
+  /* #319: com o menu aberto no tablet, uma coluna só */
+  @container (max-width: 640px) { .editor { grid-template-columns: minmax(0, 1fr); } }
 </style>

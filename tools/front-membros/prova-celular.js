@@ -17,6 +17,7 @@ const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
 const { novoEstado, responder } = require("./dados-celular.js");
+const { desenhoPadrao } = require("../../api/shared/carteirinha.js");
 const RAIZ = path.join(__dirname, "..", "..", "app");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const FOTOS = process.env.FOTOS || "";
@@ -134,7 +135,9 @@ const cortes = (page) => page.evaluate(() => {
     if ((el.tagName === "BUTTON" || el.tagName === "A") && el.scrollWidth > el.clientWidth + 1) { out.push(`ESTOURA O BOTÃO ${nome(el)} [cabe ${el.clientWidth}, precisa ${el.scrollWidth}] "${txt(el)}"`); continue; }
     if (cs.textOverflow === "ellipsis" && el.matches(".etapas .nome") && el.scrollWidth > el.clientWidth + 1) { out.push(`RETICÊNCIAS ${nome(el)} "${txt(el)}"`); continue; }
     if (cs.display === "inline" || cs.display === "contents" || /^(nowrap|pre)$/.test(cs.whiteSpace) || /^(INPUT|SELECT|TEXTAREA|OPTION)$/.test(el.tagName)) continue;
-    const palavras = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ").split(/\s+/).filter(Boolean);
+    // o <wbr> (o e-mail, depois do "@") é lugar de quebrar a linha, se estiver valendo; o comentário que o Svelte deixa, não
+    const pedaco = (n) => n.nodeType === 3 ? n.textContent : n.nodeType === 1 && !(n.tagName === "WBR" && getComputedStyle(n).display === "none") ? " " : "";
+    const palavras = [...el.childNodes].map(pedaco).join("").split(/\s+/).filter(Boolean);
     if (!palavras.length) continue;
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
@@ -547,6 +550,155 @@ async function minhaVida(largura) {
   await fim(s, rot);
 }
 
+// ---------------------------------------------------------------- o menu da esquerda no notebook (issue #312): fica como a pessoa deixou
+const TELAS_MENU = [
+  { tela: "painel" }, ...["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"].map((secao) => ({ tela: "ficha", id: 4101, secao })),
+  { tela: "fila" }, { tela: "sugestoes" },
+  { tela: "carteirinhas", congregacaoId: null }, { tela: "carteirinhas", congregacaoId: 7 }, { tela: "editor", modeloId: 51 }, { tela: "pessoas" }
+];
+// as outras telas do Membros, que nunca encolheram o menu (issue #319)
+const TELAS_OUTRAS = [
+  { tela: "cadastrar" }, { tela: "rapido" }, { tela: "transferencias", aba: "chegando" }, { tela: "transferir", membroId: 4101 }, { tela: "desligamentos" }, ...["parecidas", "numeros", "juncoes", "marcar"].map((aba) => ({ tela: "repetidas", aba })),
+  { tela: "juntar", a: 4301, b: 4302 }, { tela: "importar" }, { tela: "completar", matricula: 4401, congregacaoId: null }, { tela: "endereco", id: 4101 }, { tela: "senha", id: 4101 }
+];
+const SUGESTAO = { solicitacaoId: 901, membroId: 4101, nome: "Ana Paula Teste Conceição dos Santos", congregacao: "Jardim das Flores", dataSolicitacao: "2026-10-01T12:00:00Z", status: "PENDENTE",
+  podeAplicar: true, temAnexo: true, campos: [
+    { campoId: 1, nomeCampo: "email", rotulo: "E-mail", valorAnterior: "ana.paula.teste@exemplo.invalid", valorProposto: "ana.paula.conceicao.teste@exemplo.invalid", status: "PENDENTE", podeAplicar: true, podeRecusar: true },
+    { campoId: 2, nomeCampo: "nome", rotulo: "Nome completo", valorAnterior: "Ana Paula Teste", valorProposto: "Ana Paula Teste Conceição dos Santos", status: "PENDENTE", podeAplicar: true, podeRecusar: true }
+  ] };
+const campo = (chave, rotulo, grupo, tipo, valor, extra = {}) => Object.assign({ chave, rotulo, grupo, tipo, opcoes: null, valor, pode: true, motivo: null }, extra);
+const CAMPOS_FICHA = [
+  campo("nome", "Nome completo", "Dados pessoais", "texto", "Ana Paula Teste Conceição dos Santos"), campo("cpf", "CPF", "Dados pessoais", "cpf", "***.456.789-**", { pode: false, motivo: "só a Secretaria Geral muda" }),
+  campo("dataNascimento", "Nascimento", "Dados pessoais", "data", "1988-04-12"), campo("nomeMae", "Nome da mãe", "Filiação", "texto", "Maria Teste Conceição dos Santos"),
+  campo("telefone", "Celular", "Contato", "telefone", "63900000000"), campo("email", "E-mail", "Contato", "email", "ana.paula.conceicao.teste@exemplo.invalid"),
+  campo("dataBatismoAguas", "Batismo nas águas", "Vida espiritual", "data", "2010-03-07"), campo("departamentoId", "Departamento", "Na igreja", "departamento", "1")
+];
+const menu = (page) => page.evaluate(() => {
+  const sb = document.getElementById("sidebar");
+  return { encolhido: sb.classList.contains("recolhido"), largura: Math.round(sb.getBoundingClientRect().width), guardado: localStorage.getItem("ieadespaMenuRecolhido") };
+});
+// o aperto que o `cortes` não pega no notebook: a caixa que rola de lado por dentro (o conteúdo da casca rola sozinho: a página inteira nunca acusa), o
+// texto numa caixa sem largura (o nome escrito letra a letra), o botão que passa da borda do cartão e o nome ou o detalhe cortado com "…"
+const apertos = (page) => page.evaluate(() => {
+  const out = [], raiz = document.querySelector("#membrosRaiz .sv, #mvFicha .sv");
+  const caixas = raiz ? [raiz, ...raiz.querySelectorAll("*")] : [];
+  for (let p = raiz && raiz.parentElement; p; p = p.parentElement) caixas.push(p);
+  for (const el of caixas) {
+    if (innerWidth <= 640 && el.matches(".pilulas")) continue;   // no celular a fileira de pílulas anda com o dedo
+    if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) out.push(`${el.tagName}.${el.className} [cabe ${el.clientWidth}, precisa ${el.scrollWidth}]`);
+  }
+  for (const el of raiz ? raiz.querySelectorAll("*") : []) {
+    if (el.offsetParent === null || el.closest("svg, .escondido, input[type=file]")) continue;
+    const r = el.getBoundingClientRect(), t = (el.textContent || "").trim().slice(0, 48), cs = getComputedStyle(el);
+    if (r.width < 2 && r.height > 2 && t && cs.position !== "absolute") out.push(`SEM LARGURA ${el.tagName}.${el.className} "${t}"`);
+    const cartao = el.tagName === "BUTTON" && el.closest(".cartao-base, .cartao, .caixa");
+    if (cartao && r.right > cartao.getBoundingClientRect().right + 1) out.push(`PASSA DO CARTÃO "${t}"`);
+    if (cs.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push(`RETICÊNCIAS ${el.tagName}.${el.className} "${t}"`);
+  }
+  return raiz ? out : ["a tela não abriu"];
+});
+/** a barra do alto: os botões dentro da tela e o caminho por inteiro (o nome de uma pessoa, que não tem tamanho certo, pode terminar em reticências) */
+const topoCabe = (page) => page.evaluate(() => {
+  const fora = [...document.querySelectorAll(".cabecalho-secretaria button, .cabecalho-secretaria input")].filter((b) => b.offsetParent !== null && b.getBoundingClientRect().right > innerWidth + 1).map((b) => `FORA DA TELA ${b.id || b.className}`);
+  const t = document.querySelector(".trilha-atual");
+  if (t && t.offsetParent !== null && !/^(Ana Paula|Joana|Gabriel)/.test(t.textContent) && (t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > t.parentElement.getBoundingClientRect().right + 1)) fora.push(`CAMINHO CORTADO "${t.textContent}"`);
+  return fora;
+});
+const NUMERO = { pendenciaId: 71, matricula: 4401, nome: "Joana Teste Conceição dos Santos", congregacao: "Jardim das Flores", area: "Área 3", abertaEm: "2026-12-10", detalhe: null, nota: "veio sem matrícula", podeConferir: true, fatos: [{ rotulo: "Número de agora", valor: "4401" }] };
+const JUNCAO = { juncaoId: 1, fica: 4101, sai: 4201, nome: "Ana Paula Teste Conceição dos Santos", congregacao: "Jardim das Flores", juntadaDia: "2026-12-10", juntadaPor: "Secretaria Teste", situacao: "FEITA", desfeitaDia: null,
+  registrosMovidos: 2, motivoDesfazer: null, estado: "PODE", prazoAte: "2027-01-09", faltamDias: 18, mexeuEm: null, editadosDepois: [], voltamParaASai: [], ficaSemAoDesfazer: [], semComoAntes: [], podeDesfazer: true };
+const dadosDoMenu = (e) => { e.numeros = [NUMERO]; e.juncoes = [JUNCAO]; e.sugestoes = [SUGESTAO]; e.camposFicha = CAMPOS_FICHA; e.modelos = e.modelos.map((m) => Object.assign({}, m, { desenho: desenhoPadrao(m.publico) })); };
+const irTela = async (s, r) => { await s.page.evaluate((x) => abrirMembrosCasca(x), r); await calmo(s.page); await pausa(300); await calmo(s.page); };
+/** cada tela do Membros, como a Geral, com o menu aberto (quem nunca escolheu): o menu fica e tudo cabe */
+async function telasCabem(rot, largura, telas) {
+  const s = await abrir("geral", largura, null, dadosDoMenu);
+  for (const r of telas) {
+    const nome = r.tela + (r.secao ? ` (${r.secao})` : r.congregacaoId ? " (imprimir)" : r.aba ? ` (${r.aba})` : "");
+    await irTela(s, r);
+    const m = await menu(s.page);
+    ok(!m.encolhido && m.largura === 280 && m.guardado === null, `${rot}, ${nome}: o menu continua aberto`, m);
+    await semCortes(s, `${rot}, ${nome}`);
+    const aperto = await apertos(s.page);
+    ok(!aperto.length, `${rot}, ${nome}: nada apertado nem rolando para o lado`, aperto);
+    const topo = await topoCabe(s.page);
+    ok(!topo.length, `${rot}, ${nome}: a barra do alto cabe`, topo);
+    if (r.secao === "resumo" && largura >= 1280) {
+      const linhas = await s.page.evaluate(() => [...document.querySelectorAll(".botoes > button")].map((b) => Math.round(b.getBoundingClientRect().top)));
+      ok(linhas.length === 4 && new Set(linhas).size === (largura >= 1366 ? 1 : 2), `${rot}, ${nome}: os quatro botões da ficha à vista${largura >= 1366 ? ", numa linha só" : ""}`, linhas);
+    }
+    await foto(s, `menu-${r.tela}${r.secao || r.aba || ""}${r.congregacaoId || ""}`, largura);
+  }
+  ok(!s.erros.length, `${rot}: nenhum erro de script nas telas do Membros`, s.erros);
+  return s;
+}
+async function menuFixo(largura) {
+  const rot = `menu ${largura}`;
+  const s = await telasCabem(rot, largura, TELAS_MENU);
+  // o ☰ encolhe, a escolha fica guardada, vale nas outras telas, fora do módulo e depois de recarregar; de novo, abre
+  for (const [encolhido, guardado] of [[true, "1"], [false, "0"]]) {
+    const certo = (m) => m.encolhido === encolhido && m.guardado === guardado;
+    const como = encolhido ? "encolhido" : "aberto";
+    await s.page.click("#btnRecolherMenu");
+    let m = await menu(s.page);
+    ok(certo(m), `${rot}: o ☰ deixa o menu ${como} e guarda a escolha`, m);
+    for (const r of [{ tela: "pessoas" }, { tela: "painel" }, { tela: "fila" }, { tela: "pessoas" }]) {
+      await irTela(s, r);
+      m = await menu(s.page);
+      ok(certo(m), `${rot}, ${r.tela}: continua ${como}`, m);
+    }
+    for (const modulo of ["financeiro", "territorio"]) {
+      await s.page.evaluate((x) => { sairDoModulo(); entrarModulo(x); }, modulo);
+      await calmo(s.page); await pausa(200);
+      m = await menu(s.page);
+      ok(certo(m), `${rot}, módulo ${modulo}: continua ${como}`, m);
+    }
+    await s.page.reload({ waitUntil: "load" });
+    await calmo(s.page);
+    await s.page.evaluate(() => entrarModulo("membresia"));
+    await irTela(s, { tela: "painel" });
+    m = await menu(s.page);
+    ok(certo(m), `${rot}: depois de recarregar, continua ${como}`, m);
+  }
+  await s.ctx.close();
+  await vidaCabe(rot, largura);
+}
+/** a Minha vida, em cada parte do menu "Minha ficha" (à direita ou, com pouco espaço, nas pílulas do alto) */
+async function vidaCabe(rot, largura) {
+  const s = await abrir("membro", largura, "minhavida", (e) => { e.contatoMembro = true; });
+  const BOTOES = "#mvFicha nav.sub button, #mvFicha nav.pilulas button";
+  const partes = await s.page.evaluate((b) => [...document.querySelectorAll(b)].map((x) => x.textContent.replace(/\s+/g, " ").trim()), BOTOES);
+  ok(partes.length >= 6, `${rot}, Minha vida: as partes no menu da direita`, partes);
+  for (const parte of partes) {
+    // estas duas saem da ficha: a página cheia (a prova dela é tools/front-financeiro/prova-contribuicoes.js) e a tela antiga da Escola Bíblica
+    if (/^(Minhas contribuições|Contribuições|Escola Bíblica)/.test(parte)) continue;
+    await clicar(s.page, BOTOES, parte);
+    const m = await menu(s.page);
+    ok(!m.encolhido && m.largura === 276 && m.guardado === null, `${rot}, Minha vida, ${parte}: o menu continua aberto`, m);
+    await semCortes(s, `${rot}, Minha vida, ${parte}`);
+    const aperto = await apertos(s.page);
+    ok(!aperto.length, `${rot}, Minha vida, ${parte}: nada apertado nem rolando para o lado`, aperto);
+    const topo = await topoCabe(s.page);
+    ok(!topo.length, `${rot}, Minha vida, ${parte}: a barra do alto cabe`, topo);
+    await foto(s, `menu-vida-${partes.indexOf(parte)}`, largura);
+  }
+  ok(!s.erros.length, `${rot}, Minha vida: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+// issue #319: do tablet ao notebook com zoom, com o menu aberto, nada quebra no meio da palavra, corta nem rola para o lado
+async function tablet(largura) {
+  const rot = `tablet ${largura}`;
+  const s = await telasCabem(rot, largura, [...TELAS_MENU, ...TELAS_OUTRAS]);
+  await irTela(s, { tela: "carteirinhas", congregacaoId: null });
+  // no espaço apertado vale o desenho do celular, mas nenhuma função do notebook some
+  ok(await visivel(s.page, ".modelos button", "Editar o modelo") && await clicar(s.page, "#membrosRaiz button", "Novo modelo") && await s.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz input")].some((i) => i.offsetParent !== null)), `${rot}: o modelo da carteirinha continua se criando e se editando`);
+  for (const [r, botao] of [[{ tela: "painel" }, "Ajustar os gráficos"], [{ tela: "pessoas" }, "Cadastrar pessoa"], [{ tela: "fila" }, "Cadastro rápido"], [{ tela: "ficha", id: 4101, secao: "resumo" }, "Carteirinha"]]) {
+    await irTela(s, r);
+    ok(await visivel(s.page, "#membrosRaiz button", botao), `${rot}, ${r.tela}: o botão "${botao}" continua à vista`);
+  }
+  await s.ctx.close();
+  await vidaCabe(rot, largura);
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -558,6 +710,8 @@ async function minhaVida(largura) {
   try {
     for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
+    if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
+    if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {
         if (so && !so.includes(nome)) continue;

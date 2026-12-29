@@ -32,8 +32,6 @@ export interface Ponte {
   avisar(texto: string, tipo?: TipoAviso): void;
   /** o caminho na barra do topo ("Membros › Pessoas › Ana"), o título do topo no celular e o ← das telas internas */
   trilha(partes: readonly ParteTrilha[], tituloCelular: string, voltar: (() => void) | null): void;
-  /** true recolhe o menu da esquerda (o trilho); null devolve a escolha que a pessoa deixou guardada */
-  menuRecolhido(recolher: true | null): void;
   /** volta ao menu principal (sai do módulo) */
   sairDoModulo(): void;
   /** abre uma parte do Meu Painel da casca */
@@ -60,7 +58,7 @@ export interface Ponte {
 export type ParteMeuPainel = "perfil" | "minhavida" | "credencial" | "minhaformacao";
 
 let atual: Ponte | null = null;
-const METODOS: readonly (keyof Ponte)[] = ["pedir", "sessao", "avisar", "trilha", "menuRecolhido", "sairDoModulo", "irMeuPainel", "abrirMembros", "fecharGavetaCelular", "escopoDoModulo"];
+const METODOS: readonly (keyof Ponte)[] = ["pedir", "sessao", "avisar", "trilha", "sairDoModulo", "irMeuPainel", "abrirMembros", "fecharGavetaCelular", "escopoDoModulo"];
 /** a casca é JavaScript (o TypeScript não a vê): a ponte é conferida quando chega, e uma ponte incompleta falha AQUI, com o nome do que falta */
 export function guardarPonte(p: unknown): asserts p is Ponte {
   const o = p as Record<string, unknown> | null;

@@ -6,6 +6,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
+  pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
+  das carteirinhas para imprimir e as etapas da Minha vida foram ajustadas para caber com o menu aberto. No celular nada muda.
+
+- **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas de Membros e a Minha vida não quebram mais as palavras
+  no meio nem escondem texto e botões. Quando o espaço ao lado do menu é pequeno, a tela se arruma como no celular, e a busca do alto
+  vira uma lupa. O e-mail comprido da ficha aparece inteiro. No celular e com o menu encolhido nada muda.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

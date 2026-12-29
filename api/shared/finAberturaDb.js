@@ -6,7 +6,7 @@
 // - Um saldo por centro. O valor errado se ESTORNA, com o motivo (migração 237): a linha fica guardada e o centro pode receber outro. A trava de
 //   aplicação "fin-abertura" faz um lançamento ou um estorno por vez.
 // - O Conselho Fiscal VÊ as mesmas listas da Geral, sem lançar. Os votos de antes da #313 ficam em FinSaldosAberturaVotos.
-// - A área ACOMPANHA as congregações dela: quem já começou no sistema, quem espera o Conselho Fiscal, quem ainda não começou.
+// - A área ACOMPANHA as congregações dela: quem já começou no sistema e quem ainda não.
 const { sql } = require("./db");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");

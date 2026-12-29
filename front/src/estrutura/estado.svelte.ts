@@ -44,6 +44,8 @@ export type Rota =
   | { readonly tela: "semCargo" }
   /** "O 2º passa a 1º" (r36-subir): só por dentro (o "o que fazer" do painel ou a lista dos vagos); o mandato do 2º */
   | { readonly tela: "subir"; readonly mandatoId: number }
+  /** "Tirar do cargo" (#271): só por dentro (a diretoria da ficha, "Quem tem este cargo" e o aviso do painel); `de`: o item do menu que fica marcado */
+  | { readonly tela: "tirar"; readonly mandatoId: number; readonly de: "ficha" | "perfis" | "painel" }
   /** a virada do ano da Geral (r33-posse "virada"): o "Diretoria e cargos" da Geral e o "Montar ›" do painel */
   | { readonly tela: "virada" }
   /** a diretoria de janeiro (r33-posse "janeiro"): em janeiro, o "Diretoria e cargos" do local (a congregação) e do pastor de área (a área); id null = a do
@@ -87,6 +89,7 @@ export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
   if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar") return "areas";
   if (r.tela === "chegaram") return "ficha";
+  if (r.tela === "tirar") return r.de;
   return r.tela === "area" ? "ficha" : r.tela === "preencher" || r.tela === "subir" || r.tela === "virada" || r.tela === "diretoria-do-ano" ? "diretoria" : r.tela === "termo" ? r.de
     : r.tela === "balcao" || r.tela === "guardados" ? "termos" : r.tela === "semCargo" ? "perfis" : r.tela === "vagos" ? "painel"
     : r.tela === "modeloNovo" ? "modelos" : r.tela;

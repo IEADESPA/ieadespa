@@ -4,6 +4,11 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 29/12/2026
+
+- **Site, cancelar a inscrição:** cada vaga que abre no evento chama uma pessoa da lista de espera, na ordem, e o evento nunca passa do
+  número de vagas. Se o servidor demorar, quem cancela lê se a inscrição saiu ou se deve tentar de novo.
+
 ## 28/12/2026
 
 - **Site, muita gente no mesmo Wi-Fi:** os limites contam pela conexão, e um culto inteiro pode se inscrever, pedir camiseta, votar

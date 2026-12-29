@@ -1,6 +1,7 @@
 const { conferirHash } = require("../src/lib/telefone");
 const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const fetchComPrazo = require("../src/lib/fetchComPrazo");
+const { chamarDaEspera } = require("../src/lib/vagasEvento");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -42,6 +43,10 @@ module.exports = async function (context, req) {
 
 async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
+  const andarFila = () => chamarDaEspera({
+    directus: (caminho, init = {}) => fetchComPrazo(`${DIRECTUS_URL}${caminho}`, { ...init, headers: { ...headers, "Content-Type": "application/json" } }),
+    eventoId: Number(evento), log: (m) => context.log.error(m),
+  });
 
   const rosterRes = await fetchComPrazo(
     `${DIRECTUS_URL}/items/inscricoes_eventos?filter[evento][_eq]=${encodeURIComponent(evento)}&fields=id,codigo,telefone,aguardando_vaga&limit=-1`,
@@ -56,6 +61,8 @@ async function cancelar(context, { evento, codigo, telefone }) {
 
   const registro = roster.find((r) => norm(r.codigo) === norm(codigo));
   if (!registro || !conferirHash(telefone, registro.telefone)) {
+    // Um cancelamento que terminou depois do prazo cai aqui na tentativa seguinte: é a hora de a lista andar.
+    if (roster.some((r) => r.aguardando_vaga)) await andarFila();
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: false } };
     return;
   }
@@ -73,39 +80,18 @@ async function cancelar(context, { evento, codigo, telefone }) {
     });
   }
 
-  const delRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
-    method: "DELETE",
-    headers,
-  });
+  const inscricao = `${DIRECTUS_URL}/items/inscricoes_eventos`;
+  const delRes = await fetchComPrazo(`${inscricao}/${registro.id}`, { method: "DELETE", headers }).catch((erro) => ({ ok: false, status: erro?.name }));
   if (!delRes.ok) {
-    context.log.error("Falha ao excluir inscrição:", delRes.status);
-    context.res = { status: 502, body: { erro: "Falha ao cancelar." } };
-    return;
-  }
-
-  // Só existe alguém na lista de espera se o evento já estava com vaga
-  // esgotada (é a única forma de `aguardando_vaga` virar true no cadastro)
-  // — então só faz sentido promover quando a vaga cancelada era uma vaga
-  // CONFIRMADA de verdade, nunca quando quem cancelou já estava na fila.
-  // A inscrição já saiu: uma falha aqui não muda a resposta, e o registro avisa a equipe.
-  let promovido = false;
-  if (!registro.aguardando_vaga) try {
-    const esperaRes = await fetchComPrazo(
-      `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${encodeURIComponent(evento)}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
-      { headers },
-    );
-    const espera = esperaRes.ok ? (await esperaRes.json()).data || [] : [];
-    if (espera.length) {
-      const promoRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
-        method: "PATCH",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ aguardando_vaga: false }),
-      });
-      promovido = promoRes.ok;
+    // Sem a confirmação, o que vale é se a inscrição ainda está lá: outro pedido pode ter cancelado, ou só a resposta se perdeu.
+    const aindaRes = await fetchComPrazo(`${inscricao}?filter[id][_eq]=${registro.id}&fields=id`, { headers });
+    if (!aindaRes.ok || (await aindaRes.json()).data.length) {
+      context.log.error("Falha ao excluir inscrição:", delRes.status);
+      context.res = { status: 502, body: { erro: "Não foi possível cancelar agora. Tente de novo em instantes." } };
+      return;
     }
-  } catch (erro) {
-    context.log.error(`Inscrição cancelada, mas a lista de espera do evento ${evento} não andou:`, erro?.name, erro?.message);
   }
 
+  const promovido = await andarFila();
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { cancelado: true, promovido } };
 }

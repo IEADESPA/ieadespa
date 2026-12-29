@@ -1,5 +1,7 @@
 const { conferirHash } = require("../src/lib/telefone");
 const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
+const fetchComPrazo = require("../src/lib/fetchComPrazo");
+const { chamarDaEspera } = require("../src/lib/vagasEvento");
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL;
 const DIRECTUS_ADMIN_TOKEN = process.env.DIRECTUS_ADMIN_TOKEN;
@@ -73,25 +75,16 @@ module.exports = async function (context, req) {
     await fetch(`${DIRECTUS_URL}/items/camiseta_pedidos/${pedido.id}`, { method: "DELETE", headers });
   }
 
-  // Promove 1 pessoa da lista de espera por evento onde uma vaga
-  // CONFIRMADA (não quem já esperava) foi apagada — mesmo critério de
-  // `CancelarInscricao`.
-  const eventosComVagaLiberada = [...new Set(inscricoes.filter((i) => !i.aguardando_vaga).map((i) => i.evento))];
+  // Os dados já saíram. Agora, uma pessoa da lista de espera por vaga
+  // CONFIRMADA (não quem já esperava) que foi apagada — mesmo critério de
+  // `CancelarInscricao`. Não chamou ninguém? Aquele evento não precisa de outra tentativa.
+  const directus = (caminho, init = {}) => fetchComPrazo(`${DIRECTUS_URL}${caminho}`, { ...init, headers });
+  const terminados = new Set();
   let promovidos = 0;
-  for (const eventoId of eventosComVagaLiberada) {
-    const esperaRes = await fetch(
-      `${DIRECTUS_URL}/items/inscricoes_eventos?filter[_and][0][evento][_eq]=${eventoId}&filter[_and][1][aguardando_vaga][_eq]=true&sort=date_created&fields=id&limit=1`,
-      { headers },
-    );
-    const espera = esperaRes.ok ? (await esperaRes.json()).data || [] : [];
-    if (espera.length) {
-      const promoRes = await fetch(`${DIRECTUS_URL}/items/inscricoes_eventos/${espera[0].id}`, {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify({ aguardando_vaga: false }),
-      });
-      if (promoRes.ok) promovidos += 1;
-    }
+  for (const { evento: eventoId } of inscricoes.filter((i) => !i.aguardando_vaga)) {
+    if (terminados.has(eventoId)) continue;
+    if (await chamarDaEspera({ directus, eventoId, log: (m) => context.log.error(m) })) promovidos += 1;
+    else terminados.add(eventoId);
   }
 
   context.res = {

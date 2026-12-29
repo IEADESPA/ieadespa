@@ -303,7 +303,7 @@
       {/if}
     {:else}
       <!-- #242: o cargo da Geral leva a cadeira e o acesso do papel, sem termo de posse -->
-      <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O cargo leva a cadeira na Geral e o acesso dele, a partir de {dataBr(inicio).slice(0, 5)}. Quem tem acesso da Geral entra com a senha e a chave do aparelho.</span></li>
+      <li><span class="ic"><Icone nome="chave" tam={15} traco={2.2} /></span><span>O cargo leva a cadeira na Geral e o acesso dele, a partir de {dataBr(inicio).slice(0, 5)}.</span></li>
     {/if}
     {#if !ehDirigente}
       <li><span class="ic"><Icone nome="relogio" tam={15} traco={2.2} /></span><span>Em {dataBr(fim).slice(0, 5)} o cargo vence.{#if naVirada && alvo.lugarTipo === "CONGREGACAO"}{` Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${Number(fim.slice(0, 4)) + 1}.`}{/if}</span></li>

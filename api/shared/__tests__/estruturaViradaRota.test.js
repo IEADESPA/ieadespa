@@ -18,7 +18,7 @@ const { hojeBrasilia } = require("../dataBrasilia");
 const viradaDb = require("../estruturaViradaDb");
 const handler = require("../../Estrutura/index.js");
 
-// a Geral confirma com a chave do aparelho (o Mandar pede a confirmação reforçada: o portão, I-2)
+// a Geral confirma (o Mandar pede a confirmação reforçada: o portão, I-2)
 const recente = () => ({ via: "CHAVE", em: Date.now() });
 const tok = {
   geral: () => auth.reassinarSessao({ membroId: 100, via: "SENHA", fator: recente(), nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] }),

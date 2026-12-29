@@ -1,9 +1,8 @@
-// O LOGIN NOVO (issue #120, 03/12/2026), a parte de depois da senha: a 2ª etapa da Geral (SegundoFator), a confirmação reforçada (ChavesAcesso e
-// auth.exigirFatorRecente) e a troca da senha (TrocarSenha). Decisões do responsável (03/12/2026):
-//  - na Geral, a digital (a chave do aparelho, vD.4) SÓ ao entrar com a senha e nos atos de dinheiro grande; quem ainda não tem a chave a cadastra ali,
-//    uma vez, com a senha (fica na auditoria); nada de código por e-mail;
-//  - nos outros cargos, a confirmação reforçada é a senha digitada de novo;
-//  - a senha é uma só para tudo, e quem está na sessão troca a sua (membro ou liderança), com a senha atual conferida nas mesmas tentativas do login.
+// O LOGIN NOVO (issue #120, 03/12/2026): a confirmação reforçada (ChavesAcesso e auth.exigirFatorRecente) e a troca da senha (TrocarSenha); e a 2ª etapa da
+// entrada (SegundoFator), aposentada na #320. Decisões do responsável:
+//  - (29/12/2026) a senha sempre basta: a confirmação é a senha digitada de novo ou a chave de acesso, para todo cargo, também na Geral;
+//  - nada de código por e-mail; a senha é uma só para tudo, e quem está na sessão troca a sua (membro ou liderança), com a senha atual conferida nas mesmas
+//    tentativas do login.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-a-segunda-etapa-0123456789";
 
 let mockRegras = [];
@@ -38,25 +37,11 @@ async function chamar(handler, { acao = "", metodo = "POST", corpo = {}, token, 
 }
 const quando = (padrao, valor) => mockRegras.push([padrao, valor]);
 const rodou = (padrao) => mockConsultas.filter((c) => padrao.test(c.sql));
-const setCookie = (res) => (res && res.headers ? res.headers["Set-Cookie"] : undefined);
 
 const SENHA = "Vila Nova 2026!";
 const SID = "11111111-2222-3333-4444-555555555555";
 const OUTRO_SID = "11111111-2222-3333-4444-666666666666";
 const livre = { EstavaBloqueado: false, Falhas: 1, BloqueadaAgora: false };
-const daGeral = (extra = {}) => [{ membroId: 20, papelId: 9, escopoTipo: "GLOBAL", escopoId: null, departamentoId: null, ativoAte: null, papelNome: "Tesoureiro Geral",
-  papelNivel: "GLOBAL", permissoesStr: "financeiro", nome: "Ana Souza", ativo: 1, ...extra }];
-const chave = [{ chaveId: 1, credencialId: "Y3JlZA", chavePublica: "cGs", contador: 0, transportes: "internal", apelido: "celular", dispositivoInfo: null, criadoEm: null, ultimoUsoEm: null }];
-const bilheteDaGeral = (extra = {}) => segundoFator.emitirBilhete({ membroId: 20, papelId: 9, escopoTipo: "GLOBAL", escopoId: null, lembrar: false, cadastrar: false, ...extra });
-
-function geralNoBanco({ chaves = [] } = {}) {
-  quando(/FROM Lideranca l\s/, daGeral());
-  quando(/FROM dbo\.ChavesAcesso WHERE MembroId = @m AND Ativa = 1/, chaves);
-  quando(/SELECT Nome, Email FROM dbo\.MembroReferencia/, [{ Nome: "Ana Souza", Email: "ana@exemplo.org" }]);
-  quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
-  quando(/INSERT INTO SessoesAtivas/, [{ SessaoId: SID }]);
-  quando(/UPDATE SessoesAtivas SET AparelhoHash/, [{ n: 1 }]);
-}
 
 let espias = [];
 const espiar = (obj, nome, impl) => { const e = jest.spyOn(obj, nome).mockImplementation(impl); espias.push(e); return e; };
@@ -64,137 +49,18 @@ beforeEach(() => { mockRegras = []; mockConsultas = []; registrarAuditoria.mockC
 afterEach(() => { espias.forEach((e) => e.mockRestore()); espias = []; });
 
 // =====================================================================================================================================================
-describe("SegundoFator — a 2ª etapa da Geral, sem e-mail", () => {
-  test.each(["codigo/enviar", "codigo"])("%s: o código por e-mail acabou — 410, sem e-mail e sem tocar o banco", async (acao) => {
-    const r = await chamar(hSegunda, { acao, corpo: { bilhete: bilheteDaGeral(), codigo: "123456" } });
+describe("SegundoFator — aposentada (#320): a página antiga que ficou na etapa da chave volta para a senha", () => {
+  test.each(["chave", "chave/opcoes", "cadastro", "cadastro/opcoes", "codigo", "codigo/enviar", ""])("%s: 410 com a frase da senha, sem tocar o banco", async (acao) => {
+    const r = await chamar(hSegunda, { acao, corpo: { bilhete: segundoFator.emitirBilhete({ membroId: 20, papelId: 9 }), resposta: { id: "Y3JlZA" } } });
     expect(r.status).toBe(410);
-    expect(r.body).toMatchObject({ sucesso: false, aposentada: true });
+    expect(r.body).toMatchObject({ sucesso: false, aposentada: true, mensagem: expect.stringMatching(/matrícula e a sua senha/) });
     expect(r.body.token).toBeUndefined();
-    expect(enviarEmailNotificacao).not.toHaveBeenCalled();
     expect(mockConsultas).toHaveLength(0);
-  });
-
-  test("bilhete que não vale (lixo, o de criar a senha, sem bilhete): 401, sem sessão", async () => {
-    geralNoBanco({ chaves: chave });
-    const deCriarSenha = segundoFator.emitirBilhete({ membroId: 20, estado: "-", motivo: "PIN" }, "senha");
-    for (const bilhete of ["F.lixo.lixo", deCriarSenha, undefined]) {
-      const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete, resposta: { id: "Y3JlZA" } } });
-      expect(r.status).toBe(401);
-    }
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
-
-  test("a chave certa: a tentativa reservada antes, a sessão com a confirmação CHAVE; com 'lembrar', o cookie do aparelho", async () => {
-    geralNoBanco({ chaves: chave });
-    const conferir = espiar(segundoFator, "conferirUso", async () => {
-      expect(rodou(/UPDATE t SET\s+Falhas = CASE/)[0].inputs).toMatchObject({ m: 20, c: "FATOR" });   // reservada ANTES de conferir
-      return { sucesso: true, chaveId: 1 };
-    });
-    const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete: bilheteDaGeral({ lembrar: true }), resposta: { id: "Y3JlZA" } } });
-    expect(conferir).toHaveBeenCalledTimes(1);
-    expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ sucesso: true, matricula: 20 });
-    const s = auth.getSessao(r.body.token);
-    expect(s).toMatchObject({ membroId: 20, via: "SENHA", sid: SID });
-    expect(s.fator.via).toBe("CHAVE");
-    expect(segundoFator.fatorRecente(s)).toBe(true);
-    expect(setCookie(r)).toMatch(/^ieadespa_aparelho=11111111-2222-3333-4444-555555555555\..+HttpOnly/);
-    expect(rodou(/UPDATE SessoesAtivas SET AparelhoHash/)[0].inputs.chave).toBe(true);     // o aparelho passou pela chave
-    expect(r.headers["Cache-Control"]).toBe("no-store");
-    expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/).map((c) => c.inputs.c)).toEqual(["FATOR"]);
-  });
-
-  test("a chave certa sem 'lembrar': a sessão, sem cookie", async () => {
-    geralNoBanco({ chaves: chave });
-    espiar(segundoFator, "conferirUso", async () => ({ sucesso: true, chaveId: 1 }));
-    const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete: bilheteDaGeral(), resposta: { id: "Y3JlZA" } } });
-    expect(r.body.sucesso).toBe(true);
-    expect(setCookie(r)).toBeUndefined();
-  });
-
-  test("a chave recusada: a mensagem, sem sessão, e a tentativa fica contada", async () => {
-    geralNoBanco({ chaves: chave });
-    espiar(segundoFator, "conferirUso", async () => ({ erro: "O aparelho não confirmou." }));
-    const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete: bilheteDaGeral(), resposta: { id: "Y3JlZA" } } });
-    expect(r.body).toEqual({ sucesso: false, mensagem: "O aparelho não confirmou." });
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-    expect(rodou(/SET Falhas = 0, BloqueadoAte = NULL/)).toHaveLength(0);
-  });
-
-  test("bloqueada por tentativas: nem confere a chave", async () => {
-    geralNoBanco({ chaves: chave });
-    mockRegras = mockRegras.filter(([p]) => !/UPDATE t SET/.test(String(p)));
-    quando(/UPDATE t SET\s+Falhas = CASE/, [{ EstavaBloqueado: true, Falhas: 10, BloqueadaAgora: false }]);
-    const conferir = espiar(segundoFator, "conferirUso", async () => ({ sucesso: true }));
-    const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete: bilheteDaGeral(), resposta: { id: "Y3JlZA" } } });
-    expect(r.body.sucesso).toBe(false);
-    expect(conferir).not.toHaveBeenCalled();
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
-
-  describe("a 1ª chave, na entrada (só quem ainda não tem nenhuma, e só com o bilhete de cadastro)", () => {
-    test("cadastro/opcoes: o desafio de cadastro deste aparelho", async () => {
-      geralNoBanco();
-      const r = await chamar(hSegunda, { acao: "cadastro/opcoes", corpo: { bilhete: bilheteDaGeral({ cadastrar: true }) } });
-      expect(r.status).toBe(200);
-      expect(r.body.sucesso).toBe(true);
-      expect(r.body.opcoes && r.body.opcoes.challenge).toBeTruthy();
-      expect(rodou(/INSERT INTO dbo\.DesafiosWebAuthn/)[0].inputs).toMatchObject({ m: 20, t: "REGISTRO" });
-    });
-    test("quem já tem chave, ou o bilhete que não é de cadastro: 409, nada de desafio de cadastro (entra com a chave que tem)", async () => {
-      geralNoBanco({ chaves: chave });
-      const jaTem = await chamar(hSegunda, { acao: "cadastro/opcoes", corpo: { bilhete: bilheteDaGeral({ cadastrar: true }) } });
-      mockRegras = []; mockConsultas = [];
-      geralNoBanco();
-      const naoE = await chamar(hSegunda, { acao: "cadastro/opcoes", corpo: { bilhete: bilheteDaGeral({ cadastrar: false }) } });
-      for (const r of [jaTem, naoE]) {
-        expect(r.status).toBe(409);
-        expect(r.body.sucesso).toBe(false);
-        expect(r.body.opcoes).toBeUndefined();
-      }
-      expect(rodou(/INSERT INTO dbo\.DesafiosWebAuthn/)).toHaveLength(0);
-    });
-    test("cadastro: grava a chave, fica na auditoria e entra com a confirmação CHAVE (e o cookie, se pedido)", async () => {
-      geralNoBanco();
-      const concluir = espiar(segundoFator, "concluirCadastro", async (_pool, _req, dados) => {
-        expect(rodou(/UPDATE t SET\s+Falhas = CASE/)[0].inputs).toMatchObject({ m: 20, c: "FATOR" });
-        expect(dados).toMatchObject({ membroId: 20, apelido: "Celular da Ana", dispositivoInfo: expect.stringMatching(/Android/) });
-        return { sucesso: true };
-      });
-      const r = await chamar(hSegunda, { acao: "cadastro", corpo: { bilhete: bilheteDaGeral({ cadastrar: true, lembrar: true }), resposta: { id: "nova" }, apelido: "Celular da Ana" } });
-      expect(concluir).toHaveBeenCalledTimes(1);
-      expect(r.body.sucesso).toBe(true);
-      expect(auth.getSessao(r.body.token).fator.via).toBe("CHAVE");
-      expect(setCookie(r)).toMatch(/^ieadespa_aparelho=/);
-      expect(registrarAuditoria).toHaveBeenCalledWith(expect.objectContaining({ tabela: "ChavesAcesso", registroId: 20, acao: "CHAVE_ACESSO_CADASTRADA_NA_ENTRADA", usuarioId: 20 }));
-      expect(JSON.stringify(registrarAuditoria.mock.calls)).not.toMatch(/Vila Nova|nova"/);
-    });
-    test("cadastro de quem já tem chave (outra aba, outro aparelho): 409, nada gravado nem aberto", async () => {
-      geralNoBanco({ chaves: chave });
-      const concluir = espiar(segundoFator, "concluirCadastro", async () => ({ sucesso: true }));
-      const r = await chamar(hSegunda, { acao: "cadastro", corpo: { bilhete: bilheteDaGeral({ cadastrar: true }), resposta: { id: "nova" } } });
-      expect(r.status).toBe(409);
-      expect(concluir).not.toHaveBeenCalled();
-      expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-    });
-    test("o aparelho não confirma o cadastro: a mensagem, sem sessão e sem auditoria", async () => {
-      geralNoBanco();
-      espiar(segundoFator, "concluirCadastro", async () => ({ erro: "O aparelho não confirmou o cadastro." }));
-      const r = await chamar(hSegunda, { acao: "cadastro", corpo: { bilhete: bilheteDaGeral({ cadastrar: true }), resposta: { id: "nova" } } });
-      expect(r.body).toEqual({ sucesso: false, mensagem: "O aparelho não confirmou o cadastro." });
-      expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-      expect(registrarAuditoria).not.toHaveBeenCalled();
-    });
-  });
-
-  test("ação que não existe: 404", async () => {
-    geralNoBanco();
-    expect((await chamar(hSegunda, { acao: "qualquer", corpo: { bilhete: bilheteDaGeral() } })).status).toBe(404);
   });
 });
 
 // =====================================================================================================================================================
-describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a senha de novo; sem e-mail", () => {
+describe("a confirmação reforçada: a senha de novo ou a chave, para todo cargo; sem e-mail", () => {
   const sessaoLocal = (extra = {}) => auth.reassinarSessao({ membroId: 30, nome: "Carlos", termosPendentes: [], via: "SENHA", sid: SID, fator: { via: "NENHUM", em: Date.now() },
     concessoes: [{ origem: "PROPRIA", permissoes: ["pessoas"], nivel: "CONGREGACAO", escopoCongregacoes: ["Central"], escopoExtensaoNome: null, departamentoId: null }], ...extra });
   const sessaoGeral = (extra = {}) => sessaoLocal({ membroId: 20, concessoes: [{ origem: "PROPRIA", permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }], ...extra });
@@ -203,12 +69,12 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
   };
 
-  test("auth.exigirFatorRecente: 428 diz como confirmar (CHAVE na Geral, SENHA nos outros), sem falar em e-mail", () => {
-    for (const [token, com] of [[sessaoGeral(), "CHAVE"], [sessaoLocal(), "SENHA"]]) {
+  test("auth.exigirFatorRecente: 428 pede a senha de novo, também na Geral (a tela antiga abre o campo da senha, não a chave), sem falar em e-mail", () => {
+    for (const token of [sessaoGeral(), sessaoLocal()]) {
       const ctx = {};
       expect(auth.exigirFatorRecente({ headers: { "x-auth-token": token } }, ctx)).toBe(false);
       expect(ctx.res.status).toBe(428);
-      expect(ctx.res.body).toMatchObject({ sucesso: false, precisaFator: true, confirmarCom: com });
+      expect(ctx.res.body).toMatchObject({ sucesso: false, precisaFator: true, confirmarCom: "SENHA" });
       expect(ctx.res.body.mensagem).not.toMatch(/e-mail|código/i);
     }
   });
@@ -217,7 +83,7 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     expect(auth.exigirFatorRecente({ headers: { "x-auth-token": sessaoLocal({ fator: { via: "SENHA", em: Date.now() - 60000 } }) } }, ctx)).toBe(true);
   });
 
-  test("confirmar/senha (cargo que não é da Geral): a senha certa renova a confirmação na MESMA sessão; a tentativa conta como a do login", async () => {
+  test("confirmar/senha: a senha certa renova a confirmação na MESMA sessão; a tentativa conta como a do login", async () => {
     senhaDe30();
     const r = await chamar(hChaves, { acao: "confirmar/senha", corpo: { senha: SENHA }, token: sessaoLocal() });
     expect(r.status).toBe(200);
@@ -241,12 +107,21 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
       expect(r.body.token).toBeUndefined();
     }
   });
-  test("confirmar/senha na Geral: recusada (a Geral confirma com a chave), sem conferir senha nenhuma", async () => {
-    senhaDe30();
+  test("confirmar/senha na Geral (#320): a senha certa confirma, com a mesma trava dos 5 erros; a errada, não", async () => {
+    quando(/FROM SenhasPessoa/, [{ SenhaHash: senhas.hashSenha(SENHA, 20), Provisoria: false, ProvisoriaExpiraEm: null }]);
+    quando(/UPDATE t SET\s+Falhas = CASE/, [livre]);
+    const errada = await chamar(hChaves, { acao: "confirmar/senha", corpo: { senha: "outra senha 1234" }, token: sessaoGeral() });
+    expect([errada.status, errada.body.token]).toEqual([403, undefined]);
     const r = await chamar(hChaves, { acao: "confirmar/senha", corpo: { senha: SENHA }, token: sessaoGeral() });
-    expect(r.status).toBe(403);
-    expect(r.body.mensagem).toMatch(/digital|chave/i);
-    expect(rodou(/FROM SenhasPessoa|UPDATE t SET/)).toHaveLength(0);
+    expect(r.status).toBe(200);
+    expect(auth.getSessao(r.body.token)).toMatchObject({ membroId: 20, sid: SID, fator: { via: "SENHA" } });
+    expect(auth.exigirFatorRecente({ headers: { "x-auth-token": r.body.token } }, {})).toBe(true);
+    for (const t of rodou(/UPDATE t SET\s+Falhas = CASE/)) expect(t.inputs).toMatchObject({ m: 20, c: "SENHA", lim: senhas.LIMITE_FALHAS });
+  });
+  test("confirmar (a chave de quem a cadastrou) continua valendo", async () => {
+    espiar(segundoFator, "conferirUso", async () => ({ sucesso: true, chaveId: 1 }));
+    const r = await chamar(hChaves, { acao: "confirmar", corpo: { resposta: { id: "Y3JlZA" } }, token: sessaoGeral() });
+    expect(auth.getSessao(r.body.token).fator.via).toBe("CHAVE");
   });
   test("confirmar/senha sem a senha, ou com lixo: 400", async () => {
     for (const corpo of [{}, { senha: 123 }, { senha: "" }, { senha: "x".repeat(201) }]) {
@@ -260,28 +135,29 @@ describe("a confirmação reforçada: na Geral a chave; nos outros cargos, a sen
     expect(r.body.token).toBeUndefined();
     expect(enviarEmailNotificacao).not.toHaveBeenCalled();
   });
-  test("cadastrar, remover e tirar as chaves de alguém pedem a confirmação recente (na Geral, só a chave vale): 428 antes de tocar o banco", async () => {
+  test("cadastrar, remover e tirar as chaves de alguém pedem a confirmação recente: 428 antes de tocar o banco", async () => {
     const admin = { concessoes: [{ origem: "PROPRIA", permissoes: ["permissoes", "financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }], nivel: "GLOBAL" };
     const casos = [
-      [sessaoGeral(admin), "CHAVE"],                                                              // o aparelho lembrado (fator NENHUM)
-      [sessaoGeral({ ...admin, fator: { via: "SENHA", em: Date.now() - 1000 } }), "CHAVE"],       // na Geral, a senha não vale como confirmação
-      [sessaoGeral({ ...admin, fator: { via: "CHAVE", em: Date.now() - 11 * 60000 } }), "CHAVE"], // a chave de 11 minutos atrás já venceu
-      [sessaoLocal(), "SENHA"]
+      [sessaoGeral(admin), true],                                                                // o aparelho lembrado (fator NENHUM)
+      [sessaoGeral({ ...admin, fator: { via: "SENHA", em: Date.now() - 11 * 60000 } }), true],   // a senha de 11 minutos atrás já venceu
+      [sessaoGeral({ ...admin, fator: { via: "CHAVE", em: Date.now() - 11 * 60000 } }), true],   // a chave de 11 minutos atrás já venceu
+      [sessaoLocal(), false]
     ];
-    for (const [token, com] of casos) {
+    for (const [token, geral] of casos) {
       for (const [acao, corpo] of [["registrar/opcoes", {}], ["registrar", { resposta: {}, apelido: "x" }], ["remover", { chaveId: 1 }], ["admin/remover", { membroId: 21, motivo: "perdeu" }]]) {
-        if (acao === "admin/remover" && com === "SENHA") continue;                 // (só o nível geral chega a esta ação)
+        if (acao === "admin/remover" && !geral) continue;                 // (só o nível geral chega a esta ação)
         mockConsultas = [];
         const r = await chamar(hChaves, { acao, corpo, token });
-        expect([acao, com, r.status, r.body.confirmarCom]).toEqual([acao, com, 428, com]);
+        expect([acao, r.status, r.body.precisaFator]).toEqual([acao, 428, true]);
         expect(mockConsultas).toHaveLength(0);
       }
     }
-    // confirmada pela chave agora: o cadastro segue
+    // confirmada agora, pela chave ou pela senha: o cadastro segue
     espiar(segundoFator, "opcoesDeCadastro", async () => ({ opcoes: { challenge: "abc" } }));
-    const ok = await chamar(hChaves, { acao: "registrar/opcoes", token: sessaoGeral({ fator: { via: "CHAVE", em: Date.now() - 1000 } }) });
-    expect(ok.status).toBe(200);
-    expect(ok.body.opcoes).toEqual({ challenge: "abc" });
+    for (const via of ["CHAVE", "SENHA"]) {
+      const ok = await chamar(hChaves, { acao: "registrar/opcoes", token: sessaoGeral({ fator: { via, em: Date.now() - 1000 } }) });
+      expect([via, ok.status, ok.body.opcoes]).toEqual([via, 200, { challenge: "abc" }]);
+    }
   });
 
   // O aparelho perdido (a reconferência do portão, 03/12/2026): tirar a chave também encerra os aparelhos lembrados (e as sessões abertas) da pessoa —

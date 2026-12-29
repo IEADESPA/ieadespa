@@ -317,7 +317,7 @@ async function carregarChavesAcessoAdminAcao() {
 }
 
 async function removerChavesAcessoAdminAcao(membroId) {
-  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). Na Geral, a próxima entrada com a senha pede o cadastro da chave do aparelho novo.", "Motivo", "");
+  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). A pessoa continua entrando com a senha.", "Motivo", "");
   if (!motivo) return;
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso/admin/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membroId: Number(membroId), motivo: String(motivo).trim() }) });
   const data = await res.json().catch(() => ({ sucesso: false, mensagem: "Resposta inválida." }));

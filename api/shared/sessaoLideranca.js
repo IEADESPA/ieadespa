@@ -1,5 +1,5 @@
 // shared/sessaoLideranca.js (vD.4, 07/10/2026) — a sessão da LIDERANÇA: as linhas de cargo da pessoa e o crachá (concessões, escopo, termos).
-// Login novo (#120, 03/12/2026): quem chama é shared/entradaPessoa.js (auth/entrar, auth/criar-senha, auth/segundo-fator, auth/renovar).
+// Login novo (#120, 03/12/2026): quem chama é shared/entradaPessoa.js (auth/entrar, auth/criar-senha, auth/renovar).
 // FASE 10, a Estrutura, F5 (04/12/2026): o cargo da Estrutura que vale hoje (o termo de posse aceito e os 90 dias de membro: shared/acessoPeloCargo.js)
 // entra na sessão como uma concessão por mandato (origem "CARGO"), junto com a do papel; quem não tem linha de Lideranca e tem cargo que vale entra pela
 // concluirLoginPeloCargo, só com elas.
@@ -15,7 +15,7 @@ const acessoPeloCargo = require("./acessoPeloCargo");
 
 // Todas as linhas de Lideranca da matrícula (uma pessoa pode ter mais de um cargo), só de quem está ATIVO no rol de membros: a mesma regra da entrada
 // por PIN e do código por e-mail (MembroEntrar, ConfirmarCodigoAcessoMembro). Quem sai do rol ativo (inativo, licença...) perde as sessões na hora
-// (GestaoPessoas) e não volta a entrar pela senha. Sem linha, o login responde como para quem não é da liderança. Serve às duas etapas (`reler`).
+// (GestaoPessoas) e não volta a entrar pela senha. Sem linha, o login responde como para quem não é da liderança.
 async function buscarLiderancas(pool, matricula) {
   const result = await pool.request().input("mat", sql.Int, matricula).query(`
     SELECT l.MembroId AS membroId, l.PapelId AS papelId, l.EscopoTipo AS escopoTipo, l.EscopoId AS escopoId,
@@ -34,12 +34,6 @@ async function buscarLiderancas(pool, matricula) {
 
 // (Login novo, #120: a escolha do cargo pela senha saiu — a senha é uma por pessoa; com mais de um cargo, shared/entradaPessoa.escolherCargo fica com o de
 // maior alcance, fora os que acabaram.)
-
-// A segunda etapa recebe só a matrícula e o cargo pelo bilhete; a linha é relida do banco (nada de permissão vem do bilhete).
-async function reler(pool, { membroId, papelId, escopoTipo, escopoId }) {
-  const linhas = await buscarLiderancas(pool, membroId);
-  return linhas.find((l) => l.papelId === papelId && l.escopoTipo === escopoTipo && String(l.escopoId) === String(escopoId)) || null;
-}
 
 // O cargo que acabou (AtivoAte no passado; o dia de Brasília, como o login): o fim do mandato, a Extensão fechada, a congregação juntada ou a Medida Cautelar
 // de suspensão do acesso (Art. 45 §1º, I, que grava ontem). Fica fora da sessão; só a medida barra a entrada (shared/entradaPessoa.cargoDaPessoa, #207).
@@ -88,10 +82,9 @@ async function concluirLogin(pool, req, lideranca, { fator, sid = null }) {
 }
 
 // F5 — quem entra SÓ pelo cargo da Estrutura (sem linha de Lideranca): a sessão da liderança com as concessões dos mandatos que valem hoje (`acesso`, de
-// acessoPeloCargo.lerAcessoDoCargo) e as delegações recebidas. Duas decisões (diário da Estrutura, 04/12/2026; para ele confirmar):
-//  - sem o termo de confidencialidade antigo (v2.7) na entrada: a parte 2 do termo de posse (LGPD), aceita com a senha, é o mesmo compromisso, e sem ela
-//    o cargo não dá acesso (nada assinado duas vezes). O cargo da Geral (#242) não tem termo de posse: para ele, o termo de confidencialidade vale na entrada;
-//  - a delegação não passa o que pede a chave do aparelho (o Conselho Fiscal, auth.PERMISSOES_COM_CHAVE): esta entrada é só com a senha (falha fechada).
+// acessoPeloCargo.lerAcessoDoCargo) e as delegações recebidas.
+// Sem o termo de confidencialidade antigo (v2.7) na entrada: a parte 2 do termo de posse (LGPD), aceita com a senha, é o mesmo compromisso, e sem ela
+// o cargo não dá acesso (nada assinado duas vezes). O cargo da Geral (#242) não tem termo de posse: para ele, o termo de confidencialidade vale na entrada.
 // `pessoa` = { membroId, nome }.
 async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = null }) {
   const hoje = hojeBrasilia();
@@ -101,8 +94,7 @@ async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = 
     acesso.nivel === "GLOBAL" ? termosPendentes(pool, sql, pessoa.membroId, "GLOBAL") : []
   ]);
   const semExpiradas = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) });
-  const semChave = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !auth.PERMISSOES_COM_CHAVE.includes(p)) });
-  const delegadas = delegados.concessoes.map(semExpiradas).map(semChave).filter((c) => c.permissoes.length > 0);
+  const delegadas = delegados.concessoes.map(semExpiradas).filter((c) => c.permissoes.length > 0);
   const concessoes = [...acesso.concessoes.map(semExpiradas), ...delegadas];
   return abrirSessaoDaLideranca(pool, req, { membroId: pessoa.membroId, nome: pessoa.nome, tipo: acesso.tipo, nivel: acesso.nivel, concessoes, pendentes,
     delegacoesAtivas: delegados.delegacoesAtivas, fator, sid });
@@ -143,4 +135,4 @@ async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, 
   };
 }
 
-module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo };
+module.exports = { buscarLiderancas, suspensa, concluirLogin, concluirLoginPeloCargo };

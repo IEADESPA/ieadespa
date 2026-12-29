@@ -224,10 +224,9 @@ describe("a entrada monta uma concessão por cargo e por delegação", () => {
   test("tela: cargo Global de escopo limitado + delegação Departamental de escopo TODAS NÃO é geral (nível e escopo de concessões diferentes)", async () => {
     quando(/FROM Lideranca l\s+JOIN Papeis p ON p\.PapelId = l\.PapelId\s+JOIN MembroReferencia m/, [{ membroId: 5, escopoTipo: "AREA", escopoId: 3, departamentoId: null, ativoAte: null, papelNome: "Secretário", papelNivel: "GLOBAL", permissoesStr: "pessoas,reunioes", nome: "Pr. João", ativo: 1 }]);
     banco({ delegacoes: [delegacao({ papelNome: "Líder Geral de Departamento", papelNivel: "DEPARTAMENTO", permissoesStr: "pessoas" })] });
-    // a Geral passa pela chave do aparelho antes da sessão (authEntrar.test.js): aqui, a sessão que a etapa da chave conclui
     const pool = await require("../db").getPool();
     const { cargo } = await entrada.cargoDaPessoa(pool, 5);
-    const { body } = await entrada.concluir(pool, { headers: {} }, { membroId: 5, nome: "Pr. João" }, cargo, { fator: { via: "CHAVE", em: Date.now() } });
+    const { body } = await entrada.concluir(pool, { headers: {} }, { membroId: 5, nome: "Pr. João" }, cargo, { fator: { via: "SENHA", em: Date.now() } });
     expect(body).toMatchObject({ sucesso: true, nivel: "GLOBAL", escopo: "TODAS", geral: false });
   });
   test("a delegação vale até o fim dela OU do mandato do cargo delegado, o que vier primeiro", async () => {

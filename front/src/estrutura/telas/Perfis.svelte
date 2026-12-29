@@ -3,7 +3,10 @@
      de ligar e, só para ler, as funções que cada módulo ligado traz no nível do cargo. "Salvar o perfil" vale na hora (o servidor derruba as sessões de
      quem está no cargo, que entra de novo com o perfil novo e a mesma senha); "Quem tem este cargo" abre a lista ali mesmo. No celular: a lista e, ao
      tocar, o cargo; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também "Quem tem este cargo", o que o cargo não vê
-     e, no "e mais N", as outras funções do módulo. O cargo da Geral (#242) é só para ler: o acesso dele é o do papel, em Permissões › Papéis. -->
+     e, no "e mais N", as outras funções do módulo.
+     As despesas da congregação (#137, a resposta de 18/12/2026): nos cargos da congregação e da área, uma chave própria abaixo dos módulos, com
+     "Cadastra e acompanha" ou "Só vê"; não abre o Financeiro.
+     O cargo da Geral (#242) é só para ler: o acesso dele é o do papel, em Permissões › Papéis. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -13,11 +16,14 @@
   import Chip from "../../comum/Chip.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import Interruptor from "../partes/Interruptor.svelte";
+  import Opcoes from "../../comum/Opcoes.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
   import { ir } from "../estado.svelte";
-  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas } from "../perfis";
+  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, ORDEM, despesasDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
+    from "../perfis";
+  import type { DespesasDoPerfil } from "../perfis";
   import type { ModuloDoPerfil, PerfilDoCargo, PerfisDosCargos, PerfilSalvo, QuemTemOCargo } from "../tipos";
 
   interface Props { celular: boolean }
@@ -49,9 +55,17 @@
   let ligados = $state<ModuloDoPerfil[]>([]);
   let salvando = $state(false);
   $effect(() => { ligados = escolhido ? [...escolhido.modulos] : []; });
-  const naOrdem = (lista: readonly ModuloDoPerfil[]) => MODULOS.map((m) => m.chave).filter((k) => lista.includes(k));
+  const naOrdem = (lista: readonly ModuloDoPerfil[]) => ORDEM.filter((k) => lista.includes(k));
   function alternar(m: ModuloDoPerfil) {
     ligados = ligados.includes(m) ? ligados.filter((x) => x !== m) : naOrdem([...ligados, m]);
+  }
+  // as despesas: ligar começa em "Cadastra e acompanha"; a escolha troca uma pela outra (nunca as duas)
+  const semDespesas = (lista: readonly ModuloDoPerfil[]) => lista.filter((x) => x !== "despesas" && x !== "despesas_ver");
+  function alternarDespesas() {
+    ligados = despesasDe(ligados) ? semDespesas(ligados) : naOrdem([...ligados, "despesas"]);
+  }
+  function escolherDespesas(v: DespesasDoPerfil) {
+    ligados = naOrdem([...semDespesas(ligados), v]);
   }
 
   async function salvar() {
@@ -183,6 +197,20 @@
       </button>
     {/each}
   </div>
+  {#if c.nivel !== "GERAL"}
+    {@const desp = despesasDe(ligados)}
+    <div class="desp" class:celular>
+      <button type="button" class="mod" class:on={!!desp} role="switch" aria-checked={!!desp} onclick={alternarDespesas}>
+        {#if celular}
+          <span class="mod-nome">Despesas</span><span class="mod-sub">{desp === "despesas" ? "cadastra" : desp ? "só vê" : "não entra"}</span>
+        {:else}
+          <span class="mod-txt"><span class="mod-nome">Despesas</span><span class="mod-sub">{desp === "despesas" ? "cadastra e acompanha, sem o Financeiro" : desp ? "só vê" : "não entra"}</span></span>
+        {/if}
+        <Interruptor ligado={!!desp} />
+      </button>
+      {#if desp}<Opcoes rotulo="As despesas do cargo" opcoes={DESPESAS} valor={desp} onescolher={escolherDespesas} pequenas />{/if}
+    </div>
+  {/if}
 {/snippet}
 
 <!-- salvar (a congregação e a área) ou, na Geral, onde se muda -->
@@ -281,9 +309,8 @@
   .ic { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: #DCFCE7; color: #15803D; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
-  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* no celular, o nome e a linha de baixo quebram em vez de cortar com "…" (#163, I-4 do portão: nomes do tamanho real a 360 px) */
-  .celular .txt small { white-space: normal; overflow-wrap: anywhere; }
+  /* o nome e a linha de baixo quebram em vez de cortar com "…": no celular (#163, nomes do tamanho real a 360 px) e no notebook ("Membros e Estrutura · vê o Financeiro") */
+  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow-wrap: anywhere; }
   .seta { color: var(--sv-link); display: flex; flex: none; }
   .novo { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 2px 0; cursor: pointer; white-space: nowrap; }
   .novo:disabled { cursor: not-allowed; opacity: .55; }
@@ -303,6 +330,10 @@
   .modulos.celular .mod + .mod { border-top: 1px solid var(--sv-linha); }
   .modulos.celular .mod-nome { flex: 1; font-weight: 600; }
   .mod:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
+  .desp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center; }
+  .desp.celular { display: flex; flex-direction: column; align-items: stretch; gap: 6px; border-top: 1px solid var(--sv-linha); }
+  .desp.celular .mod { border: 0; border-radius: 0; background: transparent; padding: 0; min-height: 35px; }
+  .desp.celular .mod-nome { flex: 1; font-weight: 600; }
   .caixas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .caixas.celular { grid-template-columns: 1fr; }
   .caixa { border: 1px solid var(--sv-borda); border-radius: 12px; background: var(--sv-fundo); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }

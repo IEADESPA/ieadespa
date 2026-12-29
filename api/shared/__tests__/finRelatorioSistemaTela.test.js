@@ -70,10 +70,10 @@ describe("o relatório de uma congregação (r37: a congregação e o Conselho F
       { rotulo: "Oferta de culto", sub: "9 lançamentos", valor: "R$ 1.260,00", tipo: "" },
       { rotulo: "Oferta voluntária", sub: "junto do dízimo, 14 folhas", valor: "R$ 280,00", tipo: "" },
       { rotulo: "Arrecadado em janeiro", sub: "nos 3 repasses", valor: "R$ 16.920,00", tipo: "soma" },
-      { rotulo: "Despesas congregacionais", sub: "descontadas antes da parte da Geral", valor: "– R$ 1.250,00", tipo: "" },
+      { rotulo: "Despesas congregacionais", sub: "saem antes de dividir", valor: "– R$ 1.250,00", tipo: "" },
       { rotulo: "Líquido", sub: "", valor: "R$ 15.670,00", tipo: "soma" },
       { rotulo: "A parte da Geral (60% do líquido)", sub: "saiu do saldo de Vila Nova na Geral a cada repasse conferido", valor: "R$ 9.402,00", tipo: "geral" },
-      { rotulo: "O resto, de Vila Nova", sub: "40% do líquido e o dinheiro das despesas congregacionais", valor: "R$ 7.518,00", tipo: "resto" }]);
+      { rotulo: "O resto, de Vila Nova", sub: "40% do líquido", valor: "R$ 6.268,00", tipo: "resto" }]);
     // no celular, sem as linhas de baixo
     expect(T.linhasDoDinheiro(REL, true).every((l) => l.sub === "")).toBe(true);
     // 1 lançamento, 1 folha; o fechamento provisório (as despesas ainda fora do sistema) e sem despesa

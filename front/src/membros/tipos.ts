@@ -194,6 +194,7 @@ export interface PreCadastro {
   readonly telefone?: string | null;
   readonly dataNascimento?: string | null;
   readonly sexo?: string | null;
+  readonly estadoCivil?: string | null;
   readonly situacao: string;
   readonly pendencias?: readonly Pendencia[];
   readonly matricula?: number | null;
@@ -201,12 +202,16 @@ export interface PreCadastro {
   readonly repetido?: Repetido | null;
   readonly criadoEm: string;
   readonly decididoEm?: string | null;
+  /** só no descartado: por que, e o nome de quem descartou */
+  readonly motivoDescarte?: string | null;
+  readonly descartadoPor?: string | null;
   readonly versao?: string;
   readonly podeResolver?: boolean;
   /** a própria pessoa foi chamada a completar pelo e-mail e ainda não respondeu (migração 183) */
   readonly pedidoPessoa?: { readonly em: string; readonly expiraEm: string; readonly vencido: boolean } | null;
 }
-export interface PaginaPreCadastros { readonly itens: readonly PreCadastro[]; readonly total: number }
+/** `hoje`: só na caixa "sozinhos" (o total é o dos últimos 7 dias; hoje, os do dia de Belém) */
+export interface PaginaPreCadastros { readonly itens: readonly PreCadastro[]; readonly total: number; readonly hoje?: number }
 
 export interface CampoSugestao {
   readonly campoId: number;

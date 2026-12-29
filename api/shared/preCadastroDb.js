@@ -87,7 +87,7 @@ async function travar(rq, recurso, esperaMs = matriculaNova.ESPERA_TRAVA_MS, { c
   if (Number(r.recordset[0].rc) < 0) throw comPrazo ? new PrazoEsgotado() : new TravaNaoVeio();
 }
 
-// O hash truncado de quem enviou pelo site (o site manda um identificador do visitante; aqui guardamos só 16 letras do hash, nunca o valor em claro).
+// O hash truncado da conexão de quem enviou pelo site (o site manda o endereço; aqui guardamos só 16 letras do hash, nunca o valor em claro).
 // HMAC com o segredo do servidor (revisão de 20/11/2026): o hash simples de um IP se desfaz testando os 2^32 endereços
 const hashOrigem = (v) => (typeof v === "string" && v.trim() ? crypto.createHmac("sha256", String(process.env.AUTH_SECRET || "")).update(`precad:${v.trim().slice(0, 128)}`).digest("hex").slice(0, 16) : null);
 
@@ -116,11 +116,14 @@ const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome
   p.Email, p.Telefone, CONVERT(varchar(10), p.DataNascimento, 120) AS DataNascimento, p.Sexo, p.EstadoCivil, p.Situacao, p.Pendencias, p.MembroIdResultado,
   p.MembroIdRepetido, mr.Nome AS RepetidoNome, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
   p.RepeticaoConferida, p.CriadoEm, p.AtualizadoEm, p.DecididoEm, p.DecididoComo, p.MotivoDescarte, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS Versao,
-  p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
+  dp.Nome AS DecididoPorNome, p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
 const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
   LEFT JOIN MembroReferencia mr ON mr.MembroId = p.MembroIdRepetido LEFT JOIN Congregacoes cr ON cr.CongregacaoId = mr.CongregacaoId
-  LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId`;
+  LEFT JOIN ExtensoesTenda er ON er.ExtensaoId = mr.ExtensaoId LEFT JOIN MembroReferencia dp ON dp.MembroId = p.DecididoPor`;
 
+// O descartado menor de idade, ou sem a data de nascimento (pode ser menor), vai à tela sem o contato: para achar um engano, bastam o nome,
+// o motivo e quem descartou.
+const podeSerMenor = (l) => { const anos = regras.idadeEm(l.DataNascimento, hojeBrasilia()); return anos === null || anos < 18; };
 // Uma linha para a tela. A ficha repetida só aparece (matrícula e nome) para quem a alcança; para os outros, só "está fora do seu escopo: foi à Secretaria Geral".
 function mapear(l, visao) {
   const pend = regras.lerPendencias(l.Pendencias);
@@ -137,6 +140,7 @@ function mapear(l, visao) {
     situacao: l.Situacao, pendencias: regras.pendenciasComRotulo(pend), matricula: l.MembroIdResultado == null ? null : Number(l.MembroIdResultado), repetido,
     responsavelConfirmado: !!l.ResponsavelConfirmado, repeticaoConferida: !!l.RepeticaoConferida, criadoEm: l.CriadoEm, decididoEm: l.DecididoEm,
     decididoComo: l.DecididoComo, motivoDescarte: l.MotivoDescarte, versao: l.Versao,
+    ...(l.Situacao === "DESCARTADO" ? { descartadoPor: l.DecididoPorNome || null, ...(podeSerMenor(l) ? { email: null, telefone: null } : {}) } : {}),
     // a pessoa foi chamada a completar pelo e-mail (migração 183) e ainda não respondeu: a coluna "a pessoa completa" da esteira
     pedidoPessoa: l.PedidoPessoaEm && !l.PedidoPessoaRespondidoEm ? { em: l.PedidoPessoaEm, expiraEm: l.PedidoPessoaExpiraEm, vencido: !!l.PedidoPessoaVencido } : null,
     podeResolver: !!visao && ["PENDENTE", "CORRECAO"].includes(l.Situacao) && (ehGeral(visao) || secretariaLocalDe(visao, l.CongregacaoNome)) };
@@ -227,6 +231,9 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
       const candidatos = (await rq().input("n", sql.Date, dados.dataNascimento).query("SELECT MembroId, Nome FROM MembroReferencia WHERE DataNascimento = @n")).recordset;
       if (candidatos.some((c) => regras.nomesParecidos(c.Nome, dados.nome))) pend.push("POSSIVEL_REPETICAO");
     }
+
+    // quem vem pelo site não entra sozinho (28/12/2026): sem outra pendência, espera a secretaria aceitar (porQuem: alguém dela está aceitando ou completando)
+    if (l.Origem === "SITE" && porQuem == null && !pend.length) pend.push("VEIO_DO_SITE");
 
     const gravarEstado = async (sit, pendencias, mr, pr) => {
       await rq().input("id", sql.Int, id).input("s", sql.NVarChar(12), sit).input("p", sql.NVarChar(300), pendencias.length ? pendencias.join(",") : null)
@@ -322,15 +329,15 @@ const TRAVA_DO_SITE = "precad-site:limites";
 
 // Grava o pré-cadastro do site NUMA transação, debaixo de uma trava só do formulário público (sp_getapplock, dona a transação), na ordem:
 //  1. o mesmo envio já gravado (EnvioId)? devolve ele, sem contar nem gravar de novo (o reenvio depois de um prazo esgotado não duplica);
-//  2. a contagem da última hora (de quem enviou, e no total) — o limite mora no banco e vale para todas as instâncias;
+//  2. a contagem da última hora (da conexão, e no total) — o limite mora no banco e vale para todas as instâncias;
 //  3. a gravação.
 // Revisão de 20/11/2026: a contagem e a gravação andavam separadas e uma rajada passava dos limites. A trava serializa só os envios do site (alguns
-// milissegundos cada; o limite é de 200 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
+// milissegundos cada; o limite é de 600 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
 // UX_PreCadastros_Envio (migração 184) é a última trava do envio repetido.
 // ate: o PRAZO (o fim do tempo fixo da resposta menos a folga). A gravação que não couber nele é desfeita e sai PrazoEsgotado: nada gravado, e a rota
 // responde "envie de novo" no mesmo tempo fixo (o reenvio do mesmo envio não duplica, se a confirmação tiver chegado ao banco no último instante).
 // Devolve { id, repetido, avaliado } (avaliado: o processamento já passou por ele — não está PENDENTE sem pendência) ou { limite: true }.
-async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, porVisitanteHora, totalHora, esperaMs = 10000, ate = null }) {
+async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, porConexaoHora, totalHora, esperaMs = 10000, ate = null }) {
   if (typeof envioId !== "string" || !ENVIO_ID.test(envioId)) throw new Error("inserirDoSite: envioId inválido");
   const lerRepetido = async (rq) => {
     const l = (await rq().input("e", sql.Char(32), envioId).query("SELECT PreCadastroId, Situacao, Pendencias FROM PreCadastros WHERE EnvioId = @e")).recordset[0];
@@ -344,7 +351,7 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
       const c = (await rq().input("h", sql.Char(16), origemHash).query(`
         SELECT COUNT(*) AS total, SUM(CASE WHEN @h IS NOT NULL AND OrigemHash = @h THEN 1 ELSE 0 END) AS daOrigem
         FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())`)).recordset[0];
-      if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porVisitanteHora)) return { limite: true };
+      if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porConexaoHora)) return { limite: true };
       const r = await rq().input("c", sql.Int, dados.congregacaoId)
         .input("nome", sql.NVarChar(200), dados.nome).input("cpf", sql.Char(11), dados.cpf).input("email", sql.NVarChar(150), dados.email)
         .input("tel", sql.NVarChar(20), dados.telefone).input("nasc", sql.Date, dados.dataNascimento).input("sexo", sql.NChar(1), dados.sexo)
@@ -423,19 +430,32 @@ async function descartar(pool, { id, papel, por, motivo, versaoLida }) {
 
 // ---------------------------------------------------------------- a fila (listar), no escopo
 const POR_PAGINA_MAX = 50;
+// A tela da fila pede sempre do começo, com o "Ver mais" aumentando o tamanho (50, 100, 150...): numa leitura só, quem sai da fila no meio não faz ninguém
+// ser pulado nem repetido (com páginas separadas, faria). O teto é o que a esteira mostra de uma vez.
+const TETO = { fila: 1000, sozinhos: 1000, descartados: 1000 };
 async function listar(pool, visao, { caixa = "fila", pagina = 1, porPagina = 30 } = {}) {
   const pg = Math.min(Math.max(parseInt(pagina, 10) || 1, 1), 100000);
-  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), POR_PAGINA_MAX);
+  const pp = Math.min(Math.max(parseInt(porPagina, 10) || 30, 1), TETO[caixa] || POR_PAGINA_MAX);
   const pedido = pool.request();
   const condEscopo = ehGeral(visao) ? null : await condicaoSqlEscopoCongregacao(pool, visao, pedido, "p.CongregacaoId");
   if (condEscopo === "") return { itens: [], total: 0, pagina: pg, porPagina: pp };
-  const situacoes = caixa === "aceitos" ? "N'ACEITO'" : caixa === "descartados" ? "N'DESCARTADO'" : ABERTAS;
-  const onde = `WHERE p.Situacao IN (${situacoes})${condEscopo ? ` AND ${condEscopo}` : ""}`;
+  // #281: "sozinhos" = o aceite automático dos últimos 7 dias, os mais novos primeiro, e quantos deles são de hoje (contados aqui: a página tem teto).
+  // #100: com eles, quem veio pelo site e a secretaria aceitou: também espera que ela passe a matrícula. "descartados": os dos mesmos 7 dias, para achar um engano
+  const sozinhos = caixa === "sozinhos", dos7Dias = sozinhos || caixa === "descartados";
+  const situacoes = sozinhos || caixa === "aceitos" ? "N'ACEITO'" : caixa === "descartados" ? "N'DESCARTADO'" : ABERTAS;
+  const onde = `WHERE p.Situacao IN (${situacoes})${sozinhos ? " AND (p.DecididoComo = N'AUTOMATICO' OR p.Origem = N'SITE')" : ""}${dos7Dias ? " AND p.DecididoEm >= @desde" : ""}${condEscopo ? ` AND ${condEscopo}` : ""}`;
+  const ordem = dos7Dias ? "p.DecididoEm DESC, p.PreCadastroId DESC" : "CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId";
+  if (dos7Dias) {
+    const janela = regras.janelaDosSozinhos();
+    pedido.input("desde", sql.DateTime2, janela.desde);
+    if (sozinhos) pedido.input("hoje", sql.DateTime2, janela.hoje);
+  }
   pedido.input("pular", sql.Int, (pg - 1) * pp).input("trazer", sql.Int, pp);
-  const r = await pedido.query(`SELECT COUNT(*) AS total FROM PreCadastros p ${onde};
-    SELECT ${COLUNAS} ${DE} ${onde} ORDER BY CASE p.Situacao WHEN N'CORRECAO' THEN 0 ELSE 1 END, p.CriadoEm, p.PreCadastroId OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
+  const r = await pedido.query(`SELECT COUNT(*) AS total${sozinhos ? ", COUNT(CASE WHEN p.DecididoEm >= @hoje THEN 1 END) AS hoje" : ""} FROM PreCadastros p ${onde};
+    SELECT ${COLUNAS} ${DE} ${onde} ORDER BY ${ordem} OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
   const itens = r.recordsets[1].filter((l) => visivelPara(visao, l)).map((l) => mapear(l, visao));   // segunda trava (o banco filtrou pela união dos escopos)
-  return { itens, total: Number(r.recordsets[0][0].total), pagina: pg, porPagina: pp };
+  const { total, hoje } = r.recordsets[0][0];
+  return { itens, total: Number(total), pagina: pg, porPagina: pp, ...(sozinhos ? { hoje: Number(hoje) } : {}) };
 }
 // Os que EU lancei (o professor/líder acompanha só os seus: o nome e a situação — sem CPF nem contato).
 async function meus(pool, membroId) {

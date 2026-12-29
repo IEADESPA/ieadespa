@@ -3,10 +3,12 @@
 //  - só o ESSENCIAL para não duplicar: nome, CPF, e-mail (para criar a senha), telefone (opcional), nascimento, sexo e estado civil; pelo site, a congregação.
 //    O DEPARTAMENTO não é pedido (sai da idade, do sexo e do estado civil);
 //  - quem chega com o mínimo obrigatório completo e SEM pendência ENTRA SOZINHO (aceite automático, com a matrícula gerada); na fila fica só quem tem pendência;
+//  - quem vem pelo SITE não entra sozinho (28/12/2026): completo e sem repetição, fica na fila com a pendência VEIO_DO_SITE até a secretaria aceitar;
 //  - a pessoa entra como CONGREGADO (ainda não é membro: a membresia vem pelo batismo/recepção, como sempre);
 //  - menor de 18 anos não entra sozinho: a secretaria confirma o consentimento do responsável (LGPD, art. 14) antes de aceitar.
 const ficha = require("./fichaMembro");
 const dadosUnicos = require("./dadosUnicos");
+const { hojeBrasilia, instanteDeBrasilia } = require("./dataBrasilia");
 
 const ORIGENS = new Set(["SITE", "LIDER", "SECRETARIA"]);
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
@@ -37,6 +39,7 @@ const PENDENCIAS = {
   POSSIVEL_REPETICAO: { rotulo: "Nome e nascimento parecidos com uma ficha que já existe: conferir se é a mesma pessoa", quem: "a secretaria local" },
   CPF_REPETIDO: { rotulo: "Este CPF já está numa ficha: corrigir junto com o cadastro mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
   CPF_EM_OUTRO_PRECADASTRO: { rotulo: "Este CPF já está noutro pré-cadastro aberto: corrigir junto com o mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
+  VEIO_DO_SITE: { rotulo: "Veio pelo site: confira os dados e aceite", quem: "a secretaria local" },
   // #124 (04/12/2026, "tudo trava"): o nome completo, o e-mail e o celular não repetem entre as fichas
   NOME_REPETIDO: { rotulo: "Este nome completo já é de uma ficha: se for a mesma pessoa, use a ficha que já existe; se não, corrija o nome", quem: "a secretaria local ou a Secretaria Geral" },
   EMAIL_REPETIDO: { rotulo: "Este e-mail já está numa ficha: corrija o e-mail (ou, se for a mesma pessoa, use a ficha que já existe)", quem: "a secretaria local ou a Secretaria Geral" },
@@ -45,6 +48,8 @@ const PENDENCIAS = {
 
 const MSG = {
   RECEBIDO: "Recebemos o seu cadastro. A secretaria da congregação vai conferir e falar com você.",
+  // quem completou pelo link do e-mail: a mesma resposta em todos os casos; nenhum e-mail sai depois dela (#281)
+  COMPLETOU: "Recebemos o seu cadastro. A secretaria da sua congregação vai conferir e falar com você: é ela quem passa a matrícula do primeiro acesso.",
   QUEM_LANCA: "Pré-cadastro é feito pela secretaria, pelo professor da EBD ou pela liderança da congregação.",
   QUEM_RESOLVE: "Quem completa, aceita ou descarta é a secretaria da congregação (ou a Secretaria Geral). A área acompanha.",
   SO_GERAL_CONGREGACAO: "Só a Secretaria Geral muda a congregação de um pré-cadastro.",
@@ -126,6 +131,12 @@ function lerEntrada(corpo, { exigirTudo = false, hojeISO } = {}) {
   return { ok: true, dados };
 }
 
+// Quem entrou sozinho fica à vista da secretaria (que passa a matrícula) por 7 dias de Belém, contando hoje (#281): o começo de hoje e o da janela.
+function janelaDosSozinhos(agora = new Date()) {
+  const hoje = instanteDeBrasilia(`${hojeBrasilia(agora)}T00:00`);
+  return { hoje, desde: new Date(hoje.getTime() - 6 * 86400000) };
+}
+
 // Os campos que faltam (as pendências de campo), na ordem do formulário.
 function pendenciasDeCampo(d) {
   const p = [];
@@ -175,4 +186,4 @@ function motivoLimpo(v) {
 }
 
 module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
-  nomesParecidos, lerPendencias, pendenciasComRotulo, motivoLimpo, lerNome, lerEmail, lerTelefone };
+  nomesParecidos, lerPendencias, pendenciasComRotulo, janelaDosSozinhos, motivoLimpo, lerNome, lerEmail, lerTelefone };

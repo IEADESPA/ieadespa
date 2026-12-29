@@ -118,7 +118,7 @@ function emitidoEm(iso: string | null): string {
 type PapelBase = Omit<DadosDoRecibo, "numero" | "entregue" | "fechamento" | "nRepasses" | "doMes" | "aceitoPor" | "emitido" | "codigo" | "endereco" | "qr">;
 const base = (congregacao: { readonly nome: string; readonly area: string | null }, r: Repasse): PapelBase => ({
   congregacao: congregacao.nome, area: congregacao.area, quem: r.mandadoPor, periodo: periodoComAno(r.de, r.ate), mesNome: nomeDoMes(r.mes), mesTitulo: NomeDoMes(r.mes),
-  dizimos: r.dizimos, ofertaCulto: r.ofertaCulto, ofertaVoluntaria: r.ofertaVoluntaria, pix: r.pix, nPix: r.nPix, especie: r.especie, folhas: folhasDoPeriodo(r), ultimo: r.ultimo
+  dizimos: r.dizimos, ofertaCulto: r.ofertaCulto, ofertaVoluntaria: r.ofertaVoluntaria, pix: r.pix, nPix: r.nPix, especie: r.especie, folhas: folhasDoPeriodo(r), ultimo: r.ultimo, fixas: r.fixas
 });
 /** o recibo aceito, como o servidor mandou: os repasses do mês até este, o endereço da conferência e o QR */
 export function reciboDoServidor(x: ReciboRepasse): DadosDoRecibo {

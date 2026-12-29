@@ -298,6 +298,75 @@ module.exports = async function provarFechamento(f) {
   ok(/notas travadas 41 de 51/.test(t) && /Vila Nova 11 de 14 travadas · 1 com problema/.test(t), "área, celular: os 2 números e a lista", t.slice(0, 300));
   await fechar(s, "área, celular");
 
+  // ===== a despesa da congregação (#218, a r38 "depois") =====
+  const foto = async (s2, nome) => { if (process.env.FOTOS) await s2.page.screenshot({ path: require("path").join(process.env.FOTOS, `construido-218-${nome}.png`) }); };
+  /** o texto cortado (reticências) dentro do cartão da nota, dos avisos e das pílulas, e a página mais larga que a tela */
+  const cortados = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .conferir *, #financeiroRaiz .aviso-info *, #financeiroRaiz .pils *")]
+    .filter((e) => e.offsetParent && e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim())
+    .concat(document.documentElement.scrollWidth > innerWidth + 1 ? ["a página passa da tela"] : []));
+  const tocar = async (page, seletor, i) => { await page.evaluate((q, n) => { const e = [...document.querySelectorAll(q)][n]; if (e) e.click(); }, `#financeiroRaiz ${seletor}`, i); await calmo(page); };
+  s = await abrirCena("conselho", "notebook", "despesas");
+  t = await textoTela(s.page);
+  ok(/Esperando você \(23\)/.test(t) && /Notas de fevereiro 23/.test(t), "despesas: a fila conta a que espera a nota", t.slice(0, 400));
+  await clicar(s.page, "Despesas");
+  const desp = await s.page.$$eval("#financeiroRaiz .lin-fila", (L) => L.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
+  ok(desp.length === 4 && /^Vila Nova · Luz, conta de janeiro 12\/02 · com a nota R\$ 180,00 1 de 3$/.test(desp[0]) && /^Monte Sião · aluguel do salão 12\/02 · com a nota R\$ 900,00/.test(desp[1])
+    && /^Vila Nova · produtos de limpeza 10\/02 · falta a nota: espera para conferir R\$ 50,00/.test(desp[2]) && /^Cidade Jardim · Água/.test(desp[3]), "despesas: as 4 linhas do desenho", desp);
+  ok((await s.page.$$("#financeiroRaiz .lin-fila .quadro")).length === 4 && (await s.page.$$("#financeiroRaiz .lin-fila .quadro.falta")).length === 1,
+    "despesas: o recibo no verde e a câmera na que falta a nota");
+  t = await textoTela(s.page);
+  ok(/A despesa Luz · conta de janeiro · comum Quem pagou a Tesouraria Geral, em 12\/02 \(Conta geral, Cora\)/.test(t)
+    && /O dinheiro R\$ 180,00 do caixa de Vila Nova \(tinha R\$ 150,00\) o caixa ficou em −R\$ 30,00, a recompor/.test(t) && /Aceita 09\/02, por João da Silva \(Tesouraria Geral\)/.test(t),
+  "despesas: o cartão da luz como o desenho", t.slice(300, 1500));
+  ok(/boleto-luz-janeiro\.jpg a nota, mandada por Vila Nova/.test(t) && /comprovante-pagamento-luz\.jpg o comprovante, anexado pela Geral/.test(t) && /Conferi: está certa Achei um problema/.test(t),
+    "despesas: os dois anexos e os dois botões", t.slice(300, 1500));
+  ok(/A despesa sem a nota espera\. A de produtos de limpeza de Vila Nova fica na fila/.test(t), "despesas: o aviso da que espera a nota");
+  let cort = await cortados(s.page);
+  ok(cort.length === 0, "despesas: nada cortado no cartão", cort);
+  await foto(s, "conselho-1280");
+  for (const [i, qual] of ["nota", "comprovante"].entries()) {
+    antes = pedidos(s.api, `${P}/comprovante`).length;
+    await tocar(s.page, ".conferir .anexo button", i);
+    ped = await esperarPedido(s.api, `${P}/comprovante`, "GET", antes);
+    ok(ped && /D5/.test(JSON.stringify(ped)) && JSON.stringify(ped).includes(qual), `despesas: o "Abrir" pede ${qual}`, ped);
+  }
+  await tocar(s.page, ".lin-fila", 2);
+  t = await textoTela(s.page);
+  ok(/Falta a nota: a despesa só é conferida quando a nota chegar\./.test(t) && !/Conferi: está certa/.test(t) && /Vila Nova, reposta pela Tesouraria Geral em 10\/02 \(Pix\)/.test(t),
+    "despesas: a sem a nota abre, sem o botão de conferir", t.slice(300, 1400));
+  await tocar(s.page, ".lin-fila", 1);
+  t = await textoTela(s.page);
+  ok(/R\$ 900,00 pela Tesouraria Geral sai antes de dividir os 60% e 40%/.test(t) && !/descont/i.test(t), "despesas: a fixa sai antes de dividir", t.slice(300, 1400));
+  antes = posts(s.api, "conferir").length;
+  await clicar(s.page, "Conferi: está certa");
+  ped = await esperarPedido(s.api, `${P}/conferir`, "POST", antes);
+  ok(ped && ped.corpo.nota === "D4" && ped.corpo.voto === "CONFERE", "despesas: a conferência vai com a nota D4", ped && ped.corpo);
+  await fechar(s, "despesas, conselho, notebook");
+  for (const largura of [360, 390, 412]) {
+    s = await abrirCena("conselho", "celular", "despesas");
+    await s.page.setViewport({ width: largura, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await calmo(s.page);
+    const pils = await s.page.$$eval("#financeiroRaiz .pil", (L) => L.map((x) => x.textContent.trim()));
+    ok(pils.join() === "Todas23,Despesas4", `despesas, ${largura}: as pílulas com os números`, pils);
+    await tocar(s.page, ".pil", 1);
+    t = await textoTela(s.page);
+    ok(/Quem pagou a Geral, 12\/02/.test(t) && /o caixa ficou em −R\$ 30,00 Aceita 09\/02, João da Silva/.test(t) && /boleto-luz-janeiro\.jpg/.test(t) && /Conferi: está certa Problema/.test(t)
+      && /Sem a nota, espera\. No fechamento, o mês fecha com advertência\./.test(t), `despesas, ${largura}: o cartão, os anexos, os botões e o aviso`, t);
+    cort = await cortados(s.page);
+    ok(cort.length === 0, `despesas, ${largura}: nada cortado`, cort);
+    if (largura === 390) await foto(s, "conselho-390");
+    await fechar(s, `despesas, conselho, celular ${largura}`);
+  }
+  s = await abrirCena("conselho", "notebook", "despesas", { ataque: true });
+  await clicar(s.page, "Despesas");
+  await fechar(s, "despesas: o detalhe e o nome do arquivo com HTML ficam texto");
+  for (const tela of ["notebook", "celular"]) {
+    s = await abrirCena("geral", tela, "despesas");
+    t = await textoTela(s.page);
+    ok(/Vila Nova · produtos de limpeza/.test(t) && /falta a nota/.test(t), `despesas, geral, ${tela}: a tabela mostra a que falta a nota`, t.slice(0, 900));
+    await fechar(s, `despesas, geral, ${tela}`);
+  }
+
   // ===== o menu =====
   s = await abrir("conselho", "notebook", { fechamento: "auditoria", agora: AGORA_FECHAMENTO.auditoria });
   await s.page.evaluate(() => {

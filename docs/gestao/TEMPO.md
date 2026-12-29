@@ -83,4 +83,12 @@
 | 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
 | 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
 | 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |
-| 29/12/2026 | #305 | As tabelas antigas voltam a rolar de lado no celular (PR em rascunho) | 1,0 | ~0,3 | −0,7 |
+| 29/12/2026 | #137, #217, #218 | As despesas da congregação (PRs #223, #237 e #239), na produção; o tempo de cada uma está na issue | — | — | — |
+| 29/12/2026 | #278 | O cadastro rápido diz o que acontece de verdade (PR #286), na produção; só a construção | 1,5 | 0,3 | −1,2 |
+| 29/12/2026 | #279 | A transferência, a ficha e o cargo combinam (PR #285), na produção; só a construção | 3,0 | 0,8 | −2,2 |
+| 29/12/2026 | #281 | A fila de cadastros sem a promessa do e-mail (PR #286), na produção; só a construção | 1,5 | 0,4 | −1,1 |
+| 29/12/2026 | #287 | A fila com mais de 50 pessoas (PR #290), na produção; só a construção | 1,0 | 0,3 | −0,7 |
+| 29/12/2026 | #292 | O código por e-mail dentro do limite do serviço (PRs #293 e #301), na produção; falta a parte do site (PR #300) | 2,0 | 0,7 | −1,3 |
+| 29/12/2026 | #284 | O cargo de quem vai junto quando o ponto de culto vira congregação (PR #297), aprovado; entra em janeiro | 2,0 | 1,7 | −0,3 |
+| 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
+| 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), aprovado; espera o OK do responsável | 1,0 | 0,3 | −0,7 |

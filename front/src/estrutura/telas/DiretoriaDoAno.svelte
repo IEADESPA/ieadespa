@@ -11,7 +11,7 @@
   import Estado from "../../comum/Estado.svelte";
   import Etiq from "../partes/Etiq.svelte";
   import Mais from "../partes/Mais.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { dataBr } from "../../comum/formato";
   import { ir, inicio } from "../estado.svelte";

@@ -382,7 +382,7 @@ if (typeof describe === "function") {
       expect(ler("completar-cadastro.js")).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
     });
 
-    test("service-worker: cache novo (v152, as tabelas no celular da #305, sobre a v132 da #271), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v152, as tabelas no celular, #305), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
       expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v152";/);
       expect(sw).not.toMatch(/"\/svelte\//);

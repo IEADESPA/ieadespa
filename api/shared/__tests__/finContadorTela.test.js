@@ -12,7 +12,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "nomeDoMes", "NomeDoMes"];
 const NOMES = ["subDoAno", "tituloDoAno", "marcosDoAno", "barraDoMes", "ITENS_DO_PACOTE", "subDoPacote", "etiquetaDoPacote", "textoDoEscritorio", "linhasDoAnoPassado",
   "botaoMandar", "subDoResumo", "ABAS_DO_RESUMO", "abaAindaNao", "subDaDemonstracao", "tituloDoResultadoCelular", "totalDoResultado", "AVISO_DO_RESUMO",
-  "avisoDasCongregacoes", "tituloDaFalta", "linhasDaCongregacao", "linhaDaArea", "ordemDaArea", "notaDaArea", "planilhaDoPacote", "nomeDaPlanilha", "mandadoTexto", "notaDosRefeitos"];
+  "planilhaDoPacote", "nomeDaPlanilha", "mandadoTexto", "notaDosRefeitos"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -40,7 +40,7 @@ const RESUMO = { ...ANO, mesesDoPacote: MESES(10).slice(0, 10).map((x) => x.mes)
 describe("a Tesouraria Geral: o ano numa linha (r21-contador, perfil ano)", () => {
   test("o título e a linha de baixo: o ano e quantos meses o Conselho Fiscal fechou", () => {
     expect(T.subDoAno(ANO)).toBe("o ano de 2027 · 10 de 12 meses fechados pelo Conselho Fiscal");
-    expect(T.subDoAno({ ...ANO, fechados: 1 }, "Vila Nova")).toBe("Vila Nova · o ano de 2027 · 1 de 12 meses fechados pelo Conselho Fiscal");
+    expect(T.subDoAno({ ...ANO, fechados: 1 })).toBe("o ano de 2027 · 1 de 12 meses fechados pelo Conselho Fiscal");
     expect(T.tituloDoAno(ANO)).toBe("O ano de 2027 e a entrega");
   });
   test("os 12 meses: o fechado tem o visto; o rótulo curto e o que se lê", () => {
@@ -131,42 +131,6 @@ describe("a Tesouraria Geral: o resumo que abre ao mandar (perfil resumo)", () =
   test("o aviso do que fica fora do pacote", () => {
     expect(T.AVISO_DO_RESUMO.forte).toBe("Fica fora do pacote o que ainda não está no sistema:");
     expect(T.AVISO_DO_RESUMO.texto).toMatch(/os gastos das congregações com os 40% delas, os extratos, os comprovantes e o patrimônio/);
-  });
-});
-
-describe("a congregação e a área: o que falta no ano (perfis local e área)", () => {
-  const VN = { id: 2, nome: "Vila Nova", area: "Área 2", repasses: 31, relatorios: 9, ate: "2027-10",
-    pendentes: [{ mes: "2027-08", vaiCom: "2027-09" }, { mes: "2027-10", vaiCom: null }] };
-  const EM_DIA = { id: 5, nome: "Betel", area: "Área 2", repasses: 10, relatorios: 10, ate: "2027-10", pendentes: [] };
-  test("o aviso do alto e o título do cartão", () => {
-    expect(json(T.avisoDasCongregacoes("local", "Vila Nova"))).toEqual({ forte: "O contador é anual e quem manda o pacote é a Tesouraria Geral.",
-      texto: "Aqui está só o que falta de Vila Nova no ano. Nada precisa ser redigitado." });
-    expect(T.avisoDasCongregacoes("area", null).texto).toBe("A área vê o que falta de cada congregação para o ano ficar completo.");
-    expect(T.tituloDaFalta(2027, "local", "Vila Nova")).toBe("2027: o que falta de Vila Nova");
-    expect(T.tituloDaFalta(2027, "area", "Área 2")).toBe("2027: o que falta na Área 2");
-    expect(T.tituloDaFalta(2027, "area", null)).toBe("2027: o que falta na área");
-  });
-  test("a congregação: cada relatório que falta, os repasses e o que ainda não está no sistema (sem dado inventado)", () => {
-    expect(json(T.linhasDaCongregacao(VN, 2027))).toEqual([
-      { icone: "alerta", titulo: "O relatório de agosto", sub: "não fechou: vai junto com o de setembro" },
-      { icone: "alerta", titulo: "O relatório de outubro", sub: "o mês acabou sem o relatório fechado" },
-      { icone: "check", titulo: "Os 31 repasses de 2027", sub: "aceitos pela Tesouraria Geral" },
-      { icone: "calendario", titulo: "As notas das despesas, o extrato e os bens de Vila Nova", sub: "ainda não no sistema" }]);
-    expect(json(T.linhasDaCongregacao(EM_DIA, 2027)).slice(0, 2)).toEqual([
-      { icone: "check", titulo: "Os relatórios de 2027", sub: "todos fechados até outubro" },
-      { icone: "check", titulo: "Os 10 repasses de 2027", sub: "aceitos pela Tesouraria Geral" }]);
-    const novo = T.linhasDaCongregacao({ ...EM_DIA, repasses: 0, relatorios: 0, ate: null }, 2027);
-    expect(json(novo).map((x) => x.titulo)).toEqual(["Os relatórios de 2027", "As notas das despesas, o extrato e os bens de Betel"]);
-    expect(novo[0].sub).toBe("nenhum mês de 2027 acabou ainda");
-    expect(T.linhasDaCongregacao({ ...EM_DIA, repasses: 1 }, 2027)[1].titulo).toBe("1 repasse de 2027");
-  });
-  test("a área: cada congregação com o que falta; as que faltam primeiro", () => {
-    expect(json(T.linhaDaArea(VN))).toEqual({ pend: true, titulo: "Vila Nova", sub: "2 relatórios sem fechar: agosto e outubro" });
-    expect(json(T.linhaDaArea({ ...VN, pendentes: [VN.pendentes[1]] }))).toEqual({ pend: true, titulo: "Vila Nova", sub: "o relatório de outubro sem fechar" });
-    expect(json(T.linhaDaArea(EM_DIA))).toEqual({ pend: false, titulo: "Betel", sub: "tudo pronto até outubro" });
-    expect(T.linhaDaArea({ ...EM_DIA, ate: null }).sub).toBe("nenhum mês acabou ainda");
-    expect(T.ordemDaArea([EM_DIA, VN, { ...EM_DIA, id: 9, nome: "Canaã" }]).map((x) => x.nome)).toEqual(["Vila Nova", "Betel", "Canaã"]);
-    expect(T.notaDaArea).toBe("As notas das despesas, os extratos e os bens das congregações ainda não estão no sistema.");
   });
 });
 

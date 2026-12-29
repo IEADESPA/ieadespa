@@ -1,4 +1,4 @@
-const { permitir, contarErros, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
+const { permitir, contarErros, comAviso, chaveDoAlvo, ipDoPedido, PESSOAS_POR_CONEXAO } = require("../src/lib/rateLimit");
 const fetchComPrazo = require("../src/lib/fetchComPrazo");
 const { conferirHashAssincrono, chaveTelefone } = require("../src/lib/telefone");
 const { verificar } = require("../src/lib/contaToken");
@@ -111,7 +111,7 @@ module.exports = async function (context, req) {
   if (!validado.ok) return responder(400, { erro: validado.erro });
 
   const prova = chaveDaProva(body);
-  if (!prova) return informar(context, responder, body, validado.pagamento);
+  if (!prova) return comAviso(context, () => informar(context, responder, body, validado.pagamento));
   await contarErros(context, prova, () => informar(context, responder, body, validado.pagamento), (res) => res.status === 404);
 };
 
@@ -146,16 +146,22 @@ async function informar(context, responder, body, pagamento) {
   }
 
   const campos = camposDoAviso(pagamento);
-  const r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify(campos),
-  });
+  let r, gravado;
+  try {
+    r = await fetchComPrazo(`${DIRECTUS_URL}/items/${colecao}/${item.id}?fields=*`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(campos),
+    });
+    if (r.ok) gravado = (await r.json()).data || {};
+  } catch (erro) {
+    context.log.error(`Sem resposta ao gravar o aviso de pagamento em ${colecao}/${item.id}:`, erro?.name, erro?.message);
+    return responder(502, { erro: "O servidor demorou, e não deu para saber se o aviso ficou registrado. Atualize a página e confira antes de informar de novo." });
+  }
   if (!r.ok) {
     context.log.error(`Falha ao gravar o aviso de pagamento em ${colecao}/${item.id}: ${r.status}`);
     return responder(502, { erro: "Não foi possível registrar agora. Tente de novo em instantes." });
   }
-  const gravado = (await r.json().catch(() => ({}))).data || {};
   // O Directus IGNORA em silêncio um campo que não existe: sem o esquema v7.13 o PATCH "dá certo" e nada fica guardado. Conferir na resposta.
   if (!gravado.pagamento_informado_em) {
     context.log.error(`O aviso de pagamento não ficou gravado em ${colecao}/${item.id}: aplique site/scripts/directus-eventos-v713-esquema.mjs`);

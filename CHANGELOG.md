@@ -11,8 +11,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   minutos, em vez de "não confere", e a Minha Conta só pede para entrar de novo quando a entrada venceu.
 
 - **Site, Minha Conta:** vale só o último código enviado ao e-mail, uma vez e por até 5 tentativas. Depois disso, é só pedir outro.
-  Quem já é membro recebe por e-mail o caminho do acesso de membro. Se muitos códigos forem pedidos pela mesma internet, a página
-  avisa para tentar mais tarde ou usar a internet do celular.
+  Quem já é membro recebe por e-mail o caminho do acesso de membro. Se muitos códigos forem pedidos no mesmo Wi-Fi, a página avisa
+  para tentar mais tarde ou pelos dados móveis.
 
 ## 23/12/2026
 

@@ -143,7 +143,7 @@ let IP, IPainel;
     ],
     camiseta_itens_pedido: [10, 11, 12, 13, 14].map((pedido) => ({ pedido, tamanho: "M", quantidade: 1 })),
   };
-  const opcoes = { semEsquema: false };
+  const opcoes = { semEsquema: false, semResposta: null };
   const NOVOS = new Set(["pagamento_informado_data", "pagamento_informado_meio", "pagamento_informado_valor", "pagamento_informado_nome", "pagamento_informado_em", "pago_conferido_em", "pago_conferido_por", "pago_conferido_por_nome", "cortesia", "cortesia_motivo", "cortesia_autorizada_por", "cortesia_em", "cortesia_registrada_por", "cortesia_registrada_por_nome", "tipo_participante"]);
   const usuarios = { "token-da-maria": { id: "u-maria", first_name: "Maria", last_name: "Souza", email: "maria@igreja.org", pode: true }, "token-do-leitor": { id: "u-leitor", first_name: "Leitor", pode: false }, "token-sem-nome": { id: "u-joao", pode: true }, "token-parcial": { id: "u-parcial", first_name: "Parcial", pode: "parcial" } };
   const nomesNoAdmin = { "u-joao": { id: "u-joao", first_name: "João", last_name: "Lima" } };
@@ -152,6 +152,7 @@ let IP, IPainel;
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(String(url));
     const metodo = init.method || "GET";
+    if (opcoes.semResposta === "itens" && u.pathname === "/items/camiseta_itens_pedido") throw new DOMException("prazo", "TimeoutError");
     const auth = String((init.headers || {}).Authorization || "").replace("Bearer ", "");
     registro.push({ metodo, caminho: u.pathname + u.search, auth, corpo: init.body ? JSON.parse(init.body) : null });
     const admin = auth === process.env.DIRECTUS_ADMIN_TOKEN;
@@ -169,6 +170,8 @@ let IP, IPainel;
       if (!item) return resp(403, { errors: [{ message: "forbidden" }] });
       if (metodo === "PATCH") {
         for (const [k, v] of Object.entries(JSON.parse(init.body))) if (!(opcoes.semEsquema && NOVOS.has(k))) item[k] = v; // sem o esquema, o Directus ignora campo desconhecido
+        if (opcoes.semResposta === "gravação") throw new DOMException("prazo", "TimeoutError");
+        if (opcoes.semResposta === "corpo") return { ok: true, status: 200, json: async () => { throw new DOMException("prazo", "TimeoutError"); } };
       }
       return resp(200, { data: colecao === "camiseta_pedidos" ? { ...item, grupo: { valor_venda: item.gratis ? null : 50, precos_tamanho: null } } : { ...item } });
     }
@@ -226,6 +229,16 @@ let IP, IPainel;
   eq([r.status, banco.camiseta_pedidos[0].pagamento_informado_nome, banco.camiseta_pedidos[0].valor_pago], [200, "Maria Souza", 0], "pedido de camiseta pela conta: aviso gravado, valor pago intocado");
   r = await chamar("InformarPagamento", { tipo: "pedido", token: assinar("maria@x.org"), pedidoId: 11, pagamento: aviso });
   eq(r.status, 404, "pedido sem e-mail não é da conta: 404");
+  const daConta = { tipo: "pedido", token: assinar("maria@x.org"), pedidoId: 10, pagamento: aviso };
+  for (const [onde, corpo] of [["gravação", daConta], ["corpo", daConta], ["gravação", { tipo: "pedido", telefone: TEL, pedidoId: 10, pagamento: aviso }]]) {
+    opcoes.semResposta = onde;
+    r = await chamar("InformarPagamento", corpo);
+    eq([r.status, /atualize a página e confira/i.test(r.body.erro)], [502, true], `o prazo estourou (${onde}, ${corpo.token ? "conta" : "telefone"}): a pessoa lê que deve conferir antes de repetir`);
+  }
+  opcoes.semResposta = "itens";
+  r = await chamar("InformarPagamento", daConta);
+  eq([r.status, /tente de novo/i.test(r.body.erro)], [502, true], "o prazo estourou antes de gravar: tente de novo");
+  opcoes.semResposta = null;
 
   console.log("== InformarPagamento: pedido pelo telefone ==");
   r = await chamar("InformarPagamento", { tipo: "pedido", telefone: TEL, pedidoId: 10, pagamento: aviso });

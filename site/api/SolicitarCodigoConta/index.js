@@ -153,7 +153,7 @@ module.exports = async function (context, req) {
 
   const daConexao = `conta-codigo-hora:${ipDoPedido(req)}`;
   if (!permitir(daConexao, CODIGOS_POR_CONEXAO, UMA_HORA)) {
-    context.res = { status: 429, body: { erro: "Muitos códigos já foram pedidos por esta internet. Tente de novo mais tarde ou use a internet do celular." } };
+    context.res = { status: 429, body: { erro: "Muitos códigos já foram pedidos neste Wi-Fi. Tente de novo mais tarde, ou desligue o Wi-Fi e tente pelos dados móveis." } };
     return;
   }
   if (!permitir("conta-codigo-total", CODIGOS_POR_HORA, UMA_HORA)) {

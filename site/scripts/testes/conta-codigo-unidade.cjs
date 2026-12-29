@@ -77,6 +77,10 @@ async function pedir(email, codigo) {
   if (!r.ok) throw new Error(`o Directus não gravou o código do teste: ${r.status}`);
   criadas.push((await r.json()).data.id);
 }
+async function tentativas(id) {
+  const r = await fetch(`${TABELA}?filter[email][_eq]=${encodeURIComponent(`codigo:${id}:tentativa`)}&aggregate[count]=id`, { headers: H });
+  return Number((await r.json()).data[0].count.id);
+}
 const status = (lista) => lista.map((r) => r.status);
 
 (async () => {
@@ -109,9 +113,9 @@ const status = (lista) => lista.map((r) => r.status);
     const respostas = await Promise.all(varias(12).flatMap((x) => Array.from({ length: 4 }, () => x(email, "000000"))));
     if (LOCAL) { console.log(`        respostas: ${[...new Set(status(respostas))]}`); await dormir(1500); } // o Directus recusa (503) enquanto se recupera da rajada
     eq(conferidos <= 5, true, `48 erros ao mesmo tempo em 12 instâncias: ${conferidos} conferidos (até 5)`);
-    // 401 = a tentativa foi gravada. Sobrecarregado, o Directus local pode recusar quase todas (502): com menos de 5 gravadas, o código continua valendo.
-    if (respostas.filter((r) => r.status === 401).length >= 5) eq((await instancia()(email, "111111")).status, 401, "e o código morreu");
-    else eq([LOCAL !== "", conferidos], [true, 0], "o Directus recusou a rajada: nenhuma conferida");
+    // sobrecarregado, o Directus local recusa parte da rajada: o que manda é quantas tentativas ficaram GRAVADAS
+    const gravadas = await tentativas(criadas.at(-1));
+    eq((await instancia()(email, "111111")).status, gravadas < 5 ? 200 : 401, `${gravadas} tentativas gravadas: o código ${gravadas < 5 ? "ainda vale" : "morreu"}`);
   }
 
   console.log("== uso único ==");

@@ -116,7 +116,7 @@ async function chamar(email, ip = `177.20.0.${++n}`) {
   const daRede = await Promise.all(Array.from({ length: 45 }, (_, i) => chamar(`${["membro", "novo", "conta"][i % 3]}rede${i}@exemplo.invalid`, "177.21.0.1")));
   const esperam = daRede.filter((r) => r.res.status === 429);
   eq([daRede.filter((r) => r.res.status === 200).length, esperam.length], [18, 27], "45 pedidos de uma conexão: 18 na hora, para caber mais de um lugar no total");
-  eq([new Set(esperam.map((r) => JSON.stringify(r.res))).size, /internet do celular/.test(esperam[0].res.body.erro)], [1, true], "quem espera lê a mesma frase, que aponta a internet do celular");
+  eq([new Set(esperam.map((r) => JSON.stringify(r.res))).size, /neste Wi-Fi.*desligue o Wi-Fi e tente pelos dados móveis/.test(esperam[0].res.body.erro)], [1, true], "quem espera lê a mesma frase, que aponta os dados móveis");
   const deFora = await chamar("conta5@exemplo.invalid", "177.21.0.2");
   eq([deFora.res.status, conferirCodigo(/\b\d{6}\b/.exec(deFora.email?.content.plainText)?.[0] ?? "", deFora.linha?.codigo_hash ?? "")], [200, true], "depois disso, quem tem conta pede de outra conexão e recebe o código");
 

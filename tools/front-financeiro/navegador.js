@@ -29,7 +29,7 @@
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir ou SO=lotes roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=jaentregues ou SO=lotes roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -53,6 +53,7 @@ const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
+const { apiJaEntregues } = require("./dados-ja-entregues.js");
 const { semCortes } = require("./cortes.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
@@ -77,6 +78,7 @@ const { apiContador } = require("./dados-contador.js");
 const { apiDespesas } = require("./dados-despesas.js");
 const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
+const provarJaEntregues = require("./prova-ja-entregues.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -242,6 +244,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
   const contador = apiContador(perfil, opcoes);
   const lotes = apiLotes(nivel, opcoes);
+  const jaEntregues = apiJaEntregues(nivel, opcoes, { congregacoes: PARA_SAIDA, lideres: LIDERES, escopo: ESCOPO[nivel] });
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
     graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado, despesas: despesas.estado };
@@ -277,6 +280,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rd) return rd;
     const ra = aberturas.responder(metodo, u, corpo);
     if (ra) return ra;
+    const rja = jaEntregues.responder(metodo, u, corpo);
+    if (rja) return rja;
     const rlo = lotes.responder(metodo, u, corpo);
     if (rlo) return rlo;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
@@ -1318,7 +1323,7 @@ async function provarSaida() {
   const r1 = await folhaDaSaida(page, api, "70.160");
   ok(r1 && r1.busca.folha === "70160", "geral: qualquer folha do bloco puxa o bloco (o rastreio, só com os números)", r1 && r1.busca);
   let cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto === "Bloco 1.403 (veio sozinho): folhas 70.151 a 70.200 · chegou em 05/02/2026 · está na Tesouraria Geral", "geral: a caixa do bloco (verde-água)", cx);
+  ok(cx && !cx.erro && cx.texto === "Folhas 70.151 a 70.200 (bloco 1.403, veio sozinho) · chegou em 05/02/2026 · está na Tesouraria Geral", "geral: a caixa do bloco (verde-água)", cx);
   ok(!(await textoTela(page)).includes("Informe a primeira folha do bloco."), "geral: a mensagem da folha some quando a pessoa digita");
   const pc0 = pedidos(api, "/api/financeiro/blocos/para-saida").length;
   ok(await escolher(page, "Congregação", "Vila Nova"), "geral: escolher Vila Nova");
@@ -1389,7 +1394,7 @@ async function provarSaida() {
   // o bloco que voltou parcial: saem só as livres, pela primeira livre
   await folhaDaSaida(page, api, "64.401");
   cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto === "Bloco 1.288, parcial (veio sozinho): saem só as 15 livres, 64.436 a 64.450 (36ª a 50ª) · voltou de Vila Nova em 01/10 · está na Tesouraria Geral. As 35 usadas ficam no histórico, com Vila Nova.",
+  ok(cx && !cx.erro && cx.texto === "Folhas 64.401 a 64.450 (bloco 1.288, parcial, veio sozinho): saem só as 15 livres, 64.436 a 64.450 (36ª a 50ª) · voltou de Vila Nova em 01/10 · está na Tesouraria Geral. As 35 usadas ficam no histórico, com Vila Nova.",
     "geral: a caixa do bloco parcial", cx);
   await escolher(page, "Congregação", "Cidade Jardim");
   await espera(300);
@@ -1447,7 +1452,7 @@ async function provarSaida() {
   ok(t.includes("Entregue por João da Silva (quem está entrando).") && !t.includes("Tesouraria Geral (quem está entrando)"), "celular: \"Entregue por\" é a linha embaixo do botão");
   await folhaDaSaida(page, api, "70151");
   cx = await caixaSaida(page);
-  ok(cx && cx.texto === "Bloco 1.403 (veio sozinho): folhas 70.151 a 70.200 · chegou em 05/02/2026 · na Tesouraria Geral", "celular: a caixa curta", cx);
+  ok(cx && cx.texto === "Folhas 70.151 a 70.200 (bloco 1.403, veio sozinho) · chegou em 05/02/2026 · na Tesouraria Geral", "celular: a caixa curta", cx);
   await escolher(page, "Congregação", "Vila Nova");
   await espera(300);
   ch = await chave(page);
@@ -1519,7 +1524,7 @@ async function provarRastreioVelho() {
   ok(rn && rn.busca.folha === "64436", "saída: o rastreio do número novo", rn && rn.busca);
   await calmo(page);
   const cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto.startsWith("Bloco 1.288"), "saída: com o bloco novo, a caixa dele", cx);
+  ok(cx && !cx.erro && cx.texto.startsWith("Folhas 64.401 a 64.450"), "saída: com o bloco novo, a caixa dele", cx);
   await clicar(page, "Registrar a saída");
   const ent = await esperarPedido(api, "/api/financeiro/blocos/entregar", "POST", e0);
   ok(ent && ent.corpo.primeiraFolha === 64436 && ent.corpo.folha === 64436, "saída: grava o bloco do número digitado, com a folha digitada junto", ent && ent.corpo);
@@ -1644,6 +1649,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lotes") {
       console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");
       await provarLotes({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "jaentregues") {
+      console.log("Os blocos que já estão na congregação (#316)");
+      await provarJaEntregues({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar, escolher, infoFolha });
     }
   } finally {
     await nav.close();

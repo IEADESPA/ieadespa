@@ -229,7 +229,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   // m1 do portão: o quadro do lote na lista dos blocos conta o pedido, o que chegou, o que espera e os pulados
   r = await GET(HB, undefined, geral, {});
   ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000,
-    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
+    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100, jaEstavam: 0 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
   r = await GET(HB, "lotes", geral, { id: loteId });
   ok(r.status === 200 && JSON.stringify(r.body.ilhas) === JSON.stringify([{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }])
     && r.body.trilha.map((x) => x.tipo).join(",") === "cadastro,chegada" && r.body.trilha[1].faixas === "60.001 a 65.000 e 70.001 a 75.000", "um lote: os trechos que existem e a trilha", r.body);

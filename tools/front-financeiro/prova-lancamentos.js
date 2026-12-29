@@ -65,7 +65,7 @@ module.exports = async function provarLancamentos(f) {
   let t = await textoTela(page);
   ok(t.includes("Lançar dízimos e ofertas") && t.includes("quarta, 02/12/2026 · Vila Nova · a hora entra sozinha ao salvar"), "local: o título e o subtítulo do desenho", t.slice(0, 160));
   ok(t.includes("A sua congregação Vila Nova"), "local: o cadeado \"A sua congregação\"");
-  ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("novembro: 1ª a 10ª, 13ª e 14ª") && t.includes("mês posterior: 11ª e 12ª") && t.includes("dezembro: da 15ª") && t.includes("a próxima: 70.171"),
+  ok(t.includes("70.151 a 70.200 bloco 1.403") && t.includes("novembro: 1ª a 10ª, 13ª e 14ª") && t.includes("mês posterior: 11ª e 12ª") && t.includes("dezembro: da 15ª") && t.includes("a próxima: 70.171"),
     "local: a tira do bloco com a legenda do servidor");
   ok(t.includes("Dezembro começa na 70.161, a 1ª folha marcada “mês posterior” em novembro. A 70.161 e a 70.162: nome e valor obrigatórios*"), "local: a faixa do começo do mês");
   ok(!/marcada em novembro/i.test(t), "local: sem \"marcada em novembro\" (a resposta 5)");
@@ -358,7 +358,7 @@ module.exports = async function provarLancamentos(f) {
     await page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
     await irLancamentos(s);
     t = await textoTela(page);
-    ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
+    ok(t.includes("70.151 a 70.200 bloco 1.403") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
       `celular ${w}: a tira do bloco com o dia do lançamento`, t.slice(0, 500));
     ok(t.includes("A 70.161 e a 70.162 entraram em novembro e somam aqui, em dezembro, para todos os fins: no total, no pré-repasse, no 60/40 e no relatório de dezembro."),
       `celular ${w}: a nota inteira`, t.slice(-900));

@@ -15,11 +15,11 @@ const blocoDe = (f) => Math.floor((f - 1) / POR);
 const milhar = (n) => Number(n).toLocaleString("pt-BR");
 
 function apiLotes(nivel, opcoes) {
-  const L2025 = { id: 6, serie: 2025, primeiraFolha: 50001, ultimaFolha: 60000, pedidos: 200, criados: 200, esperando: 0, pulados: 0, entregues: 186, menorFolha: 50001,
+  const L2025 = { id: 6, serie: 2025, primeiraFolha: 50001, ultimaFolha: 60000, pedidos: 200, criados: 200, esperando: 0, pulados: 0, jaEstavam: 0, entregues: 186, menorFolha: 50001,
     maiorFolha: 60000, chegadas: 1, cadastro: "2025-01-09" };
   const CADASTRO = { tipo: "cadastro", quantidade: 200, quando: "2026-01-10T12:05:00.000Z", por: "João da Silva", faixas: null };
   const estado = {
-    lotes: [{ id: 7, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, entregues: 0, menorFolha: 60001,
+    lotes: [{ id: 7, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, jaEstavam: 0, entregues: 0, menorFolha: 60001,
       maiorFolha: 70000, chegadas: 0, cadastro: "2026-01-10" }, L2025],
     ilhas: { 7: [{ primeiraFolha: 60001, ultimaFolha: 70000, chegou: false }], 6: [{ primeiraFolha: 50001, ultimaFolha: 60000, chegou: true }] },
     trilha: { 7: [CADASTRO], 6: [{ ...CADASTRO, quando: "2025-01-09T12:00:00.000Z" }, { tipo: "chegada", quantidade: 200, quando: "2025-02-03T13:00:00.000Z", por: "João da Silva", faixas: null }] },
@@ -67,7 +67,7 @@ function apiLotes(nivel, opcoes) {
       if (!id) return { corpo: { sucesso: true, lotes: estado.lotes, proximaFolha: proximaFolha() } };
       const lote = estado.lotes.find((l) => String(l.id) === id);
       if (!lote) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
-      return { corpo: { sucesso: true, lote, proximaFolha: proximaFolha(), ilhas: estado.ilhas[lote.id] || [], borda: borda(lote.id), trilha: estado.trilha[lote.id] || [] } };
+      return { corpo: { sucesso: true, lote, proximaFolha: proximaFolha(), ilhas: estado.ilhas[lote.id] || [], borda: borda(lote.id), jaEstavam: [], trilha: estado.trilha[lote.id] || [] } };
     }
     if (p.endsWith("/lote") && metodo === "POST") {
       estado.cadastros.push(corpo);
@@ -76,7 +76,7 @@ function apiLotes(nivel, opcoes) {
       const { lote, blocos } = v;
       const id = 8 + estado.cadastros.length;
       estado.lotes.unshift({ id, serie: lote.serie, primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, pedidos: blocos.length, criados: 0,
-        esperando: blocos.length, pulados: 0, entregues: 0, menorFolha: lote.primeiraFolha, maiorFolha: lote.ultimaFolha, chegadas: 0, cadastro: "2026-12-15" });
+        esperando: blocos.length, pulados: 0, jaEstavam: 0, entregues: 0, menorFolha: lote.primeiraFolha, maiorFolha: lote.ultimaFolha, chegadas: 0, cadastro: "2026-12-15" });
       estado.ilhas[id] = [{ primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha, chegou: false }];
       estado.trilha[id] = [{ ...CADASTRO, quantidade: blocos.length, quando: "2026-12-15T12:41:00.000Z" }];
       return { corpo: { sucesso: true, loteId: id, blocos: blocos.length, mensagem: `Lote da série ${lote.serie} cadastrado: ${milhar(blocos.length)} blocos, folhas ${milhar(lote.primeiraFolha)} a ${milhar(lote.ultimaFolha)}.` } };

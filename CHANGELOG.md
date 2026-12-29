@@ -16,6 +16,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
   completada. Quem tem cargo numa congregação fica nela ao juntar.
 
+- **Cadastro pelo site (#100):** o servidor do site também confere se o cadastro está aberto. Até a Igreja abrir, quem enviar recebe o
+  aviso para procurar a secretaria da congregação.
+
+- **Importação dos membros (#79):** o último passo ficou bem mais leve, para não parar no fim com a lista inteira. Os dados pessoais
+  da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.
+
 ## 23/12/2026
 
 - **Tirar do cargo (#271):** quem foi posto por engano, ou precisa sair antes do fim, já pode ser tirado do cargo na Estrutura, no

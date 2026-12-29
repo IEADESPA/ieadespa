@@ -438,6 +438,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
   300 ms, 307,5 a 308,0 ms. Nos outros roteiros o `lib.js` desliga a espera (`ENTRAR_FALHA_MIN_MS=0`).
+- **O total de códigos por e-mail** (28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-500e-codigo-por-email.js`): 10 por minuto e 50 por hora ao todo, 30 por conexão, os números em Catálogos → Prazos, a mesma resposta no mesmo
+  tempo, o e-mail que o serviço recusa e as corridas com o READ_COMMITTED_SNAPSHOT ligado. Resultado de referência: **20/20** (cerca de 2 minutos).
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
@@ -531,6 +534,12 @@ Cada versão parte da base da anterior (`BASE=...`):
 **Banco compartilhado:** quando dois trabalhos rodam ao mesmo tempo na mesma máquina, o LocalDB (e o banco `ieadespa_local`) é UM só. Pegue a trava antes de restaurar, migrar ou
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
+
+- **O último lote da importação** (issue #79, 28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079b-ultimo-lote.js`). Com 1.000 pessoas inventadas, mede o que o comando que conclui a importação grava no registro (log) do banco e prova
+  a queda nesse último passo, pelo tempo esgotado e com o processo morto no meio: tudo se desfaz, a importação continua "em andamento", e o
+  "Continuar" termina sem ninguém entrar duas vezes. Resultado de referência: **22/22**. No código de antes, 20/22: o comando final regravava
+  todas as linhas (411.748 bytes de registro, para um teto de 34.000).
 
 - **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
   e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o

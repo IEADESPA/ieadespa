@@ -37,6 +37,29 @@ function criarLimitador({ janelaMs = 60000, maximo = 30, maxChaves = 5000 } = {}
   return { registrar, _tamanho: () => contadores.size };
 }
 
+// Contagem corrida, em memória, por instância: quantas vezes nos últimos `janelaMs` (até este instante, sem virada de janela). `somar` devolve a função que desfaz a
+// soma. Com muitas chaves, saem as vencidas e depois a mais antiga.
+function criarContagem({ janelaMs, maxChaves = 5000, maxPorChave = 5000 }) {
+  const vezes = new Map(); // chave -> [instantes]
+  function vivas(chave, agora) {
+    const lista = (vezes.get(chave) || []).filter((em) => agora - em < janelaMs);
+    if (lista.length) vezes.set(chave, lista); else vezes.delete(chave);
+    return lista;
+  }
+  const quantas = (chave, agora = Date.now()) => vivas(chave, agora).length;
+  function somar(chave, agora = Date.now()) {
+    if (vezes.size >= maxChaves) for (const k of [...vezes.keys()]) vivas(k, agora);
+    if (vezes.size >= maxChaves && !vezes.has(chave)) vezes.delete(vezes.keys().next().value);
+    vezes.set(chave, [...vivas(chave, agora), agora].slice(-maxPorChave));
+    return () => {
+      const lista = vezes.get(chave) || [];
+      const i = lista.indexOf(agora);
+      if (i >= 0) lista.splice(i, 1);
+    };
+  }
+  return { quantas, somar, _tamanho: () => vezes.size };
+}
+
 // IP do cliente atrás do proxy do Static Web Apps/Functions. Sem cabeçalho
 // conhecido, todas as requisições caem numa chave só ("desconhecida") — o
 // limite fica mais apertado, nunca mais frouxo.
@@ -146,4 +169,4 @@ function criarFreioDeFalhas({ limite, escadaMinutos = ESCADA_MINUTOS, esquecerAp
   return { reservar, devolver, _tamanho: () => contas.size };
 }
 
-module.exports = { criarLimitador, chaveDeOrigem, chaveDeRede, criarFreioDeFalhas };
+module.exports = { criarLimitador, criarContagem, chaveDeOrigem, chaveDeRede, criarFreioDeFalhas };

@@ -13,7 +13,7 @@
 - **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; os saldos passam pelo Conselho Fiscal; tudo o que se
   faz fica registrado, com quem fez e quando.
 - **Indicador:** quantas pessoas com cargo entraram até 05/01 e quantos repasses de janeiro têm recibo.
-- **Última revisão:** 23/12/2026.
+- **Última revisão:** 28/12/2026.
 
 Os nomes dos exemplos são inventados. "A Geral" é quem tem o acesso da Secretaria Geral. "O suporte" é quem cuida do
 sistema (a conversa principal, com o responsável). **"(a confirmar)"** marca o que o responsável ainda não respondeu.
@@ -26,12 +26,17 @@ ainda não entra: em 28/12 ele nem está no sistema, e o cargo dele só começa 
 1. **Não existe lista de quem vai entrar.** Quem tem cargo entra pelo cargo, e o cargo se põe na tela.
 2. **A ficha vem antes do cargo.** Quem veio da planilha está com o "arrolamento a completar": complete a ficha da pessoa e só
    depois ponha no cargo.
-3. **O cargo é de quem é membro daquela congregação.** De outra congregação, transfira primeiro.
+3. **O cargo é de quem é membro daquela congregação.** De outra congregação, transfira **antes** de pôr no cargo: depois, é preciso
+   tirar do cargo para transferir.
 4. **Ninguém põe a si mesmo.** O Presidente põe o Secretário Geral, e o Secretário Geral põe o Presidente.
 5. **Em "Começa em", escolha 01/01/2027.** Todo cargo acaba em 31/12 do ano em que começa: o cargo que começar em 30/12/2026
    acaba no dia seguinte.
 6. **A primeira senha não depende de e-mail:** a secretaria gera e entrega em mãos.
 7. **Cada pessoa digita a própria senha.** Ninguém anota nem manda senha em grupo.
+8. **A ordem de cada pessoa:** junte as fichas repetidas **antes** de completar e de pôr no cargo; transfira **antes** do cargo;
+   complete a ficha; e só então ponha no cargo.
+9. **Não abra no sistema reunião** da Diretoria, do Conselho Fiscal, do CEI nem do Conselho Consultivo antes de pôr os nomes de 2027
+   em **Órgãos**.
 
 ## 28/12, segunda-feira: conferir se está tudo pronto
 
@@ -173,7 +178,9 @@ No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é del
 
 ### À tarde: os cargos, nesta ordem para cada pessoa
 
-1. **Ache a pessoa** em **Membros › Pessoas**, pelo nome ou pela matrícula.
+1. **Ache a pessoa** em **Membros › Pessoas**, pelo nome ou pela matrícula. Antes de completar:
+   - ela tem **duas fichas?** Junte em **Membros › Fichas repetidas**;
+   - está na **congregação errada?** Transfira em **Membros › Transferências**.
 2. **Complete a ficha** dela em **Arrolamento a completar**: a situação, como entrou e quando entrou. Quem tem menos de 90 dias
    de membro ainda não pode ter cargo; a tela diz a partir de quando.
 3. **Ponha no cargo**, em **Estrutura**. Escolha a pessoa, confira se **Começa em** está em **01/01/2027** e toque em **Pôr no
@@ -204,6 +211,13 @@ salvo. Se você tentar de novo e aparecer "Este cargo já foi preenchido", está
 | --- | --- |
 | "Só quem está em comunhão pode tomar posse de um cargo." | Complete a ficha (passo 2) e tente de novo |
 | "... transfira primeiro" | Faça a transferência em **Membros › Transferências** |
+| Ao transferir: "... tem cargo em ...: Tire do cargo primeiro, na Estrutura, e depois faça a transferência." | Em **Estrutura**, na congregação que o aviso diz, **Tirar do cargo**, com o motivo. Depois transfira e ponha no cargo na congregação certa |
+| Ao aceitar uma transferência: "É preciso tirar do cargo primeiro..." | A pessoa ganhou cargo depois do pedido. Tire do cargo e aceite, ou recuse o pedido |
+| "... tem cargo da área ou da Geral: só a Secretaria Geral faz esta transferência." | A Geral transfere. O cargo continua, não precisa tirar |
+| Ao juntar fichas: "Esta pessoa tem cargo em ...: Ao juntar, escolha a congregação ..." | Escolha a congregação que o aviso diz. Se a certa é a outra, tire do cargo, junte e ponha no cargo de novo. As duas fichas têm cargo, em congregações diferentes? Tire um deles |
+| "As duas fichas têm datas de admissão diferentes: só a Secretaria Geral junta" | A Geral junta e escolhe a data verdadeira |
+| "Membro desde: a data de entrada já está na ficha, e só a Secretaria Geral apaga ou põe uma data anterior." | A congregação avisa a Geral, e a Geral corrige a data na ficha |
+| "A congregação desta pessoa mudou agora há pouco." | Alguém a transferiu nesse instante. Escolha a pessoa de novo |
 | O cargo foi posto com começo em dezembro | Ele acaba em 31/12. Em 01/01, ponha a pessoa de novo; ela aceita outro termo |
 | A senha provisória se perdeu ou venceu | Gere outra: a anterior deixa de valer |
 

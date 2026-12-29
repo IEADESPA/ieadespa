@@ -6,7 +6,7 @@
 // - Um saldo por centro. O valor errado se ESTORNA, com o motivo (migração 237): a linha fica guardada e o centro pode receber outro. A trava de
 //   aplicação "fin-abertura" faz um lançamento ou um estorno por vez.
 // - O Conselho Fiscal VÊ as mesmas listas da Geral, sem lançar. Os votos de antes da #313 ficam em FinSaldosAberturaVotos.
-// - A área ACOMPANHA as congregações dela: quem já começou no sistema e quem ainda não.
+// - A área ACOMPANHA as congregações dela: quem já tem o saldo e quem ainda não.
 const { sql } = require("./db");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
@@ -54,7 +54,7 @@ function saldoDaLinha(x) {
 // o nome que a tela mostra: o da congregação, o do catálogo (o departamento ou a secretaria, o de agora) ou o do centro
 const nomeDoCentro = (x) => (x.Tipo === "CONGREGACAO" && x.Congregacao ? x.Congregacao : x.Departamento || x.Nome);
 
-/** a Tesouraria Geral e o Conselho Fiscal (nivel "conselho": só vê): os gerais, as congregações que já começaram (ou foram devolvidas ou estornadas),
+/** a Tesouraria Geral e o Conselho Fiscal (nivel "conselho": só vê): os gerais, as congregações com saldo lançado (também o devolvido e o estornado),
  *  quantas faltam e os centros que podem receber o saldo */
 async function painelGeral(pool, nivel = "geral") {
   const r = await pool.request().query(`
@@ -91,7 +91,7 @@ async function departamentosGerais(pool) {
     ...centrosRegra.nomeDoCentro({ nome: x.Nome, sigla: x.Sigla, tipo: x.Tipo }), saldo: saldoDaLinha(x) }));
 }
 
-/** a área: as congregações dela, quem já começou no sistema e a situação de cada saldo */
+/** a área: as congregações dela, com a situação do saldo de cada uma */
 async function painelArea(pool, usuario) {
   const pedido = pool.request();
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "cg.CongregacaoId");
@@ -109,10 +109,10 @@ async function painelArea(pool, usuario) {
         situacao: s ? s.situacao : null, etiqueta: s ? s.etiqueta : regra.situacaoTexto(null).etiqueta, tom: s ? s.tom : regra.situacaoTexto(null).tom, lancadoEm: s ? s.lancadoEm : null, area: x.Area || "Sem área" };
     });
   }
-  // quem começou primeiro, em cima; depois as que ainda não começaram, pelo nome
-  const comecou = (x) => !!x.situacao && !regra.semSaldo(x);
-  linhas.sort((a, b) => (comecou(a) !== comecou(b) ? (comecou(a) ? -1 : 1)
-    : comecou(a) && a.lancadoEm !== b.lancadoEm ? (a.lancadoEm < b.lancadoEm ? -1 : 1) : a.nome.localeCompare(b.nome, "pt-BR")));
+  // as que têm saldo em cima, pelo dia; depois as que não têm, pelo nome
+  const tem = (x) => !!x.situacao && !regra.semSaldo(x);
+  linhas.sort((a, b) => (tem(a) !== tem(b) ? (tem(a) ? -1 : 1)
+    : tem(a) && a.lancadoEm !== b.lancadoEm ? (a.lancadoEm < b.lancadoEm ? -1 : 1) : a.nome.localeCompare(b.nome, "pt-BR")));
   // a área no título ("Saldos de abertura: Área 2") e as congregações no seletor "Vendo · Trocar"
   const areas = [...new Set(linhas.map((x) => x.area))];
   const congregacoes = linhas.map((x) => ({ id: x.id, nome: x.nome, area: x.area }));

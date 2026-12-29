@@ -551,5 +551,13 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'Departamentos' AND RegistroId = ${depAcao} AND Acao = N'Excluiu registro'`)) === 0,
   "M1: excluir a secretaria que tem o centro de custo: a recusa clara (não 500), nada excluído nem auditado como excluído", ctx.res);
 
+  // #313: três pedidos ao mesmo tempo para reativar o mesmo departamento, que ainda não tem centro: um centro só, e nenhum pedido falha
+  await q("INSERT INTO Departamentos (Sigla, Nome, Ativo, Tipo) VALUES (N'DEP_CORRIDA', N'Departamento da Corrida', 0, N'DEPARTAMENTO')");
+  const depCorrida = Number(await escalar("SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'DEP_CORRIDA'"));
+  const reativados = await disparar([1, 2, 3].map(() => ({ handler: "catalogos", catalogo: "departamentos", token: { ...TOK_GERAL, permissoes: ["pessoas"] }, corpo: { id: depCorrida, ativo: true } })));
+  ok(reativados.every((x) => x.status === 200 && x.body.sucesso) && Number(await escalar(`SELECT COUNT(*) FROM FinCentrosCusto WHERE DepartamentoId = ${depCorrida}`)) === 1,
+    "reativar três vezes ao mesmo tempo: um centro só (#313)", reativados);
+  await q("UPDATE Departamentos SET Ativo = 0 WHERE Sigla = N'DEP_CORRIDA'");
+
   fim("e2e-212 (os centros de custo dos departamentos e das secretarias)");
 })().catch((e) => { console.error(e); process.exit(1); });

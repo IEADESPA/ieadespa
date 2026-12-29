@@ -1,6 +1,6 @@
 // dados-aberturas.js — a API simulada dos saldos de abertura (financeiro/centros-custo) para o navegador.js e as fotos do construído. Os dados são
 // os do desenho aprovado (r27-saldos-abertura), todos de mentira:
-// - a Tesouraria Geral (terça, 05/01/2027, 10h00): o Tesouro Geral e a Convenção valem, nenhuma congregação começou; pode lançar o de Vila Nova;
+// - a Tesouraria Geral (terça, 05/01/2027, 10h00): o Tesouro Geral e a Convenção valem, nenhuma congregação tem saldo; pode lançar o de Vila Nova;
 // - o Conselho Fiscal (terça, 05/01/2027, 19h00): as mesmas listas, só para ver, com Vila Nova lançada hoje;
 // - a área (terça, 12/01/2027, 11h00): as 12 da Área 2, com Vila Nova, Monte Sião e Jardim das Oliveiras valendo.
 // Os textos saem da REGRA DE VERDADE (api/shared/finAbertura.js); o formato das respostas é o de api/shared/finAberturaDb.js. Lançar (vale na hora, #313)

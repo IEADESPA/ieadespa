@@ -230,7 +230,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   r = await aberturas(geral);
   ok(r.status === 200 && r.body.nivel === "geral" && r.body.saldoEm === "31/12/2026" && r.body.gerais.map((x) => x.nome).join() === "Tesouro Geral,Convenção,Presidente"
     && r.body.gerais.every((x) => x.saldo === null) && r.body.congregacoes.length === 0 && r.body.faltam === nAtivas
-    && r.body.opcoes.length === nAtivas + 3 + r.body.departamentos.length && r.body.departamentos.length === 8, "na escolha, os 3 gerais (o Tesouro Geral e a Convenção primeiro), as congregações e os 8 departamentos e secretarias (#313); nenhuma congregação começou", r.body);
+    && r.body.opcoes.length === nAtivas + 3 + r.body.departamentos.length && r.body.departamentos.length === 8, "na escolha, os 3 gerais (o Tesouro Geral e a Convenção primeiro), as congregações e os 8 departamentos e secretarias (#313); nenhuma congregação tem saldo", r.body);
 
   console.log("== lançar: as recusas (nada gravado, nenhum comprovante) ==");
   let antes = await retrato();
@@ -340,7 +340,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(gTes.saldo.etiqueta === "Vale" && gTes.saldo.detalhe === `lançado em ${dm(hoje)}` && gTes.saldo.arquivo === "extrato da Cora de 31-12-2026.pdf", "o Tesouro Geral: Vale, lançado hoje", gTes);
   ok(gConv.saldo.etiqueta === "Estornado" && gConv.saldo.tom === "verm" && gConv.saldo.detalhe === `estornado em ${dm(hoje)}: faltaram os centavos`
     && r.body.opcoes.some((x) => x.centro === CONVENCAO) && !r.body.opcoes.some((x) => x.centro === TESOURO), "a Convenção: estornada, pode lançar de novo", gConv);
-  ok(r.body.congregacoes.map((x) => x.centro).join() === [CC_CENTRAL, CC_VILA].join() && r.body.faltam === nAtivas - 2, "as congregações que começaram (a mais nova em cima) e quantas faltam", r.body.congregacoes);
+  ok(r.body.congregacoes.map((x) => x.centro).join() === [CC_CENTRAL, CC_VILA].join() && r.body.faltam === nAtivas - 2, "as congregações com saldo (a mais nova em cima) e quantas faltam", r.body.congregacoes);
   ok((await lancar(geral, { centro: CONVENCAO, valor: "2.150,50", sinal: "NEGATIVO", comprovante: arq("planilha do fechamento de 2026 (certa).pdf") })).status === 201,
     "a Convenção lançada de novo, − R$ 2.150,50 (o estornado fica guardado)");
   // o C1 do portão de 10/12/2026: o negativo com centavos ia ao banco como "-2150.-50" e ficava − R$ 2.150,00
@@ -360,13 +360,13 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   console.log("== a área acompanha (Central e Vila Nova) ==");
   r = await aberturas(area);
   ok(r.status === 200 && r.body.nivel === "area" && JSON.stringify(r.body.lista.map((x) => [x.nome, x.noSistema, x.valor, x.etiqueta])) === JSON.stringify([
-    ["Central E2E", `começou em ${dm(hoje)}`, 30000, "Vale"], ["Vila Nova E2E", `começou em ${dm(hoje)}`, 245000, "Vale"]]),
-  "a lista da área (as duas começaram hoje: pelo nome)", r.body.lista);
+    ["Central E2E", `lançado em ${dm(hoje)}`, 30000, "Vale"], ["Vila Nova E2E", `lançado em ${dm(hoje)}`, 245000, "Vale"]]),
+  "a lista da área (as duas lançadas hoje: pelo nome)", r.body.lista);
   ok(r.body.congregacoes.length === 2 && r.body.congregacoes.every((x) => typeof x.id === "number" && x.area === r.body.area) && typeof r.body.area === "string"
     && !("area" in r.body.lista[0]), "a área: o nome dela (o título) e as congregações do seletor", { area: r.body.area, c: r.body.congregacoes });
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
-    { valor: "2 de 2", rotulo: "Já começaram no sistema", sub: "com o saldo de abertura lançado" },
-    { valor: "0", rotulo: "Ainda não começaram", sub: "sem o saldo de abertura" }]), "os 2 números da área", r.body.numeros);
+    { valor: "2 de 2", rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
+    { valor: "0", rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }]), "os 2 números da área", r.body.numeros);
   r = await aberturas(local);
   ok(r.body.nivel === "area" && r.body.lista.length === 1 && r.body.lista[0].nome === "Vila Nova E2E", "a congregação vê só a dela");
 

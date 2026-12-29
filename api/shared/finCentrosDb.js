@@ -268,4 +268,17 @@ async function criarDaCongregacao(rq, congregacaoId) {
       AND c.CongregacaoId = @cg`);
 }
 
-module.exports = { POR_PAGINA, criarDaCongregacao, centros, centrosDoTesouro, painel, livro, lancar, gravarEstorno, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO, DOS_DEPARTAMENTOS, ORDEM };
+/** o departamento ou a secretaria do catálogo ganha o centro geral na transação de quem o cria, reativa ou troca de tipo (#313): a mesma regra da
+ *  migração 212, que só cria o que falta */
+async function criarDoDepartamento(rq, departamentoId) {
+  await rq().input("dep", sql.Int, departamentoId).query(`
+    INSERT INTO FinCentrosCusto (Codigo, Nome, Tipo, DepartamentoId)
+    SELECT CONCAT(N'DEP_', d.DepartamentoId), LEFT(d.Nome, 150), CASE WHEN d.Tipo = N'DEPARTAMENTO' THEN 'DEPARTAMENTO' ELSE 'SECRETARIA' END, d.DepartamentoId
+    FROM Departamentos d
+    WHERE d.Tipo IN (N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA') AND d.Ativo = 1
+      AND NOT EXISTS (SELECT 1 FROM FinCentrosCusto f WHERE f.DepartamentoId = d.DepartamentoId AND f.CongregacaoId IS NULL AND f.AreaId IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM FinCentrosCusto f WHERE f.Codigo = CONCAT(N'DEP_', d.DepartamentoId))
+      AND d.DepartamentoId = @dep`);
+}
+
+module.exports = { POR_PAGINA, criarDaCongregacao, criarDoDepartamento, centros, centrosDoTesouro, painel, livro, lancar, gravarEstorno, estornar, comprovante, dosDepartamentos, TIPO_DO_CATALOGO, ABERTO, DO_TESOURO, DOS_DEPARTAMENTOS, ORDEM };

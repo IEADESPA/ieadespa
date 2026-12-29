@@ -1,6 +1,6 @@
 <!-- Os saldos de abertura (parte 7; rodada 27, "r27-saldos-abertura", opção 1, versão única): o que cada centro de custo tinha em 31/12/2026.
-     - A Tesouraria Geral LANÇA, e vale na hora (#313, decisão dele de 29/12/2026: sem o voto do Conselho Fiscal): os gerais e as congregações que já
-       começaram (a escolhida no formulário aparece como "Lançando agora") e, à direita, o formulário com o comprovante. No celular, as listas e o
+     - A Tesouraria Geral LANÇA, e vale na hora (#313, decisão dele de 29/12/2026: sem o voto do Conselho Fiscal): os gerais, as congregações e os
+       departamentos (a escolhida no formulário aparece como "Lançando agora") e, à direita, o formulário com o comprovante. No celular, as listas e o
        botão "Lançar um saldo de abertura", que abre o formulário.
      - O valor errado se ESTORNA, com o motivo: o cartão no lugar do formulário; no celular, tocar na linha abre o cartão do saldo.
      - O Conselho Fiscal e quem só vê o Financeiro: as mesmas listas, com o comprovante, sem lançar nem estornar.
@@ -18,7 +18,7 @@
   import { lerArquivo, type Comprovante } from "../caixa";
   import { soValor } from "../lancamentos";
   import { horaAgora, saldoTexto } from "../saldos";
-  import { conta, dividirArea, estornarAbertura, lancandoAgora, lancarAbertura, lerAberturas, lerComprovanteAbertura, naoComecadasDaGeral, NOTA_DEPARTAMENTOS,
+  import { conta, dividirArea, estornarAbertura, lancandoAgora, lancarAbertura, lerAberturas, lerComprovanteAbertura, semSaldoDaGeral, NOTA_DEPARTAMENTOS, SEM_SALDO,
     notaDoNegativo, numerosCelular, quaisGerais, restoDaArea, restoDaGeral, rotuloDoCentro, subCelularDoCentro, subDaLinhaArea, subDoTituloAbertura, valorDigitado,
     valorTexto, type Sinal } from "../aberturas";
 
@@ -58,8 +58,8 @@
   const opcao = $derived(geral?.opcoes.find((o) => o.centro === centro) ?? null);
   const digitado = $derived(valorDigitado(valor, sinal));
   const lancando = $derived(geral ? lancandoAgora({ centro, valor, sinal }, geral.opcoes, geral.congregacoes) : null);
-  // as que ainda não começaram completam a lista até 3 linhas (pelo nome); o resto fica na linha de baixo
-  const naoComecadas = $derived(geral ? naoComecadasDaGeral(geral, lancando?.centro ?? null) : { vistas: [], resto: 0 });
+  // as que ainda não têm saldo completam a lista até 3 linhas (pelo nome); o resto fica na linha de baixo
+  const semSaldo = $derived(geral ? semSaldoDaGeral(geral, lancando?.centro ?? null) : { vistas: [], resto: 0 });
   const noCartao = $derived.by((): { nome: string; saldo: SaldoDoCentro } | null => {
     const x = geral && [...geral.gerais, ...geral.congregacoes, ...geral.departamentos].find((y) => y.saldo?.id === escolhido);
     return x?.saldo ? { nome: x.nome, saldo: x.saldo } : null;
@@ -188,7 +188,7 @@
         {#if s}<button type="button" class="s com-ic abre" aria-label={`Abrir o comprovante de ${x.nome}: ${s.arquivo}`} onclick={() => void verComprovante(s.id)}><Icone nome="doc" tam={12} traco={2} /><span class="corta">{s.arquivo}</span></button>
         {:else}<span class="s">ainda sem o comprovante</span>{/if}</span>
       <span role="cell" class="cel-val">{@render valorDoSaldo(s)}</span>
-      <span class="sit" role="cell"><span class="sit-alto">{@render etiqueta(s ? s.etiqueta : "Ainda não começou", s ? s.tom : "cinza")}{#if s?.situacao === "VALE" && !soVe}<button type="button" class="link" aria-label={`Estornar o saldo de ${x.nome}`} onclick={() => escolher(s.id)}>Estornar</button>{/if}</span>
+      <span class="sit" role="cell"><span class="sit-alto">{@render etiqueta(s ? s.etiqueta : SEM_SALDO, s ? s.tom : "cinza")}{#if s?.situacao === "VALE" && !soVe}<button type="button" class="link" aria-label={`Estornar o saldo de ${x.nome}`} onclick={() => escolher(s.id)}>Estornar</button>{/if}</span>
         {#if s?.detalhe}<span class="det" title={s.detalhe}>{s.detalhe}</span>{/if}</span>
     </div>
   {/if}
@@ -220,7 +220,7 @@
 {#snippet formulario(g: AberturasGeral)}
   {@const nada = !g.opcoes.length}
   <section class="cartao form" aria-label="Lançar um saldo de abertura">
-    <div class="f-cab"><h2>{opcao ? `Lançar: ${opcao.nome}` : "Lançar um saldo de abertura"}</h2>{#if opcao?.tipo === "CONGREGACAO"}<span class="etiqueta azul">começa hoje</span>{/if}</div>
+    <div class="f-cab"><h2>{opcao ? `Lançar: ${opcao.nome}` : "Lançar um saldo de abertura"}</h2></div>
     <label class="campo"><span class="rotulo">Centro de custo<span class="obrig" aria-hidden="true">*</span></span>
       <select bind:value={centro} disabled={nada} onchange={() => (erro = "")}>
         <option value={null}>{nada ? "Todos já têm o saldo lançado" : "Escolha o centro de custo"}</option>
@@ -274,31 +274,31 @@
             {#each geral.gerais as x (x.centro)}{@render linhaCentro(x)}{/each}
           </section>
           <section class="cartao lista" aria-label="As congregações">
-            <div class="l-cab"><h2>As congregações</h2>{#if !celular}<span>cada uma quando começar no sistema</span>{/if}</div>
+            <div class="l-cab"><h2>As congregações</h2>{#if !celular}<span>cada uma quando o valor chegar</span>{/if}</div>
             {#if lancando && celular}
               <div class="lin-cel"><span class="oq"><span class="t">{lancando.nome}</span><span class="s">Lançando agora</span></span>
                 <span class="val" class:verm={(lancando.valor ?? 0) < 0}>{valorTexto(lancando.valor)}</span></div>
             {:else if lancando}
               <div class="lin-centro lancando" role="row">
-                <span class="oq" role="cell"><span class="t">{lancando.nome}</span><span class="s">começa hoje no sistema</span></span>
+                <span class="oq" role="cell"><span class="t">{lancando.nome}</span><span class="s">o saldo em {saldoEm}</span></span>
                 <span class="val" class:verm={(lancando.valor ?? 0) < 0} role="cell">{valorTexto(lancando.valor)}</span>
                 <span class="sit" role="cell">{@render etiqueta("Lançando agora", "azul")}</span>
               </div>
             {/if}
             {#each geral.congregacoes as x (x.centro)}{@render linhaCentro(x)}{/each}
-            {#each naoComecadas.vistas as x (x.centro)}
+            {#each semSaldo.vistas as x (x.centro)}
               {#if celular}
-                <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s">Ainda não começou</span></span><span class="val sem">—</span></div>
+                <div class="lin-cel"><span class="oq"><span class="t">{x.nome}</span><span class="s">{SEM_SALDO}</span></span><span class="val sem">—</span></div>
               {:else}
                 <div class="lin-centro" role="row">
-                  <span class="oq" role="cell"><span class="t">{x.nome}</span><span class="s">ainda sem data</span></span>
+                  <span class="oq" role="cell"><span class="t">{x.nome}</span><span class="s">ainda sem o comprovante</span></span>
                   <span class="val sem" role="cell">—</span>
-                  <span class="sit" role="cell">{@render etiqueta("Ainda não começou", "cinza")}</span>
+                  <span class="sit" role="cell">{@render etiqueta(SEM_SALDO, "cinza")}</span>
                 </div>
               {/if}
             {/each}
-            {#if !lancando && !geral.congregacoes.length && !naoComecadas.vistas.length}<p class="vazio">Nenhuma congregação começou no sistema ainda.</p>{/if}
-            {#if naoComecadas.resto}<p class="resto">{restoDaGeral(naoComecadas.resto)}</p>{/if}
+            {#if !lancando && !geral.congregacoes.length && !semSaldo.vistas.length}<p class="vazio">Nenhuma congregação tem saldo de abertura ainda.</p>{/if}
+            {#if semSaldo.resto}<p class="resto">{restoDaGeral(semSaldo.resto)}</p>{/if}
           </section>
           {#if geral.departamentos.length}
             <!-- issue #86: os centros gerais dos departamentos e das secretarias (#313: um por vez; o escolhido no formulário: "Lançando agora") -->
@@ -352,7 +352,7 @@
         {#each area.numeros as n (n.rotulo)}<section class="numero" aria-label={n.rotulo}><span class="rot">{n.rotulo}</span><strong>{n.valor}</strong><span class="sub">{n.sub}</span></section>{/each}
       </div>
       <section class="cartao tabela" aria-label="As congregações da área">
-        <div class="fila cab" role="row"><span>Congregação</span><span>No sistema</span><span>Saldo de abertura</span><span>Situação</span></div>
+        <div class="fila cab" role="row"><span>Congregação</span><span>Lançamento</span><span>Saldo de abertura</span><span>Situação</span></div>
         {#each listaArea.vistas as x (x.id)}
           <div class="fila" role="row">
             <span class="t">{x.nome}</span><span>{x.noSistema}</span>
@@ -412,7 +412,7 @@
   .lin-cel:first-child, .l-cab + .lin-cel { border-top: 0; }
   .lin-cel .val { font-size: 14.5px; }
   .lin-cel .oq { flex: 1; }
-  /* a linha de baixo quebra em vez de cortar ("começou em 11/01 · Vale" a 360 px) */
+  /* a linha de baixo quebra em vez de cortar ("lançado em 11/01 · Vale" a 360 px) */
   .lin-cel .oq .s { white-space: normal; }
   .lin-cel { padding-block: 6px; }
   .lin-cel .s.verde { color: #166534; }

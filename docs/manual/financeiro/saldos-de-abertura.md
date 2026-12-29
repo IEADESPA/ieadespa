@@ -13,13 +13,14 @@ vale na hora. [Voltar ao índice](README.md).
   aceita e o Conselho Fiscal fecha o mês. Cada saldo entra no dia em que o valor estiver à mão, um centro por vez.
 - **Um saldo por centro de custo.** Os centros são os gerais (o Presidente, o Tesouro Geral e a Convenção), os 8
   departamentos e secretarias gerais e uma conta por congregação.
-- **As congregações começam no sistema aos poucos:** cada uma recebe o saldo de abertura quando começar.
-  A congregação nova, aberta pela Estrutura, já aparece aqui na mesma hora.
+- **O centro novo aparece aqui na mesma hora:** a congregação aberta pela Estrutura, e o departamento ou a secretaria
+  criados, ou reativados, em Catálogos.
 
 ## 1. A Tesouraria Geral: lançar
 
 A tela mostra as listas: **Primeiro, os gerais**, **As congregações** e **Os departamentos e as secretarias**. Quem ainda
-não tem o saldo aparece como "Ainda não começou".
+não tem o saldo aparece como "Sem saldo de abertura". Isso não impede nada: a congregação lança e manda o repasse do
+mesmo jeito.
 
 1. Toque em **Lançar um saldo de abertura** (no computador, o formulário já está à direita).
 2. Escolha o **Centro de custo**: um geral, uma congregação, um departamento ou uma secretaria. O escolhido aparece na
@@ -32,7 +33,7 @@ não tem o saldo aparece como "Ainda não começou".
 
 **Os departamentos e as secretarias vão um por vez,** cada um com o valor e o comprovante dele (0,00 se não tinha nada).
 Os que faltam continuam na lista, sem atrapalhar os outros. O departamento ou a secretaria que nascer depois também
-recebe o seu, assim que aparecer na escolha.
+recebe o seu: aparece na escolha assim que é criado.
 
 **Entrou depois de um mês fechado?** O saldo aparece como de 31/12/2026, na 1ª linha do extrato ou do livro, e muda o
 caixa e o tesouro de agora. O relatório do mês fechado continua igual.
@@ -59,8 +60,8 @@ toque no saldo e em **Abrir o comprovante**. Achou um valor errado? Avise a Teso
 
 ## 3. A área e a congregação
 
-- **A área acompanha:** os números (quantas congregações começaram e quantas não) e a tabela das
-  congregações dela, com o dia em que cada uma começou no sistema e a situação do saldo.
+- **A área acompanha:** os números (quantas congregações têm o saldo e quantas não) e a tabela das
+  congregações dela, com o dia em que o saldo foi lançado e a situação dele.
 - **A congregação** vê o saldo de abertura dela como a 1ª linha do extrato, em **Caixa da congregação**, com o cartão: quanto
   tinha em 31/12/2026, quando a Tesouraria Geral lançou e o comprovante
   ([saldos-das-congregacoes.md](saldos-das-congregacoes.md)).

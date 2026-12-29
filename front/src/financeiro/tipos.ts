@@ -703,9 +703,9 @@ export interface AberturasGeral {
   readonly hoje: string;
   readonly saldoEm: string;
   readonly gerais: readonly CentroAbertura[];
-  /** as congregações que já começaram (ou que foram devolvidas ou estornadas), a mais nova primeiro */
+  /** as congregações com saldo lançado (também o devolvido e o estornado), a mais nova primeiro */
   readonly congregacoes: readonly CentroAbertura[];
-  /** quantas congregações ainda não começaram no sistema */
+  /** quantas congregações ainda não têm saldo */
   readonly faltam: number;
   /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido ou estornado) */
   readonly opcoes: readonly OpcaoAbertura[];
@@ -716,7 +716,7 @@ export interface AberturasGeral {
 export interface LinhaAberturaArea {
   readonly id: number;
   readonly nome: string;
-  /** "começou em 05/01", "ainda sem data" */
+  /** "lançado em 05/01", "ainda não" */
   readonly noSistema: string;
   readonly valor: number | null;
   readonly situacao: SituacaoAbertura | null;

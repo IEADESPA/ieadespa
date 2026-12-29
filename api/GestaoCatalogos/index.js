@@ -13,6 +13,8 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
+const { emTransacao } = require("../shared/transacaoCurta");
+const { criarDoDepartamento } = require("../shared/finCentrosDb");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -58,7 +60,8 @@ const CATALOGOS = {
   },
   departamentos: {
     tabela: "Departamentos", chave: "DepartamentoId", idField: "departamentoId",
-    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit }
+    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
+    naTransacao: criarDoDepartamento   // #313: o centro de custo dele no Financeiro nasce junto
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
@@ -458,6 +461,16 @@ async function atualizar(pool, config, id, dados) {
   return buscarPorId(pool, config, id);
 }
 
+// o catálogo com `naTransacao` grava o registro e o que nasce com ele juntos: os dois ou nenhum
+async function gravar(pool, config, fazer) {
+  if (!config.naTransacao) return fazer(pool);
+  return emTransacao(pool, async ({ rq, executor }) => {
+    const registro = await fazer(executor);
+    if (registro) await config.naTransacao(rq, registro[config.idField]);
+    return registro;
+  });
+}
+
 // o registro que outra tabela usa (a chave estrangeira: o erro 547 do banco), como a secretaria que já tem o centro de custo no Financeiro: a
 // mesma recusa do "em uso", não 500 (M1 do portão da issue #86, 03/12/2026). Os outros erros sobem como antes.
 const EM_USO = "Não é possível excluir: registro em uso. Desative em vez de excluir.";
@@ -546,7 +559,7 @@ module.exports = comConflito(async function (context, req) {
         return;
       }
       const dadosAntes = await buscarPorId(pool, config, idCorpo);
-      const registro = await atualizar(pool, config, idCorpo, dados);
+      const registro = await gravar(pool, config, (p) => atualizar(p, config, idCorpo, dados));
       if (!registro) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Registro não encontrado." } };
         return;
@@ -559,7 +572,7 @@ module.exports = comConflito(async function (context, req) {
       });
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Registro atualizado.", registro } };
     } else {
-      const registro = await criar(pool, config, dados);
+      const registro = await gravar(pool, config, (p) => criar(p, config, dados));
       await criarOrgaosAutomaticos(pool, catalogoNome, registro);
       await registrarAuditoria({
         tabela: config.tabela, registroId: registro[config.idField], acao: "Criou registro",

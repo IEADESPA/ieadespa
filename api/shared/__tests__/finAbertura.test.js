@@ -59,14 +59,14 @@ describe("os textos da tela", () => {
     expect(a.situacaoTexto({ situacao: "DEVOLVIDO", devolvidoEm: "2027-01-05", lancadoEm: "2027-01-03", motivo: "a planilha é de 2025" }))
       .toEqual({ etiqueta: "Devolvido", tom: "verm", detalhe: "devolvido em 05/01: a planilha é de 2025" });
     expect(a.situacaoTexto({ situacao: "CONSELHO", lancadoEm: "2027-01-03" })).toEqual({ etiqueta: "Ainda não vale", tom: "ouro", detalhe: "lançado em 03/01" });
-    expect(a.situacaoTexto(null)).toEqual({ etiqueta: "Ainda não começou", tom: "cinza", detalhe: "" });
+    expect(a.situacaoTexto(null)).toEqual({ etiqueta: "Sem saldo de abertura", tom: "cinza", detalhe: "" });
   });
   test("os números da área: o estornado e o devolvido voltam a faltar", () => {
     const L = [{ nome: "Vila Nova", situacao: "VALE" }, { nome: "Monte Sião", situacao: "VALE" }, { nome: "Jardim das Oliveiras", situacao: "ESTORNADO" },
       { nome: "Cidade Jardim", situacao: null }, { nome: "Bela Vista", situacao: "DEVOLVIDO" }];
     expect(a.numerosDaArea(L)).toEqual([
-      { valor: "2 de 5", rotulo: "Já começaram no sistema", sub: "com o saldo de abertura lançado" },
-      { valor: "3", rotulo: "Ainda não começaram", sub: "sem o saldo de abertura" }
+      { valor: "2 de 5", rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
+      { valor: "3", rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }
     ]);
   });
 });
@@ -83,12 +83,11 @@ describe("o comprovante e os textos do centro de custo (parte 7, pedaço B)", ()
 });
 
 describe("no sistema (a lista da área)", () => {
-  test("começou no dia em que o saldo foi lançado ; o devolvido, o estornado e o que nunca foi lançado ainda não começaram", () => {
-    expect(a.noSistemaTexto({ situacao: "VALE", lancadoEm: "2027-01-05" })).toBe("começou em 05/01");
-    expect(a.noSistemaTexto({ situacao: "ESTORNADO", lancadoEm: "2027-01-11" })).toBe("ainda sem data");
-    expect(a.noSistemaTexto({ situacao: "DEVOLVIDO", lancadoEm: "2027-01-11" })).toBe("ainda sem data");
-    // a data em que vai começar não é guardada: o desenho diz "ainda sem data" (r27, a área)
-    expect(a.noSistemaTexto(null)).toBe("ainda sem data");
+  test("o lançamento: o dia em que o saldo entrou; o devolvido, o estornado e o que nunca foi lançado, ainda não (#313: sem dizer que não começou)", () => {
+    expect(a.noSistemaTexto({ situacao: "VALE", lancadoEm: "2027-01-05" })).toBe("lançado em 05/01");
+    expect(a.noSistemaTexto({ situacao: "ESTORNADO", lancadoEm: "2027-01-11" })).toBe("ainda não");
+    expect(a.noSistemaTexto({ situacao: "DEVOLVIDO", lancadoEm: "2027-01-11" })).toBe("ainda não");
+    expect(a.noSistemaTexto(null)).toBe("ainda não");
   });
 });
 

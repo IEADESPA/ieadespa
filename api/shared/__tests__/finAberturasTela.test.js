@@ -11,7 +11,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "centavos", "soValor"];
 const NOMES = ["conta", "subDoTituloAbertura", "quaisGerais", "restoDaGeral", "restoDaArea", "rotuloDoCentro", "subCelularDoCentro", "notaDoNegativo",
-  "dividirArea", "numerosCelular", "subDaLinhaArea", "valorTexto", "lancandoAgora", "naoComecadasDaGeral", "valorDigitado", "NOTA_DEPARTAMENTOS"];
+  "dividirArea", "numerosCelular", "subDaLinhaArea", "valorTexto", "lancandoAgora", "semSaldoDaGeral", "valorDigitado", "NOTA_DEPARTAMENTOS"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -33,7 +33,7 @@ describe("o alto da tela", () => {
     expect(T.subDoTituloAbertura({ nivel: "conselho", hoje: "2027-01-05", hora: "19h00", saldoEm: "31/12/2026" }))
       .toBe("o que cada centro de custo tinha em 31/12/2026 · com o comprovante · terça, 05/01/2027, 19h00");
     expect(T.subDoTituloAbertura({ nivel: "area", hoje: "2027-01-12", hora: "11h00", saldoEm: "31/12/2026" }))
-      .toBe("as congregações começam no sistema aos poucos · a área acompanha · terça, 12/01/2027");
+      .toBe("o que cada congregação tinha em 31/12/2026 · a área acompanha · terça, 12/01/2027");
   });
 });
 
@@ -44,9 +44,9 @@ describe("a lista da Tesouraria Geral", () => {
     expect(T.quaisGerais([g("Tesouro Geral"), g("Convenção"), g("Presidente")])).toBe("o Tesouro Geral, a Convenção e o Presidente");
     expect(T.quaisGerais([g("Tesouro Geral")])).toBe("o Tesouro Geral");
   });
-  test("as que ainda não começaram, numa linha", () => {
-    expect(T.restoDaGeral(42)).toBe("+ 42 congregações que ainda não começaram no sistema");
-    expect(T.restoDaGeral(1)).toBe("+ 1 congregação que ainda não começou no sistema");
+  test("as que ainda não têm saldo, numa linha", () => {
+    expect(T.restoDaGeral(42)).toBe("+ 42 congregações sem saldo de abertura");
+    expect(T.restoDaGeral(1)).toBe("+ 1 congregação sem saldo de abertura");
     expect(T.restoDaGeral(0)).toBe("");
   });
   test("o centro de custo no formulário e a linha de baixo no celular", () => {
@@ -54,7 +54,7 @@ describe("a lista da Tesouraria Geral", () => {
     expect(T.rotuloDoCentro({ nome: "Tesouro Geral", tipo: "GERAL" })).toBe("Tesouro Geral");
     expect(T.subCelularDoCentro({ etiqueta: "Vale" })).toBe("Vale · com comprovante");
     expect(T.subCelularDoCentro({ etiqueta: "Estornado" })).toBe("Estornado · com comprovante");
-    expect(T.subCelularDoCentro(null)).toBe("Ainda não começou");
+    expect(T.subCelularDoCentro(null)).toBe("Sem saldo de abertura");
   });
   test("a nota do negativo: \"como o da Convenção\" quando há um negativo na tela", () => {
     const linha = (nome, tipo, valor) => ({ nome, tipo, saldo: valor === null ? null : { valor, situacao: "VALE" } });
@@ -65,7 +65,7 @@ describe("a lista da Tesouraria Geral", () => {
     // o estornado já não vale: não é exemplo
     expect(T.notaDoNegativo([{ nome: "Convenção", tipo: "GERAL", saldo: { valor: -100, situacao: "ESTORNADO" } }])).toBe("O negativo aparece em vermelho.");
   });
-  test("a linha \"Lançando agora\": a congregação escolhida que ainda não começou, com o valor digitado", () => {
+  test("a linha \"Lançando agora\": a congregação escolhida ainda sem saldo, com o valor digitado", () => {
     const opcoes = [{ centro: 7, nome: "Vila Nova", tipo: "CONGREGACAO" }, { centro: 1, nome: "Presidente", tipo: "GERAL" }];
     expect(json(T.lancandoAgora({ centro: 7, valor: "2.450,00", sinal: "POSITIVO" }, opcoes, []))).toEqual({ centro: 7, nome: "Vila Nova", valor: 245000 });
     expect(json(T.lancandoAgora({ centro: 7, valor: "2.450,00", sinal: "NEGATIVO" }, opcoes, []))).toEqual({ centro: 7, nome: "Vila Nova", valor: -245000 });
@@ -75,18 +75,18 @@ describe("a lista da Tesouraria Geral", () => {
     expect(T.lancandoAgora({ centro: 7, valor: "1,00", sinal: "POSITIVO" }, opcoes, [{ centro: 7 }])).toBe(null);
     expect(T.lancandoAgora({ centro: null, valor: "1,00", sinal: "POSITIVO" }, opcoes, [])).toBe(null);
   });
-  test("as que ainda não começaram completam a lista até 3 linhas (como o desenho), pelo nome; o resto fica na linha de baixo", () => {
+  test("as que ainda não têm saldo completam a lista até 3 linhas (como o desenho), pelo nome; o resto fica na linha de baixo", () => {
     const op = (centro, nome, tipo = "CONGREGACAO") => ({ centro, nome, tipo });
     const g = { faltam: 45, congregacoes: [], opcoes: [op(1, "Tesouro Geral", "GERAL"), op(12, "Vila Nova"), op(13, "Cidade Jardim"), op(14, "Bela Vista"), op(15, "Boa Esperança")] };
     const BV = { centro: 14, nome: "Bela Vista" }, BE = { centro: 15, nome: "Boa Esperança" }, CJ = { centro: 13, nome: "Cidade Jardim" };
     // Vila Nova lançando agora: mais 2, pelo nome (um geral nunca entra); o resto é 45 - 1 - 2
-    expect(json(T.naoComecadasDaGeral(g, 12))).toEqual({ vistas: [BV, BE], resto: 42 });
+    expect(json(T.semSaldoDaGeral(g, 12))).toEqual({ vistas: [BV, BE], resto: 42 });
     // nada escolhido no formulário: 3
-    expect(json(T.naoComecadasDaGeral(g, null))).toEqual({ vistas: [BV, BE, CJ], resto: 42 });
+    expect(json(T.semSaldoDaGeral(g, null))).toEqual({ vistas: [BV, BE, CJ], resto: 42 });
     // a devolvida já está na lista (não aparece de novo) e ocupa uma das 3
-    expect(json(T.naoComecadasDaGeral({ ...g, faltam: 44, congregacoes: [{ centro: 13 }] }, null))).toEqual({ vistas: [BV, BE], resto: 42 });
-    // 3 ou mais já começaram: nenhuma das outras na lista
-    expect(json(T.naoComecadasDaGeral({ ...g, faltam: 42, congregacoes: [{ centro: 20 }, { centro: 21 }, { centro: 22 }] }, null))).toEqual({ vistas: [], resto: 42 });
+    expect(json(T.semSaldoDaGeral({ ...g, faltam: 44, congregacoes: [{ centro: 13 }] }, null))).toEqual({ vistas: [BV, BE], resto: 42 });
+    // 3 ou mais já têm saldo: nenhuma das outras na lista
+    expect(json(T.semSaldoDaGeral({ ...g, faltam: 42, congregacoes: [{ centro: 20 }, { centro: 21 }, { centro: 22 }] }, null))).toEqual({ vistas: [], resto: 42 });
   });
 });
 
@@ -100,8 +100,8 @@ describe("o saldo que conta", () => {
 });
 
 describe("a área acompanha", () => {
-  const x = (id, situacao) => ({ id, nome: `C${id}`, situacao, noSistema: situacao ? "começou em 05/01" : "ainda sem data", etiqueta: situacao ? "Vale" : "Ainda não começou" });
-  test("6 à vista: as que começaram (e as devolvidas) sempre; o resto numa linha", () => {
+  const x = (id, situacao) => ({ id, nome: `C${id}`, situacao, noSistema: situacao ? "lançado em 05/01" : "ainda não", etiqueta: situacao ? "Vale" : "Sem saldo de abertura" });
+  test("6 à vista: as que têm saldo lançado sempre; o resto numa linha", () => {
     const l = [x(1, "VALE"), x(2, "VALE"), x(3, "ESTORNADO"), x(4, null), x(5, null), x(6, null), x(7, null), x(8, "DEVOLVIDO"), x(9, null)];
     const r = T.dividirArea(l);
     expect(r.vistas.map((y) => y.id)).toEqual([1, 2, 3, 4, 5, 8]);
@@ -109,13 +109,14 @@ describe("a área acompanha", () => {
     expect(T.dividirArea(l.slice(0, 4))).toEqual({ vistas: l.slice(0, 4), resto: 0 });
   });
   test("o texto do resto, como o desenho", () => {
-    expect(T.restoDaArea(6, "Área 2")).toBe("+ 6 congregações da Área 2 que ainda não começaram");
-    expect(T.restoDaArea(1, null)).toBe("+ 1 congregação que ainda não começou");
+    expect(T.restoDaArea(6, "Área 2")).toBe("+ 6 congregações da Área 2 sem saldo de abertura");
+    expect(T.restoDaArea(1, null)).toBe("+ 1 congregação sem saldo de abertura");
   });
   test("no celular: os 2 números curtos e a linha de baixo", () => {
-    const numeros = [{ valor: "3 de 12", rotulo: "Já começaram no sistema", sub: "" }, { valor: "9", rotulo: "Ainda não começaram", sub: "" }];
-    expect(json(T.numerosCelular(numeros))).toEqual([{ rotulo: "começaram", valor: "3 de 12" }, { rotulo: "não começaram", valor: "9" }]);
-    expect(T.subDaLinhaArea({ noSistema: "começou em 11/01", etiqueta: "Vale" })).toBe("começou em 11/01 · Vale");
+    const numeros = [{ valor: "3 de 12", rotulo: "Com saldo de abertura", sub: "" }, { valor: "9", rotulo: "Sem saldo de abertura", sub: "" }];
+    expect(json(T.numerosCelular(numeros))).toEqual([{ rotulo: "com saldo", valor: "3 de 12" }, { rotulo: "sem saldo", valor: "9" }]);
+    expect(T.subDaLinhaArea({ noSistema: "lançado em 11/01", etiqueta: "Vale" })).toBe("lançado em 11/01 · Vale");
+    expect(T.subDaLinhaArea({ noSistema: "ainda não", etiqueta: "Sem saldo de abertura" })).toBe("Sem saldo de abertura");
   });
 });
 
@@ -126,7 +127,7 @@ describe("os departamentos e as secretarias", () => {
     const uniao = { centro: 22, nome: "União de Mocidade", tipo: "DEPARTAMENTO" };
     expect(T.rotuloDoCentro(uniao)).toBe("União de Mocidade");
     expect(T.lancandoAgora({ centro: 22, valor: "10,00", sinal: "POSITIVO" }, [uniao], [])).toBe(null);
-    expect(json(T.naoComecadasDaGeral({ faltam: 0, congregacoes: [], opcoes: [uniao] }, null))).toEqual({ vistas: [], resto: 0 });
+    expect(json(T.semSaldoDaGeral({ faltam: 0, congregacoes: [], opcoes: [uniao] }, null))).toEqual({ vistas: [], resto: 0 });
     expect(T.NOTA_DEPARTAMENTOS).toBe("um por vez, cada um com o seu comprovante");
   });
   test("o valor digitado, com o sinal: o zero vale (não tinha nada); o que não dá para ler, não", () => {

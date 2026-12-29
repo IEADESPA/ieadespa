@@ -27,7 +27,7 @@ export function subDoTituloAbertura(x: { readonly nivel: "geral" | "conselho" | 
   const dia = diaComSemana(x.hoje);
   if (x.nivel === "geral") return `o que cada centro de custo tinha em ${x.saldoEm} · vale assim que é lançado · ${dia}, ${x.hora}`;
   if (x.nivel === "conselho") return `o que cada centro de custo tinha em ${x.saldoEm} · com o comprovante · ${dia}, ${x.hora}`;
-  return `as congregações começam no sistema aos poucos · a área acompanha · ${dia}`;
+  return `o que cada congregação tinha em ${x.saldoEm} · a área acompanha · ${dia}`;
 }
 
 /** a Convenção é "a"; o Tesouro Geral e o Presidente, "o" */
@@ -38,17 +38,19 @@ export function quaisGerais(gerais: readonly { readonly nome: string }[]): strin
   return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} e ${n[n.length - 1]}`;
 }
 
-/** "+ 42 congregações que ainda não começaram no sistema" (nenhuma: nada) */
+/** "+ 42 congregações sem saldo de abertura" (nenhuma: nada) */
 export const restoDaGeral = (n: number): string =>
-  !n ? "" : n === 1 ? "+ 1 congregação que ainda não começou no sistema" : `+ ${n} congregações que ainda não começaram no sistema`;
-/** "+ 6 congregações da Área 2 que ainda não começaram" */
+  !n ? "" : `+ ${n} ${n === 1 ? "congregação" : "congregações"} sem saldo de abertura`;
+/** "+ 6 congregações da Área 2 sem saldo de abertura" */
 export const restoDaArea = (n: number, area: string | null): string =>
-  `+ ${n} ${n === 1 ? "congregação" : "congregações"}${area ? ` da ${area}` : ""} que ainda não ${n === 1 ? "começou" : "começaram"}`;
+  `+ ${n} ${n === 1 ? "congregação" : "congregações"}${area ? ` da ${area}` : ""} sem saldo de abertura`;
 
 /** o centro de custo no formulário: "Congregação Vila Nova", "Tesouro Geral" */
 export const rotuloDoCentro = (o: Pick<OpcaoAbertura, "nome" | "tipo">): string => (o.tipo === "CONGREGACAO" ? `Congregação ${o.nome}` : o.nome);
+/** a etiqueta de quem ainda não tem o saldo: já lança e repassa do mesmo jeito (#313) */
+export const SEM_SALDO = "Sem saldo de abertura";
 /** a linha de baixo de um centro no celular: "Vale · com comprovante" */
-export const subCelularDoCentro = (s: { readonly etiqueta: string } | null): string => (s ? `${s.etiqueta} · com comprovante` : "Ainda não começou");
+export const subCelularDoCentro = (s: { readonly etiqueta: string } | null): string => (s ? `${s.etiqueta} · com comprovante` : SEM_SALDO);
 
 /** a nota do sinal no formulário: "O negativo aparece em vermelho, como o da Convenção." (o 1º negativo da tela) */
 export function notaDoNegativo(linhas: readonly Pick<CentroAbertura, "nome" | "tipo" | "saldo">[]): string {
@@ -74,11 +76,11 @@ export function lancandoAgora(f: { readonly centro: number | null; readonly valo
   return { centro: o.centro, nome: o.nome, valor: valorDigitado(f.valor, f.sinal) };
 }
 
-/** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 que ainda não começaram) */
+/** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 sem saldo) */
 const VISTAS_GERAL = 3;
-/** as que ainda não começaram completam a lista da Geral até 3 linhas, pelo nome (a data prevista de começar não é guardada); o resto vai para a
- * linha "+ N congregações…". As que já estão na lista (começaram, ou foram devolvidas ou estornadas) e a que está sendo lançada ocupam as 3 primeiro. */
-export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
+/** as que ainda não têm saldo completam a lista da Geral até 3 linhas, pelo nome; o resto vai para a
+ * linha "+ N congregações…". As que já estão na lista (com saldo lançado) e a que está sendo lançada ocupam as 3 primeiro. */
+export function semSaldoDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
   readonly opcoes: readonly OpcaoAbertura[] }, lancando: number | null):
   { vistas: { centro: number; nome: string }[]; resto: number } {
   const ja = new Set(g.congregacoes.map((x) => x.centro));
@@ -91,7 +93,7 @@ export function naoComecadasDaGeral(g: { readonly faltam: number; readonly congr
 /** o valor do saldo; sem saldo, o traço */
 export const valorTexto = (v: number | null): string => (v === null ? "—" : saldoTexto(v));
 
-/** a lista da área: as que já começaram (e as devolvidas) sempre à vista; completa até 6 com as que ainda não começaram; o resto numa linha */
+/** a lista da área: as que têm saldo lançado sempre à vista; completa até 6 com as que não têm; o resto numa linha */
 export function dividirArea<T extends Pick<LinhaAberturaArea, "situacao">>(lista: readonly T[]): { vistas: readonly T[]; resto: number } {
   const vistasMin = 6;
   const comecou = lista.filter((x) => x.situacao !== null).length;
@@ -99,12 +101,12 @@ export function dividirArea<T extends Pick<LinhaAberturaArea, "situacao">>(lista
   const vistas = lista.filter((x) => x.situacao !== null || livres-- > 0);
   return { vistas: vistas.length === lista.length ? lista : vistas, resto: lista.length - vistas.length };
 }
-/** os 2 números do celular, curtos: "começaram 3 de 12" e "não começaram 9" */
+/** os 2 números do celular, curtos: "com saldo 3 de 12" e "sem saldo 9" */
 export function numerosCelular(n: readonly { readonly valor: string }[]): { rotulo: string; valor: string }[] {
-  return [{ rotulo: "começaram", valor: n[0]?.valor ?? "" }, { rotulo: "não começaram", valor: n[1]?.valor ?? "" }];
+  return [{ rotulo: "com saldo", valor: n[0]?.valor ?? "" }, { rotulo: "sem saldo", valor: n[1]?.valor ?? "" }];
 }
-/** a linha de baixo da área no celular: "começou em 05/01 · Vale" */
-export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => `${x.noSistema} · ${x.etiqueta}`;
+/** a linha de baixo da área no celular: "lançado em 05/01 · Vale"; sem saldo, só a etiqueta */
+export const subDaLinhaArea = (x: { readonly noSistema: string; readonly etiqueta: string }): string => (x.etiqueta === SEM_SALDO ? x.etiqueta : `${x.noSistema} · ${x.etiqueta}`);
 
 /** a nota da lista dos departamentos e das secretarias, ao lado do título (#313: cada um entra sozinho, em qualquer dia) */
 export const NOTA_DEPARTAMENTOS = "um por vez, cada um com o seu comprovante";

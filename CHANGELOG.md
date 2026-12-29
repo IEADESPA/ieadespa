@@ -15,6 +15,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   do Conselho Fiscal. Lançou errado? Agora há o botão **Estornar**: a Geral escreve o motivo, o saldo deixa de valer, sem apagar nada, e
   ela lança o certo. O Conselho Fiscal continua vendo os saldos e abrindo os comprovantes. Os que esperavam o voto passam a valer.
 
+- **Centro de custo na hora (#313):** o departamento ou a secretaria que a Geral criar ou reativar já aparece no Financeiro na mesma hora,
+  pronto para receber o saldo e os lançamentos. Nos saldos de abertura, quem ainda não tem o valor aparece como "Sem saldo de abertura", e não
+  mais como "Ainda não começou": a congregação sem saldo lança e manda o repasse normalmente.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

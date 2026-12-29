@@ -40,9 +40,9 @@ function validarEstorno(d, { saldo }) {
   return motivoDoEstorno(d);
 }
 
-/** a etiqueta e a linha de baixo do saldo (null: o centro ainda não começou no sistema) */
+/** a etiqueta e a linha de baixo do saldo (null: o centro sem saldo, que já lança do mesmo jeito) */
 function situacaoTexto(x) {
-  if (!x || !x.situacao) return { etiqueta: "Ainda não começou", tom: "cinza", detalhe: "" };
+  if (!x || !x.situacao) return { etiqueta: "Sem saldo de abertura", tom: "cinza", detalhe: "" };
   const lancado = `lançado em ${dm(x.lancadoEm)}`;
   if (x.situacao === "VALE") return { etiqueta: "Vale", tom: "verde", detalhe: lancado };
   if (x.situacao === "ESTORNADO") return { etiqueta: "Estornado", tom: "verm", detalhe: `estornado em ${dm(x.estornadoEm)}: ${x.motivo}` };
@@ -53,10 +53,10 @@ function situacaoTexto(x) {
 
 /** os 2 números da área: quantas já têm o saldo de abertura e quantas faltam (o r27 tinha "No Conselho Fiscal" no meio, que acabou com o voto) */
 function numerosDaArea(itens) {
-  const comecaram = itens.filter((x) => !semSaldo(x.situacao && x)).length;
+  const com = itens.filter((x) => !semSaldo(x.situacao && x)).length;
   return [
-    { valor: `${comecaram} de ${itens.length}`, rotulo: "Já começaram no sistema", sub: "com o saldo de abertura lançado" },
-    { valor: String(itens.length - comecaram), rotulo: "Ainda não começaram", sub: "sem o saldo de abertura" }
+    { valor: `${com} de ${itens.length}`, rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
+    { valor: String(itens.length - com), rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }
   ];
 }
 
@@ -67,10 +67,9 @@ function nomeDoArquivo(nome) {
   const limpo = nome.split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return limpo ? limpo.slice(0, 120) : null;
 }
-/** "No sistema", na lista da área: começou no dia em que o saldo foi lançado ; senão, "ainda sem data" (a data em que
- *  vai começar não é guardada: o desenho diz "começa em fevereiro" só quando se sabe) */
+/** o lançamento, na lista da área: o dia em que o saldo foi lançado; sem saldo, "ainda não" (a congregação já lança e repassa do mesmo jeito) */
 function noSistemaTexto(x) {
-  return !semSaldo(x) ? `começou em ${dm(x.lancadoEm)}` : "ainda sem data";
+  return !semSaldo(x) ? `lançado em ${dm(x.lancadoEm)}` : "ainda não";
 }
 
 const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;

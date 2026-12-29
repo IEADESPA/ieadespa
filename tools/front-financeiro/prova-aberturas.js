@@ -98,9 +98,9 @@ module.exports = async function provarAberturas(f) {
   ok(l === "Primeiro, os gerais o Tesouro Geral e a Convenção Tesouro Geral extrato-cora-31-12-2026.pdf R$ 48.320,00 Vale Estornar lançado em 03/01 Convenção planilha-fechamento-2026-convencao.pdf − R$ 2.150,00 Vale Estornar lançado em 04/01",
     "geral: os gerais (o comprovante, o valor, a situação)", l);
   l = await lista(s.page, "As congregações");
-  const NAO = (nome) => `${nome} ainda sem data — Ainda não começou`;
-  ok(l === `As congregações cada uma quando começar no sistema ${NAO("Bela Vista")} ${NAO("Boa Esperança")} ${NAO("Cidade Jardim")} + 42 congregações que ainda não começaram no sistema`,
-    "geral: nenhuma começou: 3 das que ainda não começaram (pelo nome) e o resto numa linha", l);
+  const NAO = (nome) => `${nome} ainda sem o comprovante — Sem saldo de abertura`;
+  ok(l === `As congregações cada uma quando o valor chegar ${NAO("Bela Vista")} ${NAO("Boa Esperança")} ${NAO("Cidade Jardim")} + 42 congregações sem saldo de abertura`,
+    "geral: nenhuma tem saldo: 3 delas (pelo nome) e o resto numa linha", l);
   t = await textoTela(s.page);
   ok(t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && t.includes("O negativo aparece em vermelho, como o da Convenção.")
     && t.includes("Anexar o extrato ou a planilha (foto ou PDF)") && t.includes("Vale na hora: entra no tesouro, no extrato da congregação ou no livro do departamento ou da secretaria. Um erro se corrige com estorno, com o motivo."), "geral: o formulário vazio", t.slice(400, 1300));
@@ -109,11 +109,11 @@ module.exports = async function provarAberturas(f) {
   await digitarValor(s.page, "2.450,00");
   t = await textoTela(s.page);
   l = await lista(s.page, "As congregações");
-  ok(t.includes("Lançar: Vila Nova começa hoje") && l === `As congregações cada uma quando começar no sistema Vila Nova começa hoje no sistema R$ 2.450,00 Lançando agora ${NAO("Bela Vista")} ${NAO("Boa Esperança")} + 42 congregações que ainda não começaram no sistema`,
-    "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado, e mais 2 que não começaram (como o desenho)", l);
+  ok(t.includes("Lançar: Vila Nova Centro de custo") && l === `As congregações cada uma quando o valor chegar Vila Nova o saldo em 31/12/2026 R$ 2.450,00 Lançando agora ${NAO("Bela Vista")} ${NAO("Boa Esperança")} + 42 congregações sem saldo de abertura`,
+    "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado, e mais 2 sem saldo (como o desenho)", l);
   await okSemCorte(s.page, "geral");
   await clicarTexto(s.page, "Negativo (devia)");
-  ok((await lista(s.page, "As congregações")).includes("Vila Nova começa hoje no sistema − R$ 2.450,00"), "geral: o negativo aparece na linha, com o sinal");
+  ok((await lista(s.page, "As congregações")).includes("Vila Nova o saldo em 31/12/2026 − R$ 2.450,00"), "geral: o negativo aparece na linha, com o sinal");
   await clicarTexto(s.page, "Positivo (tinha)");
   // sem o comprovante: a recusa na tela, nada vai ao servidor
   await clicarTexto(s.page, "Lançar o saldo");
@@ -131,7 +131,7 @@ module.exports = async function provarAberturas(f) {
     post && { ...post.corpo, comprovante: { ...post.corpo.comprovante, base64: "…" } });
   l = await lista(s.page, "As congregações");
   t = await textoTela(s.page);
-  ok(l.startsWith("As congregações cada uma quando começar no sistema Vila Nova planilha-2026-vila-nova.png R$ 2.450,00 Vale Estornar lançado em 05/01")
+  ok(l.startsWith("As congregações cada uma quando o valor chegar Vila Nova planilha-2026-vila-nova.png R$ 2.450,00 Vale Estornar lançado em 05/01")
     && t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && !t.includes("· anexado"), "geral: depois de lançar, Vila Nova já vale e o formulário fica limpo", l);
   // o comprovante abre pela linha; estornar: o cartão no lugar do formulário, com o motivo
   await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .abre")].find((x) => x.textContent.includes("convencao")).click());
@@ -179,8 +179,8 @@ module.exports = async function provarAberturas(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("Primeiro, os gerais") && !t.includes("Centro de custo"), "celular: voltar mostra as listas de novo", t.slice(0, 200));
   l = await lista(s.page, "As congregações");
-  ok(l === "As congregações Vila Nova Lançando agora R$ 2.450,00 Bela Vista Ainda não começou — Boa Esperança Ainda não começou — + 42 congregações que ainda não começaram no sistema",
-    "celular: a lista como o desenho (Vila Nova \"Lançando agora\" e mais 2 que não começaram)", l);
+  ok(l === "As congregações Vila Nova Lançando agora R$ 2.450,00 Bela Vista Sem saldo de abertura — Boa Esperança Sem saldo de abertura — + 42 congregações sem saldo de abertura",
+    "celular: a lista como o desenho (Vila Nova \"Lançando agora\" e mais 2 sem saldo)", l);
   // tocar num saldo: o cartão com o comprovante e o estorno, e o voltar na barra
   const tocar = async (nome) => { await s.page.evaluate((n) => [...document.querySelectorAll("#financeiroRaiz button.lin-cel")].find((x) => x.textContent.includes(n)).click(), nome); await calmo(s.page); };
   await tocar("Convenção");
@@ -251,12 +251,12 @@ module.exports = async function provarAberturas(f) {
   s = await abrir("area", "notebook", { agora: AGORA_ABERTURAS.area });
   await irMenu(s);
   t = await textoTela(s.page);
-  ok(t.includes("Saldos de abertura: Área 2 as congregações começam no sistema aos poucos · a área acompanha · terça, 12/01/2027") && /Vendo As 12 da Área 2 Trocar/.test(t),
+  ok(t.includes("Saldos de abertura: Área 2 o que cada congregação tinha em 31/12/2026 · a área acompanha · terça, 12/01/2027") && /Vendo As 12 da Área 2 Trocar/.test(t),
     "área: o título com a área, a linha de baixo e o seletor", t.slice(0, 260));
-  ok(t.includes("Já começaram no sistema 3 de 12 com o saldo de abertura lançado Ainda não começaram 9 sem o saldo de abertura"),
+  ok(t.includes("Com saldo de abertura 3 de 12 lançado pela Tesouraria Geral Sem saldo de abertura 9 entra quando o valor chegar"),
     "área: os 2 números", t.slice(150, 600));
-  ok(t.includes("Congregação No sistema Saldo de abertura Situação Monte Sião começou em 05/01 − R$ 380,00 Vale Vila Nova começou em 05/01 R$ 2.450,00 Vale Jardim das Oliveiras começou em 11/01 R$ 1.720,00 Vale Bela Vista ainda sem data — Ainda não começou Boa Esperança ainda sem data — Ainda não começou Cidade Jardim ainda sem data — Ainda não começou + 6 congregações da Área 2 que ainda não começaram"),
-    "área: a tabela (as que começaram e 3 que não) e o resto numa linha", t.slice(400, 1300));
+  ok(t.includes("Congregação Lançamento Saldo de abertura Situação Monte Sião lançado em 05/01 − R$ 380,00 Vale Vila Nova lançado em 05/01 R$ 2.450,00 Vale Jardim das Oliveiras lançado em 11/01 R$ 1.720,00 Vale Bela Vista ainda não — Sem saldo de abertura Boa Esperança ainda não — Sem saldo de abertura Cidade Jardim ainda não — Sem saldo de abertura + 6 congregações da Área 2 sem saldo de abertura"),
+    "área: a tabela (as que têm saldo e 3 que não) e o resto numa linha", t.slice(400, 1300));
   await okSemCorte(s.page, "área");
   ok(t.endsWith("A área acompanha. Quem lança o saldo de abertura é a Tesouraria Geral, com o comprovante, e vale na hora. O negativo, como o de Monte Sião, fica em vermelho."),
     "área: a ajuda", t.slice(-250));
@@ -267,14 +267,14 @@ module.exports = async function provarAberturas(f) {
   await s.page.keyboard.press("Enter");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(/Vendo Jardim das Oliveiras Trocar/.test(t) && t.includes("Situação Jardim das Oliveiras começou em 11/01 R$ 1.720,00 Vale A área acompanha."), "área: o seletor mostra só a escolhida", t.slice(0, 900));
+  ok(/Vendo Jardim das Oliveiras Trocar/.test(t) && t.includes("Situação Jardim das Oliveiras lançado em 11/01 R$ 1.720,00 Vale A área acompanha."), "área: o seletor mostra só a escolhida", t.slice(0, 900));
   await fechar(s, "aberturas área (notebook)");
 
   s = await abrir("area", "celular", { agora: AGORA_ABERTURAS.area });
   await irMenu(s);
   t = await textoTela(s.page);
   // a regra de 11/12/2026 (#163): o que o notebook tem, o celular também tem: o "Vendo" e os números
-  ok(t.startsWith("Vendo As 12 da Área 2 Trocar começaram 3 de 12 não começaram 9 Monte Sião começou em 05/01 · Vale − R$ 380,00 Vila Nova começou em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras começou em 11/01 · Vale R$ 1.720,00 Bela Vista ainda sem data · Ainda não começou"),
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar com saldo 3 de 12 sem saldo 9 Monte Sião lançado em 05/01 · Vale − R$ 380,00 Vila Nova lançado em 05/01 · Vale R$ 2.450,00 Jardim das Oliveiras lançado em 11/01 · Vale R$ 1.720,00 Bela Vista Sem saldo de abertura"),
     "área celular: o \"Vendo\", os 2 números e a lista", t.slice(0, 400));
   await okSemCorte(s.page, "área celular");
   for (const w of [360, 390, 412]) {
@@ -290,7 +290,7 @@ module.exports = async function provarAberturas(f) {
   await s.page.keyboard.press("Enter");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(t.startsWith("Vendo Jardim das Oliveiras Trocar começaram 3 de 12 não começaram 9 Jardim das Oliveiras começou em 11/01 · Vale R$ 1.720,00")
+  ok(t.startsWith("Vendo Jardim das Oliveiras Trocar com saldo 3 de 12 sem saldo 9 Jardim das Oliveiras lançado em 11/01 · Vale R$ 1.720,00")
     && !t.includes("Monte Sião"), "área celular: o \"Vendo\" mostra só a escolhida", t.slice(0, 400));
   await fechar(s, "aberturas área (celular)");
 
@@ -298,7 +298,7 @@ module.exports = async function provarAberturas(f) {
   s = await abrir("geral", "notebook", { agora: AGORA_ABERTURAS.geral });
   await irMenu(s);
   const DEPS = ["União de Crianças", "União de Mocidade", "União de Senhoras", "União de Homens", "Missões", "Ação Social", "Escola Bíblica Dominical", "Ministério de Família"];
-  const SEM = (nome) => `${nome} ainda sem o comprovante — Ainda não começou`;
+  const SEM = (nome) => `${nome} ainda sem o comprovante — Sem saldo de abertura`;
   const NOTA = "um por vez, cada um com o seu comprovante";
   l = await lista(s.page, "Os departamentos e as secretarias");
   ok(l === `Os departamentos e as secretarias ${NOTA} ${DEPS.map(SEM).join(" ")}`, "departamentos: a 3ª lista, os 8 do catálogo, ainda sem o saldo", l);
@@ -309,7 +309,7 @@ module.exports = async function provarAberturas(f) {
   await escolherCentro(s.page, rotuloUH);
   t = await textoTela(s.page);
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(t.includes("Lançar: União de Homens") && !t.includes("começa hoje") && t.includes("Lançar o saldo") && t.includes("no livro do departamento ou da secretaria")
+  ok(t.includes("Lançar: União de Homens") && t.includes("Lançar o saldo") && t.includes("no livro do departamento ou da secretaria")
     && l.includes("União de Homens UHADESPA · departamento — Lançando agora") && l.includes(SEM("Missões")), "departamentos: o mesmo formulário dos outros; só o escolhido fica \"Lançando agora\"", l);
   await (await s.page.$('#financeiroRaiz section.form input[inputmode="decimal"]')).type("150,00");
   await clicarTexto(s.page, "Negativo (devia)");
@@ -337,7 +337,7 @@ module.exports = async function provarAberturas(f) {
   s = await abrir("geral", "celular", { agora: AGORA_ABERTURAS.geral });
   await irMenu(s);
   l = await lista(s.page, "Os departamentos e as secretarias");
-  ok(l.startsWith("Os departamentos e as secretarias União de Crianças Ainda não começou — União de Mocidade Ainda não começou —"), "departamentos celular: a 3ª lista", l.slice(0, 160));
+  ok(l.startsWith("Os departamentos e as secretarias União de Crianças Sem saldo de abertura — União de Mocidade Sem saldo de abertura —"), "departamentos celular: a 3ª lista", l.slice(0, 160));
   await clicarTexto(s.page, "Lançar um saldo de abertura");
   await escolherCentro(s.page, (await escolhas(s.page)).find((x) => x.startsWith("Missões")));
   t = await textoTela(s.page);

@@ -5,6 +5,7 @@
 //   - quatro pedidos de marcar o mesmo departamento ao mesmo tempo: uma mudança só na trilha;
 //   - três rodadas do motor ao mesmo tempo: nenhum aviso repetido.
 const { spawn } = require("child_process");
+require("./relogio").fixar("2026-12-28T15:00:00Z");   // antes da virada: desde 01/01/2027 estas rotas antigas recusam dinheiro novo (#317)
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool, path } = L;
 

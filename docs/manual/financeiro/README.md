@@ -28,6 +28,9 @@ construídos: ao tocar, aparece "Esta parte do Financeiro novo ainda vai ser con
 departamento continua na tela antiga, a das Saídas do departamento. O membro chega às contribuições e ao dízimo por Pix pela
 **Minha vida na igreja › Minhas contribuições**.
 
+A **busca** do alto também abre o módulo novo: o lançamento achado leva a **Lançamentos**. Só o fornecedor achado abre a
+tela antiga, na lista de fornecedores, que ainda não tem tela nova.
+
 ## Uma página por tela
 
 | Tela | Quem usa | Página |
@@ -70,6 +73,11 @@ departamento continua na tela antiga, a das Saídas do departamento. O membro ch
 **Nada de 2026 entra no sistema.** O dinheiro de 2026 está nos saldos de abertura de 31/12/2026. O lançamento, o Pix que
 o membro informa, o repasse e o livro dos departamentos e das secretarias só aceitam dia a partir de **01/01/2027**. Com
 um dia de 2026, a tela responde: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027."
+
+**E o de 2027 só entra no Financeiro novo.** Desde 01/01/2027, as telas antigas não aceitam mais dízimo, oferta, fechamento
+do mês nem saída da congregação, da Geral ou da convenção: a mensagem diz em qual tela nova lançar. O que já estava nelas
+continua lá para consultar, corrigir ou cancelar. Seguem nas telas antigas as saídas dos departamentos, a prebenda, o
+combustível do veículo, as campanhas, as missões e as contas a receber, que ainda não têm tela nova.
 
 **Alguns atos pedem para confirmar que é você.** Lançar um saldo de abertura, votar nele, estornar uma linha do livro
 dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no

@@ -6,6 +6,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **A busca abre o Financeiro novo (#317):** quem procura um lançamento na busca do alto cai em Finanças › Lançamentos, e não mais na
+  tela antiga. A partir de 01/01/2027, as telas antigas também deixam de aceitar dízimo, oferta, fechamento do mês e saída da congregação,
+  da Geral ou da convenção, e dizem em qual tela nova lançar. O que já foi lançado nelas continua para consultar e corrigir.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

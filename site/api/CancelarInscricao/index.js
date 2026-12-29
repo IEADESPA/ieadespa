@@ -40,19 +40,6 @@ module.exports = async function (context, req) {
   await contarErros(context, chaveDoAlvo("inscricao", norm(codigo)), () => cancelar(context, body), (res) => res.body.cancelado === false);
 };
 
-/** Exclui a inscrição. Sem resposta no prazo, a exclusão pode ter sido feita: quem diz é uma nova consulta (se nem ela responder, lança erro). */
-async function excluir(context, id, headers) {
-  try {
-    const res = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${id}`, { method: "DELETE", headers });
-    if (!res.ok) context.log.error("Falha ao excluir inscrição:", res.status);
-    return res.ok;
-  } catch (erro) {
-    const res = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos?filter[id][_eq]=${id}&fields=id`, { headers });
-    if (!res.ok || (await res.json()).data.length) throw erro;
-    return true;
-  }
-}
-
 async function cancelar(context, { evento, codigo, telefone }) {
   const headers = { Authorization: `Bearer ${DIRECTUS_ADMIN_TOKEN}` };
 
@@ -86,7 +73,12 @@ async function cancelar(context, { evento, codigo, telefone }) {
     });
   }
 
-  if (!(await excluir(context, registro.id, headers))) {
+  const delRes = await fetchComPrazo(`${DIRECTUS_URL}/items/inscricoes_eventos/${registro.id}`, {
+    method: "DELETE",
+    headers,
+  });
+  if (!delRes.ok) {
+    context.log.error("Falha ao excluir inscrição:", delRes.status);
     context.res = { status: 502, body: { erro: "Falha ao cancelar." } };
     return;
   }

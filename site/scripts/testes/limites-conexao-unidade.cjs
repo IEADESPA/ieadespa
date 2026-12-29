@@ -53,19 +53,16 @@ let foraDoAr = false;
 let eventoFora = false;
 let semRede = false;
 let caiDepoisDeApagar = false;
-let exclusaoSemResposta = null; // o prazo estoura na exclusão da inscrição, que "foi feita" ou "não foi feita"
 const resposta = (status, data) => ({ ok: status < 400, status, json: async () => ({ data }) });
 global.fetch = async (url, op = {}) => {
   const u = new URL(url);
-  const f = (campo) => u.searchParams.get(`filter[${campo}][_eq]`);
   if (lentidao) await new Promise((r) => setTimeout(r, lentidao));
   if (semRede) throw new Error("sem rede");
   if (foraDoAr) return resposta(500, null);
   if (eventoFora && u.pathname.startsWith("/items/eventos")) return resposta(500, null);
   if (caiDepoisDeApagar && op.method === "DELETE" && u.pathname.startsWith("/items/inscricoes_eventos/")) semRede = true;
-  if (exclusaoSemResposta && op.method === "DELETE" && u.pathname.startsWith("/items/inscricoes_eventos/")) throw new DOMException("prazo", "TimeoutError");
-  if (exclusaoSemResposta && f("id")) return resposta(200, exclusaoSemResposta === "foi feita" ? [] : [{ id: Number(f("id")) }]);
   if (op.method === "PATCH" || op.method === "DELETE") return resposta(200, {});
+  const f = (campo) => u.searchParams.get(`filter[${campo}][_eq]`);
   if (u.pathname === "/items/contas_codigos" && (op.method === "POST" || u.searchParams.has("aggregate[count]"))) return resposta(200, [{ count: { id: "1" } }]); // o limite do próprio código: conta-codigo-unidade
   if (u.pathname === "/items/contas_codigos") return resposta(200, /^(maria|p\d+)@/.test(f("email")) ? [{ id: 1, codigo_hash: hashCodigo("123456"), expira_em: new Date(relogio + 600000).toISOString() }] : []);
   if (u.pathname === "/items/inscricoes_eventos") return resposta(200, inscricoes.filter((i) => !f("codigo") || i.codigo === f("codigo")));
@@ -166,11 +163,6 @@ const barradas = (lista) => lista.filter((s) => s === 429).length;
   caiDepoisDeApagar = true;
   eq((await chamar("CancelarInscricao", { evento: 9, codigo: "ABC234", telefone: TEL })).body, { cancelado: true, promovido: false }, "cancelou, e a rede caiu antes de chamar a lista de espera: a pessoa lê que cancelou");
   caiDepoisDeApagar = semRede = false;
-  const semResposta = {};
-  for (exclusaoSemResposta of ["foi feita", "não foi feita"]) semResposta[exclusaoSemResposta] = await chamar("CancelarInscricao", { evento: 9, codigo: "ABC234", telefone: TEL });
-  exclusaoSemResposta = null;
-  eq(semResposta["foi feita"].body, { cancelado: true, promovido: true }, "a exclusão foi feita e a resposta não chegou: a pessoa lê que cancelou, e a lista de espera anda");
-  eq([semResposta["não foi feita"].status, /tente de novo/i.test(semResposta["não foi feita"].body.erro)], [502, true], "a exclusão não foi feita: tente de novo");
   eq((await chamar("VerificarInscricao", { evento: 9, modo: "codigo", codigo: "ABC234", telefone: TEL })).body.encontrado, true, "12 falhas de rede também não");
   eq((await chamar("ConfirmarCodigoConta", { email: "maria@exemplo.org", codigo: "123456" })).status, 200, "e quem acerta entra");
 

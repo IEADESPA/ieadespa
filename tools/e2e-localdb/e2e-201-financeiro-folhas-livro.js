@@ -101,7 +101,7 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
   }
   ok((await retratoFin()) === antesL2, "as escolhas recusadas não gravaram nada");
   r = await POST(H, "folha", local, { folha: 70090, oQueAconteceu: "cancelada", observacao: "Rasgou na hora de preencher" });
-  ok(r.status === 200 && /70\.090 \(40ª do bloco 1\.401\)/.test(r.body.mensagem), "a tesouraria de Vila Nova cancela a folha 70.090 (a 40ª do bloco 1.401)", r.body);
+  ok(r.status === 200 && /70\.090 \(40ª do bloco 70\.051 a 70\.100\)/.test(r.body.mensagem), "a tesouraria de Vila Nova cancela a folha 70.090 (a 40ª do bloco 1.401)", r.body);
   r = await POST(H, "folha", local, { folha: 70090, oQueAconteceu: "arrancada", observacao: "de novo" });
   ok(r.status === 409 && /já tem destino/.test(r.body.mensagem), "a mesma folha não ganha um segundo destino (409)", r.body);
   const foraA = await POST(H, "folha", local, { folha: 70160, oQueAconteceu: "cancelada", observacao: "x" });
@@ -229,7 +229,7 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
   ok(r.status === 200, "a última folha livre do 1.401 cancelada: o bloco está cheio", r.body);
 
   r = await POST(H, "devolver", geral, { primeiraFolha: 70051, pessoa: { nome: "Lia Fontes" } });
-  ok(r.status === 200 && /1\.401/.test(r.body.mensagem), "o 1.401 cheio devolvido por Lia Fontes", r.body);
+  ok(r.status === 200 && /70\.051 a 70\.100/.test(r.body.mensagem), "o 1.401 cheio devolvido por Lia Fontes", r.body);
   const bd = await um(`SELECT Situacao, CONVERT(char(10), DevolvidoEm, 23) AS Dia FROM FinBlocos WHERE BlocoId = ${b1401}`);
   ok(bd.Situacao === "DEVOLVIDO" && bd.Dia === hoje, "o bloco fica devolvido, com a data de hoje", bd);
   const ent = await um(`SELECT CongregacaoId, PessoaMembroId, PessoaNome, RegistradoPor FROM FinLivroBlocos WHERE Tipo = 'ENTRADA' AND BlocoId = ${b1401}`);
@@ -242,9 +242,9 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
   r = await POST(H, "folha", local, { folha: 70091, oQueAconteceu: "cancelada", observacao: "depois de devolvido" });
   ok(r.status === 422 && /já foi devolvido/.test(r.body.mensagem), "a folha de bloco devolvido não muda mais", r.body);
   r = await POST(H, "desfazer-folha", geral, { folha: 70090, motivo: "depois de devolvido" });
-  ok(r.status === 422 && /O bloco 1\.401 já foi devolvido/.test(r.body.mensagem), "nem a Tesouraria Geral desfaz exceção de bloco devolvido", r.body);
+  ok(r.status === 422 && /O bloco 70\.051 a 70\.100 já foi devolvido/.test(r.body.mensagem), "nem a Tesouraria Geral desfaz exceção de bloco devolvido", r.body);
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { nome: "x" } });
-  ok(r.status === 422 && /^O bloco 1\.401 voltou completo em \d\d\/\d\d\/\d{4}: não tem folha livre para sair\.$/.test(r.body.mensagem), "o bloco devolvido não sai de novo, e a recusa diz que ele já voltou (revisão M4; o texto da r30)", r.body);
+  ok(r.status === 422 && /^O bloco 70\.051 a 70\.100 voltou completo em \d\d\/\d\d\/\d{4}: não tem folha livre para sair\.$/.test(r.body.mensagem), "o bloco devolvido não sai de novo, e a recusa diz que ele já voltou (revisão M4; o texto da r30)", r.body);
   r = await GET(H, "folhas", local, {});
   ok(r.body.bloco.numero === 1402 && r.body.opcoes.find((x) => x.numero === 1401).situacao === "fechado", "o devolvido continua no seletor, como fechado", r.body.opcoes);
 
@@ -358,7 +358,7 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
     "nenhuma folha se anula: as usadas guardam a 1ª entrega, e as sem destino antes da primeira em branco continuam com a Beta");
   ok(Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Acao = 'FIN_BLOCO_DEVOLVIDO' AND RegistroId = ${b1410} AND DadosDepois LIKE '%"parcial":true%' AND DadosDepois LIKE '%"primeiraEmBranco":70531%'`)) === 1,
     "a trilha registra a devolução parcial e a primeira em branco");
-  r = await GET(H, "", geral, { procura: "1410" });
+  r = await GET(H, "", geral, { procura: "70501" });
   const naLista = (r.body.blocos || [])[0] || {};
   ok(r.status === 200 && naLista.numero === 1410 && naLista.situacao === "na-geral" && naLista.parcial === true && naLista.livres === 20, "a aba Blocos: o 1.410 na Tesouraria Geral, parcial, com 20 livres", naLista);
   r = await GET(H, "rastreio", geral, { folha: 70501 });
@@ -368,9 +368,9 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
     "e, para o \"Registrar saída\" da r30: saem só as livres (70.531 a 70.550), voltou da Beta em 12/11, a entrega usou 30 (70.501 a 70.530: as 21 com destino e as 9 pendentes), que ficam no histórico", { faixa: r.body.bloco.faixa, volta: r.body.volta });
   const antesP = await retratoFin();
   r = await POST(H, "folha", geral, { folha: 70540, oQueAconteceu: "cancelada", observacao: "x" });
-  ok(r.status === 422 && /1\.410 ainda está na Tesouraria Geral/.test(r.body.mensagem), "com o bloco na Geral, a folha livre não ganha destino", r.body);
+  ok(r.status === 422 && /70\.501 a 70\.550 ainda está na Tesouraria Geral/.test(r.body.mensagem), "com o bloco na Geral, a folha livre não ganha destino", r.body);
   r = await POST(H, "folha", geral, { folha: 70525, oQueAconteceu: "cancelada", observacao: "x" });
-  ok(r.status === 422 && /1\.410 ainda está na Tesouraria Geral/.test(r.body.mensagem), "nem a folha sem destino da Beta, depois da volta (quem dá destino a ela é o lançamento, no incremento 3)", r.body);
+  ok(r.status === 422 && /70\.501 a 70\.550 ainda está na Tesouraria Geral/.test(r.body.mensagem), "nem a folha sem destino da Beta, depois da volta (quem dá destino a ela é o lançamento, no incremento 3)", r.body);
   r = await POST(H, "desfazer-folha", geral, { folha: 70530, motivo: "x" });
   ok(r.status === 422 && r.body.mensagem === "A folha 70.530 voltou com o bloco 70.501 a 70.550 numa devolução: as folhas que já voltaram não mudam mais.", "a exceção de uma entrega que já voltou não se desfaz", r.body);
   const fora = [await GET(H, "folhas", local, { bloco: b1410 }), await GET(H, "folhas", soCentral, { bloco: b1410 }), await GET(H, "folhas", soCentral, { bloco: 9999999 })];
@@ -406,9 +406,9 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
   ok(r.status === 422 && r.body.mensagem === "A folha 70.525 é de uma entrega anterior do bloco 70.501 a 70.550: aqui só se marcam as folhas desta entrega (a partir da 70.531).",
     "quem recebe não marca a folha sem destino de quem devolveu", r.body);
   r = await POST(H, "folha", local, { folha: 70510, oQueAconteceu: "cancelada", observacao: "x" });
-  ok(r.status === 422 && /é de uma entrega anterior do bloco 1\.410/.test(r.body.mensagem), "nem a folha que a Beta usou", r.body);
+  ok(r.status === 422 && /é de uma entrega anterior do bloco 70\.501 a 70\.550/.test(r.body.mensagem), "nem a folha que a Beta usou", r.body);
   r = await POST(H, "desfazer-folha", geral, { folha: 70530, motivo: "x" });
-  ok(r.status === 422 && /voltou com o bloco 1\.410/.test(r.body.mensagem), "nem na nova entrega se desfaz a exceção da entrega que já voltou", r.body);
+  ok(r.status === 422 && /voltou com o bloco 70\.501 a 70\.550/.test(r.body.mensagem), "nem na nova entrega se desfaz a exceção da entrega que já voltou", r.body);
   ok((await retratoFin()) === antesV, "e não mexeram no banco");
   const quem = await q(`SELECT f.Folha, s.CongregacaoId FROM FinFolhas f JOIN FinLivroBlocos s ON s.RegistroId = f.SaidaId WHERE f.Folha IN (70510, 70530, 70535) ORDER BY f.Folha`);
   ok(JSON.stringify(quem.map((x) => [x.Folha, x.CongregacaoId])) === JSON.stringify([[70510, BETA], [70530, BETA], [70535, VILA_NOVA]]),
@@ -458,7 +458,7 @@ const SAIDA_ATUAL = (blocoId) => `SELECT TOP 1 RegistroId FROM FinLivroBlocos WH
   ok(r.status === 200 && r.body.mensagem === "Bloco 71.001 a 71.050 de volta, parcial: as folhas 71.001 a 71.050 estão livres para outra entrega.", "o 1.420 volta sem uso: as 50 folhas livres de novo", r.body);
   const sem = [await GET(H, "folhas", beta, { bloco: b1420 }), await GET(H, "folhas", beta, { bloco: 9999999 })];
   ok(sem.every((x) => x.status === 404) && JSON.stringify(sem[0].body) === JSON.stringify(sem[1].body), "a Beta não usou folha nenhuma do 1.420: não há folha dela para ver (a mesma resposta de \"não existe\")", sem.map((x) => x.status));
-  r = await GET(H, "", geral, { procura: "1420" });
+  r = await GET(H, "", geral, { procura: "71001" });
   ok(r.status === 200 && r.body.blocos[0].parcial === true && r.body.blocos[0].livres === 50, "a aba Blocos: o 1.420 parcial, com 50 livres", r.body.blocos[0]);
   r = await POST(H, "entregar", geral, { primeiraFolha: 71001, congregacaoId: VILA_NOVA, pessoa: { nome: "Rute Santos" }, data: "2026-11-07" });
   ok(r.status === 200 && r.body.mensagem === "Bloco 71.001 a 71.050 entregue a Vila Nova E2E. Está no livro.", "e sai de novo inteiro, pela primeira folha", r.body);

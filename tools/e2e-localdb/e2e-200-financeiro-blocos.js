@@ -135,7 +135,7 @@ async function disparar(chamadas) {
   ok((await retratoFin()) === antesL3, "o lote recusado não gravou nada");
 
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { nome: "Tesoureira de Vila Nova" } });
-  ok(r.status === 422 && /O bloco 1\.401 ainda não chegou/.test(r.body.mensagem), "o bloco que não chegou da gráfica não se entrega", r.body);
+  ok(r.status === 422 && /O bloco 70\.051 a 70\.100 ainda não chegou/.test(r.body.mensagem), "o bloco que não chegou da gráfica não se entrega", r.body);
   r = await POST(H, "chegada", geral, { loteId, ateFolha: 75000 });
   ok(r.status === 200 && r.body.blocos === 100, "a chegada até a folha 75.000: 100 blocos", r.body);
   r = await POST(H, "chegada", geral, { loteId, ateFolha: 75000 });

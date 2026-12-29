@@ -93,7 +93,8 @@ async function principal() {
   const retratoDaLista = async () => JSON.stringify([await q("SELECT Nome, Posicoes, Ordem, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT Nome, Nivel, Permissoes FROM Papeis ORDER BY PapelId")]);
   const antes = await retratoDaLista();
   await L.aplicarMigracao(226); await L.aplicarMigracao(226);
-  await L.aplicarMigracao(237);   // o saldo de abertura vale direto (#313)
+  // o Financeiro de hoje: as despesas (#137), a permissão delas e o saldo de abertura que vale direto (#313)
+  for (const n of [218, 219, 235, 236, 237, 507]) await L.aplicarMigracao(n);
   ok((await retratoDaLista()) === antes, "a 226 roda de novo, duas vezes, e nada muda");
   const lista = await q("SELECT Nome, Posicoes FROM EstruturaCargos WHERE Nivel = N'GERAL' AND Ativo = 1 ORDER BY Ordem");
   ok(lista.map((x) => x.Nome).join("|") === CARGOS_DA_GERAL.map((c) => c.cargo).join("|") && lista.every((x) => Number(x.Posicoes) === 1), "os 16 cargos da Geral, na ordem, um lugar em cada", lista);

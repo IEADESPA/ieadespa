@@ -603,6 +603,10 @@ async function menuFixo(largura) {
     await semCortes(s, `${rot}, ${nome}`);
     const aperto = await apertos(s.page);
     ok(!aperto.length, `${rot}, ${nome}: nada apertado nem rolando para o lado`, aperto);
+    if (r.secao === "resumo") {
+      const linhas = await s.page.evaluate(() => [...document.querySelectorAll(".botoes > button")].map((b) => Math.round(b.getBoundingClientRect().top)));
+      ok(linhas.length === 4 && new Set(linhas).size === (largura >= 1366 ? 1 : 2), `${rot}, ${nome}: os quatro botões da ficha à vista${largura >= 1366 ? ", numa linha só" : ""}`, linhas);
+    }
     await foto(s, `menu-${r.tela}${r.secao || ""}${r.congregacaoId || ""}`, largura);
   }
   ok(!s.erros.length, `${rot}: nenhum erro de script nas telas do Membros`, s.erros);

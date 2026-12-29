@@ -27,7 +27,7 @@ Resultado de referência (15/12/2026): **528/528**. No build de antes das corre�
 
 **`SO=menu`** (issue #312, 29/12/2026): no notebook, a 1366 e a 1280 px, o menu da esquerda fica como a pessoa deixou pelo ☰ em todas as
 telas do Membros, na Minha vida, nos outros módulos e depois de recarregar; e, com ele aberto, nada fica cortado, apertado nem rolando para
-o lado. Referência: **190/190**; no build de antes, caem os casos do menu em cada tela.
+o lado. Referência: **192/192**; no build de antes, caem os casos do menu em cada tela.
 
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 

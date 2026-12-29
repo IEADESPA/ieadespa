@@ -577,7 +577,7 @@
   @media (max-width: 1400px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
   @media (max-width: 1320px) { :global(body:has(.sidebar:not(.recolhido))) .resumo { grid-template-columns: 1fr; } }
   /* até 1400 px, os quatro botões numa linha só; e a nota do cartão estreito vai para baixo do título */
-  @media (max-width: 1400px) { .botoes :global(.botao) { padding: 0 12px; } }
+  @media (max-width: 1400px) { .botoes :global(.b) { padding: 0 12px; } }
   @media (min-width: 641px) {
     .lado :global(.cartao > .topo) { flex-wrap: wrap; }
     .lado :global(.cartao > .topo > h2) { flex: 1 1 auto; }

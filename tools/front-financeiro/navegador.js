@@ -1426,7 +1426,7 @@ async function provarSaida() {
   ok(rs1 && rs1.busca.folha === "64436", "estoque: o livro abre a saída já com a primeira livre", rs1 && rs1.busca);
   await calmo(page);
   cx = await caixaSaida(page);
-  ok(cx && /^Bloco 1\.288, parcial/.test(cx.texto), "estoque: a caixa do parcial aparece sozinha", cx);
+  ok(cx && cx.texto.startsWith("Folhas 64.401 a 64.450 (bloco 1.288, parcial"), "estoque: a caixa do parcial aparece sozinha", cx);
   await fechar(s, "saída estoque notebook");
 
   // a área e a congregação não registram saída

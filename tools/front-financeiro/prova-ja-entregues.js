@@ -121,8 +121,10 @@ module.exports = async function provarJaEntregues(f) {
   // ---- o bloco nas folhas, no livro e no lote novo ----
   for (const disp of ["notebook", "celular"]) {
     const s = await abrir("geral", disp, { jaEntregues: true });
-    await clicar(s.page, "Folhas do bloco");
     let t = await textoTela(s.page);
+    ok(t.includes("entregue com 21 livres") && !t.includes("não aberto"), `${disp}: a lista diz quantas livres o bloco começado tem`, t.slice(0, 400));
+    await clicar(s.page, "Folhas do bloco");
+    t = await textoTela(s.page);
     if (disp === "notebook") {
       const a = await infoFolha(s.page, "60.179"), b = await infoFolha(s.page, "60.182");
       ok(a && a.desligado && a.rotulo === "Folha 60.179, 29ª: usada antes do sistema", `${disp}: a folha de antes não se clica`, a);

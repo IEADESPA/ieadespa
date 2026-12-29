@@ -18,6 +18,10 @@ function apiJaEntregues(nivel, opcoes, { congregacoes, lideres, escopo }) {
   // um bloco que já estava com Vila Nova: as folhas (29 usadas antes; a 30ª e a 31ª lançadas), a linha do livro e o lote novo que o cerca
   function exemplo(p, metodo, q) {
     if (!opcoes.jaEntregues || metodo !== "GET") return null;
+    if (p.endsWith("/financeiro/blocos")) {
+      return { corpo: { sucesso: true, blocos: [{ id: 60, numero: 1203, primeiraFolha: 60151, ultimaFolha: 60200, congregacao: { id: 2, nome: "Vila Nova" }, situacao: "esperando", usadas: 0, livres: 21,
+        chegouEm: HOJE, entregueEm: HOJE, devolvidoEm: null }], total: 1, pagina: 1, porPagina: 40, resumo: { tipo: "lote", lote: null }, escopo } };
+    }
     if (p.endsWith("/blocos/folhas")) {
       return { corpo: { sucesso: true, bloco: { id: 60, numero: 1203, primeiraFolha: 60151, ultimaFolha: 60200, congregacao: { id: 2, nome: "Vila Nova" }, situacao: "em-uso", entregueEm: HOJE,
         devolvidoEm: null, usadas: 2, livres: 19, parcial: false, faixa: { primeiraFolha: 60180, ultimaFolha: 60200 }, volta: null, usadosAntes: { primeiraFolha: 60151, ultimaFolha: 60179 } },

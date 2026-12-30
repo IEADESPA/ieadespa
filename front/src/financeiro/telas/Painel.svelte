@@ -105,9 +105,9 @@
       at(soVe ? "Blocos de recibo" : "Entregar bloco de recibo", "livro", { tela: "blocos", aba: soVe ? "blocos" : "livro" }), at("Caixa único", "bandeja", { tela: "caixa" }), saidas,
       at("Saldos de abertura", "balanca", { tela: "saldos-abertura" })]
     : [...(nivel === "area"
-      ? [at("Lançamentos da área", "planilha", { tela: "lancamentos" }), at("Repasses da área", "seta", { tela: "repasses" }), at("Blocos de recibo", "livro", { tela: "blocos", aba: "blocos" }),
+      ? [at("Lançamentos da área", "planilha", { tela: "lancamentos" }), at("Repasses da área", "dinheiro", { tela: "repasses" }), at("Blocos de recibo", "livro", { tela: "blocos", aba: "blocos" }),
         at("Saldo das congregações", "banco", { tela: "saldo-congregacoes" })]
-      : [at(soVe ? "Lançamentos" : "Lançar dízimo e oferta", "planilha", { tela: "lancamentos" }), at("Repasses", "seta", { tela: "repasses" }), at("Blocos de recibo", "livro", { tela: "blocos", aba: "blocos" }),
+      : [at(soVe ? "Lançamentos" : "Lançar dízimo e oferta", "planilha", { tela: "lancamentos" }), at("Repasses", "dinheiro", { tela: "repasses" }), at("Blocos de recibo", "livro", { tela: "blocos", aba: "blocos" }),
         at("Caixa da congregação", "banco", { tela: "saldo-geral" })]),
       ...(acessoDespesas() === "tambem" ? [saidas] : []), ...(temConselhoFiscal() ? [fechamento] : [])];
 </script>
@@ -126,22 +126,18 @@
 {/snippet}
 
 {#snippet falta()}
-  <Cartao titulo={porCongregacao ? "O que está pendente em cada congregação" : soVe ? "O que está pendente" : "O que falta fazer"} pad={porCongregacao && !celular ? "nenhum" : "normal"}>
+  <Cartao titulo={porCongregacao ? "O que está pendente em cada congregação" : soVe ? "O que está pendente" : "O que falta fazer"}>
     {#snippet direita()}{#if quantas}<span class="qtd sv-num">{quantas}</span>{/if}{/snippet}
-    <div class="corpo" class:folga={porCongregacao && !celular}>
-      {#if lendo}
-        <Estado tipo="carregando" linhas={4} />
-      {:else}
-        {#if falhas.length}
-          <Estado tipo="erro" texto={`Não deu para ler ${listaCurta(falhas.map((f) => f.nome))} agora.`} ontentar={() => { for (const f of falhas) void f.ler(); }} />
-        {/if}
-        {#if !quantas && !falhas.length}
-          <p class="vazio"><span class="ic verde" aria-hidden="true"><Icone nome="check" tam={17} traco={2.2} /></span>
-            {porCongregacao ? `Tudo em dia: ${linhas.length} ${plural(linhas.length, "congregação", "congregações")}, nada pendente.` : soVe ? "Tudo em dia: nada pendente agora." : "Tudo em dia: nada esperando por você agora."}</p>
-        {/if}
+    {#if lendo}
+      <Estado tipo="carregando" linhas={4} />
+    {:else}
+      {#if falhas.length}
+        <Estado tipo="erro" texto={`Não deu para ler ${listaCurta(falhas.map((f) => f.nome))} agora.`} ontentar={() => { for (const f of falhas) void f.ler(); }} />
       {/if}
-    </div>
-    {#if !lendo}
+      {#if !quantas && !falhas.length}
+        <p class="vazio"><span class="ic verde" aria-hidden="true"><Icone nome="check" tam={17} traco={2.2} /></span>
+          {porCongregacao ? `Tudo em dia: ${linhas.length} ${plural(linhas.length, "congregação", "congregações")}, nada pendente.` : soVe ? "Tudo em dia: nada pendente agora." : "Tudo em dia: nada esperando por você agora."}</p>
+      {/if}
       {#if porCongregacao}
         {#if linhasVisiveis.length && !celular}
           <table class="tab">
@@ -177,7 +173,7 @@
         </ul>
       {/if}
       {#if !todos && (porCongregacao ? linhas.length > linhasVisiveis.length : tarefas.length > LIMITE)}
-        <button type="button" class="mais" class:folga={porCongregacao && !celular} onclick={() => { todos = true; }}>{porCongregacao ? `Ver as ${linhas.length} congregações` : `Ver todos (${tarefas.length})`} ›</button>
+        <button type="button" class="mais" onclick={() => { todos = true; }}>{porCongregacao ? `Ver as ${linhas.length} congregações` : `Ver todos (${tarefas.length})`} ›</button>
       {/if}
     {/if}
   </Cartao>
@@ -233,8 +229,6 @@
   .atalho:hover { border-color: var(--sv-mod); }
   .celular .atalho { padding: 6px 10px; }
   .qtd { font-size: 12px; font-weight: 700; color: #8A5A00; background: #FFF4D1; border-radius: 12px; height: 24px; min-width: 24px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; }
-  .corpo:empty { display: none; }
-  .corpo.folga { padding: 0 16px; }
   .avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .avisos li + li { border-top: 1px solid var(--sv-linha); }
   .aviso { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 0; background: transparent; border: 0; text-align: left; }
@@ -250,15 +244,15 @@
   .acao { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
   .celular .acao { font-size: 16px; }
   .mais { font-size: 13px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; padding: 4px 0; min-height: 32px; align-self: flex-start; text-align: left; }
-  .mais.folga { padding: 4px 16px 10px; }
   .celular .mais { min-height: 44px; }
   .vazio { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--sv-texto); margin: 0; min-height: 44px; }
-  .tab { width: 100%; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
+  /* a tabela vai de ponta a ponta do cartão */
+  .tab { width: calc(100% + 32px); margin: 0 -16px; border-collapse: collapse; font-size: 13.5px; table-layout: fixed; }
   .tab th { text-align: left; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); padding: 0 16px; height: 38px; background: var(--sv-fundo); }
   .tab td { padding: 6px 16px; height: 44px; border-top: 1px solid var(--sv-linha); color: var(--sv-texto); vertical-align: middle; }
   .tab td.suave { color: var(--sv-suave); }
   .tab .c-cong { width: 30%; }
-  .tab .c-rep { width: 178px; }
+  .tab .c-rep { width: 196px; }
   .link { font-weight: 600; color: var(--sv-titulo); background: transparent; border: 0; padding: 6px 0; text-align: left; max-width: 100%; }
   .link:hover { color: var(--sv-link); text-decoration: underline; }
   @media (max-width: 1100px) { .dois { grid-template-columns: minmax(0, 1fr); } .painel:not(.celular) .atalhos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

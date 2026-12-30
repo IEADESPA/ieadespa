@@ -138,7 +138,7 @@ export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; reado
 
 // ---- o Conselho Fiscal ----
 export function numerosDoFechamento(p: Peca<PainelFechamento>): NumeroDoPainel[] {
-  if (p.dados) return numerosDoConselho(p.dados).map((n) => ({ valor: n.valor, rotulo: n.rotulo.toLowerCase(), tom: n.tom === "ouro" && n.valor !== "0" ? "ouro" : "", rota: { tela: "fechamento" } }));
+  if (p.dados) return numerosDoConselho(p.dados).map((n) => ({ valor: n.valor, rotulo: n.valor === "1" && n.rotulo === "Travadas" ? "travada" : n.rotulo.toLowerCase(), tom: n.tom === "ouro" && n.valor !== "0" ? "ouro" : "", rota: { tela: "fechamento" } }));
   return ["notas do mês", "travadas", "esperando você", "pedidos de correção"].map((r) => num(p, r, () => ""));
 }
 

@@ -1,5 +1,5 @@
 // Os blocos que já estavam com as congregações quando o sistema começou (#316, 29/12/2026): a Tesouraria Geral digita um recibo de cada bloco (o
-// número que vale é o do recibo; o da capa recomeça a cada ano) e, no bloco já começado, o próximo em branco. Aqui, a faixa achada, para conferir com
+// número do recibo é o único e nunca se repete) e, no bloco já começado, o próximo em branco. Aqui, a faixa achada, para conferir com
 // o papel, e os avisos de antes de salvar, com o texto do servidor (api/shared/finBlocos.js, blocosJaEntregues), que confere tudo de novo.
 import { pedir, qs } from "../comum/api";
 import { numero } from "../comum/formato";

@@ -10,8 +10,8 @@ o sistema sabe onde cada bloco está e o que aconteceu com cada folha. [Voltar a
   exceção.
 - **O bloco só fica com a Tesouraria Geral ou com a congregação.** A área pode levar o bloco, mas é só intermediária: o
   bloco nunca fica com ela.
-- **O que vale é o número do recibo:** o bloco aparece pela faixa dos recibos dele ("70.051 a 70.100"). O número da capa não
-  entra. Só as telas do lote da gráfica numeram os blocos, pela primeira folha.
+- **O que vale é o número do recibo:** o bloco aparece pela faixa dos recibos dele ("70.051 a 70.100"). Esse número é único e
+  nunca se repete. Só as telas do lote da gráfica numeram os blocos, pela primeira folha.
 
 A tela tem três abas: **Blocos**, **Folhas do bloco** e **Livro de entrada e saída**.
 
@@ -27,7 +27,7 @@ dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Gera
 
 Quando o sistema começou, as congregações já tinham blocos em casa, fora de sequência e alguns pela metade. O botão
 **Blocos que já estão na congregação**, na aba Blocos, registra esses blocos direto com ela, sem o lote da gráfica nem a
-chegada. O que vale é o **número do recibo**: o da capa não é pedido.
+chegada. O que vale é o **número do recibo**.
 
 1. Escolha a **Congregação** e **Quem está com os blocos** (alguém da liderança dela ou outra pessoa, escrita).
 2. Em **Um recibo do bloco**, digite o número de qualquer recibo dele. O sistema mostra do primeiro ao último ("60.151 a

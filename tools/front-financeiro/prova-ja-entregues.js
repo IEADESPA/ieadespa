@@ -46,7 +46,7 @@ module.exports = async function provarJaEntregues(f) {
     ok(await clicar(page, BOTAO), `${disp}: o botão está na tela dos blocos`);
     let t = await textoTela(page);
     if (!cel) ok(t.includes("Blocos que já estão na congregação Blocos de recibo · só a Tesouraria Geral") && t.includes("Voltar aos blocos"), `${disp}: o título e o voltar`, t.slice(0, 200));
-    ok(t.includes("O número da capa não entra.") && t.includes("Escolha a congregação para ver os blocos"), `${disp}: a explicação e o lado vazio`, t.slice(0, 700));
+    ok(!t.includes("capa") && t.includes("Escolha a congregação para ver os blocos"), `${disp}: a explicação e o lado vazio`, t.slice(0, 700));
     await semCortes(page, `${disp}: vazia`);
     // sem nada: diz o que falta e não manda
     await clicar(page, "Registrar o bloco");

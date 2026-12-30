@@ -71,7 +71,7 @@ const bloco = (primeira) => um(`SELECT * FROM FinBlocos WHERE PrimeiraFolha = ${
   ok(Number(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'FinBlocos' AND Acao = 'FIN_BLOCO_JA_ENTREGUE'")) === 3, "a auditoria de cada bloco");
   r = await registrar(CENTRAL, [{ recibo: 30, proximo: 41 }]);
   ok(r.status === 200 && (await daCongregacao(CENTRAL))[0].inicio === 41, "o bloco dos recibos 1 a 50 também se registra", r.body);
-  ok(!JSON.stringify([r.body, lista]).includes("numero"), "nenhuma resposta traz o número da capa nem o calculado");
+  ok(!JSON.stringify([r.body, lista]).includes("numero"), "nenhuma resposta traz um número de bloco calculado");
 
   console.log("== 2. as recusas: nada gravado, com a linha errada ==");
   const antes = await retratoFin();

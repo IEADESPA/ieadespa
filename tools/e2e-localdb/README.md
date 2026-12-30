@@ -594,5 +594,5 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   aplicam a 228.
 - **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
   cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão;
-  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **191/191**.
+  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **200/200**.
   O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.

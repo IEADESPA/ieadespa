@@ -679,8 +679,8 @@ async function gravarLinha(rq, id, l, por) {
               IF @nomeChave IS NOT NULL SELECT TOP 1 @donoNome = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE NomeChave = @nomeChave;
               IF @emailChave IS NOT NULL SELECT TOP 1 @donoEmail = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE EmailChave = @emailChave;
               IF @telChave IS NOT NULL SELECT TOP 1 @donoTel = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE TelefoneChave = @telChave;
-              -- #333: a congregação excluída depois da prévia; a trava segura a exclusão até esta ficha estar gravada
-              DECLARE @excluida BIT = CASE WHEN EXISTS (SELECT 1 FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @c AND ExcluidaEm IS NOT NULL) THEN 1 ELSE 0 END;
+              -- #333: a congregação excluída depois da prévia. Sem trava na linha: a exclusão não anda durante a importação (shared/travaImportacao.js)
+              DECLARE @excluida BIT = CASE WHEN EXISTS (SELECT 1 FROM Congregacoes WHERE CongregacaoId = @c AND ExcluidaEm IS NOT NULL) THEN 1 ELSE 0 END;
               IF @excluida = 0 AND @ocupada = 0 AND @donoCpf IS NULL AND @donoNome IS NULL AND @donoEmail IS NULL AND @donoTel IS NULL
               BEGIN
                 INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Sexo, EstadoCivil, Email, Telefone, Cpf, NomeMae, NomePai,

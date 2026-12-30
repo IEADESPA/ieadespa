@@ -31,9 +31,11 @@ function numeroDaCongregacao({ numero, nome }) {
   if (numero !== null && numero !== undefined) return Number(numero);
   return numeroDoNome(nome);
 }
+// ler o número do nome é a regra única da #332 (shared/ordemCongregacoes.js e front/src/comum/ordem.ts): até 4 algarismos no começo, seguidos de hífen.
+// Escrever aceita também o travessão: com a coluna 11, o nome "11 – Sinai" muda junto com ela
 const NUMERO_NO_NOME = /^(\s*)(\d{1,4})(?=\s*[-–—])/;
 function numeroDoNome(nome) {
-  const m = NUMERO_NO_NOME.exec(String(nome || ""));
+  const m = /^(\s*)(\d{1,4})\s*-/.exec(String(nome || ""));
   return m && Number(m[2]) > 0 ? Number(m[2]) : null;
 }
 /** o nome sem o número: "13 - Peniel" -> "Peniel" */
@@ -99,12 +101,13 @@ function validarPonto(corpo) {
  *  Se outra aberta continua com o número de quem sai (número repetido), não há buraco: ninguém desce. `fechada`: a que já fechou e espera a rotina descer
  *  a numeração dela (desce junto, mas não ocupa número). -> [{ id, nome, nomeNovo, numero, numeroNovo, de, para }], só as que mudam, pela ordem */
 function renumeracao(outras, saiu) {
-  const noNome = (c) => numeroDoNome(c.nome) ?? (Number.isInteger(c.numero) ? c.numero : null);
+  const escrito = (c) => numeroDoNome(c.nome) ?? (Number((NUMERO_NO_NOME.exec(c.nome) || [])[2]) === c.numero ? c.numero : null);
+  const noNome = (c) => escrito(c) ?? (Number.isInteger(c.numero) ? c.numero : null);
   const vaga = (n, le) => (n !== null && !outras.some((c) => !c.fechada && le(c) === n) ? n : Infinity);
   const coluna = vaga(numeroDaCongregacao(saiu), numeroDaCongregacao), nome = vaga(noNome(saiu), noNome);
   const zeros = Math.max(0, ...outras.map((c) => (/^\s*(0\d{1,3})\s*[-–—]/.exec(c.nome) || ["", ""])[1].length));
   return outras.map((c) => {
-    const n = numeroDoNome(c.nome);
+    const n = escrito(c);
     const nomeNovo = n !== null && n > nome ? nomeComNumero(c.nome, n - 1, zeros) : c.nome;
     const numero = c.numero ?? null, numeroNovo = numero !== null && numero > coluna ? numero - 1 : numero;
     return { id: c.id, nome: c.nome, nomeNovo, numero, numeroNovo, de: numeroDaCongregacao(c), para: numeroDaCongregacao({ nome: nomeNovo, numero: numeroNovo }) };

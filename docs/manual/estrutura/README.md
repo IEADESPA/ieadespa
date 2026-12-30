@@ -174,8 +174,10 @@ Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregaç
 
 Ela some das listas, do site, do mapa e das contagens. **As outras descem um número na hora**, para não ficar buraco: sai a
 12, a 13 vira 12, a 14 vira 13, e assim até o fim. O número escrito no nome muda junto ("13 - Peniel" vira "12 - Peniel").
-Para excluir várias, confira o nome a cada vez, porque os números já mudaram. As pessoas que estão trabalhando no sistema
-precisam entrar de novo. A Sede não se exclui.
+Para excluir várias, confira o nome a cada vez, porque os números já mudaram. Quem tem cargo ou acesso numa congregação que saiu
+ou mudou de número (ou na área dela) precisa entrar de novo; a Geral e os membros continuam sem perceber. A Sede não se exclui.
+
+Congregação com gente numa planilha que ainda espera a importação não está vazia: a tela diz quantas pessoas são.
 
 **Para trazer de volta**, abra **Áreas e números**, no cartão **Excluídas**, toque em **Trazer de volta** e escreva a senha:
 ela volta no fim da lista, com o próximo número, e as outras não mudam.

@@ -188,16 +188,17 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
 }
 
 // O mesmo, para VÁRIAS pessoas numa consulta só (o perfil de um cargo mudou: caem as sessões de quem está nele). Lista vazia não consulta.
-async function revogarSessoesDosMembros(pool, sql, membroIds) {
+async function revogarSessoesDosMembros(pool, sql, membroIds, { exceto } = {}) {
   const ids = [...new Set((membroIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!ids.length) return 0;
   const pedido = pool.request();
   const r = await pedido
     .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
+    .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
-      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0
+      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0 AND (@exceto IS NULL OR SessaoId <> @exceto)
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarQuandoGravar(pedido, sids);

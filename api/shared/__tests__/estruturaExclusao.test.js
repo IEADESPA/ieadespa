@@ -47,6 +47,11 @@ describe("toda tabela que aponta para uma congregação foi pensada", () => {
     esquecidas.push(...[...ligadas].filter((x) => !x.includes(".") && !tabelas.has(x)));
     expect(esquecidas).toEqual([]);
   });
+  test("a pessoa da planilha que ainda não entrou conta (a tabela não tem chave declarada: a varredura não a vê)", () => {
+    const g = X.GRUPOS.find((x) => x.chave === "importacao");
+    expect(g.extras.join()).toMatch(/ImportacoesMembrosLinhas l[\s\S]*l\.CongregacaoId = @c AND l\.Estado = N'PENDENTE'/);
+    expect(X.frase(X.oQueTem({ importacao: 3 }))).toBe("3 pessoas na planilha que espera a importação");
+  });
   test("nada está nas duas listas", () => { expect(Object.keys(X.NAO_CONTA).filter((x) => contadas.has(x))).toEqual([]); });
 });
 

@@ -37,6 +37,9 @@ const GRUPOS = [
     ["EstruturaAgendaPedidos", "CongregacaoId", "Estado = N'PENDENTE'"], ["EstruturaEnderecoPedidos", "CongregacaoId", "Estado = N'PENDENTE'"],
     ["EstruturaBairroPedidos", "CongregacaoId", "Estado = N'PENDENTE'"], ["PedidosExpansao", "CongregacaoMaeId", "Status IN (N'EM_PARECER', N'AGUARDANDO_CLI')"],
     ["FluxoInstancias", "CongregacaoId", "Status NOT IN ('CONCLUIDO', 'REJEITADO')"]] },
+  { chave: "importacao", texto: qtd("pessoa na planilha que espera a importação", "pessoas na planilha que espera a importação"), fontes: [], extras: [   // sem chave declarada no banco
+    `SELECT COUNT(*) FROM ImportacoesMembrosLinhas l JOIN ImportacoesMembros i ON i.ImportacaoId = l.ImportacaoId
+     WHERE l.CongregacaoId = @c AND l.Estado = N'PENDENTE' AND i.Situacao IN (N'PREVIA', N'IMPORTANDO')`] },
   { chave: "marcada", texto: () => "uma mudança marcada (desmarque antes)", fontes: [
     ["EstruturaMudancas", "CongregacaoId", "AplicadaEm IS NULL"], ["EstruturaMudancas", "RecebeId", "AplicadaEm IS NULL"]] },
   { chave: "outros", texto: () => "outros registros (como patrimônio, escola bíblica, escalas ou eventos)", fontes: [

@@ -75,7 +75,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
   const c = (await pool.request().input("id", sql.Int, id).query(`
     SELECT c.CongregacaoId, c.Nome, c.Ativa, c.Numero, c.AbertaEm, c.FundacaoAno, c.DadosConferidosEm, c.Endereco, c.Bairro, c.Cidade, c.Estado, c.Cep,
            c.Telefone, c.Slug, c.Horarios, a.AreaId, a.Nome AS AreaNome
-    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id`)).recordset[0];
+    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.ExcluidaEm IS NULL`)).recordset[0];
   if (!c || !auth.estaNoEscopo(visao, c.Nome)) return null;
 
   // F2: os cultos da ficha vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo (require aqui: estruturaAgendaDb usa este módulo)

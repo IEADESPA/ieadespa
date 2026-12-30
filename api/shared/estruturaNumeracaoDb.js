@@ -3,14 +3,19 @@
 // o fechamento, no dia seguinte (shared/estruturaMudancasDb.js).
 // O número muda em todo lugar onde está escrito, junto: a coluna Numero (com o período do histórico), o começo do Nome ("13 - Peniel"), o nome do centro de
 // custo e o do órgão da congregação, que são cópias do nome. O que já foi emitido (termos, avisos, trilha) fica com o nome da época.
+const auth = require("./auth");
 const { sql } = require("./db");
 const R = require("./estruturaIgrejas");
+
+// Num impasse com outro cadastro, quem perde é sempre a mudança da numeração (que responde "tente de novo"), nunca quem está gravando uma pessoa. O SET num
+// lote com parâmetros vale só naquele lote: vai em cada comando que pode esperar
+const CEDE = "SET DEADLOCK_PRIORITY LOW;\n";
 
 // `lista`: [{ id, nome, nomeNovo, numero, numeroNovo, periodo? }]; `ate`: o último dia do número antigo (o novo vale desde o dia seguinte)
 async function gravarNumeros(rq, lista, ate) {
   if (!lista.length) return;
   const j = lista.map((x) => ({ id: x.id, antes: x.nome, nome: x.nomeNovo, para: x.numeroNovo, p: x.numeroNovo !== null && (x.periodo || x.numeroNovo !== x.numero) ? 1 : 0 }));
-  await rq().input("j", sql.NVarChar(sql.MAX), JSON.stringify(j)).input("d", sql.Date, ate).query(`
+  await rq().input("j", sql.NVarChar(sql.MAX), JSON.stringify(j)).input("d", sql.Date, ate).query(`${CEDE}
     DECLARE @mov TABLE (CongregacaoId INT PRIMARY KEY, Antes NVARCHAR(150) NOT NULL, Nome NVARCHAR(150) NOT NULL, Para INT NULL, Periodo BIT NOT NULL);
     INSERT INTO @mov SELECT id, antes, nome, para, p FROM OPENJSON(@j) WITH (id INT, antes NVARCHAR(150), nome NVARCHAR(150), para INT, p BIT);
     -- o nome novo que ainda está numa que já saiu ("12 - Peniel", cadastrada duas vezes): o nome é único, e quem cede é a que não está aberta
@@ -31,7 +36,7 @@ async function gravarNumeros(rq, lista, ate) {
 /** dentro da transação de quem tirou a congregação `id` da lista (ela já está com Ativa = 0): as que vêm depois descem. A lista fica travada até o fim: duas
  *  saídas ao mesmo tempo descem uma depois da outra. Devolve o que mudou (R.renumeracao) */
 async function descerNumeracao(rq, id, ate) {
-  const r = await rq().input("saiu", sql.Int, id).query(`
+  const r = await rq().input("saiu", sql.Int, id).query(`${CEDE}
     SELECT c.CongregacaoId, c.Nome, c.Numero, c.Ativa FROM Congregacoes c WITH (UPDLOCK, HOLDLOCK)
     WHERE c.Ativa = 1 OR c.CongregacaoId = @saiu OR EXISTS (SELECT 1 FROM EstruturaMudancas mu   -- a que fechou e ainda espera a rotina descer a numeração dela
       WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND mu.RenumeradaEm IS NULL)`);
@@ -43,4 +48,21 @@ async function descerNumeracao(rq, id, ate) {
   return mudam;
 }
 
-module.exports = { gravarNumeros, descerNumeracao };
+/** o bilhete da sessão leva os NOMES das congregações do alcance: quando elas saem ou mudam de nome, cai só a sessão de quem tem alguma delas no alcance (o
+ *  cargo ou o acesso nela, na área dela ou acima; também o acesso recebido de outro por um tempo). A Geral, que alcança todas sem lista de nomes, e o membro
+ *  sem cargo continuam trabalhando. `exceto`: a sessão de quem fez */
+async function derrubarQuemAlcanca(rq, ids, { exceto } = {}) {
+  const r = await rq().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    WITH alvo AS (SELECT c.CongregacaoId, c.AreaId FROM OPENJSON(@ids) j JOIN Congregacoes c ON c.CongregacaoId = CAST(j.value AS INT)),
+    alcances AS (
+      SELECT MembroId, EscopoTipo, EscopoId FROM Lideranca
+      UNION ALL SELECT MembroId, EscopoTipo, EscopoId FROM EstruturaMandatos WHERE EncerradoEm IS NULL
+      UNION ALL SELECT d.DelegadoMembroId, l.EscopoTipo, l.EscopoId FROM DelegacoesAcesso d JOIN Lideranca l ON l.LiderancaId = d.LiderancaId WHERE d.Status = 'ATIVA')
+    SELECT DISTINCT MembroId FROM alcances
+    WHERE (EscopoTipo = 'CONGREGACAO' AND EscopoId IN (SELECT CongregacaoId FROM alvo)) OR (EscopoTipo = 'AREA' AND EscopoId IN (SELECT AreaId FROM alvo))
+      OR EscopoTipo IN ('EXTENSAO', 'REGIAO', 'QUADRANTE', 'DISTRITO')`);
+  return auth.revogarSessoesDosMembros({ request: rq }, sql, r.recordset.map((x) => x.MembroId), { exceto });
+}
+const mudouDeNome = (lista) => lista.filter((x) => x.nomeNovo !== x.nome).map((x) => x.id);
+
+module.exports = { CEDE, gravarNumeros, descerNumeracao, derrubarQuemAlcanca, mudouDeNome };

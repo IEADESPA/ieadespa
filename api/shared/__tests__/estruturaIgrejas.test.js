@@ -113,6 +113,16 @@ describe("a numeração que desce (r35Numeros)", () => {
     expect(r).toEqual([{ id: 2, nome: "13 - Peniel", nomeNovo: "12 - Peniel", numero: null, numeroNovo: null, de: 13, para: 12 },
       { id: 3, nome: "Nova Vida", nomeNovo: "Nova Vida", numero: 46, numeroNovo: 45, de: 46, para: 45 }]);
   });
+  test("a regra única do número (#332): a coluna; sem ela, até 4 algarismos e hífen no começo do nome; sem nenhum, sem número", () => {
+    expect([{ numero: 7, nome: "11 - Sinai" }, { numero: null, nome: "11 - Nova Jerusalém" }, { nome: "0011-Sinai" }, { nome: "11111 - Sinai" }, { nome: "3ª Igreja" }, { nome: "11 – Sinai" }, { nome: "0 - Sinai" }]
+      .map(R.numeroDaCongregacao)).toEqual([7, 11, 11, null, null, null, null]);
+    // o travessão não dá número a ninguém, mas acompanha a coluna de quem tem uma
+    expect(nomes([{ id: 2, nome: "11 – Sinai", numero: 11 }, { id: 3, nome: "12 – Betel", numero: null }], { nome: "10 - Moriá", numero: null })).toEqual(["10 – Sinai"]);
+  });
+  test("como na produção: a coluna vazia em todas e o número só no nome", () => {
+    const l = ["1 - Sede", "2 - Betel", "10 - Moriá", "11 - Nova Jerusalém", "12 - Peniel"].map((nome, i) => ({ id: i + 1, nome, numero: null }));
+    expect(nomes(l.filter((c) => c.id !== 3), l[2])).toEqual(["10 - Nova Jerusalém", "11 - Peniel"]);
+  });
   test("o número e o nome que não combinam: cada um desce pelo seu", () => {
     const r = R.renumeracao([{ id: 2, nome: "30 - Peniel", numero: 5 }, { id: 3, nome: "6 - Betel", numero: 20 }], { nome: "12 - Monte Belo", numero: 12 });
     expect(r.map((x) => [x.nomeNovo, x.numeroNovo])).toEqual([["29 - Peniel", 5], ["6 - Betel", 19]]);

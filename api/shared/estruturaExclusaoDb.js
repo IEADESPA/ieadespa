@@ -7,14 +7,14 @@
 // A NUMERAÇÃO desce na mesma transação (as outras descem um número, sem buraco), e por isso toda exclusão entra primeiro na fila da numeração: duas ao mesmo
 // tempo, mesmo de congregações diferentes, valem uma depois da outra. Quem volta entra no fim da lista.
 // A IMPORTAÇÃO da planilha e a exclusão (ou a volta) nunca andam juntas: a trava dela vem antes de todas (shared/travaImportacao.js).
-// Nada se apaga. As sessões abertas caem (menos a de quem fez): o bilhete leva os nomes das congregações do alcance.
+// Nada se apaga. Cai só a sessão de quem tem no alcance a que saiu ou uma que mudou de nome (o bilhete leva os nomes); a Geral e os membros continuam.
 const auth = require("./auth");
 const { sql } = require("./db");
 const R = require("./estruturaIgrejas");
 const X = require("./estruturaExclusao");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { numerosOcupados } = require("./estruturaIgrejasDb");
-const { descerNumeracao, gravarNumeros } = require("./estruturaNumeracaoDb");
+const { CEDE, descerNumeracao, gravarNumeros, derrubarQuemAlcanca, mudouDeNome } = require("./estruturaNumeracaoDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarDaCongregacao } = require("./finCentrosDb");
@@ -31,7 +31,7 @@ const CONTAS = `SELECT ${X.GRUPOS.map((g) => [
   ...g.fontes.map(([tabela, coluna, filtro]) => `SELECT COUNT(*) FROM ${tabela} WHERE ${coluna} = @c${filtro ? ` AND ${filtro}` : ""}`), ...(g.extras || [])
 ].map((s) => `(${s})`).join(" + ") + ` AS ${g.chave}`).join(",\n  ")}`;
 // o SET num lote com parâmetros vale só naquele lote (veja shared/transacaoCurta.js)
-const COM_TRAVA = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; SET LOCK_TIMEOUT 8000;\n";
+const COM_TRAVA = CEDE + "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; SET LOCK_TIMEOUT 8000;\n";
 const oQueTem = async (rq, id, hoje, { travar = false } = {}) =>
   X.oQueTem((await rq().input("c", sql.Int, id).input("hoje", sql.Date, hoje).query(`${travar ? COM_TRAVA : ""}${CONTAS}`)).recordset[0]);
 
@@ -61,8 +61,8 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
   const feito = naTransacao(pool, async (t) => {
     const rq = () => new sql.Request(t);
     if (await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
-    await numerosOcupados(rq, { travar: true });   // a fila da numeração
-    const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`
+    await numerosOcupados(rq, { travar: true, cede: CEDE });   // a fila da numeração
+    const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`${CEDE}
       UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
       DECLARE @agora INT = @@ROWCOUNT;
       SELECT CongregacaoId, Nome, Numero, Slug, AreaId, ExcluidaEm, @agora AS Agora FROM Congregacoes WHERE CongregacaoId = @id`)).recordset[0];
@@ -84,7 +84,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_EXCLUIDA", usuarioId: visao.membroId,
       dadosAntes: { nome: c.Nome, numero: c.Numero, areaId: c.AreaId || null }, dadosDepois: { excluidaEm: hoje, via: conferida.via } });
-    await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
+    await derrubarQuemAlcanca(rq, [id, ...mudouDeNome(desceram)], { exceto: visao.sid });
     return { status: 200, body: { sucesso: true, congregacao: c.Nome, desceram: desceram.length } };
   });
   return feito.catch((e) => { if (disputou(e)) return recusa(409, OCUPADA); throw e; });
@@ -100,7 +100,7 @@ async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
       if (await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
-      const ocupados = await numerosOcupados(rq, { travar: true });   // a fila da numeração
+      const ocupados = await numerosOcupados(rq, { travar: true, cede: CEDE });   // a fila da numeração
       const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, c.Ativa, c.ExcluidaEm, a.AreaId FROM Congregacoes c
         WITH (UPDLOCK, ROWLOCK) LEFT JOIN Areas a ON a.AreaId = c.AreaId AND a.Ativa = 1 WHERE c.CongregacaoId = @id`)).recordset[0];
       if (!c || (!c.ExcluidaEm && !c.Ativa)) return NAO_ACHOU;
@@ -125,11 +125,12 @@ async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
       await criarDaCongregacao(rq, id);
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_VOLTOU", usuarioId: visao.membroId,
         dadosAntes: { excluidaEm: new Date(c.ExcluidaEm).toISOString().slice(0, 10), numero: antigo }, dadosDepois: { numero, areaId: c.AreaId || null, via: conferida.via } });
-      await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
+      await derrubarQuemAlcanca(rq, [id], { exceto: visao.sid });
       return { status: 200, body: { sucesso: true, congregacaoId: id, congregacao: nome, numero } };
     });
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, MUDOU);
+    if (disputou(e)) return recusa(409, OCUPADA);
     throw e;
   }
 }

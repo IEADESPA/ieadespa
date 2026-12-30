@@ -20,7 +20,7 @@ const R = require("./estruturaIgrejas");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance } = require("./estruturaIgrejasDb");
 const { moverDeArea } = require("./estruturaAreasDb");
-const { descerNumeracao } = require("./estruturaNumeracaoDb");
+const { descerNumeracao, derrubarQuemAlcanca, mudouDeNome } = require("./estruturaNumeracaoDb");
 const { importacaoEmAndamento } = require("./travaImportacao");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -191,7 +191,8 @@ async function renumerarAte(pool, dia, { exceto } = {}) {
       const mudaram = await descerNumeracao(rq, f.congregacaoId, f.em);
       await rq().input("id", sql.Int, f.mudancaId).query("UPDATE EstruturaMudancas SET RenumeradaEm = SYSUTCDATETIME() WHERE MudancaId = @id");
       const n = mudaram.length;
-      if (mudaram.some((x) => x.nomeNovo !== x.nome)) await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto });   // o bilhete leva o nome das congregações
+      const comOutroNome = mudouDeNome(mudaram);
+      if (comOutroNome.length) await derrubarQuemAlcanca(rq, comOutroNome, { exceto });
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: f.congregacaoId, acao: "NUMERACAO_DESCEU", usuarioId: f.porMembroId,
         dadosDepois: { mudancaId: f.mudancaId, saiu: f.numero, desde: R.somaDias(f.em, 1), desceram: n, nomes: mudaram.map((x) => [x.id, x.nome, x.nomeNovo]) } });
       return n;

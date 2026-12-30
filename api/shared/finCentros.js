@@ -79,20 +79,26 @@ function validarSaida(d, { centros, hoje, homologacao = false, tipos = TIPOS_DO_
   return { ok: true, centro, dia: dia.dia, valor: -valor, descricao };
 }
 
+/** o motivo de um estorno: obrigatório, até 300 letras (também o do saldo de abertura, shared/finAbertura.js) */
+function motivoDoEstorno(d) {
+  const motivo = typeof d.motivo === "string" ? d.motivo.trim() : "";
+  if (!motivo) return { ok: false, mensagem: "Diga o motivo do estorno." };
+  if (motivo.length > MAX_DESCRICAO) return { ok: false, mensagem: `O motivo passa de ${MAX_DESCRICAO} letras.` };
+  return { ok: true, motivo };
+}
+
 /** o estorno de uma entrada ou de uma saída, uma vez só, com o motivo: o valor contrário */
 function validarEstorno(d, { movimento }) {
   if (!movimento) return { naoExiste: true };
   if (movimento.tipo !== "ENTRADA" && movimento.tipo !== "SAIDA") return { ok: false, mensagem: "Só se estorna aqui uma entrada ou uma saída." };
   if (movimento.estornado) return { ok: false, conflito: true, mensagem: "Este movimento já foi estornado." };
-  const motivo = typeof d.motivo === "string" ? d.motivo.trim() : "";
-  if (!motivo) return { ok: false, mensagem: "Diga o motivo do estorno." };
-  if (motivo.length > MAX_DESCRICAO) return { ok: false, mensagem: `O motivo passa de ${MAX_DESCRICAO} letras.` };
-  return { ok: true, valor: -movimento.valor, motivo };
+  const m = motivoDoEstorno(d);
+  return m.ok ? { ok: true, valor: -movimento.valor, motivo: m.motivo } : m;
 }
 
 /** o título e a linha de baixo de cada linha do livro */
 function linhaDoLivro({ tipo, categoria, descricao }) {
-  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: "conferido pelo Conselho Fiscal" };   // como o extrato do r27
+  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: "lançado pela Tesouraria Geral" };   // vale direto desde a #313
   if (tipo === "ENTRADA") return { titulo: NOME_CATEGORIA.get(categoria) || "Entrada", sub: descricao || "" };
   if (tipo === "SAIDA") return { titulo: descricao || "Saída", sub: "saída · com o comprovante" };
   if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };
@@ -127,5 +133,5 @@ function numerosDoPainel({ saldo, entrou, saiu, nEntradas, nSaidas, mes }) {
   ];
 }
 
-module.exports = { CATEGORIAS, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarSaida, validarEstorno,
+module.exports = { CATEGORIAS, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarSaida, motivoDoEstorno, validarEstorno,
   linhaDoLivro, nomeDoCentro, numerosDoPainel };

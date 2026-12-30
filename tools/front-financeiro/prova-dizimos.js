@@ -109,7 +109,7 @@ module.exports = async function provarDizimos(f) {
   ok(t.includes("No sistema, o último lançamento parou na 70.170 (quarta 02/12). Confira no papel a próxima folha em branco."), "pix: a dica do último lançamento", t);
   ok((await page.evaluate(() => { const b = document.querySelector("#financeiroRaiz .dica strong"); return b ? b.textContent : null; })) === "70.170",
     "pix: o número do último lançamento em negrito, como no r22");
-  ok(t.includes("A planilha do bloco 1.403 fica aberta para ver. Lançar e fechar o mês: só depois de ligar os 2.") && t.includes("Ao lançar, a 70.171 já vem preenchida (Helena Prado · dízimo · Pix · R$ 350,00)."),
+  ok(t.includes("A planilha do bloco 70.151 a 70.200 fica aberta para ver. Lançar e fechar o mês: só depois de ligar os 2.") && t.includes("Ao lançar, a 70.171 já vem preenchida (Helena Prado · dízimo · Pix · R$ 350,00)."),
     "pix: a trava (a planilha aberta, a folha reservada)", t.slice(-400));
   bs = await botoes(page);
   ok(bs.some((b) => b.texto === "Ver a planilha" && !b.desligado) && bs.some((b) => b.texto === "Lançar" && b.desligado), "pix: \"Ver a planilha\" e o \"Lançar\" desligado", bs.map((b) => b.texto));
@@ -120,7 +120,7 @@ module.exports = async function provarDizimos(f) {
   // a folha livre: "livre · bloco 1.403", a dica conta os recibos já escritos, e o Ligar grava só o id e a folha
   await digitarFolha(page, "70.173");
   t = await textoTela(page);
-  ok(t.includes("livre · bloco 1.403") && t.includes("aqui é a 70.173, porque 2 recibos já foram escritos depois do último lançamento."), "pix: a folha livre e a dica com os recibos escritos", t.slice(0, 900));
+  ok(t.includes("livre · bloco 70.151 a 70.200") && t.includes("aqui é a 70.173, porque 2 recibos já foram escritos depois do último lançamento."), "pix: a folha livre e a dica com os recibos escritos", t.slice(0, 900));
   ok(t.includes("Ao lançar, a 70.173 já vem preenchida (José Carvalho · dízimo · Pix · R$ 220,00).") && !t.includes("Ao lançar, a 70.171"),
     "pix: a trava fala da folha digitada e livre para o Pix escolhido (r22), não da reservada antes", t.slice(-400));
   let antesL = pedidos(api, `${D}/ligar`, "POST").length;

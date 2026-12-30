@@ -55,7 +55,7 @@ module.exports = comConflito(async function (context, req) {
     const r = await db.daCongregacoes(pool, usuario, { congregacaoId, hoje: !local });
     context.res = { status: 200, headers: SEM_CACHE, body: { ...r, nivel: local ? "local" : "area",
       congregacao: local ? minhas[0].nome : null, congregacaoId: local ? minhas[0].id : null, area: local ? null : (minhas.find((x) => x.area) || {}).area || null,
-      congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome })) } };
+      congregacoes: local ? [] : minhas.map((x) => ({ id: x.id, nome: x.nome, numero: x.numero })) } };
     return;
   }
   if (metodo === "GET" && acao === "ver") {

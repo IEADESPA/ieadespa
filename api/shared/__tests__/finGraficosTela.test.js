@@ -21,9 +21,10 @@ function carregar() {
   const pedir = (url, opcoes) => { chamadas.push(opcoes ? [url, JSON.parse(JSON.stringify(opcoes))] : url); return Promise.resolve({ ok: false, status: 0, mensagem: "sem servidor" }); };
   const qs = () => "";
   const lanc = vm.runInNewContext(`${semTipos("lancamentos.ts")}\n;({ ${NOMES_LANC.join(", ")} })`, { pedir, qs });
+  const porNumero = vm.runInNewContext(`${semTipos("../comum/ordem.ts")}\n;porNumero`);
   const js = semTipos("graficos.ts");
   expect(js).not.toMatch(/^\s*(import|export)\b/m);
-  return vm.runInNewContext(`${js}\n;({ ${NOMES.join(", ")} })`, { pedir, qs, ...lanc });
+  return vm.runInNewContext(`${js}\n;({ ${NOMES.join(", ")} })`, { pedir, qs, porNumero, ...lanc });
 }
 const T = carregar();
 const json = (x) => JSON.parse(JSON.stringify(x));

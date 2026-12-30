@@ -28,12 +28,18 @@ virando código (há texto de ataque nos nomes e nas observações).
   gerais (r21-tesouro, opção 1), o livro de cada centro (o extrato do r27), o cartão de lançar a entrada e a saída (o do
   r21-caixa, passo 3, com a foto obrigatória na saída) e o cartão do motivo para estornar. A Tesouraria Geral lança; o
   Conselho Fiscal só vê; a área e a congregação não têm o item no menu e, abrindo de fora, veem a recusa do servidor.
-- **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também o grupo dos 8 no saldo de abertura (a
-  3ª lista, o formulário dos 8 com um comprovante, a soma) e a conferência única do Conselho Fiscal, no notebook e no
-  celular (`grupo: true` nos dados).
 - **`SO=saldos`** (`prova-saldos.js`, dados em `dados-saldos.js`): também o dinheiro deles na conta geral (o r26 da
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
+
+## O Painel de Finanças (issue #323, 30/12/2026)
+
+- **`SO=painel`** (`prova-painel.js`, dados em `dados-painel.js`): a primeira tela do módulo em cada nível, a 1366, 800 e
+  390 px, no meio do mês e no primeiro dia (tudo zerado); os atalhos, o caminho de volta, a tarefa que abre a congregação
+  certa, uma leitura que falha sem derrubar as outras e quem só tem as despesas, que não tem o Painel. Com
+  `FOTOS=<pasta>`, as fotos.
+- As outras provas não começam nele: o `abrir()` leva à tela em que o módulo abria antes (os blocos ou, no Conselho
+  Fiscal, o resumo da tesouraria) e tira da lista os pedidos do Painel. Para ficar no Painel, `opcoes.painel`.
 
 ## Quem só vê o Financeiro (issue #142, 09/12/2026)
 
@@ -41,6 +47,12 @@ virando código (há texto de ataque nos nomes e nas observações).
   cada tela em que a Tesouraria Geral grava, aberta pela Geral (o botão de gravar aparece) e por quem só vê (nenhum botão
   de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
   servidor de verdade, que só recusa a gravação.
+
+## Os blocos que já estavam com a congregação (issue #316)
+
+- **`SO=jaentregues`** (`prova-ja-entregues.js`, dados em `dados-ja-entregues.js`): a tela que os registrava foi reprovada em
+  30/12/2026, e a prova confere que nada leva a ela, no notebook e no celular (360, 390 e 412 px). O bloco registrado antes
+  continua certo nas folhas, no livro e no lote que o cerca.
 
 ## Quem é da área e também é o tesoureiro da congregação (issue #265, 23/12/2026)
 
@@ -60,3 +72,9 @@ node tools/front-financeiro/navegador.js            # tudo; SO=folhas, SO=depart
 
 O navegador abre sempre com `--disable-gpu` e um perfil próprio em pasta temporária. Resultado de referência (23/11/2026):
 o build de antes do incremento 2 dá 49/134 (as duas abas eram "em construção"); o de agora, todos os casos.
+
+## A ordem das congregações (issue #332, 30/12/2026)
+
+- **`SO=ordem`** (`prova-ordem.js`): a lista chega embaralhada e o "Trocar" mostra 1, 2, 3 ... 11 e a sem número no fim, com a marca de atenção no
+  lugar de cada uma, o "e mais" dizendo quantas das escondidas precisam de atenção e a Área 2 antes da Área 10, na Geral e na área, no notebook e no
+  celular. Referência: **34/34**; no build de antes, 26/34.

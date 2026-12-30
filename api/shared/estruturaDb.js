@@ -15,6 +15,8 @@ const { recusaDaCadeira } = require("./diretoria");
 const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 const medidaCautelar = require("./medidaCautelar");
+const { porNumero } = require("./ordemCongregacoes");
+const { congregacaoExcluida } = require("./estruturaExclusao");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -74,7 +76,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
   const c = (await pool.request().input("id", sql.Int, id).query(`
     SELECT c.CongregacaoId, c.Nome, c.Ativa, c.Numero, c.AbertaEm, c.FundacaoAno, c.DadosConferidosEm, c.Endereco, c.Bairro, c.Cidade, c.Estado, c.Cep,
            c.Telefone, c.Slug, c.Horarios, a.AreaId, a.Nome AS AreaNome
-    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id`)).recordset[0];
+    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.ExcluidaEm IS NULL`)).recordset[0];
   if (!c || !auth.estaNoEscopo(visao, c.Nome)) return null;
 
   // F2: os cultos da ficha vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo (require aqui: estruturaAgendaDb usa este módulo)
@@ -125,7 +127,6 @@ function areaNoEscopo(visao, congregacoes) {
   if (regras.nivelDaVisao(visao) === "geral") return true;
   return congregacoes.length > 0 && congregacoes.every((c) => auth.estaNoEscopo(visao, c.Nome));
 }
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 
 async function fichaArea(pool, visao, areaIdRota, hoje) {
   const areaId = auth.idDeRota(areaIdRota);
@@ -189,7 +190,7 @@ async function inicio(pool, visao, hoje) {
   const porArea = new Map();
   for (const c of r.recordset) if (c.AreaId) { const l = porArea.get(c.AreaId) || { id: c.AreaId, nome: c.AreaNome, congs: [] }; l.congs.push(c); porArea.set(c.AreaId, l); }
   const areas = [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).map((a) => ({ id: a.id, nome: a.nome, congregacoes: a.congs.length }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   let escopo;
   if (nivel === "geral") escopo = `Secretaria Geral · ${todas.length} congregações`;
   else if (nivel === "area" && areas.length === 1) escopo = `${areas[0].nome} · ${areas[0].congregacoes} congregações`;
@@ -237,13 +238,12 @@ async function lugaresDoNivel(pool, visao) {
     areaId: c.AreaId || null, areaNome: c.AreaNome || null, conferidoEm: iso(c.DadosConferidosEm) });
   const porArea = new Map();
   for (const c of r.recordset) if (c.AreaId) { const l = porArea.get(c.AreaId) || { id: c.AreaId, nome: c.AreaNome, congs: [] }; l.congs.push(c); porArea.set(c.AreaId, l); }
-  const ordemDoNome = (x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true });
   let congs, areas;
   if (nivel === "geral") {
     congs = r.recordset.map(curta);
-    areas = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome })).sort(ordemDoNome);
+    areas = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome })).sort(porNumero);
   } else {
-    const alcancadas = nivel === "area" ? [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).sort(ordemDoNome) : [];
+    const alcancadas = nivel === "area" ? [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).sort(porNumero) : [];
     if (alcancadas.length) {
       areas = alcancadas.map((a) => ({ id: a.id, nome: a.nome }));
       congs = alcancadas.flatMap((a) => a.congs.map(curta));
@@ -302,7 +302,7 @@ async function lerParaAssinar(pool, membroId, hoje) {
     WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND t.AceitoEm IS NOT NULL AND ${COLUNA_DO_PAPEL[papel]} IS NULL
     GROUP BY a.Nome`);
   const linhas = (r.recordset || []).map((x) => ({ nome: x.AreaNome || "Sem área", n: Number(x.N) || 0 }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   return { total: linhas.reduce((s, x) => s + x.n, 0), areas: linhas.map((x) => x.nome) };
 }
 
@@ -386,22 +386,25 @@ function filtroDoAlcance(rq, alcance) {
 }
 // o texto da busca vira LIKE com os curingas do usuário escapados (o "%" e o "_" digitados valem como letra)
 const ESCAPE_LIKE = /[\\%_[]/g;
-const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x)}%`;
+// e o espaço entre as palavras aceita qualquer coisa no meio: "maria silva" acha "Maria da Silva" (#325)
+const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x).replace(/\s+/g, "%")}%`;
 
 // GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo. Quem ainda não tem
 // os 90 dias de membro vem com a data em que poderá (r35-perfis, a recusa: o cadeado e "pode a partir de"). Na diretoria da congregação, quando ninguém
 // dela tem aquele nome, `deFora` diz onde é membro quem tem (no máximo 3), só das pessoas que quem procura já vê (regras.congregacoesQueVe).
+// Quem veio da planilha e ainda está no arrolamento vem com `completar`: a ficha se completa ali mesmo, antes de pôr no cargo (#325).
 async function candidatos(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
-  const lista = await buscarCandidatos(pool, alcanceDaBusca(prep), pedido.busca, hoje);
+  const lista = await buscarCandidatos(pool, alcanceDaBusca(prep), pedido.busca, hoje, { comArrolamento: true });
   if (lista.length || !soDaCongregacao(prep)) return { lista };
-  const outros = await buscarCandidatos(pool, regras.congregacoesQueVe(auth.concessoesDaVisao(visao)), pedido.busca, hoje);
+  const outros = await buscarCandidatos(pool, regras.congregacoesQueVe(auth.concessoesDaVisao(visao)), pedido.busca, hoje, { comArrolamento: true });
   if (!outros.length) return { lista };
   return { lista, deFora: outros.slice(0, 3).map((p) => regras.recusaDeOutraCongregacao(p.nome, p.congregacao, prep.lugar.nome)) };
 }
-// a busca no cadastro, no alcance dado ({ todas } | { ids } | { nomes }); também a do acesso sem cargo (shared/estruturaSemCargoDb.js, a Geral: todas)
-async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje) {
+// a busca no cadastro, no alcance dado ({ todas } | { ids } | { nomes }); também a do acesso sem cargo (shared/estruturaSemCargoDb.js, a Geral: todas), que
+// fica só com quem está em comunhão: lá não se completa ficha
+async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje, { comArrolamento = false } = {}) {
   const busca = String(texto || "").trim().slice(0, 60);
   if (busca.length < 2) return [];
   const rq = pool.request();
@@ -410,14 +413,15 @@ async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje) {
   rq.input("busca", sql.NVarChar(200), paraLike(busca));
   if (porMatricula) rq.input("mat", sql.Int, Number(busca));
   const r = await rq.query(`SELECT TOP 15 ${CANDIDATO} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
-      AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
+    WHERE ${ROL} AND m.SituacaoMembro ${comArrolamento ? "IN (N'EM_COMUNHAO', N'ARROLAMENTO')" : "= N'EM_COMUNHAO'"} AND (${alcance})
+      AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome COLLATE Latin1_General_CI_AI LIKE @busca ESCAPE '\\')
     ORDER BY m.Nome`);
   return r.recordset.map((m) => {
     const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
+    const completar = m.SituacaoMembro === "ARROLAMENTO";   // a data da planilha ainda se confere: os 90 dias aparecem no quadro, sem trancar a escolha
     return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial),
       congregacao: m.CongregacaoNome, membroDesde: iso(m.DataAdmissao), diasDeMembro: tempo.dias, podeAPartirDe: tempo.podeAPartirDe,
-      aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo) };
+      aindaNaoPode: completar ? null : regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), ...(completar ? { completar } : {}) };
   });
 }
 
@@ -477,7 +481,7 @@ async function pessoaParaPosse(pool, visao, alvo, membroId) {
   const pessoa = (await rqM.query(`SELECT ${CANDIDATO}, CASE WHEN ${alcance} THEN 1 ELSE 0 END AS NoAlcance
     FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @m`)).recordset[0];
   const doRol = !!pessoa && !["DESLIGADO", "FALECIDO"].includes(pessoa.Status);
-  if (doRol && !pessoa.NoAlcance && soDaCongregacao(prep) && pessoa.SituacaoMembro === "EM_COMUNHAO") {
+  if (doRol && !pessoa.NoAlcance && soDaCongregacao(prep) && ["EM_COMUNHAO", "ARROLAMENTO"].includes(pessoa.SituacaoMembro)) {
     const ve = regras.congregacoesQueVe(auth.concessoesDaVisao(visao));
     if (ve.todas || ve.nomes.includes(pessoa.CongregacaoNome)) {
       return recusa(409, regras.recusaDeOutraCongregacao(regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), pessoa.CongregacaoNome, prep.lugar.nome));
@@ -501,6 +505,7 @@ async function recusaDoCargoDaGeral(t, cargo, pessoa, pedido) {
 
 // o cargo leva o acesso: só quem está em comunhão e é membro há 90 dias ou mais (r35-perfis, a recusa)
 function recusaDaPessoa(pessoa, hoje) {
+  if (pessoa.SituacaoMembro === "ARROLAMENTO") return "Falta completar a ficha desta pessoa: a situação, como e quando entrou.";
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return "Só quem está em comunhão pode tomar posse de um cargo.";
   const admissao = iso(pessoa.DataAdmissao);
   return regras.recusaDoTempo(pessoa.Nome, pessoa.Sexo, admissao, regras.tempoDeMembro(admissao, hoje));
@@ -532,6 +537,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
       const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];
       if (!ficha || Number(ficha.CongregacaoId) !== Number(escopoId)) { await desfazer(); return recusa(409, "A congregação desta pessoa mudou agora há pouco. Escolha a pessoa de novo."); }
     }
+    // #333: a congregação excluída no mesmo instante
+    if (escopoTipo === "CONGREGACAO" && await congregacaoExcluida(() => new sql.Request(t), escopoId)) { await desfazer(); return recusa(409, "Esta congregação foi excluída agora há pouco."); }
     const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
     if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)

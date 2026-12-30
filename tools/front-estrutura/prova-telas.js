@@ -6,7 +6,7 @@
 //   node tools/front-estrutura/prova-telas.js   (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos
 //   de 360, 412 e 1280 px; SO=cultos,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
-const { ok, abrir, limpo, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, cortes, fim, rodar, calmo, pausa } = require("./equipamento.js");
+const { ok, abrir, limpo, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, cortes, fim, rodar, calmo, pausa, FOTOS } = require("./equipamento.js");
 const { responder, responderLongos } = require("./dados-telas.js");
 
 const abre = (nivel, largura, extra) => abrir(nivel, largura, { responder, extra });
@@ -287,6 +287,100 @@ async function areasNumeros(largura) {
   ok(pediu(s.estado, "/estrutura/congregacoes/12"), `${rot}: abre a ficha dela`);
   await fecha(s, rot);
 }
+// excluir a congregação vazia e trazer de volta (#333), no celular e no notebook
+async function excluirCongregacao(largura) {
+  let rot = `excluir ${largura} (Geral)`;
+  const digitar = async (page, id, senha) => { await page.$eval(id, (x) => { x.value = ""; x.dispatchEvent(new Event("input", { bubbles: true })); }); await page.type(id, senha); };
+  const ateAFicha = async (s) => {
+    await menu(s.page, "Áreas e números");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, ".sv.estrutura .areas button", "~Cidade Jardim");
+    await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+  };
+  let s = await abre("geral", largura);
+  await menu(s.page, "Áreas e números");
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  ok(!limpo(await textoTela(s.page)).includes("Excluídas"), `${rot}: sem nenhuma excluída, o cartão não aparece`);
+  ok(!limpo(await textoTela(s.page)).includes("Fechadas"), `${rot}: sem nenhuma fechada, o cartão não aparece`);
+  await ateAFicha(s);
+  await foto(s, "excluir-ficha");
+  ok(await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir"), `${rot}: "Excluir" aparece na ficha`);
+  await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("Cidade Jardim (nº 12) está vazia") && t.includes("Nada se apaga.") && t.includes("9 congregações descem um número,"), `${rot}: diz que está vazia, o que vai acontecer e quantas descem`, t.slice(0, 600));
+  ok(await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .excluir button")].find((b) => /Excluir com/.test(b.textContent)).disabled), `${rot}: sem a senha, o botão fica desligado`);
+  await foto(s, "excluir-vazia");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Ver a numeração nova ›");
+  ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll(".sv.estrutura .excluir .num-lista li")].map((x) => x.textContent.replace(/\s+/g, "")); return l.length === 9 && l[0] === "1312Peniel" && l[2] === "1514Betânia(fechada)" && l[8] === "2120NovaVida"; }), `${rot}: o antes e o depois de cada uma que desce, com a fechada marcada`);
+  ok(limpo(await textoTela(s.page)).includes("A fechada, que guarda o número dela, desce junto."), `${rot}: diz que a fechada desce junto`);
+  await foto(s, "excluir-numeracao");
+  await digitar(s.page, "#ex-senha", "errada");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+  ok(limpo(await textoTela(s.page)).includes("Senha errada."), `${rot}: a senha errada aparece embaixo do campo`);
+  await digitar(s.page, "#ex-senha", "certa");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Excluídas · 1") && !t.includes("Sem área"), `${rot}: volta às áreas; ela sai da lista e fica entre as excluídas`, t.slice(0, 900));
+  await rolarPara(s.page, ".sv.estrutura .areas button", "Trazer de volta");
+  await foto(s, "excluir-excluidas");
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "Trazer de volta"), `${rot}: "Trazer de volta" pede a senha ali mesmo`);
+  await digitar(s.page, "#volta-senha", "certa");
+  await foto(s, "excluir-trazer");
+  ok(/Ela volta no fim da lista, com o nº \d+\./.test(limpo(await textoTela(s.page))), `${rot}: diz o número com que ela volta`);
+  await clicar(s.page, ".sv.estrutura .areas .passo button", "Trazer de volta");
+  await calmo(s.page); await pausa(150); await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(pediu(s.estado, "/estrutura-igrejas/trazer/12", "POST") && t.includes("Sem área · 1 congregação") && !t.includes("Excluídas"), `${rot}: voltou para a lista`, t.slice(0, 900));
+  await fecha(s, rot);
+  rot = `excluir ${largura} (com gente)`;
+  s = await abre("geral", largura, { comGente: true });
+  await ateAFicha(s);
+  await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir");
+  await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("ainda não pode ser excluída") && t.includes("12 pessoas no cadastro") && t.includes("3 blocos de recibo entregues") && !(await visivel(s.page, "#ex-senha", "")), `${rot}: diz o que ela ainda tem, sem o campo da senha`, t.slice(0, 600));
+  await foto(s, "excluir-com-gente");
+  ok(await clicar(s.page, ".sv.estrutura .excluir button", "Ir para “Fechar ou juntar”"), `${rot}: o caminho para "Fechar ou juntar"`);
+  await calmo(s.page);
+  ok(pediu(s.estado, "/estrutura-igrejas/juntar/12"), `${rot}: abre "Fechar ou juntar"`);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Nenhuma outra congregação muda de número.") && t.includes("Cidade Jardim guarda o nº 12, e nenhuma outra usa esse número.") && !/desce|numeração nova/.test(t),
+    `${rot}: fechar não mexe na numeração, e a tela diz`, t.slice(0, 900));
+  await foto(s, "excluir-fechar-ou-juntar");
+  await fecha(s, rot);
+  // as fechadas (também a inativa antiga, sem a data): o cartão e o caminho para excluir
+  for (const comGente of [false, true]) {
+    rot = `excluir ${largura} (fechada${comGente ? ", com gente" : ""})`;
+    s = await abre("geral", largura, { comFechadas: true, comGente });
+    await menu(s.page, "Áreas e números");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes("Fechadas · 2") && t.includes("Monte Belo") && !t.includes("Reativar"), `${rot}: o cartão das fechadas`, t.slice(0, 900));
+    await rolarPara(s.page, ".sv.estrutura .areas button", "Excluir");
+    if (!comGente) await foto(s, "excluir-fechadas");
+    ok(await clicar(s.page, ".sv.estrutura .areas button", "Excluir"), `${rot}: "Excluir" ao lado dela`);
+    await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+    t = limpo(await textoTela(s.page));
+    if (comGente) {
+      ok(t.includes("ainda não pode ser excluída") && t.includes("12 pessoas no cadastro") && !t.includes("Fechar ou juntar”"), `${rot}: diz o motivo, sem mandar fechar de novo`, t.slice(0, 700));
+      await foto(s, "excluir-fechada-com-gente");
+      break;
+    }
+    ok(t.includes("Cidade Jardim (nº 12) está vazia"), `${rot}: abre a tela de excluir`, t.slice(0, 600));
+    await digitar(s.page, "#ex-senha", "certa");
+    await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes("Excluídas · 1") && !t.includes("Fechadas"), `${rot}: sai das fechadas e fica entre as excluídas`, t.slice(0, 900));
+    await fecha(s, rot);
+  }
+  await fim(s, rot);
+}
 async function vagosGeral(largura) {
   const rot = `vagos ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -352,6 +446,104 @@ async function geralPoe(largura) {
   ok(t.includes("A diretoria da área, o pastor de área ou a Geral põe."), `${rot}: abre o "Preencher o cargo" da área`, t.slice(0, 500));
   await fecha(s, `${rot} (área)`);
 }
+// #325: quem veio da planilha e ainda não tem a ficha completa aparece na busca, e a ficha se completa no mesmo quadro, num toque só com a posse
+async function completarNoCargo(largura) {
+  const ANA = { membroId: 620, nome: "Ana Teste", matricula: 1620, funcao: "em comunhão", congregacao: "Vila Nova", membroDesde: "2015-02-01", diasDeMembro: 4000, podeAPartirDe: null, aindaNaoPode: null };
+  const JOAO = { ...ANA, membroId: 630, nome: "João Batista dos Santos Albuquerque Teste", matricula: 810030, membroDesde: null, diasDeMembro: null, completar: true };
+  const FICHA = { matricula: 630, nascimento: "1980-05-04", congregacaoId: 7, formaAdmissao: "BATISMO", dataAdmissao: "2010-03-12" };
+  const POSSE = ".sv.estrutura .posse", BOTAO = "Completar a ficha e pôr no cargo";
+  const responderAqui = (caso) => (estado, metodo, u, corpo) => {
+    const p = u.pathname.replace(/^\/api/, "");
+    const guarda = (r, status) => { estado.pedidos.push({ caminho: p, metodo, corpo }); return { status: status || 200, corpo: r }; };
+    if (p === "/estrutura/inicio") { const r = responder(estado, metodo, u, corpo); r.corpo = { ...r.corpo, hoje: "2026-12-30" }; return r; }
+    if (p === "/estrutura/candidatos") return guarda({ sucesso: true, lista: [ANA, JOAO] });
+    if (p === "/estrutura/candidatos/630") return guarda({ sucesso: true, jaTem: null, completar: caso.motivo ? { pode: false, motivo: caso.motivo } : { pode: true, ficha: { ...FICHA, ...caso.ficha } } });
+    if (p === "/arrolamento/completar") return guarda({ sucesso: true, mensagem: "Arrolamento completado.", proxima: null });
+    if (p === "/estrutura/mandatos") return caso.recusa ? guarda({ sucesso: false, mensagem: caso.recusa }, 409)
+      : guarda({ sucesso: true, mandatoId: 9901, termoId: null, rotulo: "Tesoureiro", lugar: "a Geral", nome: JOAO.nome, inicio: corpo.inicio, fim: corpo.fim }, 201);
+    return responder(estado, metodo, u, corpo);
+  };
+  const posts = (s) => s.estado.pedidos.filter((x) => x.metodo === "POST" && /^\/(arrolamento|estrutura)\//.test(x.caminho)).map((x) => x.caminho);
+  const mostrar = async (s, nome) => { if (FOTOS) { await s.page.evaluate(() => { const q = document.querySelector(".conteudo"); if (q) q.scrollTop = 0; window.scrollTo(0, 0); });
+    await s.page.setViewport({ ...s.page.viewport(), height: largura < 700 ? 1500 : 1000 }); await pausa(200); await s.page.screenshot({ path: `${FOTOS}/325-${nome}-${largura}.png` }); } };
+  const naBusca = async (caso) => {
+    const s = await abrir("geral", largura, { extra: { daGeral: true }, responder: responderAqui(caso) });
+    await clicar(s.page, ".sv.estrutura .painel button.abre", "");
+    await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, largura >= 1000 ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", "");
+    await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
+    await s.page.click("#posse-quem"); await s.page.keyboard.type("joao");
+    await s.page.waitForSelector(`${POSSE} .achados button`, { timeout: 10000 }).catch(() => null);
+    return s;
+  };
+  const escolhido = async (caso) => { const s = await naBusca(caso); await clicar(s.page, `${POSSE} .achados button`, "~João Batista"); return s; };
+  const botao = (s) => s.page.evaluate((q, t) => { const b = [...document.querySelectorAll(`${q} button`)].find((x) => x.offsetParent !== null && x.textContent.trim() === t); return b ? !b.disabled : null; }, POSSE, BOTAO);
+  const data = async (s, v) => { await s.page.evaluate((x) => { const i = document.querySelector("#quando"); i.value = x; i.dispatchEvent(new Event("input", { bubbles: true })); }, v); await calmo(s.page); };
+  let rot = `completar no cargo ${largura}`;
+  let s = await naBusca({});
+  let t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("matrícula 810.030 · Vila Novafalta completar a ficha") && t.includes("matrícula 1.620 · Vila Nova · membro desde 01/02/2015"), `${rot}: a busca mostra a matrícula, a congregação e a situação de cada um`, t);
+  await mostrar(s, "1-busca");
+  ok(await clicar(s.page, `${POSSE} .achados button`, "~João Batista"), `${rot}: quem falta completar pode ser escolhido`);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Falta completar a ficha.") && t.includes("Batismo nas águas") && (await s.page.evaluate(() => document.querySelector("#quando").value)) === "2010-03-12", `${rot}: os campos abrem no quadro, com o que veio da planilha`, t);
+  ok((await botao(s)) === true && !(await visivel(s.page, `${POSSE} button`, "Dar a posse")), `${rot}: um botão só`);
+  ok((await s.page.evaluate(() => document.querySelector("#posse-inicio").value)) === "2027-01-01", `${rot}: "Começa em" continua com 01/01/2027`);
+  await mostrar(s, "2-quadro");
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  const [c, m] = s.estado.pedidos.filter((x) => x.metodo === "POST" && /completar|mandatos/.test(x.caminho));
+  ok(posts(s).join() === "/arrolamento/completar,/estrutura/mandatos" && JSON.stringify(c.corpo) === JSON.stringify({ matricula: 630, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2010-03-12" })
+    && m.corpo.membroId === 630 && m.corpo.inicio === "2027-01-01", `${rot}: completa e põe no cargo, nesta ordem, uma vez cada`, [posts(s), c && c.corpo, m && m.corpo]);
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Ficha completa. Pronto: o João"), `${rot}: o aviso diz as duas coisas`);
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (o cargo é recusado depois)`;
+  s = await escolhido({ recusa: "Ana e João são cunhados: quem é parente de alguém da Diretoria não pode ser do Conselho Fiscal." });
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("A ficha ficou completa, mas a pessoa não entrou no cargo. Ana e João são cunhados"), `${rot}: a tela diz as duas coisas`, t.slice(-500));
+  ok((await botao(s)) === null && !(await visivel(s.page, `${POSSE} .completar`, "")), `${rot}: os campos da ficha saem`);
+  await mostrar(s, "3-recusado");
+  await clicar(s.page, `${POSSE} button`, "Dar a posse");
+  ok(posts(s).join() === "/arrolamento/completar,/estrutura/mandatos,/estrutura/mandatos", `${rot}: a segunda vez só põe no cargo`, posts(s));
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (quem não completa cadastro)`;
+  s = await escolhido({ motivo: "Falta completar a ficha desta pessoa, e o seu acesso não completa fichas. Peça à secretaria de Vila Nova, à da área ou à Geral. Depois, ponha no cargo." });
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Peça à secretaria de Vila Nova, à da área ou à Geral.") && (await botao(s)) === false && !(await visivel(s.page, "#quando", "")), `${rot}: vê a quem pedir, e o botão não vai`, t);
+  await mostrar(s, "4-a-quem-pedir");
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (o que não deixa ter cargo)`;
+  s = await escolhido({ ficha: { formaAdmissao: null, dataAdmissao: "2026-12-01" } });
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Com essa data de entrada, ainda não pode ter cargo: são 90 dias de membro. Pode a partir de 01/03/2027.") && (await botao(s)) === false, `${rot}: os 90 dias aparecem assim que se escolhe`, t);
+  await mostrar(s, "5-noventa-dias");
+  await data(s, "2020-01-05");
+  ok((await botao(s)) === true, `${rot}: com a data certa, o botão volta`);
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  ok(limpo(await textoDaPosse(s.page)).includes("Escolha como a pessoa entrou.") && !posts(s).length, `${rot}: o campo vazio é cobrado, sem mandar nada`, posts(s));
+  await clicar(s.page, `${POSSE} [role=radio]`, "Congregado");
+  ok(limpo(await textoDaPosse(s.page)).includes("Só quem está em comunhão pode ter cargo.") && (await botao(s)) === false, `${rot}: o congregado não tem cargo`);
+  await fecha(s, rot);
+
+  // o banco devagar: até a resposta, a pessoa, as datas e a ficha não se trocam (o cargo é de quem estava no quadro na hora do toque)
+  rot = `completar no cargo ${largura} (trocar durante o envio)`;
+  s = await escolhido({});
+  await s.page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (String(u && u.url ? u.url : u).includes("/arrolamento/completar") ? new Promise((r) => setTimeout(r, 1500)).then(() => f(u, i)) : f(u, i)); });
+  await s.page.evaluate((q, b) => [...document.querySelectorAll(`${q} button`)].find((x) => x.offsetParent !== null && x.textContent.trim() === b).click(), POSSE, BOTAO);
+  await pausa(200);
+  const preso = await s.page.evaluate((q) => { const b = [...document.querySelectorAll(`${q} button`)].find((x) => x.textContent.trim() === "Trocar"); const d = !!b && b.disabled; if (b) b.click();
+    return { trocar: d, inicio: !!document.querySelector("#posse-inicio")?.disabled, fim: !!document.querySelector("#posse-fim")?.disabled, ficou: !!document.querySelector(`${q} .escolhido`) }; }, POSSE);
+  ok(preso.trocar && preso.inicio && preso.fim && preso.ficou, `${rot}: "Trocar" e as datas esperam a resposta`, preso);
+  await pausa(1800); await calmo(s.page);
+  const doCargo = s.estado.pedidos.filter((x) => x.metodo === "POST" && x.caminho === "/estrutura/mandatos");
+  ok(doCargo.length === 1 && doCargo[0].corpo.membroId === 630, `${rot}: o cargo vai para quem estava no quadro, uma vez só`, posts(s));
+  await fecha(s, rot);
+}
+// o notebook dele (1366 px), uma vez só no grupo
+const completarNoCargoNotebook = async (largura) => { if (largura === 390) await completarNoCargo(1366); };
 // #242: a diretoria da Geral e o Conselho Fiscal, na mesma tela de pôr no cargo; o acesso deles, só para ler nos perfis
 async function cargosDaGeral(largura) {
   const rot = `cargos da Geral ${largura}`;
@@ -1104,7 +1296,7 @@ async function anoSeguinte(largura) {
     if (p === "/estrutura/inicio") return { ...c, hoje: HOJE };
     if (/^\/estrutura\/(congregacoes|areas)\/\d+$/.test(p)) return { ...c, diretoria: { ...c.diretoria, linhas: c.diretoria.linhas.map(naLinha) } };
     if (p === "/estrutura/acessos") return c.tipo === "area" ? { ...c, hoje: HOJE, diretoria: c.diretoria.map(naLinha) } : { ...c, hoje: HOJE, linhas: c.linhas.map(naLinha) };
-    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l, i) => ({ ...l, depois: outros(i), oQueFalta: "pôr alguém até lá", oQueFaltaGeral: "pôr alguém até lá", ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true } } } : {}) })) };
+    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l, i) => ({ ...l, depois: outros(i), oQueFalta: "pôr alguém até lá", oQueFaltaGeral: "pôr alguém até lá", ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true, ...(l.acao.alvo.lugarTipo === "GLOBAL" ? { proximo: { texto: outros(i), inicio: "2027-01-01" } } : {}) } } } : {}) })) };
     if (p === "/estrutura/painel") return { ...c, hoje: HOJE, precisa: c.precisa.map((a) => (/vag/i.test(a.titulo) ? { ...a, depois: NOVO } : a)) };
     return c;
   };
@@ -1172,7 +1364,23 @@ async function anoSeguinte(largura) {
     await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
     await confere(s, rot, quantos, 0);
     await foto(s, `255-vagos-${nivel}`);
-    if (nivel === "geral") { await clicar(s.page, notebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", ""); await comecaHoje(s, rot); }
+    if (nivel === "geral") {
+      // #325: na Geral o cargo dá o acesso sem termo: o quadro mostra quem já foi posto, o começo é o dele (nunca hoje) e só outra data libera o botão
+      await clicar(s.page, notebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", "");
+      await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+      ok((await s.page.evaluate(() => (document.querySelector("#posse-inicio") || {}).value)) === "2027-01-01", `${rot}: o "Começa em" vem com o dia de quem já foi posto, e não com hoje`);
+      ok(limpo(await textoDaPosse(s.page)).includes(`${NOVO}.`), `${rot}: o quadro diz quem já foi posto e quando começa`);
+      await s.page.click("#posse-quem"); await s.page.keyboard.type("Ana");
+      await s.page.waitForFunction(() => /Ana Teste/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
+      await clicar(s.page, ".sv.estrutura .posse .achados button", "~Ana Teste");
+      await calmo(s.page);
+      const travado = () => s.page.evaluate(() => { const b = [...document.querySelectorAll(".sv.estrutura .posse button")].find((x) => x.offsetParent !== null && /Dar a posse/.test(x.textContent)); return b ? b.disabled : null; });
+      ok((await travado()) === true, `${rot}: com 01/01, que já é de alguém, o botão fica desligado`);
+      await foto(s, "325-6-ja-posto");
+      await s.page.evaluate((d) => { const i = document.querySelector("#posse-inicio"); i.value = d; i.dispatchEvent(new Event("input", { bubbles: true })); }, HOJE);
+      await calmo(s.page);
+      ok((await travado()) === false, `${rot}: com a data de hoje, escolhida de propósito, pode`);
+    }
     await fim(s, rot, { medirCortes: true });
   }
 
@@ -1181,6 +1389,37 @@ async function anoSeguinte(largura) {
   await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
   await confere(s, rot, 1, 0);
   await foto(s, "255-painel");
+  await fim(s, rot, { medirCortes: true });
+}
+// #325: o cargo da Geral ocupado até 31/12 oferece pôr o nome do ano que vem, em "Quem tem este cargo"; e o já posto no painel da Geral
+async function geralAnoSeguinte(largura) {
+  const rot = `a Geral no ano seguinte ${largura}`;
+  const alvo = { cargoId: 29, posicao: 1, lugarTipo: "GLOBAL", lugarId: null, rotulo: "Presidente", lugarNome: "a Geral", vagoDesde: null, inicio: "2027-01-01" };
+  const muda = (estado, metodo, u, corpo) => {
+    const r = responder(estado, metodo, u, corpo), p = u.pathname.replace(/^\/api/, "");
+    if (!r || !r.corpo || r.status !== 200) return r;
+    if (p === "/estrutura/inicio") r.corpo = { ...r.corpo, hoje: "2026-12-30" };
+    if (p === "/estrutura/perfis/29") r.corpo = { cargo: { cargoId: 29, nome: "Presidente" }, pessoas: [{ mandatoId: 8900, nome: "Pr. João Batista dos Santos Teste", rotulo: "Presidente", lugar: "a Geral", numero: null, valendo: true, podeTirar: true, porONovo: alvo }] };
+    if (p === "/estrutura/painel") r.corpo = { ...r.corpo, hoje: "2026-12-30", precisa: [{ chave: "vago:G:23:1", icone: "maleta", tom: "ouro", titulo: "Tesoureiro Geral: já posto", sub: "vago até lá",
+      depois: "Pb. Abel Teste começa em 01/01/2027", meu: true, etiqueta: null, acao: { rotulo: "Preencher", tela: "preencher", alvo: { ...alvo, cargoId: 23, rotulo: "Tesoureiro Geral", inicio: undefined, jaPosto: true,
+        proximo: { texto: "Pb. Abel Teste começa em 01/01/2027", inicio: "2027-01-01" } } } }] };
+    return r;
+  };
+  const s = await abrir("geral", largura, { responder: muda });
+  await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+  const painel = limpo(await textoTela(s.page));
+  ok(painel.includes("Tesoureiro Geral: já posto") && painel.includes("Pb. Abel Teste começa em 01/01/2027"), `${rot}: o painel diz quem já foi posto`, painel.slice(0, 500));
+  await foto(s, "325-7-painel-ja-posto");
+  await menu(s.page, "Perfis de acesso");
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .perfis button.linha", "~Presidente");
+  await clicar(s.page, ".sv.estrutura .perfis button", "Quem tem este cargo");
+  await calmo(s.page);
+  await rolarPara(s.page, ".sv.estrutura .perfis button", "Pôr o nome de 2027");
+  await foto(s, "325-8-nome-de-2027");
+  ok(await clicar(s.page, ".sv.estrutura .perfis button", "~Pôr o nome de 2027"), `${rot}: o ocupado até 31/12 oferece pôr o nome de 2027`);
+  await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+  ok((await s.page.evaluate(() => (document.querySelector("#posse-inicio") || {}).value)) === "2027-01-01", `${rot}: abre com o "Começa em" 01/01/2027`);
   await fim(s, rot, { medirCortes: true });
 }
 // #256: em dezembro, os termos do ano que vem já estão nas três listas, com o ano em cada linha; com um ano só, a tela é a de sempre.
@@ -1339,6 +1578,7 @@ async function notebook() {
   const L = 1280;
   // as despesas no perfil (#137) também no notebook
   await perfisDespesas(L);
+  await excluirCongregacao(L);   // #333
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
@@ -1401,6 +1641,7 @@ async function notebook() {
   await confirmarCargo(L);
   await tirarDoCargo(L);
   await anoSeguinte(L);
+  await geralAnoSeguinte(L);
   await termosDosDoisAnos(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
@@ -1417,6 +1658,38 @@ async function notebook() {
   await enderecoPedido(L);
   await enderecoGeral(L);
   await enderecoAtalho(L);
+  await tabletSeta();
+}
+
+// o tablet com o menu aberto (#319): os links do caminho não cabem na barra do alto, e a seta ← volta no lugar deles
+async function tabletSeta() {
+  const rot = "tablet 800";
+  const topo = (s) => s.page.evaluate(() => { const vis = (e) => !!e && e.offsetParent !== null; return { seta: vis(document.getElementById("btnVoltarCelular")), link: [...document.querySelectorAll(".trilha-link")].some(vis),
+    atual: (document.querySelector(".trilha-atual") || {}).textContent }; });
+  const voltar = async (s) => { await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click()); await calmo(s.page); await pausa(300); await calmo(s.page); };
+  for (const [nivel, item, dentro, espera] of [["geral", "Áreas e números", "~Área nova", "Áreas e números"], ["geral", "Modelos do termo", "~odelo novo", "Modelos do termo"], ["area", "Cultos e pontos", null, null], ["local", "Ficha da congregação", null, null]]) {
+    const s = await abre(nivel, 800);
+    let t = await topo(s);
+    ok(!t.seta, `${rot} (${nivel}): no Painel, sem seta`, t);
+    ok(await menu(s.page, item), `${rot} (${nivel}): abre "${item}"`);
+    await pausa(300);
+    t = await topo(s);
+    ok(t.seta && !t.link, `${rot} (${nivel}): em "${item}", a seta ← no lugar do caminho`, t);
+    if (dentro) {
+      ok(await clicar(s.page, ".sv.estrutura button", dentro), `${rot} (${nivel}): abre "${dentro}"`);
+      await pausa(300);
+      t = await topo(s);
+      ok(t.seta && t.atual !== item, `${rot} (${nivel}): na tela de dentro, a seta`, t);
+      await foto(s, `seta-${nivel}-${item.split(" ")[0].toLowerCase()}`);
+      await voltar(s);
+      t = await topo(s);
+      ok(t.atual === espera, `${rot} (${nivel}): a seta volta a "${espera}"`, t);
+    }
+    await voltar(s);
+    t = await topo(s);
+    ok(t.atual === "Painel" && !t.seta, `${rot} (${nivel}): a seta volta ao Painel`, t);
+    await fim(s, `${rot} (${nivel})`);
+  }
 }
 
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
@@ -1425,11 +1698,13 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
+  completar: [completarNoCargo, completarNoCargoNotebook],
   confirmar: [confirmarCargo],
   tirar: [tirarDoCargo],
   fimDoAno: [fimDoAno],
-  anoSeguinte: [anoSeguinte, termosDosDoisAnos],
+  anoSeguinte: [anoSeguinte, geralAnoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
+  excluir: [excluirCongregacao],
   endereco: [enderecoPedido, enderecoGeral],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

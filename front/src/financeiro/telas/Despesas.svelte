@@ -134,7 +134,7 @@
   }
   // a área abre a lista de uma congregação, e o seletor volta à tabela; a congregação vê a dela
   const doSeletor = $derived(nivel === "area"
-    ? congregacoes.map((c) => ({ id: c.id, nome: c.nome, area: c.area }))
+    ? congregacoes.map((c) => ({ id: c.id, nome: c.nome, numero: c.numero, area: c.area }))
     : painel?.congregacao ? [{ id: painel.congregacao.id, nome: painel.congregacao.nome, area: null }] : []);
 </script>
 

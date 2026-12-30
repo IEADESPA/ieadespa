@@ -3,6 +3,7 @@
      Cada parte mostra o que o sistema já sabe da pessoa — o que estava nas abas antigas do perfil foi redistribuído aqui dentro. -->
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
+  import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
   import { dataBr, mesAnoBr, anoDe, idade, telefoneMascarado, iniciais, numero, haQuanto } from "../../comum/formato";
   import Botao from "../../comum/Botao.svelte";
@@ -216,7 +217,7 @@
   {#if !saiu && cuidaDoCadastro()}<Botao tipo="linha" icone="seta" onclick={() => ir({ tela: "transferir", membroId: id })}>Transferência</Botao>{/if}
   <!-- r37-senha: a senha provisória (ninguém gera a própria: o servidor também recusa) -->
   {#if !saiu && cuidaDoCadastro() && String(id) !== sessao.matricula}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "senha", id })}>Senha para entrar</Botao>{/if}
-  {#if !celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
+  {#if !tela.celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
   {#if !celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
 {/snippet}
 
@@ -318,7 +319,7 @@
       <div class="col">{@render blocoEspiritual()}{@render blocoPessoais()}</div>
     </div>
   {:else if secao === "dados"}
-    <div class="duas">
+    <div class="duas dados-pessoais">
       <section class="cartao-base editar" aria-label="Dados pessoais">
         {#if falhas.campos}<div class="pad"><Estado tipo="erro" texto={falhas.campos} ontentar={carregarCampos} /></div>{:else if !campos}<div class="pad"><Estado tipo="carregando" linhas={7} /></div>
         {:else}
@@ -471,27 +472,22 @@
   <Estado tipo="erro" texto={erro} ontentar={carregarPessoa} />
 {:else if !pessoa}
   <div class="cartao-base pad"><Estado tipo="carregando" linhas={5} /></div>
-{:else if celular}
-  <div class="ficha-cel">
-    <Pilulas rotulo="Nesta ficha" cheias={false} itens={SECOES.map((s) => ({ chave: s.chave, rotulo: s.curto }))} ativa={secao} onescolher={(k) => ir2(k)} />
-    <div class="corpo-cel">
-      {#if secao === "resumo"}{@render cabecalho()}{/if}
-      {#if secao !== "resumo"}<h2 class="tit-sec">{SECOES.find((s) => s.chave === secao)?.rotulo}</h2>{/if}
-      {@render secaoAtual()}
-    </div>
-  </div>
 {:else}
-  <div class="ficha">
-    <div class="centro">
-      {@render cabecalho()}
+  <!-- a parte aberta fica num lugar só, nos dois desenhos: trocar de desenho (o ☰, a largura) não a monta de novo, e o que se digitou fica (#319) -->
+  <div class={celular ? "ficha-cel" : "ficha"}>
+    {#if celular}<Pilulas rotulo="Nesta ficha" cheias={false} itens={SECOES.map((s) => ({ chave: s.chave, rotulo: s.curto }))} ativa={secao} onescolher={(k) => ir2(k)} />{/if}
+    <div class={celular ? "corpo-cel" : "centro"}>
+      {#if !celular || secao === "resumo"}{@render cabecalho()}{:else}<h2 class="tit-sec">{SECOES.find((s) => s.chave === secao)?.rotulo}</h2>{/if}
       {@render secaoAtual()}
     </div>
-    <nav class="sub" aria-label="Nesta ficha">
-      <span class="sub-tit">Nesta ficha</span>
-      {#each SECOES as s (s.chave)}
-        <button type="button" class:ativo={s.chave === secao} aria-current={s.chave === secao ? "page" : undefined} onclick={() => ir2(s.chave)}><Icone nome={s.icone} tam={17} traco={2} />{s.rotulo}</button>
-      {/each}
-    </nav>
+    {#if !celular}
+      <nav class="sub" aria-label="Nesta ficha">
+        <span class="sub-tit">Nesta ficha</span>
+        {#each SECOES as s (s.chave)}
+          <button type="button" class:ativo={s.chave === secao} aria-current={s.chave === secao ? "page" : undefined} onclick={() => ir2(s.chave)}><Icone nome={s.icone} tam={17} traco={2} />{s.rotulo}</button>
+        {/each}
+      </nav>
+    {/if}
   </div>
 {/if}
 
@@ -575,6 +571,8 @@
   @media (max-width: 1180px) { .resumo, .duas { grid-template-columns: 1fr; } }
   /* #312: o menu aberto toma 204 px a mais que o encolhido; a coluna única entra antes, e o "Mostrar" desce quando partiria o CPF ao meio */
   @media (max-width: 1400px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
+  /* #319: os dados pessoais têm o lápis ao lado do valor: até 1580 px o e-mail comprido partia ao meio na coluna estreita */
+  @media (max-width: 1580px) { :global(body:has(.sidebar:not(.recolhido))) .duas.dados-pessoais { grid-template-columns: 1fr; } }
   @media (max-width: 1320px) { :global(body:has(.sidebar:not(.recolhido))) .resumo { grid-template-columns: 1fr; } }
   /* até 1400 px, os quatro botões numa linha só; e a nota do cartão estreito vai para baixo do título */
   @media (max-width: 1400px) { .botoes :global(.b) { padding: 0 12px; } }

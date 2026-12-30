@@ -38,7 +38,7 @@
     própria nota;
   - nada se apaga: a correção de uma folha pede o motivo e guarda o antes, o depois, quem corrigiu e quando; só a
     Tesouraria Geral desfaz a folha marcada como não usada;
-  - nada de 2026 entra: o que é de 2026 está no saldo de abertura de 31/12/2026;
+  - nada de 2026 entra: o sistema novo começa em 01/01/2027, com os caixas zerados;
   - qualquer pessoa confere o recibo e a folha do mural pelo QR ou pelo código, na página **Conferir papel do
     Financeiro**.
 - **Indicador:** quantos repasses do mês o Conselho Fiscal devolve com "Tem um problema", e quantos repasses chegam com a

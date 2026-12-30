@@ -9,6 +9,7 @@ const regra = require("./discipulado");
 const { hojeBrasilia, diaBrasilia } = require("./dataBrasilia");
 const { registrarAuditoria } = require("./auditoria");
 const { MARCAS_DISCIPLINA } = require("./habilitacao");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // a requisição no pool ou na transação (a transação do mssql não tem .request() em todas as versões)
 const rqDe = (c) => (typeof c.request === "function" ? c.request() : new sql.Request(c));
@@ -200,7 +201,7 @@ async function pessoasDasCongregacoes(pool, congregacaoIds, lista) {
 
 // O funil de cada congregação do território de quem vê. `noEscopo(congregacao, extensao)`: a pessoa (pela congregação e pela extensão) está no território?
 async function funil(pool, { noEscopo, diasParado = regra.DIAS_PARADO_PADRAO, hojeIso = hojeBrasilia() }) {
-  const congs = (await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes ORDER BY Nome`)).recordset.filter((c) => noEscopo(c.Nome, null));
+  const congs = (await pool.request().query(`SELECT c.CongregacaoId, c.Nome FROM Congregacoes c ORDER BY ${ordemPorNumero("c")}`)).recordset.filter((c) => noEscopo(c.Nome, null));
   const lista = await etapas(pool);
   const pessoas = (await pessoasDasCongregacoes(pool, congs.map((c) => c.CongregacaoId), lista)).filter((p) => noEscopo(p.congregacao, p.extensao));
   const porCong = new Map(congs.map((c) => [c.CongregacaoId, []]));

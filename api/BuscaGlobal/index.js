@@ -92,7 +92,7 @@ module.exports = async function (context, req) {
         WHERE (l.TermoNumero = @numero OR l.NomeAvulso LIKE @q)${escopoL.sql}
       `);
       rl.recordset.filter(l => auth.estaNoEscopo(vFinanceiro, l.congregacao)).slice(0, LIMITE_POR_FONTE)
-        .forEach(l => resultados.push({ tipo: "Lançamento", titulo: `Termo nº ${l.termoNumero}`, subtitulo: `${l.congregacao} — R$ ${Number(l.valor).toFixed(2)}`, aba: "financeiro" }));
+        .forEach(l => resultados.push({ tipo: "Lançamento", titulo: `Termo nº ${l.termoNumero}`, subtitulo: `${l.congregacao} — R$ ${Number(l.valor).toFixed(2)}`, aba: "financeiro", tela: "lancamentos" }));   // #317: a tela nova; o aplicativo de antes só lê a aba
     }
   }
 

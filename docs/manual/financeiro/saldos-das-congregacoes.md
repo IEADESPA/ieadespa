@@ -12,8 +12,8 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
   do recibo. Se faltar, a congregação cobre com a espécie.
 - **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
   repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
-- **O extrato começa no saldo de abertura** de 31/12/2026, depois que o Conselho Fiscal confirma
-  ([saldos-de-abertura.md](saldos-de-abertura.md)).
+- **O extrato começa zerado** em janeiro de 2027. A congregação lança, manda o repasse e fecha o mês do mesmo jeito; só a
+  despesa comum espera entrar o primeiro dinheiro.
 
 ## A congregação
 
@@ -29,8 +29,7 @@ Depois, o extrato, com duas caixas:
   corrigida para menos na reabertura do mês, aparece **"falta acertar R$ …"**, em vermelho: a Geral recebeu mais espécie do
   que as folhas dizem. O próximo repasse vai normalmente (sem espécie até a congregação ter espécie de novo).
 
-Embaixo, o extrato, linha a linha, com o saldo de abertura como a 1ª linha. No computador, ao lado, o cartão do saldo de
-abertura: quanto tinha em 31/12/2026, quando a Tesouraria Geral lançou, o comprovante e a conferência do Conselho Fiscal.
+Embaixo, o extrato, linha a linha, com o saldo depois de cada uma.
 
 **O acerto da reabertura:** quando um mês reaberto pelo Conselho Fiscal fecha de novo com a parte da Geral diferente, entra
 a linha **"Acerto da reabertura de (mês)"** ("o relatório refeito"), em destaque, no dia do voto: com **+** se a Geral tirou a
@@ -45,7 +44,7 @@ mais (o dinheiro volta), com **−** se tirou a menos ([fechamento-do-mes.md](fe
 
 ## Exemplo
 
-A congregação Vila Exemplo começou com R$ 2.450,00 de saldo de abertura. De 01 a 10/01/2027, lançou R$ 1.300,00 em Pix
+A congregação Vila Exemplo começou zerada. De 01 a 10/01/2027, lançou R$ 1.300,00 em Pix
 (entram no extrato quando são lançados) e entregou R$ 1.180,00 em espécie no repasse (entram quando a Geral aceita). No
 dia em que a Geral aceita, sai do extrato só a parte da Geral desse repasse: 60% de R$ 2.480,00, R$ 1.488,00 ("Parte da
 Geral · repasse 01 a 10/01"). O resto continua sendo de Vila Exemplo.

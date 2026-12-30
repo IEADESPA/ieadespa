@@ -1,6 +1,6 @@
 // FASE 10, módulo 3 (Estrutura), F10 — as regras puras das áreas e dos números (desenho aprovado: r35-igrejas, r35-mudar; respostas dele de 23/11):
 // o próximo número (o de abertura: a Sede é a 1, a ordem é pelo número), o endereço da página no site, o "CEP e número" do formulário, o ponto de culto
-// novo, a numeração que desce quando uma congregação fecha (o histórico guarda o número de cada época) e o nome que o passado guarda.
+// novo, a numeração que desce quando uma congregação é excluída (o histórico guarda o número de cada época) e o nome que o passado guarda.
 const R = require("../estruturaIgrejas");
 
 describe("o próximo número de abertura", () => {
@@ -92,12 +92,46 @@ describe("o ponto de culto (r35Ponto)", () => {
 describe("a numeração que desce (r35Numeros)", () => {
   const congs = [{ id: 1, nome: "Sede", numero: 1 }, { id: 7, nome: "Vila Nova", numero: 7 }, { id: 13, nome: "São Jorge", numero: 13 },
     { id: 15, nome: "Bela Vista", numero: 15 }, { id: 46, nome: "Nova Carajás", numero: 46 }, { id: 99, nome: "Sem número", numero: null }];
-  test("fecha a 12: as que vêm depois descem um número, em ordem; as de antes e as sem número não mudam", () => {
-    expect(R.renumeracao(congs, 12)).toEqual([{ id: 13, nome: "São Jorge", de: 13, para: 12 }, { id: 15, nome: "Bela Vista", de: 15, para: 14 },
-      { id: 46, nome: "Nova Carajás", de: 46, para: 45 }]);
+  const dePara = (outras, saiu) => R.renumeracao(outras, saiu).map((x) => [x.nome, x.de, x.para]);
+  const nomes = (outras, saiu) => R.renumeracao(outras, saiu).map((x) => x.nomeNovo);
+  test("sai a 12: as que vêm depois descem um número, em ordem; as de antes e as sem número não mudam", () => {
+    expect(dePara(congs, { nome: "Monte Sião", numero: 12 })).toEqual([["São Jorge", 13, 12], ["Bela Vista", 15, 14], ["Nova Carajás", 46, 45]]);
+    expect(R.renumeracao(congs, { nome: "Monte Sião", numero: 12 })[0]).toEqual({ id: 13, nome: "São Jorge", nomeNovo: "São Jorge", numero: 13, numeroNovo: 12, de: 13, para: 12 });
   });
-  test("fecha a que não tem número: ninguém desce", () => {
-    expect(R.renumeracao(congs, null)).toEqual([]);
+  test("sai a que não tem número: ninguém desce", () => {
+    expect(R.renumeracao(congs, { nome: "Sem Número", numero: null })).toEqual([]);
+  });
+  // #333 (30/12/2026): "as outras descem um número", também no número escrito no começo do nome
+  test("o número do nome desce junto, com a mesma forma de escrever (zeros, espaços e traço)", () => {
+    const l = [{ id: 1, nome: "1 - Sede", numero: 1 }, { id: 2, nome: "13 - Peniel", numero: 13 }, { id: 3, nome: "14-Ebenézer", numero: 14 }, { id: 4, nome: "Betel", numero: 15 }];
+    expect(nomes(l, { nome: "12 - Monte Belo", numero: 12 })).toEqual(["12 - Peniel", "13-Ebenézer", "Betel"]);
+    const zeros = [{ id: 1, nome: "09 - Sinai", numero: 9 }, { id: 2, nome: "10 - Betânia", numero: 10 }, { id: 3, nome: "11 - Moriá", numero: 11 }];
+    expect(nomes(zeros, { nome: "08 - Monte Belo", numero: 8 })).toEqual(["08 - Sinai", "09 - Betânia", "10 - Moriá"]);
+  });
+  test("o número só no nome (a coluna vazia): desce no nome, e a coluna continua vazia; a que só tem a coluna desce nela", () => {
+    const r = R.renumeracao([{ id: 2, nome: "13 - Peniel", numero: null }, { id: 3, nome: "Nova Vida", numero: 46 }], { nome: "12 - Monte Belo", numero: null });
+    expect(r).toEqual([{ id: 2, nome: "13 - Peniel", nomeNovo: "12 - Peniel", numero: null, numeroNovo: null, de: 13, para: 12 },
+      { id: 3, nome: "Nova Vida", nomeNovo: "Nova Vida", numero: 46, numeroNovo: 45, de: 46, para: 45 }]);
+  });
+  test("a regra única do número (#332): a coluna; sem ela, até 4 algarismos e hífen no começo do nome; sem nenhum, sem número", () => {
+    expect([{ numero: 7, nome: "11 - Sinai" }, { numero: null, nome: "11 - Nova Jerusalém" }, { nome: "0011-Sinai" }, { nome: "11111 - Sinai" }, { nome: "3ª Igreja" }, { nome: "11 – Sinai" }, { nome: "0 - Sinai" }]
+      .map(R.numeroDaCongregacao)).toEqual([7, 11, 11, null, null, null, null]);
+    // o travessão não dá número a ninguém, mas acompanha a coluna de quem tem uma
+    expect(nomes([{ id: 2, nome: "11 – Sinai", numero: 11 }, { id: 3, nome: "12 – Betel", numero: null }], { nome: "10 - Moriá", numero: null })).toEqual(["10 – Sinai"]);
+  });
+  test("como na produção: a coluna vazia em todas e o número só no nome", () => {
+    const l = ["1 - Sede", "2 - Betel", "10 - Moriá", "11 - Nova Jerusalém", "12 - Peniel"].map((nome, i) => ({ id: i + 1, nome, numero: null }));
+    expect(nomes(l.filter((c) => c.id !== 3), l[2])).toEqual(["10 - Nova Jerusalém", "11 - Peniel"]);
+  });
+  test("o número e o nome que não combinam: cada um desce pelo seu", () => {
+    const r = R.renumeracao([{ id: 2, nome: "30 - Peniel", numero: 5 }, { id: 3, nome: "6 - Betel", numero: 20 }], { nome: "12 - Monte Belo", numero: 12 });
+    expect(r.map((x) => [x.nomeNovo, x.numeroNovo])).toEqual([["29 - Peniel", 5], ["6 - Betel", 19]]);
+  });
+  test("o número repetido: enquanto outra aberta continua com ele, não há buraco, e ninguém desce", () => {
+    expect(R.renumeracao([{ id: 2, nome: "12 - Peniel", numero: null }, { id: 3, nome: "13 - Betel", numero: null }], { nome: "12 - Monte Belo", numero: null })).toEqual([]);
+  });
+  test("o nome que começa com número sem traço não é numeração: fica como está", () => {
+    expect(R.renumeracao([{ id: 2, nome: "20 de Novembro", numero: 13 }], { nome: "Monte Belo", numero: 12 })[0].nomeNovo).toBe("20 de Novembro");
   });
 });
 
@@ -126,12 +160,6 @@ describe("mudar de área (r35Mudar) e fechar ou juntar (r35Juntar)", () => {
       .toEqual({ status: 409, mensagem: "Vila Nova também está marcada para fechar em 10/03/2027. Escolha outra." });
     expect(R.conferirFechamento({ id: 12, recebe, vaiReceber: { nome: "Sião II", em: "2027-03-10" } }))
       .toEqual({ status: 409, mensagem: "Esta congregação vai receber Sião II em 10/03/2027. Desmarque aquele fechamento antes." });
-  });
-  test("a numeração desce na ordem certa: o dia do fechamento primeiro; no mesmo dia, o número maior antes", () => {
-    const fechamentos = [{ mudancaId: 1, em: "2027-03-05", numero: 12 }, { mudancaId: 2, em: "2027-02-28", numero: 12 },
-      { mudancaId: 3, em: "2027-02-28", numero: 20 }, { mudancaId: 4, em: "2027-02-28", numero: null }];
-    expect(R.ordemDosFechamentos(fechamentos).map((f) => f.mudancaId)).toEqual([3, 2, 4, 1]);
-    expect(fechamentos.map((f) => f.mudancaId)).toEqual([1, 2, 3, 4]);
   });
   test("o nome que o passado guarda: 'Monte Sião (nº 12, fechada em 28/02/2027)'", () => {
     expect(R.nomeDoPassado({ nome: "Monte Sião", numero: 12, fechadaEm: "2027-02-28" })).toBe("Monte Sião (nº 12, fechada em 28/02/2027)");

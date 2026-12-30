@@ -320,6 +320,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-316-blocos-ja-entregues.js` (issue #316, 29/12/2026; base `cenario-200`, com a 238 três vezes) prova os blocos que já estavam com as
+  congregações: fora de sequência, pela metade, no último recibo, repetido e de outra congregação, a segurança e as corridas, a correção, o lote novo
+  que os cerca, o lançamento e o repasse a partir do recibo do meio e a devolução.
   O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
   congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
@@ -417,6 +420,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
   93/105, 103/110, 112/120 e 122/129. Desde a #201 (22/12/2026), o CPF que a ficha que ficou não tinha antes "fica sem, como era", e não "volta ao de
   antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
+- **O alcance das leituras do Financeiro** (issue #334, 30/12/2026; sem migração), base `cenario-509`: o `e2e-334-alcance-leituras.js` pede a
+  conciliação por congregação e o relatório de origem e destino como a tesouraria da congregação, a da área, a Geral, o Secretário Geral (o papel
+  lido do banco) e quem não tem o Financeiro, e registra a receita acessória e liga a saída dela, cada um nas suas. Resultado de referência: **33/33**.
 - **A senha certa sempre entra; a chave de acesso é um atalho** (issue #320, 29/12/2026; migração 509), base `cenario-509` (`bash rodar.sh
   preparar-509`: a `cenario-prod` passada pelo executor deste ramo). O `e2e-500b-geral-chave.js` (até 28/12 provava o contrário, a #92) passa por **cada
   papel da Geral**, sem chave e com a chave feita noutro aparelho, pelo Conselho Fiscal (congregação, área e delegação), pelo cargo posto na Estrutura,
@@ -589,3 +595,14 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **Completar a ficha na hora de pôr no cargo (#325, sem migração)**, sobre a base com a importação do ensaio (`e1900-importada`, 5.987 pessoas):
+  `e2e-325-completar-no-cargo` (a busca por parte do nome, sem acento, com quem falta completar, e o tempo dela; a ficha para completar; completar e pôr no
+  cargo; a posse recusada depois, com a ficha guardada; quem põe e não completa; o alcance de cada nível; os cargos da Geral para o ano que vem): **37/37**.
+- **A ordem das congregações pelo número (#332, 30/12/2026; sem migração)**: `e2e-332-ordem-congregacoes`, em qualquer base com o esquema de hoje (a
+  `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
+  não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
+  no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
+- **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
+  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída); a inativa antiga;
+  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **224/224**.
+  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.

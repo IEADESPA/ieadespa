@@ -90,8 +90,8 @@ module.exports = async function provarDepartamentos(f) {
   let s = await abrir("geral", "notebook", agora);
   await abrirGrupo(s.page);
   const itens = await s.page.evaluate(() => [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].map((x) => x.textContent.replace(/\s+/g, " ").trim()));
-  ok(itens.indexOf("Deptos. e secretarias") === itens.indexOf("Saldos de abertura") + 1 && itens.indexOf("Saldos de abertura") > 0 && !itens.some((x) => x.includes("…")),
-    "geral: \"Deptos. e secretarias\" (o nome abreviado que ele aprovou) no menu, logo depois de \"Saldos de abertura\", em Contas e bancos", itens);
+  ok(itens.indexOf("Deptos. e secretarias") === itens.indexOf("Saldo das congregações") + 1 && !itens.includes("Saldos de abertura") && !itens.some((x) => x.includes("…")),
+    "geral: \"Deptos. e secretarias\" (o nome abreviado que ele aprovou) no menu, logo depois de \"Saldo das congregações\" (sem \"Saldos de abertura\"), em Contas e bancos", itens);
   const cortado = await s.page.evaluate(() => { const b = [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].find((x) => x.textContent.includes("Deptos.")); return !b || [b, ...b.querySelectorAll("*")].some((e) => e.scrollWidth > e.clientWidth + 1); });
   ok(!cortado, "geral: o nome no menu cabe inteiro na barra (sem o \"…\")");
   await irMenu(s);
@@ -129,10 +129,10 @@ module.exports = async function provarDepartamentos(f) {
   let lv = await abrirCentro(s, "União de Mocidade");
   ok(lv && lv.busca.centro === "32" && !("pagina" in lv.busca), "geral: tocar no centro pede o livro dele, sem página (a última, a de agora)", lv && lv.busca);
   t = await textoTela(s.page);
-  ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não pode gastar"),
+  ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro desde o primeiro lançamento É do departamento, na Geral R$ 940,50 a Geral não pode gastar"),
     "geral: o livro: o título, o voltar e o saldo de agora", t.slice(0, 300));
   let tb = await tabela(s.page);
-  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura conferido pelo Conselho Fiscal 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
+  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura lançado pela Tesouraria Geral 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
     "geral: o livro como o extrato do r27 (o saldo de abertura na 1ª linha, sem sinal; o saldo depois de cada linha; comprovante e estornar)", tb);
   ok(await s.page.evaluate(() => { const f = document.querySelectorAll("#financeiroRaiz .fila:not(.cab)"); return f[0].classList.contains("abr") && !f[1].classList.contains("abr"); }), "geral: a linha do saldo de abertura em destaque");
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila")].find((x) => x.textContent.includes("aluguel do ônibus")).querySelectorAll(".val.verm, .val.sai").length === 2),
@@ -156,7 +156,7 @@ module.exports = async function provarDepartamentos(f) {
   await clicarTexto(s.page, "Lançar a entrada");
   await esperarPedido(s.api, `${P}/entrada`, "POST", 0);
   await calmo(s.page);
-  ok((await erroNaTela(s.page)) === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "geral: o dia de 2026: a recusa do servidor aparece no cartão", await erroNaTela(s.page));
+  ok((await erroNaTela(s.page)) === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "geral: o dia de 2026: a recusa do servidor aparece no cartão", await erroNaTela(s.page));
   await mudarDia(s.page, "2027-01-15");
   let n0 = pedidos(s.api, LIVRO).length;
   await clicarTexto(s.page, "Lançar a entrada");
@@ -273,7 +273,7 @@ module.exports = async function provarDepartamentos(f) {
   await abrirCentro(s, "União de Mocidade");
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
-  ok(t.startsWith("O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
+  ok(t.startsWith("O livro desde o primeiro lançamento É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · lançado pela Tesouraria Geral 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
     && t.endsWith("Lançar uma entrada ou uma saída") && voltar, "celular: o livro (o dia na linha de baixo, sem a coluna do saldo) e o botão de lançar, com o voltar", t.slice(0, 300));
   await clicarTexto(s.page, "Lançar uma entrada ou uma saída");
   t = await textoTela(s.page);
@@ -311,7 +311,7 @@ module.exports = async function provarDepartamentos(f) {
   for (const nivel of ["area", "local"]) {
     s = await abrir(nivel, "notebook", agora);
     await abrirGrupo(s.page);
-    ok(!(await temItem(s.page, "Deptos. e secretarias")) && !(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldos de abertura" : "Caixa da congregação")), `${nivel}: sem "Departamentos e secretarias" no menu`);
+    ok(!(await temItem(s.page, "Deptos. e secretarias")) && !(await temItem(s.page, "Departamentos e secretarias")) && (await temItem(s.page, nivel === "area" ? "Saldo das congregações" : "Caixa da congregação")), `${nivel}: sem "Departamentos e secretarias" no menu`);
     // a tela pedida de fora (a casca abre o módulo numa rota): o servidor recusa (403) e a tela mostra a recusa, sem nenhum dado
     const n = pedidos(s.api, LIVRO).length;
     await s.page.evaluate(() => abrirFinanceiroSvelte({ tela: "departamentos", centro: 32 }));

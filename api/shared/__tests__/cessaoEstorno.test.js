@@ -327,7 +327,7 @@ describe("GestaoContasReceber — CONFIRMAR e CANCELAR travam a conta (UPDLOCK) 
 // =============================================================================================================================================================
 describe("receita acessória de cessão cancelada", () => {
   test("o relatório origem x destino não soma as canceladas e a lista as marca", async () => {
-    quando(/FROM ReceitasAcessorias r\s+LEFT JOIN BensPatrimoniais b ON b\.BemId = r\.BemId WHERE r\.CanceladaEm IS NULL/, [{ ReceitaAcessoriaId: 1, Valor: 100, EventoDescricao: "Casamento", SaidaId: null }]);
+    quando(/FROM ReceitasAcessorias r\s+LEFT JOIN BensPatrimoniais b ON b\.BemId = r\.BemId\s+LEFT JOIN Congregacoes c ON c\.CongregacaoId = r\.CongregacaoId\s+WHERE r\.CanceladaEm IS NULL/, [{ ReceitaAcessoriaId: 1, Valor: 100, EventoDescricao: "Casamento", SaidaId: null }]);
     const rel = await chamar(hReceitas, { token: geral(), ligado: { recurso: "relatorio-origem-destino" } });
     expect(rel.body).toEqual([{ origemDestino: "Casamento", totalArrecadado: 100, totalComprovado: 0, totalPendente: 100, lancamentos: 1 }]);
     expect(rodou(/CanceladaEm IS NULL/)).toHaveLength(1);

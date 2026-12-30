@@ -31,6 +31,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { desfazerTransacao } = require("../shared/transacao");
 const { idOpcional, numeroPositivo } = require("../shared/financeiro1Util");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 const STATUS = ["ATIVA", "ENCERRADA", "CANCELADA"];
 const META_MAXIMA = 99999999.99; // DECIMAL(10,2)
@@ -119,7 +120,7 @@ module.exports = async function (context, req) {
              ISNULL((SELECT SUM(l.Valor) FROM LancamentosTesouraria l WHERE l.CampanhaId = cm.CampanhaId AND l.CongregacaoId = cm.CongregacaoId AND l.Status = 'ATIVO' AND l.StatusConfirmacao = 'CONFIRMADO'), 0) AS totalArrecadado
       FROM CampanhaMetas cm JOIN Congregacoes co ON co.CongregacaoId = cm.CongregacaoId
       WHERE cm.CampanhaId = @id
-      ORDER BY co.Nome
+      ORDER BY ${ordemPorNumero("co")}
     `);
     const sorteios = await pool.request().input("id", sql.Int, id).query(`
       SELECT SorteioId AS sorteioId, Nome AS nome, Descricao AS descricao, PrecoCupom AS precoCupom,

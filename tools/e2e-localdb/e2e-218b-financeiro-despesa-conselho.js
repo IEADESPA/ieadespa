@@ -100,6 +100,7 @@ const corrida = (args) => { const t0 = Date.now() + 6000; return Promise.all(arg
   ok((await pecas()) === "CK_FinNotas_Uma", "a volta, sem despesa conferida, deixa a trava de antes", await pecas());
   await aplicarMigracao(236);
   ok((await pecas()) === "CK_FinNotas_UmaSo,DespesaId,UX_FinNotas_Despesa", "a 236 voltou");
+  await aplicarMigracao(237);   // o saldo de abertura vale direto (#313)
 
   console.log("== o Conselho Fiscal e o caixa de Vila Nova (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

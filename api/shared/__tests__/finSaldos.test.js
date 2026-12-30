@@ -26,7 +26,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
   test("o saldo de abertura é a 1ª linha; os Pix seguidos viram uma linha; a espécie entregue entra com o recibo", () => {
     const e = s.extrato(VILA_NOVA);
     expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
-      ["01/01", "Saldo de abertura", "conferido pelo Conselho Fiscal", c(2450), c(2450)],
+      ["01/01", "Saldo de abertura", "lançado pela Tesouraria Geral", c(2450), c(2450)],
       ["02 a 08/01", "Pix na conta geral", "9 Pix lançados", c(2140), c(4590)],
       ["10/01", "Espécie entregue", "recibo 2027-0007", c(2980), c(7570)],
       ["11 e 12/01", "Pix na conta geral", "3 Pix lançados", c(610), c(8180)]
@@ -113,10 +113,10 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 7, nome: "Peniel", extrato: ext({}), comEla: 0, atrasado: false }))
       .toMatchObject({ naGeral: 0, sub: "nenhum movimento", ultimo: "—", obs: "", ultimoDia: "" });
   });
-  test("a lista: o movimento mais novo primeiro; sem movimento, no fim, por nome", () => {
+  test("a lista: o movimento mais novo primeiro; sem movimento, no fim; no empate, a ordem do servidor (o número, #332)", () => {
     const it = (nome, ultimoDia) => ({ nome, ultimoDia });
     expect(s.ordenarLista([it("Peniel", ""), it("Canaã", "2026-11-10"), it("Betel", ""), it("Vila Nova", "2026-12-03"), it("Bela Vista", "2026-12-03")])
-      .map((x) => x.nome)).toEqual(["Bela Vista", "Vila Nova", "Canaã", "Betel", "Peniel"]);
+      .map((x) => x.nome)).toEqual(["Vila Nova", "Bela Vista", "Canaã", "Peniel", "Betel"]);
   });
 });
 

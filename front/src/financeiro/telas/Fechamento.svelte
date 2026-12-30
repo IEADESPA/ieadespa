@@ -493,7 +493,7 @@
 
 {#snippet areaVista(p: PainelFechamento)}
   {#snippet dir()}
-    <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={congsArea.map((c) => ({ id: c.id, nome: c.nome, area: c.area }))} {atual} {celular} bind:aberto={seletorAberto}
+    <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={congsArea.map((c) => ({ id: c.id, nome: c.nome, numero: c.numero, area: c.area }))} {atual} {celular} bind:aberto={seletorAberto}
       semEscolha={`As ${congsArea.length} da ${p.area ?? "área"}`} onescolher={(id) => { seletorAberto = false; atual = id; }} />
   {/snippet}
   {@render cabeca(tituloDaAuditoria(p), subDaAuditoria({ nivel: p.nivel, hoje, hora }), dir)}

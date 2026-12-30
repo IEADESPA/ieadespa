@@ -22,6 +22,7 @@ const { sql } = require("./db");
 const { gerarProtocolo } = require("./protocolo");
 const { registrarAuditoria } = require("./auditoria");
 const trilhas = require("./trilhas");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const PREFIXO_MATRICULA_EBD = "EBD";
 
@@ -153,6 +154,7 @@ function formatarMatricula(ano, numero) {
 // Agrupa uma lista plana de turmas (cada linha já trazendo areaId/areaNome/
 // congregacaoId/congregacaoNome) em Área -> Congregação -> [Turmas] — função
 // pura, usada tanto pela rota quanto testável em isolamento sem banco.
+// As áreas e as congregações na ordem em que vêm: a do número (#332, o ORDER BY de quem lê).
 function agruparPorAreaCongregacao(turmas) {
   const areas = new Map();
   for (const t of turmas || []) {
@@ -171,8 +173,8 @@ function agruparPorAreaCongregacao(turmas) {
   }
   return Array.from(areas.values()).map(area => ({
     ...area,
-    congregacoes: Array.from(area.congregacoes.values()).sort((a, b) => a.congregacaoNome.localeCompare(b.congregacaoNome))
-  })).sort((a, b) => a.areaNome.localeCompare(b.areaNome));
+    congregacoes: Array.from(area.congregacoes.values())
+  }));
 }
 
 // Filtro de busca (item 3): por nome de turma OU nome de congregação —
@@ -267,7 +269,7 @@ async function listarTurmasDoProfessor(pool, membroId) {
     JOIN EbdTurmas t ON t.TurmaId = tp.TurmaId
     JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId
     WHERE tp.MembroId = @membroId AND tp.Ativo = 1 AND t.Ativa = 1
-    ORDER BY c.Nome, t.Nome
+    ORDER BY ${ordemPorNumero("c")}, t.Nome
   `);
   return result.recordset.map(row => ({ ...mapearTurma(row), congregacaoNome: row.CongregacaoNome }));
 }
@@ -633,7 +635,7 @@ async function listarTurmasParaVisaoAgrupada(pool, { nomesCongregacoesPermitidas
     JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId
     LEFT JOIN Areas a ON a.AreaId = c.AreaId
     ${filtroEscopo}
-    ORDER BY a.Nome, c.Nome, t.Nome
+    ORDER BY ${ordemPorNumero("a")}, ${ordemPorNumero("c")}, t.Nome
   `);
 
   return result.recordset.map(row => ({

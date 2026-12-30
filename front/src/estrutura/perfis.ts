@@ -30,7 +30,7 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
       "O mural dos dizimistas", "Os relatórios da congregação", "Para onde foram os 60% da congregação"],
     AREA: ["Acompanhar os repasses das congregações da área", "Os relatórios da área", "Para onde foram os 60% da área", "O mural das congregações da área"],
     GERAL: ["Receber o repasse e dar o recibo", "O caixa único (espécie e Pix)", "O extrato da Cora", "O rateio dos 60% da Geral", "O Tesouro Geral e a Convenção",
-      "Os centros de custo", "Quanto cada congregação tem na Geral", "Os saldos de abertura", "Os blocos da gráfica", "O contador (o ano numa linha)",
+      "Os centros de custo", "Quanto cada congregação tem na Geral", "Os blocos da gráfica", "O contador (o ano numa linha)",
       "Os relatórios da igreja toda"]
   },
   // as despesas não entram no cargo da Geral (a Tesouraria Geral aceita e paga pelo Financeiro)
@@ -61,8 +61,8 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
 /** a linha do que o cargo NÃO vê do dinheiro (o mesmo módulo, de outro nível). As três do desenho (o tesoureiro da congregação, o tesoureiro geral e o
  *  pastor de área); as outras três seguem o mesmo jeito. */
 export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean, soVeOFinanceiro = false, papel: string | null = null): string {
-  // o conselheiro (#242): vê, confere e vota; não lança nem paga
-  if (papel === "Conselho Fiscal" && soVeOFinanceiro) return "Do Financeiro, confere as notas, os fechamentos e os saldos de abertura, e vota: não lança nem paga.";
+  // o conselheiro (#242): confere as notas e vota no fechamento; não lança nem paga
+  if (papel === "Conselho Fiscal" && soVeOFinanceiro) return "Do Financeiro, confere as notas e os fechamentos, e vota: não lança nem paga.";
   // o Secretário Geral (decisão de 09/12/2026): vê, sem mexer
   if (soVeOFinanceiro) return "Vê o Financeiro da igreja toda, só para ler: receber o repasse, o caixa único e o rateio são do tesoureiro geral.";
   if (nivel === "CONGREGACAO") return comFinanceiro

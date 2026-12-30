@@ -24,6 +24,10 @@
 // folhas voltam livres e o bloco fica na Geral, para sair de novo só com elas). Revisão de 23/11/2026 (regra dele): a exceção da folha se
 // desfaz com o motivo:
 //  POST financeiro/blocos/desfazer-folha {folha, motivo}   (Tesouraria Geral) a folha volta a ficar livre; o histórico em FinFolhasDesfeitas
+// #316 (29/12/2026): os blocos que já estavam com as congregações, por um recibo de cada um, sem lote nem chegada (a recusa traz a `linha` errada):
+//  GET  financeiro/blocos/ja-entregues?congregacaoId=   (Tesouraria Geral) os blocos que a congregação tem agora, e quais ainda se corrigem
+//  POST financeiro/blocos/ja-entregues {congregacaoId, pessoa:{membroId|nome}, linhas:[{recibo, proximo?}]}   (Tesouraria Geral) tudo ou nada
+//  POST financeiro/blocos/corrigir-ja-entregue {blocoId, motivo}   (Tesouraria Geral) o registro errado sai, enquanto nada foi lançado
 // A congregação e a área veem só os blocos das congregações do seu escopo; o que está na Geral só a Geral vê. Congregação fora do escopo e
 // congregação que não existe têm a mesma resposta.
 const auth = require("../shared/auth");
@@ -112,8 +116,19 @@ module.exports = comConflito(async function (context, req) {
     }
     return responder(context, await db.paraSaida(pool, { congregacaoId }));
   }
-  if (metodo !== "POST" || !["lote", "chegada", "desfazer-chegada", "entregar", "devolver", "desfazer-folha"].includes(acao)) return erro(context, 404, "Ação inválida.");
+  if (metodo === "GET" && acao === "ja-entregues") {
+    const congregacaoId = auth.idDeRota((req.query || {}).congregacaoId);
+    if (!congregacaoId) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.blocosDaCongregacao(pool, { congregacaoId }));
+  }
+  if (metodo !== "POST" || !["lote", "chegada", "desfazer-chegada", "entregar", "devolver", "desfazer-folha", "ja-entregues", "corrigir-ja-entregue"].includes(acao)) return erro(context, 404, "Ação inválida.");
   const por = Number(geral.membroId);
+  if (acao === "ja-entregues") return responder(context, await db.registrarJaEntregues(pool, { congregacaoId: corpo.congregacaoId, pessoa: corpo.pessoa, linhas: corpo.linhas, por }));
+  if (acao === "corrigir-ja-entregue") {
+    const blocoId = auth.idDeRota(corpo.blocoId);
+    if (!blocoId) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.corrigirJaEntregue(pool, { blocoId, motivo: corpo.motivo, por }));
+  }
   if (acao === "desfazer-folha") return responder(context, await db.desfazerFolha(pool, { dados: corpo, por }));
   if (acao === "devolver") return responder(context, await db.devolver(pool, { primeiraFolha: corpo.primeiraFolha, folha: corpo.folha, pessoa: corpo.pessoa, parcial: corpo.parcial, primeiraEmBranco: corpo.primeiraEmBranco, data: corpo.data, por }));
   if (acao === "lote") return responder(context, await db.cadastrarLote(pool, { dados: corpo, por }), 201);

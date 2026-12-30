@@ -128,7 +128,7 @@ async function movimento(tipo, dia, reais, descricao, por = TESOUREIRO_GERAL) {
   await aplicarMigracao(218);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinNotas'`)) === 1, "a 215 voltou");
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "e a 218 também");
-  for (const n of [216, 217, 235, 236]) await aplicarMigracao(n);   // o deploy roda todas antes do código: a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [216, 217, 235, 236, 237]) await aplicarMigracao(n);   // o deploy roda todas antes do código: a 235 (a fixa sai antes de dividir, #217)
 
   console.log("== o Conselho Fiscal: 3 titulares (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

@@ -404,6 +404,8 @@ let authNivel = sessionStorage.getItem("authNivel") || null;
 let authGeral = sessionStorage.getItem("authGeral") === "1";
 // v8.2 — em QUAIS permissões a sessão é do nível geral (o login diz). Sem a lista (sessão de antes da v8.2, servidor antigo), vale o authGeral de sempre.
 let authPermissoesGerais = (() => { try { const l = JSON.parse(sessionStorage.getItem("authPermissoesGerais") || "null"); return Array.isArray(l) ? l : null; } catch (_) { return null; } })();
+// #327 — o nível do cargo que dá o Financeiro (o authNivel é o mais alto de todos os cargos)
+let authNivelFinanceiro = sessionStorage.getItem("authNivelFinanceiro") || null;
 function geralPara(permissao) { return Array.isArray(authPermissoesGerais) ? authPermissoesGerais.includes(permissao) : authGeral; }
 // Elementos com a classe "so-geral" (index.html) só aparecem para o nível geral: a regra de visibilidade fica no CSS, ligada por esta classe no <body>.
 function marcarSessaoGeralNaPagina() { if (typeof document !== "undefined" && document.body) document.body.classList.toggle("sessao-geral", authGeral); }
@@ -412,7 +414,7 @@ document.addEventListener("DOMContentLoaded", marcarSessaoGeralNaPagina);
 // professor da aba EBD) — recarregada a cada abrirPainelConteudo.
 let ebdTurmasProfessor = [];
 
-function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais) {
+function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, nivelFinanceiro) {
   authToken = token;
   authNome = nome;
   authPermissoes = permissoes || [];
@@ -424,6 +426,8 @@ function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, 
   sessionStorage.setItem("authGeral", authGeral ? "1" : "0");
   authPermissoesGerais = Array.isArray(permissoesGerais) ? permissoesGerais : null;
   if (authPermissoesGerais) sessionStorage.setItem("authPermissoesGerais", JSON.stringify(authPermissoesGerais)); else sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = nivelFinanceiro || null;
+  if (authNivelFinanceiro) sessionStorage.setItem("authNivelFinanceiro", authNivelFinanceiro); else sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.setItem("authToken", token);
   sessionStorage.setItem("authNome", nome || "");
@@ -475,6 +479,8 @@ function limparSessao() {
   sessionStorage.removeItem("authGeral");
   authPermissoesGerais = null;
   sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = null;
+  sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.removeItem("authToken");
   sessionStorage.removeItem("authNome");
@@ -681,7 +687,7 @@ function renovarEntrada() {
         const data = await res.json().catch(() => null);
         if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
         if (!res.ok || !data || !data.sucesso || !data.token) return null;
-        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
         return data;
       } catch (_) { return null; }
     })().finally(() => { renovandoEntrada = null; });
@@ -715,7 +721,7 @@ async function concluirEntrada(data) {
   entradaPendente = null;
   criarSenhaPendente = null;
   const matricula = data.matricula != null ? String(data.matricula) : p.matricula;
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
   try { if (p.lembrar) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
   guardarSenhaNoNavegador(matricula, p.senha, data.nome);
   ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
@@ -1112,19 +1118,24 @@ function desenharResultadosBusca() {
     return;
   }
   caixa.innerHTML = `<p class="painel-lado-rotulo">${lista.length} resultado(s)</p>` + lista.map((r) => `
-      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
+      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null, r.tela ? String(r.tela) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
         <span class="titulo-notificacao">${escaparHtmlEbd(r.titulo)}</span>
         <span>${escaparHtmlEbd(r.tipo)} — ${escaparHtmlEbd(r.subtitulo || "")}</span>
       </div>
     `).join("");
 }
 
-function irParaResultadoBusca(aba, membroId) {
+function irParaResultadoBusca(aba, membroId, tela) {
   fecharPaineisLado();
   document.getElementById("campoBuscaGlobal").value = "";
   document.getElementById("campoBuscaLado").value = "";
   // FASE 10 (19/11/2026) — a pessoa achada abre direto na ficha 360 das telas novas de Membros (app/svelte, por modulos/casca.js)
   if (aba === "pessoas" && typeof abrirMembrosCasca === "function") { abrirMembrosCasca(membroId ? { tela: "ficha", id: Number(membroId), secao: "resumo" } : { tela: "pessoas" }); return; }
+  // #317: o que tem tela nova em Finanças abre nela; o fornecedor (e o documento dele), que não tem, na lista de fornecedores da antiga
+  if (aba === "financeiro") {
+    if (tela && typeof abrirFinancasCasca === "function") { abrirFinancasCasca({ tela }); return; }
+    subAbaFinanceiroAtual = "saidas";
+  }
   if (aba) mostrarAbaSecretaria(aba);
 }
 
@@ -1480,7 +1491,7 @@ const ABA_PERMISSOES_ALT = {
   membros: ["pessoas", "pessoas_ver"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte); #147 (10/12/2026): quem só vê o cadastro também abre
   // #137 (18/12/2026): a permissão própria das despesas ("despesas" ou "despesas_ver": o dirigente, a secretaria) abre o módulo só em "Saídas" (as despesas
   // da congregação), sem o lançar de dízimos; a Geral liga a permissão em cada cargo pela tela "Perfis de acesso"
-  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
+  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para ver os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
   // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
   estrutura: ["estrutura"],
   congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
@@ -1630,7 +1641,7 @@ function aplicarPermissoesNoMenu() {
 // entrada); a página troca o crachá, o cartão e o menu SEM sair da tela (o termo assinado continua aberto). Termo do sistema pendente: o aviso dele.
 function aplicarEntradaRenovada(data) {
   if (!authToken || !data || !data.sucesso || typeof data.token !== "string" || !data.token) return;
-  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
   mostrarBotoesDasPermissoes();
   if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();
   if (Array.isArray(data.termosPendentes) && data.termosPendentes.length > 0) mostrarModalTermos(data.termosPendentes);
@@ -1743,10 +1754,13 @@ function entrarModulo(chave) {
   document.querySelectorAll(".grupo-modulo").forEach(g => g.style.display = "none");
   document.getElementById(`grupoModulo${capitalize(chave)}`).style.display = "block";
   document.getElementById("btnVoltarModulo").style.display = "flex";
+  mostrarAbaSecretaria(primeiraAbaDoModulo(chave));
+}
+// a aba em que a pessoa entra no módulo
+function primeiraAbaDoModulo(chave) {
   // (Trava 7-C) quem só chega à aba dos menores pela Proteção geral entra pela aba da Proteção (a do trabalho dela), não pela das funções
   const soPelaProtecao = (a) => a === "menores" && !permissoesDaAba(a).some(k => authPermissoes.includes(k));
-  const primeiraAbaPermitida = MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
-  mostrarAbaSecretaria(primeiraAbaPermitida);
+  return MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
 }
 
 function sairDoModulo() {

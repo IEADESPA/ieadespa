@@ -11,7 +11,7 @@ const crypto = require("crypto");
 const L = require("./finLancamentos");
 
 /** o repasse de 2026 (a virada: shared/finLancamentos.js, jaNoSaldoDeAbertura) */
-const NO_SALDO_DE_ABERTURA = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
+const NO_SALDO_DE_ABERTURA = "O que é de 2026 não se lança aqui: mande o repasse a partir de 01/01/2027.";
 /** a parte da Geral, em porcentagem do líquido (a regra de 19/11: 60% da Geral, 40% da congregação, sempre do que sobrou) */
 const PARTE_DA_GERAL = 60;
 const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";   // sem 0/O, 1/I/L: o código se digita sem confusão

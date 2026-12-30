@@ -14,11 +14,12 @@ const { getPool, sql } = require("../shared/db");
 const { registrarAuditoria } = require("../shared/auditoria");
 const storage = require("../shared/storage");
 const auth = require("../shared/auth");
+const antigo = require("../shared/finAntigo");
+const { mesReferenciaValido } = require("../shared/financeiroSeguro");
 
 const FORMAS = ["DINHEIRO", "PIX", "MISTO"];
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const TAMANHO_MAXIMO_BYTES = 15 * 1024 * 1024;
-const REGEX_MES = /^\d{4}-\d{2}$/;
 
 module.exports = async function (context, req) {
   // fecho da v7.5 — exige sessão e só a matrícula da própria sessão: antes qualquer um lançava dízimo em nome de qualquer matrícula e subia arquivo de até 15 MB
@@ -34,7 +35,7 @@ module.exports = async function (context, req) {
     context.res = { status: 400, body: { sucesso: false, mensagem: `Forma de pagamento inválida. Use um de: ${FORMAS.join(", ")}.` } };
     return;
   }
-  if (!REGEX_MES.test(mesReferencia)) {
+  if (!mesReferenciaValido(mesReferencia)) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "mesReferencia deve estar no formato AAAA-MM." } };
     return;
   }
@@ -63,9 +64,15 @@ module.exports = async function (context, req) {
   const { DizimistaId: dizimistaId, CongregacaoId: congregacaoId } = dizimista.recordset[0];
 
   const categoria = await pool.request().input("codigo", sql.NVarChar(30), tipo)
-    .query(`SELECT Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
+    .query(`SELECT Codigo, Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
   if (categoria.recordset.length === 0) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Categoria de entrada inválida ou inativa." } };
+    return;
+  }
+  // #317: a tela nova já recebe isto (shared/finAntigo.js)
+  const recusa = antigo.recusaDoMembro(categoria.recordset[0].Codigo, mesReferencia);
+  if (recusa) {
+    context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
     return;
   }
   if (campanhaId) {

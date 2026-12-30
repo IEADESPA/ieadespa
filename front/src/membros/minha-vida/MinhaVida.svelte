@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
-  import { tela } from "../../comum/tela.svelte";
+  import { poucoEspaco } from "../../comum/tela.svelte";
   import { anoDe, dataBr, iniciais, mesAnoBr, haQuanto } from "../../comum/formato";
   import Botao from "../../comum/Botao.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -47,6 +47,9 @@
   // Minhas contribuições (r37, parte 11a do Financeiro; o "Meus dízimos" da r22 cresceu) ocupam a página: sem o cabeçalho da pessoa, sem o menu "Minha
   // ficha" e, no celular, sem as pílulas. Têm 2 páginas: a lista e a do Pix ("Minha vida › Minhas contribuições › Pix")
   const paginaCheia = $derived(parte === "dizimos");
+  // com pouco espaço ao lado do menu da esquerda, o desenho do celular (#319); com o menu da vida à direita, precisa de mais
+  let largura = $state(0);
+  const apertada = $derived(poucoEspaco(largura, paginaCheia ? 640 : 820));
   let paginaDiz = $state<"lista" | "pix">("lista");
   let campoSugerir = $state<string | null>(inicial.startsWith("sugerir:") ? inicial.slice(8) : null);
 
@@ -291,7 +294,7 @@
       <Cartao titulo="O seu cargo">
         <dl class="fatos-c">{#each a.fatos as [rot, val] (rot)}<div><dt>{rot}</dt><dd>{val}</dd></div>{/each}</dl>
       </Cartao>
-      {#if !tela.celular}<p class="nota-c">Para ter um cargo de novo, o caminho é o de todo membro: ser posto no cargo outra vez, com o termo.</p>{/if}
+      {#if !apertada}<p class="nota-c">Para ter um cargo de novo, o caminho é o de todo membro: ser posto no cargo outra vez, com o termo.</p>{/if}
     </div>
   </div>
 {/snippet}
@@ -314,11 +317,11 @@
         <Botao tipo="texto" tam="pequeno" onclick={() => ponte().abrirMeuAcesso?.()}>Ver</Botao>
       </section>
     {/if}
-    <Cartao titulo="A minha vida na Igreja" nota={tela.celular ? "tudo, por inteiro" : "tudo, por inteiro · você vê o mesmo que a secretaria"}>
+    <Cartao titulo="A minha vida na Igreja" nota={apertada ? "tudo, por inteiro" : "tudo, por inteiro · você vê o mesmo que a secretaria"}>
       {#if falhas.linha && !linha}<Estado tipo="erro" texto={falhas.linha} ontentar={carregar} />{:else if !linha}<Estado tipo="carregando" linhas={5} />{:else if eventos.length}<LinhaTempo {eventos} max={6} />{:else}<Estado tipo="vazio" texto="Nada registrado ainda." />{/if}
       {#if eventos.length > 6}<Botao tipo="texto" onclick={() => irParte("vida")}>Ver tudo ({eventos.length})</Botao>{/if}
     </Cartao>
-    {#if !tela.celular}<div class="duas">{@render blocoEspiritual()}{@render blocoContato()}</div>{/if}
+    {#if !apertada}<div class="duas">{@render blocoEspiritual()}{@render blocoContato()}</div>{/if}
   {:else if parte === "dados"}
     <Etapas rotulo="O que você pode fazer" passos={["O que posso mudar", "Mudo sozinho", "Sugiro o resto", "A secretaria confere"]} atual={0} />
     <p class="expl">O que <strong>você</strong> pode fazer com os seus dados. O que é seu de mudar, você muda aqui mesmo; o resto você sugere, e a secretaria confere.</p>
@@ -431,10 +434,10 @@
     {#if eventos.filter((e) => e.categoria === "FAMILIA").length}<Cartao titulo="Casamento e filhos"><LinhaTempo eventos={eventos.filter((e) => e.categoria === "FAMILIA")} /></Cartao>{/if}
   {:else if parte === "dizimos"}
     <!-- Minhas contribuições (a parte 11a do Financeiro, r37; o dízimo digital do incremento 4 dentro): baixadas só quando a pessoa abre -->
-    {#key tentativaDiz}{#await import("./MinhasContribuicoes.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} pagina={paginaDiz} onpagina={(pg) => (paginaDiz = pg)} />{:catch}<Estado tipo="erro" texto="Não deu para abrir as suas contribuições agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
+    {#key tentativaDiz}{#await import("./MinhasContribuicoes.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={apertada} pagina={paginaDiz} onpagina={(pg) => (paginaDiz = pg)} />{:catch}<Estado tipo="erro" texto="Não deu para abrir as suas contribuições agora. Confira a internet e tente de novo." ontentar={() => (tentativaDiz += 1)} />{/await}{/key}
   {:else if parte === "carteirinha"}
     <!-- a carteirinha digital (passo 8): baixada só quando a pessoa abre -->
-    {#key tentativaCart}{#await import("../carteirinhas/MinhaCarteirinha.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={tela.celular} onfechar={() => irParte("linha")} />{:catch}<Estado tipo="erro" texto="Não deu para abrir a carteirinha agora. Confira a internet e tente de novo." ontentar={() => (tentativaCart += 1)} />{/await}{/key}
+    {#key tentativaCart}{#await import("../carteirinhas/MinhaCarteirinha.svelte")}<Estado tipo="carregando" linhas={5} />{:then m}<m.default celular={apertada} onfechar={() => irParte("linha")} />{:catch}<Estado tipo="erro" texto="Não deu para abrir a carteirinha agora. Confira a internet e tente de novo." ontentar={() => (tentativaCart += 1)} />{/await}{/key}
   {:else if parte === "transferencias"}
     <Cartao titulo="Minhas transferências" nota={transf?.congregacaoAtual ? `hoje: ${transf.congregacaoAtual}` : undefined}>
       {#if falhas.transf && !transf}<Estado tipo="erro" texto={falhas.transf} ontentar={carregar} />{:else if !transf}<Estado tipo="carregando" linhas={2} />{:else}
@@ -457,8 +460,8 @@
   {/if}
 {/snippet}
 
-<div class="sv minha" class:celular={tela.celular} class:cheia={paginaCheia}>
-  {#if tela.celular && !paginaCheia}
+<div class="sv minha" class:celular={apertada} class:cheia={paginaCheia} bind:clientWidth={largura}>
+  {#if apertada && !paginaCheia}
     <!-- as 5 do desenho primeiro; depois as outras partes do menu "Minha ficha" do notebook, que o celular não tinha (#163): a fileira rola para o lado -->
     <Pilulas rotulo="Minha ficha" cheias={false} ativa={parte === "sugerir" ? "sugestoes" : parte} onescolher={(k) => irParte(k)}
       itens={[{ chave: "linha", rotulo: "Linha do tempo" }, { chave: "dados", rotulo: "Dados" }, { chave: "carteirinha", rotulo: "Carteirinha" }, { chave: "dizimos", rotulo: "Contribuições" }, { chave: "sugestoes", rotulo: "Sugestões", n: pendentes },
@@ -469,7 +472,7 @@
     {#if erro}<Estado tipo="erro" texto={erro} ontentar={carregar} />{:else}
       <div class="centro">
         <!-- no celular, a carteirinha digital ocupa a tela inteira (o desenho aprovado): sem o cabeçalho da pessoa em cima -->
-        {#if !(tela.celular && parte === "carteirinha") && !paginaCheia}
+        {#if !(apertada && parte === "carteirinha") && !paginaCheia}
         <div class="cab">
           <div class="foto"><strong>{iniciais(linha?.nome ?? ponte().sessao().nome)}</strong><span>foto</span></div>
           <div class="quem">
@@ -481,7 +484,7 @@
         {/if}
         {@render conteudo()}
       </div>
-      {#if !tela.celular && !paginaCheia}
+      {#if !apertada && !paginaCheia}
         <nav class="sub" aria-label="Minha ficha">
           <span class="sub-tit">Minha ficha</span>
           {#each MENU as m (m.chave)}
@@ -528,6 +531,9 @@
   h1 { font-size: 22px; font-weight: 800; color: var(--sv-titulo); }
   .quem p { font-size: 13.5px; color: var(--sv-suave); }
   .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  /* #319: com o menu da esquerda aberto, lado a lado só quando o e-mail e o endereço cabem inteiros */
+  @media (min-width: 641px) { .minha:not(.celular) .centro { container-type: inline-size; } }
+  @container (max-width: 820px) { :global(body:has(.sidebar:not(.recolhido))) .duas { grid-template-columns: 1fr; } }
   .lista { display: flex; flex-direction: column; }
   .lista :global(.dado:first-child) { border-top: 0; }
   .acao { border: 0; background: transparent; font-weight: 700; font-size: 13.5px; color: var(--sv-suave); cursor: pointer; padding: 6px 4px; }

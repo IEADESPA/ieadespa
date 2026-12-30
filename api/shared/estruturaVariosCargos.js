@@ -230,8 +230,10 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
   const { pessoaParaPosse } = require("./estruturaDb");
   const p = await pessoaParaPosse(pool, visao, alvo, membroId);
   if (p.erro) return p;
+  // #325: quem veio da planilha e ainda não tem a ficha completa (a rota diz o que falta, ou a quem pedir)
+  const falta = p.pessoa.SituacaoMembro === "ARROLAMENTO" ? { faltaCompletar: { congregacao: p.pessoa.CongregacaoNome } } : {};
   const atuais = (await lerFontes(pool, [membroId], hoje)).get(Number(membroId)) || [];
-  if (!atuais.length) return { jaTem: null };
+  if (!atuais.length) return { jaTem: null, ...falta };
   const { prep } = p;
   const extra = (await pool.request().input("cargo", sql.Int, prep.cargo.cargoId).input("cong", sql.Int, prep.lugar.tipo === "CONGREGACAO" ? prep.lugar.id : 0)
     .input("area", sql.Int, prep.lugar.tipo === "AREA" ? prep.lugar.id : 0)
@@ -249,7 +251,7 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
   const nova = { mandatoId: 0, escopoTipo: prep.lugar.tipo, escopoId: prep.lugar.id, lugar: prep.lugar.tipo === "GLOBAL" ? "" : prep.lugar.nome,
     numero: cong.Numero == null ? null : Number(cong.Numero), areaId: cong.AreaId == null ? null : Number(cong.AreaId), cargo: prep.cargo.nome, posicoes: prep.cargo.posicoes,
     posicao: alvo.posicao || 1, ordem: 0, perfil: null, semCargo: false, modulos: modulosDaNova };
-  return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), onde, ...comoFica(atuais, nova) } };
+  return { jaTem: { cargos: emOrdem(atuais).map(descreverCargo), onde, ...comoFica(atuais, nova) }, ...falta };
 }
 
 // GET termos-posse/meu-acesso: o meu acesso no sistema; `acabou` (F6e, r36-saiu): o cargo que acabou há pouco pela disciplina ou pela candidatura, para o

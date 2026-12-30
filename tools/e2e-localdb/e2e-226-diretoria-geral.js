@@ -84,6 +84,8 @@ async function principal() {
   const retratoDaLista = async () => JSON.stringify([await q("SELECT Nome, Posicoes, Ordem, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT Nome, Nivel, Permissoes FROM Papeis ORDER BY PapelId")]);
   const antes = await retratoDaLista();
   await L.aplicarMigracao(226); await L.aplicarMigracao(226);
+  // o Financeiro de hoje: as despesas (#137), a permissão delas e o saldo de abertura que vale direto (#313)
+  for (const n of [218, 219, 235, 236, 237, 507]) await L.aplicarMigracao(n);
   ok((await retratoDaLista()) === antes, "a 226 roda de novo, duas vezes, e nada muda");
   const lista = await q("SELECT Nome, Posicoes FROM EstruturaCargos WHERE Nivel = N'GERAL' AND Ativo = 1 ORDER BY Ordem");
   ok(lista.map((x) => x.Nome).join("|") === CARGOS_DA_GERAL.map((c) => c.cargo).join("|") && lista.every((x) => Number(x.Posicoes) === 1), "os 16 cargos da Geral, na ordem, um lugar em cada", lista);
@@ -256,10 +258,6 @@ async function principal() {
   const doFinanceiro = await avisados("financeiro");
   ok(doFinanceiro.split(",").includes("tg") && !/cf|supl|vice|tes/.test(doFinanceiro), "o do Financeiro chega ao Tesoureiro Geral, e não ao Conselho nem ao tesoureiro da congregação", doFinanceiro);
 
-  const centro = await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'");
-  await q(`DELETE FROM FinSaldosAberturaVotos; DELETE FROM FinSaldosAbertura WHERE CentroCustoId = ${centro};
-    INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, Situacao, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES (${centro}, 100, N'CONSELHO', N'abr-1-x', N'application/pdf', N'x.pdf', ${M.adm})`);
-  const saldo = Number(await escalar(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE CentroCustoId = ${centro}`));
   const quadro = [];
   const linha = async (texto, esperado, r) => { const x = await r; const st = x && typeof x === "object" ? x.status : x; quadro.push(`${texto}: ${st}`); ok(st === esperado, texto, x && typeof x === "object" ? res(x) : String(x)); };
   await linha("o Presidente abre os repasses", 200, rota("FinRepasses", "", tok.pres));
@@ -269,11 +267,10 @@ async function principal() {
   await linha("o Secretário Geral não aceita repasse", 403, rota("FinRepasses", "aceitar", tok.sg, "POST", { id: 999999 }));
   await linha("o tesoureiro local abre os lançamentos", 200, rota("FinLancamentos", "", tok.tes, "GET", undefined, { mes: "2027-02" }));
   ok((await conselho()).sort().join() === [M.cf1, M.cf2, M.cf3].join(), "os titulares que votam são os três da Estrutura (o suplente não)", await conselho());
-  await linha("o suplente não vota o saldo de abertura", 403, rota("FinCentrosCusto", "votar", tok.supl, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o Presidente não vota o saldo de abertura", 403, rota("FinCentrosCusto", "votar", tok.pres, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o 1º titular vota o saldo de abertura", 200, rota("FinCentrosCusto", "votar", tok.cf1, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o 2º titular vota o saldo de abertura", 200, rota("FinCentrosCusto", "votar", tok.cf2, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("com 2 votos, o saldo vale", "VALE", escalar(`SELECT Situacao FROM FinSaldosAbertura WHERE SaldoAberturaId = ${saldo}`));
+  await linha("o suplente não lança o saldo de abertura", 403, rota("FinCentrosCusto", "lancar", tok.supl, "POST", {}));
+  await linha("o 1º titular vê os saldos de abertura (#313: sem votar)", 200, rota("FinCentrosCusto", "", tok.cf1));
+  await linha("e não lança", 403, rota("FinCentrosCusto", "lancar", tok.cf1, "POST", {}));
+  await linha("nem estorna", 403, rota("FinCentrosCusto", "estornar-abertura", tok.cf1, "POST", { id: 1, motivo: "x" }));
   await linha("o titular vota o fechamento de janeiro", 201, rota("FinFechamento", "votar", tok.cf3, "POST", { mes: "2027-01", voto: "FECHAR" }));
   await linha("o Financeiro reconhece o Presidente", true, ehPresidente("pres"));
   await linha("e o vice não é o Presidente", false, ehPresidente("vice"));

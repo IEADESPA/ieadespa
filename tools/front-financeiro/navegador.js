@@ -6,9 +6,9 @@
 // Incremento 4 (27/11/2026): o dízimo digital (prova-dizimos.js; os casos `pix` de dados-lancamentos.js).
 // Parte 5 (02/12/2026): o repasse e o recibo do repasse (prova-repasses.js; a API simulada em dados-repasses.js, com a regra do servidor).
 // Parte 6 (02/12/2026): o caixa único (prova-caixa.js; a API simulada em dados-caixa.js, com a regra do servidor).
-// Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
-//   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
-// Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
+// Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor),
+//   com o Conselho Fiscal (os perfis conselho e localConselho).
+// Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js).
 // Parte 8 (08/12/2026, issue #125): o rateio dos 60% da Geral (prova-rateio.js; dados-rateio.js, com a regra do servidor).
 // Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
 // Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor) e a página
@@ -26,10 +26,12 @@
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
+// Issue #332 (30/12/2026): o seletor das congregações na ordem do número (prova-ordem.js). SO=ordem; com FOTOS=<pasta>, as fotos.
+// Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir ou SO=lotes roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=apossalvar, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca, SO=jaentregues roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -45,7 +47,6 @@ const { apiContribuicoes } = require("./dados-contribuicoes.js");
 const { apiRepasses } = require("./dados-repasses.js");
 const { apiCaixa } = require("./dados-caixa.js");
 const { apiSaldos } = require("./dados-saldos.js");
-const { apiAberturas } = require("./dados-aberturas.js");
 const { apiDepartamentos } = require("./dados-departamentos.js");
 const { apiRateio } = require("./dados-rateio.js");
 const { apiTesouro } = require("./dados-tesouro.js");
@@ -53,14 +54,15 @@ const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
+const { apiJaEntregues } = require("./dados-ja-entregues.js");
 const { semCortes } = require("./cortes.js");
+const provarPainel = require("./prova-painel.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
 const provarDoisCargos = require("./prova-dois-cargos.js");
 const provarCaixa = require("./prova-caixa.js");
 const provarSaldos = require("./prova-saldos.js");
-const provarAberturas = require("./prova-aberturas.js");
 const provarDepartamentos = require("./prova-departamentos.js");
 const provarRateio = require("./prova-rateio.js");
 const provarTesouro = require("./prova-tesouro.js");
@@ -77,6 +79,10 @@ const { apiContador } = require("./dados-contador.js");
 const { apiDespesas } = require("./dados-despesas.js");
 const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
+const provarBusca = require("./prova-busca.js");
+const provarOrdem = require("./prova-ordem.js");
+const provarJaEntregues = require("./prova-ja-entregues.js");
+const provarAposSalvar = require("./prova-apos-salvar.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -203,11 +209,13 @@ const PERFIS = {
   area: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   local: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // o Conselho Fiscal (o Paulo Mendes do desenho r27, de mentira): só a permissão do Conselho Fiscal
-  conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "GLOBAL", authGeral: "1", authPermissoesGerais: JSON.stringify(["conselho_fiscal"]) },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
-  localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "GLOBAL", authGeral: "1", authPermissoesGerais: JSON.stringify(["conselho_fiscal"]) },
   // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // quem é da área e do Conselho Fiscal (#323: as notas dele também no Painel)
+  areaConselho: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
   soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
   // quem só vê a Geral e cadastra as despesas de uma congregação (#137, o I-1 do portão: o Davi é também o dirigente de Vila Nova); opcoes.minhas
@@ -224,11 +232,10 @@ const PERFIS = {
 function apiFinanceiro(perfilDaSessao, opcoes) {
   // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
   const perfil = ["soVer", "soVerDesp", "pres"].includes(perfilDaSessao) ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
-    : perfilDaSessao === "areaDesp" ? "area" : perfilDaSessao;
+    : perfilDaSessao === "areaDesp" || perfilDaSessao === "areaConselho" ? "area" : perfilDaSessao;
   const despesas = apiDespesas(perfil === "conselho" || perfil === "localConselho" ? "local" : perfil, { ...opcoes, presidente: perfilDaSessao === "pres" });
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
-  const aberturas = apiAberturas(perfil, opcoes);
   const departamentos = apiDepartamentos(perfil, opcoes);
   const lancamentos = apiLancamentos(nivel, opcoes);
   const repasses = apiRepasses(nivel, opcoes);
@@ -242,12 +249,15 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
   const contador = apiContador(perfil, opcoes);
   const lotes = apiLotes(nivel, opcoes);
+  const jaEntregues = apiJaEntregues(nivel, opcoes, { congregacoes: PARA_SAIDA, lideres: LIDERES, escopo: ESCOPO[nivel] });
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
-    saldos: saldos.estado, aberturas: aberturas.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
+    saldos: saldos.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
     graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado, despesas: despesas.estado };
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
+    // o Painel (#323): a prova dá a resposta inteira de cada leitura dele (dados-painel.js), ou a falha dela
+    if (metodo === "GET" && opcoes.respostas && Object.hasOwn(opcoes.respostas, p)) return opcoes.respostas[p];
     const rdp = despesas.responder(metodo, u, corpo);
     if (rdp) return rdp;
     const rf = fechamento.responder(metodo, u, corpo);
@@ -272,11 +282,10 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rc) return rc;
     const rs = saldos.responder(metodo, u);
     if (rs) return rs;
-    // os departamentos e as secretarias antes dos saldos de abertura (a API simulada deles responde a todo financeiro/centros-custo)
     const rd = departamentos.responder(metodo, u, corpo);
     if (rd) return rd;
-    const ra = aberturas.responder(metodo, u, corpo);
-    if (ra) return ra;
+    const rja = jaEntregues.responder(metodo, u, corpo);
+    if (rja) return rja;
     const rlo = lotes.responder(metodo, u, corpo);
     if (rlo) return rlo;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
@@ -350,16 +359,16 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (p === "/api/financeiro/blocos/devolver" && metodo === "POST") {
       // uma recusa do servidor (a tela só mostra a mensagem); a regra dele de 24/11/2026 com a r30 não recusa mais a devolução por folha livre
       if (corpo && corpo.pessoa && corpo.pessoa.nome === "Marta Lima") {
-        return { status: 422, corpo: { sucesso: false, mensagem: "O bloco 1.360 já foi devolvido em 03/11/2026." } };
+        return { status: 422, corpo: { sucesso: false, mensagem: "O bloco 68.001 a 68.050 já foi devolvido em 03/11/2026." } };
       }
       if (corpo && corpo.parcial) {
         const de = Number(corpo.primeiraEmBranco).toLocaleString("pt-BR");
         estado.saidas.unshift({ id: 200 + estado.saidas.length, tipo: "entrada", data: "2026-10-04", registradoPor: "João da Silva", bloco: 1320, congregacao: "Vila Nova", pessoa: "Rute Santos",
           levadoPelaArea: false, contagem: { lancadas: 34, canceladas: 1, arrancadas: 0, extraviadas: 0, livres: 66050 - corpo.primeiraEmBranco + 1 }, parcial: true,
           usadas: corpo.primeiraEmBranco - 66001, pendentes: 0, faixaLivre: { primeiraFolha: corpo.primeiraEmBranco, ultimaFolha: 66050 } });
-        return { corpo: { sucesso: true, mensagem: `Bloco 1.320 de volta, parcial: as folhas ${de} a 66.050 estão livres para outra entrega.` } };
+        return { corpo: { sucesso: true, mensagem: `Bloco 66.001 a 66.050 de volta, parcial: as folhas ${de} a 66.050 estão livres para outra entrega.` } };
       }
-      return { corpo: { sucesso: true, mensagem: "Bloco 1.360 devolvido: está de novo com a Tesouraria Geral." } };
+      return { corpo: { sucesso: true, mensagem: "Bloco 68.001 a 68.050 devolvido: está de novo com a Tesouraria Geral." } };
     }
     if (p === "/api/financeiro/blocos/para-saida" && metodo === "GET") {
       if (nivel !== "geral") return { status: 403, corpo: { sucesso: false, mensagem: "Esta função é da administração geral da igreja." } };
@@ -378,7 +387,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
       estado.saidas.unshift({ id: 100 + estado.saidas.length, tipo: "saida", data: corpo.data, registradoPor: "João da Silva", bloco: parcial ? 1288 : 1403, congregacao: cong.nome, pessoa,
         levadoPelaArea: corpo.levadoPelaArea, contagem: null, folhas: parcial ? { primeiraFolha: 64436, ultimaFolha: 64450 } : { primeiraFolha: 70151, ultimaFolha: 70200 },
         blocoPrimeiraFolha: parcial ? 64401 : 70151 });
-      return { corpo: { sucesso: true, mensagem: parcial ? `Bloco 1.288 (64.436 a 64.450) entregue a ${cong.nome}. Está no livro.` : `Bloco 1.403 entregue a ${cong.nome}. Está no livro.` } };
+      return { corpo: { sucesso: true, mensagem: parcial ? `Bloco 64.401 a 64.450 (folhas 64.436 a 64.450) entregue a ${cong.nome}. Está no livro.` : `Bloco 70.151 a 70.200 entregue a ${cong.nome}. Está no livro.` } };
     }
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
   };
@@ -403,11 +412,14 @@ async function abrir(nivel, disp, opcoes = {}) {
   page.on("request", (req) => {
     const u = new URL(req.url());
     const doFinanceiro = u.pathname.startsWith("/api/financeiro/");
+    if (opcoes.busca && u.pathname === "/api/busca-global") { req.respond({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(opcoes.busca) }); return; }   // #317
     if (!doFinanceiro && !(membro && membro.atende(u.pathname))) { req.continue(); return; }
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
     const r = doFinanceiro ? api.responder(req.method(), u, corpo) : membro.responder(req.method(), u, corpo);
-    req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+    const responder = () => req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) }).catch(() => { /* a página fechou */ });
+    const ms = opcoes.demora ? opcoes.demora(req.method(), u) : 0;   // #326: a resposta que demora, como a do servidor de verdade
+    if (ms) setTimeout(responder, ms); else responder();
   });
   await page.evaluateOnNewDocument(instrumento, { modelo });
   // outro relógio parado (opcoes.agora, em UTC), por cima do 04/10/2026 do instrumento: o do exemplo do desenho (os Meus dízimos: sexta 20/11)
@@ -429,6 +441,13 @@ async function abrir(nivel, disp, opcoes = {}) {
   if (membro) await page.evaluate(() => irMinhaParteCasca("minhavida"));
   else await page.evaluate(() => entrarModulo("financeiro"));
   await calmo(page);
+  // o módulo abre no Painel (#323). As provas das outras telas partem da tela em que o módulo abria antes dele, sem os pedidos do Painel na lista;
+  // a do Painel (opcoes.painel) fica nele, e quem só tem as despesas já abre nelas
+  if (!membro && !opcoes.painel && nivel !== "dirigente") {
+    api.estado.pedidos.length = 0;
+    await page.evaluate((r) => abrirFinanceiroSvelte(r), nivel === "conselho" ? { tela: "obra", item: "resumo-tesouraria" } : { tela: "blocos" });
+    await calmo(page);
+  }
   return { page, ctx, api, erros };
 }
 // uma página PÚBLICA (sem login nem casca: conferir-financeiro.html), com a CSP final e a API de mentira `api` (o que ela não atende em /api/ é 404)
@@ -540,7 +559,7 @@ async function provarFolhas() {
   let t = await textoTela(page);
   ok(t.includes("Sede administrativa · as 45 congregações · as folhas de um bloco"), "geral: o subtítulo da aba", t.slice(0, 200));
   ok(t.includes("A folha que você clicou") && t.includes("só escolha o que aconteceu"), "geral: o quadro do formulário");
-  ok(t.includes("As 50 folhas do bloco 1.401") && t.includes("70.051 a 70.100 · 38 com destino · 12 livres"), "geral: o quadro das 50 folhas");
+  ok(t.includes("As 50 folhas do bloco 70.051 a 70.100") && t.includes("70.051 a 70.100 · 38 com destino · 12 livres"), "geral: o quadro das 50 folhas");
   const n = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button")].filter((b) => /^Folha \d/.test(b.getAttribute("aria-label") || "")).length);
   ok(n === 50, "geral: 50 quadradinhos", n);
   const f17 = await infoFolha(page, "70.067"), f29 = await infoFolha(page, "70.079"), f1x = await infoFolha(page, "70.051"), f39 = await infoFolha(page, "70.089");
@@ -605,26 +624,26 @@ async function provarFolhas() {
   const f41 = await infoFolha(page, "70.091");
   ok(f41 && /41ª: inexistente/.test(f41.rotulo) && f41.desligado, "geral: a 41ª agora é inexistente", f41);
   // o seletor do bloco (r30): um botão que abre a lista
-  ok((await botaoSeletor(page)) === "Bloco 1.401 · Vila Nova", "geral: o seletor \"Bloco 1.401 · Vila Nova\"", await botaoSeletor(page));
+  ok((await botaoSeletor(page)) === "70.051 a 70.100 · Vila Nova", "geral: o seletor \"70.051 a 70.100 · Vila Nova\"", await botaoSeletor(page));
   const lista = await abrirSeletor(page);
   ok(lista && lista.titulo === "Os blocos das congregações" && lista.itens.length === 4, "geral: a lista dos blocos", lista);
-  ok(lista && lista.itens[0].texto === "Bloco 1.401 · Vila Nova em uso · 38 com destino · 12 livres" && lista.itens[0].escolhido, "geral: o em uso, escolhido", lista && lista.itens[0]);
-  ok(lista && lista.itens.some((i) => i.texto === "Bloco 1.288 · na Tesouraria Geral parcial · 15 livres"), "geral: o bloco que voltou parcial, na Tesouraria Geral", lista && lista.itens);
-  ok(lista && lista.itens.some((i) => i.texto === "Bloco 1.360 · Bela Vista devolvido em 10/11 · completo: só consulta"), "geral: o devolvido, só consulta", lista && lista.itens);
+  ok(lista && lista.itens[0].texto === "70.051 a 70.100 · Vila Nova em uso · 38 com destino · 12 livres" && lista.itens[0].escolhido, "geral: o em uso, escolhido", lista && lista.itens[0]);
+  ok(lista && lista.itens.some((i) => i.texto === "64.401 a 64.450 · na Tesouraria Geral parcial · 15 livres"), "geral: o bloco que voltou parcial, na Tesouraria Geral", lista && lista.itens);
+  ok(lista && lista.itens.some((i) => i.texto === "68.001 a 68.050 · Bela Vista devolvido em 10/11 · completo: só consulta"), "geral: o devolvido, só consulta", lista && lista.itens);
   await page.keyboard.press("Escape");
   await calmo(page);
   ok(await page.evaluate(() => !document.querySelector("#financeiroRaiz [role=listbox]")), "geral: Esc fecha a lista");
   await abrirSeletor(page);
   const l2 = pedidos(api, "/api/financeiro/blocos/folhas").length;
-  ok(await escolherNoSeletor(page, "Bloco 1.360"), "geral: escolher o bloco 1.360 (devolvido)");
+  ok(await escolherNoSeletor(page, "68.001 a 68.050"), "geral: escolher o bloco 68.001 a 68.050 (devolvido)");
   const f5 = await esperarPedido(api, "/api/financeiro/blocos/folhas", "GET", l2);
   ok(f5 && f5.busca.bloco === "5", "geral: lê as folhas do bloco escolhido", f5 && f5.busca);
   await calmo(page);
   t = await textoTela(page);
-  ok(t.includes("As 50 folhas do bloco 1.360"), "geral: mostra o bloco escolhido");
+  ok(t.includes("As 50 folhas do bloco 68.001 a 68.050"), "geral: mostra o bloco escolhido");
   const livreDevolvido = await infoFolha(page, "68.046");
   ok(livreDevolvido && livreDevolvido.desligado, "geral: no bloco devolvido nenhuma folha se clica (nem a livre)", livreDevolvido);
-  ok(t.includes("O bloco 1.360 voltou completo à Tesouraria Geral em 10/11. As folhas dele não mudam mais: ficam só para consulta."), "geral: o bloco devolvido, só para consulta (o texto da r30)");
+  ok(t.includes("O bloco 68.001 a 68.050 voltou completo à Tesouraria Geral em 10/11. As folhas dele não mudam mais: ficam só para consulta."), "geral: o bloco devolvido, só para consulta (o texto da r30)");
   ok(t.includes("68.001 a 68.050 · completo: 46 lançadas, 1 cancelada, 1 extraviada, 1 inexistente"), "geral: a conta do bloco devolvido", t.slice(0, 900));
   ok(!t.includes("Normalmente é automático"), "geral: no bloco devolvido, sem a nota do automático");
   const ext = await infoFolha(page, "68.049"), inex = await infoFolha(page, "68.050");
@@ -640,10 +659,10 @@ async function provarFolhas() {
     "geral: a inexistente tem cor própria (listrada), que não se confunde com a livre nem com a extraviada", cores.inex);
   // o bloco que voltou parcial e está com a Geral: as usadas com a cor, as 15 livres prontas para sair
   await abrirSeletor(page);
-  ok(await escolherNoSeletor(page, "Bloco 1.288"), "geral: escolher o 1.288 (na Tesouraria Geral)");
+  ok(await escolherNoSeletor(page, "64.401 a 64.450"), "geral: escolher o 1.288 (na Tesouraria Geral)");
   t = await textoTela(page);
-  ok((await botaoSeletor(page)) === "Bloco 1.288 · na Tesouraria Geral", "geral: o seletor diz onde o bloco está", await botaoSeletor(page));
-  ok(t.includes("O bloco 1.288 voltou parcial em 03/11 e está na Tesouraria Geral. As 35 usadas ficam no histórico, com quem usou (Vila Nova); as 15 livres (64.436 a 64.450) estão prontas para outra entrega."),
+  ok((await botaoSeletor(page)) === "64.401 a 64.450 · na Tesouraria Geral", "geral: o seletor diz onde o bloco está", await botaoSeletor(page));
+  ok(t.includes("O bloco 64.401 a 64.450 voltou parcial em 03/11 e está na Tesouraria Geral. As 35 usadas ficam no histórico, com quem usou (Vila Nova); as 15 livres (64.436 a 64.450) estão prontas para outra entrega."),
     "geral: o cartão do bloco parcial (o texto da r30)", t.slice(0, 700));
   ok(t.includes("64.401 a 64.450 · parcial: 35 com destino · 15 livres"), "geral: a conta do bloco parcial");
   const livreNaGeral = await infoFolha(page, "64.440");
@@ -667,19 +686,19 @@ async function provarFolhas() {
   await espera(300);
   t = await textoTela(s.page);
   ok(t.includes("Congregação Vila Nova · as folhas de um bloco"), "local: o subtítulo");
-  ok((await botaoSeletor(s.page)) === "Bloco 1.401 · em uso", "local: o seletor de bloco também na congregação (a r30), sem o nome dela", await botaoSeletor(s.page));
-  ok(t.includes("As 50 folhas do bloco 1.401"), "local: as folhas do bloco em uso");
+  ok((await botaoSeletor(s.page)) === "70.051 a 70.100 · em uso", "local: o seletor de bloco também na congregação (a r30), sem o nome dela", await botaoSeletor(s.page));
+  ok(t.includes("As 50 folhas do bloco 70.051 a 70.100"), "local: as folhas do bloco em uso");
   const listaLocal = await abrirSeletor(s.page);
   ok(listaLocal && listaLocal.titulo === "Os blocos de Vila Nova" && JSON.stringify(listaLocal.itens.map((i) => i.texto)) === JSON.stringify([
-    "Bloco 1.401 · em uso 38 com destino · 12 livres", "Bloco 1.402 · esperando recebido em 25/11 · 50 livres",
-    "Bloco 1.288 · devolvido em 03/11 parcial: as 35 usadas, só consulta", "Bloco 1.251 · devolvido em 21/07 completo: só consulta"
+    "70.051 a 70.100 · em uso 38 com destino · 12 livres", "70.101 a 70.150 · esperando recebido em 25/11 · 50 livres",
+    "64.401 a 64.450 · devolvido em 03/11 parcial: as 35 usadas, só consulta", "62.551 a 62.600 · devolvido em 21/07 completo: só consulta"
   ]), "local: a lista do desenho (o em uso, o esperando e os devolvidos)", listaLocal);
-  ok(await escolherNoSeletor(s.page, "Bloco 1.251"), "local: escolher o 1.251 (devolvido)");
+  ok(await escolherNoSeletor(s.page, "62.551 a 62.600"), "local: escolher o 1.251 (devolvido)");
   t = await textoTela(s.page);
-  ok(t.includes("O bloco 1.251 voltou completo à Tesouraria Geral em 21/07. As folhas dele não mudam mais: ficam só para consulta. Clique numa folha para ver o histórico dela."),
+  ok(t.includes("O bloco 62.551 a 62.600 voltou completo à Tesouraria Geral em 21/07. As folhas dele não mudam mais: ficam só para consulta. Clique numa folha para ver o histórico dela."),
     "local: o cartão do bloco devolvido (o texto da r30)", t.slice(0, 600));
   ok(t.includes("62.551 a 62.600 · completo: 49 lançadas, 1 arrancada"), "local: a conta do bloco devolvido (r30)");
-  ok((await botaoSeletor(s.page)) === "Bloco 1.251 · devolvido", "local: o seletor do devolvido", await botaoSeletor(s.page));
+  ok((await botaoSeletor(s.page)) === "62.551 a 62.600 · devolvido", "local: o seletor do devolvido", await botaoSeletor(s.page));
   await fechar(s, "folhas local notebook");
 
   // o celular: as 30 primeiras viram uma linha
@@ -690,7 +709,7 @@ async function provarFolhas() {
   ok(t.includes("1ª a 35ª: todas com destino"), "celular: as 35 primeiras numa linha (a r30)", t.slice(0, 300));
   const nCel = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button")].filter((b) => /^Folha \d/.test(b.getAttribute("aria-label") || "") && b.offsetParent !== null).length);
   ok(nCel === 15, "celular: a grade começa na 36ª (15 folhas)", nCel);
-  ok((await botaoSeletor(s.page)) === "Bloco 1.401 · Vila Nova", "celular: o seletor logo abaixo das abas, em todos os níveis (a r30)", await botaoSeletor(s.page));
+  ok((await botaoSeletor(s.page)) === "70.051 a 70.100 · Vila Nova", "celular: o seletor logo abaixo das abas, em todos os níveis (a r30)", await botaoSeletor(s.page));
   const ordem = await s.page.evaluate(() => {
     const raiz = document.querySelector("#financeiroRaiz");
     const abas = raiz.querySelector(".abas-cel"), sel = raiz.querySelector("button[aria-haspopup=listbox]"), grade = raiz.querySelector(".grade"), leg = raiz.querySelector(".legenda");
@@ -719,7 +738,7 @@ async function provarDesfazer() {
   ok(h1 && h1.busca.folha === "70086", "desfazer geral: pede o histórico da folha clicada", h1 && h1.busca);
   await calmo(page);
   let t = await textoTela(page);
-  ok(t.includes("A folha que você clicou") && t.includes("desfazer pede o motivo") && t.includes("Folha (bloco 1.401)") && t.includes("70.086 · 36ª") && t.includes("Está como"),
+  ok(t.includes("A folha que você clicou") && t.includes("desfazer pede o motivo") && t.includes("Folha (bloco 70.051 a 70.100)") && t.includes("70.086 · 36ª") && t.includes("Está como"),
     "desfazer geral: o cartão da folha marcada (o texto da r30)", t.slice(0, 500));
   ok(t.includes("Motivo para desfazer") && t.includes("fica no histórico") && t.includes("Desfazer a marcação"), "desfazer geral: o motivo e o botão");
   ok((await textoHistorico(page)) === "O histórico da folha 12/11 09h40 Rute Santos (tesoureira de Vila Nova) marcou como extraviada: “Não achei a folha no bloco.”",
@@ -773,7 +792,7 @@ async function provarDesfazer() {
     ok((await textoHistorico(s.page) || "").startsWith("O histórico da folha 12/11 09h40 Rute Santos"), `desfazer ${nivel}: o histórico`);
     if (nivel === "local") {
       await abrirSeletor(s.page);
-      await escolherNoSeletor(s.page, "Bloco 1.251");
+      await escolherNoSeletor(s.page, "62.551 a 62.600");
       await clicarFolha(s.page, "62.564");
       await espera(200);
       t = await textoTela(s.page);
@@ -827,11 +846,11 @@ async function provarLivro() {
   ok(t.includes("Sede administrativa · as 45 congregações · o livro de entrada e saída"), "geral: o subtítulo do livro");
   ok(t.includes("O livro") && t.includes("entradas, saídas e cadastros"), "geral: o quadro do livro");
   const linhas = [
-    ["17/11", "Saída: bloco 1.402 entregue a Rute Santos (Vila Nova)", "registrou João da Silva · Tesouraria Geral"],
-    ["10/11", "Entrada: bloco 1.360 devolvido por Bela Vista", "recebeu João da Silva · completo: 49 lançadas, 1 cancelada"],
-    ["03/11", "Saída: bloco 1.395 entregue a Ezequiel Ramos (Monte Sião)", "levado pela área, sem ficar com ela"],
+    ["17/11", "Saída: bloco 70.101 a 70.150 entregue a Rute Santos (Vila Nova)", "registrou João da Silva · Tesouraria Geral"],
+    ["10/11", "Entrada: bloco 68.001 a 68.050 devolvido por Bela Vista", "recebeu João da Silva · completo: 49 lançadas, 1 cancelada"],
+    ["03/11", "Saída: bloco 69.751 a 69.800 entregue a Ezequiel Ramos (Monte Sião)", "levado pela área, sem ficar com ela"],
     ["28/10", "Cadastro: lote da gráfica, série 2026", "10.000 folhas · 70.001 a 80.000 · 200 blocos"],
-    ["21/10", "Entrada: bloco 1.352 devolvido pela congregação Sede", "recebeu João da Silva · completo: 50 lançadas"]
+    ["21/10", "Entrada: bloco 67.601 a 67.650 devolvido pela congregação Sede", "recebeu João da Silva · completo: 50 lançadas"]
   ];
   for (const [d, tit, sub] of linhas) ok(t.includes(`${d} ${tit} ${sub}`), `geral: a linha "${tit}"`, t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 500));
   ok(t.includes("1 a 5 de 412 registros"), "geral: \"1 a 5 de 412 registros\"");
@@ -850,7 +869,7 @@ async function provarLivro() {
   await calmo(page);
   t = await textoTela(page);
   let cxE = await caixaSaida(page);
-  ok(cxE && !cxE.erro && cxE.texto === "Bloco 1.360 (veio sozinho): folhas 68.001 a 68.050 · entregue a Bela Vista em 08/09 · as 50 com destino (49 lançadas, 1 cancelada)",
+  ok(cxE && !cxE.erro && cxE.texto === "Bloco 68.001 a 68.050 (veio sozinho) · entregue a Bela Vista em 08/09 · as 50 com destino (49 lançadas, 1 cancelada)",
     "geral: a caixa do bloco na entrada (r30)", cxE);
   ok((await textoTela(page)).includes("A devolução Completa Parcial"), "geral: \"A devolução\", já em \"Completa\"");
   ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Completa"); return !!b && b.getAttribute("aria-pressed") === "true"; }), "geral: \"Completa\" marcada");
@@ -890,19 +909,19 @@ async function provarLivro() {
   dEz = await esperarPedido(api, "/api/financeiro/blocos/devolver", "POST", dAntes);
   ok(dEz && JSON.stringify(dEz.corpo) === JSON.stringify({ primeiraFolha: 68001, folha: 68001, pessoa: { nome: "Marta Lima" }, parcial: false }), "geral: outra pessoa vai pelo nome escrito", dEz && dEz.corpo);
   await calmo(page);
-  ok(/^O bloco 1\.360 já foi devolvido em 03\/11\/2026\.$/.test(await ultimoAviso(page)), "geral: a recusa do bloco que já voltou aparece para a pessoa", await ultimoAviso(page));
+  ok(/^O bloco 68\.001 a 68\.050 já foi devolvido em 03\/11\/2026\.$/.test(await ultimoAviso(page)), "geral: a recusa do bloco que já voltou aparece para a pessoa", await ultimoAviso(page));
   // o bloco que ainda está na Geral e o já devolvido: o rastreio não quebra e não oferece o registro
   await digitar(page, "Primeira folha do bloco", "70101");
   await espera(700);
   t = await textoTela(page);
   cxE = await caixaSaida(page);
-  ok(cxE && cxE.erro && cxE.texto === "O bloco 1.402 ainda está na Tesouraria Geral: não saiu para voltar.", "geral: o bloco na Geral: a caixa em vermelho diz que ainda não saiu", cxE);
+  ok(cxE && cxE.erro && cxE.texto === "O bloco 70.101 a 70.150 ainda está na Tesouraria Geral: não saiu para voltar.", "geral: o bloco na Geral: a caixa em vermelho diz que ainda não saiu", cxE);
   ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Registrar a entrada"); return !!b && b.disabled; }), "geral: o bloco na Geral não se registra");
   await digitar(page, "Primeira folha do bloco", "67001");
   await espera(700);
   t = await textoTela(page);
   cxE = await caixaSaida(page);
-  ok(cxE && cxE.erro && cxE.texto === "O bloco 1.340 já foi devolvido em 02/10/2026.", "geral: o bloco devolvido: a caixa em vermelho diz quando voltou", cxE);
+  ok(cxE && cxE.erro && cxE.texto === "O bloco 67.001 a 67.050 já foi devolvido em 02/10/2026.", "geral: o bloco devolvido: a caixa em vermelho diz quando voltou", cxE);
   ok(await page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button")].find((x) => x.textContent.trim() === "Parcial"); return !!b && b.disabled; }), "geral: sem bloco que volte, as escolhas ficam apagadas");
   await digitar(page, "Primeira folha do bloco", "5");
   await espera(700);
@@ -912,7 +931,7 @@ async function provarLivro() {
   await espera(700);
   await calmo(page);
   cxE = await caixaSaida(page);
-  ok(cxE && !cxE.erro && cxE.texto === "Bloco 1.320 (veio sozinho): folhas 66.001 a 66.050 · entregue a Vila Nova em 08/09 · 35 com destino, 15 sem destino (36ª a 50ª)",
+  ok(cxE && !cxE.erro && cxE.texto === "Bloco 66.001 a 66.050 (veio sozinho) · entregue a Vila Nova em 08/09 · 35 com destino, 15 sem destino (36ª a 50ª)",
     "geral: a caixa do bloco com as 15 do fim em branco", cxE);
   ok(!(await textoTela(page)).includes("Primeira folha em branco"), "geral: na completa, sem a primeira em branco");
   await clicar(page, "Parcial");
@@ -931,16 +950,16 @@ async function provarLivro() {
   const dvP = await esperarPedido(api, "/api/financeiro/blocos/devolver", "POST", dP);
   ok(dvP && JSON.stringify(dvP.corpo) === JSON.stringify({ primeiraFolha: 66001, folha: 66001, pessoa: { membroId: 101 }, parcial: true, primeiraEmBranco: 66040 }), "geral: a parcial vai com a primeira em branco", dvP && dvP.corpo);
   await calmo(page);
-  ok((await ultimoAviso(page)) === "Bloco 1.320 de volta, parcial: as folhas 66.040 a 66.050 estão livres para outra entrega.", "geral: a confirmação da parcial", await ultimoAviso(page));
+  ok((await ultimoAviso(page)) === "Bloco 66.001 a 66.050 de volta, parcial: as folhas 66.040 a 66.050 estão livres para outra entrega.", "geral: a confirmação da parcial", await ultimoAviso(page));
   ok(!(await caixaSaida(page)) && !(await textoTela(page)).includes("Primeira folha em branco"), "geral: o formulário fica limpo, de novo em \"Completa\"");
-  ok((await textoTela(page)).includes("04/10 Entrada parcial: bloco 1.320 devolvido por Vila Nova recebeu João da Silva · 39 usadas · livres de novo: 66.040 a 66.050"),
+  ok((await textoTela(page)).includes("04/10 Entrada parcial: bloco 66.001 a 66.050 devolvido por Vila Nova recebeu João da Silva · 39 usadas · livres de novo: 66.040 a 66.050"),
     "geral: a linha da entrada parcial no livro (r30)");
   // a inexistente na parcial (resposta dele, 24/11): a do fim fica fora das que voltam livres; a do meio é dita, como na confirmação do servidor
   await digitar(page, "Primeira folha do bloco", "66.551");
   await espera(700);
   await calmo(page);
   cxE = await caixaSaida(page);
-  ok(cxE && cxE.texto === "Bloco 1.331 (veio sozinho): folhas 66.551 a 66.600 · entregue a Vila Nova em 08/09 · 36 com destino, 14 sem destino (36ª a 49ª)",
+  ok(cxE && cxE.texto === "Bloco 66.551 a 66.600 (veio sozinho) · entregue a Vila Nova em 08/09 · 36 com destino, 14 sem destino (36ª a 49ª)",
     "geral: a 50ª inexistente fica fora das posições em branco", cxE);
   await clicar(page, "Parcial");
   t = await textoTela(page);
@@ -949,7 +968,7 @@ async function provarLivro() {
   await espera(700);
   await calmo(page);
   cxE = await caixaSaida(page);
-  ok(cxE && cxE.texto === "Bloco 1.330 (veio sozinho): folhas 66.501 a 66.550 · entregue a Vila Nova em 08/09 · 32 com destino, 18 sem destino", "geral: com a inexistente no meio, sem as posições", cxE);
+  ok(cxE && cxE.texto === "Bloco 66.501 a 66.550 (veio sozinho) · entregue a Vila Nova em 08/09 · 32 com destino, 18 sem destino", "geral: com a inexistente no meio, sem as posições", cxE);
   await clicar(page, "Parcial");
   t = await textoTela(page);
   ok(t.includes("66.531 a 66.549 (18 folhas, menos a 66.540, inexistente) voltam a ficar livres."), "geral: a inexistente do meio é dita", t.slice(t.indexOf("voltam") - 80, t.indexOf("voltam") + 40));
@@ -980,7 +999,7 @@ async function provarLivro() {
   ok(/Blocos da área agora em uso 9 esperando 2 a devolver 1/.test(t), "área: os blocos da área agora (em uso, esperando, a devolver)", t.slice(t.indexOf("Blocos da área"), t.indexOf("Blocos da área") + 80));
   ok(!t.includes("Registrar entrada") && !t.includes("Primeira folha do bloco"), "área: sem os botões nem o formulário");
   ok(pedidos(s.api, "/api/financeiro/blocos/rastreio").length === 0, "área: nunca pede o rastreio");
-  ok(t.includes("Saída: bloco 1.402 entregue a Rute Santos (Vila Nova)"), "área: o livro das suas congregações");
+  ok(t.includes("Saída: bloco 70.101 a 70.150 entregue a Rute Santos (Vila Nova)"), "área: o livro das suas congregações");
   await fechar(s, "livro área notebook");
 
   s = await abrir("local", "notebook");
@@ -990,11 +1009,11 @@ async function provarLivro() {
   ok(t.includes("Entrada e saída de blocos quem registra é a Tesouraria Geral. Para pedir um bloco novo, fale com a Tesouraria Geral; a entrega fica registrada aqui."), "local: o aviso");
   ok(/Seus blocos agora em uso 1 esperando 1/.test(t) && !/a devolver/.test(t), "local: seus blocos agora (em uso, esperando)", t.slice(t.indexOf("Seus blocos"), t.indexOf("Seus blocos") + 60));
   ok(t.includes("1 a 5 de 37 registros"), "local: as páginas do livro");
-  ok(t.includes("10/11 Entrada: bloco 1.360 devolvido por Lia Fontes recebeu João da Silva · completo: 49 lançadas, 1 cancelada"), "local: a entrada diz quem trouxe, não a própria congregação (r30)",
+  ok(t.includes("10/11 Entrada: bloco 68.001 a 68.050 devolvido por Lia Fontes recebeu João da Silva · completo: 49 lançadas, 1 cancelada"), "local: a entrada diz quem trouxe, não a própria congregação (r30)",
     t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 400));
-  ok(t.includes("15/10 Entrada parcial: bloco 1.288 devolvido por Rute Santos recebeu João da Silva · 35 usadas · as 15 em branco ficaram na Tesouraria Geral"),
+  ok(t.includes("15/10 Entrada parcial: bloco 64.401 a 64.450 devolvido por Rute Santos recebeu João da Silva · 35 usadas · as 15 em branco ficaram na Tesouraria Geral"),
     "local: a entrada parcial: as em branco ficaram na Tesouraria Geral (r30)", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 700));
-  ok(t.includes("17/11 Saída: bloco 1.402 entregue a Rute Santos (Vila Nova) registrou João da Silva · Tesouraria Geral"),
+  ok(t.includes("17/11 Saída: bloco 70.101 a 70.150 entregue a Rute Santos (Vila Nova) registrou João da Silva · Tesouraria Geral"),
     "local: a linha da saída com o nome da congregação, como a 1ª linha do aprovado (portão da parte 2, M6)", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 300));
   await fechar(s, "livro local notebook");
 
@@ -1162,11 +1181,11 @@ async function provarVazios() {
   });
   ok(ordem && ordem.busca < ordem.pilulas && ordem.larg >= 356 && ordem.alt >= 40, "geral celular: a procura largura inteira, acima das pílulas", ordem);
   const c0 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "99.999");
+  await digitar(s.page, "Procurar o bloco pelo número", "99.999");
   ok(await esperarPedido(s.api, "/api/financeiro/blocos", "GET", c0, 3000), "geral celular: a procura pede a lista");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(tem(t, "Nenhum bloco tem o número 99.999. Confira o número do bloco ou da folha."), "geral celular: a procura sem resultado", t.slice(0, 400));
+  ok(tem(t, "Nenhum bloco tem o recibo 99.999. Confira o número do recibo."), "geral celular: a procura sem resultado", t.slice(0, 400));
   await fechar(s, "vazios geral celular");
   // a área: o nome dela, sem o botão do livro; o quadro do lote sem apontar para o botão que ela não tem
   s = await abrir("area", "notebook", { vazio: true });
@@ -1203,21 +1222,21 @@ async function provarVazios() {
   // a procura sem resultado, no lugar da tabela
   s = await abrir("geral", "notebook");
   const b0 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "99.999");
+  await digitar(s.page, "Procurar o bloco pelo número", "99.999");
   ok(await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b0, 3000), "geral: a procura pede a lista");
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(tem(t, "Nenhum bloco tem o número 99.999. Confira o número do bloco ou da folha.") && !tem(t, "Nenhum bloco com essa procura"), "geral: a procura sem resultado (r30)", t.slice(0, 500));
-  // com uma pílula, o bloco pode existir em outra situação: a frase da r30 ("Nenhum bloco tem o número") seria falsa
+  ok(tem(t, "Nenhum bloco tem o recibo 99.999. Confira o número do recibo.") && !tem(t, "Nenhum bloco com essa procura"), "geral: a procura sem resultado (r30)", t.slice(0, 500));
+  // com uma pílula, o bloco pode existir em outra situação: a frase da r30 ("Nenhum bloco tem o recibo") seria falsa
   const b1 = pedidos(s.api, "/api/financeiro/blocos").length;
   await clicar(s.page, "Fechado");
   await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b1, 3000);
   const b2 = pedidos(s.api, "/api/financeiro/blocos").length;
-  await digitar(s.page, "Procurar pelo número", "1.401");
+  await digitar(s.page, "Procurar o bloco pelo número", "70.051");
   await esperarPedido(s.api, "/api/financeiro/blocos", "GET", b2, 3000);
   await calmo(s.page);
   t = await textoTela(s.page);
-  ok(!tem(t, "Nenhum bloco tem o número") && tem(t, "Nenhum bloco nesta situação com esse número.") && !tem(t, "Nenhum bloco com essa procura"),
+  ok(!tem(t, "Nenhum bloco tem o recibo") && tem(t, "Nenhum bloco nesta situação com esse número.") && !tem(t, "Nenhum bloco com essa procura"),
     "geral: a pílula com a procura não diz que o número não existe", t.slice(0, 500));
   await fechar(s, "procura sem resultado");
   // o livro no celular: até 3 números de página (o desenho da r30)
@@ -1251,7 +1270,7 @@ async function provarAviso() {
     await espera(400);   // a entrada (sobe 8 px) termina
     return medir(page);
   };
-  const FEITO = "Bloco 1.403 entregue a Vila Nova. Está no livro.";
+  const FEITO = "Bloco 70.151 a 70.200 entregue a Vila Nova. Está no livro.";
   // Finanças no notebook
   let s = await abrir("geral", "notebook");
   let m = await aviso(s.page, "financeiro", FEITO, "sucesso");
@@ -1318,7 +1337,7 @@ async function provarSaida() {
   const r1 = await folhaDaSaida(page, api, "70.160");
   ok(r1 && r1.busca.folha === "70160", "geral: qualquer folha do bloco puxa o bloco (o rastreio, só com os números)", r1 && r1.busca);
   let cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto === "Bloco 1.403 (veio sozinho): folhas 70.151 a 70.200 · chegou em 05/02/2026 · está na Tesouraria Geral", "geral: a caixa do bloco (verde-água)", cx);
+  ok(cx && !cx.erro && cx.texto === "Bloco 70.151 a 70.200 (veio sozinho) · chegou em 05/02/2026 · está na Tesouraria Geral", "geral: a caixa do bloco (verde-água)", cx);
   ok(!(await textoTela(page)).includes("Informe a primeira folha do bloco."), "geral: a mensagem da folha some quando a pessoa digita");
   const pc0 = pedidos(api, "/api/financeiro/blocos/para-saida").length;
   ok(await escolher(page, "Congregação", "Vila Nova"), "geral: escolher Vila Nova");
@@ -1348,9 +1367,9 @@ async function provarSaida() {
   const relido = await esperarPedido(api, "/api/financeiro/blocos/livro", "GET", lv);
   ok(relido && (!relido.busca.pagina || relido.busca.pagina === "1"), "geral: o livro volta à 1ª página", relido && relido.busca);
   await calmo(page);
-  ok((await ultimoAviso(page)) === "Bloco 1.403 entregue a Vila Nova. Está no livro.", "geral: a confirmação da r30", await ultimoAviso(page));
+  ok((await ultimoAviso(page)) === "Bloco 70.151 a 70.200 entregue a Vila Nova. Está no livro.", "geral: a confirmação da r30", await ultimoAviso(page));
   t = await textoTela(page);
-  ok(t.includes(`${hojeBrasilia().slice(8, 10)}/${hojeBrasilia().slice(5, 7)} Saída: bloco 1.403 entregue a Rute Santos (Vila Nova) registrou João da Silva · Tesouraria Geral`), "geral: a linha nova no alto do livro", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 300));
+  ok(t.includes(`${hojeBrasilia().slice(8, 10)}/${hojeBrasilia().slice(5, 7)} Saída: bloco 70.151 a 70.200 entregue a Rute Santos (Vila Nova) registrou João da Silva · Tesouraria Geral`), "geral: a linha nova no alto do livro", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 300));
   ok(t.includes("o bloco vai para uma congregação") && !(await caixaSaida(page)) && (await dataDe(page, "Data da entrega")) === hojeBrasilia()
     && (await page.evaluate(() => { const i = [...document.querySelectorAll("#financeiroRaiz input")].find((x) => x.offsetParent !== null && x.inputMode === "numeric"); return i ? i.value : null; })) === "",
     "geral: o formulário fica aberto e limpo, com a data de hoje (para o próximo bloco)");
@@ -1377,8 +1396,8 @@ async function provarSaida() {
   await clicar(page, "Registrar a saída");
   ok((await textoTela(page)).includes("Escreva o nome de quem recebeu o bloco.") && pedidos(api, "/api/financeiro/blocos/entregar", "POST").length === e2, "geral: sem o nome, a mensagem e nada grava");
   // a caixa em vermelho: o que não pode sair
-  for (const [folhaT, msg, desc] of [["70101", "O bloco 1.402 ainda não chegou da gráfica.", "o que não chegou"], ["68010", "O bloco 1.360 já saiu: está com Bela Vista desde 08/09/2026.", "o que já saiu"],
-    ["67001", "O bloco 1.340 voltou completo em 02/10/2026: não tem folha livre para sair.", "o que voltou completo"], ["5", "Nenhum bloco tem a folha 5.", "a folha que nenhum bloco tem"]]) {
+  for (const [folhaT, msg, desc] of [["70101", "O bloco 70.101 a 70.150 ainda não chegou da gráfica.", "o que não chegou"], ["68010", "O bloco 68.001 a 68.050 já saiu: está com Bela Vista desde 08/09/2026.", "o que já saiu"],
+    ["67001", "O bloco 67.001 a 67.050 voltou completo em 02/10/2026: não tem folha livre para sair.", "o que voltou completo"], ["5", "Nenhum bloco tem a folha 5.", "a folha que nenhum bloco tem"]]) {
     await folhaDaSaida(page, api, folhaT);
     cx = await caixaSaida(page);
     ok(cx && cx.erro && cx.texto === msg, `geral: a caixa em vermelho: ${desc}`, cx);
@@ -1389,7 +1408,7 @@ async function provarSaida() {
   // o bloco que voltou parcial: saem só as livres, pela primeira livre
   await folhaDaSaida(page, api, "64.401");
   cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto === "Bloco 1.288, parcial (veio sozinho): saem só as 15 livres, 64.436 a 64.450 (36ª a 50ª) · voltou de Vila Nova em 01/10 · está na Tesouraria Geral. As 35 usadas ficam no histórico, com Vila Nova.",
+  ok(cx && !cx.erro && cx.texto === "Bloco 64.401 a 64.450 (parcial, veio sozinho): saem só as 15 livres, 64.436 a 64.450 (36ª a 50ª) · voltou de Vila Nova em 01/10 · está na Tesouraria Geral. As 35 usadas ficam no histórico, com Vila Nova.",
     "geral: a caixa do bloco parcial", cx);
   await escolher(page, "Congregação", "Cidade Jardim");
   await espera(300);
@@ -1404,9 +1423,9 @@ async function provarSaida() {
   const ent3 = await esperarPedido(api, "/api/financeiro/blocos/entregar", "POST", e3);
   ok(ent3 && ent3.corpo.primeiraFolha === 64436 && ent3.corpo.congregacaoId === 6, "geral: o parcial sai pela primeira livre (64.436), não pela digitada", ent3 && ent3.corpo);
   await calmo(page);
-  ok((await ultimoAviso(page)) === "Bloco 1.288 (64.436 a 64.450) entregue a Cidade Jardim. Está no livro.", "geral: a confirmação do parcial diz as folhas", await ultimoAviso(page));
+  ok((await ultimoAviso(page)) === "Bloco 64.401 a 64.450 (folhas 64.436 a 64.450) entregue a Cidade Jardim. Está no livro.", "geral: a confirmação do parcial diz as folhas", await ultimoAviso(page));
   t = await textoTela(page);
-  ok(t.includes("Saída: bloco 1.288, parcial, entregue a Davi Moura (Cidade Jardim) só as folhas 64.436 a 64.450 (36ª a 50ª) · registrou João da Silva"), "geral: a linha do livro da saída parcial", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 300));
+  ok(t.includes("Saída: bloco 64.401 a 64.450, parcial, entregue a Davi Moura (Cidade Jardim) só as folhas 64.436 a 64.450 (36ª a 50ª) · registrou João da Silva"), "geral: a linha do livro da saída parcial", t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 300));
   await fechar(s, "saída geral notebook");
 
   // da aba Folhas: o bloco parcial na Geral abre a saída já com ele
@@ -1414,14 +1433,14 @@ async function provarSaida() {
   ({ page, api } = s);
   await clicar(page, "Folhas do bloco");
   await abrirSeletor(page);
-  await escolherNoSeletor(page, "Bloco 1.288");
+  await escolherNoSeletor(page, "64.401 a 64.450");
   const rs0 = pedidos(api, "/api/financeiro/blocos/rastreio").length;
   ok(await clicar(page, "Registrar saída"), "estoque: o botão \"Registrar saída\" do bloco parcial");
   const rs1 = await esperarPedido(api, "/api/financeiro/blocos/rastreio", "GET", rs0);
   ok(rs1 && rs1.busca.folha === "64436", "estoque: o livro abre a saída já com a primeira livre", rs1 && rs1.busca);
   await calmo(page);
   cx = await caixaSaida(page);
-  ok(cx && /^Bloco 1\.288, parcial/.test(cx.texto), "estoque: a caixa do parcial aparece sozinha", cx);
+  ok(cx && cx.texto.startsWith("Bloco 64.401 a 64.450 (parcial"), "estoque: a caixa do parcial aparece sozinha", cx);
   await fechar(s, "saída estoque notebook");
 
   // a área e a congregação não registram saída
@@ -1447,7 +1466,7 @@ async function provarSaida() {
   ok(t.includes("Entregue por João da Silva (quem está entrando).") && !t.includes("Tesouraria Geral (quem está entrando)"), "celular: \"Entregue por\" é a linha embaixo do botão");
   await folhaDaSaida(page, api, "70151");
   cx = await caixaSaida(page);
-  ok(cx && cx.texto === "Bloco 1.403 (veio sozinho): folhas 70.151 a 70.200 · chegou em 05/02/2026 · na Tesouraria Geral", "celular: a caixa curta", cx);
+  ok(cx && cx.texto === "Bloco 70.151 a 70.200 (veio sozinho) · chegou em 05/02/2026 · na Tesouraria Geral", "celular: a caixa curta", cx);
   await escolher(page, "Congregação", "Vila Nova");
   await espera(300);
   ch = await chave(page);
@@ -1462,7 +1481,7 @@ async function provarSaida() {
   t = await textoTela(page);
   ok(t.includes("O livro") && t.includes("Registrar entrada") && !t.includes("Primeira folha do bloco"), "celular: depois de registrar, o formulário fecha e o livro volta", t.slice(0, 500));
   ok(/\bouro\b/.test(await classeDoBotao(page, "Registrar saída")), "celular: a saída fica dourada (r30Botoes)");
-  ok((await ultimoAviso(page)) === "Bloco 1.403 entregue a Vila Nova. Está no livro.", "celular: a confirmação", await ultimoAviso(page));
+  ok((await ultimoAviso(page)) === "Bloco 70.151 a 70.200 entregue a Vila Nova. Está no livro.", "celular: a confirmação", await ultimoAviso(page));
   await clicar(page, "Registrar saída");
   ok(await page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button[aria-label=Fechar]"); if (!b) return false; b.click(); return true; }), "celular: o X do formulário");
   await calmo(page);
@@ -1511,7 +1530,7 @@ async function provarRastreioVelho() {
   const r0 = pedidos(api, "/api/financeiro/blocos/rastreio").length;
   let v = await trocarEClicar(page, "Primeira folha do bloco", "64.436", "Registrar a saída");
   ok(v && v.desligado, "saída: trocou o número, o botão fica parado até o bloco novo chegar", v);
-  ok(v && !(v.caixa || "").includes("1.403"), "saída: a caixa do bloco anterior some na troca", v);
+  ok(v && !(v.caixa || "").includes("70.151"), "saída: a caixa do bloco anterior some na troca", v);
   await espera(250);
   ok(pedidos(api, "/api/financeiro/blocos/entregar", "POST").length === e0, "saída: o clique antes do rastreio novo não grava o bloco anterior",
     pedidos(api, "/api/financeiro/blocos/entregar", "POST").slice(e0).map((p) => p.corpo));
@@ -1519,7 +1538,7 @@ async function provarRastreioVelho() {
   ok(rn && rn.busca.folha === "64436", "saída: o rastreio do número novo", rn && rn.busca);
   await calmo(page);
   const cx = await caixaSaida(page);
-  ok(cx && !cx.erro && cx.texto.startsWith("Bloco 1.288"), "saída: com o bloco novo, a caixa dele", cx);
+  ok(cx && !cx.erro && cx.texto.startsWith("Bloco 64.401 a 64.450"), "saída: com o bloco novo, a caixa dele", cx);
   await clicar(page, "Registrar a saída");
   const ent = await esperarPedido(api, "/api/financeiro/blocos/entregar", "POST", e0);
   ok(ent && ent.corpo.primeiraFolha === 64436 && ent.corpo.folha === 64436, "saída: grava o bloco do número digitado, com a folha digitada junto", ent && ent.corpo);
@@ -1534,7 +1553,7 @@ async function provarRastreioVelho() {
   const r1 = pedidos(api, "/api/financeiro/blocos/rastreio").length;
   v = await trocarEClicar(page, "Primeira folha do bloco", "66.001", "Registrar a entrada");
   ok(v && v.desligado, "entrada: trocou o número, o botão fica parado até o bloco novo chegar", v);
-  ok(v && !(v.caixa || "").includes("1.360"), "entrada: a caixa do bloco anterior some na troca", v);
+  ok(v && !(v.caixa || "").includes("68.001"), "entrada: a caixa do bloco anterior some na troca", v);
   await espera(250);
   ok(pedidos(api, "/api/financeiro/blocos/devolver", "POST").length === d0, "entrada: o clique antes do rastreio novo não devolve o bloco anterior",
     pedidos(api, "/api/financeiro/blocos/devolver", "POST").slice(d0).map((p) => p.corpo));
@@ -1542,7 +1561,7 @@ async function provarRastreioVelho() {
   ok(rn2 && rn2.busca.folha === "66001", "entrada: o rastreio do número novo", rn2 && rn2.busca);
   await calmo(page);
   const cx2 = await caixaSaida(page);
-  ok(cx2 && !cx2.erro && cx2.texto.startsWith("Bloco 1.320"), "entrada: com o bloco novo, a caixa dele", cx2);
+  ok(cx2 && !cx2.erro && cx2.texto.startsWith("Bloco 66.001 a 66.050"), "entrada: com o bloco novo, a caixa dele", cx2);
   await escolher(page, "Devolvido por", "Rute Santos · tesoureira de Vila Nova");
   await clicar(page, "Registrar a entrada");
   const dv = await esperarPedido(api, "/api/financeiro/blocos/devolver", "POST", d0);
@@ -1558,6 +1577,10 @@ async function provarRastreioVelho() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   try {
+    if (!SO || SO === "painel") {
+      console.log("O Painel de Finanças (#323)");
+      await provarPainel({ abrir, fechar, ok, calmo, pedidos, textoTela, clicar });
+    }
     if (!SO || SO === "folhas") { console.log("Folhas do bloco"); await provarFolhas(); }
     if (!SO || SO === "desfazer") { console.log("Desfazer e o histórico da folha"); await provarDesfazer(); }
     if (!SO || SO === "livro") { console.log("Livro de entrada e saída"); await provarLivro(); }
@@ -1568,6 +1591,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lancamentos") {
       console.log("Lançar dízimos e ofertas");
       await provarLancamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "apossalvar") {
+      console.log("Lançamentos: do Salvar até a planilha nova chegar (#326) e o dia escolhido (#329)");
+      await provarAposSalvar({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, clicar });
     }
     if (!SO || SO === "dizimos") {
       console.log("O dízimo digital (Pix ligado à folha do recibo de papel)");
@@ -1592,10 +1619,6 @@ async function provarRastreioVelho() {
     if (!SO || SO === "saldos") {
       console.log("O saldo de cada congregação na Geral");
       await provarSaldos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
-    }
-    if (!SO || SO === "aberturas") {
-      console.log("Os saldos de abertura");
-      await provarAberturas({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "departamentos") {
       console.log("Os departamentos e as secretarias");
@@ -1644,6 +1667,18 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lotes") {
       console.log("O lote da gráfica (#155: o cadastro e a chegada com os números pulados) e o Imprimir do recibo");
       await provarLotes({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "busca") {
+      console.log("A busca do alto e o Financeiro novo (#317)");
+      await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "ordem") {
+      console.log("O seletor das congregações na ordem do número (#332)");
+      await provarOrdem({ abrir, fechar, ok, calmo, espera });
+    }
+    if (!SO || SO === "jaentregues") {
+      console.log("Os blocos que já estão na congregação (#316)");
+      await provarJaEntregues({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar, escolher, infoFolha });
     }
   } finally {
     await nav.close();

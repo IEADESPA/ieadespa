@@ -28,6 +28,12 @@ function ehGeral(usuario) {
   return auth.concessoesDaVisao(usuario).some(concessaoGeral);
 }
 
+/** o nível da pessoa no Financeiro: o da tesouraria; sem ela, o das despesas; ou null */
+function nivelNoFinanceiro(sessao) {
+  const visao = auth.visaoDaPermissao(sessao, ["financeiro", "financeiro_ver"]) || auth.visaoDaPermissao(sessao, ["despesas", "despesas_ver"]);
+  return (visao && visao.nivel) || null;
+}
+
 // Porta de rota institucional. `permissao`: texto, lista (qualquer uma) ou null/undefined (só login). Devolve a visão da sessão SÓ com as concessões do nível
 // geral que têm a permissão (ou null, e já deixa context.res preenchido).
 function exigirGeral(req, context, permissao) {
@@ -146,4 +152,4 @@ async function condicaoSqlEscopoCongregacao(pool, usuario, pedido, colCongregaca
   return `${colCongregacaoId} IN (SELECT CAST(value AS INT) FROM OPENJSON(@${nomeParametro}))`;
 }
 
-module.exports = { ehGeral, exigirGeral, visaoPelaCongregacao, ageNaCongregacao, noEscopoDaPessoa, carregarPessoa, pessoaAlcancavel, filtrarPorEscopo, congregacaoNoEscopo, condicaoSqlEscopoPessoa, condicaoSqlEscopoCongregacao, FORA_DO_ESCOPO, MSG_GERAL };
+module.exports = { ehGeral, nivelNoFinanceiro, exigirGeral, visaoPelaCongregacao, ageNaCongregacao, noEscopoDaPessoa, carregarPessoa, pessoaAlcancavel, filtrarPorEscopo, congregacaoNoEscopo, condicaoSqlEscopoPessoa, condicaoSqlEscopoCongregacao, FORA_DO_ESCOPO, MSG_GERAL };

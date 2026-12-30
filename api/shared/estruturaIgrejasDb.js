@@ -55,7 +55,7 @@ async function numerosOcupados(rq, { travar = false, cede = "" } = {}) {   // `c
 
 // ---------- as áreas e os números (r35AreasGeral; só a Geral) ----------
 async function areasDaGeral(pool, hoje) {
-  const [areas, congs, pastores, dirigentes, acima, excluidas, ocupados] = await Promise.all([
+  const [areas, congs, pastores, dirigentes, acima, excluidas, fechadas, ocupados] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
     pool.request().query(`SELECT CongregacaoId, Nome, Numero, AreaId, AbertaEm FROM Congregacoes WHERE Ativa = 1`),
     cargosDeHoje(pool, "AREA", "Pastor de área", hoje),
@@ -65,6 +65,8 @@ async function areasDaGeral(pool, hoje) {
       + (SELECT COUNT(*) FROM Distritos WHERE Ativo = 1) AS Ligados`),
     // as excluídas (#333): só aqui, para a Geral trazer de volta
     pool.request().query(`SELECT CongregacaoId, Nome, Numero, ExcluidaEm FROM Congregacoes WHERE ExcluidaEm IS NOT NULL`),
+    // as fechadas, também a inativa de antes da tela de fechar (sem FechadaEm): guardam o número, e daqui a Geral as exclui
+    pool.request().query(`SELECT CongregacaoId, Nome, Numero, FechadaEm FROM Congregacoes WHERE Ativa = 0 AND ExcluidaEm IS NULL`),
     numerosOcupados(() => pool.request())
   ]);
   const todas = congs.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: num(c.Numero), areaId: c.AreaId || null,
@@ -80,7 +82,8 @@ async function areasDaGeral(pool, hoje) {
     areas: lista,
     semArea: todas.filter((c) => !c.areaId).map(({ areaId, ...c }) => { void areaId; return c; }),
     niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 },
-    excluidas: excluidas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), excluidaEm: iso(c.ExcluidaEm) })).sort(porNumero)
+    excluidas: excluidas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), excluidaEm: iso(c.ExcluidaEm) })).sort(porNumero),
+    fechadas: fechadas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), fechadaEm: iso(c.FechadaEm) })).sort(porNumero)
   };
 }
 

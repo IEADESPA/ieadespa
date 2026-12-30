@@ -23,6 +23,8 @@ export interface AreasDaGeral {
   readonly niveisAcima: { readonly ligados: number };
   /** as que a Geral excluiu (#333): só aqui, para trazer de volta */
   readonly excluidas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly excluidaEm: string }[];
+  /** as fechadas, que guardam o número delas; sem a data, a que já estava inativa antes da tela de fechar */
+  readonly fechadas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly fechadaEm: string | null }[];
 }
 
 export interface PontoQuePodeVirar {
@@ -188,7 +190,7 @@ export type DesceUm = LugarCurto & { readonly de: number; readonly para: number;
 /** excluir a congregação desativada e vazia (#333): `tem`, o que ela ainda tem (vazio = pode excluir) */
 export interface FormExcluir {
   readonly hoje: string;
-  readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null };
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null; readonly fechada: boolean };
   readonly sede: boolean;
   readonly tem: readonly { readonly chave: string; readonly texto: string }[];
   readonly numeracao: readonly DesceUm[];

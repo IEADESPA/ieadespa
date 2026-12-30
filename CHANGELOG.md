@@ -54,7 +54,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   - **As outras descem um número, na hora:** sai a 12, a 13 vira 12, e assim até o fim, também no número escrito no nome. Antes da senha, a
     tela diz quantas descem e mostra o antes e o depois. A que volta entra no fim da lista, com o próximo número.
   - **"Fechar ou juntar" não mexe mais na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras
-    desciam no dia seguinte). Se depois outra for excluída, a fechada desce junto.
+    desciam no dia seguinte). Se depois outra for excluída, a fechada desce junto. As fechadas aparecem em **Áreas e números**, no cartão
+    **Fechadas**, de onde também se excluem.
   - **Na importação, vale o nome da congregação**, e não o número: a planilha feita antes de excluir continua servindo. A linha que só traz o
     número, ou que está numa congregação excluída, fica de fora, e a prévia avisa.
 

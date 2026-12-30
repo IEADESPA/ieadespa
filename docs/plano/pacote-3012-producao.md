@@ -27,7 +27,7 @@ na main.
   da Geral continua vendo todas. A receita acessória entra na congregação de quem registra. Sem migração.
 - **Excluir a congregação desativada (#333):** a Geral tira do sistema a congregação desativada e vazia, com a senha; as outras descem um
   número, também no nome. Nada se apaga, e dá para **Trazer de volta**. **Fechar ou juntar** não muda o número de ninguém: a fechada guarda o
-  dela. Migração 512.
+  dela e aparece em **Fechadas**, na tela Áreas e números, com o **Excluir**. Migração 512.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v175`.

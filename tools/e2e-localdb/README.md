@@ -603,6 +603,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
 - **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
-  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída);
-  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **216/216**.
+  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída); a inativa antiga;
+  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **224/224**.
   O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.

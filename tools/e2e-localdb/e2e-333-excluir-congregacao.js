@@ -368,6 +368,31 @@ async function principal() {
   ok(r.status === 200 && r.body.desceram === 3 && xc.Em === hoje && xc.FechadaEm === null && (await linha(F.B.id)).Numero === F.B.numero - 1 && await semBuraco(), "excluir a própria fechada, vazia: as de cima descem", JSON.stringify([r.body, xc]));
   for (const x of [nv, F.E, F.D, F.B]) ok((await I("geral", "POST", "excluir", x.id, { senha: SENHA })).status === 200, "sai também (para o roteiro continuar)");
   ok(await semBuraco(), "no fim, sem buraco", JSON.stringify(await abertas()));
+
+  console.log("== a inativa antiga, que nunca passou pela tela de fechar ==");
+  // como na produção: a coluna vazia e o número só no nome, Ativa = 0, sem data de fechamento
+  const V = {};
+  for (const k of ["X", "Y", "Z"]) V[k] = await nova(`Antiga ${k}`);
+  for (const k of ["X", "Y"]) await q("UPDATE Congregacoes SET Ativa = 0, Numero = NULL, Nome = @i WHERE CongregacaoId = @c; UPDATE FinCentrosCusto SET Nome = @i WHERE CongregacaoId = @c", { i: `${V[k].numero} - Antiga ${k} ${T}`, c: V[k].id });
+  const noCartao = async () => (await I("geral", "GET", "areas")).body.fechadas;
+  let cartao = await noCartao();
+  ok(["X", "Y"].every((k) => cartao.some((x) => x.id === V[k].id && x.numero === V[k].numero && x.fechadaEm === null)) && !cartao.some((x) => x.id === V.Z.id || x.id === F.C.id),
+    "as inativas aparecem entre as fechadas, com o número do nome; a aberta e a excluída não", JSON.stringify(cartao));
+  await novaSessao("local");   // o fechamento pela rotina derrubou a dela
+  ok((await I("local", "GET", "areas")).status === 403, "a lista é só da Geral");
+  await pess(997390, `Pessoa da Antiga ${T}`, V.Y.id);
+  r = await I("geral", "GET", "excluir", V.Y.id);
+  const comGente = await I("geral", "POST", "excluir", V.Y.id, { senha: SENHA });
+  ok(r.status === 200 && r.body.congregacao.fechada === true && r.body.tem.map((x) => x.texto).join() === "1 pessoa no cadastro" && comGente.status === 409 && /1 pessoa no cadastro/.test(comGente.body.mensagem)
+    && (await noCartao()).some((x) => x.id === V.Y.id), "a inativa com gente: a tela diz o motivo, e a exclusão recusa", JSON.stringify([r.body, comGente.body]));
+  r = await I("geral", "POST", "excluir", V.X.id, { senha: SENHA });
+  const vy = await linha(V.Y.id), vz = await linha(V.Z.id);
+  ok(r.status === 200 && r.body.desceram === 2 && vy.Numero === null && vy.Nome === `${V.Y.numero - 1} - Antiga Y ${T}` && vy.Ativa === 0 && vz.Numero === V.Z.numero - 1, "a inativa vazia sai, e as de cima descem (a inativa e a aberta)", JSON.stringify([r.body, vy, vz]));
+  cartao = await noCartao();
+  ok(!cartao.some((x) => x.id === V.X.id) && cartao.some((x) => x.id === V.Y.id && x.numero === V.Y.numero - 1), "e sai do cartão das fechadas", JSON.stringify(cartao));
+  await q("UPDATE MembroReferencia SET CongregacaoId = @c WHERE MembroId = 997390", { c: casa });
+  for (const x of [V.Y, V.Z]) ok((await I("geral", "POST", "excluir", x.id, { senha: SENHA })).status === 200, "sem a pessoa, sai também (para o roteiro continuar)");
+  ok(await semBuraco(), "no fim, sem buraco", JSON.stringify(await abertas()));
   const g2 = [await linha(G.b.id), await linha(G.d.id)];
   ok(g2[0].Nome === `${G.b.numero - 1} - Gêmea ${T}` && g2[1].Nome === `${G.d.numero - 2} - Gêmea ${T}` && g2[1].Numero === g2[0].Numero + 1, "as duas de mesmo nome em fila: cada uma com o seu número", JSON.stringify(g2));
   ok((await linha(G.e.id)).Nome === `Só Coluna ${T}` && (await linha(G.e.id)).Numero === G.e.numero - 2 && (await linha(G.g.id)).Numero === null

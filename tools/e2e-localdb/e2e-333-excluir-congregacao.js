@@ -3,7 +3,10 @@
 //  - só a Geral, com a SENHA; a que não existe tem a MESMA resposta 403 para quem não pode; a senha errada e o lixo não gravam nada, nunca 500;
 //  - a vazia sai (o que o sistema criou não conta) e some das listas, do site, do mapa e das contagens; nada se apaga; as sessões caem, menos a de quem fez;
 //  - cada caso de não vazia é recusado, com o que falta (pessoa, cargo, ponto, dinheiro, bloco, pedido, mudança marcada, outros), e nada muda; a Sede nunca;
-//  - trazer de volta religa o centro, o órgão, a área e o número; a congregação nova não repete número (nem com o número só no nome);
+//  - as outras DESCEM um número na hora, na coluna e no começo do nome (com o centro de custo, o órgão e o período), sem buraco nem repetido: três seguidas em
+//    ordens diferentes, duas ao mesmo tempo, nomes iguais em fila, número só na coluna ou só no nome, e a que cede o nome;
+//  - trazer de volta religa o centro, o órgão e a área e a põe no fim da lista, com o próximo número;
+//  - a planilha escrita ANTES das exclusões: cada pessoa cai na congregação do NOME, nunca na que herdou o número;
 //  - dois ao mesmo tempo: duas exclusões, uma só vale; uma pessoa entrando na hora, a exclusão espera e recusa; a volta e a nova, números diferentes;
 //  - a importação avisa quem está numa excluída (na prévia e na que foi excluída depois da prévia) e não cria a pessoa nela.
 // `BASE=cenario-509 bash rodar.sh roteiro e2e-333-excluir-congregacao.js`
@@ -201,14 +204,14 @@ async function principal() {
   const depois = await onde();
   for (const k of Object.keys(depois)) ok(!depois[k].includes(nomeV) && depois[k].length > 2, `depois: não aparece em ${k}`, depois[k].slice(0, 200));
   const a2 = (await I("geral", "GET", "areas")).body;
-  ok(a2.numeros.congregacoes === numerosAntes.congregacoes - 1 && a2.numeros.proximo === numerosAntes.proximo, "uma a menos na contagem; o próximo número é o mesmo", JSON.stringify([numerosAntes, a2.numeros]));
+  ok(a2.numeros.congregacoes === numerosAntes.congregacoes - 1 && a2.numeros.proximo === numerosAntes.proximo - 1, "uma a menos na contagem, e o próximo número desce junto", JSON.stringify([numerosAntes, a2.numeros]));
   ok(a2.excluidas.length === 1 && a2.excluidas[0].id === vazia.id && a2.excluidas[0].excluidaEm === hoje && !JSON.stringify(a2.areas).includes(nomeV), "a Geral a vê só entre as excluídas", JSON.stringify(a2.excluidas));
   ok((await I("geral", "POST", "excluir", vazia.id, { senha: SENHA })).status === 409, "excluir de novo: 409");
   ok((await I("geral", "GET", "excluir", vazia.id)).status === 404 && (await I("geral", "GET", "juntar", vazia.id)).status === 404, "a tela dela não abre mais (404)");
   r = await nova("Vazia");
   ok(r.r.status === 409 && /excluídas/.test(r.r.body.mensagem), "criar outra com o mesmo nome: a resposta aponta para o \"Trazer de volta\"", JSON.stringify(r.r.body));
   const depoisDela = await nova("Depois Dela");
-  ok(depoisDela.numero === base + 3, "a nova não pega o número da excluída nem de ninguém", depoisDela.numero);
+  ok((await linha(cheia.id)).Numero === base + 1 && depoisDela.numero === base + 2, "a que vinha depois desceu um número, e a nova entra no fim, sem buraco", JSON.stringify([(await linha(cheia.id)).Numero, depoisDela.numero]));
   await require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha);
   for (const n of [412]) await L.aplicarMigracao(n);
   ok((await linha(vazia.id)).Ativa === 0 && await escalar("SELECT COUNT(*) FROM FinCentrosCusto WHERE CongregacaoId = @c AND Ativo = 1", { c: vazia.id }) === 0, "a rotina das 7h e as migrações do deploy não a trazem de volta");
@@ -217,10 +220,10 @@ async function principal() {
   ok((await I("geral", "POST", "trazer", vazia.id, { senha: "errada" })).status === 422, "a senha errada: 422");
   await senhaDePe();
   r = await I("geral", "POST", "trazer", vazia.id, { senha: SENHA });
-  ok(r.status === 200 && r.body.numero === vazia.numero && r.body.numeroNovo === false, "voltou, com o número dela", JSON.stringify(r.body));
+  ok(r.status === 200 && r.body.numero === base + 3, "voltou, com o próximo número, no fim da lista", JSON.stringify(r.body));
   await semTransacao("trazer de volta");
   v = await linha(vazia.id);
-  ok(v.Ativa === 1 && v.Em === null && v.ExcluidaPor === null && v.Numero === vazia.numero && v.AreaId === area, "aberta, na mesma área", JSON.stringify(v));
+  ok(v.Ativa === 1 && v.Em === null && v.ExcluidaPor === null && v.Numero === base + 3 && v.AreaId === area, "aberta, na mesma área", JSON.stringify(v));
   ok(await escalar("SELECT COUNT(*) FROM FinCentrosCusto WHERE CongregacaoId = @c AND Ativo = 1", { c: vazia.id }) === 1
     && await escalar("SELECT COUNT(*) FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @c AND Ativo = 1", { c: vazia.id }) >= 1
     && await escalar("SELECT COUNT(*) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c AND DataFim IS NULL", { c: vazia.id }) === 1
@@ -229,17 +232,85 @@ async function principal() {
   const volta = await onde();
   ok(Object.entries(volta).every(([k, t]) => t.includes(nomeV) === antes[k].includes(nomeV)), "aparece de novo onde aparecia");
   ok((await I("geral", "POST", "trazer", vazia.id, { senha: SENHA })).status === 409, "trazer de novo: 409");
-  // a que guarda o número só no nome, e a excluída há tempo com o número já usado por outra
+  // a que guarda o número só no nome, e a excluída há tempo
   ok((await I("geral", "POST", "excluir", soNome, { senha: SENHA })).status === 200, "a do número só no nome também sai");
   r = await I("geral", "POST", "trazer", soNome, { senha: SENHA });
-  ok(r.status === 200 && r.body.numero === base && (await linha(soNome)).Numero === null, "e volta com o número continuando só no nome", JSON.stringify(r.body));
+  ok(r.status === 200 && r.body.numero === base + 3 && (await linha(soNome)).Numero === null && (await linha(soNome)).Nome === `${base + 3} - Só no Nome ${T}`, "e volta no fim, com o número continuando só no nome", JSON.stringify(r.body));
   await I("geral", "POST", "excluir", vazia.id, { senha: SENHA });
   await q("UPDATE Congregacoes SET ExcluidaEm = '2026-01-10' WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataInicio = '2025-01-01', DataFim = '2026-01-10' WHERE CongregacaoId = @c; UPDATE EstruturaNumeroPeriodos SET Desde = '2025-01-01', Ate = '2026-01-10' WHERE CongregacaoId = @c", { c: vazia.id });
-  await q("UPDATE Congregacoes SET Numero = @n WHERE CongregacaoId = @c", { n: vazia.numero, c: cheia.id });
   r = await I("geral", "POST", "trazer", vazia.id, { senha: SENHA });
-  ok(r.status === 200 && r.body.numeroNovo === true && r.body.numero === base + 4, "o número dela já é de outra: volta com o próximo, e a resposta avisa", JSON.stringify(r.body));
+  ok(r.status === 200 && r.body.numero === base + 3, "a excluída há tempo também volta no fim", JSON.stringify(r.body));
   ok(await escalar("SELECT COUNT(*) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c", { c: vazia.id }) === 2, "o tempo em que esteve excluída fica na história da área");
-  await q("UPDATE Congregacoes SET Numero = @n WHERE CongregacaoId = @c", { n: cheia.numero, c: cheia.id });
+
+  console.log("== as outras descem um número ==");
+  // como na produção: o número no começo do nome; uma só com a coluna (criada pela tela), uma só com o nome, e duas com o mesmo nome em fila
+  const abertas = async () => (await q("SELECT CongregacaoId, Nome, Numero FROM Congregacoes WHERE Ativa = 1")).map((x) => ({ id: x.CongregacaoId, nome: x.Nome, coluna: x.Numero,
+    noNome: (/^(\d+) - /.exec(x.Nome) || [])[1] ? Number(/^(\d+) - /.exec(x.Nome)[1]) : null }));
+  const semBuraco = async () => {
+    const l = (await abertas()).filter((x) => (x.coluna ?? x.noNome) >= base);
+    const n = l.map((x) => x.coluna ?? x.noNome).sort((a, b) => a - b);
+    return n.every((x, i) => x === base + i) && l.every((x) => x.coluna === null || x.noNome === null || x.coluna === x.noNome);
+  };
+  const G = {};
+  for (const [k, nome] of [["a", "Peniel"], ["b", "Gêmea"], ["c", "Ebenézer"], ["d", "Gêmea2"], ["e", "Só Coluna"], ["f", "Betânia"], ["g", "Só Nome"], ["h", "Moriá"], ["i", "Sinai"]]) {
+    G[k] = await nova(nome);
+    if (k === "e") continue;
+    const inteiro = `${G[k].numero} - ${nome.replace("2", "")} ${T}`;
+    await q(`UPDATE Congregacoes SET Nome = @i WHERE CongregacaoId = @c; UPDATE FinCentrosCusto SET Nome = @i WHERE CongregacaoId = @c;
+      UPDATE OrgaosLocais SET Nome = N'Junta de Articulação Institucional — ' + @i WHERE Nivel = 1 AND ReferenciaId = @c;`, { i: inteiro, c: G[k].id });
+  }
+  await q("UPDATE Congregacoes SET Numero = NULL WHERE CongregacaoId = @c", { c: G.g.id });
+  // dois órgãos que não são da congregação h, com o nome dela no fim: não podem mudar
+  const nomeH = (await linha(G.h.id)).Nome;
+  await q(`INSERT INTO OrgaosLocais (Sigla, Nome, Nivel, ReferenciaId, Ativo) VALUES (N'E333', @n, 2, @h, 1), (N'E333', @n, 1, @s, 1)`, { n: `Outro órgão — ${nomeH}`, h: G.h.id, s: casa });
+  ok(await semBuraco(), "antes: a numeração sem buraco", JSON.stringify(await abertas()));
+   const planilha = ["MATRÍCULA;NOME;IGREJA"];
+  const naPlanilha = [];
+  for (const [i, k] of ["a", "b", "c", "e", "f", "g", "h", "i"].entries()) {
+    const nome = (await linha(G[k].id)).Nome;
+    planilha.push(`${997360 + i};Pessoa ${"ABCDEFGH"[i]} Planilha;IEADESPA - ${nome.toUpperCase()}`);
+    naPlanilha.push({ k, mat: 997360 + i });
+  }
+  planilha.push(`997370;Pessoa Numero Planilha;IEADESPA - ${G.h.numero}`, `997371;Pessoa Sem Numero Planilha;IEADESPA - Moriá ${T}`);
+  const excluirVendo = async (k, rotulo) => {
+    const f = (await I("geral", "GET", "excluir", G[k].id)).body.numeracao;
+    const tinha = await abertas();
+    const x = await I("geral", "POST", "excluir", G[k].id, { senha: SENHA });
+    const depoisD = new Map((await abertas()).map((y) => [y.id, y]));
+    ok(x.status === 200 && x.body.desceram === f.length && f.length > 0 && f.every((y) => y.para === y.de - 1 && (depoisD.get(y.id).coluna ?? depoisD.get(y.id).noNome) === y.para)
+      && tinha.filter((y) => y.id !== G[k].id && !f.some((z) => z.id === y.id)).every((y) => depoisD.get(y.id).nome === y.nome && depoisD.get(y.id).coluna === y.coluna),
+    `${rotulo}: desceram as ${f.length} que a tela mostrou, e só elas`, JSON.stringify([x.status, x.body, f]));
+    ok(await semBuraco(), `${rotulo}: sem buraco e sem repetido, na coluna e no nome`, JSON.stringify(await abertas()));
+  };
+  // três seguidas, em ordens diferentes: do meio, uma maior e uma menor
+  await excluirVendo("c", "a do meio (a Gêmea de baixo passa a ter o número dela; a troca é em fila)");
+  await excluirVendo("f", "depois, uma maior");
+  await excluirVendo("a", "depois, uma menor");
+  await semTransacao("as três exclusões");
+  const g2 = [await linha(G.b.id), await linha(G.d.id)];
+  ok(g2[0].Nome === `${G.b.numero - 1} - Gêmea ${T}` && g2[1].Nome === `${G.d.numero - 2} - Gêmea ${T}` && g2[1].Numero === g2[0].Numero + 1, "as duas de mesmo nome em fila: cada uma com o seu número", JSON.stringify(g2));
+  ok((await linha(G.e.id)).Nome === `Só Coluna ${T}` && (await linha(G.e.id)).Numero === G.e.numero - 2 && (await linha(G.g.id)).Numero === null
+    && (await linha(G.g.id)).Nome === `${G.g.numero - 3} - Só Nome ${T}`, "a que só tem a coluna desce nela; a que só tem o nome desce nele", JSON.stringify([await linha(G.e.id), await linha(G.g.id)]));
+  const h = await linha(G.h.id);
+  ok(await escalar("SELECT Nome FROM FinCentrosCusto WHERE CongregacaoId = @c", { c: G.h.id }) === h.Nome
+    && await escalar("SELECT Nome FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @c", { c: G.h.id }) === `Junta de Articulação Institucional — ${h.Nome}`, "o centro de custo e o órgão dela acompanham o nome");
+  ok(await escalar("SELECT COUNT(*) FROM OrgaosLocais WHERE Sigla = N'E333' AND Nome = @n", { n: `Outro órgão — ${nomeH}` }) === 2, "o órgão de uma área e o de outra congregação, com o mesmo texto no nome, não mudam");
+  const ph = await q("SELECT Numero, CONVERT(char(10), Desde, 23) AS Desde, Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c", { c: G.h.id });
+  ok(ph.length === 1 && ph[0].Numero === h.Numero && ph[0].Desde === hoje && ph[0].Ate === null, "aberta hoje mesmo: o período do número muda no lugar", JSON.stringify(ph));
+  // o período de quem já existia: o de antes acaba ontem e o novo começa hoje
+  await q("UPDATE EstruturaNumeroPeriodos SET Desde = '2020-01-01' WHERE CongregacaoId = @c", { c: G.i.id });
+  const ni = (await linha(G.i.id)).Numero;
+  // o nome que a de baixo vai pegar está numa que já saiu: a que saiu cede
+  await q("INSERT INTO Congregacoes (Nome, Ativa, ExcluidaEm, ExcluidaPor) VALUES (@n, 0, @h, @g)", { n: `${ni - 1} - Sinai ${T}`, h: hoje, g: M.geral });
+  await excluirVendo("h", "a quarta, com o nome novo já numa excluída");
+  const pi = await q("SELECT Numero, CONVERT(char(10), Desde, 23) AS Desde, CONVERT(char(10), Ate, 23) AS Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c ORDER BY Desde", { c: G.i.id });
+  const ontem = new Date(Date.parse(hoje + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
+  ok(pi.length === 2 && pi[0].Numero === ni && pi[0].Ate === ontem && pi[1].Numero === ni - 1 && pi[1].Desde === hoje && pi[1].Ate === null, "o número de cada época: o de antes até ontem, o novo desde hoje", JSON.stringify(pi));
+  ok((await linha(G.i.id)).Nome === `${ni - 1} - Sinai ${T}` && await escalar("SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 0 AND Nome LIKE @n", { n: `${ni - 1} - Sinai ${T} (desativada, código %` }) === 1, "o nome é da aberta; a que saiu cede");
+  r = await I("geral", "POST", "trazer", G.h.id, { senha: SENHA });
+  const hv = await linha(G.h.id);
+  ok(r.status === 200 && r.body.numero === hv.Numero && hv.Nome === `${hv.Numero} - Moriá ${T}` && r.body.congregacao === hv.Nome && hv.Numero === Math.max(...(await abertas()).map((x) => x.coluna ?? x.noNome ?? 0))
+    && await semBuraco() && await escalar("SELECT Nome FROM FinCentrosCusto WHERE CongregacaoId = @c AND Ativo = 1", { c: G.h.id }) === hv.Nome, "trazer uma de volta: no fim da lista, na coluna, no nome e no centro de custo", JSON.stringify([r.body, hv]));
 
   console.log("== dois ao mesmo tempo ==");
   process.env.SID_E2E333 = S.geral;
@@ -263,12 +334,38 @@ async function principal() {
     "a exclusão primeiro: a pessoa, o cargo e a transferência que chegam no mesmo instante são recusados", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE CongregacaoId = @c", { c: depoisDela.id }) === 0
     && await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EscopoTipo = N'CONGREGACAO' AND EscopoId = @c", { c: depoisDela.id }) === 0, "e nada ficou gravado nela");
-  r = await I("geral", "POST", "trazer", depoisDela.id, { senha: SENHA });
-  ok(r.status === 200, "e ela volta", JSON.stringify(r.body));
+  // a exclusão desta corrida foi escrita à mão, sem descer a numeração: desfeita à mão também
+  await q(`UPDATE Congregacoes SET Ativa = 1, ExcluidaEm = NULL, ExcluidaPor = NULL WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataFim = NULL WHERE CongregacaoId = @c;
+    UPDATE EstruturaNumeroPeriodos SET Ate = NULL WHERE CongregacaoId = @c AND Desde = (SELECT MAX(Desde) FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c)`, { c: depoisDela.id });
   res = await disparar([{ acao: "trazer", id: String(vazia.id), corpo: { senha: SENHA } },
     { acao: "nova", corpo: { nome: `Corrida ${T}`, areaId: area, abertaEm: hoje, senha: SENHA } }]);
   ok(res.map((x) => x.status).sort().join() === "200,201", "a volta e a congregação nova juntas: as duas valem", JSON.stringify(res));
   ok(await escalar("SELECT COUNT(*) FROM (SELECT Numero FROM Congregacoes WHERE Ativa = 1 AND Numero IS NOT NULL GROUP BY Numero HAVING COUNT(*) > 1) x") === 0, "nenhum número repetido entre as abertas");
+
+  // duas exclusões ao mesmo tempo, de congregações diferentes: uma espera a outra, e as duas descem as de baixo
+  ok(await semBuraco(), "antes da corrida: sem buraco", JSON.stringify(await abertas()));
+  res = await disparar([{ acao: "excluir", id: String(G.b.id), corpo: { senha: SENHA } }, { acao: "excluir", id: String(G.e.id), corpo: { senha: SENHA } }]);
+  ok(res.map((x) => x.status).join() === "200,200" && await semBuraco(), "duas pessoas excluindo ao mesmo tempo: as duas valem, sem buraco nem repetido", JSON.stringify([res, await abertas()]));
+  res = await disparar([{ acao: "trazer", id: String(G.b.id), corpo: { senha: SENHA } }, { acao: "excluir", id: String(G.g.id), corpo: { senha: SENHA } }]);
+  ok(res.map((x) => x.status).join() === "200,200" && await semBuraco(), "uma volta e outra sai ao mesmo tempo: também", JSON.stringify([res, await abertas()]));
+  ok(new RegExp(`^\\d+ - Gêmea ${T}$`).test((await linha(G.b.id)).Nome), "a que tinha cedido o nome volta com ele, no número novo", (await linha(G.b.id)).Nome);
+
+  console.log("== a planilha escrita antes das exclusões ==");
+  await novaSessao("geral");
+  await q("DELETE FROM ImportacoesMembrosLinhas; DELETE FROM ImportacoesMembros");
+  let pv = await chamarRota("ImportacaoMembros/index.js", { metodo: "POST", token: TOKENS.geral(), binding: { acao: "previa" }, corpo: { texto: planilha.join("\r\n") } });
+  const lp = new Map((await q("SELECT MatriculaArquivo AS M, Problemas, CongregacaoId FROM ImportacoesMembrosLinhas")).map((x) => [String(x.M), x]));
+  const estado = new Map((await q("SELECT CongregacaoId, Nome, CAST(Ativa AS INT) AS Ativa FROM Congregacoes")).map((x) => [x.CongregacaoId, x]));
+  // b (Gêmea) tem outra aberta de mesmo nome: fica de fora; as excluídas: de fora com o motivo; as outras: na congregação do nome
+  for (const { k, mat } of naPlanilha) {
+    const l = lp.get(String(mat)), e = estado.get(G[k].id);
+    const certo = k === "b" ? l.Problemas === "CONGREGACAO_AMBIGUA" : e.Ativa ? l.CongregacaoId === G[k].id && !l.Problemas : l.Problemas === "CONGREGACAO_EXCLUIDA" && l.CongregacaoId === null;
+    ok(certo, `a planilha antiga, ${k}: ${e.Nome} ${k === "b" ? "(há duas com esse nome: fica de fora)" : e.Ativa ? "recebe a pessoa dela" : "(excluída) não passa a pessoa para quem herdou o número"}`, JSON.stringify([l, e, planilha]));
+  }
+  ok(lp.get("997370").Problemas === "CONGREGACAO_SO_NUMERO" && lp.get("997370").CongregacaoId === null, "só o número: de fora, com o motivo", JSON.stringify(lp.get("997370")));
+  ok(lp.get("997371").CongregacaoId === G.h.id, "só o nome: a congregação certa");
+  const codigos = (pv.body.resumo.avisosGerais || []).map((x) => x.codigo);
+  ok(["CONGREGACAO_SO_NUMERO", "CONGREGACAO_OUTRO_NUMERO", "CONGREGACAO_EXCLUIDA"].every((x) => codigos.includes(x)), "e a prévia avisa os três casos", JSON.stringify(pv.body.resumo.avisosGerais));
 
   console.log("== a importação ==");
   await novaSessao("geral");

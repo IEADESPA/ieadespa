@@ -104,7 +104,7 @@ async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
       // as outras desceram: ela volta no fim da lista, com o próximo número, onde ela tinha número (a coluna, o nome ou os dois). Quem não tinha volta sem
       const antigo = lugarDe(c).numero;
       const numero = antigo === null ? null : R.proximoNumero(ocupados);
-      const nome = numero === null ? c.Nome : R.nomeComNumero(c.Nome, numero);
+      const nome = numero === null ? c.Nome : R.nomeComNumero(R.semMarcaDeSaida(c.Nome), numero);
       await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).query(`
         UPDATE EstruturaNumeroPeriodos SET Ate = CASE WHEN Desde >= @hoje THEN NULL ELSE DATEADD(DAY, -1, @hoje) END WHERE CongregacaoId = @id AND Ate >= @hoje`);
       await gravarNumeros(rq, [{ id, nome: c.Nome, nomeNovo: nome, numero: c.Numero, numeroNovo: c.Numero === null ? null : numero, periodo: true }], R.somaDias(hoje, -1));

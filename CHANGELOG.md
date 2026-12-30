@@ -9,8 +9,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Excluir a congregação desativada (#333):** a Secretaria Geral tira do sistema a congregação que foi desativada e não tem nada nele, na
   ficha dela, em **Excluir a congregação**, com a senha. Ela some das listas, do site, do mapa e das contagens. Se ainda tiver pessoas, cargos,
   ponto de culto, dinheiro ou blocos de recibo, a tela diz o que falta tirar. Nada se apaga: em **Estrutura › Áreas e números**, a Geral vê as
-  excluídas e pode **Trazer de volta**. As outras congregações continuam com o número que têm. Na importação, quem está numa congregação
-  excluída fica de fora, e a prévia avisa.
+  excluídas e pode **Trazer de volta**.
+  - **As outras descem um número, na hora:** sai a 12, a 13 vira 12, e assim até o fim, também no número escrito no nome. Antes da senha, a
+    tela diz quantas descem e mostra o antes e o depois. A que volta entra no fim da lista, com o próximo número.
+  - **"Fechar ou juntar"** agora também acerta o número escrito no nome das outras (antes, só a numeração mudava).
+  - **Na importação, vale o nome da congregação**, e não o número: a planilha feita antes de excluir continua servindo. A linha que só traz o
+    número, ou que está numa congregação excluída, fica de fora, e a prévia avisa.
 
 ## 29/12/2026
 

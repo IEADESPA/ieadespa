@@ -17,7 +17,7 @@ async function gravarNumeros(rq, lista, ate) {
     UPDATE c SET Nome = LEFT(c.Nome, 120) + N' (desativada, código ' + CONVERT(NVARCHAR(10), c.CongregacaoId) + N')'
     FROM Congregacoes c JOIN @mov mv ON mv.Nome = c.Nome WHERE c.Ativa = 0 AND NOT EXISTS (SELECT 1 FROM @mov x WHERE x.CongregacaoId = c.CongregacaoId);
     UPDATE c SET Numero = mv.Para, Nome = mv.Nome FROM Congregacoes c JOIN @mov mv ON mv.CongregacaoId = c.CongregacaoId;
-    UPDATE cc SET Nome = mv.Nome FROM FinCentrosCusto cc JOIN @mov mv ON mv.CongregacaoId = cc.CongregacaoId WHERE cc.Tipo = 'CONGREGACAO' AND cc.Nome = mv.Antes;
+    UPDATE cc SET Nome = mv.Nome FROM FinCentrosCusto cc JOIN @mov mv ON mv.CongregacaoId = cc.CongregacaoId WHERE cc.Tipo = 'CONGREGACAO';   -- ninguém dá outro nome a ele
     UPDATE o SET Nome = LEFT(o.Nome, LEN(o.Nome) - LEN(mv.Antes)) + mv.Nome FROM OrgaosLocais o JOIN @mov mv ON mv.CongregacaoId = o.ReferenciaId
     WHERE o.Nivel = 1 AND LEN(o.Nome) > LEN(mv.Antes) AND RIGHT(o.Nome, LEN(mv.Antes)) = mv.Antes;
     -- o número de cada época: o de antes vale até @d e o novo desde o dia seguinte; o período que começou depois de @d muda no lugar

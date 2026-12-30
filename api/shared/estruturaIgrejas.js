@@ -38,6 +38,9 @@ function numeroDoNome(nome) {
 }
 /** o nome sem o número: "13 - Peniel" -> "Peniel" */
 const nomeSemNumero = (nome) => String(nome || "").replace(/^\s*\d{1,4}\s*[-–—]\s*/, "") || String(nome || "");
+/** o nome é único: a que saiu com o nome que uma aberta vai receber fica "12 - Peniel (desativada, código 7)" (shared/estruturaNumeracaoDb.js); sem a marca,
+ *  o nome de antes */
+const semMarcaDeSaida = (nome) => String(nome || "").replace(/ \(desativada, código \d+\)$/, "");
 /** o nome com outro número na frente, na mesma forma de escrever ("013 - Peniel" -> "012 - Peniel"); o nome sem número fica como está. `zeros`: as casas
  *  da lista escrita com zero na frente (01, 02, ... 10: a 10 vira 09) */
 function nomeComNumero(nome, numero, zeros = 0) {
@@ -199,4 +202,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, semMarcaDeSaida, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

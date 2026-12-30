@@ -21,7 +21,7 @@
 const ficha = require("./fichaMembro");
 const pre = require("./preCadastro");
 const dadosUnicos = require("./dadosUnicos");
-const { nomeSemNumero, numeroDaCongregacao } = require("./estruturaIgrejas");
+const { nomeSemNumero, numeroDaCongregacao, semMarcaDeSaida } = require("./estruturaIgrejas");
 
 const LIMITE_TEXTO = 8 * 1024 * 1024;   // 8 milhões de letras (o arquivo real tem uns 5 mil membros: ~1 milhão)
 const LIMITE_LINHAS = 20000;
@@ -244,7 +244,6 @@ function chaveDaIgreja(v) {
 // congregação se acha pelo NOME, sem o número; o número sozinho nunca decide.
 const NUMERO_NA_FRENTE = /^\s*(?:n[ºo°.]*\s*)?(\d{1,4})\s*[-–—.:)]+\s*(?=\S)/i;
 const SO_NUMERO = /^(?:(?:N|NO|NUMERO|CONGREGACAO|IGREJA) )*\d{1,4}$/;
-const DESATIVADA = / \(desativada, código \d+\)$/;   // o nome que a excluída cedeu a uma aberta (shared/estruturaNumeracaoDb.js)
 /** -> { achada } | { problema }, e o que a prévia conta: outroNumero (o número escrito não é o de hoje), mesmoNome (há outra, que já saiu, com esse nome) */
 function acharCongregacao(congregacoes, v) {
   const inteira = chaveDaIgreja(v);
@@ -737,7 +736,7 @@ function mapaDeCongregacoes(lista, { numeracaoMudou = false } = {}) {
   const m = new Map();
   m.numeracaoMudou = numeracaoMudou || (lista || []).some((c) => c.excluida || !c.ativa);
   for (const c of lista || []) {
-    const k = chave(nomeSemNumero(String(c.nome || "").replace(DESATIVADA, "")));
+    const k = chave(nomeSemNumero(semMarcaDeSaida(c.nome)));
     if (!k) continue;
     if (!m.has(k)) m.set(k, []);
     m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1, excluida: !!c.excluida,

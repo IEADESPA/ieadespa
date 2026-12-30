@@ -103,8 +103,8 @@ Só dados de mentira.
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api` | @JEST@ |
-| Telas (API de mentira): o Financeiro, a Estrutura e o Membros, inteiros | @TELAS@ |
+| jest inteiro da `api` | o número está no pull request |
+| Telas (API de mentira): o Financeiro, a Estrutura e o Membros, inteiros | o número está no pull request |
 | Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
 | No SQL Server de verdade: excluir a congregação (#333), com a 512 duas vezes e as corridas | **200/200** |
 | No SQL Server de verdade: a ordem do número (#332) | **25/25**, 62 de 62 consultas |
@@ -115,4 +115,4 @@ Só dados de mentira.
 | Na homologação: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |
 
-@HOMOLOG@
+A prova do pacote inteiro na homologação fica escrita no pull request.

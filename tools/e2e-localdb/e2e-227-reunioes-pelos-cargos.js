@@ -108,13 +108,13 @@ async function principal() {
   ok(faltas2 === "cf2,cf3", "outra reunião: o suplente (de Órgãos) veio no lugar de um titular; a falta é dos dois titulares que não vieram", faltas2);
 
   console.log("== 3b. o outro caminho da regra: o suplente é esperado em toda reunião ==");
-  if (universo.REGRAS) universo.REGRAS.suplenteDoConselhoSempreConta = true;
+  if (universo.REGRAS) universo.REGRAS.suplenteSempreConta = true;
   const cf3 = await abrir(CF);
   for (const k of ["cf1", "cf2", "cf3"]) await vem(CF, k);
   ok((await quorum(cf3.body.sessaoId)) === "3 de 5, 60%", "virando a regra: 3 de 5", await quorum(cf3.body.sessaoId));
   const faltas3 = await encerrar(cf3.body.sessaoId);
   ok(faltas3 === "suplE,suplO", "virando a regra: os dois suplentes levam falta", faltas3);
-  if (universo.REGRAS) universo.REGRAS.suplenteDoConselhoSempreConta = false;
+  if (universo.REGRAS) universo.REGRAS.suplenteSempreConta = false;
 
   console.log("== 4. a votação do Conselho no Financeiro ==");
   const votam = quais((await A("shared/finAberturaDb.js").conselheiros(() => pool.request())).map((x) => x.id));

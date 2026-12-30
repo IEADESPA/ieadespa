@@ -884,10 +884,12 @@ async function verFrequencia(sessaoId, descricao) {
   const ehCLI = !!(data.sessao && data.sessao.orgaoSigla === "CLI");
   if (ehCLI && typeof afmCarregarCatalogo === "function") await afmCarregarCatalogo();
   if (sessaoFrequenciaAberta !== aberta) return;
-  data.frequencia.forEach(item => {
-    const podeJustificar = !item.presente && !item.faltaJustificada;
+  // #227 — o suplente do Conselho Fiscal ou do CEI não leva falta: quem não registrou a presença vai no fim, para lançar se veio no lugar de um titular
+  const linhas = data.frequencia.concat((data.suplentes || []).map(s => ({ ...s, suplente: true, semRegistro: true })));
+  linhas.forEach(item => {
+    const podeJustificar = !item.semRegistro && !item.presente && !item.faltaJustificada;
     const botaoCorrigir = item.presente
-      ? `<button class="btn-link" data-on-click="marcarPresencaManual" data-args-click="${argsAttr(sessaoId, item.membroId, false)}">Marcar falta</button>`
+      ? `<button class="btn-link" data-on-click="marcarPresencaManual" data-args-click="${argsAttr(sessaoId, item.membroId, false, !!item.suplente)}">${item.suplente ? "Tirar a presença" : "Marcar falta"}</button>`
       : `<button class="btn-link" data-on-click="marcarPresencaManual" data-args-click="${argsAttr(sessaoId, item.membroId, true)}">Marcar presente</button>`;
     const textoPedido = item.justificativaPendente || (item.pendenteCodigo && typeof afmRotuloMotivo === "function" ? afmRotuloMotivo(item.pendenteCodigo) : "");
     const pendenteHtml = item.justificativaPendente || item.pendenteCodigo
@@ -972,9 +974,10 @@ async function rejeitarJustificativaAcao(sessaoId, membroId) {
   if (data.sucesso) { verFrequencia(sessaoId, sessaoFrequenciaAberta.descricao); if (typeof afmAtualizarSeCLI === "function") afmAtualizarSeCLI(); }
 }
 
-async function marcarPresencaManual(sessaoId, membroId, presente) {
+async function marcarPresencaManual(sessaoId, membroId, presente, suplente) {
   const acao = presente ? "marcar como PRESENTE" : "marcar como FALTA";
-  if (!(await confirmarAcao(`Confirma ${acao} este obreiro nesta reunião?`))) return;
+  const pergunta = suplente && !presente ? "Confirma tirar a presença deste suplente? Ele não fica com falta." : `Confirma ${acao} este obreiro nesta reunião?`;
+  if (!(await confirmarAcao(pergunta))) return;
 
   const res = await fetchProtegido(`${API_BASE}/reunioes/${sessaoId}/presenca-manual`, {
     method: "POST",

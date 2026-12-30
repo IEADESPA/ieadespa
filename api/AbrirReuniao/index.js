@@ -20,6 +20,7 @@ const { getPool, sql } = require("../shared/db");
 const { universoDoOrgao, pelaEstrutura } = require("../shared/universo");
 const { resolverOrgao, membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
 const afm = require("../shared/afm");
+const { hojeBrasilia, HOJE_BRASILIA_SQL } = require("../shared/dataBrasilia");
 const { ehGeral } = require("../shared/escopoRotas");
 const juntarFichasDb = require("../shared/juntarFichasDb");
 // v8.1 (revisão independente): o que tem efeito nas 3 faltas da CLI (abrir e encerrar a reunião, justificar, corrigir presença) é do nível GERAL nas permissões de reuniões
@@ -57,7 +58,7 @@ module.exports = async function (context, req) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Convocação não encontrada ou já iniciada." } };
       return;
     }
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeBrasilia();
     if (convocada.dataPrevista > hoje) {
       const [ano, mes, dia] = convocada.dataPrevista.split("-");
       context.res = { status: 200, body: { sucesso: false, mensagem: `Ainda não chegou a data prevista — aguarde ${dia}/${mes}/${ano}.` } };
@@ -80,7 +81,7 @@ module.exports = async function (context, req) {
     }
 
     await pool.request().input("id", sql.Int, sessaoConvocadaId).input("senha", sql.NVarChar(50), senhaAcesso)
-      .query(`UPDATE Sessoes SET Status = 'ABERTA', SenhaAcesso = @senha, DataSessao = CAST(SYSUTCDATETIME() AS DATE) WHERE SessaoId = @id`);
+      .query(`UPDATE Sessoes SET Status = 'ABERTA', SenhaAcesso = @senha, DataSessao = ${HOJE_BRASILIA_SQL} WHERE SessaoId = @id`);
 
     await registrarAuditoria({ tabela: "Sessoes", registroId: Number(sessaoConvocadaId), acao: "Iniciou Assembleia convocada", usuarioId,
       ...(alertaCadastro.precisaConfirmar ? { dadosDepois: { abriuComCadastrosPendentes: pendCadastro } } : {}) });
@@ -128,14 +129,14 @@ module.exports = async function (context, req) {
     }
     tipo = tipoSessao;
     // Trava 8-B — Regimento Art. 70 §1º: o Seminário Anual é no último domingo de novembro (aberto em outro mês, deixaria de contar a falta da CLI)
-    if (tipo === "SEMINARIO_AFM" && Number(require("../shared/dataBrasilia").hojeBrasilia().slice(5, 7)) !== 11) {
+    if (tipo === "SEMINARIO_AFM" && Number(hojeBrasilia().slice(5, 7)) !== 11) {
       context.res = { status: 422, body: { sucesso: false, mensagem: "O Seminário Anual de Obreiros é em novembro (Regimento, Art. 70 §1º). Em outro mês, abra como Ordinária ou Sessão Magna." } };
       return;
     }
     // Uma reunião que conta falta por dia (Regimento Art. 79, III, b: a reunião da CLI ou da AFM é no último domingo): a segunda no mesmo dia daria duas faltas à mesma pessoa.
     if (afm.TIPOS_SESSAO_CLI[tipo].contaFaltas) {
       const jaHoje = await pool.request().input("orgaoId", sql.Int, orgao.orgaoId)
-        .query(`SELECT TOP 1 1 AS x FROM Sessoes WHERE OrgaoId = @orgaoId AND ContaFaltasCLI = 1 AND DataSessao = CAST(SYSUTCDATETIME() AS DATE)`);
+        .query(`SELECT TOP 1 1 AS x FROM Sessoes WHERE OrgaoId = @orgaoId AND ContaFaltasCLI = 1 AND DataSessao = ${HOJE_BRASILIA_SQL}`);
       if (jaHoje.recordset.length) {
         context.res = { status: 422, body: { sucesso: false, mensagem: "Já houve hoje uma reunião da CLI que conta falta. Outra no mesmo dia, abra como Extraordinária (ou marque a anterior como \"não conta falta\", se foi aberta por engano)." } };
         return;
@@ -161,7 +162,7 @@ module.exports = async function (context, req) {
     // #227 — os nomes da Diretoria e do Conselho Fiscal se põem na Estrutura; os dos outros órgãos, em Órgãos
     const mensagem = pelaEstrutura(orgao.sigla)
       ? `A reunião não abre: ${orgao.sigla === "CONSELHO_FISCAL" ? "nenhum titular" : "ninguém"} do órgão ${orgao.nome} está no cargo hoje. Veja no Painel da Estrutura os cargos vagos e ponha os nomes. Se já foram postos, confira se algum espera a confirmação ou ainda não começou.`
-      : `A reunião não abre: ninguém tem cadeira valendo hoje no órgão ${orgao.nome}. Ponha os nomes em Órgãos, na parte "Cadeiras (Assentos)", e tente de novo.`;
+      : `A reunião não abre: ${orgao.sigla === "CEI" ? "nenhum titular" : "ninguém"} tem cadeira valendo hoje no órgão ${orgao.nome}. Ponha os nomes em Órgãos, na parte "Cadeiras (Assentos)", e tente de novo.`;
     context.res = { status: 200, body: { sucesso: false, mensagem } };
     return;
   }
@@ -170,7 +171,7 @@ module.exports = async function (context, req) {
   // convocação) — trava só por sobreposição real de pessoas entre órgãos.
   const abertasResult = await pool.request().query(`
     SELECT s.OrgaoId AS orgaoId, s.OrgaoLocalId AS orgaoLocalId, COALESCE(o.Sigla, ol.Sigla) AS sigla, COALESCE(o.Nome, ol.Nome) AS nome,
-           ol.Nivel AS nivel, ol.ReferenciaId AS referenciaId, s.TipoSessao AS tipoSessao
+           ol.Nivel AS nivel, ol.ReferenciaId AS referenciaId, s.TipoSessao AS tipoSessao, CONVERT(varchar(10), s.DataSessao, 120) AS dataSessao
     FROM Sessoes s
     LEFT JOIN Orgaos o ON o.OrgaoId = s.OrgaoId
     LEFT JOIN OrgaosLocais ol ON ol.OrgaoLocalId = s.OrgaoLocalId
@@ -179,7 +180,7 @@ module.exports = async function (context, req) {
     const idsNovo = new Set(universoNovo.map(m => m.membroId));
     for (const sessaoAberta of abertasResult.recordset) {
       const mesmoOrgao = chaveOrgao(sessaoAberta) === chaveOrgao(orgao);
-      const universoExistente = mesmoOrgao ? universoNovo : await universoDoOrgao(pool, sessaoAberta, { magnaAFM: sessaoAberta.sigla === "CLI" && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessaoAberta.tipoSessao) });
+      const universoExistente = mesmoOrgao ? universoNovo : await universoDoOrgao(pool, sessaoAberta, { dia: sessaoAberta.dataSessao, magnaAFM: sessaoAberta.sigla === "CLI" && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessaoAberta.tipoSessao) });
       const conflito = universoExistente.find(m => idsNovo.has(m.membroId));
       if (conflito) {
         context.res = {
@@ -206,7 +207,7 @@ module.exports = async function (context, req) {
     .query(`
       INSERT INTO Sessoes (OrgaoId, OrgaoLocalId, Descricao, DataSessao, Status, SenhaAcesso, TipoSessao, ContaFaltasCLI)
       OUTPUT INSERTED.SessaoId
-      VALUES (@orgaoId, @orgaoLocalId, @descricao, CAST(SYSUTCDATETIME() AS DATE), 'ABERTA', @senha, @tipo, @conta)
+      VALUES (@orgaoId, @orgaoLocalId, @descricao, ${HOJE_BRASILIA_SQL}, 'ABERTA', @senha, @tipo, @conta)
     `);
   const sessaoId = result.recordset[0].SessaoId;
 

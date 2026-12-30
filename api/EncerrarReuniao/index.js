@@ -1,7 +1,7 @@
 // EncerrarReuniao
 // Ao encerrar:
 // 1. Marca a sessão como ENCERRADA
-// 2. Para todo membro do universo do órgão (shared/universo.js) que NÃO
+// 2. Para todo membro do universo do órgão no dia dela (shared/universo.js) que NÃO
 //    bateu ponto, gera uma falta (Presente = 0)
 // 3. A justificativa dessa falta é lançada depois, pela Secretaria, via
 //    JustificarFalta.
@@ -33,7 +33,7 @@ module.exports = async function (context, req) {
   const pool = await getPool();
   const sessaoResult = await pool.request().input("id", sql.Int, sessaoId)
     .query(`SELECT s.SessaoId AS sessaoId, s.OrgaoId AS orgaoId, s.OrgaoLocalId AS orgaoLocalId, s.Status AS status, s.TipoSessao AS tipoSessao, s.ContaFaltasCLI AS contaFaltasCLI,
-                   o.Sigla AS sigla
+                   CONVERT(varchar(10), s.DataSessao, 120) AS dataSessao, o.Sigla AS sigla
             FROM Sessoes s LEFT JOIN Orgaos o ON o.OrgaoId = s.OrgaoId WHERE s.SessaoId = @id`);
   const sessao = sessaoResult.recordset[0];
   if (!sessao) {
@@ -73,7 +73,7 @@ module.exports = async function (context, req) {
 
   // v8.1 — reunião da CLI: cada falta guarda se a pessoa era esperada pela CLI e/ou pela Academia (Sessão Magna, Regimento Art. 69 — falta dupla).
   const ehCLI = !!orgao && orgao.sigla === "CLI";
-  const universo = await universoDoOrgao(pool, orgao, { magnaAFM: ehCLI && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessao.tipoSessao) });
+  const universo = await universoDoOrgao(pool, orgao, { dia: sessao.dataSessao, magnaAFM: ehCLI && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessao.tipoSessao) });
   let totalFaltas = 0;
   for (const membro of universo) {
     if (idsComPresenca.has(membro.membroId)) continue;

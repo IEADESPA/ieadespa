@@ -26,7 +26,8 @@ jest.mock("../storage", () => ({
 // (v7.14) o voto confere o público só da pessoa (membroElegivel): aqui ele segue a mesma lista simulada de membrosElegiveis
 jest.mock("../enquetes", () => { const membrosElegiveis = jest.fn(); return { ...jest.requireActual("../enquetes"), membrosElegiveis, membroElegivel: jest.fn(async (p, s, e, m) => (await membrosElegiveis(p, s, e)).has(Number(m))) }; });
 jest.mock("../universo", () => ({
-  presentesNoQuorum: jest.requireActual("../universo").presentesNoQuorum,
+  quorumDaReuniao: jest.fn(async () => ({ esperados: 0, presentes: 0, suplentes: [] })),
+  suplentesDaReuniao: jest.fn(async () => []),
   composicaoCLI: jest.fn(),
   membrosComCartaMudancaEmitida: jest.fn(async () => new Set()),
   universoDoOrgao: jest.fn(async () => [])

@@ -5,7 +5,8 @@
 
 // ---- SECRETARIA / ABA REUNIÕES ----
 function statusFrequencia(item) {
-  if (item.presente) return "Presente";
+  if (item.presente) return item.suplente ? "Presente (suplente)" : "Presente";
+  if (item.semRegistro) return "Suplente, sem presença";
   if (item.faltaJustificada) return "Falta justificada";
   return "Falta";
 }

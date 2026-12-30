@@ -1,10 +1,14 @@
 // AtualizarPresencaManual
 // Secretaria corrige uma presença/falta lançada errado, sem reabrir a reunião.
+// #227 — o suplente (do Conselho Fiscal ou do CEI) não leva falta, por isso não tem linha até a presença: a de quem veio no lugar de um titular e não digitou a
+// senha nasce aqui, e tirar a presença dele apaga a linha, em vez de virar falta.
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const afmDb = require("../shared/afmDb");
 const { ehGeral } = require("../shared/escopoRotas");
+const { suplentesDaReuniao } = require("../shared/universo");
+const { violouUnicidade } = require("../shared/violacaoUnica");
 // v8.1 (revisão independente): o que tem efeito nas 3 faltas da CLI (abrir e encerrar a reunião, justificar, corrigir presença) é do nível GERAL nas permissões de reuniões
 // — antes um Dirigente (que tem "reunioes" na congregação) podia abrir e encerrar 3 reuniões da CLI em minutos e excluir todo mundo.
 const geralEmReunioes = (usuario) => ehGeral(auth.visaoDaPermissao(usuario, ["reunioes", "assembleia", "cli"]));
@@ -41,7 +45,13 @@ module.exports = async function (context, req) {
     return;
   }
 
-  const upd = await pool.request()
+  const reuniao = (await pool.request().input("id", sql.Int, sessaoId).query(`
+    SELECT s.OrgaoId AS orgaoId, o.Sigla AS sigla, CONVERT(varchar(10), s.DataSessao, 120) AS dataSessao
+    FROM Sessoes s JOIN Orgaos o ON o.OrgaoId = s.OrgaoId WHERE s.SessaoId = @id AND s.Status IN ('ABERTA', 'ENCERRADA')`)).recordset[0];
+  const suplente = reuniao ? (await suplentesDaReuniao(pool, reuniao, reuniao.dataSessao)).find((s) => s.membroId === membroId) : null;
+  const daPessoa = () => pool.request().input("sessaoId", sql.Int, sessaoId).input("mat", sql.Int, membroId);
+
+  const upd = suplente && !presente ? await daPessoa().query("DELETE FROM Presencas WHERE SessaoId = @sessaoId AND MembroId = @mat") : await pool.request()
     .input("sessaoId", sql.Int, sessaoId).input("membroId", sql.Int, membroId).input("presente", sql.Bit, presente)
     .query(`UPDATE Presencas SET Presente = @presente,
             FaltaJustificada = CASE WHEN @presente = 1 THEN 0 ELSE FaltaJustificada END,
@@ -51,7 +61,11 @@ module.exports = async function (context, req) {
             JustificativaPendente = CASE WHEN @presente = 1 THEN NULL ELSE JustificativaPendente END,
             PendenteCodigo = CASE WHEN @presente = 1 THEN NULL ELSE PendenteCodigo END
             WHERE SessaoId = @sessaoId AND MembroId = @membroId`);
-  if (upd.rowsAffected[0] === 0) {
+  const nasce = upd.rowsAffected[0] === 0 && presente && !!suplente && suplente.podeVir;
+  if (nasce) {
+    // dois cliques juntos: o índice único recusa a segunda, e a presença já está lançada
+    try { await daPessoa().query("INSERT INTO Presencas (SessaoId, MembroId, Presente) VALUES (@sessaoId, @mat, 1)"); } catch (e) { if (!violouUnicidade(e)) throw e; }
+  } else if (upd.rowsAffected[0] === 0) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Não há registro de frequência para esse membro nesta reunião." } };
     return;
   }
@@ -59,7 +73,7 @@ module.exports = async function (context, req) {
   await registrarAuditoria({
     tabela: "Presencas",
     registroId: Number(membroId),
-    acao: "Corrigiu presença manualmente",
+    acao: nasce ? "Lançou à mão a presença do suplente" : suplente && !presente ? "Tirou a presença do suplente" : "Corrigiu presença manualmente",
     usuarioId: usuario.membroId,
     dadosDepois: { sessaoId: Number(sessaoId), presente }
   });

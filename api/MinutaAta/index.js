@@ -12,7 +12,7 @@ const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const { ehGeral } = require("../shared/escopoRotas");
 const { membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
-const { universoDoOrgao, presentesNoQuorum } = require("../shared/universo");
+const { quorumDaReuniao } = require("../shared/universo");
 const estatuto = require("../shared/estatuto");
 const { encerrarEnquete, recuperarResultado } = require("../shared/enquetes");
 
@@ -64,7 +64,7 @@ module.exports = async function (context, req) {
   }
 
   const presencas = (await pool.request().input("id", sql.Int, sessaoId).query(`
-    SELECT p.Presente AS presente, p.FaltaJustificada AS faltaJustificada, p.MotivoJustificativa AS motivoJustificativa, m.Nome AS nome,
+    SELECT p.Presente AS presente, p.FaltaJustificada AS faltaJustificada, p.MotivoJustificativa AS motivoJustificativa, m.MembroId AS membroId, m.Nome AS nome,
            p.MotivoCodigo AS motivoCodigo, p.EsperadoCLI AS esperadoCLI
     FROM Presencas p JOIN MembroReferencia m ON m.MembroId = p.MembroId
     WHERE p.SessaoId = @id
@@ -76,12 +76,11 @@ module.exports = async function (context, req) {
   const presentes = presencas.filter((p) => p.presente);
   const ausentes = presencas.filter((p) => !p.presente);
 
-  const universo = await universoDoOrgao(pool, {
+  const { esperados: totalUniverso, presentes: totalPresentes, suplentes } = await quorumDaReuniao(pool, {
     orgaoId: sessao.OrgaoId, sigla: sessao.orgaoSigla, orgaoLocalId: sessao.OrgaoLocalId,
     nivel: sessao.orgaoLocalNivel, referenciaId: sessao.orgaoLocalReferenciaId
-  });
-  const totalUniverso = universo.length;
-  const totalPresentes = presentesNoQuorum(sessao.orgaoSigla, presentes.length, totalUniverso);
+  }, { status: sessao.Status, dia: sessao.dataSessao, presencas });
+  const suplenteVeio = presentes.some((p) => suplentes.some((s) => s.membroId === Number(p.membroId)));
 
   // v7.14 (revisão) — a enquete que passou do fechamento marcado é encerrada de verdade antes de ir para a minuta (com o resultado da vinculante gravado); a vinculante
   // encerrada sem resultado (caiu entre os passos) tem o resultado refeito. Sem isso, até a rotina das 7h a minuta dizia "em andamento" ou "REPROVADA".
@@ -117,9 +116,9 @@ module.exports = async function (context, req) {
   // conhecida e calculável (shared/estatuto.js) — pros demais órgãos, só os
   // números crus (presentes/universo), sem inventar um "atingido: sim/não"
   // que a lei não define pra aquele órgão.
-  // Sem ninguém valendo no órgão hoje (os mandatos acabaram depois da reunião), a ata diz só quantos compareceram.
+  // Sem ninguém esperado no órgão, a ata diz só quantos compareceram.
   const linhasQuorum = [totalUniverso ? `${totalPresentes} de ${totalUniverso} do universo do órgão compareceram.` : `Compareceram: ${totalPresentes}.`];
-  if (presentes.length > totalPresentes) linhasQuorum.push("O suplente só conta no lugar de um titular ausente; por isso, a lista de presentes tem mais nomes do que o quórum.");
+  if (suplenteVeio && presentes.length > totalPresentes) linhasQuorum.push("O suplente só conta no lugar de um titular ausente; por isso, a lista de presentes tem mais nomes do que o quórum.");
   const quorumInstalacao = estatuto.avaliarQuorumInstalacao(sessao.orgaoSigla, totalPresentes, totalUniverso);
   if (quorumInstalacao) linhasQuorum.push(quorumInstalacao.mensagem);
   if (sessao.ReformaNucleoFundamental) {

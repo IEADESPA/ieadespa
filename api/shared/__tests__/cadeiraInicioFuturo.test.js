@@ -117,7 +117,7 @@ test("cada consulta das cadeiras e das vagas escolheu se olha o dia do início",
     const cheio = path.join(dir, e.name);
     if (e.isDirectory()) { andar(cheio); continue; }
     if (!e.name.endsWith(".js")) continue;
-    const texto = fs.readFileSync(cheio, "utf8").split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join("\n").replace(/\$\{CADEIRA_VALENDO\}/g, '${cadeiraComecou("a")}').replace(/const CADEIRA_VALENDO = [^;]*;/, "");
+    const texto = fs.readFileSync(cheio, "utf8").split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join("\n").replace(/const cadeiraValendo = [^;]*;/, "").replace(/\$\{cadeiraValendo\(dia\)\}/g, '${cadeiraComecou("a")}');
     const leituras = (texto.match(/\b(?:FROM|JOIN)\s+(?:dbo\.)?(?:Assentos|ComissaoMembros)\b/g) || []).length;
     if (leituras) achado[path.relative(raiz, cheio).replace(/\\/g, "/")] = [leituras, (texto.match(/\$\{cadeiraComecou\(/g) || []).length];
   } };

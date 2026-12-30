@@ -55,10 +55,10 @@ const HOJE_BRASILIA_SQL = `CAST(${relogioBrasiliaSql("SYSUTCDATETIME()")} AS DAT
 const diaBrasiliaSql = (coluna) => `CONVERT(varchar(10), ${relogioBrasiliaSql(coluna)}, 120)`;
 
 // O fim do acesso (Lideranca.AtivoAte) vale até o dia, inclusive, no dia de Belém, o mesmo do login (shared/sessaoLideranca.js).
-// Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157).
-function acessoVigente(apelido) {
+// Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157). `hoje`: como em cadeiraComecou.
+function acessoVigente(apelido, hoje = HOJE_BRASILIA_SQL) {
   const coluna = apelido ? `${apelido}.AtivoAte` : "AtivoAte";
-  return `(${coluna} IS NULL OR ${coluna} >= ${HOJE_BRASILIA_SQL})`;
+  return `(${coluna} IS NULL OR ${coluna} >= ${hoje})`;
 }
 
 // A cadeira num órgão (Assentos) e a vaga numa comissão (ComissaoMembros) contam a partir do dia do início, inclusive, no dia de Belém (#295). `hoje`: a

@@ -46,14 +46,15 @@ const COM_OS_CARGOS = "IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL 
 
 // Quem EXERCE os cargos da Geral em algum dia de `de` a `ate` (sem datas, hoje): [{ membroId, nome, orgao, cadeira, inicio, fim, confirmado }], na ordem da lista. A régua é a do acesso:
 // o mandato aberto e confirmado, a pessoa ATIVA no rol e com os 90 dias de membro. Com `todos`, qualquer mandato aberto, para as conferências de quem entra.
+// Com `noDia`, também o mandato encerrado depois de `de`: quem estava no cargo num dia que já passou (a reunião daquele dia).
 // `pedirSql` dá um pedido novo (do pool ou da transação de quem chama). `orgao` estreita a um dos dois.
 const SEM_FIM = "9999-12-31";
-async function ocupantes(pedirSql, { orgao, de = hojeBrasilia(), ate = de, todos = false } = {}) {
+async function ocupantes(pedirSql, { orgao, de = hojeBrasilia(), ate = de, todos = false, noDia = false } = {}) {
   const r = await pedirSql().input("de", sql.Date, de).input("ate", sql.Date, ate).query(`${COM_OS_CARGOS}
     SELECT em.MembroId, m.Nome, m.Status AS Situacao, m.DataAdmissao, ec.Nome AS Cargo, em.Inicio, em.Fim,
       CASE WHEN EXISTS (SELECT 1 FROM EstruturaAcessosConfirmados ac WHERE ac.MandatoId = em.MandatoId) THEN 1 ELSE 0 END AS Confirmado
     FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'GERAL' JOIN MembroReferencia m ON m.MembroId = em.MembroId
-    WHERE em.EscopoTipo = N'GLOBAL' AND em.EncerradoEm IS NULL AND em.Inicio <= @ate AND em.Fim >= @de`);
+    WHERE em.EscopoTipo = N'GLOBAL' AND ${noDia ? "(em.EncerradoEm IS NULL OR em.EncerradoEm > @de)" : "em.EncerradoEm IS NULL"} AND em.Inicio <= @ate AND em.Fim >= @de`);
   const exerce = (x) => Number(x.Confirmado) === 1 && x.Situacao === "ATIVO" && tempoDeMembro(diaIso(x.DataAdmissao), de).pode;
   const linhas = ((r && r.recordset) || []).filter((x) => todos || exerce(x));
   return CARGOS_DA_GERAL.filter((c) => !orgao || c.orgao === orgao).flatMap((c) => linhas.filter((x) => x.Cargo === c.cargo)

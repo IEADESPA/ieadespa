@@ -343,7 +343,7 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 ### Os blocos
 
 **Os blocos que já estão com as congregações** (mesmo fora de sequência ou pela metade) se registram pelo número do recibo, uma congregação
-por vez. Não passam pelo lote da gráfica, e o número da capa não entra. Peça a cada tesoureiro, antes, um recibo de cada bloco e o próximo em branco.
+por vez. Não passam pelo lote da gráfica. Peça a cada tesoureiro, antes, um recibo de cada bloco e o próximo em branco.
 
 1. O Secretário Geral abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** e toca em **Blocos que já estão na congregação**.
 2. Escolhe a congregação e quem está com os blocos. Em dezembro, o tesoureiro novo ainda não está na lista: escolha **Outra pessoa (escrever

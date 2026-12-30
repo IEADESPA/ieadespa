@@ -1,7 +1,7 @@
 <!-- "Blocos que já estão na congregação" (#316, 29/12/2026): os que as congregações já tinham quando o sistema começou, fora de sequência e alguns pela
      metade. Só a Tesouraria Geral que lança. Com os campos do "Registrar saída": a congregação, quem está com os blocos e uma linha para cada bloco:
-     um recibo dele e, se já começou, o próximo em branco. O sistema acha a faixa ("60.151 a 60.200"), que é o que se confere com o papel; o número da
-     capa não é pedido. Grava tudo ou nada, com o erro na linha dele. Ao lado, os blocos que ela já tem no sistema e o "Corrigir" (com o motivo),
+     um recibo dele e, se já começou, o próximo em branco. O sistema acha a faixa ("60.151 a 60.200"), que é o que se confere com o papel e o único número que
+     vale. Grava tudo ou nada, com o erro na linha dele. Ao lado, os blocos que ela já tem no sistema e o "Corrigir" (com o motivo),
      enquanto nenhum recibo foi lançado: o registro sai e os números voltam para as linhas. No celular, um quadro embaixo do outro. -->
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../../comum/api";
@@ -187,7 +187,7 @@
         {@render erro(erros.pessoa)}
       </label>
     {/if}
-    <p class="nota">Pegue cada bloco na mão e digite o número de qualquer recibo dele. O sistema mostra do primeiro ao último, para você conferir com o papel. O número da capa não entra.</p>
+    <p class="nota">Pegue cada bloco na mão e digite o número de qualquer recibo dele. O sistema mostra do primeiro ao último, para você conferir com o papel.</p>
     {#each linhas as l, i (i)}{@render linha(l, i)}{/each}
     {#if linhas.length < MAX_BLOCOS_JUNTOS}<button type="button" class="link" onclick={() => (linhas = [...linhas, VAZIA])}>+ outro bloco</button>{/if}
     {@render erro(erros.linhas)}

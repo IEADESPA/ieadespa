@@ -383,7 +383,7 @@ function textoDasFaixas(faixas) {
 }
 
 // ---- #316 (29/12/2026): os blocos que já estavam com as congregações quando o sistema começou ----
-// A Tesouraria Geral digita um recibo de cada bloco (o número que vale é o do recibo; o da capa muda de um ano para outro) e, no bloco já começado, o
+// A Tesouraria Geral digita um recibo de cada bloco (o número do recibo é o único e nunca se repete) e, no bloco já começado, o
 // próximo em branco. O bloco vai de 50 em 50: o 60.180 é do bloco 60.151 a 60.200. Os recibos antes do próximo em branco foram usados antes do
 // sistema. Aqui o bloco dos recibos 1 a 50 vale: o papel existe, e o número calculado (0) não aparece para quem registra.
 const MAX_JA_ENTREGUES = 20;

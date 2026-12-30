@@ -48,7 +48,7 @@ async function formExcluir(pool, idRota, hoje) {
   const c = todas.find((x) => x.CongregacaoId === id);
   if (!c) return NAO_ACHOU;
   const curta = (x) => ({ id: x.CongregacaoId, nome: x.Nome, numero: x.Numero === null ? null : Number(x.Numero) });
-  return { hoje, congregacao: { id, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), area: c.AreaNome || null }, sede: X.ehSede(lugarDe(c)),
+  return { hoje, congregacao: { id, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), area: c.AreaNome || null, fechada: !c.Ativa }, sede: X.ehSede(lugarDe(c)),
     tem: await oQueTem(rq, id, hoje),
     // o antes e o depois de cada uma que desce (a fechada guarda o número dela, e desce junto)
     numeracao: R.renumeracao(todas.filter((x) => x !== c && x.Guarda).map(curta), curta(c))

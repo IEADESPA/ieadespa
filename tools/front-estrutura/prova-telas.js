@@ -302,6 +302,7 @@ async function excluirCongregacao(largura) {
   await menu(s.page, "Áreas e números");
   await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
   ok(!limpo(await textoTela(s.page)).includes("Excluídas"), `${rot}: sem nenhuma excluída, o cartão não aparece`);
+  ok(!limpo(await textoTela(s.page)).includes("Fechadas"), `${rot}: sem nenhuma fechada, o cartão não aparece`);
   await ateAFicha(s);
   await foto(s, "excluir-ficha");
   ok(await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir"), `${rot}: "Excluir" aparece na ficha`);
@@ -349,6 +350,35 @@ async function excluirCongregacao(largura) {
   ok(t.includes("Nenhuma outra congregação muda de número.") && t.includes("Cidade Jardim guarda o nº 12, e nenhuma outra usa esse número.") && !/desce|numeração nova/.test(t),
     `${rot}: fechar não mexe na numeração, e a tela diz`, t.slice(0, 900));
   await foto(s, "excluir-fechar-ou-juntar");
+  await fecha(s, rot);
+  // as fechadas (também a inativa antiga, sem a data): o cartão e o caminho para excluir
+  for (const comGente of [false, true]) {
+    rot = `excluir ${largura} (fechada${comGente ? ", com gente" : ""})`;
+    s = await abre("geral", largura, { comFechadas: true, comGente });
+    await menu(s.page, "Áreas e números");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes("Fechadas · 2") && t.includes("Monte Belo") && !t.includes("Reativar"), `${rot}: o cartão das fechadas`, t.slice(0, 900));
+    await rolarPara(s.page, ".sv.estrutura .areas button", "Excluir");
+    if (!comGente) await foto(s, "excluir-fechadas");
+    ok(await clicar(s.page, ".sv.estrutura .areas button", "Excluir"), `${rot}: "Excluir" ao lado dela`);
+    await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+    t = limpo(await textoTela(s.page));
+    if (comGente) {
+      ok(t.includes("ainda não pode ser excluída") && t.includes("12 pessoas no cadastro") && !t.includes("Fechar ou juntar”"), `${rot}: diz o motivo, sem mandar fechar de novo`, t.slice(0, 700));
+      await foto(s, "excluir-fechada-com-gente");
+      break;
+    }
+    ok(t.includes("Cidade Jardim (nº 12) está vazia"), `${rot}: abre a tela de excluir`, t.slice(0, 600));
+    await digitar(s.page, "#ex-senha", "certa");
+    await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+    t = limpo(await textoTela(s.page));
+    ok(t.includes("Excluídas · 1") && !t.includes("Fechadas"), `${rot}: sai das fechadas e fica entre as excluídas`, t.slice(0, 900));
+    await fecha(s, rot);
+  }
   await fim(s, rot);
 }
 async function vagosGeral(largura) {

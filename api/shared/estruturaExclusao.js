@@ -1,4 +1,4 @@
-// shared/estruturaExclusao.js — as regras puras de EXCLUIR A CONGREGAÇÃO desativada e vazia (issue #333, pedido do responsável de 30/12/2026).
+// shared/estruturaExclusao.js — as regras de EXCLUIR A CONGREGAÇÃO desativada e vazia (issue #333, pedido do responsável de 30/12/2026).
 //  - só a Geral, com a senha, e só a congregação VAZIA: sem pessoas, cargos ou acessos de hoje, ponto de culto, dinheiro, blocos de recibo com ela, pedidos
 //    esperando resposta nem outros registros. Com alguma coisa, a tela diz o que há e aponta para "Fechar ou juntar";
 //  - o que o próprio sistema cria para toda congregação (o órgão JAI, o centro de custo, a área e o número de cada época) NÃO é "ter alguma coisa": é
@@ -6,6 +6,7 @@
 //  - a história já acabada (a transferência concluída, o cargo que venceu, o ponto que parou) também não segura a exclusão: continua no banco;
 //  - nada se apaga: a excluída fica com Ativa = 0, ExcluidaEm e ExcluidaPor (migração 512), e a Geral pode trazê-la de volta.
 // O banco em shared/estruturaExclusaoDb.js; a rota em api/EstruturaIgrejas; a numeração em shared/estruturaIgrejas.js (NA_NUMERACAO).
+const { sql } = require("./db");
 const { numeroDaCongregacao } = require("./estruturaIgrejas");
 
 const qtd = (um, varios) => (n) => (n === 1 ? `1 ${um}` : `${n.toLocaleString("pt-BR")} ${varios}`);
@@ -82,4 +83,11 @@ const ehSede = (c) => numeroDaCongregacao(c) === 1 || String(c.slug || "").toLow
 /** o número de quem volta: o dela, se nenhuma aberta o usa (a numeração pode ter descido no meio-tempo); senão, o próximo. Quem não tinha, volta sem */
 const numeroNaVolta = ({ numero, emUso, proximo }) => (numero === null || !emUso.includes(numero) ? numero : proximo);
 
-module.exports = { GRUPOS, NAO_CONTA, oQueTem, frase, ehSede, numeroNaVolta };
+/** dentro da transação de quem põe uma pessoa ou um cargo na congregação: ela foi excluída? A linha fica travada até o fim: a exclusão no mesmo instante
+ *  espera e vê o que foi gravado (ou já valeu, e aqui se recusa) */
+async function congregacaoExcluida(rq, congregacaoId) {
+  const r = await rq().input("cgExc", sql.Int, congregacaoId).query("SELECT 1 AS excluida FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @cgExc AND ExcluidaEm IS NOT NULL");
+  return !!((r && r.recordset) || [])[0] && r.recordset[0].excluida === 1;
+}
+
+module.exports = { GRUPOS, NAO_CONTA, oQueTem, frase, ehSede, numeroNaVolta, congregacaoExcluida };

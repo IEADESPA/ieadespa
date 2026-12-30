@@ -1,8 +1,9 @@
 // shared/estruturaExclusaoDb.js — excluir a congregação desativada e vazia, e trazê-la de volta (issue #333, 30/12/2026). As regras puras em
 // shared/estruturaExclusao.js; a rota em api/EstruturaIgrejas (só a Geral, com a senha de quem faz).
 //
-// A TRAVA: a exclusão marca a congregação PRIMEIRO e confere depois, na mesma transação. Quem está gravando alguma coisa nela segura a linha (a chave
-// estrangeira), e a exclusão espera e vê; com alguma coisa, tudo se desfaz. Dois pedidos ao mesmo tempo: o segundo espera e recebe "já foi excluída".
+// A TRAVA: a exclusão marca a congregação PRIMEIRO e confere depois, na mesma transação; com alguma coisa, tudo se desfaz. Dois pedidos ao mesmo tempo: o
+// segundo espera e recebe "já foi excluída". A conferência lê com trava (REPEATABLE READ): o banco usa a leitura por versão (RCSI), que não veria a pessoa
+// que está sendo gravada naquele instante; assim ela espera e vê. Quem grava pessoa ou cargo trava a congregação antes (X.congregacaoExcluida).
 // Nada se apaga. As sessões abertas caem (menos a de quem fez): o bilhete leva os nomes das congregações do alcance.
 const auth = require("./auth");
 const { sql } = require("./db");
@@ -14,6 +15,8 @@ const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarDaCongregacao } = require("./finCentrosDb");
 
+const OCUPADA = "Alguém está gravando nesta congregação agora mesmo. Tente de novo.";
+const disputou = (e) => !!e && (e.number === 1205 || e.number === 1222);   // o impasse e a espera longa demais: nada foi gravado
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
 const A_SEDE = "A Sede não se exclui.";
 const MUDOU = "A numeração mudou agora mesmo. Tente de novo.";
@@ -22,7 +25,10 @@ const MUDOU = "A numeração mudou agora mesmo. Tente de novo.";
 const CONTAS = `SELECT ${X.GRUPOS.map((g) => [
   ...g.fontes.map(([tabela, coluna, filtro]) => `SELECT COUNT(*) FROM ${tabela} WHERE ${coluna} = @c${filtro ? ` AND ${filtro}` : ""}`), ...(g.extras || [])
 ].map((s) => `(${s})`).join(" + ") + ` AS ${g.chave}`).join(",\n  ")}`;
-const oQueTem = async (rq, id, hoje) => X.oQueTem((await rq().input("c", sql.Int, id).input("hoje", sql.Date, hoje).query(CONTAS)).recordset[0]);
+// o SET num lote com parâmetros vale só naquele lote (veja shared/transacaoCurta.js)
+const COM_TRAVA = "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ; SET LOCK_TIMEOUT 8000;\n";
+const oQueTem = async (rq, id, hoje, { travar = false } = {}) =>
+  X.oQueTem((await rq().input("c", sql.Int, id).input("hoje", sql.Date, hoje).query(`${travar ? COM_TRAVA : ""}${CONTAS}`)).recordset[0]);
 
 const lugarDe = (c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), slug: c.Slug });
 
@@ -43,7 +49,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
   if (!id) return NAO_ACHOU;
   const conferida = await confirmarCredencial(pool, visao.membroId, corpo.senha);
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
-  return naTransacao(pool, async (t) => {
+  const feito = naTransacao(pool, async (t) => {
     const rq = () => new sql.Request(t);
     const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`
       UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
@@ -52,7 +58,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
     if (!c) return NAO_ACHOU;
     if (!c.Agora) return c.ExcluidaEm ? recusa(409, `${c.Nome} já foi excluída.`) : NAO_ACHOU;
     if (X.ehSede(lugarDe(c))) return recusa(409, A_SEDE);
-    const tem = await oQueTem(rq, id, hoje);
+    const tem = await oQueTem(rq, id, hoje, { travar: true });
     if (tem.length) return recusa(409, `${c.Nome} ainda tem ${X.frase(tem)}. Só dá para excluir a congregação vazia.`, { tem });
     // o que o sistema criou sozinho para ela: o órgão e o centro de custo desligam; a área e o número de agora ficam para o passado
     await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).query(`
@@ -65,6 +71,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
     await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
     return { status: 200, body: { sucesso: true, congregacao: c.Nome } };
   });
+  return feito.catch((e) => { if (disputou(e)) return recusa(409, OCUPADA); throw e; });
 }
 
 // ---------- trazer de volta: aberta de novo, com o que o sistema criou religado ----------

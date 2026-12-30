@@ -27,6 +27,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   começa e quando. Ao tocar nele de novo, a data não vem mais com hoje, que daria o acesso na hora. E o cargo ocupado até 31/12 ganhou
   o "Pôr o nome de 2027", em Perfis de acesso, "Quem tem este cargo".
 
+- **Lançamentos: a tela espera enquanto salva (#326):** depois de Salvar, por uns 3 segundos, a folha recém-salva voltava para a linha de
+  digitar sem o valor, e o que se digitava na seguinte se perdia. Agora o botão diz **Salvando…** e a tela fica parada, com a folha como foi
+  digitada, até ela aparecer lançada; aí o cursor vai para a próxima folha. Vale também ao corrigir e ao desfazer uma folha.
+- **Lançamentos: o dia escolhido continua (#329):** a cada Salvar, o **Dia do lançamento** voltava sozinho para hoje. Agora o dia que a pessoa
+  escolheu vale até ela mudar, trocar de congregação ou sair da tela. Quem lança o culto de domingo na segunda escolhe o dia uma vez só.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

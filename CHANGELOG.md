@@ -15,6 +15,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
   desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
 
+- **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
+  pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
+  das carteirinhas para imprimir e as etapas da Minha vida foram ajustadas para caber com o menu aberto. No celular nada muda.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

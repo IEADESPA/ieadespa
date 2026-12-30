@@ -170,6 +170,7 @@ function comTransicaoCasca(fn) {
 function entrarModuloCasca(chave) { comTransicaoCasca(() => entrarModulo(chave)); }
 
 // ---- o menu RECOLHÍVEL (rodada 9: "em todas as telas, como no celular"): o ☰ do alto do menu, lembrado neste aparelho ----
+// #312 (29/12/2026): só a pessoa encolhe e abre; nenhuma tela mexe no menu sozinha
 const CHAVE_MENU_RECOLHIDO = "ieadespaMenuRecolhido";
 function alternarMenuRecolhidoCasca() {
   const sb = document.getElementById("sidebar");
@@ -861,7 +862,6 @@ function voltarCelularCasca() {
   const t = trilhaExternaValendo();
   if (t && typeof t.voltar === "function") t.voltar();
 }
-let menuRecolhidoPeloSvelte = false;
 function ponteSvelteCasca(contexto) {
   return {
     apiBase: API_BASE,
@@ -875,19 +875,6 @@ function ponteSvelteCasca(contexto) {
     trilha: (partes, tituloCelular, voltar) => {
       trilhaExternaCasca = { contexto, partes: Array.isArray(partes) ? partes : [], tituloCelular: String(tituloCelular || ""), voltar: typeof voltar === "function" ? voltar : null };
       atualizarTrilhaCasca();
-    },
-    menuRecolhido: (recolher) => {
-      const sb = document.getElementById("sidebar");
-      if (!sb || window.innerWidth <= 640) return;
-      if (recolher === true) {
-        if (!sb.classList.contains("recolhido")) { sb.classList.add("recolhido"); menuRecolhidoPeloSvelte = true; }
-      } else if (menuRecolhidoPeloSvelte) {
-        // devolve a escolha que a pessoa deixou guardada
-        let guardado = false;
-        try { guardado = localStorage.getItem(CHAVE_MENU_RECOLHIDO) === "1"; } catch (e) { /* sem armazenamento */ }
-        sb.classList.toggle("recolhido", guardado);
-        menuRecolhidoPeloSvelte = false;
-      }
     },
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
@@ -940,7 +927,6 @@ function fecharMembrosSvelte() {
   membrosSvelteMontado = false;
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "membresia") trilhaExternaCasca = null;
   carregarModuloSvelte("membros").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
-  ponteSvelteCasca("membresia").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
 // o módulo Financeiro ("Finanças", FASE 10, módulo 2): o menu aprovado vai para a barra da esquerda (#financeiroMenuRaiz, no lugar do menu antigo,
@@ -976,7 +962,6 @@ function fecharFinanceiroSvelte() {
   financeiroSvelteMontado = false;
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "financeiro") trilhaExternaCasca = null;
   carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
-  ponteSvelteCasca("financeiro").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
 // o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
@@ -1138,12 +1123,11 @@ function abrirEstruturaSvelte(rota) {
     conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir a Estrutura agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
   });
 }
-// o caminho do topo, o ← e o menu recolhido que as telas novas deixaram
+// o caminho do topo e o ← que as telas novas deixaram
 function soltarCascaDaEstrutura() {
   if (!estruturaSvelteMontado) return;
   estruturaSvelteMontado = false;
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") trilhaExternaCasca = null;
-  ponteSvelteCasca("territorio").menuRecolhido(null);
   atualizarVoltarCelularCasca();
 }
 function abrirSoMenuEstrutura() {

@@ -1,5 +1,5 @@
 {
-  "fonte": "7be0d336f68929eb08ac7a69b4c46f0b60b2aaf2cbe8520834df3403b0374f93",
+  "fonte": "b60f9484d102e4a0406ee759c4ee185034a5ab98b8424d95c64f3f00f56d9c2a",
   "arquivos": {
     "Cadastrar-B52kMrpn.js": "8a5fea026466f6e87bdc220e212ddc349b3c7f9973b6ad9cf24b60c3ae3763cd",
     "CadastroRapido-LEHhtlVK.js": "fa279863d90bbae2d820f2c752c3da58c1b913cd9a27d77af6556c58b66a72e1",
@@ -12,7 +12,7 @@
     "Importar-Cp4ZAsXw.js": "b4b1215b1cd209caa2d317c026b73aea6266c3c26ff34291165284b8b5880032",
     "Juntar-B54mgwcq.js": "4db632c2567f989e94fd839d4f78e35962cc28664e8041f0ff7e241c3d335833",
     "MinhaCarteirinha-ChGgN59G.js": "5ee7da7e01e0d4d5c43f0edb67c7ede3598d17d306a66cbe1ee4e3f83174f30b",
-    "MinhaVida-xTj7njdE.js": "65d51f4bbb1ee87b986fe4e4ea58761d716d6ec2a7dc414d2420454e107d7e72",
+    "MinhaVida-BrAxUl31.js": "a5f64a0b42c1ad2bba216a2bba604b9f8223658a2e2c49da6cc7c6a487d9ff18",
     "MinhasContribuicoes-CbvDK3wb.js": "efecc05851c8d1783cdd2a49f152e1ea667c278a2ecf8843dc6306a09b3842ad",
     "Pessoas-C2u6OYuo.js": "9abd8bc6db41550eadb9a0b99698b4f2a4ec08783961b1b7a1b497f3bc2c4f6e",
     "Repetidas-BSYueo8Z.js": "6c2c73c26d3e01df128ec301c07f1ec5faf660c2082d1165ffd6f5a5db61ab9d",
@@ -21,13 +21,13 @@
     "Transferencia-DqzttNJ6.js": "372995f3583ab8ea83d6a67f7b1f2bacbfd4bfedf742121410a3cb874c1dc3af",
     "Transferencias-rfhAA4te.js": "c2f406c68dbe54bf0610b3a7ee0a18a714aa906a2b2267c50e0b3596ed2c8227",
     "Transferir-BJtT9VO7.js": "18f88a3c37ed3f60eb9a7d11b342daa809a0c7a35adf4f33edc70d0cb9387f75",
-    "comum.js": "9694601973cf4d75c1196d380c755f277cab5f8d4bd02a198d9e2ac30e99b89b",
-    "estrutura.js": "9a389308693128960d59a9aefd629da57509317409078f46b9a4eb9c4347e024",
-    "financeiro.js": "65a90aa08ec17e7cd3efadcc09269323c4add781e4ec54fb162d536e9c8d267f",
+    "comum.js": "1f05a80a8964ce82df0f16ee478aff9b36540074af9b625b93d97c0530907bc4",
+    "estrutura.js": "be4f51d2c9fbf00ade76a2f712f4989b63b42376976be474a7d6744011157e45",
+    "financeiro.js": "9817b23273236e694b58877a445973f650d7947982b8a180f7f949d7bd449b17",
     "imprimir-D_uAZiSZ.js": "8a384c2fa22622c20d211c3458833beb204b48623b270495d3ca684f75062b32",
-    "membros.js": "73b407f9bd046dce0726dccacaa558b6d37f6edb01174985b35b14d6f0acc86f",
+    "membros.js": "ff395a00df53b1e3b9768f535abfeb911bd10dbd4319baab75cdd7a3c6c276a1",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
-    "telas.css": "2cf6f5b79e216e31428f541a53f93de60ecdc39d2ff86e87f70081c9b5e3d20c",
+    "telas.css": "44e0c1d22df7fed3a2ec155de4d6cf08a21df601addb67d1702ea9968f509bf3",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"
   }
 }

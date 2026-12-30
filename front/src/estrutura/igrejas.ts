@@ -189,12 +189,12 @@ export interface FormExcluir {
   readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null };
   readonly sede: boolean;
   readonly tem: readonly { readonly chave: string; readonly texto: string }[];
+  readonly numeracao: FormJuntar["numeracao"];
 }
 export interface TrazidaDeVolta {
   readonly congregacaoId: number;
   readonly congregacao: string;
   readonly numero: number | null;
-  readonly numeroNovo: boolean;
 }
 export interface MudancaFeita {
   readonly mudancaId: number;

@@ -79,7 +79,7 @@ async function areasDaGeral(pool, hoje) {
     areas: lista,
     semArea: todas.filter((c) => !c.areaId).map(({ areaId, ...c }) => { void areaId; return c; }),
     niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 },
-    excluidas: excluidas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: num(c.Numero), excluidaEm: iso(c.ExcluidaEm) })).sort(porNumero)
+    excluidas: excluidas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), excluidaEm: iso(c.ExcluidaEm) })).sort(porNumero)
   };
 }
 

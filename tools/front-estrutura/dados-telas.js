@@ -323,10 +323,11 @@ function responder(estado, metodo, u, corpo) {
   if (m) {
     registra();
     const tem = estado.comGente ? [{ chave: "pessoas", texto: "12 pessoas no cadastro" }, { chave: "blocos", texto: "3 blocos de recibo entregues" }] : [];
-    if (metodo === "GET") return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, sede: false, tem });
+    if (metodo === "GET") return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, sede: false, tem,
+      numeracao: Array.from({ length: 9 }, (_, i) => ({ id: 200 + i, nome: ["Peniel", "Ebenézer", "Betânia", "Moriá", "Sinai", "Canaã", "Betel", "Hebrom", "Nova Vida"][i], de: 13 + i, para: 12 + i })) });
     if (corpo.senha !== "certa") return json({ sucesso: false, mensagem: "Senha errada." }, 422);
     estado.excluida = m[1] === "excluir";
-    return json({ sucesso: true, congregacaoId: 12, congregacao: "Cidade Jardim", numero: 12, numeroNovo: false });
+    return json({ sucesso: true, congregacaoId: 12, congregacao: "Cidade Jardim", ...(estado.excluida ? { desceram: 9 } : { numero: 46 }) });
   }
   if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.daGeral ? VAGOS_DA_GERAL : estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova

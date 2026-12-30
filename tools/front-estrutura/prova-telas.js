@@ -307,9 +307,12 @@ async function excluirCongregacao(largura) {
   ok(await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir"), `${rot}: "Excluir" aparece na ficha`);
   await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
   let t = limpo(await textoTela(s.page));
-  ok(t.includes("Cidade Jardim (nº 12) está vazia") && t.includes("Nada se apaga."), `${rot}: diz que está vazia e o que vai acontecer`, t.slice(0, 600));
+  ok(t.includes("Cidade Jardim (nº 12) está vazia") && t.includes("Nada se apaga.") && t.includes("9 congregações descem um número,"), `${rot}: diz que está vazia, o que vai acontecer e quantas descem`, t.slice(0, 600));
   ok(await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .excluir button")].find((b) => /Excluir com/.test(b.textContent)).disabled), `${rot}: sem a senha, o botão fica desligado`);
   await foto(s, "excluir-vazia");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Ver a numeração nova ›");
+  ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll(".sv.estrutura .excluir .num-lista li")].map((x) => x.textContent.replace(/\s+/g, "")); return l.length === 9 && l[0] === "1312Peniel" && l[8] === "2120NovaVida"; }), `${rot}: o antes e o depois de cada uma que desce`);
+  await foto(s, "excluir-numeracao");
   await digitar(s.page, "#ex-senha", "errada");
   await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
   ok(limpo(await textoTela(s.page)).includes("Senha errada."), `${rot}: a senha errada aparece embaixo do campo`);
@@ -324,6 +327,7 @@ async function excluirCongregacao(largura) {
   ok(await clicar(s.page, ".sv.estrutura .areas button", "Trazer de volta"), `${rot}: "Trazer de volta" pede a senha ali mesmo`);
   await digitar(s.page, "#volta-senha", "certa");
   await foto(s, "excluir-trazer");
+  ok(/Ela volta no fim da lista, com o nº \d+\./.test(limpo(await textoTela(s.page))), `${rot}: diz o número com que ela volta`);
   await clicar(s.page, ".sv.estrutura .areas .passo button", "Trazer de volta");
   await calmo(s.page); await pausa(150); await calmo(s.page);
   t = limpo(await textoTela(s.page));

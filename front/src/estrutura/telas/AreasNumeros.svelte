@@ -94,7 +94,7 @@
         {#if d.areas.length === 0}<p class="texto">Nenhuma área cadastrada.</p>{/if}
       </Cartao>
       {@render semArea(d.semArea)}
-      {#if d.excluidas.length}<Excluidas lista={d.excluidas} {celular} onvoltou={() => (tentativa += 1)} />{/if}
+      {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
       {@render niveis(true)}
     {:else}
       <Cabecalho titulo="As áreas e os números"
@@ -131,7 +131,7 @@
             </Cartao>
           {/if}
           {@render semArea(d.semArea)}
-          {#if d.excluidas.length}<Excluidas lista={d.excluidas} {celular} onvoltou={() => (tentativa += 1)} />{/if}
+          {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
           {@render niveis(false)}
         </div>
       </div>

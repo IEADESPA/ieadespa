@@ -9,7 +9,6 @@
   import Estado from "../../comum/Estado.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Aviso from "../../comum/Aviso.svelte";
-  import Icone from "../../comum/Icone.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import CampoSenha from "../partes/CampoSenha.svelte";
   import Vai from "../../comum/Vai.svelte";
@@ -17,6 +16,7 @@
   import Mais from "../partes/Mais.svelte";
   import Etiq from "../partes/Etiq.svelte";
   import MudancaMarcada from "../partes/MudancaMarcada.svelte";
+  import NumeracaoNova from "../partes/NumeracaoNova.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";
@@ -93,14 +93,8 @@
     return itens;
   });
 
-  // a numeração nova (r35Numeros): as 6 primeiras, "… e mais N …" e a última
+  // a numeração nova (r35Numeros)
   const desde = $derived(dia ? somaDias(dia, 1) : "");
-  const linhasNum = $derived.by(() => {
-    if (!form) return { primeiras: [], mais: 0, ultima: null };
-    const t = form.numeracao;
-    if (t.length <= 7) return { primeiras: t, mais: 0, ultima: null };
-    return { primeiras: t.slice(0, 6), mais: t.length - 7, ultima: t.at(-1) ?? null };
-  });
   const passado = $derived.by(() => {
     if (!form) return [];
     const c = form.congregacao;
@@ -174,19 +168,6 @@
   <Botao tipo="ouro" icone="chave" tam={celular ? "grande" : "normal"} largo ocupado={enviando} desligado={!pronto} onclick={() => void fechar()}>{rotulo}</Botao>
 {/snippet}
 
-{#snippet numeros()}
-  <ul class="num-lista">
-    {#each linhasNum.primeiras as x (x.id)}
-      <li><span class="num">{x.de}</span><span class="seta" aria-hidden="true"><Icone nome="seta" tam={16} traco={2} /></span><span class="num novo">{x.para}</span><strong>{x.nome}</strong></li>
-    {/each}
-    {#if linhasNum.ultima}
-      <li class="mais-n">… e mais {linhasNum.mais} …</li>
-      <li class="sem-borda"><span class="num">{linhasNum.ultima.de}</span><span class="seta" aria-hidden="true"><Icone nome="seta" tam={16} traco={2} /></span><span class="num novo">{linhasNum.ultima.para}</span><strong>{linhasNum.ultima.nome}</strong></li>
-    {/if}
-  </ul>
-  {#if form!.numeracao.length === 0}<p class="vazio">Nenhuma congregação vem depois desta: a numeração não muda.</p>{/if}
-{/snippet}
-
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !form}
@@ -196,7 +177,7 @@
   <div class="juntar" class:celular>
     {#if celular}
       <Aviso tom="info">{comNumero(c.nome, c.numero)} fecha em {diaMes(dia)}. Desde {diaMes(desde)}, as que vêm depois descem um número.</Aviso>
-      <Cartao titulo="Antes e depois">{@render numeros()}</Cartao>
+      <Cartao titulo="Antes e depois"><NumeracaoNova lista={form.numeracao} {celular} /></Cartao>
       {#if passado.length}<Vai itens={passado} celular />{/if}
       <Botao tipo="linha" icone="voltar" tam="grande" largo onclick={() => (vendoNumeros = false)}>Voltar</Botao>
     {:else}
@@ -206,7 +187,7 @@
       <div class="dois iguais">
         <Cartao titulo="Antes e depois">
           {#snippet direita()}{#if form!.numeracao.length}<Etiq tom="ouro">{form!.numeracao.length === 1 ? "1 desce um número" : `${form!.numeracao.length} descem um número`}</Etiq>{/if}{/snippet}
-          {@render numeros()}
+          <NumeracaoNova lista={form.numeracao} {celular} />
         </Cartao>
         <div class="col">
           {#if passado.length}<Cartao titulo="E o passado"><Vai itens={passado} /></Cartao>{/if}
@@ -257,17 +238,5 @@
   .par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .ver { margin-top: -6px; }
   .falha { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); }
-  .vazio { margin: 0; font-size: 13px; color: var(--sv-suave); }
-  .num-lista { list-style: none; margin: 0; padding: 0; }
-  .num-lista li { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-  .num-lista li + li:not(.sem-borda) { border-top: 1px solid var(--sv-linha); }
-  .celular .num-lista li { min-height: 38px; }
-  /* r35Numeros (o r35Num do desenho): o número de antes em verde e o novo em ouro, 46 × 28 */
-  .num { min-width: 46px; height: 28px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: #DCFCE7; color: #15803D; font-size: 12.5px; font-weight: 800;
-    display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .num.novo { background: #FFF4D1; color: #8A5A00; }
-  .seta { color: var(--sv-suave); display: flex; }
-  .num-lista strong { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .num-lista li.mais-n { font-size: 12px; color: var(--sv-suave); min-height: 0; padding: 4px 0; }
   @media (max-width: 1000px) { .dois, .dois.iguais { grid-template-columns: minmax(0, 1fr); } }
 </style>

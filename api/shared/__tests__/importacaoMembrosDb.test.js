@@ -126,15 +126,36 @@ describe("o lote", () => {
     expect(marcacao()[0].av).toBe("SITUACAO_REPETIDA");
     expect(registrarAuditoriaEmLoteNaTransacao.mock.calls[0][2][0].acao).toBe("Importou pessoa do sistema pago");
   });
+  // #340: o endereço da planilha vai para as linhas da ficha; o bairro que está no catálogo vira o do catálogo, lido uma vez por lote
+  test("o endereço: o bairro do catálogo quando bate, o escrito quando não; uma ida ao banco por lote", async () => {
+    const end = (bairroTexto) => JSON.stringify({ logradouro: "Rua Exemplo", numero: "10", bairroTexto, cidade: "Cidade Exemplo", uf: "PA", cep: "68515-000" });
+    cenario({ linhas: [linha({ Endereco: end("bairro da paz") }), linha({ Linha: 3, Matricula: 501, Endereco: end("Bairro Novo") }), linha({ Linha: 4, Matricula: 502 }),
+      linha({ Linha: 5, Matricula: 503, Endereco: end("bairro da paz") })], gravar: () => ({ ocupada: false, donoCpf: null }) });
+    mockRegras.unshift([/OPENJSON\(@bairros\)/, [{ t: "bairro da paz", c: "Cidade Exemplo", u: "PA", BairroId: 8, Nome: "Bairro da Paz", Cidade: "Cidade Exemplo", UF: "PA" }]]);
+    await db.importarLote(POOL, QUEM, 7);
+    expect(mockConsultas.filter((c) => /OPENJSON\(@bairros\)/.test(c.sql))).toHaveLength(1);
+    const gravadas = mockConsultas.filter((c) => /DECLARE @ocupada/.test(c.sql)).map((c) => c.inputs);
+    expect(gravadas[0]).toMatchObject({ endereco: "Rua Exemplo, 10 — Bairro da Paz — Cidade Exemplo/PA — CEP 68515-000", endBairroId: 8, endBairroTexto: null, endCep: "68515-000", endUF: "PA" });
+    expect(gravadas[1]).toMatchObject({ endereco: "Rua Exemplo, 10 — Bairro Novo — Cidade Exemplo/PA — CEP 68515-000", endBairroId: null, endBairroTexto: "Bairro Novo" });
+    expect(gravadas[2]).toMatchObject({ endereco: null, endLogradouro: null, endBairroId: null, endCep: null });
+    expect(gravadas[3].endBairroId).toBe(8);
+    expect(JSON.stringify(registrarAuditoriaEmLoteNaTransacao.mock.calls[0][2])).not.toContain("Rua Exemplo");
+  });
+  test("sem endereço no lote, o catálogo de bairros nem é lido", async () => {
+    cenario({ linhas: [linha()], gravar: () => ({ ocupada: false, donoCpf: null }) });
+    await db.importarLote(POOL, QUEM, 7);
+    expect(mockConsultas.some((c) => /Bairros/.test(c.sql))).toBe(false);
+  });
   test("a prévia guarda a situação conferida de cada linha", async () => {
     mockRegras = [[/sp_getapplock/, [{ rc: 0 }]], [/FROM Congregacoes$/, [{ CongregacaoId: 3, Nome: "Vila Nova", Numero: 1, Ativa: true, ExcluidaEm: null }]],
       [/ISNULL\(MAX\(MembroId\), 0\)/, [{ m: 2 }]], [/INSERT INTO ImportacoesMembros \(/, [{ ImportacaoId: 7 }]]];
-    const texto = ["MATRÍCULA;NOME;IGREJA;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA", "500;Ana de Mentira;Vila Nova;EM COMUNHÃO;10/05/2010;BATISMO",
+    const texto = ["MATRÍCULA;NOME;IGREJA;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA;RUA", "500;Ana de Mentira;Vila Nova;EM COMUNHÃO;10/05/2010;BATISMO;Rua Exemplo",
       "501;Bia de Mentira;Vila Nova;EM COMUNHÃO;;"].join("\r\n");
     const r = await db.criarPrevia(await require("../db").getPool(), QUEM, { nomeArquivo: "a.csv", texto });
     expect(r.resumo.situacoes).toEqual({ emComunhao: 1, semComunhao: 0, congregados: 0, aCompletar: 1 });
     const gravadas = mockConsultas.find((c) => /INSERT INTO ImportacoesMembrosLinhas/.test(c.sql));
-    expect(JSON.parse(gravadas.inputs.j).map((l) => l.sit)).toEqual(["EM_COMUNHAO", null]);
+    expect(JSON.parse(gravadas.inputs.j).map((l) => [l.sit, l.en])).toEqual([["EM_COMUNHAO", JSON.stringify({ logradouro: "Rua Exemplo" })], [null, null]]);
+    expect(JSON.stringify(r)).not.toContain("Rua Exemplo");
   });
   test("a matrícula usada DEPOIS da prévia: a linha vira de número novo e vai para o FIM DA FILA (sem tomar a maior + 1 antes das outras do arquivo)", async () => {
     cenario({ linhas: [linha({ Cpf: "52998224725" }), linha({ Linha: 3, MatriculaArquivo: "501", Matricula: 501 })],
@@ -422,9 +443,9 @@ describe("o que fica nas linhas quando a importação termina", () => {
     mockRegras.push([/SUM\(CASE WHEN Estado = N'IMPORTADA'/, [{ importadas: 1, fora: 1, numeroNovo: 0, possivelRepetida: 0, semCongregacao: 0 }]]);
   }
 
-  test("as 28 colunas da migração 185 e a da 513, cada uma numa lista", () => {
-    expect(COLUNAS).toHaveLength(29);
-    expect(COLUNAS).toEqual(expect.arrayContaining([...FICA_IMPORTADA, "SituacaoMembro", "Cpf", "Telefone", "Email", "NomeMae", "NomePai", "DataNascimento"]));
+  test("as 28 colunas da migração 185 e as 2 da 513, cada uma numa lista", () => {
+    expect(COLUNAS).toHaveLength(30);
+    expect(COLUNAS).toEqual(expect.arrayContaining([...FICA_IMPORTADA, "SituacaoMembro", "Endereco", "Cpf", "Telefone", "Email", "NomeMae", "NomePai", "DataNascimento"]));
   });
   test("a importada fica só com a linha, a matrícula, o nome e a situação (e as marcas do resultado): CPF, celular, e-mail, mãe, pai, nascimento e o resto saem", async () => {
     concluir();

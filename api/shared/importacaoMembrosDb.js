@@ -24,6 +24,7 @@ const { registrarAuditoriaNaTransacao, registrarAuditoriaEmLoteNaTransacao } = r
 const { hojeBrasilia } = require("./dataBrasilia");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 const { TRAVA } = require("./travaImportacao");
+const territorioDb = require("./territorioDb");
 
 const TAMANHO_LOTE = 200;
 // O ORÇAMENTO DE TEMPO de cada chamada do lote (missão C, o ensaio de 26/11/2026 no LocalDB): o lote de 200 faz ~609 idas ao banco (3 por linha: a ficha, a
@@ -40,10 +41,10 @@ const POR_PAGINA = 100;
 // (#79, 28/12/2026: limpar as 6 mil no último lote era um comando só, perto dos 15 s do driver no banco menor); a conclusão limpa as de fora; a rotina diária
 // (aplicarRetencao) limpa as que terminaram antes desta versão. Os AINDA_* deixam a rotina tocar só na linha que ainda tem alguma coisa.
 const LIMPAR_PESSOAIS = "IgrejaArquivo = NULL, CongregacaoId = NULL, Sexo = NULL, DataNascimento = NULL, EstadoCivil = NULL, Email = NULL, Telefone = NULL, NomeMae = NULL, "
-  + "NomePai = NULL, Cpf = NULL, DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, Escolaridade = NULL, SituacaoMembro = NULL";
+  + "NomePai = NULL, Cpf = NULL, DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, Escolaridade = NULL, SituacaoMembro = NULL, Endereco = NULL";
 const AINDA_PESSOAIS = "(l.IgrejaArquivo IS NOT NULL OR l.CongregacaoId IS NOT NULL OR l.Sexo IS NOT NULL OR l.DataNascimento IS NOT NULL OR l.EstadoCivil IS NOT NULL "
   + "OR l.Email IS NOT NULL OR l.Telefone IS NOT NULL OR l.NomeMae IS NOT NULL OR l.NomePai IS NOT NULL OR l.Cpf IS NOT NULL OR l.DataAdmissao IS NOT NULL "
-  + "OR l.FormaAdmissao IS NOT NULL OR l.DataBatismo IS NOT NULL OR l.Escolaridade IS NOT NULL OR l.SituacaoMembro IS NOT NULL)";
+  + "OR l.FormaAdmissao IS NOT NULL OR l.DataBatismo IS NOT NULL OR l.Escolaridade IS NOT NULL OR l.SituacaoMembro IS NOT NULL OR l.Endereco IS NOT NULL)";
 // (o número novo e o motivo do número saem juntos: CK_ImportacoesMembrosLinhas_Numero)
 const LIMPAR_FORA = "MatriculaArquivo = NULL, Matricula = NULL, NumeroNovo = 0, MotivoNumero = NULL, RepetidaLinha = NULL, RepetidaMembro = NULL, Avisos = NULL";
 const AINDA_FORA = "(l.MatriculaArquivo IS NOT NULL OR l.Matricula IS NOT NULL OR l.NumeroNovo = 1 OR l.MotivoNumero IS NOT NULL OR l.RepetidaLinha IS NOT NULL "
@@ -343,15 +344,16 @@ async function criarPrevia(pool, usuario, { nomeArquivo, texto, colunas, resto }
         l: l.linha, a: l.acao, ma: l.matricula.texto || null, m: l.matriculaNumero, nn: l.numeroNovo ? 1 : 0, mn: l.motivoNumero, rl: l.repetidaLinha, rm: l.repetidaMembro,
         p: l.problemas.join(",").slice(0, 300) || null, av: l.avisos.join(",").slice(0, 400) || null, n: l.dados.nome, ig: l.dados.igrejaArquivo, c: l.dados.congregacaoId,
         s: l.dados.sexo, dn: l.dados.dataNascimento, ec: l.dados.estadoCivil, e: l.dados.email, t: l.dados.telefone, mae: l.dados.nomeMae, pai: l.dados.nomePai,
-        cpf: l.dados.cpf, da: l.dados.dataAdmissao, fa: l.dados.formaAdmissao, db: l.dados.dataBatismo, esc: l.dados.escolaridade, sit: l.dados.situacao }));
+        cpf: l.dados.cpf, da: l.dados.dataAdmissao, fa: l.dados.formaAdmissao, db: l.dados.dataBatismo, esc: l.dados.escolaridade, sit: l.dados.situacao,
+        en: l.dados.endereco ? JSON.stringify(l.dados.endereco) : null }));
       await rq().input("id", sql.Int, id).input("j", sql.NVarChar(sql.MAX), JSON.stringify(bloco)).query(`
         INSERT INTO ImportacoesMembrosLinhas (ImportacaoId, Linha, Acao, MatriculaArquivo, Matricula, NumeroNovo, MotivoNumero, RepetidaLinha, RepetidaMembro, Problemas,
           Avisos, Nome, IgrejaArquivo, CongregacaoId, Sexo, DataNascimento, EstadoCivil, Email, Telefone, NomeMae, NomePai, Cpf, DataAdmissao, FormaAdmissao, DataBatismo,
-          Escolaridade, SituacaoMembro)
-        SELECT @id, j.l, j.a, j.ma, j.m, j.nn, j.mn, j.rl, j.rm, j.p, j.av, j.n, j.ig, j.c, j.s, j.dn, j.ec, j.e, j.t, j.mae, j.pai, j.cpf, j.da, j.fa, j.db, j.esc, j.sit
+          Escolaridade, SituacaoMembro, Endereco)
+        SELECT @id, j.l, j.a, j.ma, j.m, j.nn, j.mn, j.rl, j.rm, j.p, j.av, j.n, j.ig, j.c, j.s, j.dn, j.ec, j.e, j.t, j.mae, j.pai, j.cpf, j.da, j.fa, j.db, j.esc, j.sit, j.en
         FROM OPENJSON(@j) WITH (l INT, a NVARCHAR(10), ma NVARCHAR(20), m INT, nn BIT, mn NVARCHAR(30), rl INT, rm INT, p NVARCHAR(300), av NVARCHAR(400), n NVARCHAR(200),
           ig NVARCHAR(150), c INT, s NCHAR(1), dn DATE, ec NVARCHAR(20), e NVARCHAR(150), t NVARCHAR(20), mae NVARCHAR(150), pai NVARCHAR(150), cpf CHAR(11), da DATE,
-          fa NVARCHAR(30), db DATE, esc NVARCHAR(30), sit NVARCHAR(30)) j`);
+          fa NVARCHAR(30), db DATE, esc NVARCHAR(30), sit NVARCHAR(30), en NVARCHAR(2000)) j`);
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "ImportacoesMembros", registroId: id, usuarioId: Number(usuario.membroId),
       acao: ehResto ? "Fez a prévia da importação das linhas que faltaram" : "Fez a prévia da importação do sistema pago",
@@ -632,8 +634,10 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
   const linhas = (await rq().input("id", sql.Int, id).input("n", sql.Int, n).query(`
     SELECT TOP (@n) Linha, MatriculaArquivo, Matricula, NumeroNovo, MotivoNumero, RepetidaMembro, Nome, CongregacaoId, Sexo, CONVERT(varchar(10), DataNascimento, 120) AS DataNascimento,
       EstadoCivil, Email, Telefone, NomeMae, NomePai, Cpf, CONVERT(varchar(10), DataAdmissao, 120) AS DataAdmissao, FormaAdmissao,
-      CONVERT(varchar(10), DataBatismo, 120) AS DataBatismo, Escolaridade, SituacaoMembro
+      CONVERT(varchar(10), DataBatismo, 120) AS DataBatismo, Escolaridade, SituacaoMembro, Endereco
     FROM ImportacoesMembrosLinhas WITH (UPDLOCK) WHERE ImportacaoId = @id AND Acao = N'NOVA' AND Estado = N'PENDENTE' ORDER BY NumeroNovo, Linha`)).recordset;
+  // #340: o bairro de cada endereço, casado com o catálogo de uma vez só para o lote
+  const enderecos = await territorioDb.casarBairros(rq, linhas.map((l) => lerJson(l.Endereco)));
   const trilha = [];
   for (const [i, l] of linhas.entries()) {
     // o orçamento de tempo acabou: as linhas que faltam ficam para a próxima chamada (ao menos uma linha por chamada). No lote refeito depois de uma
@@ -641,7 +645,7 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
     if (i > 0 && !fora.length && agora() >= prazo) break;
     let feita;
     try {
-      feita = await gravarLinha(rq, id, l, por);
+      feita = await gravarLinha(rq, id, l, enderecos[i], por);
     } catch (e) {
       // a marca da linha (e quantas entraram antes dela neste lote): recusaDaLinha só aceita o erro de dado que veio dos comandos desta linha
       if (e && typeof e === "object" && e.linhaImportacao == null) Object.assign(e, { linhaImportacao: Number(l.Linha), antesNoLote: i });
@@ -661,7 +665,7 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
 }
 
 // Uma linha: grava a ficha (em ARROLAMENTO, ou completa quando a situação veio na planilha e serviu), as pendências e a marcação da linha; devolve a entrada da trilha, ou null quando a linha foi para o fim da fila.
-async function gravarLinha(rq, id, l, por) {
+async function gravarLinha(rq, id, l, end, por) {
   const numeroNovo = l.NumeroNovo === true || l.NumeroNovo === 1;
   const motivo = l.MotivoNumero || null;
   let numero = numeroNovo ? null : Number(l.Matricula);
@@ -677,7 +681,7 @@ async function gravarLinha(rq, id, l, por) {
   let feito = false, adiada = false;
   for (let tentativa = 0; tentativa < 8 && !feito; tentativa++) {
     if (numero == null) numero = await matriculaNova.proximaMatricula(rq);
-    const r = (await rq().input("id", sql.Int, numero).input("nome", sql.NVarChar(200), l.Nome).input("c", sql.Int, l.CongregacaoId)
+    const r = (await territorioDb.entradasEndereco(rq(), end.partes).input("endereco", sql.NVarChar(300), end.endereco).input("id", sql.Int, numero).input("nome", sql.NVarChar(200), l.Nome).input("c", sql.Int, l.CongregacaoId)
       .input("nasc", sql.Date, l.DataNascimento || null).input("sexo", sql.NChar(1), l.Sexo ? String(l.Sexo).trim() : null).input("ec", sql.NVarChar(20), l.EstadoCivil)
       .input("email", sql.NVarChar(150), email).input("tel", sql.NVarChar(20), telefone).input("cpf", sql.Char(11), cpf)
       .input("nomeChave", sql.NVarChar(200), nomeChave).input("emailChave", sql.NVarChar(160), dadosUnicos.chaveEmail(email))
@@ -696,8 +700,8 @@ async function gravarLinha(rq, id, l, por) {
               IF @excluida = 0 AND @ocupada = 0 AND @donoCpf IS NULL AND @donoNome IS NULL AND @donoEmail IS NULL AND @donoTel IS NULL
               BEGIN
                 INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Sexo, EstadoCivil, Email, Telefone, Cpf, NomeMae, NomePai,
-                  Escolaridade, DataAdmissao, FormaAdmissao, DataBatismo)
-                VALUES (@id, @nome, @c, N'ATIVO', ISNULL(@sit, N'ARROLAMENTO'), @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat);
+                  Escolaridade, DataAdmissao, FormaAdmissao, DataBatismo, Endereco, ${territorioDb.COLUNAS_ENDERECO})
+                VALUES (@id, @nome, @c, N'ATIVO', ISNULL(@sit, N'ARROLAMENTO'), @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat, @endereco, ${territorioDb.VALORES_ENDERECO});
                 DELETE FROM MatriculasLivres WHERE MembroId = @id;
               END
               SELECT @ocupada AS ocupada, @excluida AS excluida, @donoCpf AS donoCpf, @donoNome AS donoNome, @donoEmail AS donoEmail, @donoTel AS donoTel`)).recordset[0];

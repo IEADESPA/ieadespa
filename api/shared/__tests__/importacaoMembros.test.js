@@ -492,3 +492,37 @@ describe("a situação da planilha", () => {
     for (const c of ["SITUACAO_DESCONHECIDA", "SITUACAO_INCOMPLETA", "SITUACAO_REPETIDA"]) expect(r.textoDe(c)).not.toBe(c);
   });
 });
+
+// #340 (30/12/2026): o endereço em linhas, pelas regras da ficha (shared/territorio.js). A parte que não serve sai sozinha; a pessoa e o resto entram
+describe("o endereço (#340)", () => {
+  const CAB_END = "MATRÍCULA;NOME;IGREJA;RUA;NÚMERO;COMPLEMENTO;BAIRRO;CIDADE;UF;CEP";
+  const uma = (celulas) => { const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;${celulas}`], CAB_END); expect(p.erro).toBeUndefined(); const l = p.linhas[0]; expect(l.problemas).toEqual([]); return [l.dados.endereco, l.avisos]; };
+  const TUDO = { logradouro: "Rua Exemplo", numero: "S/N", complemento: "Casa 2", bairroTexto: "Bairro de Mentira", cidade: "Cidade Exemplo", uf: "PA", cep: "68515-000" };
+  test("completo: as sete partes, o CEP com ou sem traço", () => {
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;pa;68515000")).toEqual([TUDO, []]);
+    expect(uma("Rua  Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;68.515-000")).toEqual([TUDO, []]);
+  });
+  test("sem endereço nenhum: nada, e sem aviso; só uma parte vale", () => {
+    expect(uma(";;;;;;")).toEqual([null, []]);
+    expect(uma("Rua Exemplo;;;;;;")).toEqual([{ logradouro: "Rua Exemplo" }, []]);
+  });
+  test("a parte que não serve sai sozinha, com o aviso", () => {
+    const { cep, ...semCep } = TUDO, { bairroTexto, uf, ...semBairroNemUf } = TUDO;
+    for (const ruim of ["123", "00000000", "abc"]) expect(uma(`Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;${ruim}`)).toEqual([semCep, ["ENDERECO_EM_PARTE"]]);
+    // o bairro escrito pede a cidade e a UF (a regra da ficha)
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;XX;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma(`${"x".repeat(201)};;;;;;`)).toEqual([null, ["ENDERECO_EM_PARTE"]]);
+  });
+  test("como o sistema pago escreve: o número com letras, a quadra e o lote, o bairro com barra; sem o CEP, sem aviso", () => {
+    for (const n of ["S/N", "QD99 LT99", "999C"]) {
+      expect(uma(`Rua Exemplo;${n};;NOVA CONQUISTA/ PALMARES SUL;Cidade Exemplo;PA;`)).toEqual([{ logradouro: "Rua Exemplo", numero: n, bairroTexto: "NOVA CONQUISTA/ PALMARES SUL",
+        cidade: "Cidade Exemplo", uf: "PA" }, []]);
+    }
+  });
+  test("o aviso tem texto; a lista da tela não mostra o endereço; sem as colunas, nada", () => {
+    expect(r.textoDe("ENDERECO_EM_PARTE")).not.toBe("ENDERECO_EM_PARTE");
+    const p = preparar(["70001;Ana de Mentira;IEADESPA - Vila Nova"], "MATRÍCULA;NOME;IGREJA");
+    expect([p.linhas[0].dados.endereco, p.linhas[0].avisos]).toEqual([null, []]);
+  });
+});

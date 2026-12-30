@@ -139,7 +139,7 @@ describe("o Painel da Tesouraria Geral", () => {
     });
     igual(l.map((t) => [t.titulo, t.sub]), [
       ["3 congregações sem bloco de recibo", "Vila Nova, Betel e mais 1"],
-      ["Repasse de Sede para conferir", "confira a espécie e o Pix e dê o recibo"],
+      ["Repasse de Sede para conferir", "a congregação mandou e espera o recibo"],
       ["2 despesas para aceitar", "Betel"], ["1 despesa para pagar", "Sede"],
       ["3 congregações sem o saldo de abertura", "falta também o de Tesouro Geral"]]);
     igual(l[1].rota, { tela: "repasses", congregacao: 5 });

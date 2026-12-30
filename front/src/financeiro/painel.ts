@@ -115,7 +115,7 @@ export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; reado
     l.push({ chave: "sem-bloco", tom: "verm", icone: "livro", titulo: `${plural(sem.length, "congregação", "congregações")} sem bloco de recibo`, sub: listaCurta(sem.map((c) => c.nome)), rota: { tela: "blocos", aba: "livro" } });
   }
   for (const c of x.rep ? aConferir(x.rep) : []) {
-    l.push({ chave: `repasse:${c.id}`, tom: "ouro", icone: "dinheiro", titulo: `Repasse de ${c.nome} para conferir`, sub: "confira a espécie e o Pix e dê o recibo", rota: { tela: "repasses", congregacao: c.id } });
+    l.push({ chave: `repasse:${c.id}`, tom: "ouro", icone: "dinheiro", titulo: `Repasse de ${c.nome} para conferir`, sub: "a congregação mandou e espera o recibo", rota: { tela: "repasses", congregacao: c.id } });
   }
   const despesas = (chave: string, lista: readonly Despesa[], fim: string): void => {
     if (lista.length) l.push({ chave, tom: "ouro", icone: "maleta", titulo: `${plural(lista.length, "despesa", "despesas")} ${fim}`, sub: listaCurta(lista.map((d) => d.congregacao)), rota: { tela: "saidas" } });

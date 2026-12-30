@@ -164,7 +164,7 @@ module.exports = async function provarAberturas(f) {
   await esperarPedido(s.api, P, "GET", 0);
   await calmo(s.page);
   const grupos = await gruposDoMenu(s.page);
-  ok(grupos.length === 3 && /^Tesouraria do dia a dia/.test(grupos[0]) && /^Contas e bancos/.test(grupos[1]) && /^Relatórios/.test(grupos[2]), "conselho: o menu com a tesouraria, Contas e bancos e os relatórios", grupos);
+  ok(grupos.length === 4 && /^Painel/.test(grupos[0]) && /^Tesouraria do dia a dia/.test(grupos[1]) && /^Contas e bancos/.test(grupos[2]) && /^Relatórios/.test(grupos[3]), "conselho: o menu com o Painel (#323), a tesouraria, Contas e bancos e os relatórios", grupos);
   // os itens do menu de Finanças (a peça Svelte), com todos os grupos abertos um a um
   const itensDoMenu = [];
   for (const g of ["Tesouraria do dia a dia", "Contas e bancos", "Relatórios"]) {
@@ -172,11 +172,11 @@ module.exports = async function provarAberturas(f) {
     itensDoMenu.push(...await s.page.evaluate(() => [...document.querySelectorAll('nav.menu-mod[aria-label="Menu de Finanças"] li button')].map((x) => x.textContent.replace(/\s+/g, " ").trim())));
   }
   const unicos = [...new Set(itensDoMenu)];
-  ok(JSON.stringify(unicos) === JSON.stringify(["Resumo da tesouraria", "Fechamento do mês", "Saldos de abertura", "Deptos. e secretarias", "Resumo dos relatórios", "Visão geral", "Situação do tesouro", "Demonstrações", "Relatório do mês"]),
-    "conselho: o menu do desenho (a tesouraria 2, Contas e bancos os saldos de abertura e os departamentos e secretarias — #86, 03/12 —, os relatórios 5)", unicos);
+  ok(JSON.stringify(unicos) === JSON.stringify(["Painel de Finanças", "Resumo da tesouraria", "Fechamento do mês", "Saldos de abertura", "Deptos. e secretarias", "Resumo dos relatórios", "Visão geral", "Situação do tesouro", "Demonstrações", "Relatório do mês"]),
+    "conselho: o menu do desenho (o Painel, #323; a tesouraria 2, Contas e bancos os saldos de abertura e os departamentos e secretarias — #86, 03/12 —, os relatórios 5)", unicos);
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Conselho Fiscal · a Igreja toda"), "conselho: o módulo diz \"Conselho Fiscal · a Igreja toda\"");
   t = await textoTela(s.page);
-  ok(t.includes("Saldos de abertura conferir com o comprovante e confirmar · terça, 05/01/2027, 19h00 2 para conferir"), "conselho: o módulo abre nos saldos de abertura, com \"2 para conferir\"", t.slice(0, 200));
+  ok(t.includes("Saldos de abertura conferir com o comprovante e confirmar · terça, 05/01/2027, 19h00 2 para conferir"), "conselho: os saldos de abertura, com \"2 para conferir\"", t.slice(0, 200));
   ok((await s.page.evaluate(() => document.querySelector('#financeiroRaiz [aria-current="step"]')?.innerText.replace(/\s+/g, " ").trim())) === "2 O Conselho Fiscal confere e confirma, pela maioria",
     "conselho: os passos no 2º");
   l = await lista(s.page, "Para conferir");

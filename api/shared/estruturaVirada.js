@@ -14,13 +14,12 @@
 //  - SEM_NINGUEM: ninguém no cargo até 31/12 e ninguém posto para o ano que vem: "sem dirigente", com o "Pôr o novo ›".
 const regras = require("./estrutura");
 const { diasAteAVirada } = require("./estruturaPainel");
+const { porNumero } = require("./ordemCongregacoes");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
 const MAX_DO_LOTE = 1000;
 const MAIOR_ID = 2147483647;
 
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
-const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 const continua = (l) => l.estado === "A_MANDAR" || l.estado === "MANDADO";
 const paraPor = (l) => l.estado === "NAO_CONTINUA" || l.estado === "SEM_NINGUEM";
 
@@ -63,7 +62,7 @@ function montarVirada({ hoje, congregacoes, areas, mandatos, cargos }) {
 
   const linhaDaCongregacao = (c) => linhaDoLugar({ lugarTipo: "CONGREGACAO", lugar: c, titulo: c.numero != null ? `${c.numero} · ${c.nome}` : c.nome,
     cargoId: cargos.dirigente, rotulo: regras.CARGO_DIRIGENTE, semNinguem: "sem dirigente", ano, ...lerLugar("CONGREGACAO", c.id, cargos.dirigente) });
-  const ativas = [...(areas || [])].sort(porNome);
+  const ativas = [...(areas || [])].sort(porNumero);
   const ids = new Set(ativas.map((a) => a.id));
   const grupos = ativas.map((a) => ({ id: a.id, nome: a.nome, congs: (congregacoes || []).filter((c) => c.areaId === a.id) }));
   const soltas = (congregacoes || []).filter((c) => !c.areaId || !ids.has(c.areaId));

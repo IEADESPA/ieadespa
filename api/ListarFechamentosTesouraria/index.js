@@ -16,6 +16,7 @@ const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 // v9.3 — repasseDistrito: o Distrito ativo que recebe o repasse do fechamento (Regimento Art. 126-N, I), ou null quando vai para a Sede
 const { NOME_DO_DISTRITO_DO_REPASSE } = require("../shared/distritos");
+const { ordemPorNumero, porNumero } = require("../shared/ordemCongregacoes");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "financeiro");
@@ -28,7 +29,7 @@ module.exports = async function (context, req) {
   if (mesReferencia) { request.input("mesReferencia", sql.Char(7), mesReferencia); where += " AND f.MesReferencia = @mesReferencia"; }
 
   const result = await request.query(`
-    SELECT f.FechamentoId AS fechamentoId, f.CongregacaoId AS congregacaoId, c.Nome AS congregacaoNome,
+    SELECT f.FechamentoId AS fechamentoId, f.CongregacaoId AS congregacaoId, c.Nome AS congregacaoNome, c.Numero AS congregacaoNumero,
            f.MesReferencia AS mesReferencia, f.TotalRecebido AS totalRecebido, f.ValorAluguel AS valorAluguel,
            f.ValorLote AS valorLote, f.TotalFinal AS totalFinal, f.PercentualRetencaoLocal AS percentualRetencaoLocal,
            f.ValorRetidoLocal AS valorRetidoLocal, f.ValorRepasseGeral AS valorRepasseGeral, f.Status AS status,
@@ -37,7 +38,7 @@ module.exports = async function (context, req) {
     FROM FechamentosTesouraria f
     JOIN Congregacoes c ON c.CongregacaoId = f.CongregacaoId
     WHERE ${where}
-    ORDER BY f.MesReferencia DESC, c.Nome
+    ORDER BY f.MesReferencia DESC, ${ordemPorNumero("c")}
   `);
   const fechamentos = result.recordset.filter(f => auth.estaNoEscopo(usuario, f.congregacaoNome));
 
@@ -77,7 +78,9 @@ module.exports = async function (context, req) {
     if (f.status === "REPASSADO") linha.saldoLiberado += f.valorRetidoLocal;
     else linha.saldoPendente += f.valorRetidoLocal;
   });
-  const porCongregacao = Array.from(porCongregacaoMap.values()).sort((a, b) => a.congregacaoNome.localeCompare(b.congregacaoNome));
+  const numeros = new Map(fechamentos.map(f => [f.congregacaoId, f.congregacaoNumero]));
+  const lugar = (x) => ({ numero: numeros.get(x.congregacaoId), nome: x.congregacaoNome });
+  const porCongregacao = Array.from(porCongregacaoMap.values()).sort((a, b) => porNumero(lugar(a), lugar(b)));
 
   context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { fechamentos, consolidado, centroCustoGeral, repasseDistritos, porCongregacao } };
 };

@@ -19,9 +19,10 @@ function carregar() {
   const pedir = () => { throw new Error("sem servidor no teste"); };
   const qs = () => "";
   const lanc = vm.runInNewContext(`${semTipos("lancamentos.ts")}\n;({ ${NOMES_LANC.join(", ")} })`, { pedir, qs });
+  const porNumero = vm.runInNewContext(`${semTipos("../comum/ordem.ts")}\n;porNumero`);
   const js = semTipos("relatorioSistema.ts");
   expect(js).not.toMatch(/^\s*(import|export)\b/m);
-  return vm.runInNewContext(`${js}\n;({ ${NOMES.join(", ")} })`, { pedir, qs, ...lanc });
+  return vm.runInNewContext(`${js}\n;({ ${NOMES.join(", ")} })`, { pedir, qs, porNumero, ...lanc });
 }
 const T = carregar();
 const json = (x) => JSON.parse(JSON.stringify(x));

@@ -74,3 +74,8 @@ node tools/front-financeiro/navegador.js            # tudo; SO=folhas, SO=depart
 
 O navegador abre sempre com `--disable-gpu` e um perfil próprio em pasta temporária. Resultado de referência (23/11/2026):
 o build de antes do incremento 2 dá 49/134 (as duas abas eram "em construção"); o de agora, todos os casos.
+
+## A ordem das congregações (issue #332, 30/12/2026)
+
+- **`SO=ordem`** (`prova-ordem.js`): a lista chega embaralhada e o "Trocar" mostra 1, 2, 3 ... 11 e a sem número no fim, com a marca de atenção no
+  lugar de cada uma e a Área 2 antes da Área 10, na Geral e na área, no notebook e no celular. Referência: **30/30**; no build de antes, 26/30.

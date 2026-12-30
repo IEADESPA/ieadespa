@@ -33,6 +33,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Lançamentos: o dia escolhido continua (#329):** a cada Salvar, o **Dia do lançamento** voltava sozinho para hoje. Agora o dia que a pessoa
   escolheu vale até ela mudar, trocar de congregação ou sair da tela. Quem lança o culto de domingo na segunda escolhe o dia uma vez só.
 
+- **As congregações na ordem do número (#332):** toda lista de congregações do sistema aparece agora em 1, 2, 3 até a 40, e não mais 1, 11, 12,
+  2, 20. Vale para o "Trocar" do Financeiro, as telas de Membros e da Estrutura, as escolhas, os relatórios, as impressões e as planilhas. As
+  áreas seguem a mesma regra: a Área 2 vem antes da Área 10. No "Trocar" do Financeiro, a congregação que precisa de atenção continua com a
+  marca colorida, agora no lugar dela. A que não tem número fica no fim, pelo nome.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

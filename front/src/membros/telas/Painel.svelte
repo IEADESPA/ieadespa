@@ -119,7 +119,7 @@
   const lugaresArrol = $derived.by((): readonly LugarArrolamento[] => {
     if (!arrol) return [];
     if (sessao.geral) return arrol.porArea ?? [];
-    return [...arrol.porCongregacao].sort((a, b) => b.faltam - a.faltam || a.nome.localeCompare(b.nome, "pt-BR"));
+    return [...arrol.porCongregacao].sort((a, b) => b.faltam - a.faltam);   // no empate, a ordem do servidor (o número)
   });
   const LIMITE = 6;
   const lugaresVisiveis = $derived(todas ? lugaresArrol : lugaresArrol.slice(0, celular ? 4 : LIMITE));

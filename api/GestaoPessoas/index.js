@@ -57,6 +57,7 @@ const { emTransacao } = require("../shared/transacaoCurta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
 const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
+const { chaveDoNumero } = require("../shared/ordemCongregacoes");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -156,7 +157,9 @@ function ordemDaLista(query) {
   const dir = String(q.direcao || "").toLowerCase() === "desc" ? "DESC" : "ASC";
   if (chave === "matricula") return `m.MembroId ${dir}`;
   if (chave === "nome") return `m.Nome ${dir}, m.MembroId ${dir}`;
-  return `${ORDENS_LISTA[chave]} ${dir}, m.Nome ASC, m.MembroId ASC`;
+  // a congregação e a área: pelo número (#332) e, no empate, pelo nome
+  const lugar = { congregacao: "c", area: "ar" }[chave];
+  return `${lugar ? `${chaveDoNumero(lugar)} ${dir}, ` : ""}${ORDENS_LISTA[chave]} ${dir}, m.Nome ASC, m.MembroId ASC`;
 }
 
 module.exports = async function (context, req) {

@@ -6,6 +6,7 @@
 // (com a confirmação de quem põe o cargo: o dirigente ou a Geral, na congregação) e depois se escolhe o novo 2º; o cargo sem 2º (o dirigente, o vice) fica vago até
 // quem põe escolher outro. Nos painéis da congregação e da área aparece só "o cargo acabou", sem a causa; a causa, só a Geral vê.
 const regras = require("./estrutura");
+const { numeroDe } = require("./ordemCongregacoes");
 
 const dataCurta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const dataBr = (iso) => `${dataCurta(iso)}/${iso.slice(0, 4)}`;
@@ -192,7 +193,7 @@ function listaDeVagos({ lugares, comCausa, hoje, alvoDe }) {
         chave: `${lug.tipo}:${lug.id ?? 0}:${l.cargoId}:${l.posicao}`, tipo: caso.tipo, lugarTipo: lug.tipo, lugarId: lug.id ?? null,
         congregacao: lug.tipo === "CONGREGACAO" ? `${lug.numero ?? "—"} · ${lug.nome}` : lug.nome,
         cargo: l.rotulo, desde: desdeDoLugar, oQueFalta: AREA_FALTA[caso.tipo], quemResolve: l.podePreencher ? "você" : quemResolve(caso, lug.tipo, semDirigente), voce: !!l.podePreencher,
-        daGeral: ehDaGeral(caso, lug.tipo, lug.temArea), ordem: [lug.numero ?? 99999, cargo.ordem ?? 0, l.posicao],
+        daGeral: ehDaGeral(caso, lug.tipo, lug.temArea), ordem: [numeroDe(lug) ?? Infinity, String(lug.nome || ""), cargo.ordem ?? 0, l.posicao],
         acao: acaoDaLinha(l, caso, lug, alvo), ...(l.proximo ? { depois: l.proximo.texto, oQueFalta: ATE_LA } : {})
       };
       if (comCausa) {

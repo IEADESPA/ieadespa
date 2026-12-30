@@ -20,12 +20,12 @@ const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
+const { porNumero } = require("./ordemCongregacoes");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 const fimDoAno = (data) => `${data.slice(0, 4)}-12-31`;
 const JA_EXISTE = "Já existe uma área com esse nome. Escolha outro nome.";
 // os órgãos da área (Regimento; os mesmos que o catálogo cria: api/GestaoCatalogos, ORGAOS_AUTOMATICOS_POR_CATALOGO.areas)

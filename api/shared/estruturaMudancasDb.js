@@ -23,13 +23,13 @@ const { moverDeArea } = require("./estruturaAreasDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
+const { porNumero } = require("./ordemCongregacoes");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const E_MEMBRO = "m.SituacaoMembro IN (N'EM_COMUNHAO', N'SEM_COMUNHAO', N'ARROLAMENTO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 const DIAS_DA_CHEGADA = 30;
 const MAIS_DE_UMA = "Outra mudança foi marcada agora mesmo para esta congregação. Abra o formulário de novo.";
 const MOTIVO_DO_FECHAMENTO = "A congregação fechou e se juntou a outra.";

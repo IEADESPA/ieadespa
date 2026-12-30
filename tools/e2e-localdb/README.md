@@ -595,3 +595,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **Completar a ficha na hora de pôr no cargo (#325, sem migração)**, sobre a base com a importação do ensaio (`e1900-importada`, 5.987 pessoas):
   `e2e-325-completar-no-cargo` (a busca por parte do nome, sem acento, com quem falta completar, e o tempo dela; a ficha para completar; completar e pôr no
   cargo; a posse recusada depois, com a ficha guardada; quem põe e não completa; o alcance de cada nível; os cargos da Geral para o ano que vem): **37/37**.
+- **A ordem das congregações pelo número (#332, 30/12/2026; sem migração)**: `e2e-332-ordem-congregacoes`, em qualquer base com o esquema de hoje (a
+  `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
+  não; a Área 2 antes da Área 10; e cada consulta com a regra roda no SQL Server (o roteiro lista as que não rodaram): **22/22**, 60 de 60 consultas.

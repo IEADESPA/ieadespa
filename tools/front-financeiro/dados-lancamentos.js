@@ -26,15 +26,15 @@ const nomeDo = (id) => (MEMBROS.find((m) => m.membroId === id) || {}).nome || nu
 
 // as congregações do seletor (a Área 2 do desenho e mais duas áreas), com a situação de agora
 const CONGREGACOES = [
-  { id: 2, nome: "Vila Nova", area: "Área 2", situacao: { texto: "1 folha do mês posterior sem o nome e o valor", tom: "pend" } },
-  { id: 3, nome: "Cidade Jardim", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 4, nome: "Monte Sião", area: "Área 2", situacao: { texto: "1 folha sem destino", tom: "pend" } },
-  { id: 5, nome: "Bela Vista", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 6, nome: "Jardim das Oliveiras", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 7, nome: "Nova Esperança", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 8, nome: "Betel", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 11, nome: "Central", area: "Área 1", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 12, nome: "Boas Novas", area: "Área 3", situacao: { texto: "em dia", tom: "ok" } }
+  { id: 2, nome: "Vila Nova", numero: 2, area: "Área 2", situacao: { texto: "1 folha do mês posterior sem o nome e o valor", tom: "pend" } },
+  { id: 3, nome: "Cidade Jardim", numero: 3, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 4, nome: "Monte Sião", numero: 4, area: "Área 2", situacao: { texto: "1 folha sem destino", tom: "pend" } },
+  { id: 5, nome: "Bela Vista", numero: 5, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 6, nome: "Jardim das Oliveiras", numero: 6, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 7, nome: "Nova Esperança", numero: 7, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 8, nome: "Betel", numero: 8, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 11, nome: "Central", numero: 11, area: "Área 1", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 12, nome: "Boas Novas", numero: 12, area: "Área 3", situacao: { texto: "em dia", tom: "ok" } }
 ];
 
 // o bloco 1.403 de Vila Nova (70.151 a 70.200): novembro 70.151 a 70.160; a 70.161 e a 70.162 marcadas "mês posterior" em novembro; a 70.163
@@ -250,6 +250,7 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
     if (!p.startsWith("/api/financeiro/lancamentos")) return null;
     if (p === "/api/financeiro/lancamentos/congregacoes" && metodo === "GET") {
+      if (opcoes.congregacoes) return { corpo: { sucesso: true, congregacoes: opcoes.congregacoes } };   // #332
       const lista = nivel === "geral" ? CONGREGACOES : nivel === "area" ? CONGREGACOES.filter((c) => c.area === "Área 2") : CONGREGACOES.filter((c) => c.id === 2);
       return { corpo: { sucesso: true, congregacoes: lista } };
     }

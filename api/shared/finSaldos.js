@@ -167,9 +167,9 @@ function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   return { id, nome, naGeral: e.saldo, comEla, sub: falta ? FALTOU : u.curto, falta, ultimo: u.longo,
     obs: falta ? FALTOU : atrasado ? "relatório atrasado em aberto" : "", ultimoDia: ultima ? ultima.ate : "" };
 }
-/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate pelo nome */
+/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate na ordem em que vieram (a do número, #332) */
 function ordenarLista(itens) {
-  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : a.nome.localeCompare(b.nome, "pt-BR")));
+  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : 0));
 }
 
 /** a fixa nos 3 números da Geral (#217, centavos): a paga saiu da conta geral, adiantada pela Geral; a coberta por um repasse saiu do que é das

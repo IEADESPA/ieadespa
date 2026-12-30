@@ -20,6 +20,7 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const regra = require("./finBlocos");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { quemTemOCargo } = require("./quemTemOCargo");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const dataBr = (d) => iso(d).split("-").reverse().join("/");
@@ -530,7 +531,7 @@ async function paraSaida(pool, { congregacaoId }) {
   if (congregacaoId) pedido.input("c", sql.Int, congregacaoId);
   const congregacoes = (await pedido.query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-    WHERE c.Ativa = 1 ${congregacaoId ? "AND c.CongregacaoId = @c" : ""} ORDER BY c.Nome, c.CongregacaoId`)).recordset
+    WHERE c.Ativa = 1 ${congregacaoId ? "AND c.CongregacaoId = @c" : ""} ORDER BY ${ordemPorNumero("c")}, c.CongregacaoId`)).recordset
     .map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, area: c.Area || null }));
   if (!congregacaoId) return { sucesso: true, congregacoes };
   if (!congregacoes.length) return { naoExiste: true };

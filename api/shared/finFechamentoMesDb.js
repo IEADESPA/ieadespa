@@ -23,6 +23,7 @@ const saldos = require("./finSaldos");
 const saldosDb = require("./finSaldosDb");
 
 const { TRAVA_DO_FECHAMENTO: TRAVA } = require("./finTravaMes");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 const RX_ATA = /^ata-\d{10,16}-[a-z0-9]{1,16}$/;
 const RX_NOTA = /^([RMD])([1-9]\d{0,9})$/;
 const TIPO_DA_NOTA = { R: "REPASSE", M: "MOVIMENTO", D: "DESPESA" };
@@ -240,7 +241,7 @@ async function relatoriosDoMes(pedir, mes, congregacoes = null) {
   const r = (await pedir().input("ini", sql.Date, mesSql(mes)).query(`
     SELECT cg.CongregacaoId, cg.Nome, cg.AreaId,
            CASE WHEN EXISTS (SELECT 1 FROM FinRepasses u WHERE u.CongregacaoId = cg.CongregacaoId AND u.Mes = @ini AND u.Ultimo = 1 AND u.Situacao = N'ACEITO') THEN 1 ELSE 0 END AS Fechou
-    FROM Congregacoes cg WHERE cg.Ativa = 1 ORDER BY cg.Nome`)).recordset.filter((x) => !congregacoes || congregacoes.has(Number(x.CongregacaoId)));
+    FROM Congregacoes cg WHERE cg.Ativa = 1 ORDER BY ${ordemPorNumero("cg")}`)).recordset.filter((x) => !congregacoes || congregacoes.has(Number(x.CongregacaoId)));
   const faltam = r.filter((x) => Number(x.Fechou) !== 1).map((x) => x.Nome);
   return { total: r.length, fechados: r.length - faltam.length, faltam };
 }
@@ -314,14 +315,14 @@ async function painel(pool, { nivel, eu, congregacoes = null, mes: mesPedido = n
     // o nome no título (r28: "as notas de Vila Nova", "Área 2"): a congregação e a área do alcance
     const lista = [...(congregacoes || [])];
     const nomes = (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(lista)).query(`
-      SELECT cg.CongregacaoId, cg.Nome, ar.Nome AS Area FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
-      WHERE cg.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND cg.Ativa = 1 ORDER BY cg.Nome`)).recordset;
+      SELECT cg.CongregacaoId, cg.Nome, cg.Numero, ar.Nome AS Area FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
+      WHERE cg.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND cg.Ativa = 1 ORDER BY ${ordemPorNumero("cg")}`)).recordset;
     const areas = [...new Set(nomes.map((x) => x.Area || null))];
     base.area = areas.length === 1 ? areas[0] : null;
     base.congregacao = nivel === "local" && nomes.length === 1 ? nomes[0].Nome : null;
     if (nivel === "area") base.congregacoes = nomes.map((x) => {
       const d = notas.filter((n) => n.congregacaoId === Number(x.CongregacaoId));
-      return { id: Number(x.CongregacaoId), nome: x.Nome, area: x.Area || null, notas: d.length, travadas: d.filter((n) => n.estado === "travada").length,
+      return { id: Number(x.CongregacaoId), nome: x.Nome, numero: x.Numero ?? null, area: x.Area || null, notas: d.length, travadas: d.filter((n) => n.estado === "travada").length,
         conferencia: d.filter((n) => n.estado === "conferencia").length, problema: d.filter((n) => n.estado === "problema").length, correcoes: d.filter((n) => n.correcao).length };
     });
   }

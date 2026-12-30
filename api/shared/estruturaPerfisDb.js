@@ -12,6 +12,7 @@ const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const cargosDaGeral = require("./cargosDaGeral");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
 const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
@@ -65,7 +66,7 @@ async function quemTem(pool, visao, cargoId, hoje) {
     LEFT JOIN Congregacoes c ON m.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = m.EscopoId
     LEFT JOIN Areas a ON m.EscopoTipo = N'AREA' AND a.AreaId = m.EscopoId
     WHERE m.CargoId = @id AND m.EncerradoEm IS NULL AND m.Fim >= @hoje
-    ORDER BY CASE WHEN m.Inicio <= @hoje THEN 0 ELSE 1 END, ISNULL(c.Numero, 99999), ISNULL(c.Nome, a.Nome), m.Posicao, p.Nome`)).recordset;
+    ORDER BY CASE WHEN m.Inicio <= @hoje THEN 0 ELSE 1 END, ${ordemPorNumero("c")}, ${ordemPorNumero("a")}, m.Posicao, p.Nome`)).recordset;
   const c = { nome: cargo.Nome, posicoes: Number(cargo.Posicoes) };
   const daGeral = cargo.Nivel === "GERAL" ? ((await cargosDaGeral.lerPapeis(pool)).get(papelDoCargo(cargo)) || SEM_ACESSO).permissoes.length > 0 || null : null;
   const esperam = cargo.Nivel === "GERAL" ? await cargosDaGeral.idsQueEsperam(pool, hoje) : new Set();

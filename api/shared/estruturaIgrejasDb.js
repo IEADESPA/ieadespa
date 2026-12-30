@@ -21,13 +21,13 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { porNumero } = require("./ordemCongregacoes");
 
 const CIDADE = "Parauapebas", UF = "PA";
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 // o nome sem o número do catálogo antigo ("11 - Nova Jerusalém") e sem maiúscula, acento e espaço sobrando: "Nova Jerusalém" e "nova jerusalem" são o mesmo
 const nomeComparavel = (n) => String(n || "").replace(/^\s*\d+\s*-\s*/, "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 const JA_EXISTE = "Já existe uma congregação com esse nome (maiúsculas, acentos e o número do catálogo não diferenciam). Escolha outro nome.";

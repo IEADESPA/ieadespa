@@ -58,7 +58,7 @@
   const opcao = $derived(geral?.opcoes.find((o) => o.centro === centro) ?? null);
   const digitado = $derived(valorDigitado(valor, sinal));
   const lancando = $derived(geral ? lancandoAgora({ centro, valor, sinal }, geral.opcoes, geral.congregacoes) : null);
-  // as que ainda não têm saldo completam a lista até 3 linhas (pelo nome); o resto fica na linha de baixo
+  // as que ainda não têm saldo completam a lista até 3 linhas (pelo número); o resto fica na linha de baixo
   const semSaldo = $derived(geral ? semSaldoDaGeral(geral, lancando?.centro ?? null) : { vistas: [], resto: 0 });
   const noCartao = $derived.by((): { nome: string; saldo: SaldoDoCentro } | null => {
     const x = geral && [...geral.gerais, ...geral.congregacoes, ...geral.departamentos].find((y) => y.saldo?.id === escolhido);

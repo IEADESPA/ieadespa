@@ -26,6 +26,7 @@
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
+// Issue #332 (30/12/2026): o seletor das congregações na ordem do número (prova-ordem.js). SO=ordem; com FOTOS=<pasta>, as fotos.
 // Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
@@ -81,6 +82,7 @@ const { apiDespesas } = require("./dados-despesas.js");
 const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
 const provarBusca = require("./prova-busca.js");
+const provarOrdem = require("./prova-ordem.js");
 const provarJaEntregues = require("./prova-ja-entregues.js");
 const provarAposSalvar = require("./prova-apos-salvar.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
@@ -1679,6 +1681,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "busca") {
       console.log("A busca do alto e o Financeiro novo (#317)");
       await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "ordem") {
+      console.log("O seletor das congregações na ordem do número (#332)");
+      await provarOrdem({ abrir, fechar, ok, calmo, espera });
     }
     if (!SO || SO === "jaentregues") {
       console.log("Os blocos que já estão na congregação (#316)");

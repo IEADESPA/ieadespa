@@ -17,6 +17,7 @@ const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
 const { estaEmAtraso, gerarTextoAtaPendencia } = require("../shared/prestacoesContas");
 const { mesReferenciaValido, idOpcional, lerBase64 } = require("../shared/financeiroSeguro");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const MSG_MES = "mesReferencia deve estar no formato AAAA-MM.";
@@ -56,7 +57,7 @@ module.exports = async function (context, req) {
                CASE WHEN p.ComprovanteLuzUrl IS NOT NULL THEN 1 ELSE 0 END AS temLuz
         FROM Congregacoes c
         LEFT JOIN PrestacoesContas p ON p.CongregacaoId = c.CongregacaoId AND p.MesReferencia = @mes
-        WHERE ${where} ORDER BY c.Nome
+        WHERE ${where} ORDER BY ${ordemPorNumero("c")}
       `);
 
       // Só calcula, não grava: o atraso aparece na linha (emAtraso), com o estado que está no banco.
@@ -81,7 +82,7 @@ module.exports = async function (context, req) {
              CASE WHEN p.ComprovanteAguaUrl IS NOT NULL THEN 1 ELSE 0 END AS temAgua,
              CASE WHEN p.ComprovanteLuzUrl IS NOT NULL THEN 1 ELSE 0 END AS temLuz
       FROM PrestacoesContas p JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
-      WHERE ${where} ORDER BY p.MesReferencia DESC, c.Nome
+      WHERE ${where} ORDER BY p.MesReferencia DESC, ${ordemPorNumero("c")}
     `);
     const linhas = result.recordset.map(row => ({ ...row, emAtraso: estaEmAtraso(row.mesReferencia, hoje) }));
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: linhas };

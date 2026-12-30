@@ -18,6 +18,7 @@ const regra = require("./finAbertura");
 const centrosRegra = require("./finCentros");
 const centrosDb = require("./finCentrosDb");
 const cargosDaGeral = require("./cargosDaGeral");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const TRAVA = "fin-abertura";
 const RX_COMPROVANTE = /^abr-\d{10,16}-[a-z0-9]{1,16}$/;
@@ -62,7 +63,7 @@ async function painelGeral(pool, nivel = "geral") {
     FROM FinCentrosCusto cc LEFT JOIN Congregacoes cg ON cg.CongregacaoId = cc.CongregacaoId
     ${SALDO_DO_CENTRO}
     WHERE cc.Ativo = 1 AND (cc.Tipo = 'GERAL' OR (cc.Tipo = 'CONGREGACAO' AND cg.Ativa = 1))
-    ORDER BY ${ORDEM_GERAIS}, ISNULL(cg.Nome, cc.Nome)`);
+    ORDER BY ${ORDEM_GERAIS}, ${ordemPorNumero("cg")}, cc.Nome`);
   const linhas = r.recordset.map((x) => ({ centro: Number(x.CentroCustoId), codigo: x.Codigo, tipo: x.Tipo, nome: nomeDoCentro(x), saldo: saldoDaLinha(x) }));
   const congregacoes = linhas.filter((x) => x.tipo === "CONGREGACAO" && x.saldo)
     .sort((a, b) => (a.saldo.id < b.saldo.id ? 1 : -1));
@@ -98,26 +99,27 @@ async function painelArea(pool, usuario) {
   let linhas = [];
   if (cond !== "") {
     const r = await pedido.query(`
-      SELECT cg.CongregacaoId, cg.Nome AS Congregacao, ar.Nome AS Area, cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, ${COLUNAS_DO_SALDO}
+      SELECT cg.CongregacaoId, cg.Nome AS Congregacao, cg.Numero, ar.Nome AS Area, cc.CentroCustoId, cc.Codigo, cc.Nome, cc.Tipo, ${COLUNAS_DO_SALDO}
       FROM Congregacoes cg LEFT JOIN Areas ar ON ar.AreaId = cg.AreaId
       LEFT JOIN FinCentrosCusto cc ON cc.CongregacaoId = cg.CongregacaoId AND cc.Tipo = 'CONGREGACAO'
       ${SALDO_DO_CENTRO}
-      WHERE cg.Ativa = 1 ${cond ? "AND " + cond : ""}`);
+      WHERE cg.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY ${ordemPorNumero("cg")}`);
     linhas = r.recordset.map((x) => {
       const s = saldoDaLinha(x);
-      return { id: Number(x.CongregacaoId), nome: x.Congregacao, noSistema: regra.noSistemaTexto(s), valor: regra.semSaldo(s) ? null : s.valor,
+      return { id: Number(x.CongregacaoId), nome: x.Congregacao, numero: x.Numero ?? null, noSistema: regra.noSistemaTexto(s), valor: regra.semSaldo(s) ? null : s.valor,
         situacao: s ? s.situacao : null, etiqueta: s ? s.etiqueta : regra.situacaoTexto(null).etiqueta, tom: s ? s.tom : regra.situacaoTexto(null).tom, lancadoEm: s ? s.lancadoEm : null, area: x.Area || "Sem área" };
     });
   }
-  // as que têm saldo em cima, pelo dia; depois as que não têm, pelo nome
+  // as congregações do seletor, só pelo número
+  const congregacoes = linhas.map((x) => ({ id: x.id, nome: x.nome, numero: x.numero, area: x.area }));
+  // as que têm saldo em cima, pelo dia; depois as que não têm; no empate, o número
   const tem = (x) => !!x.situacao && !regra.semSaldo(x);
   linhas.sort((a, b) => (tem(a) !== tem(b) ? (tem(a) ? -1 : 1)
-    : tem(a) && a.lancadoEm !== b.lancadoEm ? (a.lancadoEm < b.lancadoEm ? -1 : 1) : a.nome.localeCompare(b.nome, "pt-BR")));
+    : tem(a) && a.lancadoEm !== b.lancadoEm ? (a.lancadoEm < b.lancadoEm ? -1 : 1) : 0));
   // a área no título ("Saldos de abertura: Área 2") e as congregações no seletor "Vendo · Trocar"
   const areas = [...new Set(linhas.map((x) => x.area))];
-  const congregacoes = linhas.map((x) => ({ id: x.id, nome: x.nome, area: x.area }));
   return { sucesso: true, nivel: "area", hoje: hojeBrasilia(), saldoEm: regra.SALDO_EM, area: areas.length === 1 ? areas[0] : null, numeros: regra.numerosDaArea(linhas),
-    lista: linhas.map(({ area: _a, ...x }) => x), congregacoes };
+    lista: linhas.map(({ area: _a, numero: _n, ...x }) => x), congregacoes };
 }
 
 /** os centros de custo (os gerais, as congregações e os departamentos e secretarias gerais) e quais já têm saldo, para conferir o

@@ -10,6 +10,7 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { getPool, sql } = require("../shared/db");
 const tesouraria = require("../shared/tesouraria");
 const { REPASSE_DO_DISTRITO } = require("../shared/distritos");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 module.exports = async function (context, req) {
   // Situação consolidada do Tesouro (saldo de todas as congregações e departamentos): só o nível GERAL — papel Global E escopo de todas as congregações.
@@ -43,7 +44,7 @@ module.exports = async function (context, req) {
            AS saldoLocal
     FROM Congregacoes c
     WHERE c.Ativa = 1
-    ORDER BY c.Nome
+    ORDER BY ${ordemPorNumero("c")}
   `);
 
   // v5.4 (correção) — dinheiro de departamento é discricionário DELE

@@ -255,6 +255,33 @@ async function perfisDespesas(largura) {
   ok(!(await visivel(s.page, `${P} .desp`, "~Despesas")), `${rot}: o cargo da Geral não tem as despesas`);
   await fecha(s, rot);
 }
+// o Financeiro só para ver no perfil (#330, a decisão de 30/12/2026): o pastor de área vê, sem lançar; a Geral desliga, liga de novo ou dá inteiro
+async function perfisFinanceiro(largura) {
+  const rot = `perfis ${largura}, o Financeiro (Geral)`;
+  const s = await abre("geral", largura);
+  const P = ".sv.estrutura .perfis";
+  const MODO = `${P} [aria-label="O Financeiro do cargo"] [role=radio]`;
+  ok(await menu(s.page, "Perfis de acesso"), `${rot}: o menu abre os perfis de acesso`);
+  await s.page.waitForSelector(P, { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, `${P} button.linha`, "Pastor de área"), `${rot}: toca no pastor de área`);
+  ok(await visivel(s.page, `${MODO}[aria-checked=true]`, "Só vê"), `${rot}: o Financeiro dele está em "Só vê"`);
+  ok(await visivel(s.page, `${P} .funcoes li`, "~Os dízimos e as ofertas de cada congregação da área"), `${rot}: as funções de quem só vê`);
+  await foto(s, "perfis-financeiro");
+  const c1 = await cortes(s.page);
+  ok(!c1.length, `${rot}: nada cortado`, c1);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && !(await visivel(s.page, MODO, "Só vê")), `${rot}: desliga o Financeiro inteiro`);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && await visivel(s.page, `${MODO}[aria-checked=true]`, "Só vê"), `${rot}: no pastor, ligar de novo começa em "Só vê"`);
+  ok(await clicar(s.page, MODO, "Entra inteiro"), `${rot}: escolhe "Entra inteiro"`);
+  ok(await clicar(s.page, `${P} button`, "Salvar o perfil"), `${rot}: salva o perfil`);
+  await calmo(s.page);
+  const p = s.estado.pedidos.find((x) => x.caminho === "/estrutura/perfis/20" && x.metodo === "POST");
+  ok(!!p && JSON.stringify(p.corpo) === JSON.stringify({ modulos: ["membros", "financeiro", "estrutura", "despesas_ver"] }), `${rot}: manda um ou outro, nunca os dois`, p && p.corpo);
+  // os outros cargos: ligar o Financeiro continua a dar o módulo inteiro
+  if (largura < 700) ok(await clicar(s.page, `${P} button.link`, "‹ Voltar aos perfis"), `${rot}: volta aos perfis`);
+  ok(await clicar(s.page, `${P} button.linha`, "Secretário (1º e 2º)"), `${rot}: toca no cargo de secretário`);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && await visivel(s.page, `${MODO}[aria-checked=true]`, "Entra inteiro"), `${rot}: no secretário, ligar começa em "Entra inteiro"`);
+  await fecha(s, rot);
+}
 async function semCargo(largura) {
   const rot = `sem cargo ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -1339,6 +1366,8 @@ async function notebook() {
   const L = 1280;
   // as despesas no perfil (#137) também no notebook
   await perfisDespesas(L);
+  // e o Financeiro só para ver (#330)
+  await perfisFinanceiro(L);
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
@@ -1454,7 +1483,7 @@ async function tabletSeta() {
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   cultos: [cultosLocal, cultosGeral, cultosArea],
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
-  acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, semCargo],
+  acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, perfisFinanceiro, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
   confirmar: [confirmarCargo],

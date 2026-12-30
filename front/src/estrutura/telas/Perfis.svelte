@@ -181,9 +181,14 @@
   {/if}
 {/snippet}
 
+{#snippet comoNoFinanceiro(valor: FinanceiroDoPerfil)}
+  <Opcoes rotulo="O Financeiro do cargo" opcoes={FINANCEIRO} {valor} onescolher={escolherFinanceiro} pequenas />
+{/snippet}
+
 {#snippet perfil(c: PerfilDoCargo)}
   {@const dois = c.posicoes > 1}
   {@const daGeral = c.nivel === "GERAL"}
+  {@const fin = financeiroDe(ligados)}
   <Fatos {celular} linhas={[
     ["Alcance", `${ALCANCE[c.nivel]} (vem do nível, não se muda)`],
     dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", daGeral ? "desde a posse até o cargo acabar" : "desde o aceite do termo até o cargo acabar"],
@@ -204,11 +209,11 @@
         {/if}
         <Interruptor ligado={on} />
       </button>
+      {#if celular && !daGeral && fin && m.chave === "financeiro"}<div class="fin-cel">{@render comoNoFinanceiro(fin)}</div>{/if}
     {/each}
   </div>
   {#if c.nivel !== "GERAL"}
-    {@const fin = financeiroDe(ligados)}
-    {#if fin}<div class="desp" class:celular><Opcoes rotulo="O Financeiro do cargo" opcoes={FINANCEIRO} valor={fin} onescolher={escolherFinanceiro} pequenas /></div>{/if}
+    {#if fin && !celular}<div class="desp"><span class="fin-nome">Como entra no Financeiro</span>{@render comoNoFinanceiro(fin)}</div>{/if}
     {@const desp = despesasDe(ligados)}
     <div class="desp" class:celular>
       <button type="button" class="mod" class:on={!!desp} role="switch" aria-checked={!!desp} onclick={alternarDespesas}>
@@ -342,6 +347,8 @@
   .modulos.celular .mod-nome { flex: 1; font-weight: 600; }
   .mod:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
   .desp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center; }
+  .fin-nome { font-size: 13px; font-weight: 600; color: var(--sv-titulo); padding-left: 10px; }
+  .fin-cel { padding-bottom: 8px; border-bottom: 1px solid var(--sv-linha); }
   .desp.celular { display: flex; flex-direction: column; align-items: stretch; gap: 6px; border-top: 1px solid var(--sv-linha); }
   .desp.celular .mod { border: 0; border-radius: 0; background: transparent; padding: 0; min-height: 35px; }
   .desp.celular .mod-nome { flex: 1; font-weight: 600; }

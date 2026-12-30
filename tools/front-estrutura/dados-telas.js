@@ -112,7 +112,7 @@ const acessosArea2 = (nivel) => Object.assign({ tipo: "area", hoje: HOJE, nivel,
 const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas, papel = null, soVe = []) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe, papel });
 const PERFIS = { hoje: HOJE, grupos: [
   { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81)] },
-  { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
+  { nivel: "AREA", cargos: [perfil(20, "Pastor de área", "AREA", 1, ["membros", "estrutura", "financas_ver", "despesas_ver"], 9)] },
   { nivel: "GERAL", cargos: [perfil(29, "Presidente", "GERAL", 1, ["membros", "financeiro", "estrutura"], 1, "Presidente"), perfil(28, "1º Vice-Presidente", "GERAL", 1, [], 0, "Vice-Presidente"),
     perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1, "Secretário Geral", ["financeiro"]),
     perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"])] }] };

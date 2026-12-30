@@ -1,4 +1,4 @@
-# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316)
+# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316, #323)
 
 Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
 
@@ -10,6 +10,8 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **Blocos que já estão nas congregações (#316):** a Tesouraria Geral registra cada bloco pelo número de um recibo dele, sem o lote da
   gráfica. O bloco pela metade começa no próximo recibo em branco. Com mais de um bloco, a tesouraria escolhe em **Trocar de bloco**.
 - **Busca e avisos (#317):** abrem o Financeiro novo, e as telas antigas recusam o lançamento de 2027, dizendo onde lançar.
+- **O Painel de Finanças (#323):** Finanças abre num Painel próprio, e não mais nos blocos de recibo: o que falta fazer, os números e os atalhos
+  de cada nível. Cada um vê só o que já via. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v167`.
@@ -79,9 +81,10 @@ Só dados de mentira.
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api`, em 2 partes | 370 suítes, **10.442/10.442** |
+| jest inteiro da `api`, em 2 partes | 372 suítes, **10.479/10.479** |
+| Telas (API de mentira): o Painel, os saldos de abertura e os lançamentos | **661/661**, **124/124** e **390/390** |
 | Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
-| Os testes dos quatro ramos, comparados por nome | nenhum se perdeu na junção |
+| Os testes dos cinco ramos, comparados por nome | nenhum se perdeu na junção |
 | As migrações 237, 238 e 509 num banco de verdade | rodaram na homologação (245 migrações, fluxo 52763185311) |
 | Na homologação, em navegador: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |

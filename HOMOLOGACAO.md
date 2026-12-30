@@ -19,7 +19,7 @@ tela parecer antiga, feche a aba e abra de novo.
 2. Entre com a matrícula **700003** (a Tesouraria Geral) e a senha. Se aparecerem termos para ler, aceite.
 3. **O certo:** entra direto. Não aparece QR Code nem pedido de chave de acesso.
 4. Saia e entre de novo; repita no celular e no notebook. Tem de ser sempre igual.
-5. Entre também com **700202** (a tesouraria da Betel) e com **700300** (um membro): só a senha.
+5. Entre também com **700202** (a tesouraria da Betel) e com **701001** (um membro): só a senha.
 6. Com a 700003, faça um ato importante (o do item 3 serve). Se o sistema pedir "Confirme que é você", digite **a mesma
    senha**. O botão "Usar a chave de acesso" só aparece para quem cadastrou uma, e ninguém precisa tocar nele.
 7. O sino avisa quando a conta entra num aparelho novo. É só um aviso: não impede nada.

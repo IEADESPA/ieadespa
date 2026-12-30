@@ -21,11 +21,17 @@ const CASOS = [
   ["conselho", "conselho", "Fechamento do mês", "O que falta fazer", ["3 notas de janeiro para conferir", "1 pedido de correção para votar"], ["Tudo em dia: nada esperando por você agora."]]
 ];
 
-module.exports = async function provarPainel({ abrir, fechar, ok, calmo, pedidos, textoTela, clicar }) {
+module.exports = async function provarPainel({ abrir: abrirTela, fechar, ok, calmo, pedidos, textoTela, clicar }) {
   const foto = async (page, nome) => {
     if (!process.env.FOTOS) return;
     fs.mkdirSync(process.env.FOTOS, { recursive: true });
     await page.screenshot({ path: path.join(process.env.FOTOS, `${nome}.png`) });
+  };
+  // com o computador ocupado, o "calmo" pode chegar antes de a tela montar ou dos números: espera até 6 s; o que ficar carregando para sempre falha nas conferências
+  const abrir = async (perfil, disp, opcoes) => {
+    const s = await abrirTela(perfil, disp, opcoes);
+    for (let i = 0; i < 60 && await s.page.evaluate(() => !document.querySelector("#financeiroRaiz .num") || !!document.querySelector("#financeiroRaiz .espera, #financeiroRaiz .esqueleto")); i++) await new Promise((r) => setTimeout(r, 100));
+    return s;
   };
   const caminho = (page) => page.evaluate(() => [...document.querySelectorAll(".menu-mod .item")].map((b) => ({ texto: b.textContent.trim(), ativo: b.getAttribute("aria-current") === "page" })));
 

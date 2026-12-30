@@ -14,6 +14,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
+const antigo = require("../shared/finAntigo");
 const psc = require("../shared/psc");
 
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
@@ -71,6 +72,12 @@ module.exports = async function (context, req) {
     const { tipo, valor, descricao, documentoBase64, mimeType } = req.body || {};
     if (!TIPOS.includes(tipo)) {
       context.res = { status: 400, body: { sucesso: false, mensagem: `Tipo inválido. Use um de: ${TIPOS.join(", ")}.` } };
+      return;
+    }
+    // #317: a tela nova já recebe a despesa (shared/finAntigo.js); a reposição do que o fundo já gastou continua
+    const recusa = tipo === "DESPESA" ? antigo.recusaDoFundoFixo() : null;
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
       return;
     }
     if (!valor || Number(valor) <= 0 || !descricao || !descricao.trim()) {

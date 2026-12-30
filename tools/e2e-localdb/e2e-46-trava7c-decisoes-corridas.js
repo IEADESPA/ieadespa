@@ -33,7 +33,11 @@ const TES_C = { tipo: "LIDER", membroId: 3001, permissoes: ["financeiro"], escop
 
   console.log("== quatro saídas confirmadas ao mesmo tempo para a voluntária ==");
   const antesS = await escalar("SELECT COUNT(*) FROM SaidasTesouraria"), antesA = await escalar("SELECT COUNT(*) FROM SaidaAvisosVoluntario");
-  rs = await disparar([0, 1, 2, 3].map((i) => ({ handler: "saidas", token: TES_C, corpo: { congregacaoId: c1, fornecedorId: fAna, tipo: "MANUTENCAO", descricao: `Serviço ${i}`, valor: 40 + i, documentoFiscalBase64: Buffer.from("pdf").toString("base64"), mimeType: "application/pdf", confirmoAvisos: ["VOLUNTARIO_ATIVO"] } })));
+  // uma despesa de departamento (de fundo livre, criada aqui): a da congregação, desde 01/01/2027, esta rota recusa (#317). Sem o relogio.fixar aqui: a hora que ele põe no DEFAULT das
+  // tabelas (a função dbo.E2E_Agora) faz as quatro gravações juntas travarem entre si, e o banco de verdade não tem essa função
+  const tipo = "CORRIDA_E2E";
+  await q("INSERT INTO CategoriasSaida (Codigo, Nome, CentroCusto, TipoFundo) VALUES (@t, N'Corrida E2E', N'DEPTO_E2E', N'LIVRE')", { t: tipo });
+  rs = await disparar([0, 1, 2, 3].map((i) => ({ handler: "saidas", token: TES_C, corpo: { congregacaoId: c1, fornecedorId: fAna, tipo, descricao: `Serviço ${i}`, valor: 40 + i, documentoFiscalBase64: Buffer.from("pdf").toString("base64"), mimeType: "application/pdf", confirmoAvisos: ["VOLUNTARIO_ATIVO"] } })));
   ok(rs.every((x) => x.status === 201), "as quatro saídas confirmadas são gravadas", rs.map((x) => `${x.status} ${x.mensagem}`));
   const novasS = (await escalar("SELECT COUNT(*) FROM SaidasTesouraria")) - antesS, novosA = (await escalar("SELECT COUNT(*) FROM SaidaAvisosVoluntario")) - antesA;
   ok(novasS === 4 && novosA === 4, "quatro saídas e quatro avisos", { novasS, novosA });

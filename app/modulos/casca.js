@@ -1006,6 +1006,10 @@ function abrirMembrosCasca(rota) {
   }
   abrirMembrosSvelte(rota || null);
 }
+// abrir Finanças já numa tela (#317, a busca do alto); entrarModulo sai também da aba antiga "financeiro", que é do mesmo módulo
+function abrirFinancasCasca(rota) {
+  comTransicaoCasca(() => { entrarModulo("financeiro"); abrirFinanceiroSvelte(rota); });
+}
 // a MINHA VIDA (rodada 10, versão final): a minha ficha no alto da página da casca; o resto da página (compromissos, o que é meu) continua embaixo
 let minhaVidaSvelteMontada = false;
 function abrirMinhaVidaSvelte(parte) {

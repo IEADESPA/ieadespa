@@ -433,6 +433,20 @@ async function completarNoCargo(largura) {
   await clicar(s.page, `${POSSE} [role=radio]`, "Congregado");
   ok(limpo(await textoDaPosse(s.page)).includes("Só quem está em comunhão pode ter cargo.") && (await botao(s)) === false, `${rot}: o congregado não tem cargo`);
   await fecha(s, rot);
+
+  // o banco devagar: até a resposta, a pessoa, as datas e a ficha não se trocam (o cargo é de quem estava no quadro na hora do toque)
+  rot = `completar no cargo ${largura} (trocar durante o envio)`;
+  s = await escolhido({});
+  await s.page.evaluate(() => { const f = window.fetch; window.fetch = (u, i) => (String(u && u.url ? u.url : u).includes("/arrolamento/completar") ? new Promise((r) => setTimeout(r, 1500)).then(() => f(u, i)) : f(u, i)); });
+  await s.page.evaluate((q, b) => [...document.querySelectorAll(`${q} button`)].find((x) => x.offsetParent !== null && x.textContent.trim() === b).click(), POSSE, BOTAO);
+  await pausa(200);
+  const preso = await s.page.evaluate((q) => { const b = [...document.querySelectorAll(`${q} button`)].find((x) => x.textContent.trim() === "Trocar"); const d = !!b && b.disabled; if (b) b.click();
+    return { trocar: d, inicio: !!document.querySelector("#posse-inicio")?.disabled, fim: !!document.querySelector("#posse-fim")?.disabled, ficou: !!document.querySelector(`${q} .escolhido`) }; }, POSSE);
+  ok(preso.trocar && preso.inicio && preso.fim && preso.ficou, `${rot}: "Trocar" e as datas esperam a resposta`, preso);
+  await pausa(1800); await calmo(s.page);
+  const doCargo = s.estado.pedidos.filter((x) => x.metodo === "POST" && x.caminho === "/estrutura/mandatos");
+  ok(doCargo.length === 1 && doCargo[0].corpo.membroId === 630, `${rot}: o cargo vai para quem estava no quadro, uma vez só`, posts(s));
+  await fecha(s, rot);
 }
 // o notebook dele (1366 px), uma vez só no grupo
 const completarNoCargoNotebook = async (largura) => { if (largura === 390) await completarNoCargo(1366); };

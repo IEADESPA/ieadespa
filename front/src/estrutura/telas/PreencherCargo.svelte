@@ -89,6 +89,7 @@
   // quem ainda não tem os 90 dias não é escolhido: a recusa aparece (r35-perfis) e a lista fica
   let recusa = $state("");
   function escolher(p: Candidato) {
+    if (enviando) return;
     if (p.aindaNaoPode) { recusa = p.aindaNaoPode; return; }
     // r36-novo2: a lista fica, com o escolhido marcado, e a busca mostra o nome dele
     if (novo2) { pessoa = p; busca = p.nome; erro = ""; recusa = ""; }
@@ -96,6 +97,7 @@
     void lerJaTem(p);
   }
   function trocar() {
+    if (enviando) return;
     pessoa = null; jaTem = null; completar = null; erro = "";
     controleJa?.abort();
   }
@@ -158,14 +160,14 @@
   const naoPode = $derived(completar?.pode ? impedimento(form, hoje) : "");
   // o botão só depois de saber o que falta; sem poder completar, ou com a situação ou a data que não deixa ter cargo, não há o que mandar
   const podeMandar = $derived(!!pessoa && !tomado && (!falta || (!!completar?.pode && !naoPode)));
-  async function completarFicha(): Promise<boolean> {
-    if (!completar?.pode || !pessoa) return false;
+  async function completarFicha(p: Candidato): Promise<boolean> {
+    if (!completar?.pode) return false;
     const envio = montarEnvio(form, completar.ficha, hoje);
     if (!envio.ok) { erroCampo = { campo: envio.campo, mensagem: envio.mensagem }; return false; }
     const r = await pedir("/arrolamento/completar", { metodo: "POST", corpo: envio.corpo });
     if (!r.ok) {
       // 409: alguém completou neste meio-tempo; a pessoa é lida de novo, e o cargo fica para o próximo toque
-      if (r.status === 409) await lerJaTem(pessoa);
+      if (r.status === 409) await lerJaTem(p);
       erro = r.mensagem;
       return false;
     }
@@ -208,15 +210,17 @@
   // ---------- dar a posse ----------
   let erro = $state("");
   let enviando = $state(false);
+  // a pessoa e as datas são as do toque: completar a ficha pode demorar, e até a resposta a tela não deixa trocar nada (#325)
   async function darPosse() {
     if (enviando) return;
-    if (!pessoa) { erro = "Escolha quem vai tomar posse."; return; }
+    const p = pessoa;
+    if (!p) { erro = "Escolha quem vai tomar posse."; return; }
     if (!inicio || !fim) { erro = "Preencha as datas do mandato."; return; }
     enviando = true; erro = "";
     const completou = falta;
-    if (completou && !(await completarFicha())) { enviando = false; return; }
-    const r = await pedir<PosseFeita>("/estrutura/mandatos", { metodo: "POST", corpo: {
-      cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
+    const corpo = { cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: p.membroId, inicio, fim };
+    if (completou && !(await completarFicha(p))) { enviando = false; return; }
+    const r = await pedir<PosseFeita>("/estrutura/mandatos", { metodo: "POST", corpo });
     enviando = false;
     if (!r.ok) { erro = completou ? fichaCompletaSemCargo(r.mensagem) : r.mensagem; return; }
     ponte().avisar(`${completou ? "Ficha completa. " : ""}Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} ${depois ? "será" : "é"} o ${cargoDoLugarMinusculo}${depois ? ` a partir de ${dataBr(inicio).slice(0, 5)}` : ""}.`, "sucesso");
@@ -247,7 +251,7 @@
       <div class="escolhido">
         <Avatar nome={semTitulo(pessoa.nome)} tam={30} cor="#15803D" />
         <span class="txt"><strong>{pessoa.nome}</strong><small class="sv-num">{jaTem && pessoa.membroDesde ? `membro desde ${pessoa.membroDesde.slice(0, 4)}` : subDe(pessoa)}</small></span>
-        <button type="button" class="trocar" onclick={trocar}>Trocar</button>
+        <button type="button" class="trocar" disabled={enviando} onclick={trocar}>Trocar</button>
       </div>
       {#if avisoJa}<Aviso><strong>{avisoJa.forte}</strong>{avisoJa.resto}</Aviso>{/if}
       {@render oQueFalta()}
@@ -265,7 +269,7 @@
       {#if achados.length}
         <ul class="achados">
           {#each achados as p (p.membroId)}
-            <li><button type="button" class:trancado={!!p.aindaNaoPode} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small>{#if p.completar}<small class="falta">{situacaoDe(p)}</small>{/if}</span>{#if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}</button></li>
+            <li><button type="button" class:trancado={!!p.aindaNaoPode} disabled={enviando} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small>{#if p.completar}<small class="falta">{situacaoDe(p)}</small>{/if}</span>{#if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}</button></li>
           {/each}
         </ul>
         {#if achados.length === MAXIMO}<p class="nota">Aparecem os primeiros {MAXIMO}. Não achou? Escreva mais do nome.</p>{/if}
@@ -281,7 +285,7 @@
   {#if falta && completar?.pode}
     <div class="completar">
       <p class="tit-falta"><strong>Falta completar a ficha.</strong> Preencha aqui mesmo:</p>
-      <CamposArrolamento {form} {erroCampo} {hoje} empilhado ontrocar={(f) => { form = f; erroCampo = null; erro = ""; }} />
+      <CamposArrolamento {form} {erroCampo} {hoje} empilhado ontrocar={(f) => { if (enviando) return; form = f; erroCampo = null; erro = ""; }} />
       {#if naoPode}<div class="recusa" role="alert"><Icone nome="alerta" tam={18} traco={2} /><span>{naoPode}</span></div>{/if}
     </div>
   {:else if falta && completar}
@@ -298,11 +302,11 @@
   <div class="datas">
     <div class="campo">
       <label class="rot" for="posse-inicio">Começa em</label>
-      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-inicio" type="date" min={hoje} value={inicio} oninput={(e) => mudouInicio(e.currentTarget.value)} /></div>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-inicio" type="date" min={hoje} disabled={enviando} value={inicio} oninput={(e) => mudouInicio(e.currentTarget.value)} /></div>
     </div>
     <div class="campo">
       <label class="rot" for="posse-fim">Termina em{#if !celular && naVirada}<span class="sub">{" · a virada do ano"}</span>{/if}</label>
-      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} disabled={enviando} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
     </div>
   </div>
   {#if acabaEm}<div class="aviso-fim"><Aviso tom="alerta">{acabaEm}</Aviso></div>{/if}
@@ -331,7 +335,7 @@
       <ul class="lista-n2">
         {#each achados as p (p.membroId)}
           {@const sel = pessoa?.membroId === p.membroId}
-          <li class:sel><button type="button" aria-pressed={sel} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={30} cor="#15803D" />
+          <li class:sel><button type="button" aria-pressed={sel} disabled={enviando} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={30} cor="#15803D" />
             <span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small>{#if p.completar}<small class="falta">{situacaoDe(p)}</small>{/if}</span>
             {#if sel}<Chip tom="ok">escolhido</Chip>{:else if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
           </button></li>

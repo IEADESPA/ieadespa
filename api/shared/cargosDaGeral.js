@@ -31,6 +31,8 @@ const CARGOS_DA_GERAL = Object.freeze([
   ...[1, 2, 3].map((n) => cargo(`${n}º Titular do Conselho Fiscal`, "Conselho Fiscal", CONSELHO, `TITULAR_${n}`)),
   ...[1, 2, 3].map((n) => cargo(`${n}º Suplente do Conselho Fiscal`, "Suplente do Conselho Fiscal", CONSELHO, `SUPLENTE_${n}`))
 ]);
+// O suplente do Conselho Fiscal ou do CEI (os códigos das cadeiras, em shared/diretoria.js): não é titular do órgão; só entra no lugar de um.
+const ehSuplente = (orgao, cadeira) => (orgao === CONSELHO || orgao === "CEI") && /^SUPLENTE/i.test(cadeira || "");
 const doCargo = (nome) => CARGOS_DA_GERAL.find((c) => c.cargo === nome) || null;
 const PAPEIS_DOS_CARGOS = Object.freeze([...new Set(CARGOS_DA_GERAL.map((c) => c.papel))]);
 // o nome do papel quando o de sempre já é de um papel de outro nível (a 226 o cria assim); os dois são reservados em Permissões > Papéis
@@ -42,20 +44,26 @@ const diaIso = (v) => (v == null ? null : v instanceof Date ? v.toISOString().sl
 // num banco de antes da 226 (ou da Estrutura), ninguém tem cargo da Geral por aqui
 const COM_OS_CARGOS = "IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaAcessosConfirmados', N'U') IS NOT NULL";
 
-// Quem EXERCE os cargos da Geral em algum dia de `de` a `ate` (sem datas, hoje): [{ membroId, nome, orgao, cadeira }], na ordem da lista. A régua é a do acesso:
+// Quem EXERCE os cargos da Geral em algum dia de `de` a `ate` (sem datas, hoje): [{ membroId, nome, orgao, cadeira, inicio, fim, confirmado }], na ordem da lista. A régua é a do acesso:
 // o mandato aberto e confirmado, a pessoa ATIVA no rol e com os 90 dias de membro. Com `todos`, qualquer mandato aberto, para as conferências de quem entra.
 // `pedirSql` dá um pedido novo (do pool ou da transação de quem chama). `orgao` estreita a um dos dois.
 const SEM_FIM = "9999-12-31";
 async function ocupantes(pedirSql, { orgao, de = hojeBrasilia(), ate = de, todos = false } = {}) {
   const r = await pedirSql().input("de", sql.Date, de).input("ate", sql.Date, ate).query(`${COM_OS_CARGOS}
-    SELECT em.MembroId, m.Nome, m.Status AS Situacao, m.DataAdmissao, ec.Nome AS Cargo,
+    SELECT em.MembroId, m.Nome, m.Status AS Situacao, m.DataAdmissao, ec.Nome AS Cargo, em.Inicio, em.Fim,
       CASE WHEN EXISTS (SELECT 1 FROM EstruturaAcessosConfirmados ac WHERE ac.MandatoId = em.MandatoId) THEN 1 ELSE 0 END AS Confirmado
     FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = N'GERAL' JOIN MembroReferencia m ON m.MembroId = em.MembroId
     WHERE em.EscopoTipo = N'GLOBAL' AND em.EncerradoEm IS NULL AND em.Inicio <= @ate AND em.Fim >= @de`);
   const exerce = (x) => Number(x.Confirmado) === 1 && x.Situacao === "ATIVO" && tempoDeMembro(diaIso(x.DataAdmissao), de).pode;
   const linhas = ((r && r.recordset) || []).filter((x) => todos || exerce(x));
   return CARGOS_DA_GERAL.filter((c) => !orgao || c.orgao === orgao).flatMap((c) => linhas.filter((x) => x.Cargo === c.cargo)
-    .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, orgao: c.orgao, cadeira: c.cadeira })));
+    .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, orgao: c.orgao, cadeira: c.cadeira, inicio: diaIso(x.Inicio), fim: diaIso(x.Fim), confirmado: Number(x.Confirmado) === 1 })));
+}
+
+// Os dois órgãos destes cargos no cadastro: Map sigla → { orgaoId, nome }.
+async function orgaosDosCargos(pedirSql) {
+  const r = await pedirSql().query(`SELECT OrgaoId, Nome, Sigla FROM Orgaos WHERE Sigla IN ('${DIRETORIA}', '${CONSELHO}')`);
+  return new Map(r.recordset.map((o) => [o.Sigla, { orgaoId: Number(o.OrgaoId), nome: o.Nome }]));
 }
 
 // O papel do cargo, no SQL (os nomes são os da lista acima): o mandato aberto e confirmado da Geral, que vale hoje (@hoje), com o papel dele em `p` (o nome
@@ -105,5 +113,5 @@ async function idsQueEsperam(executor, hoje) {
 const gravarConfirmacao = (pedirSql, mandatoId, por) => pedirSql().input("id", sql.Int, mandatoId).input("por", sql.Int, por)
   .query("INSERT INTO EstruturaAcessosConfirmados (MandatoId, ConfirmadoPor) VALUES (@id, @por)");
 
-module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, PAPEIS_RESERVADOS, TRAVA, DIRETORIA, CONSELHO, SEM_FIM, COM_OS_CARGOS, MANDATOS_COM_PAPEL, doCargo, ocupantes, acessosDaPessoa,
+module.exports = { CARGOS_DA_GERAL, PAPEIS_DOS_CARGOS, PAPEIS_RESERVADOS, TRAVA, DIRETORIA, CONSELHO, SEM_FIM, COM_OS_CARGOS, MANDATOS_COM_PAPEL, ehSuplente, doCargo, ocupantes, orgaosDosCargos, acessosDaPessoa,
   modulosDoPapel, lerPapeis, idsQueEsperam, gravarConfirmacao };

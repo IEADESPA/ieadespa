@@ -165,11 +165,11 @@ onde pôr os nomes (#282). Na Diretoria e no Conselho Fiscal conta também quem 
 cargo pela Estrutura (`shared/cargosDaGeral.js`), cada pessoa uma vez, e o suplente do
 Conselho só conta no lugar de um titular (`REGRAS`, em `universo.js`, #227). É também o
 que faz o cálculo de conflito de reunião do parágrafo acima funcionar. O card "Meus
-Órgãos" do Meu Painel (`MinhaFrequencia`) só lê `Assentos`, não os cargos da Estrutura.
+Órgãos" do Meu Painel (`MinhaFrequencia`) e a lista das cadeiras juntam os dois lugares.
 
-**Sem cadastro duplicado:** quem já tem cadeira em Diretoria, Conselho Fiscal ou CEI
-entra na composição da CLI **automaticamente** por causa do cargo — não precisa
-cadastrar a mesma pessoa de novo direto na CLI. Cadeira direto na CLI só faz sentido
+**Sem cadastro duplicado:** o titular da Diretoria, do Conselho Fiscal ou do CEI (pela
+Estrutura ou por Órgãos; o suplente, não: Art. 15 §1º, II) entra na composição da CLI
+**automaticamente** por causa do cargo, sem cadastrar de novo na CLI. Cadeira direto na CLI só faz sentido
 pra quem não tem órgão próprio (Dirigente de Congregação, Líder Geral). E o mais
 importante: `Assentos` só existe pra cargo **eletivo/nomeado** de posse individual
 (Diretoria = 10 pessoas fixas — Art. 29; Conselho Fiscal = 6 — Art. 43; CEI = 9 —

@@ -34,21 +34,21 @@ const CADEIRA_VALENDO = `a.DataFim IS NULL AND ${cadeiraComecou("a")}
 // no quórum no lugar de quem faltou, mas não é esperado nem leva falta). `true`: é esperado em toda reunião, como o titular. O padrão vem do Estatuto, Art. 43
 // §1º (bastam os titulares para o Conselho funcionar; o suplente ocupa a vaga) e do voto do Financeiro, que é só dos titulares (finAberturaDb.js).
 const REGRAS = { suplenteDoConselhoSempreConta: false };
-const ehSuplenteDoConselho = (sigla, cadeira) => sigla === cargosDaGeral.CONSELHO && /^SUPLENTE/i.test(cadeira || "");
+const ehSuplenteDoConselho = (sigla, cadeira) => sigla === cargosDaGeral.CONSELHO && cargosDaGeral.ehSuplente(sigla, cadeira);
 // Quantos dos presentes contam no quórum: no Conselho, o suplente entra no lugar de quem faltou, nunca além do número de esperados.
 const presentesNoQuorum = (sigla, presentes, esperados) => (sigla === cargosDaGeral.CONSELHO && esperados > 0 ? Math.min(presentes, esperados) : presentes);
 
-// #227 — quem está hoje num cargo da Diretoria ou do Conselho Fiscal pela Estrutura, com as colunas do universo.
+// #227 — quem está hoje num cargo da Diretoria ou do Conselho Fiscal pela Estrutura (sem a sigla, nos dois), com as colunas do universo e o `orgao`.
 const pelaEstrutura = (sigla) => sigla === cargosDaGeral.DIRETORIA || sigla === cargosDaGeral.CONSELHO;
 async function postosPelaEstrutura(pool, sigla) {
-  const postos = pelaEstrutura(sigla) ? await cargosDaGeral.ocupantes(() => pool.request(), { orgao: sigla }) : [];
+  const postos = !sigla || pelaEstrutura(sigla) ? await cargosDaGeral.ocupantes(() => pool.request(), { orgao: sigla }) : [];
   if (!postos.length) return [];
   const r = await pool.request().query(`
     SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro
     FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     WHERE m.MembroId IN (${postos.map((p) => p.membroId).join(",")})`);
-  const cadeira = new Map(postos.map((p) => [p.membroId, p.cadeira]));
-  return r.recordset.map((m) => ({ ...m, cargoOuFuncao: cadeira.get(Number(m.membroId)) }));
+  const posto = new Map(postos.map((p) => [p.membroId, p]));
+  return r.recordset.map((m) => ({ ...m, cargoOuFuncao: posto.get(Number(m.membroId)).cadeira, orgao: posto.get(Number(m.membroId)).orgao }));
 }
 
 // FASE 10 (decisões dele de 24/11/2026 e 25/11/2026): quem está em ARROLAMENTO (veio do sistema pago e a secretaria ainda não completou) e o CONGREGADO
@@ -77,10 +77,10 @@ async function membrosComCartaMudancaEmitida(pool) {
 // hoje (CADEIRA_VALENDO): a vencida para de contar mesmo sem alguém ter
 // formalmente encerrado (ver GestaoAssentos — "vencimento calculado na leitura").
 //
-// Composição por Função entra na CLI de três formas: (a) cadeira em
-// Diretoria/Conselho Fiscal/CEI — quem já é Presidente/Tesoureiro/
-// Conselheiro/etc. naqueles órgãos entra na CLI automaticamente por causa do
-// cargo, sem precisar cadastrar a MESMA pessoa de novo aqui; (b) cadeira
+// Composição por Função entra na CLI de três formas: (a) os titulares da
+// Diretoria, do Conselho Fiscal e do CEI (Art. 15 §1º, II; o suplente não é
+// titular), pela cadeira em Órgãos ou pelo cargo posto na Estrutura (#227):
+// entram por causa do cargo, sem cadastrar a MESMA pessoa de novo aqui; (b) cadeira
 // aberta DIRETO na CLI via Assento manual (caso residual, sem escopo
 // próprio); ou (c) calculado direto da Lideranca (Papeis.Nivel =
 // 'CONGREGACAO' ou 'DEPARTAMENTO'), sem Assento — Dirigente de Congregação
@@ -108,7 +108,7 @@ async function composicaoCLI(pool, orgaoIdCLI) {
 
   const porFuncao = await pool.request().input("orgaoId", sql.Int, orgaoIdCLI).query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro,
-           a.CargoOuFuncao AS cargoOuFuncao, o2.Nome AS orgaoOrigemNome, o2.OrgaoId AS orgaoOrigemId
+           a.CargoOuFuncao AS cargoOuFuncao, o2.Nome AS orgaoOrigemNome, o2.OrgaoId AS orgaoOrigemId, o2.Sigla AS orgaoOrigemSigla
     FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
@@ -119,8 +119,13 @@ async function composicaoCLI(pool, orgaoIdCLI) {
         OR a.OrgaoId IN (SELECT OrgaoId FROM Orgaos WHERE Sigla IN ('DIRETORIA_EXECUTIVA', 'CONSELHO_FISCAL', 'CEI'))
       )
   `);
-  const comFuncao = porFuncao.recordset
-    .filter(m => !idsPorOrdenacao.has(m.membroId))
+  const postos = await postosPelaEstrutura(pool);
+  const orgaos = postos.length ? await cargosDaGeral.orgaosDosCargos(() => pool.request()) : new Map();
+  const daEstrutura = postos.map(({ orgao, ...m }) => ({ ...m, orgaoOrigemNome: (orgaos.get(orgao) || {}).nome || null, orgaoOrigemId: (orgaos.get(orgao) || {}).orgaoId || null, orgaoOrigemSigla: orgao }));
+  // cada pessoa uma vez, mesmo com duas cadeiras ou nos dois cadastros
+  const titulares = porFuncao.recordset.concat(daEstrutura)
+    .filter(m => !idsPorOrdenacao.has(m.membroId) && !cargosDaGeral.ehSuplente(m.orgaoOrigemSigla, m.cargoOuFuncao));
+  const comFuncao = [...new Map(titulares.map(m => [Number(m.membroId), m])).values()]
     .map(m => Object.assign({}, m, { viaOrdenacao: false, viaFuncao: true, cargoMinisterial: null }));
   const idsPorFuncao = new Set(comFuncao.map(m => m.membroId));
 

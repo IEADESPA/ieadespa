@@ -23,7 +23,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado, idsDaDiretoria } = require("../shared/diretoria");
 const { existeParentescoAte2Grau } = require("../shared/parentesco");
-const { TRAVA } = require("../shared/cargosDaGeral");
+const { TRAVA, SEM_FIM, ocupantes, orgaosDosCargos } = require("../shared/cargosDaGeral");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const { fecharTransacao } = require("../shared/transacao");
 const { comConflito } = require("../shared/violacaoUnica");
@@ -48,6 +48,20 @@ function comSituacaoEfetiva(assento, hoje) {
   else if (assento.dataInicio && assento.dataInicio > hoje) situacaoEfetiva = "A_COMECAR";   // #295: ainda não conta
   else if (assento.dataTerminoPrevisao && assento.dataTerminoPrevisao < hoje) situacaoEfetiva = "MANDATO_VENCIDO";
   return Object.assign({}, assento, { situacaoEfetiva });
+}
+
+// #227 — quem foi posto na Diretoria ou no Conselho Fiscal pela Estrutura também ocupa a cadeira: entra na lista, sem `assentoId` (o cargo se tira na Estrutura,
+// não aqui). Os mandatos abertos que não acabaram, também o que ainda vai começar e o que espera a confirmação de quem dá os acessos.
+async function cadeirasDaEstrutura(pool, hoje, { orgaoId, membroId }) {
+  const pedirSql = () => pool.request();
+  const postos = (await ocupantes(pedirSql, { de: hoje, ate: SEM_FIM, todos: true })).filter((p) => !membroId || p.membroId === membroId);
+  if (!postos.length) return [];
+  const orgaos = await orgaosDosCargos(pedirSql);
+  return postos.filter((p) => orgaos.has(p.orgao) && (!orgaoId || orgaos.get(p.orgao).orgaoId === orgaoId)).map((p) => ({
+    assentoId: null, pelaEstrutura: true, membroId: p.membroId, nome: p.nome, orgaoId: orgaos.get(p.orgao).orgaoId, orgaoNome: orgaos.get(p.orgao).nome,
+    tipoAssento: "FUNCAO", cargoOuFuncao: p.cadeira, dataInicio: p.inicio, dataTerminoPrevisao: p.fim, dataFim: null, motivoEncerramento: null,
+    situacaoEfetiva: !p.confirmado ? "ESPERA_CONFIRMACAO" : p.inicio > hoje ? "A_COMECAR" : "ATIVA"
+  }));
 }
 
 // As regras da cadeira e a gravação. `executor`: o pool ou, nos órgãos de cargo fixo, a transação com a trava. { assentoId } ou { recusa: a mensagem }.
@@ -144,7 +158,10 @@ module.exports = comConflito(async function (context, req) {
     const where = condicoes.length ? `WHERE ${condicoes.join(" AND ")}` : "";
     const result = await request.query(`${SELECT_ASSENTO} ${where} ORDER BY o.Nome, m.Nome`);
     const hoje = hojeBrasilia();
-    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset.map(a => comSituacaoEfetiva(a, hoje)) };
+    const daEstrutura = await cadeirasDaEstrutura(pool, hoje, { orgaoId: auth.idDeRota(orgaoId), membroId: auth.idDeRota(membroId) });
+    const lista = result.recordset.map(a => comSituacaoEfetiva(a, hoje)).concat(daEstrutura);
+    if (daEstrutura.length) lista.sort((a, b) => a.orgaoNome.localeCompare(b.orgaoNome, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: lista };
     return;
   }
 

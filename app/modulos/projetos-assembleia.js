@@ -114,7 +114,7 @@ async function carregarAssentosDiretoria() {
     <th>Cargo</th><th>Matrícula</th><th>Nome</th><th>Desde</th><th>Até</th><th>Situação</th><th></th>
   </tr></thead><tbody>`;
   Object.entries(CARGOS_DIRETORIA).forEach(([sigla, rotulo]) => {
-    const a = Array.isArray(assentos) ? assentos.find(x => x.cargoOuFuncao === sigla) : null;
+    const a = ocupanteDoCargo(assentos, sigla);
     html += `<tr>
       <td>${rotulo}</td>
       <td>${a ? a.membroId : "-"}</td>
@@ -122,7 +122,7 @@ async function carregarAssentosDiretoria() {
       <td>${a ? escaparHtmlEbd(a.dataInicio) : "-"}</td>
       <td>${a ? (escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo") : "-"}</td>
       <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva) : "-"}</td>
-      <td>${a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoDiretoriaAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
+      <td>${a && a.pelaEstrutura ? PELA_ESTRUTURA : a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoDiretoriaAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });
   html += "</tbody></table>";
@@ -214,7 +214,7 @@ async function carregarAssentosConselhoFiscal() {
     <th>Cargo</th><th>Matrícula</th><th>Nome</th><th>Desde</th><th>Até</th><th>Situação</th><th></th>
   </tr></thead><tbody>`;
   Object.entries(CARGOS_CONSELHO_FISCAL).forEach(([sigla, rotulo]) => {
-    const a = Array.isArray(assentos) ? assentos.find(x => x.cargoOuFuncao === sigla) : null;
+    const a = ocupanteDoCargo(assentos, sigla);
     html += `<tr>
       <td>${rotulo}</td>
       <td>${a ? a.membroId : "-"}</td>
@@ -222,7 +222,7 @@ async function carregarAssentosConselhoFiscal() {
       <td>${a ? escaparHtmlEbd(a.dataInicio) : "-"}</td>
       <td>${a ? (escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo") : "-"}</td>
       <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva) : "-"}</td>
-      <td>${a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoConselhoFiscalAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
+      <td>${a && a.pelaEstrutura ? PELA_ESTRUTURA : a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoConselhoFiscalAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });
   html += "</tbody></table>";
@@ -292,7 +292,7 @@ async function carregarAssentosCEI() {
     <th>Cargo</th><th>Matrícula</th><th>Nome</th><th>Desde</th><th>Até</th><th>Situação</th><th></th>
   </tr></thead><tbody>`;
   Object.entries(CARGOS_CEI).forEach(([sigla, rotulo]) => {
-    const a = Array.isArray(assentos) ? assentos.find(x => x.cargoOuFuncao === sigla) : null;
+    const a = ocupanteDoCargo(assentos, sigla);
     html += `<tr>
       <td>${rotulo}</td>
       <td>${a ? a.membroId : "-"}</td>

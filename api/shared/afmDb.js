@@ -14,6 +14,7 @@ const afm = require("./afm");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const cargosDaGeral = require("./cargosDaGeral");
 const escada = require("./escada");
 const escadaDb = require("./escadaDb");
 const habilitacao = require("./habilitacao");
@@ -138,7 +139,10 @@ async function caminhosNaCLI(pool, membroId) {
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
     WHERE l.MembroId = @id AND ${acessoVigente("l")}
       AND ((p.Nivel = N'CONGREGACAO' AND l.EscopoTipo = N'CONGREGACAO') OR (p.Nivel = N'DEPARTAMENTO' AND l.EscopoTipo = N'DEPARTAMENTO'))`);
-  return r.recordset.map((l) => ({ via: l.via, orgaoSigla: l.via === "LIDERANCA" ? null : l.orgaoSigla, cargo: l.cargo || null }));
+  const caminhos = r.recordset.map((l) => ({ via: l.via, orgaoSigla: l.via === "LIDERANCA" ? null : l.orgaoSigla, cargo: l.cargo || null }));
+  // #227 — a cadeira também vem do cargo posto na Estrutura (quem está nos dois lugares, uma vez); o suplente não é titular (Estatuto Art. 15 §1º, II)
+  const postos = (await cargosDaGeral.ocupantes(() => pool.request())).filter((p) => p.membroId === id && !caminhos.some((c) => c.via === "ASSENTO" && c.orgaoSigla === p.orgao));
+  return caminhos.concat(postos.map((p) => ({ via: "ASSENTO", orgaoSigla: p.orgao, cargo: p.cadeira }))).filter((c) => !(c.via === "ASSENTO" && cargosDaGeral.ehSuplente(c.orgaoSigla, c.cargo)));
 }
 
 // ============================== HISTÓRICO ==============================

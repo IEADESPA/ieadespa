@@ -18,9 +18,9 @@
   import { lerAberturas } from "../aberturas";
   import { lerFila, type Fila } from "../despesas";
   import { lerFechamento } from "../fechamento";
-  import { diaComSemana, lerArea } from "../lancamentos";
+  import { diaComSemana, lerArea, nomeDoMes } from "../lancamentos";
   import { lerAreaRepasses, lerRepasses } from "../repasses";
-  import { linhasDaArea, listaCurta, numerosDaArea, numerosDaCongregacao, numerosDaGeral, numerosDoFechamento, tarefasDaCongregacao, tarefasDaGeral, tarefasDoConselho,
+  import { enumerar, linhasDaArea, numerosDaArea, numerosDaCongregacao, numerosDaGeral, numerosDoFechamento, tarefasDaCongregacao, tarefasDaGeral, tarefasDoConselho,
     type NumeroDoPainel, type Peca, type Tarefa } from "../painel";
 
   interface Props { celular: boolean }
@@ -61,13 +61,15 @@
     blocos = p;
     if (p.dados) escopo.tela = p.dados.escopo;
   }) };
+  const oFechamento: Leitura = { nome: "o fechamento do mês", agora: () => fech, ler: () => ler(lerFechamento(null, true), (p) => { fech = p; }) };
+  /** a tesoureira (ou quem é da área) que também é do Conselho Fiscal: as notas e o voto dela entram no que falta fazer */
+  const tambemConselho = (nivel === "local" || nivel === "area") && temConselhoFiscal();
   const LEITURAS: readonly Leitura[] =
-    nivel === "conselho" ? [{ nome: "o fechamento do mês", agora: () => fech, ler: () => ler(lerFechamento(null, true), (p) => { fech = p; }) }]
+    nivel === "conselho" ? [oFechamento]
     : nivel === "geral" ? [osLancamentos, osRepassesDaArea,
       { nome: "as despesas", agora: () => desp, ler: () => ler(lerFila(), (p) => { desp = p; }) },
       { nome: "os saldos de abertura", agora: () => aber, ler: () => ler(lerAberturas(), (p) => { aber = p; }) }]
-    : nivel === "area" ? [osLancamentos, osRepassesDaArea, osBlocos]
-    : [osLancamentos, { nome: "os repasses", agora: () => rep, ler: () => ler(lerRepasses(null), (p) => { rep = p; }) }, osBlocos];
+    : [...(nivel === "area" ? [osLancamentos, osRepassesDaArea, osBlocos] : [osLancamentos, { nome: "os repasses", agora: () => rep, ler: () => ler(lerRepasses(null), (p) => { rep = p; }) }, osBlocos]), ...(tambemConselho ? [oFechamento] : [])];
   onMount(() => { for (const l of LEITURAS) void l.ler(); });
 
   const lendo = $derived(LEITURAS.some((l) => { const p = l.agora(); return !p.dados && !p.erro; }));
@@ -81,18 +83,21 @@
     return porCongregacao ? numerosDaArea({ lanc, rep: repArea }) : numerosDaCongregacao({ rep, livres });
   });
   const tarefas = $derived.by((): Tarefa[] => {
-    if (lendo || porCongregacao) return [];
-    if (nivel === "conselho") return fech.dados ? tarefasDoConselho(fech.dados) : [];
+    if (lendo) return [];
+    const doConselho = fech.dados ? tarefasDoConselho(fech.dados) : [];
+    if (nivel === "conselho" || porCongregacao) return doConselho;
     if (nivel === "geral") return tarefasDaGeral({ lanc: lanc.dados, rep: repArea.dados, desp: desp.dados, aber: aber.dados?.nivel === "geral" ? aber.dados : null });
     const l = tarefasDaCongregacao({ lanc: lanc.dados?.congregacoes[0] ?? null, rep: rep.dados, livres: livres.dados, hoje: rep.dados?.hoje ?? hoje });
-    return soVe ? l.filter((t) => t.chave !== "comecar") : l;
+    return [...(soVe ? l.filter((t) => t.chave !== "comecar") : l), ...doConselho];
   });
   let todos = $state(false);
   const tarefasVisiveis = $derived(todos ? tarefas : tarefas.slice(0, LIMITE));
   const linhas = $derived(porCongregacao && lanc.dados ? linhasDaArea(lanc.dados, repArea.dados) : []);
   const pendentes = $derived(linhas.filter((l) => !l.emDia));
   const linhasVisiveis = $derived(todos ? linhas : pendentes.slice(0, LIMITE_AREA));
-  const quantas = $derived(porCongregacao ? pendentes.length : tarefas.length);
+  /** no começo do mês, com o anterior aberto, a situação do repasse ainda é a do anterior: a coluna diz de que mês é */
+  const mesDoRepasse = $derived(repArea.dados ? `Repasse de ${nomeDoMes(repArea.dados.mes)}` : "Repasse");
+  const quantas = $derived(pendentes.length + tarefas.length);
 
   // ---- os atalhos (o primeiro é o principal) ----
   interface Atalho { readonly rotulo: string; readonly icone: string; readonly rota: Rota }
@@ -132,16 +137,27 @@
       <Estado tipo="carregando" linhas={4} />
     {:else}
       {#if falhas.length}
-        <Estado tipo="erro" texto={`Não deu para ler ${listaCurta(falhas.map((f) => f.nome))} agora.`} ontentar={() => { for (const f of falhas) void f.ler(); }} />
+        <Estado tipo="erro" texto={`Não deu para ler ${enumerar(falhas.map((f) => f.nome))} agora.`} ontentar={() => { for (const f of falhas) void f.ler(); }} />
       {/if}
       {#if !quantas && !falhas.length}
         <p class="vazio"><span class="ic verde" aria-hidden="true"><Icone nome="check" tam={17} traco={2.2} /></span>
           {porCongregacao ? `Tudo em dia: ${linhas.length} ${plural(linhas.length, "congregação", "congregações")}, nada pendente.` : soVe ? "Tudo em dia: nada pendente agora." : "Tudo em dia: nada esperando por você agora."}</p>
       {/if}
+      {#if tarefas.length}
+        <ul class="avisos">
+          {#each tarefasVisiveis as t (t.chave)}
+            <li><button type="button" class="aviso" onclick={() => ir(t.rota)}>
+              <span class="ic {t.tom}" aria-hidden="true"><Icone nome={t.icone} tam={17} traco={2} /></span>
+              <span class="txt"><strong>{t.titulo}</strong><small>{t.sub}</small></span>
+              <span class="acao" aria-hidden="true">{celular ? "›" : "Abrir ›"}</span>
+            </button></li>
+          {/each}
+        </ul>
+      {/if}
       {#if porCongregacao}
         {#if linhasVisiveis.length && !celular}
           <table class="tab">
-            <thead><tr><th class="c-cong">Congregação</th><th>O que falta</th><th class="c-rep">Repasse do mês</th></tr></thead>
+            <thead><tr><th class="c-cong">Congregação</th><th>O que falta</th><th class="c-rep">{mesDoRepasse}</th></tr></thead>
             <tbody>
               {#each linhasVisiveis as l (l.id)}
                 <tr>
@@ -156,21 +172,11 @@
           <ul class="avisos">
             {#each linhasVisiveis as l (l.id)}
               <li><button type="button" class="aviso" onclick={() => ir(l.rota)}>
-                <span class="txt"><strong>{l.nome}</strong><small>{l.pendente}</small>{#if l.repasse}<small>repasse: {l.repasse.texto}</small>{/if}</span><span class="acao" aria-hidden="true">›</span>
+                <span class="txt"><strong>{l.nome}</strong><small>{l.pendente}</small>{#if l.repasse}<small>{mesDoRepasse.toLowerCase()}: {l.repasse.texto}</small>{/if}</span><span class="acao" aria-hidden="true">›</span>
               </button></li>
             {/each}
           </ul>
         {/if}
-      {:else if tarefas.length}
-        <ul class="avisos">
-          {#each tarefasVisiveis as t (t.chave)}
-            <li><button type="button" class="aviso" onclick={() => ir(t.rota)}>
-              <span class="ic {t.tom}" aria-hidden="true"><Icone nome={t.icone} tam={17} traco={2} /></span>
-              <span class="txt"><strong>{t.titulo}</strong><small>{t.sub}</small></span>
-              <span class="acao" aria-hidden="true">{celular ? "›" : "Abrir ›"}</span>
-            </button></li>
-          {/each}
-        </ul>
       {/if}
       {#if !todos && (porCongregacao ? linhas.length > linhasVisiveis.length : tarefas.length > LIMITE)}
         <button type="button" class="mais" onclick={() => { todos = true; }}>{porCongregacao ? `Ver as ${linhas.length} congregações` : `Ver todos (${tarefas.length})`} ›</button>

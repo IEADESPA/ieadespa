@@ -8,6 +8,7 @@ import { numero } from "../comum/formato";
 import { plural } from "./blocos";
 import { emReais, folhaTxt, nomeDoMes } from "./lancamentos";
 import { numerosDoConselho } from "./fechamento";
+import { saldoTexto } from "./saldos";
 
 /** uma leitura do Painel: cada uma chega (ou falha) sozinha, sem derrubar as outras. dados null e erro "" = ainda lendo */
 export interface Peca<T> { readonly dados: T | null; readonly erro: string }
@@ -20,7 +21,8 @@ export interface Tarefa { readonly chave: string; readonly tom: Exclude<TomDoPai
 const RECIBOS_ACABANDO = 10;
 
 const num = <T>(p: Peca<T>, rotulo: string, valor: (d: T) => string, tom: (d: T) => TomDoPainel = () => "", rota?: Rota): NumeroDoPainel =>
-  ({ valor: p.dados ? valor(p.dados) : p.erro ? "—" : null, rotulo, tom: p.dados ? tom(p.dados) : "", ...(rota ? { rota } : {}) });
+  // o zero é número: só o null é "ainda lendo"
+  ({ valor: p.dados !== null ? valor(p.dados) : p.erro ? "—" : null, rotulo, tom: p.dados !== null ? tom(p.dados) : "", ...(rota ? { rota } : {}) });
 const seHouver = (n: number, tom: TomDoPainel): TomDoPainel => (n > 0 ? tom : "");
 
 /** "Betel", "Betel e Sede", "Betel, Sede e mais 3" (sem repetir) */
@@ -29,16 +31,21 @@ export function listaCurta(nomes: readonly string[]): string {
   return l.length <= 2 ? l.join(" e ") : `${l.slice(0, 2).join(", ")} e mais ${l.length - 2}`;
 }
 
+/** "A, B e C" */
+export const enumerar = (l: readonly string[]): string => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
+
 // ---- a congregação ----
 const anteriorAberto = (r: Pick<PainelRepasses, "mes" | "fechado" | "esperando">, hoje: string): boolean =>
   !!r.mes && r.mes.slice(0, 7) < hoje.slice(0, 7) && !r.fechado && !r.esperando;
 
 export function numerosDaCongregacao(x: { readonly rep: Peca<PainelRepasses>; readonly livres: Peca<number> }): NumeroDoPainel[] {
   const e = x.rep.dados?.esperando;
+  // o dinheiro com ela abaixo de zero é o que falta acertar, como no Caixa da congregação (comElaTexto)
+  const falta = (x.rep.dados?.comEla ?? 0) < 0;
   return [
-    num(x.rep, "no caixa da congregação", (r) => emReais(r.naGeral), (r) => seHouver(-(r.naGeral ?? 0), "verm"), { tela: "saldo-geral" }),
+    num(x.rep, "no caixa da congregação", (r) => saldoTexto(r.naGeral ?? 0), (r) => seHouver(-(r.naGeral ?? 0), "verm"), { tela: "saldo-geral" }),
     num(x.rep, e ? "esperando a Geral conferir" : "a mandar no próximo repasse", (r) => emReais(r.esperando ? r.esperando.lancado : r.proximo?.lancado), undefined, { tela: "repasses" }),
-    num(x.rep, "em dinheiro com a congregação", (r) => emReais(r.comEla), undefined, { tela: "repasses" }),
+    num(x.rep, falta ? "falta acertar, do dinheiro com a congregação" : "em dinheiro com a congregação", (r) => emReais(Math.abs(r.comEla ?? 0)), () => (falta ? "verm" : ""), { tela: "repasses" }),
     num(x.livres, x.livres.dados === 1 ? "recibo em branco" : "recibos em branco", numero, (n) => (n <= RECIBOS_ACABANDO ? "ouro" : ""), { tela: "blocos", aba: "blocos" })
   ];
 }
@@ -71,13 +78,13 @@ export function tarefasDaCongregacao(x: { readonly lanc: CongregacaoDaArea | nul
 // ---- a área ----
 const semBloco = (a: AreaLancamentos): readonly CongregacaoDaArea[] => a.congregacoes.filter((c) => !c.agora);
 const aConferir = (r: AreaRepasses): AreaRepasses["congregacoes"] => r.congregacoes.filter((c) => c.aConferir);
-const lancadoNoMes = (p: Peca<AreaLancamentos>, rota: Rota): NumeroDoPainel => num(p, p.dados ? `lançado em ${nomeDoMes(p.dados.mes)}` : "lançado no mês", (a) => emReais(a.resumo.total), undefined, rota);
-const jaLancaram = (p: Peca<AreaLancamentos>, rotulo: string): NumeroDoPainel => num(p, rotulo, (a) => `${numero(a.resumo.lancaram)} de ${numero(a.resumo.congregacoes)}`, undefined, { tela: "lancamentos" });
+const lancadoNoMes = (p: Peca<AreaLancamentos>, rota?: Rota): NumeroDoPainel => num(p, p.dados ? `lançado em ${nomeDoMes(p.dados.mes)}` : "lançado no mês", (a) => emReais(a.resumo.total), undefined, rota);
+const jaLancaram = (p: Peca<AreaLancamentos>, rotulo: string, rota?: Rota): NumeroDoPainel => num(p, rotulo, (a) => `${numero(a.resumo.lancaram)} de ${numero(a.resumo.congregacoes)}`, undefined, rota);
 
 export function numerosDaArea(x: { readonly lanc: Peca<AreaLancamentos>; readonly rep: Peca<AreaRepasses> }): NumeroDoPainel[] {
   const n = x.rep.dados ? aConferir(x.rep.dados).length : 0;
   return [
-    lancadoNoMes(x.lanc, { tela: "lancamentos" }), jaLancaram(x.lanc, "já lançaram no mês"),
+    lancadoNoMes(x.lanc, { tela: "lancamentos" }), jaLancaram(x.lanc, "já lançaram no mês", { tela: "lancamentos" }),
     num(x.lanc, "sem bloco de recibo", (a) => numero(semBloco(a).length), (a) => seHouver(semBloco(a).length, "verm"), { tela: "blocos", aba: "blocos" }),
     num(x.rep, n === 1 ? "repasse esperando a Geral" : "repasses esperando a Geral", (r) => numero(aConferir(r).length), undefined, { tela: "repasses-area" })
   ];
@@ -91,7 +98,7 @@ export function linhasDaArea(lanc: AreaLancamentos, rep: AreaRepasses | null): L
   const linhas = lanc.congregacoes.map((c): LinhaDoPainel => {
     const repasse = doRepasse.get(c.id) ?? null;
     const nosLancamentos = [...(c.agora ? [] : ["sem bloco de recibo"]), ...c.precisa];
-    const falta = [...nosLancamentos, ...(repasse && (repasse.tom === "verm" || (repasse.tom === "azul" && passou)) ? ["o último repasse do mês"] : [])];
+    const falta = [...nosLancamentos, ...(repasse && (repasse.tom === "verm" || (repasse.tom === "azul" && passou)) ? [`o último repasse de ${nomeDoMes(rep?.mes ?? "")}`] : [])];
     return { id: c.id, nome: c.nome, pendente: falta.join(" · ") || "nada pendente", emDia: falta.length === 0, repasse,
       rota: { tela: falta.length && !nosLancamentos.length ? "repasses" : "lancamentos", congregacao: c.id } };
   });
@@ -102,7 +109,8 @@ export function linhasDaArea(lanc: AreaLancamentos, rep: AreaRepasses | null): L
 export function numerosDaGeral(x: { readonly lanc: Peca<AreaLancamentos>; readonly rep: Peca<AreaRepasses>; readonly desp: Peca<Fila> }): NumeroDoPainel[] {
   const n = x.rep.dados ? aConferir(x.rep.dados).length : 0;
   return [
-    lancadoNoMes(x.lanc, { tela: "visao-geral" }), jaLancaram(x.lanc, "congregações que já lançaram"),
+    // sem a rota: nenhuma tela da Geral mostra estes dois números (a Visão geral conta os repasses aceitos)
+    lancadoNoMes(x.lanc), jaLancaram(x.lanc, "congregações que já lançaram"),
     num(x.rep, n === 1 ? "repasse para conferir" : "repasses para conferir", (r) => numero(aConferir(r).length), (r) => seHouver(aConferir(r).length, "ouro"), { tela: "repasses" }),
     num(x.desp, x.desp.dados?.aceitar.length === 1 ? "despesa para aceitar" : "despesas para aceitar", (d) => numero(d.aceitar.length), (d) => seHouver(d.aceitar.length, "ouro"), { tela: "saidas" })
   ];
@@ -126,11 +134,12 @@ export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; reado
     despesas("pagar", x.desp.pagar, "para pagar");
   }
   if (x.aber) {
-    const gerais = listaCurta(x.aber.gerais.filter((g) => !g.saldo).map((g) => g.nome));
-    const { faltam, saldoEm } = x.aber;
+    // as opções são os centros sem saldo, também os estornados; os departamentos entram aos poucos e não se cobram aqui (#313)
+    const gerais = listaCurta(x.aber.opcoes.filter((o) => o.tipo === "GERAL").map((o) => o.nome));
+    const faltam = x.aber.opcoes.filter((o) => o.tipo === "CONGREGACAO").length;
     if (faltam || gerais) {
       l.push({ chave: "abertura", tom: "ouro", icone: "balanca", titulo: faltam ? `${plural(faltam, "congregação", "congregações")} sem o saldo de abertura` : `Falta o saldo de abertura de ${gerais}`,
-        sub: faltam && gerais ? `falta também o de ${gerais}` : `quanto havia em ${saldoEm}`, rota: { tela: "saldos-abertura" } });
+        sub: faltam && gerais ? `falta também o de ${gerais}` : "sem prazo: entra quando houver o valor e o comprovante", rota: { tela: "saldos-abertura" } });
     }
   }
   return l;

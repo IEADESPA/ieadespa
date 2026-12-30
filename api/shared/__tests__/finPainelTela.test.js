@@ -58,8 +58,9 @@ describe("a primeira tela de Finanças", () => {
 const comum = rodar("comum/formato.ts", ["numero", "dataBr"], { Intl });
 const { plural } = rodar("financeiro/blocos.ts", ["plural"], comum);
 const lanc = rodar("financeiro/lancamentos.ts", ["emReais", "folhaTxt", "nomeDoMes"], { pedir: () => null, qs: () => "" });
-const P = rodar("financeiro/painel.ts", ["numerosDaCongregacao", "tarefasDaCongregacao", "numerosDaArea", "linhasDaArea", "numerosDaGeral", "tarefasDaGeral", "numerosDoFechamento", "tarefasDoConselho", "listaCurta"],
-  { ...comum, ...lanc, plural, numerosDoConselho: () => [{ valor: "9", rotulo: "Notas de janeiro", tom: "" }, { valor: "5", rotulo: "Travadas", tom: "verde" }, { valor: "4", rotulo: "Esperando você", tom: "ouro" }] });
+const { saldoTexto } = rodar("financeiro/saldos.ts", ["saldoTexto"], { ...lanc, Intl });
+const P = rodar("financeiro/painel.ts", ["enumerar", "numerosDaCongregacao", "tarefasDaCongregacao", "numerosDaArea", "linhasDaArea", "numerosDaGeral", "tarefasDaGeral", "numerosDoFechamento", "tarefasDoConselho", "listaCurta"],
+  { ...comum, ...lanc, plural, saldoTexto, numerosDoConselho: () => [{ valor: "9", rotulo: "Notas de janeiro", tom: "" }, { valor: "5", rotulo: "Travadas", tom: "verde" }, { valor: "4", rotulo: "Esperando você", tom: "ouro" }] });
 const peca = (dados, erro = "") => ({ dados, erro });
 const LENDO = peca(null), CAIU = peca(null, "O servidor teve um problema agora.");
 const cong = (o = {}) => ({ id: 2, nome: "Vila Nova", ultimoLancamento: null, lancadoNoMes: 0, folhasNoMes: 0, agora: { bloco: 1401, folha: 70051 }, precisa: [], entrega: null, ...o });
@@ -102,6 +103,11 @@ describe("o Painel da congregação", () => {
     igual(n(peca(rep({ naGeral: 1009800, comEla: 152000, proximo: { lancado: 490000, periodo: "" } })), peca(12)), ["R$ 10.098,00", "R$ 4.900,00", "R$ 1.520,00", "12"]);
     igual(n(LENDO, peca(12)), [null, null, null, "12"]);
     igual(n(CAIU, peca(12)), ["—", "—", "—", "12"]);
+    // o zero é número, não é "ainda lendo": a congregação sem nenhum recibo em branco (o I-1 do portão)
+    igual(P.numerosDaCongregacao({ rep: peca(rep()), livres: peca(0) }).map((x) => [x.valor, x.tom]), [["R$ 0,00", ""], ["R$ 0,00", ""], ["R$ 0,00", ""], ["0", "ouro"]]);
+    // o negativo como nas telas de origem (o M-1): "− R$ 50,00" e "falta acertar"
+    igual(P.numerosDaCongregacao({ rep: peca(rep({ naGeral: -5000, comEla: -10001 })), livres: peca(12) }).map((x) => [x.valor, x.rotulo, x.tom]).filter((_x, i) => i !== 1 && i !== 3),
+      [["− R$ 50,00", "no caixa da congregação", "verm"], ["R$ 100,01", "falta acertar, do dinheiro com a congregação", "verm"]]);
     expect(P.numerosDaCongregacao({ rep: peca(rep({ esperando: { lancado: 9000 }, proximo: null })), livres: peca(1) })[1])
       .toMatchObject({ valor: "R$ 90,00", rotulo: "esperando a Geral conferir" });
   });
@@ -115,7 +121,16 @@ describe("o Painel da área", () => {
   const r = { mes: "2027-01-01", hoje: "2027-01-12", congregacoes: [linhaRep(3, "nenhum repasse ainda", "neutro"), linhaRep(4, "nenhum repasse ainda", "neutro"), linhaRep(5, "falta o último", "azul"), linhaRep(6, "atrasado", "verm")] };
   test("cada congregação com o que está pendente, as pendentes primeiro", () => {
     igual(P.linhasDaArea(l, r).map((x) => [x.nome, x.pendente, x.emDia]), [["Monte Sião", "sem bloco de recibo", false], ["Rosa de Saron", "2 folhas sem destino", false],
-      ["Vila Nova", "o último repasse do mês", false], ["Betel", "nada pendente", true]]);
+      ["Vila Nova", "o último repasse de janeiro", false], ["Betel", "nada pendente", true]]);
+  });
+  test("na virada do mês, com o anterior aberto, o último repasse diz de que mês é", () => {
+    const dez = { mes: "2026-12-01", hoje: "2027-01-02", congregacoes: [linhaRep(3, "falta o último", "azul"), linhaRep(6, "fechado em 01/01", "verde")] };
+    expect(P.linhasDaArea(l, dez).find((x) => x.nome === "Betel").pendente).toBe("o último repasse de dezembro");
+  });
+  test("tudo zerado: os quatro números são zero, nenhum fica à espera", () => {
+    const z = { ...area([]), resumo: { congregacoes: 0, lancaram: 0, total: 0, precisam: 0 } };
+    igual(P.numerosDaArea({ lanc: peca(z), rep: peca({ ...r, congregacoes: [] }) }).map((x) => x.valor), ["R$ 0,00", "0 de 0", "0", "0"]);
+    igual(P.numerosDaGeral({ lanc: peca(z), rep: peca({ ...r, congregacoes: [] }), desp: peca({ aceitar: [] }) }).map((x) => x.valor), ["R$ 0,00", "0 de 0", "0", "0"]);
   });
   test("sem os repasses (a leitura falhou), as linhas continuam, sem a etiqueta", () => {
     const x = P.linhasDaArea(l, null);
@@ -129,13 +144,15 @@ describe("o Painel da área", () => {
 describe("o Painel da Tesouraria Geral", () => {
   const nada = { aceitar: [], presidente: [], pagar: [], feitas: [], limite: null };
   const aber = (o = {}) => ({ nivel: "geral", hoje: "2027-01-01", saldoEm: "31/12/2026", gerais: [], congregacoes: [], faltam: 0, opcoes: [], departamentos: [], ...o });
+  const op = (tipo, nome) => ({ centro: 1, tipo, nome });
   test("tudo em dia: nada a fazer", () => igual(P.tarefasDaGeral({ lanc: area([cong({ folhasNoMes: 1 })]), rep: { congregacoes: [linhaRep(2, "falta o último", "azul")] }, desp: nada, aber: aber() }), []));
   test("o repasse de cada congregação abre nela; as despesas; as congregações sem bloco; os saldos de abertura por último", () => {
     const l = P.tarefasDaGeral({
       lanc: area([cong({ agora: null }), cong({ id: 3, nome: "Betel", agora: null }), cong({ id: 4, nome: "Monte Sião", agora: null }), cong({ id: 5, nome: "Sede" })]),
       rep: { congregacoes: [linhaRep(5, "falta o último", "azul", { nome: "Sede", aConferir: true })] },
       desp: { ...nada, aceitar: [{ congregacao: "Betel" }, { congregacao: "Betel" }], pagar: [{ congregacao: "Sede" }] },
-      aber: aber({ faltam: 3, gerais: [{ nome: "Tesouro Geral", saldo: null }, { nome: "Convenção", saldo: { valor: 1 } }] })
+      // Vila Nova teve o saldo estornado (#313): não está em "faltam", mas está sem saldo; os departamentos entram aos poucos, sem cobrança
+      aber: aber({ faltam: 2, opcoes: [op("CONGREGACAO", "Betel"), op("CONGREGACAO", "Sede"), op("CONGREGACAO", "Vila Nova"), op("GERAL", "Tesouro Geral"), op("DEPARTAMENTO", "Missões")] })
     });
     igual(l.map((t) => [t.titulo, t.sub]), [
       ["3 congregações sem bloco de recibo", "Vila Nova, Betel e mais 1"],
@@ -145,6 +162,10 @@ describe("o Painel da Tesouraria Geral", () => {
     igual(l[1].rota, { tela: "repasses", congregacao: 5 });
     igual(l[0].rota, { tela: "blocos", aba: "livro" });
   });
+  test("só os departamentos sem saldo de abertura: nada a cobrar (não há prazo, #313)", () =>
+    igual(P.tarefasDaGeral({ lanc: null, rep: null, desp: null, aber: aber({ opcoes: [op("DEPARTAMENTO", "Missões")] }) }), []));
+  test("o lançado e o \"já lançaram\" não se clicam: nenhuma tela da Geral mostra esses números", () =>
+    igual(P.numerosDaGeral({ lanc: LENDO, rep: LENDO, desp: LENDO }).map((x) => !!x.rota), [false, false, true, true]));
   test("a que espera o Presidente só é tarefa para ele", () => {
     const de = (ehPresidente) => titulos(P.tarefasDaGeral({ lanc: null, rep: null, desp: { ...nada, presidente: [{ congregacao: "Sede" }], ehPresidente }, aber: null }));
     igual(de(false), []);
@@ -176,6 +197,30 @@ test("a lista curta de nomes: dois e quantos mais, sem repetir", () => {
   expect(P.listaCurta(["A"])).toBe("A");
   expect(P.listaCurta(["A", "B", "A"])).toBe("A e B");
   expect(P.listaCurta(["A", "B", "C", "D"])).toBe("A, B e mais 2");
+});
+
+test("os nomes do que não deu para ler, todos", () => {
+  expect(P.enumerar(["A"])).toBe("A");
+  expect(P.enumerar(["A", "B"])).toBe("A e B");
+  expect(P.enumerar(["A", "B", "C"])).toBe("A, B e C");
+});
+
+test("três recusas iguais de uma vez dão um aviso só; o aviso de sucesso repetido continua", () => {
+  const fonte = fs.readFileSync(path.join(SRC, "..", "..", "app", "script.js"), "utf8").replace(/\r\n/g, "\n");
+  const inicio = fonte.indexOf("const errosDeAgora"), fim = fonte.indexOf("\n}\n", fonte.indexOf("function mostrarToast(")) + 3;
+  expect(inicio).toBeGreaterThan(-1);
+  const postos = [], espera = [];
+  const no = () => ({ classList: { add() {}, toggle() {} }, appendChild() {}, remove() {} });
+  const M = vm.runInNewContext(`${fonte.slice(inicio, fim)}; ({ mostrarToast })`, { setTimeout: (f) => espera.push(f),
+    document: { getElementById: () => ({ ...no(), appendChild: (t) => postos.push(t.textContent) }), createElement: no } });
+  for (let i = 0; i < 3; i++) M.mostrarToast("Você não tem permissão para isso.", "erro");
+  M.mostrarToast("Outro erro.", "erro");
+  M.mostrarToast("Salvo.", "sucesso");
+  M.mostrarToast("Salvo.", "sucesso");
+  expect(postos).toEqual(["Você não tem permissão para isso.", "Outro erro.", "Salvo.", "Salvo."]);
+  for (const f of espera.splice(0)) f();
+  M.mostrarToast("Você não tem permissão para isso.", "erro");
+  expect(postos).toHaveLength(5);
 });
 
 test("nenhum texto do Painel fala do número da capa nem do bloco (só o número do recibo)", () => {

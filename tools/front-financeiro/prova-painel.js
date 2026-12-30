@@ -15,6 +15,9 @@ const CASOS = [
   ["geral", "geral", "Receber repasse", "O que falta fazer", ["Repasse de Betel para conferir", "Repasse de Cidade Jardim para conferir", "2 congregações sem bloco de recibo", "2 despesas para aceitar", "1 despesa para pagar"],
     ["3 congregações sem bloco de recibo", "8 congregações sem o saldo de abertura", "falta também o de Tesouro Geral, Convenção e mais 1"]],
   ["soVer", "geral", "Repasses", "O que está pendente", ["Repasse de Betel para conferir"], ["8 congregações sem o saldo de abertura"]],
+  // quem também é do Conselho Fiscal: o que espera por ele entra na mesma lista
+  ["localConselho", "local", "Lançar dízimo e oferta", "O que falta fazer", ["Repasse a mandar: R$ 2.460,50", "3 notas de janeiro para conferir", "1 pedido de correção para votar"], ["comece pelo recibo 70.051"]],
+  ["areaConselho", "area", "Lançamentos da área", "O que está pendente em cada congregação", ["Monte Sião", "3 notas de janeiro para conferir"], ["Cidade Jardim"]],
   ["conselho", "conselho", "Fechamento do mês", "O que falta fazer", ["3 notas de janeiro para conferir", "1 pedido de correção para votar"], ["Tudo em dia: nada esperando por você agora."]]
 ];
 
@@ -30,7 +33,8 @@ module.exports = async function provarPainel({ abrir, fechar, ok, calmo, pedidos
     for (const [disp, nome] of TELAS) {
       for (const quando of ["meio", "zerado"]) {
         const n = `${perfil}, ${nome}, ${quando}`;
-        const s = await abrir(perfil, disp, { painel: true, agora: AGORA_PAINEL[quando], respostas: respostasDoPainel(nivel, quando) });
+        const respostas = { ...respostasDoPainel(nivel, quando), ...(perfil.endsWith("Conselho") ? respostasDoPainel("conselho", quando) : {}) };
+        const s = await abrir(perfil, disp, { painel: true, agora: AGORA_PAINEL[quando], respostas });
         const t = await textoTela(s.page);
         ok(t.includes(titulo), `${n}: o cartão "${titulo}"`, t.slice(0, 300));
         for (const x of quando === "meio" ? noMeio : noZero) ok(t.includes(x), `${n}: "${x}"`, t.slice(0, 900));
@@ -90,6 +94,37 @@ module.exports = async function provarPainel({ abrir, fechar, ok, calmo, pedidos
   ok(t.includes("2 despesas para aceitar") && !t.includes("Não deu para ler"), "a falha das despesas: \"Tentar de novo\" completa o Painel");
   ok(s.api.estado.pedidos.length === 1, "a falha das despesas: só ela é lida de novo", s.api.estado.pedidos.map((p) => p.caminho));
   await fechar(s, "a falha");
+
+  // sem nenhum recibo em branco e com os valores abaixo de zero: o zero é número, e o negativo se escreve como no Caixa da congregação
+  const limites = respostasDoPainel("local", "meio");
+  limites["/api/financeiro/blocos"].corpo.resumo.folhasLivres = 0;
+  Object.assign(limites["/api/financeiro/repasses"].corpo, { naGeral: -5000, comEla: -10001 });
+  for (const disp of ["celular-1366", "celular-390"]) {
+    s = await abrir("local", disp, { painel: true, agora: AGORA_PAINEL.meio, respostas: limites });
+    const ns = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .num")].map((x) => x.innerText.replace(/\s+/g, " ").trim()));
+    ok(ns[0] === "− R$ 50,00 no caixa da congregação" && ns[2] === "R$ 100,01 falta acertar, do dinheiro com a congregação" && ns[3] === "0 recibos em branco", `os limites (${disp}): o zero e os negativos`, ns);
+    ok(!(await s.page.$("#financeiroRaiz .espera")), `os limites (${disp}): nenhum número fica à espera`);
+    await foto(s.page, `local-${disp}-limites`);
+    await fechar(s, `os limites (${disp})`);
+  }
+
+  // a virada do ano com dezembro ainda aberto: a coluna do repasse diz de que mês é
+  const virada = respostasDoPainel("area", "zerado"), dez = virada["/api/financeiro/repasses/area"].corpo;
+  dez.mes = "2026-12-01";
+  dez.congregacoes[0].situacao = { texto: "falta o último", tom: "azul" };
+  s = await abrir("area", "celular-1366", { painel: true, agora: AGORA_PAINEL.zerado, respostas: virada });
+  t = await textoTela(s.page);
+  ok(t.includes("Repasse de dezembro") && t.includes("Vila Nova o último repasse de dezembro") && t.includes("lançado em janeiro"), "a virada: cada mês pelo nome", t.slice(0, 500));
+  await foto(s.page, "area-notebook-virada");
+  await fechar(s, "a virada");
+
+  // a sessão que perdeu o cargo: as três leituras recusadas, um aviso só e os três nomes
+  const negado = { status: 403, corpo: { sucesso: false, mensagem: "Você não tem permissão para isso." } };
+  s = await abrir("local", "celular-1366", { painel: true, agora: AGORA_PAINEL.meio, respostas: Object.fromEntries(Object.keys(limites).map((k) => [k, negado])) });
+  ok((await textoTela(s.page)).includes("Não deu para ler os lançamentos, os repasses e os blocos de recibo agora."), "recusadas: os três nomes");
+  const avisos = await s.page.evaluate(() => [...document.querySelectorAll("#toastContainer .toast")].map((x) => x.textContent.trim()));
+  ok(avisos.length === 1, "recusadas: um aviso só", avisos);
+  await fechar(s, "recusadas");
 
   // quem só tem as despesas continua abrindo nelas, sem o Painel
   s = await abrir("dirigente", "celular-1366", { painel: true });

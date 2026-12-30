@@ -27,8 +27,9 @@ const blocos = (nivel, livres) => ({ corpo: { sucesso: true, blocos: [], total: 
 const despesa = (id, congregacao) => ({ id, congregacaoId: 3, congregacao, area: "Área 2", tipoId: 1, tipo: "Energia", detalhe: "", valor: 18000, dia: "2027-01-08", mes: "2027-01-01", quemPaga: "GERAL", situacao: "ESPERANDO", situacaoTexto: "" });
 const fila = (quando) => ({ corpo: { sucesso: true, limite: null, feitas: [], ehPresidente: false, ...(quando === "zerado" ? { aceitar: [], presidente: [], pagar: [] }
   : { aceitar: [despesa(1, "Betel"), despesa(2, "Vila Nova")], presidente: [despesa(3, "Filadélfia")], pagar: [despesa(4, "Betel")] }) } });
-const aberturas = (quando) => ({ corpo: { sucesso: true, nivel: "geral", hoje: AGORA[quando].slice(0, 10), saldoEm: "31/12/2026", congregacoes: [], opcoes: [], departamentos: [], livresDoGrupo: [],
-  faltam: quando === "zerado" ? 8 : 0, gerais: ["Tesouro Geral", "Convenção", "Presidente"].map((nome, i) => ({ centro: i + 1, codigo: null, tipo: "GERAL", nome, saldo: quando === "zerado" ? null : { valor: 100 } })) } });
+const aberturas = (quando) => ({ corpo: { sucesso: true, nivel: "geral", hoje: AGORA[quando].slice(0, 10), saldoEm: "31/12/2026", congregacoes: [], departamentos: [], gerais: [], faltam: quando === "zerado" ? 8 : 0,
+  opcoes: [...(quando === "zerado" ? [...["Tesouro Geral", "Convenção", "Presidente"].map((nome) => ["GERAL", nome]), ...NOMES.map(([, nome]) => ["CONGREGACAO", nome])] : []), ["DEPARTAMENTO", "Missões"]]
+    .map(([tipo, nome], i) => ({ centro: i + 1, tipo, nome })) } });
 const nota = (possoConferir) => ({ estado: "conferencia", possoConferir, esperaNota: false });
 const fechamento = (quando) => ({ corpo: { sucesso: true, nivel: "conselho", hoje: AGORA[quando].slice(0, 10), mes: "2027-01", estado: "aberto", fechadoEm: null, rodada: 1, maioria: 2, conselheiros: [], souConselheiro: true,
   notas: quando === "zerado" ? [] : [nota(true), nota(true), nota(true), nota(false), { estado: "travada", possoConferir: false, esperaNota: false }],

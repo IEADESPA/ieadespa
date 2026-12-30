@@ -29,7 +29,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **O alcance das leituras do Financeiro (#334):** na conciliação por congregação e no relatório de origem e destino das receitas
   acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
-  Geral continuam vendo todas.
+  Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
+  congregação dela; quem cuida de várias escolhe em qual.
 
 ## 29/12/2026
 

@@ -83,7 +83,7 @@ três migrações ficam no banco. A #320 continua no ar, porque entrou antes, em
 - **238:** o bloco já registrado continua com a congregação, e o lançamento parte do próximo recibo em branco dele. Some a escolha
   **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos e
   **não devolva nem entregue de novo** um bloco registrado como "já estava": o código de antes não conhece essa marca. Isto vem da
-  leitura do código de antes; não foi ensaiado.
+  leitura do código de antes e do ensaio de 30/12 no LocalDB, no portão da junção.
 - **512:** a congregação excluída continua desativada, e os números que desceram continuam como ficaram. Somem o cartão **Excluídas** e o
   **Trazer de volta**: traga de volta **antes** a que precisar.
 
@@ -110,7 +110,7 @@ Só dados de mentira.
 | No SQL Server de verdade: a ordem do número (#332) | **25/25**, 62 de 62 consultas |
 | No SQL Server de verdade: completar a ficha ao pôr no cargo (#325), com 5.987 pessoas | **37/37** |
 | No SQL Server de verdade: o alcance do Financeiro (#334) | **33/33** |
-| As migrações 237, 238 e 509 | rodaram na homologação (fluxo 52810654120) |
+| As migrações 237, 238 e 512 | rodaram na homologação (fluxos 52810654120 e 52821168000) |
 | Na homologação: entrar só com a senha, com três contas, no notebook e no celular | **12/12** |
 | Na homologação: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |

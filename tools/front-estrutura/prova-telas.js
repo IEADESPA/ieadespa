@@ -311,7 +311,8 @@ async function excluirCongregacao(largura) {
   ok(await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .excluir button")].find((b) => /Excluir com/.test(b.textContent)).disabled), `${rot}: sem a senha, o botão fica desligado`);
   await foto(s, "excluir-vazia");
   await clicar(s.page, ".sv.estrutura .excluir button", "Ver a numeração nova ›");
-  ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll(".sv.estrutura .excluir .num-lista li")].map((x) => x.textContent.replace(/\s+/g, "")); return l.length === 9 && l[0] === "1312Peniel" && l[8] === "2120NovaVida"; }), `${rot}: o antes e o depois de cada uma que desce`);
+  ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll(".sv.estrutura .excluir .num-lista li")].map((x) => x.textContent.replace(/\s+/g, "")); return l.length === 9 && l[0] === "1312Peniel" && l[2] === "1514Betânia(fechada)" && l[8] === "2120NovaVida"; }), `${rot}: o antes e o depois de cada uma que desce, com a fechada marcada`);
+  ok(limpo(await textoTela(s.page)).includes("A fechada, que guarda o número dela, desce junto."), `${rot}: diz que a fechada desce junto`);
   await foto(s, "excluir-numeracao");
   await digitar(s.page, "#ex-senha", "errada");
   await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
@@ -344,6 +345,10 @@ async function excluirCongregacao(largura) {
   ok(await clicar(s.page, ".sv.estrutura .excluir button", "Ir para “Fechar ou juntar”"), `${rot}: o caminho para "Fechar ou juntar"`);
   await calmo(s.page);
   ok(pediu(s.estado, "/estrutura-igrejas/juntar/12"), `${rot}: abre "Fechar ou juntar"`);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Nenhuma outra congregação muda de número.") && t.includes("Cidade Jardim guarda o nº 12, e nenhuma outra usa esse número.") && !/desce|numeração nova/.test(t),
+    `${rot}: fechar não mexe na numeração, e a tela diz`, t.slice(0, 900));
+  await foto(s, "excluir-fechar-ou-juntar");
   await fim(s, rot);
 }
 async function vagosGeral(largura) {

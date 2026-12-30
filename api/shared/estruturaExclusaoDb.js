@@ -14,7 +14,7 @@ const R = require("./estruturaIgrejas");
 const X = require("./estruturaExclusao");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { numerosOcupados } = require("./estruturaIgrejasDb");
-const { CEDE, descerNumeracao, gravarNumeros, derrubarQuemAlcanca, mudouDeNome } = require("./estruturaNumeracaoDb");
+const { CEDE, GUARDA_NUMERO, descerNumeracao, gravarNumeros, derrubarQuemAlcanca, mudouDeNome } = require("./estruturaNumeracaoDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarDaCongregacao } = require("./finCentrosDb");
@@ -42,15 +42,17 @@ async function formExcluir(pool, idRota, hoje) {
   const id = auth.idDeRota(idRota);
   if (!id) return NAO_ACHOU;
   const rq = () => pool.request();
-  const abertas = (await rq().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, a.Nome AS AreaNome FROM Congregacoes c
-    LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1`)).recordset;
-  const c = abertas.find((x) => x.CongregacaoId === id);
+  const todas = (await rq().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, c.Ativa, CASE WHEN ${GUARDA_NUMERO} THEN 1 ELSE 0 END AS Guarda, a.Nome AS AreaNome
+    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.ExcluidaEm IS NULL`)).recordset;
+  const fechadas = new Set(todas.filter((x) => !x.Ativa).map((x) => x.CongregacaoId));
+  const c = todas.find((x) => x.CongregacaoId === id);
   if (!c) return NAO_ACHOU;
   const curta = (x) => ({ id: x.CongregacaoId, nome: x.Nome, numero: x.Numero === null ? null : Number(x.Numero) });
   return { hoje, congregacao: { id, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), area: c.AreaNome || null }, sede: X.ehSede(lugarDe(c)),
     tem: await oQueTem(rq, id, hoje),
-    // o antes e o depois de cada uma que desce
-    numeracao: R.renumeracao(abertas.filter((x) => x !== c).map(curta), curta(c)).map((x) => ({ id: x.id, nome: R.nomeSemNumero(x.nome), de: x.de, para: x.para })) };
+    // o antes e o depois de cada uma que desce (a fechada guarda o número dela, e desce junto)
+    numeracao: R.renumeracao(todas.filter((x) => x !== c && x.Guarda).map(curta), curta(c))
+      .map((x) => ({ id: x.id, nome: R.nomeSemNumero(x.nome), de: x.de, para: x.para, fechada: fechadas.has(x.id) })) };
 }
 
 async function excluir(pool, visao, idRota, corpo, hoje) {
@@ -63,11 +65,11 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
     if (await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
     await numerosOcupados(rq, { travar: true, cede: CEDE });   // a fila da numeração
     const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`${CEDE}
-      UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
+      UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por, FechadaEm = NULL, JuntadaAId = NULL WHERE CongregacaoId = @id AND ExcluidaEm IS NULL;
       DECLARE @agora INT = @@ROWCOUNT;
       SELECT CongregacaoId, Nome, Numero, Slug, AreaId, ExcluidaEm, @agora AS Agora FROM Congregacoes WHERE CongregacaoId = @id`)).recordset[0];
     if (!c) return NAO_ACHOU;
-    if (!c.Agora) return c.ExcluidaEm ? recusa(409, `${c.Nome} já foi excluída.`) : NAO_ACHOU;
+    if (!c.Agora) return recusa(409, `${c.Nome} já foi excluída.`);
     if (X.ehSede(lugarDe(c))) return recusa(409, A_SEDE);
     const tem = await oQueTem(rq, id, hoje, { travar: true });
     if (tem.length) return recusa(409, `${c.Nome} ainda tem ${X.frase(tem)}. Só dá para excluir a congregação vazia.`, { tem });

@@ -1,6 +1,6 @@
-// shared/estruturaNumeracaoDb.js — a numeração das congregações no banco: quando uma sai, as que vêm depois descem um número, sem buraco (resposta do
-// responsável de 30/12/2026, #333). A regra pura é R.renumeracao (shared/estruturaIgrejas.js). Usam: a exclusão, na hora (shared/estruturaExclusaoDb.js), e
-// o fechamento, no dia seguinte (shared/estruturaMudancasDb.js).
+// shared/estruturaNumeracaoDb.js — a numeração das congregações no banco: quando uma é EXCLUÍDA, as que vêm depois descem um número, sem buraco e na hora
+// (resposta do responsável de 30/12/2026, #333). FECHAR não mexe na numeração. A regra pura é R.renumeracao (shared/estruturaIgrejas.js); quem usa é a
+// exclusão (shared/estruturaExclusaoDb.js).
 // O número muda em todo lugar onde está escrito, junto: a coluna Numero (com o período do histórico), o começo do Nome ("13 - Peniel"), o nome do centro de
 // custo e o do órgão da congregação, que são cópias do nome. O que já foi emitido (termos, avisos, trilha) fica com o nome da época.
 const auth = require("./auth");
@@ -11,10 +11,15 @@ const R = require("./estruturaIgrejas");
 // lote com parâmetros vale só naquele lote: vai em cada comando que pode esperar
 const CEDE = "SET DEADLOCK_PRIORITY LOW;\n";
 
+// Quem GUARDA o número: a aberta e a fechada (decisão dele de 30/12/2026: fechar não mexe na numeração; a fechada continua com o número dela, e ninguém mais o
+// usa). A excluída não guarda. A que fechou antes desta regra e já fez as outras descerem (RenumeradaEm) também não: outra já está com o número dela
+const GUARDA_NUMERO = `(c.Ativa = 1 OR (c.ExcluidaEm IS NULL AND NOT EXISTS (SELECT 1 FROM EstruturaMudancas mu
+      WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.RenumeradaEm IS NOT NULL)))`;
+
 // `lista`: [{ id, nome, nomeNovo, numero, numeroNovo, periodo? }]; `ate`: o último dia do número antigo (o novo vale desde o dia seguinte)
 async function gravarNumeros(rq, lista, ate) {
   if (!lista.length) return;
-  const j = lista.map((x) => ({ id: x.id, antes: x.nome, nome: x.nomeNovo, para: x.numeroNovo, p: x.numeroNovo !== null && (x.periodo || x.numeroNovo !== x.numero) ? 1 : 0 }));
+  const j = lista.map((x) => ({ id: x.id, antes: x.nome, nome: x.nomeNovo, para: x.numeroNovo, p: x.numeroNovo !== null && (x.periodo ?? x.numeroNovo !== x.numero) ? 1 : 0 }));
   await rq().input("j", sql.NVarChar(sql.MAX), JSON.stringify(j)).input("d", sql.Date, ate).query(`${CEDE}
     DECLARE @mov TABLE (CongregacaoId INT PRIMARY KEY, Antes NVARCHAR(150) NOT NULL, Nome NVARCHAR(150) NOT NULL, Para INT NULL, Periodo BIT NOT NULL);
     INSERT INTO @mov SELECT id, antes, nome, para, p FROM OPENJSON(@j) WITH (id INT, antes NVARCHAR(150), nome NVARCHAR(150), para INT, p BIT);
@@ -38,12 +43,12 @@ async function gravarNumeros(rq, lista, ate) {
 async function descerNumeracao(rq, id, ate) {
   const r = await rq().input("saiu", sql.Int, id).query(`${CEDE}
     SELECT c.CongregacaoId, c.Nome, c.Numero, c.Ativa FROM Congregacoes c WITH (UPDLOCK, HOLDLOCK)
-    WHERE c.Ativa = 1 OR c.CongregacaoId = @saiu OR EXISTS (SELECT 1 FROM EstruturaMudancas mu   -- a que fechou e ainda espera a rotina descer a numeração dela
-      WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND mu.RenumeradaEm IS NULL)`);
-  const todas = r.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), fechada: !c.Ativa }));
+    WHERE c.CongregacaoId = @saiu OR ${GUARDA_NUMERO}`);
+  const fechadas = new Set(r.recordset.filter((c) => !c.Ativa).map((c) => c.CongregacaoId));   // descem também, mas a história do número delas acabou no fechamento
+  const todas = r.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero) }));
   const saiu = todas.find((c) => c.id === id);
   if (!saiu) return [];
-  const mudam = R.renumeracao(todas.filter((c) => c.id !== id), saiu);
+  const mudam = R.renumeracao(todas.filter((c) => c.id !== id), saiu).map((x) => (fechadas.has(x.id) ? { ...x, periodo: false } : x));
   await gravarNumeros(rq, mudam, ate);
   return mudam;
 }
@@ -65,4 +70,4 @@ async function derrubarQuemAlcanca(rq, ids, { exceto } = {}) {
 }
 const mudouDeNome = (lista) => lista.filter((x) => x.nomeNovo !== x.nome).map((x) => x.id);
 
-module.exports = { CEDE, gravarNumeros, descerNumeracao, derrubarQuemAlcanca, mudouDeNome };
+module.exports = { CEDE, GUARDA_NUMERO, gravarNumeros, descerNumeracao, derrubarQuemAlcanca, mudouDeNome };

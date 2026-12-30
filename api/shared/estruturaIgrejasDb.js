@@ -21,6 +21,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { GUARDA_NUMERO } = require("./estruturaNumeracaoDb");
 const { porNumero } = require("./ordemCongregacoes");
 
 const CIDADE = "Parauapebas", UF = "PA";
@@ -45,10 +46,10 @@ async function cargosDeHoje(pool, nivel, cargo, hoje) {
   return mapa;
 }
 
-// os números em uso (só as abertas: quem sai não guarda número, #333), da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas, uma nova
+// os números em uso (os das abertas e os que as fechadas guardam; a excluída não guarda, #333), da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas, uma nova
 // e uma que volta, ou uma que sai, esperam uma pela outra)
 async function numerosOcupados(rq, { travar = false, cede = "" } = {}) {   // `cede`: veja CEDE em shared/estruturaNumeracaoDb.js
-  const r = await rq().query(`${cede}SELECT Nome, Numero FROM Congregacoes ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE Ativa = 1`);
+  const r = await rq().query(`${cede}SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${GUARDA_NUMERO}`);
   return r.recordset.map((c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }));
 }
 

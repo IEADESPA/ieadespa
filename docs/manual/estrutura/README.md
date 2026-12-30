@@ -195,6 +195,10 @@ Ela some das listas, do site, do mapa e das contagens. **As outras descem um nú
 Para excluir várias, confira o nome a cada vez, porque os números já mudaram. Quem tem cargo ou acesso numa congregação que saiu
 ou mudou de número (ou na área dela) precisa entrar de novo; a Geral e os membros continuam sem perceber. A Sede não se exclui.
 
+**Fechar não é excluir.** Em **Fechar ou juntar**, nenhuma outra congregação muda de número: a que fechou guarda o número dela,
+e nenhuma outra o usa. Só **Excluir** faz as outras descerem, e aí a fechada que vem depois desce junto. Na lista do antes e
+depois, ela aparece com "(fechada)".
+
 Congregação com gente numa planilha que ainda espera a importação não está vazia: a tela diz quantas pessoas são.
 
 **Para trazer de volta**, abra **Áreas e números**, no cartão **Excluídas**, toque em **Trazer de volta** e escreva a senha:

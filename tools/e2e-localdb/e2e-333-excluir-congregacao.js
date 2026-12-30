@@ -248,7 +248,8 @@ async function principal() {
 
   console.log("== as outras descem um número ==");
   // como na produção: o número no começo do nome; uma só com a coluna (criada pela tela), uma só com o nome, e duas com o mesmo nome em fila
-  const abertas = async () => (await q("SELECT CongregacaoId, Nome, Numero FROM Congregacoes WHERE Ativa = 1")).map((x) => ({ id: x.CongregacaoId, nome: x.Nome, coluna: x.Numero,
+  const abertas = async () => (await q("SELECT CongregacaoId, Nome, Numero FROM Congregacoes WHERE Ativa = 1 OR FechadaEm IS NOT NULL"))   // a fechada guarda o número dela
+    .map((x) => ({ id: x.CongregacaoId, nome: x.Nome, coluna: x.Numero,
     noNome: (/^(\d+) - /.exec(x.Nome) || [])[1] ? Number(/^(\d+) - /.exec(x.Nome)[1]) : null }));
   const semBuraco = async () => {
     const l = (await abertas()).filter((x) => (x.coluna ?? x.noNome) >= base);
@@ -322,6 +323,51 @@ async function principal() {
   for (const x of [extra[2], extra[1]]) ok((await I("geral", "POST", "excluir", x.id, { senha: SENHA })).status === 200, "sai também (para o roteiro continuar)");
   await q(`UPDATE c SET Numero = v.n FROM Congregacoes c JOIN ${so} v ON v.id = c.CongregacaoId`, { j });
   ok(await semBuraco(), "a coluna de volta: sem buraco", JSON.stringify(await abertas()));
+
+  console.log("== fechar não é excluir: a fechada guarda o número ==");
+  // A, B, C, D, E em fila: a B e a C com a coluna e o nome, a D só com o nome, a A e a E só com a coluna. Fecham a C (do meio, hoje) e a E (a última, amanhã)
+  const F = {};
+  for (const k of ["A", "B", "C", "D", "E"]) F[k] = await nova(`Fila ${k}`);
+  for (const k of ["B", "C", "D"]) await q(`UPDATE Congregacoes SET Nome = @i${k === "D" ? ", Numero = NULL" : ""} WHERE CongregacaoId = @c; UPDATE FinCentrosCusto SET Nome = @i WHERE CongregacaoId = @c`, { i: `${F[k].numero} - Fila ${k} ${T}`, c: F[k].id });
+  const listaF = async () => JSON.stringify((await abertas()).sort((x, y) => x.id - y.id));
+  const antesDeFechar = await listaF();
+  r = await I("geral", "GET", "juntar", F.C.id);
+  ok(r.status === 200 && r.body.numero === F.C.numero && r.body.numeracao === undefined, "a tela de fechar diz o número que ela guarda, e não fala de descer", JSON.stringify([r.body.numero, r.body.numeracao]));
+  r = await I("geral", "POST", "juntar", F.C.id, { recebeId: casa, em: hoje, senha: SENHA });
+  ok(r.status === 201 && r.body.aplicada === true && (await linha(F.C.id)).Ativa === 0, "fecha a do meio, hoje", JSON.stringify(r.body));
+  r = await I("geral", "POST", "juntar", F.E.id, { recebeId: casa, em: amanha, senha: SENHA });
+  ok(r.status === 201 && r.body.aplicada === false, "e a última fica marcada para amanhã", JSON.stringify(r.body));
+  const rot0 = [await require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha), await require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha)];
+  ok(rot0[0].fechadas === 1 && rot0[0].falhas === 0 && rot0[1].fechadas === 0 && (await linha(F.E.id)).Ativa === 0, "a rotina das 7h fecha a marcada", JSON.stringify(rot0));
+  ok(await listaF() === antesDeFechar, "ninguém desceu, nem as fechadas nem as outras, na coluna e no nome", JSON.stringify([antesDeFechar, await listaF()]));
+  await novaSessao("geral");   // o fechamento pela rotina derruba todas as sessões
+  const nv = await nova("Depois do Fechamento");
+  ok(nv.numero === F.E.numero + 1, "a congregação nova não usa o número da que fechou, nem quando ela era a última", JSON.stringify([nv.numero, F.E.numero]));
+  // a que fechou antes desta regra e já fez as outras descerem: não guarda número nem desce de novo
+  await q("UPDATE EstruturaMudancas SET RenumeradaEm = SYSUTCDATETIME() WHERE CongregacaoId = @c", { c: F.E.id });
+  r = await I("geral", "GET", "excluir", F.A.id);
+  ok(!r.body.numeracao.some((x) => x.id === F.E.id) && r.body.numeracao.some((x) => x.id === F.C.id), "o que já desceu na regra antiga não desce outra vez", JSON.stringify(r.body.numeracao));
+  await q("UPDATE EstruturaMudancas SET RenumeradaEm = NULL WHERE CongregacaoId = @c", { c: F.E.id });
+  // excluir a A: descem as abertas E as fechadas de cima
+  const periodosC = async () => JSON.stringify(await q("SELECT Numero, Desde, Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c ORDER BY Desde", { c: F.C.id }));
+  const perC = await periodosC();
+  r = await I("geral", "GET", "excluir", F.A.id);
+  ok(JSON.stringify(r.body.numeracao.map((x) => [x.id, x.de, x.para, x.fechada])) === JSON.stringify(["B", "C", "D", "E"].map((k) => [F[k].id, F[k].numero, F[k].numero - 1, k === "C" || k === "E"]).concat([[nv.id, nv.numero, nv.numero - 1, false]])),
+    "a tela de excluir mostra as que descem, com as fechadas marcadas", JSON.stringify(r.body.numeracao));
+  await novaSessao("geral");
+  r = await I("geral", "POST", "excluir", F.A.id, { senha: SENHA });
+  const dep = {};
+  for (const k of ["B", "C", "D", "E"]) dep[k] = await linha(F[k].id);
+  ok(r.status === 200 && r.body.desceram === 5 && dep.B.Numero === F.B.numero - 1 && dep.C.Numero === F.C.numero - 1 && dep.D.Numero === null && dep.E.Numero === F.E.numero - 1
+    && ["B", "C", "D"].every((k) => dep[k].Nome === `${F[k].numero - 1} - Fila ${k} ${T}`) && dep.C.Ativa === 0 && dep.C.FechadaEm !== null && await semBuraco(),
+    "excluir uma de baixo: a fechada desce junto, na coluna e no nome, sem buraco nem repetido", JSON.stringify([r.body, dep]));
+  ok(await periodosC() === perC, "a história do número da fechada continua a de quando ela estava aberta", await periodosC());
+  // a fechada e vazia também se exclui, e as de cima descem
+  r = await I("geral", "POST", "excluir", F.C.id, { senha: SENHA });
+  const xc = await linha(F.C.id);
+  ok(r.status === 200 && r.body.desceram === 3 && xc.Em === hoje && xc.FechadaEm === null && (await linha(F.B.id)).Numero === F.B.numero - 1 && await semBuraco(), "excluir a própria fechada, vazia: as de cima descem", JSON.stringify([r.body, xc]));
+  for (const x of [nv, F.E, F.D, F.B]) ok((await I("geral", "POST", "excluir", x.id, { senha: SENHA })).status === 200, "sai também (para o roteiro continuar)");
+  ok(await semBuraco(), "no fim, sem buraco", JSON.stringify(await abertas()));
   const g2 = [await linha(G.b.id), await linha(G.d.id)];
   ok(g2[0].Nome === `${G.b.numero - 1} - Gêmea ${T}` && g2[1].Nome === `${G.d.numero - 2} - Gêmea ${T}` && g2[1].Numero === g2[0].Numero + 1, "as duas de mesmo nome em fila: cada uma com o seu número", JSON.stringify(g2));
   ok((await linha(G.e.id)).Nome === `Só Coluna ${T}` && (await linha(G.e.id)).Numero === G.e.numero - 2 && (await linha(G.g.id)).Numero === null
@@ -459,7 +505,7 @@ async function principal() {
     INSERT INTO EstruturaMudancas (Tipo, CongregacaoId, RecebeId, Em, PorMembroId, AplicadaEm) VALUES (N'FECHAR', @c, @y, @h, @g, SYSUTCDATETIME())`, { h: hoje, y: casa, c: cheia.id, g: M.geral });
   const rotina = () => require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha);
   let rot = await rotina();
-  ok(rot.desceram === 0 && rot.falhas === 0 && await escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId = @c AND RenumeradaEm IS NULL", { c: cheia.id }) === 1, "a rotina das 7h deixa a numeração para depois, sem falha", JSON.stringify(rot));
+  ok(rot.falhas === 0 && JSON.stringify(await abertas()) === antesDe, "uma que fechou no meio da importação: a rotina das 7h não mexe na numeração", JSON.stringify(rot));
   // o lote de verdade rodando e três exclusões chegando no meio: nenhum impasse, nenhuma pessoa perdida
   // e, enquanto o lote está aberto, quem mexe no cadastro das congregações que ele enche não espera por ele
   let acabou = false;
@@ -479,7 +525,7 @@ async function principal() {
   for (let i = 0; i < 20; i++) { const l = await R("lote", { importacaoId: imp2 }); importadas += l.body.importadas || 0; if (l.body.concluida) break; }
   ok(importadas === novas && await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId BETWEEN 998000 AND 998119") === novas, "todas as pessoas entraram", JSON.stringify([importadas, novas]));
   rot = await rotina();
-  ok(rot.falhas === 0 && rot.desceram > 0 && await semBuraco(), "terminada a importação, a rotina desce a numeração", JSON.stringify([rot, await abertas()]));
+  ok(rot.falhas === 0 && await semBuraco(), "terminada a importação, também não", JSON.stringify([rot, await abertas()]));
   if ((await linha(alvo)).Ativa) { r = await I("geral", "POST", "excluir", alvo, { senha: SENHA }); ok(r.status === 200, "e a exclusão volta a valer", JSON.stringify(r.body)); }
   ok((await linha(alvo)).Ativa === 0 && await semBuraco(), "no fim, sem buraco nem repetido", JSON.stringify(await abertas()));
 

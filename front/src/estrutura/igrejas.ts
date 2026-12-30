@@ -178,18 +178,20 @@ export interface FormJuntar {
   readonly fatos: { readonly membros: number; readonly congregados: number; readonly pessoas: number; readonly pontos: readonly LugarCurto[];
     readonly cargos: number; readonly semDirigente: boolean };
   readonly recebem: readonly (CongregacaoDaMudanca & { readonly fecha: string | null })[];
-  readonly numeracao: readonly (LugarCurto & { readonly de: number; readonly para: number })[];
-  readonly totalDepois: number;
+  /** o número que ela continua guardando (da coluna ou do nome) */
+  readonly numero: number | null;
   readonly marcada: MudancaMarcada | null;
   readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
 }
+/** cada uma que desce um número quando outra é excluída; a fechada guarda o dela e desce junto */
+export type DesceUm = LugarCurto & { readonly de: number; readonly para: number; readonly fechada: boolean };
 /** excluir a congregação desativada e vazia (#333): `tem`, o que ela ainda tem (vazio = pode excluir) */
 export interface FormExcluir {
   readonly hoje: string;
   readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null };
   readonly sede: boolean;
   readonly tem: readonly { readonly chave: string; readonly texto: string }[];
-  readonly numeracao: FormJuntar["numeracao"];
+  readonly numeracao: readonly DesceUm[];
 }
 export interface TrazidaDeVolta {
   readonly congregacaoId: number;

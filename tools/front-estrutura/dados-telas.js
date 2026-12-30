@@ -324,10 +324,15 @@ function responder(estado, metodo, u, corpo) {
     registra();
     const tem = estado.comGente ? [{ chave: "pessoas", texto: "12 pessoas no cadastro" }, { chave: "blocos", texto: "3 blocos de recibo entregues" }] : [];
     if (metodo === "GET") return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, sede: false, tem,
-      numeracao: Array.from({ length: 9 }, (_, i) => ({ id: 200 + i, nome: ["Peniel", "Ebenézer", "Betânia", "Moriá", "Sinai", "Canaã", "Betel", "Hebrom", "Nova Vida"][i], de: 13 + i, para: 12 + i })) });
+      numeracao: Array.from({ length: 9 }, (_, i) => ({ id: 200 + i, nome: ["Peniel", "Ebenézer", "Betânia", "Moriá", "Sinai", "Canaã", "Betel", "Hebrom", "Nova Vida"][i], de: 13 + i, para: 12 + i, fechada: i === 2 })) });
     if (corpo.senha !== "certa") return json({ sucesso: false, mensagem: "Senha errada." }, 422);
     estado.excluida = m[1] === "excluir";
     return json({ sucesso: true, congregacaoId: 12, congregacao: "Cidade Jardim", ...(estado.excluida ? { desceram: 9 } : { numero: 46 }) });
+  }
+  if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
+    registra();
+    return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, numero: 12, marcada: null, vaiReceber: null,
+      fatos: { membros: 12, congregados: 0, pessoas: 12, pontos: [], cargos: 1, semDirigente: false }, recebem: [{ id: 200, nome: "Peniel", numero: 13, area: null, fecha: null }] });
   }
   if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.daGeral ? VAGOS_DA_GERAL : estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova

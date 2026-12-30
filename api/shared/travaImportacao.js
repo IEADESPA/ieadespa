@@ -1,7 +1,7 @@
 // shared/travaImportacao.js — a importação dos membros e a numeração das congregações não andam ao mesmo tempo (#333, 30/12/2026). O lote da importação é
 // uma transação de até 200 linhas que trava uma congregação de cada vez; a exclusão, a volta e a numeração que desce travam várias de uma vez: juntas, dariam
 // impasse. A ordem é uma só nos dois lados: a trava da importação PRIMEIRO, antes de qualquer linha. Quem pede é a própria importação
-// (shared/importacaoMembrosDb.js), a exclusão e a volta (shared/estruturaExclusaoDb.js) e a rotina da numeração (shared/estruturaMudancasDb.js).
+// (shared/importacaoMembrosDb.js) e a exclusão e a volta (shared/estruturaExclusaoDb.js); só a exclusão faz a numeração descer.
 const { sql } = require("./db");
 
 const TRAVA = "importacao-membros";

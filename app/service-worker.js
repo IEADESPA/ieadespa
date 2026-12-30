@@ -151,15 +151,18 @@
 // v148 (28/12/2026): na fila, os 7 dias também com quem veio pelo site, os descartados e o aviso lido em voz alta (#100), sobre a v145. A 146 e a 147 são de outros ramos.
 // v152 (29/12/2026): as tabelas antigas voltam a rolar de lado no celular (#305), só o style.css. Da 133 à 151 são de outros ramos.
 // v153 (29/12/2026): o menu da esquerda não encolhe mais sozinho (#312): casca.js, meus-dados.js e as telas Svelte.
+// v160 (29/12/2026): a senha sempre basta (#320): o index.html, o script.js e os módulos que falam da confirmação. Da 153 à 159 são de outros ramos.
 // v159 (29/12/2026): com o menu aberto no tablet e no notebook com zoom, as telas do Membros e a Minha vida cabem no espaço (#319): style.css e as telas Svelte. Da 154 à 158 são de outros ramos.
 // v157 (29/12/2026): a busca do alto abre o Financeiro novo (#317): o script.js e o casca.js. Da 153 à 156 são de outros ramos.
 // v155 (29/12/2026): os saldos de abertura, um centro de custo por vez e valendo na hora (#313), sobre a v152. A 153 e a 154 são de outros ramos.
 // v156 (29/12/2026): os blocos de recibo que já estavam com as congregações (#316), a tela nova e os textos dos blocos (svelte/). A 153 à 155 são de outros ramos.
-// v160 (29/12/2026): a senha sempre basta (#320): o index.html, o script.js e os módulos que falam da confirmação. Da 153 à 159 são de outros ramos.
-// v163 (30/12/2026): só no homolog, até a main: o menu fixo (v159), a busca (v157), os saldos de abertura (v155), os blocos já entregues (v156) e a senha que sempre basta (v160) juntos. Acima de todos os ramos.
 // v164 (30/12/2026): o Painel de Finanças (#323), com os saldos de abertura (#313, a v155). A 154 e da 156 à 163 são de outros ramos e da homologação.
+// v165 (30/12/2026): o Conselho Fiscal no Financeiro abre a parte dele (#327) e o Relatório do mês com o mês em curso (#328); Minhas contribuições sem o número do bloco (#322): casca.js e as telas Svelte. Da 154 à 164 são de outros ramos.
+// v169 (30/12/2026): o pacote de 30/12, sobre a v160: a #319 (v159), a #317 (v157), a #313 (v155), a #316 (v156), a #323 (v164) e a #327, a #328 e a #322 (v165) juntas. Da 161 à 163, a 166 e a 168 são do homolog e de outros ramos; a 167 foi o começo do pacote.
+// v163 (30/12/2026): só no homolog, até a main: o menu fixo (v159), a busca (v157), os saldos de abertura (v155), os blocos já entregues (v156) e a senha que sempre basta (v160) juntos. Acima de todos os ramos.
 // v168 (30/12/2026): só no homolog: a segunda leva (a #319 do portão e o Painel, v164). A v167 é do pacote da produção.
-const CACHE_NOME = "ieadespa-app-shell-v168";
+// v170 (30/12/2026): só no homolog: o pacote da produção (a v169) com o que é próprio daqui.
+const CACHE_NOME = "ieadespa-app-shell-v170";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

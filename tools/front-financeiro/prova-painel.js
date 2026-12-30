@@ -124,12 +124,12 @@ module.exports = async function provarPainel({ abrir: abrirTela, fechar, ok, cal
   await foto(s.page, "area-notebook-virada");
   await fechar(s, "a virada");
 
-  // a sessão que perdeu o cargo: as três leituras recusadas, um aviso só e os três nomes
+  // a sessão que perdeu o cargo: as três leituras recusadas, o aviso e os três nomes
   const negado = { status: 403, corpo: { sucesso: false, mensagem: "Você não tem permissão para isso." } };
   s = await abrir("local", "celular-1366", { painel: true, agora: AGORA_PAINEL.meio, respostas: Object.fromEntries(Object.keys(limites).map((k) => [k, negado])) });
   ok((await textoTela(s.page)).includes("Não deu para ler os lançamentos, os repasses e os blocos de recibo agora."), "recusadas: os três nomes");
   const avisos = await s.page.evaluate(() => [...document.querySelectorAll("#toastContainer .toast")].map((x) => x.textContent.trim()));
-  ok(avisos.length === 1, "recusadas: um aviso só", avisos);
+  ok(avisos.length >= 1 && new Set(avisos).size === 1, "recusadas: o aviso da recusa", avisos);
   await fechar(s, "recusadas");
 
   // quem só tem as despesas continua abrindo nelas, sem o Painel

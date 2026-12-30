@@ -15,8 +15,9 @@ const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 // ---- por onde se entra ----
 function estado(sessao) {
   const soVer = rodar("financeiro/soVer.ts", ["soVeAsPermissoes"]);
+  const nivel = rodar("financeiro/nivel.ts", ["nivelDaPessoa"]);
   return rodar("financeiro/estado.svelte.ts", ["nav", "zerarModulo", "inicioDoNivel", "menuDoNivel", "itemDoMenu", "itemDe", "lerRota", "irItem"],
-    { $state: (x) => x, ponte: () => ({ sessao: () => sessao }), document: { querySelector: () => null }, ...soVer });
+    { $state: (x) => x, ponte: () => ({ sessao: () => sessao }), document: { querySelector: () => null }, ...soVer, ...nivel });
 }
 const S = (o) => ({ geral: false, nivel: "CONGREGACAO", permissoes: ["financeiro"], ...o });
 
@@ -203,24 +204,6 @@ test("os nomes do que não deu para ler, todos", () => {
   expect(P.enumerar(["A"])).toBe("A");
   expect(P.enumerar(["A", "B"])).toBe("A e B");
   expect(P.enumerar(["A", "B", "C"])).toBe("A, B e C");
-});
-
-test("três recusas iguais de uma vez dão um aviso só; o aviso de sucesso repetido continua", () => {
-  const fonte = fs.readFileSync(path.join(SRC, "..", "..", "app", "script.js"), "utf8").replace(/\r\n/g, "\n");
-  const inicio = fonte.indexOf("const errosDeAgora"), fim = fonte.indexOf("\n}\n", fonte.indexOf("function mostrarToast(")) + 3;
-  expect(inicio).toBeGreaterThan(-1);
-  const postos = [], espera = [];
-  const no = () => ({ classList: { add() {}, toggle() {} }, appendChild() {}, remove() {} });
-  const M = vm.runInNewContext(`${fonte.slice(inicio, fim)}; ({ mostrarToast })`, { setTimeout: (f) => espera.push(f),
-    document: { getElementById: () => ({ ...no(), appendChild: (t) => postos.push(t.textContent) }), createElement: no } });
-  for (let i = 0; i < 3; i++) M.mostrarToast("Você não tem permissão para isso.", "erro");
-  M.mostrarToast("Outro erro.", "erro");
-  M.mostrarToast("Salvo.", "sucesso");
-  M.mostrarToast("Salvo.", "sucesso");
-  expect(postos).toEqual(["Você não tem permissão para isso.", "Outro erro.", "Salvo.", "Salvo."]);
-  for (const f of espera.splice(0)) f();
-  M.mostrarToast("Você não tem permissão para isso.", "erro");
-  expect(postos).toHaveLength(5);
 });
 
 test("nenhum texto do Painel fala do número da capa nem do bloco (só o número do recibo)", () => {

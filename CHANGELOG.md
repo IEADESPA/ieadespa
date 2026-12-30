@@ -12,7 +12,23 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Tesouraria Geral, os repasses para conferir, as despesas e quem está sem bloco; o Conselho Fiscal, o que espera a conferência dele. Quem
   só cuida das despesas continua abrindo nelas.
 
+- **O Conselho Fiscal abre a parte dele (#327):** em Finanças, quem é só do Conselho via o menu da Tesouraria Geral e o aviso "Você não tem
+  permissão para isso". Agora vê o menu do Conselho: a conferência e os relatórios. Quem também é da tesouraria de uma congregação ou da
+  área continua com a tela dela.
+- **Relatório do mês: ninguém está atrasado antes de o mês acabar (#328):** com o mês em curso, a linha da congregação diz "ainda não
+  fechou". Acabado o mês, quem não fechou aparece como antes.
+- **Minhas contribuições mostra só o número do recibo (#322, parte):** saiu o número do bloco, que não está em papel nenhum.
+
 ## 29/12/2026
+
+- **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
+  aparelho. O sistema não pede mais a chave de acesso (a digital ou o rosto) na entrada. Quando um ato importante pede para **confirmar
+  que é você**, a janela abre no campo da senha; quem cadastrou a chave pode tocar em **Usar a chave de acesso**. A chave virou opcional,
+  em **Meu Perfil › Segurança**, e quem já tinha continua com a dela. A lista das chaves, que ali aparecia com erro, voltou a abrir.
+
+- **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
+  tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
+  desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
 
 - **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
   pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
@@ -28,7 +44,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   tela antiga. As telas antigas também deixam de aceitar o dízimo, a oferta e o fechamento de 2027 e, a partir de 01/01/2027, a saída da
   congregação, da Geral ou da convenção (nova ou ainda pendente) e a despesa do fundo fixo de caixa. A mensagem diz em qual tela nova
   lançar. A Tesouraria Geral ainda consulta e cancela o que já estava nelas, e o retorno do banco de remessa já enviada continua valendo.
-
 
 - **Saldos de abertura, um por vez e sem prazo (#313):** a Tesouraria Geral lança o saldo de cada departamento e de cada secretaria no
   dia em que tiver o valor, com o comprovante dele. Antes, era preciso ter os 8 na mão para lançar todos juntos. O Financeiro abre em
@@ -49,16 +64,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   recibo foi lançado. O lote novo da gráfica continua sendo cadastrado depois. Com mais de um bloco com recibo em branco, a tesouraria escolhe em
   qual lança, em **Trocar de bloco**; vem aberto o usado por último. E o bloco agora aparece pela faixa dos recibos ("60.151 a 60.200"), que é o
   que está no papel, e não por um número calculado.
-
-- **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
-  aparelho. O sistema não pede mais a chave de acesso (a digital ou o rosto) na entrada. Quando um ato importante pede para **confirmar
-  que é você**, a janela abre no campo da senha; quem cadastrou a chave pode tocar em **Usar a chave de acesso**. A chave virou opcional,
-  em **Meu Perfil › Segurança**, e quem já tinha continua com a dela. A lista das chaves, que ali aparecia com erro, voltou a abrir.
-
-- **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
-  tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
-  desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
-
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na

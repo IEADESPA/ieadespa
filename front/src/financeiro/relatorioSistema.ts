@@ -167,11 +167,13 @@ export function etiquetaDaLinha(x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom" |
   // #159: o relatório refeito no novo fechamento de um mês reaberto
   const refeito = x.refeitoEm ? (celular ? " · refeito" : ` · refeito em ${dm(x.refeitoEm)}`) : "";
   if (x.fechouEm) return { texto: `${celular ? dm(x.fechouEm) : `fechou em ${dm(x.fechouEm)}`}${refeito}`, tom: "verde" };
-  const m = x.vaiCom ? nomeDoMes(x.vaiCom) : "o mês seguinte";
+  // #328: sem o mês seguinte, o mês ainda está em curso
+  if (!x.vaiCom) return { texto: celular ? "em curso" : "ainda não fechou", tom: "azul" };
+  const m = nomeDoMes(x.vaiCom);
   return { texto: celular ? m : `vai com ${m}`, tom: "verm" };
 }
-export const subDaLinhaCelular = (x: Pick<ItemDoRelatorio, "fechouEm" | "parteGeral">, mes: string): string =>
-  (x.fechouEm ? `parte da Geral ${emReais(x.parteGeral)}` : `não fechou ${nomeDoMes(mes)}`);
+export const subDaLinhaCelular = (x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom" | "parteGeral">, mes: string): string =>
+  (x.fechouEm ? `parte da Geral ${emReais(x.parteGeral)}` : `${x.vaiCom ? "" : "ainda "}não fechou ${nomeDoMes(mes)}`);
 /** na Geral (e no Conselho Fiscal), o nome com a área */
 export const nomeNaLinha = (x: Pick<ItemDoRelatorio, "nome" | "area">, nivel: NivelDoRelatorio): string => (nivel !== "area" && x.area ? `${x.nome} · ${x.area}` : x.nome);
 export function avisoDaLista(l: Pick<ListaDoRelatorio, "mes" | "nivel" | "numeros">): { tipo: "atencao" | "info"; forte: string; texto: string } | null {

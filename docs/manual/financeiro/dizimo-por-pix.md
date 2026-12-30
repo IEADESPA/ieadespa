@@ -18,8 +18,7 @@ Em **Minha vida na igreja › Meus dízimos**.
 Vale o Pix deste mês ou do anterior, nunca depois de hoje e nunca de 2026 (o de 2026 já está no saldo de abertura).
 
 Em **Os meus dízimos por Pix**, cada Pix mostra os 3 passos: **Informado**, **Recibo de papel** e **Conferido no
-extrato**. Quando a tesouraria liga o Pix à folha, aparece o número do recibo e do bloco (por exemplo, "recibo nº 70.097
-· bloco 1.401"). O 3º passo, "Conferido no extrato", ainda não anda: ele vem quando o extrato da conta geral entrar no
+extrato**. Quando a tesouraria liga o Pix à folha, aparece o número do recibo (por exemplo, "recibo nº 70.097"). O 3º passo, "Conferido no extrato", ainda não anda: ele vem quando o extrato da conta geral entrar no
 sistema.
 
 Se a tesouraria não confirmar o Pix, ele aparece como **Não confirmado pela tesouraria**, com o motivo, e o membro recebe
@@ -56,7 +55,7 @@ de papel. A área só acompanha.
 
 - **A irmã Joana Exemplo fez um Pix de R$ 350,00 no domingo, 03/01/2027, às 19h40:** em Meus dízimos, ela informa o valor
   e "03/01, 19h40". Na segunda, a tesoureira Ana Modelo vê o aviso, escreve o recibo na folha 70.097 do bloco, digita
-  70.097 e liga. Joana passa a ver "recibo nº 70.097 · bloco 1.401".
+  70.097 e liga. Joana passa a ver "recibo nº 70.097".
 - **O irmão Pedro Teste fez o Pix e, no culto, entregou o mesmo dízimo em dinheiro:** a tesouraria exclui o Pix com o
   motivo "entregou também em espécie, folha 70.102". Pedro recebe o aviso.
 - **A tesouraria ligou o Pix de Joana na folha 70.098, mas o recibo foi escrito na 70.097:** desliga com o motivo "folha

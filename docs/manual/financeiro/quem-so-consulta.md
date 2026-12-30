@@ -1,7 +1,7 @@
 # Quem só consulta o Financeiro
 
 O **Secretário Geral** vê o Financeiro inteiro, mas não mexe no dinheiro: quem lança, fecha e paga é a Tesouraria Geral.
-O **Presidente** continua lançando. [Voltar ao índice](README.md).
+O **Presidente** continua lançando. O **pastor de área** vê, do mesmo jeito, só as congregações da área dele. [Voltar ao índice](README.md).
 
 ## O que muda
 
@@ -22,6 +22,21 @@ O **Presidente** continua lançando. [Voltar ao índice](README.md).
 | Saldos e saldos de abertura | os extratos e os saldos de abertura, com o comprovante | Lançar um saldo de abertura, Estornar |
 | Saídas (as despesas) | a fila das despesas de todas as congregações | Aceitar, Não aceitar, Anotar o pagamento |
 | Deptos. e secretarias | o painel e o livro de cada um | Lançar, Estornar |
+
+## O pastor de área
+
+Pelo cargo, o pastor de área abre **Finanças** e vê as **congregações da área dele**, só para ler (desde 30/12/2026):
+
+- **Lançamentos:** toca numa congregação e lê a planilha dela, com o **nome** e o **valor** de cada dízimo e oferta, como a
+  tesouraria da área. É informação reservada: não se comenta nem se repassa.
+- **Repasses, Blocos de recibo, Dízimos por Pix, Saídas e relatórios:** os das congregações da área, sem nenhum botão de
+  lançar, corrigir, mandar, autorizar ou pagar. O sistema também recusa quem tentar por fora da tela.
+- **O que ele não vê:** as congregações das outras áreas e o que é só da Tesouraria Geral.
+- **Se ele também é tesoureiro de uma congregação,** lança só nela; as outras da área continuam só para ler.
+
+Quem liga e desliga é a Geral, em **Estrutura › Perfis de acesso › Pastor de área**: o Financeiro em **Só vê**. Quem já
+estava com o sistema aberto precisa sair e entrar de novo. O **dirigente** e a **secretaria** da congregação veem só as
+[Saídas](despesas-da-congregacao.md).
 
 ## Se quem consulta também cuida de uma congregação
 

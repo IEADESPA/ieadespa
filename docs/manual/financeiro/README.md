@@ -40,7 +40,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |
 | Os blocos e as folhas | a Tesouraria Geral cadastra o lote da gráfica, entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
 | Os saldos de abertura | a Tesouraria Geral lança e estorna; o Conselho Fiscal consulta | [saldos-de-abertura.md](saldos-de-abertura.md) |
-| Quem só consulta | a Secretaria Geral | [quem-so-consulta.md](quem-so-consulta.md) |
+| Quem só consulta | a Secretaria Geral e o pastor de área | [quem-so-consulta.md](quem-so-consulta.md) |
 | As despesas da congregação (2ª leva) | a congregação e a área cadastram; a Tesouraria Geral aceita e paga; o Presidente autoriza as maiores | [despesas-da-congregacao.md](despesas-da-congregacao.md) |
 | O caixa único | a Tesouraria Geral | [caixa-unico.md](caixa-unico.md) |
 | O saldo de cada congregação | a Geral, a área e a congregação | [saldos-das-congregacoes.md](saldos-das-congregacoes.md) |
@@ -57,7 +57,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 - **A tesouraria da congregação** lança as folhas do bloco de recibo, liga o Pix do membro à folha, marca a folha que não
   foi usada, manda o repasse para a Geral e cadastra as despesas.
-- **A área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
+- **A área acompanha** (a tesouraria dela e, desde 30/12/2026, o pastor): vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
   manda. O dinheiro vai direto de cada congregação para a Geral; o bloco nunca fica com a área.
 - **A Tesouraria Geral** cadastra o lote da gráfica e marca a chegada, entrega e recebe os blocos, recebe o repasse e dá
   (e imprime) o recibo, cuida do caixa único, lança os saldos de abertura e o livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por

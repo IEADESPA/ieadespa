@@ -139,6 +139,9 @@ acesso ao sistema. Um aceite só vale para as três.
   congregação.
 - Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
   novo na próxima entrada.
+- Com o **Financeiro** ligado num cargo da congregação ou da área, escolha como ele entra: **Entra inteiro** (lança,
+  corrige e manda o repasse) ou **Só vê** (lê as telas, sem mexer). O **pastor de área** vem em "Só vê", nas congregações
+  da área dele.
 - O perfil dos **cargos da Geral** aparece ali só para ler. O acesso deles é o do papel do cargo, em **Permissões ›
   Papéis**, onde só muda quem dá os acessos. Os vices e os suplentes do Conselho começam só com a cadeira, sem acesso:
   para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".

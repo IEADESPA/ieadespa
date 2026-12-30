@@ -4,6 +4,13 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **O pastor de área vê o Financeiro da área dele (#330):** em **Finanças**, ele escolhe uma congregação da área e vê os lançamentos (com o
+  nome e o valor de cada dízimo, como a tesouraria da área), os repasses, os recibos, as saídas e os relatórios. Só para ler: não lança,
+  não corrige, não autoriza e não paga, e não vê outra área. Aparece na próxima vez que ele entrar. A Geral muda isso em **Perfis de
+  acesso**: o Financeiro de cada cargo agora tem "Entra inteiro" ou "Só vê". Para o dirigente e a secretaria nada muda: só as Saídas.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

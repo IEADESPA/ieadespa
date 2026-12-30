@@ -8,6 +8,8 @@
 //  - trazer de volta religa o centro, o órgão e a área e a põe no fim da lista, com o próximo número;
 //  - a planilha escrita ANTES das exclusões: cada pessoa cai na congregação do NOME, nunca na que herdou o número;
 //  - dois ao mesmo tempo: duas exclusões, uma só vale; uma pessoa entrando na hora, a exclusão espera e recusa; a volta e a nova, números diferentes;
+//  - a importação e a exclusão nunca andam juntas: com a importação em andamento, excluir, trazer de volta e a rotina da numeração não mexem; e o começo da
+//    importação espera a exclusão que está no meio;
 //  - a importação avisa quem está numa excluída (na prévia e na que foi excluída depois da prévia) e não cria a pessoa nela.
 // `BASE=cenario-509 bash rodar.sh roteiro e2e-333-excluir-congregacao.js`
 process.env.AUTH_SECRET = "segredo-da-exclusao-de-congregacao-" + "x".repeat(24);
@@ -387,6 +389,47 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE CongregacaoId IN (@a, @b)", { a: vazia.id, b: deQuem }) === 0
     && (await um("SELECT Estado, Problemas FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @i AND Linha = 3", { i: imp })).Problemas === "CONGREGACAO_EXCLUIDA",
   "ninguém foi criado em congregação excluída; a linha fica de fora com o motivo");
+
+  console.log("== a importação e a exclusão ao mesmo tempo ==");
+  await novaSessao("geral");
+  process.env.SID_E2E333 = S.geral;
+  await q("DELETE FROM ImportacoesMembrosLinhas; DELETE FROM ImportacoesMembros");
+  // 120 pessoas, uma em cada congregação aberta, em rodízio: o lote trava uma congregação de cada vez
+  const lugares = [G.d, G.i, G.h, cheia, depoisDela].filter(Boolean).map((x) => x.id);
+  const vivas = (await q("SELECT CongregacaoId, Nome FROM Congregacoes WHERE Ativa = 1")).filter((x) => lugares.includes(x.CongregacaoId));
+  const letra = (i) => String.fromCharCode(65 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26));
+  const grande = ["MATRÍCULA;NOME;IGREJA", ...Array.from({ length: 120 }, (_, i) => `${998000 + i};Lote ${letra(i)} Planilha;IEADESPA - ${vivas[i % vivas.length].Nome}`)].join("\r\n");
+  r = await R("previa", { texto: grande });
+  const imp2 = r.body.importacaoId;
+  const novas = r.body.resumo.novas;
+  ok(r.status === 200 && novas >= 80, "a prévia de 120 pessoas", JSON.stringify([novas, vivas]));
+  const alvo = (await nova("Alvo da Corrida")).id;
+  // a exclusão primeiro (segura a trava por 5 s): o começo da importação espera, e as duas valem
+  res = await disparar([{ sqlSolto: `BEGIN TRAN; EXEC sp_getapplock @Resource = N'importacao-membros', @LockMode = 'Exclusive', @LockOwner = 'Transaction'; WAITFOR DELAY '00:00:04'; COMMIT` },
+    { rota: "ImportacaoMembros/index.js", binding: { acao: "confirmar" }, corpo: { importacaoId: imp2 }, depois: 1200 }]);
+  ok(res[1].status === 200, "o começo da importação espera a exclusão que está no meio e depois vale", JSON.stringify(res));
+  // com a importação em andamento (entre dois lotes): excluir, trazer e a rotina não mexem
+  const antesDe = JSON.stringify(await abertas());
+  r = await I("geral", "POST", "excluir", alvo, { senha: SENHA });
+  ok(r.status === 409 && r.body.mensagem === "A importação da planilha está em andamento. Espere ela terminar.", "em andamento: excluir recusa, com a mensagem clara", JSON.stringify(r.body));
+  r = await I("geral", "POST", "trazer", vazia.id, { senha: SENHA });
+  ok(r.status === 409 && /em andamento/.test(r.body.mensagem) && JSON.stringify(await abertas()) === antesDe, "e trazer de volta também; nada mudou", JSON.stringify(r.body));
+  await q(`UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h, JuntadaAId = @y WHERE CongregacaoId = @c;
+    INSERT INTO EstruturaMudancas (Tipo, CongregacaoId, RecebeId, Em, PorMembroId, AplicadaEm) VALUES (N'FECHAR', @c, @y, @h, @g, SYSUTCDATETIME())`, { h: hoje, y: casa, c: cheia.id, g: M.geral });
+  const rotina = () => require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha);
+  let rot = await rotina();
+  ok(rot.desceram === 0 && rot.falhas === 0 && await escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId = @c AND RenumeradaEm IS NULL", { c: cheia.id }) === 1, "a rotina das 7h deixa a numeração para depois, sem falha", JSON.stringify(rot));
+  // o lote de verdade rodando e três exclusões chegando no meio: nenhum impasse, nenhuma pessoa perdida
+  res = await disparar([{ rota: "ImportacaoMembros/index.js", binding: { acao: "lote" }, corpo: { importacaoId: imp2 } },
+    ...[0, 60, 200].map((d) => ({ acao: "excluir", id: String(alvo), corpo: { senha: SENHA }, depois: d }))]);
+  let importadas = res[0].body.importadas;
+  ok(res[0].status === 200 && !res[0].body.fora && res.slice(1).every((x) => x.status === 200 || x.status === 409), "o lote e as exclusões juntos: o lote entra inteiro, as exclusões esperam ou recusam", JSON.stringify(res));
+  for (let i = 0; i < 20; i++) { const l = await R("lote", { importacaoId: imp2 }); importadas += l.body.importadas || 0; if (l.body.concluida) break; }
+  ok(importadas === novas && await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId BETWEEN 998000 AND 998119") === novas, "todas as pessoas entraram", JSON.stringify([importadas, novas]));
+  rot = await rotina();
+  ok(rot.falhas === 0 && rot.desceram > 0 && await semBuraco(), "terminada a importação, a rotina desce a numeração", JSON.stringify([rot, await abertas()]));
+  if ((await linha(alvo)).Ativa) { r = await I("geral", "POST", "excluir", alvo, { senha: SENHA }); ok(r.status === 200, "e a exclusão volta a valer", JSON.stringify(r.body)); }
+  ok((await linha(alvo)).Ativa === 0 && await semBuraco(), "no fim, sem buraco nem repetido", JSON.stringify(await abertas()));
 
   L.fim("e2e-333-excluir-congregacao");
 }

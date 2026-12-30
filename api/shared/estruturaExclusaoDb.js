@@ -6,6 +6,7 @@
 // que está sendo gravada naquele instante; assim ela espera e vê. Quem grava pessoa ou cargo trava a congregação antes (X.congregacaoExcluida).
 // A NUMERAÇÃO desce na mesma transação (as outras descem um número, sem buraco), e por isso toda exclusão entra primeiro na fila da numeração: duas ao mesmo
 // tempo, mesmo de congregações diferentes, valem uma depois da outra. Quem volta entra no fim da lista.
+// A IMPORTAÇÃO da planilha e a exclusão (ou a volta) nunca andam juntas: a trava dela vem antes de todas (shared/travaImportacao.js).
 // Nada se apaga. As sessões abertas caem (menos a de quem fez): o bilhete leva os nomes das congregações do alcance.
 const auth = require("./auth");
 const { sql } = require("./db");
@@ -17,6 +18,7 @@ const { descerNumeracao, gravarNumeros } = require("./estruturaNumeracaoDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { importacaoEmAndamento, IMPORTANDO } = require("./travaImportacao");
 
 const OCUPADA = "Alguém está gravando nesta congregação agora mesmo. Tente de novo.";
 const disputou = (e) => !!e && (e.number === 1205 || e.number === 1222);   // o impasse e a espera longa demais: nada foi gravado
@@ -58,6 +60,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
   const feito = naTransacao(pool, async (t) => {
     const rq = () => new sql.Request(t);
+    if (await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
     await numerosOcupados(rq, { travar: true });   // a fila da numeração
     const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`
       UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
@@ -96,6 +99,7 @@ async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
       const ocupados = await numerosOcupados(rq, { travar: true });   // a fila da numeração
       const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, c.Ativa, c.ExcluidaEm, a.AreaId FROM Congregacoes c
         WITH (UPDLOCK, ROWLOCK) LEFT JOIN Areas a ON a.AreaId = c.AreaId AND a.Ativa = 1 WHERE c.CongregacaoId = @id`)).recordset[0];

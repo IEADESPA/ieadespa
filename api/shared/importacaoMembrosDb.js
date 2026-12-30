@@ -21,8 +21,8 @@ const ficha = require("./fichaMembro");
 const matriculaNova = require("./matriculaNova");
 const { registrarAuditoriaNaTransacao, registrarAuditoriaEmLoteNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { TRAVA } = require("./travaImportacao");
 
-const TRAVA = "importacao-membros";
 const TAMANHO_LOTE = 200;
 // O ORÇAMENTO DE TEMPO de cada chamada do lote (missão C, o ensaio de 26/11/2026 no LocalDB): o lote de 200 faz ~609 idas ao banco (3 por linha: a ficha, a
 // pendência do arrolamento e a marca da linha). Na nuvem, cada ida custa a distância entre a API (o Static Web App, fora do Brasil) e o banco (Brazil

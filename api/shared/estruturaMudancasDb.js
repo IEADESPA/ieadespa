@@ -21,6 +21,7 @@ const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance } = require("./estruturaIgrejasDb");
 const { moverDeArea } = require("./estruturaAreasDb");
 const { descerNumeracao } = require("./estruturaNumeracaoDb");
+const { importacaoEmAndamento } = require("./travaImportacao");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
@@ -169,6 +170,7 @@ async function avisarPedidosRecusados(pool, feito) {
 }
 
 // ---------- a numeração que desce no dia seguinte ----------
+// (com a importação da planilha em andamento, fica para a próxima vez: shared/travaImportacao.js)
 // os fechamentos já valendo, de antes de `dia`, cuja numeração ainda não desceu — na ordem certa (R.ordemDosFechamentos), cada um na sua transação
 async function renumerarAte(pool, dia, { exceto } = {}) {
   const r = await pool.request().input("dia", sql.Date, dia).query(`
@@ -181,6 +183,7 @@ async function renumerarAte(pool, dia, { exceto } = {}) {
   for (const f of fila) {
     desceram += await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (await importacaoEmAndamento(rq)) return 0;
       const ainda = (await rq().input("id", sql.Int, f.mudancaId)
         .query(`SELECT MudancaId FROM EstruturaMudancas WITH (UPDLOCK, ROWLOCK) WHERE MudancaId = @id AND RenumeradaEm IS NULL`)).recordset[0];
       if (!ainda) return 0;   // outra rotina já desceu

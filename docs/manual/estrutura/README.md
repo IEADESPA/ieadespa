@@ -181,7 +181,8 @@ precisam entrar de novo. A Sede não se exclui.
 ela volta no fim da lista, com o próximo número, e as outras não mudam.
 
 **A planilha da importação feita antes de excluir continua servindo:** o sistema acha a congregação pelo nome, e não pelo
-número. A linha que só traz o número fica de fora, com o aviso na prévia: escreva o nome da congregação.
+número. A linha que só traz o número fica de fora, com o aviso na prévia: escreva o nome da congregação. Enquanto a
+importação está em andamento, o sistema não deixa excluir nem trazer de volta: espere ela terminar.
 
 Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
 

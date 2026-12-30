@@ -40,10 +40,12 @@ async function idDoCargoPastor(executor) {
 // ---------- quem pode ser pastor de área (a busca das duas telas) ----------
 // membro do rol, em comunhão, sem disciplina em curso, de qualquer congregação; quem ainda não tem os 90 dias de membro vem com o cadeado e a data
 // (a mesma regra da posse: shared/estrutura.tempoDeMembro)
+// quem veio da planilha e ainda está no arrolamento aparece com o cadeado e o que falta, em vez de sumir (#325; "Preencher o cargo" completa ali mesmo)
+const FALTA_A_FICHA = "Falta completar a ficha desta pessoa: a situação, como e quando entrou. Complete em Membros › Painel executivo › Arrolamento a completar.";
 const pessoaDoPastor = (m, hoje) => {
   const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
   return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), membroDesde: iso(m.DataAdmissao), congregacao: m.CongregacaoNome || null,
-    aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), podeAPartirDe: tempo.podeAPartirDe };
+    aindaNaoPode: m.SituacaoMembro === "ARROLAMENTO" ? FALTA_A_FICHA : regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), podeAPartirDe: tempo.podeAPartirDe };
 };
 const COLUNAS_PESSOA = "m.MembroId, m.Nome, m.CargoMinisterial, m.Status, m.SituacaoMembro, m.Sexo, m.DataAdmissao, c.Nome AS CongregacaoNome";
 
@@ -57,7 +59,7 @@ async function buscarPastor(pool, termo, hoje) {
       WHERE ${ROL} AND m.Nome COLLATE Latin1_General_CI_AI LIKE @q ESCAPE N'\\' ORDER BY m.Nome`),
     membrosSobDisciplina(pool)
   ]);
-  return { pessoas: r.recordset.filter((m) => membroEmComunhao(m.Status, m.SituacaoMembro) && !disciplina.has(m.MembroId)).slice(0, 10)
+  return { pessoas: r.recordset.filter((m) => (membroEmComunhao(m.Status, m.SituacaoMembro) || m.SituacaoMembro === "ARROLAMENTO") && !disciplina.has(m.MembroId)).slice(0, 10)
     .map((m) => pessoaDoPastor(m, hoje)) };
 }
 

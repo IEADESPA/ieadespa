@@ -96,6 +96,10 @@ function montarDiretoria(cargos, mandatos, hoje) {
   return { linhas, vagos };
 }
 
+// O que o "Preencher" leva de quem já foi posto (#255): na congregação e na área, o "Começa em" vem com hoje (o acesso só vale com o termo aceito). Na Geral o
+// cargo dá o acesso sem termo (#325): a tela mostra quem começa e quando, e nunca sugere hoje.
+const jaPostoNoAlvo = (l, lugarTipo) => (!l.proximo ? {} : { jaPosto: true, ...(lugarTipo === "GLOBAL" ? { proximo: { texto: l.proximo.texto, inicio: l.proximo.inicio } } : {}) });
+
 function mesesEntre(de, ate) {
   const [a1, m1, d1] = de.split("-").map(Number);
   const [a2, m2, d2] = ate.split("-").map(Number);
@@ -313,5 +317,5 @@ function marcarQuemTira(diretoria, cargos, concessoes, nivelDoCargo, congregacoe
   }) };
 }
 
-module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
+module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, jaPostoNoAlvo, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
   podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };

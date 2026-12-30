@@ -18,7 +18,7 @@
   import type { Agrupamento, LugarArrolamento, PainelArrolamento, PaginaTransferencias, Recorte, ResumoPainel } from "../tipos";
   import { lerAlerta, montarAvisos, type AlertaAssembleia } from "../avisos";
   import { montarGrafico } from "../grafico";
-  import { corDoDepartamento, diaMes, diaPorExtenso, fraseResto, fraseSemCongregacao, hojeIso, lerPainelArrol, pctAndamento } from "../arrolamento";
+  import { corDoDepartamento, diaMes, diaPorExtenso, fraseResto, fraseSemCongregacao, hojeIso, lerPainelArrol, pctAndamento } from "../../comum/arrolamento";
   import type { Transferencia } from "../tipos";
 
   interface Props { celular: boolean }

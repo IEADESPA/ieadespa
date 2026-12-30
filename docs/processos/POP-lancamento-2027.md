@@ -99,10 +99,10 @@ esta cópia, sem importar outra vez. As duas se apagam depois de 7 dias.
 
 **Cada pessoa, do começo ao fim:**
 
-1. **Abra o cargo** e, em **Quem**, escreva o nome ou a matrícula. Onde fica cada cargo está em "À noite: os cargos".
-2. **Falta completar a ficha?** Complete ali mesmo: a situação, como entrou e **quando entrou**. Confira a data com a pessoa: dela se contam os
-   90 dias.
-3. Confira **Começa em 01/01/2027** e confirme. O botão se chama **Dar a posse** ou, no dirigente, **Pôr o dirigente**.
+1. **Abra o cargo.** Em **Quem**, escreva parte do nome e toque na pessoa. Onde fica cada cargo está em "À noite: os cargos".
+2. **Preencha o que falta ali mesmo:** a situação, como entrou e **quando entrou**. Confira a data com a pessoa: dela se contam os 90 dias.
+3. **Confira Começa em 01/01/2027** e toque em **Completar a ficha e pôr no cargo**. Com a ficha já completa, o botão se chama **Dar a posse**
+   ou, no dirigente, **Pôr o dirigente**.
 4. **Gere a senha provisória** na ficha da pessoa e entregue em mãos. São 8 letras com um hífen no meio; vale 7 dias e uma vez só.
 5. **A pessoa, no celular dela,** entra, cria a senha e aceita o termo em **Minha vida na igreja**. O início não avisa do termo: diga onde fica.
    Quem não usa celular cria a senha no computador da secretaria e aceita em **Termos de posse › Aceite no balcão**.
@@ -110,7 +110,7 @@ esta cópia, sem importar outra vez. As duas se apagam depois de 7 dias.
 **Quanto tempo** (estimativa): 2 minutos da Geral por pessoa, com a senha; 60 pessoas, umas 2 horas. A pessoa leva uns 5 minutos no
 celular dela, e pode ser amanhã. **O termo precisa estar aceito para o acesso começar em 01/01.** Os cargos da Geral não têm termo.
 
-**A reserva: a fila.** A tela do cargo ainda não acha quem veio da planilha? Então complete antes em **Membros › Painel executivo › Arrolamento
+**A reserva: a fila.** A tela do cargo não deixou completar? Então complete antes em **Membros › Painel executivo › Arrolamento
 a completar**, uma congregação por vez, em ordem de matrícula, com **Pular esta** em quem não está na lista. É mais demorado: uns 5 minutos por
 congregação, 30 na Sede, quase 4 horas para 45. Nesse caso, hoje só os itens 1 a 3 da ordem; os dirigentes ficam para amanhã.
 
@@ -312,8 +312,8 @@ No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é del
    - ela tem **duas fichas?** Junte em **Membros › Cuidados com o cadastro › Fichas repetidas**: **Comparar** e **Juntar as fichas**. Não
      apareceu na lista? Toque em **Marcar duas fichas**;
    - está na **congregação errada?** Transfira em **Membros › Movimentações › Transferências**. Feita pela Geral, vale na hora.
-2. **Complete a ficha** dela: a situação, como entrou e quando entrou. O caminho curto é na própria tela do cargo: procure o nome em
-   **Quem** e complete ali. **Se a tela ainda não deixar,** use a fila, que não tem busca pelo nome:
+2. **Complete a ficha** dela: a situação, como entrou e quando entrou. Faça isso na própria tela do cargo, no passo 3. **Só se a tela
+   não deixar,** use a fila, que não tem busca pelo nome:
    - abra **Membros › Painel executivo** e escolha a **congregação** no alto da tela;
    - no cartão **Arrolamento a completar**, toque em **Completar, uma por uma**;
    - as fichas vêm **por matrícula, da menor para a maior**. A tela diz quem é a próxima. Não está na sua lista? Toque em **Pular
@@ -322,9 +322,9 @@ No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é del
    - **faça a congregação inteira de uma vez,** com a lista de 29/12 na mão. Passou da pessoa sem querer? No fim, a fila volta ao começo.
 
    Quem tem menos de 90 dias de membro ainda não pode ter cargo; a tela diz a partir de quando.
-3. **Ponha no cargo.** Em **Quem**, escolha a pessoa. **Confira se Começa em está em 01/01/2027** e toque em **Dar a posse** (no
-   dirigente, **Pôr o dirigente**). Se
-   aparecer "Este cargo acaba em 31/12/2026.", a data está errada: troque. O caminho depende do cargo:
+3. **Ponha no cargo.** Em **Quem**, escreva parte do nome, toque na pessoa e preencha o que falta ali mesmo. **Confira se Começa em está
+   em 01/01/2027** e toque em **Completar a ficha e pôr no cargo** (com a ficha já completa, **Dar a posse** ou, no dirigente, **Pôr o
+   dirigente**). Se aparecer "Este cargo acaba em 31/12/2026.", a data está errada: troque. O caminho depende do cargo:
    - **dirigente e pastor de área:** **Estrutura › Diretoria › Diretoria e cargos**, **Pôr o novo**;
    - **secretário, tesoureiro e os outros da congregação:** **Estrutura › Igrejas › Ficha da congregação**. Escolha a congregação em
      **Vendo:**, abra a parte **Diretoria** e toque em **Preencher**;

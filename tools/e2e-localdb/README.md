@@ -592,3 +592,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **A ordem das congregações pelo número (#332, 30/12/2026; sem migração)**: `e2e-332-ordem-congregacoes`, em qualquer base com o esquema de hoje (a
+  `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
+  não; a Área 2 antes da Área 10; e cada consulta com a regra roda no SQL Server (o roteiro lista as que não rodaram): **22/22**, 60 de 60 consultas.

@@ -53,7 +53,7 @@ const AREA1 = [{ id: 1, nome: "Congregação Sede" }, { id: 2, nome: "Betel" }, 
 const AREAS = [{ id: 1, nome: "Área 1", lista: AREA1 }, { id: 2, nome: "Área 2", lista: AREA2 }];
 
 // o r27 (a congregação, janeiro de 2027): o saldo de abertura que vale é a 1ª linha
-const ABERTURA_VILA = { situacao: "VALE", valor: c(2450), arquivo: "planilha-2026-vila-nova.pdf", confirmacoes: 2, lancadoEm: "2027-01-05", valeEm: "2027-01-07",
+const ABERTURA_VILA = { situacao: "VALE", valor: c(2450), arquivo: "planilha-2026-vila-nova.pdf", lancadoEm: "2027-01-05", estornadoEm: null,
   devolvidoEm: null, motivo: null };
 const VILA_R27 = { id: 12, nome: "Vila Nova", comEla: c(260), atrasado: false, livro: {
   abertura: { valor: c(2450), dia: abertura.DIA_DA_ABERTURA },

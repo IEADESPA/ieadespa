@@ -39,7 +39,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 | O dízimo por Pix | o membro informa; a tesouraria liga à folha do bloco | [dizimo-por-pix.md](dizimo-por-pix.md) |
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |
 | Os blocos e as folhas | a Tesouraria Geral cadastra o lote da gráfica, entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
-| Os saldos de abertura | a Tesouraria Geral lança; o Conselho Fiscal confere e vota | [saldos-de-abertura.md](saldos-de-abertura.md) |
+| Os saldos de abertura | a Tesouraria Geral lança e estorna; o Conselho Fiscal consulta | [saldos-de-abertura.md](saldos-de-abertura.md) |
 | Quem só consulta | a Secretaria Geral | [quem-so-consulta.md](quem-so-consulta.md) |
 | As despesas da congregação (2ª leva) | a congregação e a área cadastram; a Tesouraria Geral aceita e paga; o Presidente autoriza as maiores | [despesas-da-congregacao.md](despesas-da-congregacao.md) |
 | O caixa único | a Tesouraria Geral | [caixa-unico.md](caixa-unico.md) |
@@ -62,8 +62,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 - **A Tesouraria Geral** cadastra o lote da gráfica e marca a chegada, entrega e recebe os blocos, recebe o repasse e dá
   (e imprime) o recibo, cuida do caixa único, lança os saldos de abertura e o livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por
   uma congregação**, quando a congregação não fez e trouxe o bloco ou o dinheiro: fica registrado que a Geral fez.
-- **O Conselho Fiscal** confere e confirma os saldos de abertura; vale quando a maioria confirma (2 dos 3 titulares). Na
-  2ª leva, também confere cada nota (2 dos 3 travam), decide os pedidos de correção e fecha o mês.
+- **O Conselho Fiscal** consulta os saldos de abertura, com os comprovantes. Na 2ª leva, confere cada nota (2 dos 3 travam), decide os pedidos de correção e fecha o mês.
 - **A Secretaria Geral** só consulta: vê as telas, sem os botões de lançar, pagar e fechar. O Presidente continua
   lançando.
 - **O membro** informa o dízimo que deu por Pix e acompanha o recibo de papel.
@@ -91,7 +90,7 @@ para os meses de 2026, que fecham no jeito antigo.
 **Quem consulta o antigo:** a Tesouraria Geral, abrindo a tela antiga por um fornecedor achado na busca. A congregação e a
 área não têm caminho para essas telas: precisando de um dado de 2026, peçam à Tesouraria Geral.
 
-**Alguns atos pedem para confirmar que é você.** Lançar um saldo de abertura, votar nele, estornar uma linha do livro
+**Alguns atos pedem para confirmar que é você.** Lançar ou estornar um saldo de abertura, estornar uma linha do livro
 dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
 fechamento do mês abrem a janela **Confirme que é você** quando a última confirmação passou de 10 minutos. Digite a
 sua senha de novo. Quem cadastrou uma chave de acesso também pode tocar em **Usar a chave de acesso**. Confirmado, o ato segue sozinho.

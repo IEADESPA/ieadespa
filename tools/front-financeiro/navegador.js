@@ -8,7 +8,7 @@
 // Parte 6 (02/12/2026): o caixa único (prova-caixa.js; a API simulada em dados-caixa.js, com a regra do servidor).
 // Parte 7 (03/12/2026): o saldo de cada congregação na Geral (prova-saldos.js; a API simulada em dados-saldos.js, com a regra do servidor) e os
 //   saldos de abertura (prova-aberturas.js; dados-aberturas.js), com o Conselho Fiscal (os perfis conselho e localConselho).
-// Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js) e o grupo deles nos saldos de abertura.
+// Issue #86 (03/12/2026): os departamentos e as secretarias (prova-departamentos.js; dados-departamentos.js).
 // Parte 8 (08/12/2026, issue #125): o rateio dos 60% da Geral (prova-rateio.js; dados-rateio.js, com a regra do servidor).
 // Parte 9 (08/12/2026, issue #126): a situação do tesouro e o livro dos 3 centros da Geral (prova-tesouro.js; dados-tesouro.js, com a regra do servidor).
 // Parte 10 (08/12/2026, issue #127): a folha do mural, no relatório do mês (prova-mural.js; dados-mural.js, com a regra e o QR do servidor) e a página

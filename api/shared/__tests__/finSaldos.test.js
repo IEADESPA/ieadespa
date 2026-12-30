@@ -26,7 +26,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
   test("o saldo de abertura é a 1ª linha; os Pix seguidos viram uma linha; a espécie entregue entra com o recibo", () => {
     const e = s.extrato(VILA_NOVA);
     expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
-      ["01/01", "Saldo de abertura", "conferido pelo Conselho Fiscal", c(2450), c(2450)],
+      ["01/01", "Saldo de abertura", "lançado pela Tesouraria Geral", c(2450), c(2450)],
       ["02 a 08/01", "Pix na conta geral", "9 Pix lançados", c(2140), c(4590)],
       ["10/01", "Espécie entregue", "recibo 2027-0007", c(2980), c(7570)],
       ["11 e 12/01", "Pix na conta geral", "3 Pix lançados", c(610), c(8180)]

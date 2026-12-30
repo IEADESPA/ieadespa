@@ -89,8 +89,8 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [] 
     }
     if (e.tipo === "abertura") {
       saldo += e.x.valor;
-      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "conferido pelo Conselho Fiscal",
-        detalheLocal: "conferido pelo Conselho Fiscal", valor: e.x.valor, saldo });
+      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "lançado pela Tesouraria Geral",
+        detalheLocal: "lançado pela Tesouraria Geral", valor: e.x.valor, saldo });
     } else if (e.tipo === "pix") {
       saldo += e.x.valor;
       linhas.push({ tipo: "pix", de: e.dia, ate: e.dia, titulo: "Pix na conta geral", n: e.x.n, valor: e.x.valor, saldo });

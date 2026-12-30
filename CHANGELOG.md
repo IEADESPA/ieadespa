@@ -30,6 +30,19 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   congregação, da Geral ou da convenção (nova ou ainda pendente) e a despesa do fundo fixo de caixa. A mensagem diz em qual tela nova
   lançar. A Tesouraria Geral ainda consulta e cancela o que já estava nelas, e o retorno do banco de remessa já enviada continua valendo.
 
+- **Saldos de abertura, um por vez e sem prazo (#313):** a Tesouraria Geral lança o saldo de cada departamento e de cada secretaria no
+  dia em que tiver o valor, com o comprovante dele. Antes, era preciso ter os 8 na mão para lançar todos juntos. O Financeiro abre em
+  janeiro mesmo sem nenhum saldo lançado: a congregação lança, manda o repasse e o mês fecha. O saldo que entrar depois não muda o
+  relatório do mês já fechado.
+
+- **O saldo de abertura vale na hora (#313):** assim que a Tesouraria Geral lança, com o comprovante, o saldo já vale, sem esperar o voto
+  do Conselho Fiscal. Lançou errado? Agora há o botão **Estornar**: a Geral escreve o motivo, o saldo deixa de valer, sem apagar nada, e
+  ela lança o certo. O Conselho Fiscal continua vendo os saldos e abrindo os comprovantes. Os que esperavam o voto passam a valer.
+
+- **Centro de custo na hora (#313):** o departamento ou a secretaria que a Geral criar ou reativar já aparece no Financeiro na mesma hora,
+  pronto para receber o saldo e os lançamentos. Nos saldos de abertura, quem ainda não tem o valor aparece como "Sem saldo de abertura", e não
+  mais como "Ainda não começou": a congregação sem saldo lança e manda o repasse normalmente.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.

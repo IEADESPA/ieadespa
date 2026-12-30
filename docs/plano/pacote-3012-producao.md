@@ -10,8 +10,8 @@ na main.
   funcionam assim. O saldo que veio de dezembro é uma entrada comum, com o motivo "Saldo anterior": nos departamentos e secretarias já se
   faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro. A tabela, a rota e a migração 237 ficam, sem porta na tela.
 - **Blocos de recibo (#316, parte):** o bloco aparece pela faixa dos recibos, e com mais de um a tesouraria escolhe em **Trocar de bloco**. A
-  tela "Blocos que já estão na congregação" foi **reprovada** pelo responsável (30/12/2026) e não vai: nada leva a ela. A migração 238 e a rota
-  ficam, sem uso na tela.
+  bloco começado entra na entrega de sempre: em **Registrar saída**, digita-se o primeiro recibo em branco, e no meio do bloco o sistema entrega
+  pela metade (a migração 238 guarda essa marca). A tela "Blocos que já estão na congregação", **reprovada** em 30/12/2026, e a rota dela saíram.
 - **Busca e avisos (#317):** abrem o Financeiro novo, e as telas antigas recusam o lançamento de 2027, dizendo onde lançar.
 - **O Painel de Finanças (#323):** Finanças abre num Painel próprio, e não mais nos blocos de recibo: o que falta fazer, os números e os atalhos
   de cada nível. Cada um vê só o que já via. Sem migração.
@@ -87,8 +87,8 @@ três migrações ficam no banco. A #320 continua no ar, porque entrou antes, em
   outro nesse código, e aparece com o **valor estornado** como se ele valesse. O esperado é não
   haver nenhum; se houver, acerta-se pela rota, com o suporte, **antes** de voltar.
 - **238:** o bloco já registrado continua com a congregação, e o lançamento parte do próximo recibo em branco dele. Some a escolha
-  **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos e
-  **não devolva nem entregue de novo** um bloco registrado como "já estava": o código de antes não conhece essa marca. Isto vem da
+  **Trocar de bloco**, e não se entregam outros blocos pela metade. Enquanto durar a volta,
+  **não devolva nem entregue de novo** um bloco entregue pela metade: o código de antes não conhece essa marca. Isto vem da
   leitura do código de antes e do ensaio de 30/12 no LocalDB, no portão da junção.
 - **512:** a congregação excluída continua desativada, e os números que desceram continuam como ficaram. Somem o cartão **Excluídas** e o
   **Trazer de volta**: traga de volta **antes** a que precisar.
@@ -96,7 +96,7 @@ três migrações ficam no banco. A #320 continua no ar, porque entrou antes, em
 **B. A volta do banco, só se a A não bastar:**
 
 - **238:** o bloco `VOLTA-238`, no fim da própria migração, desfaz a coluna e o vazio. Roda à mão, e para sem mexer em nada se algum bloco já
-  foi registrado como "já estava na congregação".
+  foi entregue pela metade.
 - **237:** não tem volta por comando: os saldos que passaram a valer não voltam a esperar o voto. Só pela cópia.
 - **512:** o bloco `VOLTA-512`, no começo da própria migração, tira as duas colunas. Depois dele, a excluída vira uma desativada comum; quem
   excluiu e quando fica na trilha.

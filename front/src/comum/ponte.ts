@@ -12,6 +12,8 @@ export interface Sessao {
   readonly permissoesGerais: readonly string[] | null;
   /** "GLOBAL", "AREA", "CONGREGACAO"... ou null para o membro */
   readonly nivel: string | null;
+  /** o nível do cargo que dá o Financeiro (o `nivel` é o mais alto de todos os cargos); null sem o Financeiro ou na sessão antiga */
+  readonly nivelFinanceiro: string | null;
   /** a congregação da pessoa logada, quando a casca já sabe */
   readonly congregacao: string | null;
 }

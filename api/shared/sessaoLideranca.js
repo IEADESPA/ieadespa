@@ -108,6 +108,12 @@ async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = 
     delegacoesAtivas: delegados.delegacoesAtivas, fator, sid });
 }
 
+/** o nível da pessoa no Financeiro: o da tesouraria; sem ela, o das despesas; ou null */
+function nivelNoFinanceiro(sessao) {
+  const visao = auth.visaoDaPermissao(sessao, ["financeiro", "financeiro_ver"]) || auth.visaoDaPermissao(sessao, ["despesas", "despesas_ver"]);
+  return (visao && visao.nivel) || null;
+}
+
 // A sessão da liderança (nova, ou a MESMA linha `sid` reassinada, no aparelho lembrado) e a resposta do login.
 async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, concessoes, pendentes, delegacoesAtivas, fator, sid }) {
   // vB.9 — trilha de sessão: o dispositivo (User-Agent) que logou.
@@ -136,6 +142,8 @@ async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, 
     geral: ehGeral(sessao),
     // v8.2 — em QUAIS permissões a pessoa é do nível geral (a tela da escada usa: quem é geral só no financeiro não é geral nas consagrações nem no cadastro)
     permissoesGerais: (sessao.permissoes || []).filter((p) => ehGeral(auth.visaoDaPermissao(sessao, p))),
+    // #327: o nível do cargo que dá o Financeiro (o `nivel` acima é o mais alto de todos: o conselheiro tem "GLOBAL" por outro cargo)
+    nivelFinanceiro: nivelNoFinanceiro(sessao),
     permissoes: sessao.permissoes,
     termosPendentes: pendentes,
     delegacoesAtivas,
@@ -143,4 +151,4 @@ async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, 
   };
 }
 
-module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo };
+module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo, nivelNoFinanceiro };

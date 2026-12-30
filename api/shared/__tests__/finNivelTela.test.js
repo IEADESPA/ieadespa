@@ -6,6 +6,7 @@ const vm = require("vm");
 const { stripTypeScriptTypes } = require("node:module");
 const { ehGeral } = require("../escopoRotas");
 const auth = require("../auth");
+const { nivelNoFinanceiro } = require("../sessaoLideranca");
 
 const RAIZ = path.join(__dirname, "..", "..", "..");
 const js = stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, "front", "src", "financeiro", "nivel.ts"), "utf8"), { mode: "strip" }).replace(/^export (function|const) /gm, "$1 ");
@@ -18,7 +19,8 @@ const DA_AREA = da(["financeiro", "despesas"], "AREA", ["Vila Nova", "Jardim"]);
 /** a sessão que a tela recebe, com as contas do servidor (nivel: o mais alto dos cargos) */
 const sessao = (nivel, ...concessoes) => {
   const s = auth.getSessao(auth.reassinarSessao({ membroId: 77, via: "SENHA", termosPendentes: [], concessoes }));
-  return { permissoes: s.permissoes, geral: ehGeral(s), nivel, permissoesGerais: s.permissoes.filter((p) => ehGeral(auth.visaoDaPermissao(s, p))) };
+  return { permissoes: s.permissoes, geral: ehGeral(s), nivel, permissoesGerais: s.permissoes.filter((p) => ehGeral(auth.visaoDaPermissao(s, p))),
+    nivelFinanceiro: nivelNoFinanceiro(s) };
 };
 
 describe("o nível no Financeiro", () => {
@@ -29,6 +31,15 @@ describe("o nível no Financeiro", () => {
   });
   test("a tesoureira da congregação que também é conselheira vê a congregação dela", () => {
     expect(nivelDaPessoa(sessao("GLOBAL", TESOUREIRA, CONSELHO))).toBe("local");
+  });
+  test("o tesoureiro da área que também é conselheiro continua na área", () => {
+    expect(nivelDaPessoa(sessao("GLOBAL", DA_AREA, CONSELHO))).toBe("area");
+    expect(nivelDaPessoa(sessao("GLOBAL", DA_AREA, da(["pessoas"], "GLOBAL", "TODAS")))).toBe("area");
+  });
+  test("quem só tem as despesas, da congregação ou da área, e outro cargo da Igreja toda: vale o nível das despesas", () => {
+    const pessoas = da(["pessoas"], "GLOBAL", "TODAS");
+    expect(nivelDaPessoa(sessao("GLOBAL", da(["despesas"], "CONGREGACAO", ["Vila Nova"]), pessoas))).toBe("local");
+    expect(nivelDaPessoa(sessao("GLOBAL", da(["despesas"], "AREA", ["Vila Nova", "Jardim"]), pessoas))).toBe("area");
   });
   test("quem é da Geral noutro assunto (o cadastro) e tesoureiro de uma congregação vê a congregação dele", () => {
     expect(nivelDaPessoa(sessao("GLOBAL", da(["pessoas"], "GLOBAL", "TODAS"), TESOUREIRA))).toBe("local");
@@ -43,7 +54,7 @@ describe("o nível no Financeiro", () => {
     expect(nivelDaPessoa(sessao("AREA", DA_AREA))).toBe("area");
   });
   test("sem a lista do que é geral (a sessão aberta antes dela), vale o \"geral\" da sessão, menos para quem só tem o Conselho", () => {
-    expect(nivelDaPessoa({ permissoes: ["financeiro"], geral: true, nivel: "GLOBAL", permissoesGerais: null })).toBe("geral");
-    expect(nivelDaPessoa({ permissoes: ["conselho_fiscal"], geral: true, nivel: "GLOBAL", permissoesGerais: null })).toBe("conselho");
+    expect(nivelDaPessoa({ permissoes: ["financeiro"], geral: true, nivel: "GLOBAL", permissoesGerais: null, nivelFinanceiro: null })).toBe("geral");
+    expect(nivelDaPessoa({ permissoes: ["conselho_fiscal"], geral: true, nivel: "GLOBAL", permissoesGerais: null, nivelFinanceiro: null })).toBe("conselho");
   });
 });

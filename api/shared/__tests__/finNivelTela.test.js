@@ -4,9 +4,8 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const { stripTypeScriptTypes } = require("node:module");
-const { ehGeral } = require("../escopoRotas");
+const { ehGeral, nivelNoFinanceiro } = require("../escopoRotas");
 const auth = require("../auth");
-const { nivelNoFinanceiro } = require("../sessaoLideranca");
 
 const RAIZ = path.join(__dirname, "..", "..", "..");
 const js = stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, "front", "src", "financeiro", "nivel.ts"), "utf8"), { mode: "strip" }).replace(/^export (function|const) /gm, "$1 ");

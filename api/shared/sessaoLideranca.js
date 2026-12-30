@@ -6,7 +6,7 @@
 const auth = require("./auth");
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes, resolverNomeExtensao } = require("./escopo");
-const { ehGeral } = require("./escopoRotas");
+const { ehGeral, nivelNoFinanceiro } = require("./escopoRotas");
 const { termosPendentes } = require("./termos");
 const { concessoesDelegadas } = require("./delegacoes");
 const { hojeBrasilia } = require("./dataBrasilia");
@@ -108,12 +108,6 @@ async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = 
     delegacoesAtivas: delegados.delegacoesAtivas, fator, sid });
 }
 
-/** o nível da pessoa no Financeiro: o da tesouraria; sem ela, o das despesas; ou null */
-function nivelNoFinanceiro(sessao) {
-  const visao = auth.visaoDaPermissao(sessao, ["financeiro", "financeiro_ver"]) || auth.visaoDaPermissao(sessao, ["despesas", "despesas_ver"]);
-  return (visao && visao.nivel) || null;
-}
-
 // A sessão da liderança (nova, ou a MESMA linha `sid` reassinada, no aparelho lembrado) e a resposta do login.
 async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, concessoes, pendentes, delegacoesAtivas, fator, sid }) {
   // vB.9 — trilha de sessão: o dispositivo (User-Agent) que logou.
@@ -151,4 +145,4 @@ async function abrirSessaoDaLideranca(pool, req, { membroId, nome, tipo, nivel, 
   };
 }
 
-module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo, nivelNoFinanceiro };
+module.exports = { buscarLiderancas, reler, suspensa, concluirLogin, concluirLoginPeloCargo };

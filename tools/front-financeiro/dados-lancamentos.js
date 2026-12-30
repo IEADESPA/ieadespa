@@ -250,6 +250,7 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
     if (!p.startsWith("/api/financeiro/lancamentos")) return null;
     if (p === "/api/financeiro/lancamentos/congregacoes" && metodo === "GET") {
+      if (opcoes.congregacoes) return { corpo: { sucesso: true, congregacoes: opcoes.congregacoes } };   // #332
       const lista = nivel === "geral" ? CONGREGACOES : nivel === "area" ? CONGREGACOES.filter((c) => c.area === "Área 2") : CONGREGACOES.filter((c) => c.id === 2);
       return { corpo: { sucesso: true, congregacoes: lista } };
     }

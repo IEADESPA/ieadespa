@@ -7,6 +7,44 @@ reproduzir/manter** cada peça — não é mais um runbook pendente.
 
 ---
 
+## O que testar agora (30/12/2026)
+
+Endereço: <https://white-grass-048208e0f-21.eastus2.6.azurestaticapps.net>. Tudo aqui é de mentira: pode lançar, errar e
+estornar. A senha das contas de teste é a padrão do semeador (está no começo de `api/scripts/semear-homologacao.js`). Se a
+tela parecer antiga, feche a aba e abra de novo.
+
+### 1º A entrada, só com a senha (#320)
+
+1. Abra o endereço num aparelho em que você **nunca** cadastrou chave de acesso (o celular ou o notebook de outra pessoa).
+2. Entre com a matrícula **700003** (a Tesouraria Geral) e a senha. Se aparecerem termos para ler, aceite.
+3. **O certo:** entra direto. Não aparece QR Code nem pedido de chave de acesso.
+4. Saia e entre de novo; repita no celular e no notebook. Tem de ser sempre igual.
+5. Entre também com **700202** (a tesouraria da Betel) e com **700300** (um membro): só a senha.
+6. Com a 700003, faça um ato importante (o do item 3 serve). Se o sistema pedir "Confirme que é você", digite **a mesma
+   senha**. O botão "Usar a chave de acesso" só aparece para quem cadastrou uma, e ninguém precisa tocar nele.
+7. O sino avisa quando a conta entra num aparelho novo. É só um aviso: não impede nada.
+
+### 2º Os blocos que já estão nas congregações (#316)
+
+1. Com a 700003, vá em **Finanças › Blocos de recibo** e toque em **Blocos que já estão na congregação**.
+2. Escolha uma congregação e quem está com os blocos. Em **Um recibo do bloco**, digite 62.180. O sistema mostra "62.151 a
+   62.200".
+3. Faça de conta que o bloco está pela metade: em **o próximo em branco**, digite 62.180 e toque em **Registrar**.
+4. Em **Finanças › Lançamentos**, escolha essa congregação, toque em **Trocar de bloco** e escolha esse bloco.
+   **O certo:** o lançamento começa no recibo 62.180, e não no primeiro do bloco.
+
+### 3º O saldo de 31/12, que vale na hora (#313)
+
+1. Com a 700003, vá em **Finanças › Saldos de abertura**. Escolha um centro de custo, digite um valor, anexe uma foto
+   qualquer e toque em **Lançar o saldo**. **O certo:** vale na hora, sem voto do Conselho Fiscal.
+2. Estorne esse saldo, com um motivo. **O certo:** ele deixa de valer, e o estorno fica escrito.
+
+### 4º O menu e a busca (#312 e #317)
+
+1. Com a **700002** (a Secretaria Geral), abra o Membros. **O certo:** o menu da esquerda só encolhe ou abre quando você toca
+   no botão ☰.
+2. Com a 700003, procure um lançamento na busca do alto. **O certo:** ele abre no Financeiro novo.
+
 ## O que foi criado
 
 | Recurso | Nome | Detalhe |

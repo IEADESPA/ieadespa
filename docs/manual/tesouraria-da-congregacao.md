@@ -14,7 +14,7 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 - **O Financeiro só abre depois do termo de posse.** Em **Minha vida**, no cartão **Termo de posse para aceitar**, toque em
   **Ler e aceitar**, leia as três partes, marque a frase, digite a sua senha e toque em **Assinar as 3 partes**. Quem foi
   posto no cargo em dezembro para o ano novo tem o acesso a partir de **01/01/2027**.
-- No menu, **Finanças** abre o módulo. No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
+- No menu, **Finanças** abre o módulo no **Painel**, que diz o que falta fazer ([painel.md](financeiro/painel.md)). No celular, o menu abre pelo botão do alto. Tudo o que o computador faz, o
   celular também faz.
 - **Tem também um cargo na área?** Escolha a sua congregação na lista da área: só nela você lança, liga o Pix e manda o
   repasse; as outras, você acompanha.

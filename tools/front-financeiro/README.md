@@ -35,6 +35,15 @@ virando código (há texto de ataque nos nomes e nas observações).
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
 
+## O Painel de Finanças (issue #323, 30/12/2026)
+
+- **`SO=painel`** (`prova-painel.js`, dados em `dados-painel.js`): a primeira tela do módulo em cada nível, a 1366, 800 e
+  390 px, no meio do mês e no primeiro dia (tudo zerado); os atalhos, o caminho de volta, a tarefa que abre a congregação
+  certa, uma leitura que falha sem derrubar as outras e quem só tem as despesas, que não tem o Painel. Com
+  `FOTOS=<pasta>`, as fotos.
+- As outras provas não começam nele: o `abrir()` leva à tela em que o módulo abria antes (os blocos ou, no Conselho
+  Fiscal, os saldos de abertura) e tira da lista os pedidos do Painel. Para ficar no Painel, `opcoes.painel`.
+
 ## Quem só vê o Financeiro (issue #142, 09/12/2026)
 
 - **`SO=sover`** (`prova-so-ver.js`, o perfil `soVer`: a Geral com `financeiro_ver` e sem `financeiro`, o Secretário Geral):

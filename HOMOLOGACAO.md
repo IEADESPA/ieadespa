@@ -86,6 +86,13 @@ há retenção longa configurada.
   treinamento e um sem a política aceita —, para abrir o painel de conformidade. Nunca copiamos dado de membro real; o script se recusa a rodar
   fora de um banco com "homolog" no nome.
 
+## Esperando o responsável ver e aprovar aqui
+
+- **O Painel de Finanças (#323, 30/12/2026):** entre como cada nível e toque em Finanças. Confira os quatro números, o "O
+  que falta fazer" e os atalhos, no notebook e no celular. Quem só tem as despesas deve continuar abrindo em Saídas.
+
+---
+
 ## O que a homologação prova — e o que não prova (vD.3, 07/10/2026)
 
 **Prova, a cada push no `homolog`:**

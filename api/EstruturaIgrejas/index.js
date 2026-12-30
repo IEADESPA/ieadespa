@@ -24,10 +24,7 @@
 // GET  /api/estrutura-igrejas/juntar/{id}        -> o formulário de fechar e juntar: as que podem receber e o número, que continua dela
 // POST /api/estrutura-igrejas/juntar/{id}        -> marca { recebeId, em, senha }: os membros, o dízimo e os pontos passam; os cargos acabam e as sessões caem
 // POST /api/estrutura-igrejas/desmarcar/{id}     -> desmarca a mudança ou o fechamento que ainda não valeu
-// Excluir a congregação desativada e vazia (#333, 30/12/2026), só a Geral, com a senha de quem faz:
-// GET  /api/estrutura-igrejas/excluir/{id}       -> a congregação e o que ela ainda tem (vazio = pode excluir)
-// POST /api/estrutura-igrejas/excluir/{id}       -> exclui { senha }: some das listas, do site e do mapa; nada se apaga
-// POST /api/estrutura-igrejas/trazer/{id}        -> traz a excluída de volta { senha } (a lista delas vem em "areas")
+// Congregação não se exclui (decisão dele de 30/12/2026: o registro das filiais fica); a que deixou de funcionar se fecha.
 // A congregação (e quem a alcança):
 // GET  /api/estrutura-igrejas/troca/{id}         -> a troca do pastor de área marcada (r36AreaLocal), ou nada
 // GET  /api/estrutura-igrejas/chegaram/{id}      -> os que chegaram de uma congregação que fechou e se juntou a esta (r35MuLocal, 30 dias)
@@ -40,16 +37,15 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 const db = require("../shared/estruturaIgrejasDb");
 const dbAreas = require("../shared/estruturaAreasDb");
 const dbMud = require("../shared/estruturaMudancasDb");
-const dbExc = require("../shared/estruturaExclusaoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = {
-  GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca", "mudar", "juntar", "excluir", "chegaram"],
-  POST: ["nova", "ponto", "ponto-encerrar", "area-nova", "trocar-pastor", "mudar", "juntar", "excluir", "trazer", "desmarcar"]
+  GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca", "mudar", "juntar", "chegaram"],
+  POST: ["nova", "ponto", "ponto-encerrar", "area-nova", "trocar-pastor", "mudar", "juntar", "desmarcar"]
 };
 const SO_GERAL = new Set(["GET areas", "GET nova", "POST nova", "GET pastor", "GET area-nova", "POST area-nova", "GET trocar-pastor", "POST trocar-pastor",
-  "GET mudar", "POST mudar", "GET juntar", "POST juntar", "GET excluir", "POST excluir", "POST trazer", "POST desmarcar"]);
-const COM_ID = new Set(["ponto", "ponto-encerrar", "responsavel", "area", "trocar-pastor", "troca", "mudar", "juntar", "excluir", "trazer", "desmarcar", "chegaram"]);
+  "GET mudar", "POST mudar", "GET juntar", "POST juntar", "POST desmarcar"]);
+const COM_ID = new Set(["ponto", "ponto-encerrar", "responsavel", "area", "trocar-pastor", "troca", "mudar", "juntar", "desmarcar", "chegaram"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
 
 module.exports = async function (context, req) {
@@ -97,9 +93,6 @@ module.exports = async function (context, req) {
       "POST mudar": () => dbMud.marcarMudanca(pool, visao, id, corpo, hoje),
       "GET juntar": () => dbMud.formJuntar(pool, id, hoje),
       "POST juntar": () => dbMud.marcarFechamento(pool, visao, id, corpo, hoje),
-      "GET excluir": () => dbExc.formExcluir(pool, id, hoje),
-      "POST excluir": () => dbExc.excluir(pool, visao, id, corpo, hoje),
-      "POST trazer": () => dbExc.trazerDeVolta(pool, visao, id, corpo, hoje),
       "POST desmarcar": () => dbMud.desmarcar(pool, visao, id),
       "GET chegaram": () => dbMud.chegaram(pool, visao, id, hoje)
     };

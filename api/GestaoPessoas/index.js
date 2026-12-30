@@ -58,7 +58,6 @@ const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
 const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
 const { chaveDoNumero } = require("../shared/ordemCongregacoes");
-const { congregacaoExcluida } = require("../shared/estruturaExclusao");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -875,8 +874,6 @@ module.exports = async function (context, req) {
         if (recusa) { await desistir(); return recusa; }
       }
       await territorioDb.travarBairroDaFicha(rq, prepEnd);   // com um bairro da lista, a linha única é refeita com o bairro travado (revisão de 06/11/2026)
-      // #333 — a congregação excluída no mesmo instante: a linha dela fica travada até o fim (shared/estruturaExclusao.js)
-      if (congregacaoId && await congregacaoExcluida(rq, congregacaoId)) { await desistir(); return "CONGREGACAO_EXCLUIDA"; }
       // #124 — o nome completo (sem índice único) conferido de novo aqui dentro, com a faixa travada até o fim: outro cadastro com o mesmo nome no mesmo
       // instante espera e, depois, recusa (a conferência de fora, acima, é a que responde e abre o caso da Geral)
       if (unicosQueMudam.nome !== undefined && (await dadosUnicosDb.nomeEmOutraFicha(rq, nome, existia ? Number(membroId) : null)) != null) {
@@ -964,10 +961,6 @@ module.exports = async function (context, req) {
     }
     if (desfecho === "NOME_REPETIDO") {
       context.res = { status: 200, body: { sucesso: false, mensagem: `${dadosUnicos.CAMPOS.nome.este} acabou de ser gravado em outra ficha. Confira e tente de novo.`, campoRepetido: "nome" } };
-      return;
-    }
-    if (desfecho === "CONGREGACAO_EXCLUIDA") {
-      context.res = { status: 200, body: { sucesso: false, mensagem: "Esta congregação foi excluída agora há pouco. Escolha outra." } };
       return;
     }
     if (desfecho === "FICHA_MUDOU") {

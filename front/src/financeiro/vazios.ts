@@ -37,7 +37,7 @@ export function vazioDoLancar(nivel: Nivel, nome: string, soVe = false): TextoVa
 
 /** Lançamentos na produção antes da virada (#187): o dia em que se começa, que o servidor manda ("2027-01-01") */
 export function comecoDosLancamentos(dia: string): TextoVazio {
-  return { titulo: `Os lançamentos começam em ${dataBr(dia)}.`, texto: "O que é de 2026 já está no saldo de abertura." };
+  return { titulo: `Os lançamentos começam em ${dataBr(dia)}.`, texto: "O que é de 2026 não se lança aqui." };
 }
 
 /** o livro de entrada e saída vazio */

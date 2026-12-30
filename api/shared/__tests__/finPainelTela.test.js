@@ -144,31 +144,24 @@ describe("o Painel da área", () => {
 
 describe("o Painel da Tesouraria Geral", () => {
   const nada = { aceitar: [], presidente: [], pagar: [], feitas: [], limite: null };
-  const aber = (o = {}) => ({ nivel: "geral", hoje: "2027-01-01", saldoEm: "31/12/2026", gerais: [], congregacoes: [], faltam: 0, opcoes: [], departamentos: [], ...o });
-  const op = (tipo, nome) => ({ centro: 1, tipo, nome });
-  test("tudo em dia: nada a fazer", () => igual(P.tarefasDaGeral({ lanc: area([cong({ folhasNoMes: 1 })]), rep: { congregacoes: [linhaRep(2, "falta o último", "azul")] }, desp: nada, aber: aber() }), []));
-  test("o repasse de cada congregação abre nela; as despesas; as congregações sem bloco; os saldos de abertura por último", () => {
+  test("tudo em dia: nada a fazer", () => igual(P.tarefasDaGeral({ lanc: area([cong({ folhasNoMes: 1 })]), rep: { congregacoes: [linhaRep(2, "falta o último", "azul")] }, desp: nada }), []));
+  test("o repasse de cada congregação abre nela; as despesas; as congregações sem bloco; nada cobra saldo de abertura", () => {
     const l = P.tarefasDaGeral({
       lanc: area([cong({ agora: null }), cong({ id: 3, nome: "Betel", agora: null }), cong({ id: 4, nome: "Monte Sião", agora: null }), cong({ id: 5, nome: "Sede" })]),
       rep: { congregacoes: [linhaRep(5, "falta o último", "azul", { nome: "Sede", aConferir: true })] },
-      desp: { ...nada, aceitar: [{ congregacao: "Betel" }, { congregacao: "Betel" }], pagar: [{ congregacao: "Sede" }] },
-      // Vila Nova teve o saldo estornado (#313): não está em "faltam", mas está sem saldo; os departamentos entram aos poucos, sem cobrança
-      aber: aber({ faltam: 2, opcoes: [op("CONGREGACAO", "Betel"), op("CONGREGACAO", "Sede"), op("CONGREGACAO", "Vila Nova"), op("GERAL", "Tesouro Geral"), op("DEPARTAMENTO", "Missões")] })
+      desp: { ...nada, aceitar: [{ congregacao: "Betel" }, { congregacao: "Betel" }], pagar: [{ congregacao: "Sede" }] }
     });
     igual(l.map((t) => [t.titulo, t.sub]), [
       ["3 congregações sem bloco de recibo", "Vila Nova, Betel e mais 1"],
       ["Repasse de Sede para conferir", "a congregação mandou e espera o recibo"],
-      ["2 despesas para aceitar", "Betel"], ["1 despesa para pagar", "Sede"],
-      ["3 congregações sem o saldo de abertura", "falta também o de Tesouro Geral"]]);
+      ["2 despesas para aceitar", "Betel"], ["1 despesa para pagar", "Sede"]]);
     igual(l[1].rota, { tela: "repasses", congregacao: 5 });
     igual(l[0].rota, { tela: "blocos", aba: "livro" });
   });
-  test("só os departamentos sem saldo de abertura: nada a cobrar (não há prazo, #313)", () =>
-    igual(P.tarefasDaGeral({ lanc: null, rep: null, desp: null, aber: aber({ opcoes: [op("DEPARTAMENTO", "Missões")] }) }), []));
   test("o lançado e o \"já lançaram\" não se clicam: nenhuma tela da Geral mostra esses números", () =>
     igual(P.numerosDaGeral({ lanc: LENDO, rep: LENDO, desp: LENDO }).map((x) => !!x.rota), [false, false, true, true]));
   test("a que espera o Presidente só é tarefa para ele", () => {
-    const de = (ehPresidente) => titulos(P.tarefasDaGeral({ lanc: null, rep: null, desp: { ...nada, presidente: [{ congregacao: "Sede" }], ehPresidente }, aber: null }));
+    const de = (ehPresidente) => titulos(P.tarefasDaGeral({ lanc: null, rep: null, desp: { ...nada, presidente: [{ congregacao: "Sede" }], ehPresidente } }));
     igual(de(false), []);
     igual(de(true), ["1 despesa para o Presidente autorizar"]);
   });
@@ -212,4 +205,33 @@ test("nenhum texto do Painel fala do número da capa nem do bloco (só o número
     expect(src).not.toMatch(/\bcapa\b/i);
     expect(src).not.toMatch(/agora\.bloco|Bloco \$\{/);
   }
+});
+
+// decisão dele de 30/12/2026: a tela "Saldos de abertura" não existe mais (a tabela e a rota ficam, sem porta na tela)
+describe("sem a tela dos saldos de abertura", () => {
+  test.each([
+    ["a Tesouraria Geral", S({ geral: true, nivel: "GLOBAL" }), "geral"], ["quem só vê", S({ geral: true, nivel: "GLOBAL", permissoes: ["financeiro_ver"] }), "geral"],
+    ["a área", S({ nivel: "AREA" }), "area"], ["a congregação", S({}), "local"], ["o Conselho Fiscal", S({ permissoes: ["conselho_fiscal"] }), "conselho"]
+  ])("%s: fora do menu, e o endereço antigo leva ao Painel", (_nome, sessao, nivel) => {
+    const E = estado(sessao);
+    for (const conselho of [false, true]) {
+      const itens = E.menuDoNivel(nivel, conselho).flatMap((g) => g.itens);
+      expect(itens.length).toBeGreaterThan(5);
+      expect(itens.filter((x) => x.chave === "saldos-abertura" || /abertura/i.test(x.rotulo))).toEqual([]);
+    }
+    igual(E.lerRota({ tela: "saldos-abertura" }), { tela: "painel" });
+    igual(E.lerRota({ tela: "obra", item: "saldos-abertura" }), null);
+  });
+  test("a de saldo atual das congregações fica", () => {
+    expect(estado(S({ geral: true, nivel: "GLOBAL" })).menuDoNivel("geral").flatMap((g) => g.itens).map((x) => x.rotulo)).toContain("Saldo das congregações");
+  });
+  test("nenhuma tela, aviso ou recusa manda a ela", () => {
+    const arquivos = [];
+    const andar = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((x) => (x.isDirectory() ? andar(path.join(d, x.name)) : arquivos.push(path.join(d, x.name))));
+    andar(SRC);
+    for (const n of ["finDespesas", "finDizimoDigital", "finLancamentos", "finRepasses"]) arquivos.push(path.join(__dirname, "..", `${n}.js`));
+    const manda = /Saldos de abertura"|os saldos de abertura"|já está no saldo de abertura|sem o saldo de abertura|Quem lança é a Tesouraria Geral|vê os saldos de abertura/;
+    const semComentario = (t) => t.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    expect(arquivos.filter((a) => manda.test(semComentario(fs.readFileSync(a, "utf8")))).map((a) => path.basename(a))).toEqual([]);
+  });
 });

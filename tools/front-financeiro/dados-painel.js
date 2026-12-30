@@ -1,5 +1,5 @@
 // As leituras do Painel de Finanças (#323), nos formatos do servidor, com nomes e valores inventados. "meio": 12/01/2027, com trabalho em cada nível;
-// "zerado": 01/01/2027, o primeiro dia (o bloco na mão, nada lançado, os saldos de abertura por lançar). O dinheiro em centavos.
+// "zerado": 01/01/2027, o primeiro dia (o bloco na mão, nada lançado, nenhum repasse). O dinheiro em centavos.
 const ATAQUE = "<img src=x onerror=__xss()>";
 const AGORA = { meio: "2027-01-12T13:00:00Z", zerado: "2027-01-01T13:00:00Z" };
 const NOMES = [[2, "Vila Nova"], [3, "Betel"], [4, "Monte Sião"], [5, "Rosa de Saron"], [6, `Boa Esperança ${ATAQUE}`], [7, "Cidade Jardim"], [8, "Filadélfia"], [9, "Vale de Bênçãos"]];
@@ -27,9 +27,6 @@ const blocos = (nivel, livres) => ({ corpo: { sucesso: true, blocos: [], total: 
 const despesa = (id, congregacao) => ({ id, congregacaoId: 3, congregacao, area: "Área 2", tipoId: 1, tipo: "Energia", detalhe: "", valor: 18000, dia: "2027-01-08", mes: "2027-01-01", quemPaga: "GERAL", situacao: "ESPERANDO", situacaoTexto: "" });
 const fila = (quando) => ({ corpo: { sucesso: true, limite: null, feitas: [], ehPresidente: false, ...(quando === "zerado" ? { aceitar: [], presidente: [], pagar: [] }
   : { aceitar: [despesa(1, "Betel"), despesa(2, "Vila Nova")], presidente: [despesa(3, "Filadélfia")], pagar: [despesa(4, "Betel")] }) } });
-const aberturas = (quando) => ({ corpo: { sucesso: true, nivel: "geral", hoje: AGORA[quando].slice(0, 10), saldoEm: "31/12/2026", congregacoes: [], departamentos: [], gerais: [], faltam: quando === "zerado" ? 8 : 0,
-  opcoes: [...(quando === "zerado" ? [...["Tesouro Geral", "Convenção", "Presidente"].map((nome) => ["GERAL", nome]), ...NOMES.map(([, nome]) => ["CONGREGACAO", nome])] : []), ["DEPARTAMENTO", "Missões"]]
-    .map(([tipo, nome], i) => ({ centro: i + 1, tipo, nome })) } });
 const nota = (possoConferir) => ({ estado: "conferencia", possoConferir, esperaNota: false });
 const fechamento = (quando) => ({ corpo: { sucesso: true, nivel: "conselho", hoje: AGORA[quando].slice(0, 10), mes: "2027-01", estado: "aberto", fechadoEm: null, rodada: 1, maioria: 2, conselheiros: [], souConselheiro: true,
   notas: quando === "zerado" ? [] : [nota(true), nota(true), nota(true), nota(false), { estado: "travada", possoConferir: false, esperaNota: false }],
@@ -39,7 +36,7 @@ const F = "/api/financeiro";
 /** as respostas de cada leitura do Painel para um nível ("geral", "area", "local" ou "conselho") */
 function respostasDoPainel(nivel, quando) {
   if (nivel === "conselho") return { [`${F}/fechamento`]: fechamento(quando) };
-  if (nivel === "geral") return { [`${F}/lancamentos/area`]: lancamentos(quando), [`${F}/repasses/area`]: repassesDaArea(quando), [`${F}/despesas/fila`]: fila(quando), [`${F}/centros-custo`]: aberturas(quando) };
+  if (nivel === "geral") return { [`${F}/lancamentos/area`]: lancamentos(quando), [`${F}/repasses/area`]: repassesDaArea(quando), [`${F}/despesas/fila`]: fila(quando) };
   if (nivel === "area") return { [`${F}/lancamentos/area`]: lancamentos(quando), [`${F}/repasses/area`]: repassesDaArea(quando), [`${F}/blocos`]: blocos("area") };
   return { [`${F}/lancamentos/area`]: lancamentos(quando, 2), [`${F}/repasses`]: repasses(quando), [`${F}/blocos`]: blocos("local", quando === "zerado" ? 50 : 8) };
 }

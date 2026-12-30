@@ -15,7 +15,7 @@ Em **Minha vida na igreja › Meus dízimos**.
    para onde vai o Pix.
 2. Toque em **Informar à tesouraria**.
 
-Vale o Pix deste mês ou do anterior, nunca depois de hoje e nunca de 2026 (o de 2026 já está no saldo de abertura).
+Vale o Pix deste mês ou do anterior, nunca depois de hoje e nunca de 2026 (o sistema novo começa em 01/01/2027).
 
 Em **Os meus dízimos por Pix**, cada Pix mostra os 3 passos: **Informado**, **Recibo de papel** e **Conferido no
 extrato**. Quando a tesouraria liga o Pix à folha, aparece o número do recibo (por exemplo, "recibo nº 70.097"). O 3º passo, "Conferido no extrato", ainda não anda: ele vem quando o extrato da conta geral entrar no

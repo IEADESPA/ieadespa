@@ -12,7 +12,6 @@
   import Repasses from "./telas/Repasses.svelte";
   import Caixa from "./telas/Caixa.svelte";
   import Saldos from "./telas/Saldos.svelte";
-  import Aberturas from "./telas/Aberturas.svelte";
   import Departamentos from "./telas/Departamentos.svelte";
   import Rateio from "./telas/Rateio.svelte";
   import Tesouro from "./telas/Tesouro.svelte";
@@ -49,8 +48,6 @@
       <Repasses celular={tela.celular} vista={nav.rota.tela} congregacao={nav.rota.tela === "repasses" ? (nav.rota.congregacao ?? null) : null} />
     {:else if nav.rota.tela === "saldo-congregacoes" || nav.rota.tela === "saldo-geral"}
       <Saldos celular={tela.celular} />
-    {:else if nav.rota.tela === "saldos-abertura"}
-      <Aberturas celular={tela.celular} />
     {:else if nav.rota.tela === "departamentos"}
       <Departamentos celular={tela.celular} centro={nav.rota.centro ?? null} />
     {:else if nav.rota.tela === "rateio"}

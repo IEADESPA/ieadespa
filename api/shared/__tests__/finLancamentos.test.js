@@ -70,8 +70,8 @@ describe("o dia do lançamento: o mês de agora ou o anterior, nunca depois de h
 
 // o F1 do portão de 10/12/2026: a MESMA regra da virada dos departamentos (o I1 do portão de 03/12/2026) no lançar, no Pix do membro e no repasse:
 // o saldo de abertura é o fechamento de 31/12/2026, e o que é de 2026 lançado no módulo novo entraria duas vezes (no extrato e no saldo de abertura)
-describe("a virada: o que é de 2026 já está no saldo de abertura", () => {
-  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+describe("a virada: o que é de 2026 não se lança no sistema novo", () => {
+  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027." };
   const H = { homologacao: true };
   test("a regra única: na produção, nada antes de 01/01/2027, nem em dezembro; na homologação, o de 2026 vale até a virada", () => {
     expect(r.DIA_DA_ABERTURA).toBe("2027-01-01");

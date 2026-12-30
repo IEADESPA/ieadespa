@@ -5,9 +5,10 @@ na main.
 
 ## O que muda
 
-- **Saldos de 31/12 (#313):** a Tesouraria Geral lança o saldo de cada centro de custo, com o comprovante, e ele vale na hora, sem o voto
-  do Conselho Fiscal, que continua vendo os saldos. O valor errado se corrige com estorno e o motivo. Cada centro entra no seu dia; nenhum
-  segura os lançamentos.
+- **Saldos de dezembro (#313):** a tela **Saldos de abertura** deixa de existir (decisão do responsável de 30/12/2026, 16h09): sai do menu, do
+  Painel e dos textos, e o endereço antigo leva ao Painel. Todo caixa começa zerado em janeiro, e lançar, repassar, pagar e fechar o mês
+  funcionam assim. O saldo que veio de dezembro é uma entrada comum, com o motivo "Saldo anterior": nos departamentos e secretarias já se
+  faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro. A tabela, a rota e a migração 237 ficam, sem porta na tela.
 - **Blocos que já estão nas congregações (#316):** a Tesouraria Geral registra cada bloco pelo número de um recibo dele, sem o lote da
   gráfica. O bloco pela metade começa no próximo recibo em branco. Com mais de um bloco, a tesouraria escolhe em **Trocar de bloco**.
 - **Busca e avisos (#317):** abrem o Financeiro novo, e as telas antigas recusam o lançamento de 2027, dizendo onde lançar.
@@ -25,10 +26,11 @@ na main.
 - **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
   da Geral continua vendo todas. A receita acessória entra na congregação de quem registra. Sem migração.
 - **Excluir a congregação desativada (#333):** a Geral tira do sistema a congregação desativada e vazia, com a senha; as outras descem um
-  número, também no nome. Nada se apaga, e dá para **Trazer de volta**. Migração 512.
+  número, também no nome. Nada se apaga, e dá para **Trazer de volta**. **Fechar ou juntar** não muda o número de ninguém: a fechada guarda o
+  dela. Migração 512.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
-A casca do aplicativo passa da `v160` para a `v173`.
+A casca do aplicativo passa da `v160` para a `v175`.
 
 ## As migrações
 
@@ -70,7 +72,7 @@ O deploy roda as três antes de publicar o código. As três podem rodar mais de
 2. A mesma consulta: nenhuma linha em `CONSELHO`.
 3. **Quem está com o sistema aberto precisa sair e entrar de novo.** Só atualizar a página não basta: o menu do Conselho Fiscal (#327) depende
    do que a entrada nova traz.
-4. Com a Tesouraria Geral: **Finanças › Saldos de abertura** abre com "vale assim que é lançado", e **Blocos de recibo** mostra o botão
+4. Com a Tesouraria Geral: em **Finanças**, o item **Saldos de abertura** não aparece mais no menu nem no Painel, e **Blocos de recibo** mostra o botão
    **Blocos que já estão na congregação**. Só olhar: nada de dado de teste na produção.
 
 ## O plano de volta

@@ -638,7 +638,7 @@ export interface NumeroSaldo { readonly valor: number; readonly rotulo: string; 
 /** "DEVOLVIDO": o Conselho Fiscal devolveu, quando ainda votava (antes da #313) */
 export type SituacaoAbertura = "CONSELHO" | "VALE" | "DEVOLVIDO" | "ESTORNADO";
 export type TomAbertura = "verde" | "ouro" | "verm" | "cinza";
-/** o saldo de abertura de um centro de custo (o cartão da congregação; a lista da Geral) */
+/** o saldo de abertura de um centro de custo (o cartão da congregação) */
 export interface SaldoAbertura {
   readonly situacao: SituacaoAbertura;
   readonly valor: number;
@@ -709,58 +709,6 @@ export interface SaldosArea {
 /** a congregação: o extrato dela */
 export interface SaldosLocal { readonly nivel: "local"; readonly hoje: string; readonly congregacao: ExtratoCongregacao }
 export type PainelSaldos = SaldosGeral | SaldosArea | SaldosLocal;
-
-// ---- os saldos de abertura (parte 7; rodada 27, "r27-saldos-abertura", opção 1) ----
-/** o saldo de um centro de custo como a lista mostra (com o id, para o comprovante) */
-export interface SaldoDoCentro extends SaldoAbertura { readonly id: number }
-/** um centro de custo na lista da Tesouraria Geral: os gerais (o Tesouro Geral, a Convenção, o Presidente) e as congregações */
-export interface CentroAbertura {
-  readonly centro: number;
-  readonly codigo: string | null;
-  readonly tipo: "GERAL" | "CONGREGACAO";
-  readonly nome: string;
-  readonly saldo: SaldoDoCentro | null;
-}
-/** um centro de custo na escolha do formulário */
-export interface OpcaoAbertura { readonly centro: number; readonly nome: string; readonly tipo: "CONGREGACAO" | TipoDoCentro }
-/** a Tesouraria Geral: lança; o Conselho Fiscal: as mesmas listas, só para ver */
-export interface AberturasGeral {
-  readonly nivel: "geral" | "conselho";
-  readonly hoje: string;
-  readonly saldoEm: string;
-  readonly gerais: readonly CentroAbertura[];
-  /** as congregações com saldo lançado (também o devolvido e o estornado), a mais nova primeiro */
-  readonly congregacoes: readonly CentroAbertura[];
-  /** quantas congregações ainda não têm saldo */
-  readonly faltam: number;
-  /** os centros que podem receber o saldo (sem saldo, ou com o último devolvido ou estornado) */
-  readonly opcoes: readonly OpcaoAbertura[];
-  /** issue #86: os centros gerais dos departamentos e das secretarias (a 3ª lista), na ordem do catálogo */
-  readonly departamentos: readonly DepartamentoAbertura[];
-}
-/** uma congregação na lista da área */
-export interface LinhaAberturaArea {
-  readonly id: number;
-  readonly nome: string;
-  /** "lançado em 05/01", "ainda não" */
-  readonly noSistema: string;
-  readonly valor: number | null;
-  readonly situacao: SituacaoAbertura | null;
-  readonly etiqueta: string;
-  readonly tom: TomAbertura;
-  readonly lancadoEm: string | null;
-}
-/** a área: acompanha */
-export interface AberturasArea {
-  readonly nivel: "area";
-  readonly hoje: string;
-  readonly saldoEm: string;
-  readonly area: string | null;
-  readonly numeros: readonly { readonly valor: string; readonly rotulo: string; readonly sub: string }[];
-  readonly lista: readonly LinhaAberturaArea[];
-  readonly congregacoes: readonly CongregacaoDoSeletor[];
-}
-export type PainelAberturas = AberturasGeral | AberturasArea;
 
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
@@ -836,15 +784,6 @@ export interface LivroCentro {
   readonly paginas: number;
   readonly total: number;
   readonly linhas: readonly LinhaLivroCentro[];
-}
-/** o saldo de abertura de um departamento ou secretaria (a 3ª lista da tela dos saldos de abertura) */
-export interface DepartamentoAbertura {
-  readonly centro: number;
-  readonly codigo: string;
-  readonly tipo: TipoDoCentro;
-  readonly nome: string;
-  readonly sub: string;
-  readonly saldo: SaldoDoCentro | null;
 }
 
 // ---- o rateio (parte 8, issue #125; rodada 21, "r21-rateio", opção 1) ----

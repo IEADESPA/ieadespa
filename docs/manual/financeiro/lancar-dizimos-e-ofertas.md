@@ -100,8 +100,7 @@ ligado** e vai junto ao salvar.
 
 Antes de digitar qualquer coisa, a tela avisa:
 
-- **"Os lançamentos começam em 01/01/2027."** O que é de 2026 já está no saldo de abertura
-  ([saldos-de-abertura.md](saldos-de-abertura.md)): até a virada, a planilha só se consulta. Embaixo do título, quem
+- **"Os lançamentos começam em 01/01/2027."** O que é de 2026 não se lança aqui: até a virada, a planilha só se consulta. Embaixo do título, quem
   lança lê "lança a partir de 01/01/2027"; quem só consulta o Financeiro ([quem-so-consulta.md](quem-so-consulta.md))
   lê "só consulta". Na homologação (a de teste), dezembro continua lançando. Depois da virada, em janeiro de 2027, a
   planilha de dezembro de 2026 também só se consulta.

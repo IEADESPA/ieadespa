@@ -13,8 +13,8 @@ const CASOS = [
   ["area", "area", "Lançamentos da área", "O que está pendente em cada congregação", ["Monte Sião", "sem bloco de recibo", "2 folhas sem destino · 1 dízimo por Pix para ligar", "Ver as 8 congregações"],
     ["Cidade Jardim", "Filadélfia", "sem bloco de recibo"]],
   ["geral", "geral", "Receber repasse", "O que falta fazer", ["Repasse de Betel para conferir", "Repasse de Cidade Jardim para conferir", "2 congregações sem bloco de recibo", "2 despesas para aceitar", "1 despesa para pagar"],
-    ["3 congregações sem bloco de recibo", "8 congregações sem o saldo de abertura", "falta também o de Tesouro Geral, Convenção e mais 1"]],
-  ["soVer", "geral", "Repasses", "O que está pendente", ["Repasse de Betel para conferir"], ["8 congregações sem o saldo de abertura"]],
+    ["3 congregações sem bloco de recibo"]],
+  ["soVer", "geral", "Repasses", "O que está pendente", ["Repasse de Betel para conferir"], ["3 congregações sem bloco de recibo"]],
   // quem também é do Conselho Fiscal: o que espera por ele entra na mesma lista
   ["localConselho", "local", "Lançar dízimo e oferta", "O que falta fazer", ["Repasse a mandar: R$ 2.460,50", "3 notas de janeiro para conferir", "1 pedido de correção para votar"], ["comece pelo recibo 70.051"]],
   ["areaConselho", "area", "Lançamentos da área", "O que está pendente em cada congregação", ["Monte Sião", "3 notas de janeiro para conferir"], ["Cidade Jardim"]],
@@ -46,6 +46,7 @@ module.exports = async function provarPainel({ abrir: abrirTela, fechar, ok, cal
         for (const x of quando === "meio" ? noMeio : noZero) ok(t.includes(x), `${n}: "${x}"`, t.slice(0, 900));
         ok(!/undefined|NaN|null|\b[Cc]apa\b/.test(t), `${n}: nenhum texto quebrado, nem número da capa`, t.slice(0, 900));
         ok(await s.page.evaluate((p) => document.querySelector("#financeiroRaiz .principal")?.textContent.trim() === p, principal), `${n}: o atalho principal é "${principal}"`);
+        ok(!/saldos? de abertura/i.test(await s.page.evaluate(() => document.body.textContent)), `${n}: nada fala do saldo de abertura (nem o menu)`);
         const menu = await caminho(s.page);
         ok(menu[0]?.texto === "Painel de Finanças" && menu[0].ativo, `${n}: o Painel é o 1º item do menu, marcado`, menu.slice(0, 2));
         ok(!s.api.estado.pedidos.some((p) => p.metodo !== "GET"), `${n}: abrir o Painel não grava nada`);

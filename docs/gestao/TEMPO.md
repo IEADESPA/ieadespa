@@ -95,3 +95,5 @@
 | 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |
 | 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |
 | 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |
+| 30/12/2026 | #327 | O Conselho Fiscal abre a parte dele em Finanças (só a construção) | 1,0 | 0,7 | −0,3 |
+| 30/12/2026 | #328 | Relatório do mês: ninguém atrasado com o mês em curso (só a construção) | 0,5 | 0,3 | −0,2 |

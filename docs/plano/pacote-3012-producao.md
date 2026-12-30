@@ -1,4 +1,4 @@
-# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316, #323)
+# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316, #323, #327, #328, #322)
 
 Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
 
@@ -12,9 +12,13 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **Busca e avisos (#317):** abrem o Financeiro novo, e as telas antigas recusam o lançamento de 2027, dizendo onde lançar.
 - **O Painel de Finanças (#323):** Finanças abre num Painel próprio, e não mais nos blocos de recibo: o que falta fazer, os números e os atalhos
   de cada nível. Cada um vê só o que já via. Sem migração.
+- **O Conselho Fiscal abre a parte dele (#327):** quem é só do Conselho via o menu da Tesouraria Geral e o aviso "Você não tem permissão para
+  isso". Sem migração.
+- **Relatório do mês (#328):** com o mês em curso, nenhuma congregação aparece atrasada.
+- **Minhas contribuições (#322, parte):** só o número do recibo, sem o do bloco. A folha do mural fica para depois.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
-A casca do aplicativo passa da `v160` para a `v167`.
+A casca do aplicativo passa da `v160` para a `v169`.
 
 ## As migrações
 
@@ -53,7 +57,9 @@ O deploy roda as duas antes de publicar o código. As duas podem rodar mais de u
 
 1. `bash tools/conferir-deploy.sh`: a última linha tem de ser **DEPLOY OK**.
 2. A mesma consulta: nenhuma linha em `CONSELHO`.
-3. Com a Tesouraria Geral: **Finanças › Saldos de abertura** abre com "vale assim que é lançado", e **Blocos de recibo** mostra o botão
+3. **Quem está com o sistema aberto precisa sair e entrar de novo.** Só atualizar a página não basta: o menu do Conselho Fiscal (#327) depende
+   do que a entrada nova traz.
+4. Com a Tesouraria Geral: **Finanças › Saldos de abertura** abre com "vale assim que é lançado", e **Blocos de recibo** mostra o botão
    **Blocos que já estão na congregação**. Só olhar: nada de dado de teste na produção.
 
 ## O plano de volta
@@ -84,7 +90,7 @@ Só dados de mentira.
 | jest inteiro da `api`, em 2 partes | 372 suítes, **10.479/10.479** |
 | Telas (API de mentira): o Painel, os saldos de abertura e os lançamentos | **661/661**, **124/124** e **390/390** |
 | Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
-| Os testes dos cinco ramos, comparados por nome | nenhum se perdeu na junção |
+| Os testes dos ramos, comparados por nome | nenhum se perdeu na junção |
 | As migrações 237, 238 e 509 num banco de verdade | rodaram na homologação (245 migrações, fluxo 52763185311) |
 | Na homologação, em navegador: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |

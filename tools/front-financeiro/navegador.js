@@ -207,10 +207,10 @@ const PERFIS = {
   conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
   localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
-  // quem é da área e do Conselho Fiscal (#323: as notas dele também no Painel)
-  areaConselho: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // quem é da área e do Conselho Fiscal (#323: as notas dele também no Painel)
+  areaConselho: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
   soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
   // quem só vê a Geral e cadastra as despesas de uma congregação (#137, o I-1 do portão: o Davi é também o dirigente de Vila Nova); opcoes.minhas

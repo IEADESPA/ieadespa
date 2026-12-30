@@ -21,6 +21,8 @@ export interface AreasDaGeral {
   readonly areas: readonly AreaComNumero[];
   readonly semArea: readonly CongregacaoDaArea[];
   readonly niveisAcima: { readonly ligados: number };
+  /** as que a Geral excluiu (#333): só aqui, para trazer de volta */
+  readonly excluidas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly excluidaEm: string }[];
 }
 
 export interface PontoQuePodeVirar {
@@ -180,6 +182,19 @@ export interface FormJuntar {
   readonly totalDepois: number;
   readonly marcada: MudancaMarcada | null;
   readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
+}
+/** excluir a congregação desativada e vazia (#333): `tem`, o que ela ainda tem (vazio = pode excluir) */
+export interface FormExcluir {
+  readonly hoje: string;
+  readonly congregacao: { readonly id: number; readonly nome: string; readonly numero: number | null; readonly area: string | null };
+  readonly sede: boolean;
+  readonly tem: readonly { readonly chave: string; readonly texto: string }[];
+}
+export interface TrazidaDeVolta {
+  readonly congregacaoId: number;
+  readonly congregacao: string;
+  readonly numero: number | null;
+  readonly numeroNovo: boolean;
 }
 export interface MudancaFeita {
   readonly mudancaId: number;

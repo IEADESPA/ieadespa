@@ -1,0 +1,179 @@
+// O Painel de Finanças (issue #323, 30/12/2026): a primeira tela do módulo. Aqui: por onde cada nível entra e o item do menu (estado.svelte.ts), as
+// contas e os textos da TELA (front/src/financeiro/painel.ts) e o repasse que espera a Geral, de qualquer mês, na resposta de financeiro/repasses/area.
+// Os .ts são carregados direto (o Node tira os tipos, como em finRepassesTela.test.js). A prova do que se vê é a do navegador (SO=painel).
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { stripTypeScriptTypes } = require("node:module");
+
+const SRC = path.join(__dirname, "..", "..", "..", "front", "src");
+const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(SRC, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
+  .replace(/^export (async function|function|const) /gm, "$1 ");
+const rodar = (arq, nomes, mundo = {}) => vm.runInNewContext(`${semTipos(arq)}\n;({ ${nomes.join(", ")} })`, mundo);
+const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
+
+// ---- por onde se entra ----
+function estado(sessao) {
+  const soVer = rodar("financeiro/soVer.ts", ["soVeAsPermissoes"]);
+  return rodar("financeiro/estado.svelte.ts", ["nav", "zerarModulo", "inicioDoNivel", "menuDoNivel", "itemDoMenu", "itemDe", "lerRota", "irItem"],
+    { $state: (x) => x, ponte: () => ({ sessao: () => sessao }), document: { querySelector: () => null }, ...soVer });
+}
+const S = (o) => ({ geral: false, nivel: "CONGREGACAO", permissoes: ["financeiro"], ...o });
+
+describe("a primeira tela de Finanças", () => {
+  test.each([
+    ["a Tesouraria Geral", S({ geral: true, nivel: "GLOBAL" })],
+    ["quem só vê (o Secretário Geral)", S({ geral: true, nivel: "GLOBAL", permissoes: ["financeiro_ver"] })],
+    ["a área", S({ nivel: "AREA" })],
+    ["a congregação", S({})],
+    ["a tesoureira com as despesas", S({ permissoes: ["financeiro", "despesas"] })],
+    ["o Conselho Fiscal", S({ permissoes: ["conselho_fiscal"] })]
+  ])("%s abre no Painel", (_n, sessao) => {
+    const E = estado(sessao);
+    E.zerarModulo();
+    igual(E.nav.rota, { tela: "painel" });
+  });
+  test("quem só tem as despesas continua abrindo nelas, e não tem o Painel no menu", () => {
+    const E = estado(S({ permissoes: ["pessoas", "despesas"] }));
+    E.zerarModulo();
+    igual(E.nav.rota, { tela: "saidas" });
+    igual(E.menuDoNivel("local", false, "so").flatMap((g) => g.itens.map((i) => i.chave)), ["saidas"]);
+  });
+  test("o Painel é o primeiro item do menu de cada nível", () => {
+    const E = estado(S({}));
+    for (const n of ["geral", "area", "local", "conselho"]) expect(E.menuDoNivel(n)[0].itens[0].chave).toBe("painel");
+  });
+  test("o item do menu abre a tela (não o aviso \"em construção\"), e a casca pode pedi-la", () => {
+    const E = estado(S({}));
+    E.nav.rota = { tela: "blocos", aba: "livro" };
+    E.irItem("painel");
+    igual(E.nav.rota, { tela: "painel" });
+    expect(E.itemDoMenu(E.nav.rota)).toBe("painel");
+    igual(E.lerRota({ tela: "painel" }), { tela: "painel" });
+    expect(E.lerRota({ tela: "obra", item: "painel" })).toBeNull();
+  });
+});
+
+// ---- as contas e os textos ----
+const comum = rodar("comum/formato.ts", ["numero", "plural"], { Intl });
+const lanc = rodar("financeiro/lancamentos.ts", ["emReais", "folhaTxt", "nomeDoMes"], { pedir: () => null, qs: () => "" });
+const P = rodar("financeiro/painel.ts", ["numerosDaCongregacao", "tarefasDaCongregacao", "numerosDaArea", "linhasDaArea", "numerosDaGeral", "tarefasDaGeral", "tarefasDoConselho", "listaCurta"],
+  { ...comum, ...lanc, numerosDoConselho: () => [{ valor: "9", rotulo: "Notas de janeiro", tom: "" }, { valor: "4", rotulo: "Esperando você", tom: "ouro" }] });
+const peca = (dados, erro = "") => ({ dados, erro });
+const LENDO = peca(null), CAIU = peca(null, "O servidor teve um problema agora.");
+const cong = (o = {}) => ({ id: 2, nome: "Vila Nova", ultimoLancamento: null, lancadoNoMes: 0, folhasNoMes: 0, agora: { bloco: 1401, folha: 70051 }, precisa: [], entrega: null, ...o });
+const rep = (o = {}) => ({ congregacao: { id: 2, nome: "Vila Nova", area: "Área 2" }, hoje: "2027-01-12", mes: "2027-01-01", naGeral: 0, comEla: 0, fechado: false, esperando: null,
+  proximo: { lancado: 0, periodo: "01 a 12/01" }, ...o });
+const titulos = (l) => l.map((t) => t.titulo);
+
+describe("o Painel da congregação", () => {
+  test("no primeiro dia, com o bloco na mão: diz por onde começar, pelo número do recibo", () => {
+    igual(P.tarefasDaCongregacao({ lanc: cong(), rep: rep({ hoje: "2027-01-01" }), livres: 50, hoje: "2027-01-01" }), [
+      { chave: "comecar", tom: "verde", icone: "planilha", titulo: "Nenhum lançamento em janeiro ainda", sub: "comece pelo recibo 70.051", rota: { tela: "lancamentos" } }]);
+  });
+  test("sem bloco: é a primeira coisa, e não manda lançar", () => {
+    igual(titulos(P.tarefasDaCongregacao({ lanc: cong({ agora: null }), rep: rep(), livres: 0, hoje: "2027-01-12" })), ["Sem bloco de recibo para lançar"]);
+  });
+  test("o bloco acabando: até 10 recibos em branco avisa; com 11, não", () => {
+    const de = (livres) => titulos(P.tarefasDaCongregacao({ lanc: cong({ folhasNoMes: 40 }), rep: rep(), livres, hoje: "2027-01-12" }));
+    igual(de(11), []);
+    igual(de(10), ["Só 10 recibos em branco"]);
+    igual(de(1), ["Só 1 recibo em branco"]);
+  });
+  test("o que falta nos lançamentos (o texto do servidor) e o repasse a mandar", () => {
+    const l = P.tarefasDaCongregacao({ lanc: cong({ folhasNoMes: 5, precisa: ["1 dízimo por Pix para ligar", "2 folhas sem destino"] }),
+      rep: rep({ proximo: { lancado: 123456, periodo: "01 a 12/01" } }), livres: 45, hoje: "2027-01-12" });
+    igual(titulos(l), ["1 dízimo por Pix para ligar", "2 folhas sem destino", "Repasse a mandar: R$ 1.234,56"]);
+    igual(l.map((t) => t.rota), [{ tela: "lancamentos" }, { tela: "lancamentos" }, { tela: "repasses" }]);
+    expect(l[2].sub).toBe("o que foi lançado de 01 a 12/01");
+  });
+  test("o mês anterior sem o último repasse vem primeiro, e não repete o repasse a mandar", () => {
+    const l = P.tarefasDaCongregacao({ lanc: cong({ folhasNoMes: 3, precisa: ["1 folha sem destino"] }), rep: rep({ hoje: "2027-02-04", proximo: { lancado: 5000, periodo: "21 a 31/01" } }),
+      livres: 30, hoje: "2027-02-04" });
+    igual(titulos(l), ["Falta fechar janeiro: mandar o último repasse", "1 folha sem destino"]);
+    expect(l[0].sub).toBe("R$ 50,00 ainda não foram mandados");
+  });
+  test("com o repasse esperando a Geral, nada a mandar", () => {
+    igual(P.tarefasDaCongregacao({ lanc: cong({ folhasNoMes: 3 }), rep: rep({ hoje: "2027-02-04", esperando: { lancado: 9000 }, proximo: null }), livres: 30, hoje: "2027-02-04" }), []);
+  });
+  test("os números: os do servidor; lendo, o lugar fica à espera; o que falhou, um traço, sem derrubar os outros", () => {
+    const n = (r, l, b) => P.numerosDaCongregacao({ rep: r, lanc: l, livres: b }).map((x) => x.valor);
+    igual(n(peca(rep({ naGeral: 1009800, comEla: 152000, proximo: { lancado: 490000, periodo: "" } })), peca(cong()), peca(12)), ["R$ 10.098,00", "R$ 4.900,00", "R$ 1.520,00", "12"]);
+    igual(n(LENDO, LENDO, peca(12)), [null, null, null, "12"]);
+    igual(n(CAIU, peca(cong()), peca(12)), ["—", "—", "—", "12"]);
+    expect(P.numerosDaCongregacao({ rep: peca(rep({ esperando: { lancado: 9000 }, proximo: null })), lanc: peca(cong()), livres: peca(1) })[1])
+      .toMatchObject({ valor: "R$ 90,00", rotulo: "esperando a Geral conferir" });
+  });
+});
+
+const area = (congregacoes) => ({ mes: "2027-01-01", congregacoes, resumo: { congregacoes: congregacoes.length, lancaram: 1, total: 700000, precisam: 1 } });
+const linhaRep = (id, texto, tom, o = {}) => ({ id, nome: "", comoRepassa: null, repasses: "0", situacao: { texto, tom }, recebidoNoMes: 0, comEla: 0, aConferir: false, ...o });
+
+describe("o Painel da área", () => {
+  const l = area([cong({ id: 3, nome: "Betel" }), cong({ id: 4, nome: "Monte Sião", agora: null }), cong({ id: 5, nome: "Rosa de Saron", precisa: ["2 folhas sem destino"] }), cong({ id: 6, nome: "Vila Nova" })]);
+  const r = { mes: "2027-01-01", hoje: "2027-01-12", congregacoes: [linhaRep(3, "nenhum repasse ainda", "neutro"), linhaRep(4, "nenhum repasse ainda", "neutro"), linhaRep(5, "falta o último", "azul"), linhaRep(6, "atrasado", "verm")] };
+  test("cada congregação com o que está pendente, as pendentes primeiro", () => {
+    igual(P.linhasDaArea(l, r).map((x) => [x.nome, x.pendente, x.emDia]), [["Monte Sião", "sem bloco de recibo", false], ["Rosa de Saron", "2 folhas sem destino", false],
+      ["Vila Nova", "o último repasse do mês", false], ["Betel", "nada pendente", true]]);
+  });
+  test("sem os repasses (a leitura falhou), as linhas continuam, sem a etiqueta", () => {
+    const x = P.linhasDaArea(l, null);
+    expect(x).toHaveLength(4);
+    expect(x.every((y) => y.repasse === null)).toBe(true);
+  });
+  test("os números", () => igual(P.numerosDaArea({ lanc: peca(l), rep: peca(r) }).map((x) => [x.valor, x.rotulo]),
+    [["R$ 7.000,00", "lançado em janeiro"], ["1 de 4", "já lançaram no mês"], ["1", "sem bloco de recibo"], ["0", "repasses esperando a Geral"]]));
+});
+
+describe("o Painel da Tesouraria Geral", () => {
+  const nada = { aceitar: [], presidente: [], pagar: [], feitas: [], limite: null };
+  const aber = (o = {}) => ({ nivel: "geral", hoje: "2027-01-01", saldoEm: "31/12/2026", gerais: [], congregacoes: [], faltam: 0, opcoes: [], departamentos: [], ...o });
+  test("tudo em dia: nada a fazer", () => igual(P.tarefasDaGeral({ lanc: area([cong({ folhasNoMes: 1 })]), rep: { congregacoes: [linhaRep(2, "falta o último", "azul")] }, desp: nada, aber: aber() }), []));
+  test("o repasse de cada congregação abre nela; as despesas; as congregações sem bloco; os saldos de abertura por último", () => {
+    const l = P.tarefasDaGeral({
+      lanc: area([cong({ agora: null }), cong({ id: 3, nome: "Betel", agora: null }), cong({ id: 4, nome: "Monte Sião", agora: null }), cong({ id: 5, nome: "Sede" })]),
+      rep: { congregacoes: [linhaRep(5, "falta o último", "azul", { nome: "Sede", aConferir: true })] },
+      desp: { ...nada, aceitar: [{ congregacao: "Betel" }, { congregacao: "Betel" }], pagar: [{ congregacao: "Sede" }] },
+      aber: aber({ faltam: 3, gerais: [{ nome: "Tesouro Geral", saldo: null }, { nome: "Convenção", saldo: { valor: 1 } }] })
+    });
+    igual(l.map((t) => [t.titulo, t.sub]), [
+      ["3 congregações sem bloco de recibo", "Vila Nova, Betel e mais 1"],
+      ["Repasse de Sede para conferir", "confira a espécie e o Pix e dê o recibo"],
+      ["2 despesas para aceitar", "Betel"], ["1 despesa para pagar", "Sede"],
+      ["3 congregações sem o saldo de abertura", "falta também o de Tesouro Geral"]]);
+    igual(l[1].rota, { tela: "repasses", congregacao: 5 });
+    igual(l[0].rota, { tela: "blocos", aba: "livro" });
+  });
+  test("a que espera o Presidente só é tarefa para ele", () => {
+    const de = (ehPresidente) => titulos(P.tarefasDaGeral({ lanc: null, rep: null, desp: { ...nada, presidente: [{ congregacao: "Sede" }], ehPresidente }, aber: null }));
+    igual(de(false), []);
+    igual(de(true), ["1 despesa para o Presidente autorizar"]);
+  });
+  test("os números", () => {
+    igual(P.numerosDaGeral({ lanc: peca(area([cong()])), rep: peca({ congregacoes: [linhaRep(2, "", "azul", { aConferir: true })] }), desp: CAIU }).map((x) => [x.valor, x.rotulo]),
+      [["R$ 7.000,00", "lançado em janeiro"], ["1 de 1", "congregações que já lançaram"], ["1", "repasse para conferir"], ["—", "despesas para aceitar"]]);
+  });
+});
+
+describe("o Painel do Conselho Fiscal", () => {
+  const f = (o = {}) => ({ mes: "2027-01", notas: [], correcoesPedidas: [], ...o });
+  const nota = (possoConferir, esperaNota = false) => ({ possoConferir, esperaNota });
+  test("nada esperando", () => igual(P.tarefasDoConselho(f({ notas: [nota(false)] })), []));
+  test("as notas, a correção, o voto final e a reabertura", () => igual(titulos(P.tarefasDoConselho(f({ notas: [nota(true), nota(true), nota(false)],
+    correcoesPedidas: [{ possoVotar: true }, { possoVotar: false }], final: { possoVotar: true, votos: [] }, ultimoFechado: { mes: "2026-12", reabertura: { situacao: "PEDIDA" } } }))),
+  ["2 notas de janeiro para conferir", "1 pedido de correção para votar", "O fechamento de janeiro espera o seu voto", "Pedido para reabrir dezembro"]));
+});
+
+test("a lista curta de nomes: dois e quantos mais, sem repetir", () => {
+  expect(P.listaCurta(["A"])).toBe("A");
+  expect(P.listaCurta(["A", "B", "A"])).toBe("A e B");
+  expect(P.listaCurta(["A", "B", "C", "D"])).toBe("A, B e mais 2");
+});
+
+test("nenhum texto do Painel fala do número da capa nem do bloco (só o número do recibo)", () => {
+  for (const a of ["financeiro/painel.ts", "financeiro/telas/Painel.svelte"]) {
+    const src = fs.readFileSync(path.join(SRC, a), "utf8");
+    expect(src).not.toMatch(/\bcapa\b/i);
+    expect(src).not.toMatch(/agora\.bloco|Bloco \$\{/);
+  }
+});

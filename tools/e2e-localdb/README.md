@@ -591,3 +591,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **Completar a ficha na hora de pôr no cargo (#325, sem migração)**, sobre a base com a importação do ensaio (`e1900-importada`, 5.987 pessoas):
+  `e2e-325-completar-no-cargo` (a busca por parte do nome, sem acento, com quem falta completar, e o tempo dela; a ficha para completar; completar e pôr no
+  cargo; a posse recusada depois, com a ficha guardada; quem põe e não completa; o alcance de cada nível): **32/32**.

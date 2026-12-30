@@ -61,6 +61,18 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 
 - **Pôr no cargo:** escolha o cargo, procure a pessoa e confirme. O sistema pode pedir que você confirme de novo quem
   é (a confirmação reforçada, quando a última passou de 10 minutos).
+- **Quem ainda não tem a ficha completa** (veio da planilha do sistema antigo) também aparece na busca, com o aviso "falta
+  completar a ficha". Não precisa sair da tela:
+  1. Em **Quem**, escreva parte do nome ou a matrícula. Cada pessoa vem com a matrícula, a congregação e a situação.
+  2. Toque no nome. Abrem ali mesmo os campos que faltam: a situação, como entrou e quando entrou. O que veio na planilha já
+     está escrito.
+  3. Confira e toque em **Completar a ficha e pôr no cargo**. O sistema faz as duas coisas, uma depois da outra.
+  - Se a ficha ficar completa e o cargo for recusado (menos de 90 dias de membro, por exemplo), a tela diz o motivo. A ficha
+    não se perde.
+  - Quem põe no cargo mas não cuida do cadastro vê a quem pedir para completar.
+  - Em **Trocar o pastor** e em **Área nova**, a pessoa aparece com o cadeado e o lugar onde completar: lá não se completa.
+  - Exemplo: a Geral procura "maria exemplo", acha as três da igreja toda, escolhe a de Vila Exemplo, confere "membro em
+    comunhão, por batismo, em 12/05/2010" e toca no botão. Ela sai com a ficha completa e o cargo.
 - **Quem põe:** o dirigente põe a diretoria da congregação dele; o pastor de área, a diretoria da área e os dirigentes
   (e, na congregação sem dirigente, também a diretoria dela). A **Secretaria Geral põe qualquer cargo**, em qualquer
   congregação e área, sem precisar esperar o dirigente nem o pastor de área.

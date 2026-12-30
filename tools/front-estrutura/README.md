@@ -55,6 +55,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   painel, e o "Começa em" de hoje; e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
 - `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
   tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
+- `completar` (#325, também a 1366 px): a busca de pôr no cargo com quem falta completar a ficha, os campos no mesmo quadro, o botão que completa e põe no
+  cargo, a posse recusada com a ficha já completa, a quem pedir e os 90 dias.
 - `confirmar` (#242, também a 1280 px): o cargo da Geral que já existia, no painel: o "Confirmar" em dois toques (o 1º só pergunta), o pedido que sai uma vez
   só, quem não dá os acessos (só o aviso, sem o botão) e o "espera a confirmação" em Perfis de acesso.
 - `tirar` (#271, também a 1280 px): o "Tirar ›" da diretoria (quem está e quem vai começar), de "Quem tem este cargo" e do aviso do painel; o motivo, a

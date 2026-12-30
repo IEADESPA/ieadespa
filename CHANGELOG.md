@@ -4,6 +4,12 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Pôr no cargo sem sair da tela (#325):** na hora de pôr alguém num cargo, a busca acha a pessoa por parte do nome ou pela matrícula, mostra
+  a congregação e a situação de cada uma e inclui quem veio da planilha e ainda não tem a ficha completa. Escolhida a pessoa, os
+  campos que faltam abrem ali mesmo, e um botão só completa a ficha e põe no cargo. Não é mais preciso ir antes à fila do cadastro.
+
 ## 29/12/2026
 
 - **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a

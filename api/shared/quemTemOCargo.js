@@ -11,7 +11,7 @@
 // "Dada de novo" se lê em CriadoEm: em Permissões, tirar e dar outra vez faz uma linha nova; só alterar a que já existe não muda essa data.
 // Nos dois, só quem está ATIVO no rol. Quem está nos dois cadastros aparece uma vez, com o cargo da Estrutura.
 const { sql } = require("./db");
-const { HOJE_BRASILIA_SQL, acessoVigente, diaBrasiliaSql } = require("./dataBrasilia");
+const { hojeBrasilia, HOJE_BRASILIA_SQL, acessoVigente, diaBrasiliaSql } = require("./dataBrasilia");
 const regras = require("./estrutura");
 const { permissoesDosModulos } = require("./acessoPeloCargo");
 
@@ -98,4 +98,29 @@ async function dirigentesDeHoje(pool) {
   return nomes;
 }
 
-module.exports = { quemTemOCargo, dirigentesDeHoje };
+// #227, decisão do responsável de 30/12/2026 — quem entra na Câmara e no Colégio de Dirigentes pelo cargo posto na Estrutura: SÓ depois de aceitar o termo de
+// posse, que é a condição da investidura (Estatuto, Art. 57; Regimento, Art. 116-A, IV). O nome é o do papel do cadastro antigo, o que as listas já mostram.
+const NOME_NO_ORGAO = { [regras.CARGO_DIRIGENTE]: "Dirigente de Congregação", [regras.CARGO_PASTOR_DE_AREA]: "Pastor de Área" };
+
+/** Quem estava investido em algum dos `cargos` da congregação ou da área no `dia` (hoje, sem ele): o cargo já começado e não acabado, o termo deste mandato
+ *  aceito até esse dia, a pessoa ativa e com os 90 dias de membro. [{ membroId, nome, congregacao (o lugar), situacaoMembro, cargoOuFuncao }], uma linha por
+ *  mandato. `pedido`: um pedido novo. `membroId`: uma pessoa só. */
+async function investidosNoDia(pedido, { cargos, dia, membroId = null }) {
+  const noDia = dia || hojeBrasilia();
+  const r = await pedido.input("cargos", sql.NVarChar(200), JSON.stringify(cargos)).input("dia", sql.Date, noDia).input("membro", sql.Int, membroId).query(`
+    IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.EstruturaTermos', N'U') IS NOT NULL
+    SELECT em.MembroId, m.Nome, m.SituacaoMembro, CONVERT(char(10), m.DataAdmissao, 23) AS DataAdmissao, ec.Nome AS Cargo, COALESCE(c.Nome, ar.Nome) AS Congregacao,
+      ${diaBrasiliaSql("t.AceitoEm")} AS Aceito
+    FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId AND ec.Nivel = em.EscopoTipo
+    JOIN MembroReferencia m ON m.MembroId = em.MembroId AND m.Status = N'ATIVO'
+    LEFT JOIN EstruturaTermos t ON t.MandatoId = em.MandatoId
+    LEFT JOIN Congregacoes c ON em.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = em.EscopoId
+    LEFT JOIN Areas ar ON em.EscopoTipo = N'AREA' AND ar.AreaId = em.EscopoId
+    WHERE em.EscopoTipo IN ${LUGARES} AND ec.Nome IN (SELECT value FROM OPENJSON(@cargos)) AND (@membro IS NULL OR em.MembroId = @membro)
+      AND em.Inicio <= @dia AND em.Fim >= @dia AND (em.EncerradoEm IS NULL OR em.EncerradoEm > @dia)
+    ORDER BY em.MandatoId`);
+  return (r.recordset || []).filter((x) => x.Aceito && x.Aceito <= noDia && regras.tempoDeMembro(x.DataAdmissao, noDia).pode)
+    .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, congregacao: x.Congregacao, situacaoMembro: x.SituacaoMembro, cargoOuFuncao: NOME_NO_ORGAO[x.Cargo] || x.Cargo }));
+}
+
+module.exports = { quemTemOCargo, dirigentesDeHoje, investidosNoDia };

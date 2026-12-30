@@ -15,6 +15,8 @@ const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const cargosDaGeral = require("./cargosDaGeral");
+const { investidosNoDia } = require("./quemTemOCargo");
+const { CARGO_DIRIGENTE } = require("./estrutura");
 const escada = require("./escada");
 const escadaDb = require("./escadaDb");
 const habilitacao = require("./habilitacao");
@@ -142,6 +144,9 @@ async function caminhosNaCLI(pool, membroId) {
   const caminhos = r.recordset.map((l) => ({ via: l.via, orgaoSigla: l.via === "LIDERANCA" ? null : l.orgaoSigla, cargo: l.cargo || null }));
   // #227 — a cadeira também vem do cargo posto na Estrutura (quem está nos dois lugares, uma vez); o suplente não é titular (Estatuto Art. 15 §1º, II)
   const postos = (await cargosDaGeral.ocupantes(() => pool.request())).filter((p) => p.membroId === id && !caminhos.some((c) => c.via === "ASSENTO" && c.orgaoSigla === p.orgao));
+  // e o dirigente posto pela Estrutura, com o termo de posse aceito (a mesma regra da composição, em universo.js)
+  const [dirigente] = await investidosNoDia(pool.request(), { cargos: [CARGO_DIRIGENTE], membroId: id });
+  if (dirigente && !caminhos.some((c) => c.via === "LIDERANCA" && c.cargo === dirigente.cargoOuFuncao)) caminhos.push({ via: "LIDERANCA", orgaoSigla: null, cargo: dirigente.cargoOuFuncao });
   return caminhos.concat(postos.map((p) => ({ via: "ASSENTO", orgaoSigla: p.orgao, cargo: p.cadeira }))).filter((c) => !(c.via === "ASSENTO" && cargosDaGeral.ehSuplente(c.orgaoSigla, c.cargo)));
 }
 

@@ -96,3 +96,4 @@
 | 29/12/2026 | #227 | Só o pedaço das reuniões: a Diretoria e o Conselho Fiscal contam quem está no cargo pela Estrutura; publica depois da abertura (a #227 inteira foi estimada em 8 h) | — | ~0,4 | — |
 | 28/12/2026 | #282 | A reunião conta só quem é do órgão naquele dia (com o portão de 30/12, junto da #227); entra com ela | 2,0 | ~0,3 | −1,7 |
 | 30/12/2026 | #227 | As correções do portão: a Câmara, a Comissão de Finanças, as cadeiras e a reunião pelo dia dela | — | ~1,0 | — |
+| 30/12/2026 | #227 | O dirigente posto pela Estrutura entra na Câmara e no Colégio de Dirigentes com o termo aceito | — | ~0,4 | — |

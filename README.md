@@ -170,7 +170,7 @@ que faz o cálculo de conflito de reunião do parágrafo acima funcionar. O card
 **Sem cadastro duplicado:** o titular da Diretoria, do Conselho Fiscal ou do CEI (pela
 Estrutura ou por Órgãos; o suplente, não: Art. 15 §1º, II) entra na composição da CLI
 **automaticamente** por causa do cargo, sem cadastrar de novo na CLI. Cadeira direto na CLI só faz sentido
-pra quem não tem órgão próprio (Dirigente de Congregação, Líder Geral). E o mais
+pra quem não tem outro caminho (o dirigente posto pela Estrutura entra ao aceitar o termo). E o mais
 importante: `Assentos` só existe pra cargo **eletivo/nomeado** de posse individual
 (Diretoria = 10 pessoas fixas — Art. 29; Conselho Fiscal = 6 — Art. 43; CEI = 9 —
 Art. 88; 1 Dirigente por Congregação) — nunca pra Assembleia (universo 100%

@@ -27,6 +27,8 @@ const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
 const cargosDaGeral = require("./cargosDaGeral");
+const { investidosNoDia } = require("./quemTemOCargo");
+const { CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA } = require("./estrutura");
 const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // #282 — a cadeira (Assentos a) que vale hoje, no dia de Belém: aberta, já começada e com o mandato por vencer.
@@ -34,6 +36,7 @@ const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBras
 const noDia = (dia) => (dia ? "@dia" : HOJE_BRASILIA_SQL);
 const cadeiraValendo = (dia) => `${dia ? "(a.DataFim IS NULL OR a.DataFim > @dia)" : "a.DataFim IS NULL"} AND ${cadeiraComecou("a", noDia(dia))}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${noDia(dia)})`;
+const umaVez = (lista) => [...new Map(lista.map((m) => [Number(m.membroId), m])).values()];   // cada pessoa uma vez (fica a última linha dela)
 const pedirNoDia = (pool, dia) => (dia ? pool.request().input("dia", sql.Date, dia) : pool.request());
 
 // #227 — O SUPLENTE DO CONSELHO FISCAL E O DO CEI NA REUNIÃO, a regra num ponto só. `false`: ele só conta quando substitui um titular (pode registrar a presença e entra
@@ -90,7 +93,8 @@ async function membrosComCartaMudancaEmitida(pool) {
 // 'CONGREGACAO' ou 'DEPARTAMENTO'), sem Assento — Dirigente de Congregação
 // (v2.7 item 1) e Líder Geral de Departamento/Secretaria (v2.7 item 2): a
 // Secretaria já mantém quem ocupa esses papéis pra dar acesso de login, então
-// a CLI só lê essa mesma fonte, sem recadastro.
+// a CLI só lê essa mesma fonte, sem recadastro. O dirigente posto pela Estrutura
+// entra também, só depois de aceitar o termo de posse (30/12/2026, #227).
 async function composicaoCLI(pool, orgaoIdCLI, dia) {
   const porOrdenacao = await pool.request().query(`
     SELECT m.MembroId AS membroId, m.Nome AS nome, c.Nome AS congregacao, m.SituacaoMembro AS situacaoMembro,
@@ -129,7 +133,7 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
   // cada pessoa uma vez, mesmo com duas cadeiras ou nos dois cadastros
   const titulares = porFuncao.recordset.concat(daEstrutura)
     .filter(m => !idsPorOrdenacao.has(m.membroId) && !cargosDaGeral.ehSuplente(m.orgaoOrigemSigla, m.cargoOuFuncao));
-  const comFuncao = [...new Map(titulares.map(m => [Number(m.membroId), m])).values()]
+  const comFuncao = umaVez(titulares)
     .map(m => Object.assign({}, m, { viaOrdenacao: false, viaFuncao: true, cargoMinisterial: null }));
   const idsPorFuncao = new Set(comFuncao.map(m => m.membroId));
 
@@ -164,7 +168,8 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
     )
     AND ${acessoVigente("l", noDia(dia))}
   `);
-  const comLiderancaPorEscopo = porLiderancaEscopo.recordset
+  const dirigentes = (await investidosNoDia(pool.request(), { cargos: [CARGO_DIRIGENTE], dia })).map(m => ({ ...m, orgaoOrigemNome: null, orgaoOrigemId: null }));
+  const comLiderancaPorEscopo = umaVez(dirigentes.concat(porLiderancaEscopo.recordset))
     .filter(m => !idsPorOrdenacao.has(m.membroId) && !idsPorFuncao.has(m.membroId))
     .map(m => Object.assign({}, m, { viaOrdenacao: false, viaFuncao: true, cargoMinisterial: null }));
 
@@ -183,7 +188,10 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
 // mecanismo de "sem Assento manual" já usado pela CLI (porLiderancaEscopo),
 // só que aqui é a composição INTEIRA do órgão, não um dos três caminhos.
 // É consultivo (não delibera vinculante) — não precisa das camadas de
-// Ordenação/Assento por Função que a CLI tem.
+// Ordenação/Assento por Função que a CLI tem. Quem foi posto nesses cargos pela
+// Estrutura entra só com o termo aceito, como na CLI: o do dirigente é condição
+// da investidura (Estatuto, Art. 57); o Regimento não fala do termo do pastor de
+// área, e a mesma regra para ele é escolha nossa (30/12/2026, #227).
 async function composicaoColegioDirigentes(pool, dia) {
   const result = await pedirNoDia(pool, dia).query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome,
@@ -200,7 +208,7 @@ async function composicaoColegioDirigentes(pool, dia) {
     )
     AND ${acessoVigente("l", noDia(dia))}
   `);
-  return result.recordset;
+  return umaVez((await investidosNoDia(pool.request(), { cargos: [CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA], dia })).concat(result.recordset));
 }
 
 // v8.1 — `opcoes.magnaAFM`: na Sessão Magna da AFM (Regimento Art. 69, integrada à reunião da CLI) esperam-se duas turmas ao mesmo tempo — quem compõe a CLI E todo
@@ -307,9 +315,9 @@ async function lugaresDoOrgao(pool, orgao, dia) {
   `);
   const lugares = porAssento.recordset.concat(await postosPelaEstrutura(pool, orgao.sigla, dia));
   const suplente = (m) => !REGRAS.suplenteSempreConta && cargosDaGeral.ehSuplente(orgao.sigla, m.cargoOuFuncao);
-  const umaVez = (lista) => new Map(lista.map((m) => [Number(m.membroId), m]));
   const titulares = umaVez(lugares.filter((m) => !suplente(m)));
-  return { titulares: [...titulares.values()], suplentes: [...umaVez(lugares.filter((m) => suplente(m) && !titulares.has(Number(m.membroId)))).values()] };
+  const ehTitular = new Set(titulares.map((m) => Number(m.membroId)));
+  return { titulares, suplentes: umaVez(lugares.filter((m) => suplente(m) && !ehTitular.has(Number(m.membroId)))) };
 }
 
 // Os suplentes do órgão no dia da reunião ([] onde não há): [{ membroId, nome, congregacao, podeVir }]. `podeVir`: em comunhão e sem disciplina hoje.

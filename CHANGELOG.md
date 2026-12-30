@@ -10,6 +10,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   sozinho na Câmara de Liderança e na Comissão de Finanças, e aparece na lista das cadeiras e em "Meus órgãos". Na lista, no lugar do
   "Encerrar", vem escrito "pela Estrutura": o cargo se tira lá. O suplente não entra na Câmara, como diz o Estatuto.
 
+- **O dirigente entra na Câmara depois de aceitar o termo de posse (#227):** quem foi posto como dirigente pela Estrutura passa a contar
+  na Câmara de Liderança e no Colégio de Dirigentes no dia em que o cargo já começou e o termo está aceito. O presbítero, o evangelista e
+  o pastor já estão na Câmara e continuam contando, com ou sem o termo, uma vez só.
+
 - **A diretoria de 2027 com a de 2026 ainda aberta (#227):** dá para pôr o nome do ano que vem quando a cadeira antiga, em Órgãos, acaba
   antes do dia em que ele começa. A cadeira sem data de fim continua pedindo para ser encerrada antes.
 

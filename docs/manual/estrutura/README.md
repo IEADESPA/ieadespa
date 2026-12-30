@@ -170,6 +170,11 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
   - **A lista das cadeiras** mostra também quem está na Diretoria e no Conselho pela Estrutura, com "pela Estrutura" no lugar do
     "Encerrar". Os titulares entram sozinhos na Câmara de Liderança (CLI) e, os do Conselho e os tesoureiros, na Comissão de
     Finanças; os suplentes, não.
+  - **O dirigente da congregação** entra na Câmara e no Colégio de Dirigentes depois de aceitar o termo de posse, a partir do dia em
+    que o cargo começa. Quem é presbítero, evangelista ou pastor já está na Câmara e conta com ou sem o termo, uma vez só. Exemplo: o
+    irmão João, que não é obreiro, foi posto como dirigente para 01/01 e aceitou o termo em 05/01: ele conta na Câmara a partir de
+    05/01. O pastor de área entra no Colégio do mesmo jeito. O termo é de cada ano: sem aceitar
+    o novo, o dirigente que não é obreiro deixa de contar em 01/01.
   - **A reunião da Diretoria e do Conselho Fiscal** conta quem está no cargo pelos dois lugares, cada pessoa uma vez. Quem foi
     posto com "Começa em 01/01" conta a partir desse dia; quem espera a confirmação ainda não conta.
   - **O suplente do Conselho Fiscal ou do Conselho de Ética** só conta quando vem no lugar de um titular: ele registra a presença

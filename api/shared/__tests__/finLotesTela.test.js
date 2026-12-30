@@ -28,7 +28,7 @@ const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 
 // como o servidor conta (LINHA_DO_LOTE): "criados" são os blocos que chegaram (os que vieram de verdade, r28); "esperando", os que existem e ainda não chegaram
 const lote = (o) => ({ id: 3, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, pedidos: 200, criados: 0, esperando: 200, pulados: 0, entregues: 0,
-  menorFolha: 70001, maiorFolha: 80000, chegadas: 0, cadastro: "2026-01-10", ...o });
+  menorFolha: 70001, maiorFolha: 80000, chegadas: 0, cadastro: "2026-01-10", jaEstavam: 0, ...o });
 
 describe("o número da folha e do bloco (a conta do desenho)", () => {
   test("o bloco sai da primeira folha: 80.001 → 1.600, 80.051 → 1.601, 70.051 → 1.401", () => {
@@ -106,7 +106,7 @@ describe("os lotes (r27, “Os lotes”), com a chegada da r28", () => {
 
 describe("o quadro do lote na lista dos blocos (r17; m1 do portão): o pedido, o que chegou e os pulados", () => {
   const q = (o) => ({ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 0, blocosChegaram: 0,
-    folhasFaltam: 10000, pulados: 0, ...o });
+    folhasFaltam: 10000, pulados: 0, jaEstavam: 0, ...o });
   test("como o desenho escreve: nada chegou, uma parte e tudo", () => {
     expect(T.textoDoQuadro(q({}))).toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Ainda não chegou nenhuma folha; faltam 10.000.");
     expect(T.textoDoQuadro(q({ folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000 }))).toBe("Primeira folha 60.001 → o sistema numera os 200 blocos. Chegaram 5.000 folhas (100 blocos); faltam 5.000.");

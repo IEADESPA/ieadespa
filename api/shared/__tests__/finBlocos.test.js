@@ -326,8 +326,8 @@ describe("a devolução completa ou parcial (regra de 24/11/2026)", () => {
     expect(regra.recusaDaDevolucaoCompleta).toBeUndefined();
   });
   test("a mensagem da devolução parcial: as folhas que voltam livres (a r30), no plural e no singular", () => {
-    expect(regra.mensagemDaParcial(1288, 64436, 64450)).toBe("Bloco 1.288 de volta, parcial: as folhas 64.436 a 64.450 estão livres para outra entrega.");
-    expect(regra.mensagemDaParcial(1288, 64450, 64450)).toBe("Bloco 1.288 de volta, parcial: a folha 64.450 está livre para outra entrega.");
+    expect(regra.mensagemDaParcial(1288, 64436, 64450)).toBe("Bloco 64.401 a 64.450 de volta, parcial: as folhas 64.436 a 64.450 estão livres para outra entrega.");
+    expect(regra.mensagemDaParcial(1288, 64450, 64450)).toBe("Bloco 64.401 a 64.450 de volta, parcial: a folha 64.450 está livre para outra entrega.");
   });
   test("a parcial com inexistentes (resposta dele, 24/11/2026): as do fim ficam fora das livres; as do meio, ditas", () => {
     expect(regra.faixaLivre(70140, 70150, [70150])).toEqual({ de: 70140, ate: 70149, menos: [] });
@@ -335,20 +335,20 @@ describe("a devolução completa ou parcial (regra de 24/11/2026)", () => {
     expect(regra.faixaLivre(70240, 70250, [70247, 70245])).toEqual({ de: 70240, ate: 70250, menos: [70245, 70247] });
     expect(regra.faixaLivre(70240, 70250, [70245, 70250])).toEqual({ de: 70240, ate: 70249, menos: [70245] });
     expect(regra.faixaLivre(64436, 64450, [])).toEqual({ de: 64436, ate: 64450, menos: [] });
-    expect(regra.mensagemDaParcial(1402, 70140, 70149)).toBe("Bloco 1.402 de volta, parcial: as folhas 70.140 a 70.149 estão livres para outra entrega.");
+    expect(regra.mensagemDaParcial(1402, 70140, 70149)).toBe("Bloco 70.101 a 70.150 de volta, parcial: as folhas 70.140 a 70.149 estão livres para outra entrega.");
     expect(regra.mensagemDaParcial(1404, 70240, 70250, [70245]))
-      .toBe("Bloco 1.404 de volta, parcial: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres para outra entrega.");
+      .toBe("Bloco 70.201 a 70.250 de volta, parcial: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres para outra entrega.");
     expect(regra.mensagemDaParcial(1404, 70240, 70250, [70243, 70245, 70247]))
-      .toBe("Bloco 1.404 de volta, parcial: as folhas 70.240 a 70.250 (menos as 70.243, 70.245 e 70.247, inexistentes) estão livres para outra entrega.");
+      .toBe("Bloco 70.201 a 70.250 de volta, parcial: as folhas 70.240 a 70.250 (menos as 70.243, 70.245 e 70.247, inexistentes) estão livres para outra entrega.");
     expect(regra.mensagemJaVoltouParcial(1404, "2026-11-20", 70240, 70250, [70245]))
-      .toBe("O bloco 1.404 já voltou, parcial, em 20/11/2026: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres na Tesouraria Geral para outra entrega.");
+      .toBe("O bloco 70.201 a 70.250 já voltou, parcial, em 20/11/2026: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres na Tesouraria Geral para outra entrega.");
   });
 
   test("o bloco que já voltou em parte e está na Geral não volta de novo antes de sair (revisão m3: não é \"não saiu\")", () => {
     expect(regra.mensagemJaVoltouParcial(1288, "2026-11-20", 64436, 64450))
-      .toBe("O bloco 1.288 já voltou, parcial, em 20/11/2026: as folhas 64.436 a 64.450 estão livres na Tesouraria Geral para outra entrega.");
+      .toBe("O bloco 64.401 a 64.450 já voltou, parcial, em 20/11/2026: as folhas 64.436 a 64.450 estão livres na Tesouraria Geral para outra entrega.");
     expect(regra.mensagemJaVoltouParcial(1288, "2026-11-20", 64450, 64450))
-      .toBe("O bloco 1.288 já voltou, parcial, em 20/11/2026: a folha 64.450 está livre na Tesouraria Geral para outra entrega.");
+      .toBe("O bloco 64.401 a 64.450 já voltou, parcial, em 20/11/2026: a folha 64.450 está livre na Tesouraria Geral para outra entrega.");
   });
 });
 
@@ -519,8 +519,8 @@ describe("a folha digitada vai junto (portão da parte 2, I1)", () => {
     expect(regra.folhaForaDoBloco(null, b)).toBeNull();
     expect(regra.folhaForaDoBloco(70151, b)).toBeNull();
     expect(regra.folhaForaDoBloco(70200, b)).toBeNull();
-    expect(regra.folhaForaDoBloco(64436, b)).toBe("A folha 64.436 não é do bloco 1.403: confira o número.");
-    expect(regra.folhaForaDoBloco(70201, b)).toBe("A folha 70.201 não é do bloco 1.403: confira o número.");
+    expect(regra.folhaForaDoBloco(64436, b)).toBe("A folha 64.436 não é do bloco 70.151 a 70.200: confira o número.");
+    expect(regra.folhaForaDoBloco(70201, b)).toBe("A folha 70.201 não é do bloco 70.151 a 70.200: confira o número.");
   });
 });
 describe("a recusa da saída do bloco que já está entregue (portão da parte 2, M3)", () => {
@@ -528,10 +528,10 @@ describe("a recusa da saída do bloco que já está entregue (portão da parte 2
     const b = { numero: 1403, congregacao: "Vila Nova", entregueEm: "2026-11-02" };
     expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 0 })).toEqual({ conflito: true, mensagem: "Este bloco acabou de sair por outra pessoa. Confira o livro." });
     expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 9 })).toEqual({ conflito: true, mensagem: "Este bloco acabou de sair por outra pessoa. Confira o livro." });
-    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 10 })).toEqual({ conflito: false, mensagem: "O bloco 1.403 já saiu: está com Vila Nova desde 02/11/2026." });
-    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 60 * 24 * 21 })).toEqual({ conflito: false, mensagem: "O bloco 1.403 já saiu: está com Vila Nova desde 02/11/2026." });
+    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 10 })).toEqual({ conflito: false, mensagem: "O bloco 70.151 a 70.200 já saiu: está com Vila Nova desde 02/11/2026." });
+    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: 60 * 24 * 21 })).toEqual({ conflito: false, mensagem: "O bloco 70.151 a 70.200 já saiu: está com Vila Nova desde 02/11/2026." });
     // sem a saída no livro (dado antigo, feito à mão): não é corrida
-    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: null })).toEqual({ conflito: false, mensagem: "O bloco 1.403 já saiu: está com Vila Nova desde 02/11/2026." });
+    expect(regra.recusaDaSaidaEntregue({ ...b, minutosDesdeASaida: null })).toEqual({ conflito: false, mensagem: "O bloco 70.151 a 70.200 já saiu: está com Vila Nova desde 02/11/2026." });
   });
 });
 
@@ -687,7 +687,7 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
     const r = await chamar({ acao: "lotes", token: GERAL() });
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ sucesso: true, proximaFolha: 75001, lotes: [{ id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, pedidos: 200, criados: 200, esperando: 0,
-      pulados: 100, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1, cadastro: "2026-01-10" }] });
+      pulados: 100, jaEstavam: 0, entregues: 6, menorFolha: 60001, maiorFolha: 75000, chegadas: 1, cadastro: "2026-01-10" }] });
     // o dia do cadastro em Belém (a chegada não vem antes dele)
     expect(mockConsultas.find((c) => /FROM FinLotesGrafica l/.test(c.sql)).sql).toMatch(/CONVERT\(char\(10\), DATEADD\(HOUR, -3, l\.CriadoEm\), 23\) AS Cadastro/);
   });
@@ -696,7 +696,7 @@ describe("a porta dos lotes e da chegada por faixas (#155): só a Tesouraria Ger
       BlocosChegaram: 200, Esperando: 0, NoPedido: 100 }]]);
     const r = await chamar({ token: GERAL() });
     expect(r.body.resumo).toEqual({ tipo: "lote", lote: { id: 3, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000,
-      folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 } });
+      folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100, jaEstavam: 0 } });
   });
   test("o lote que não existe: 404, a mesma mensagem", async () => {
     const r = await chamar({ acao: "lotes", query: { id: 999 }, token: GERAL() });

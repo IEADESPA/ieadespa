@@ -9,8 +9,9 @@ import type { EscopoTela } from "./tipos";
 /** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: vê os saldos de abertura e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
-/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
-export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
+/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada), e o registro dos blocos que
+ *  já estão com uma congregação (#316); só a Tesouraria Geral */
+export type TelaLote = { readonly parte: "cadastrar" | "ja-estavam" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =

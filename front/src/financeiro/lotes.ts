@@ -79,6 +79,9 @@ export function contaDoCadastro(l: CadastroLote): {
   };
 }
 
+/** #316: os blocos que as congregações já tinham quando o lote foi cadastrado */
+export const jaEstavamTxt = (n: number): string => (n === 1 ? "1 já estava numa congregação" : `${numero(n)} já estavam nas congregações`);
+
 /** um lote na lista "Os lotes" (r27), com a chegada da r28: a etiqueta (esperando a gráfica, os pulados ou todos chegaram) e o que dá para fazer.
  *  Marcar a chegada: enquanto não chegou o tanto pedido (a trava do pedido; decisão dele de 11/12/2026). Desfazer a chegada (fora do desenho,
  *  decisão dele de 11/12/2026): com a chegada marcada e nenhum bloco entregue (o servidor confere também as folhas registradas). Os blocos ›
@@ -90,8 +93,8 @@ export function situacaoDoLote(l: LoteDaGrafica): {
   const base = {
     titulo: `Lote ${l.serie} · ${numero(l.pedidos)} blocos`,
     folhas: `folhas ${faixaTxt(l.primeiraFolha, l.ultimaFolha)} · blocos ${blocosTxt(l)}`,
-    linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues`,
-    chegada: l.criados < l.pedidos,
+    linha: `${numero(l.criados)} chegaram · ${numero(l.entregues)} entregues${l.jaEstavam > 0 ? ` · ${jaEstavamTxt(l.jaEstavam)}` : ""}`,
+    chegada: l.criados + l.jaEstavam < l.pedidos,
     desfazer: (l.chegadas > 0 || l.criados > 0) && l.entregues === 0,
     blocos: l.chegadas > 0
   };
@@ -185,20 +188,28 @@ export function cruzamentoDasFaixas(faixas: readonly Faixa[], loteId: number, il
   return "";
 }
 
+/** as primeiras folhas dos blocos das faixas que chegam de verdade: sem os que já estavam com as congregações (#316) */
+export function blocosNovos(faixas: readonly Faixa[], jaEstavam: readonly Faixa[]): number[] {
+  const fora = new Set(jaEstavam.map((b) => b.primeiraFolha));
+  return faixas.flatMap((f) => Array.from({ length: (f.ultimaFolha - f.primeiraFolha + 1) / POR_BLOCO }, (_, i) => f.primeiraFolha + i * POR_BLOCO)).filter((p) => !fora.has(p));
+}
+
 /**
  * A trava do pedido (decisão dele de 11/12/2026, "travar e ter o desfazer"), com o texto do servidor (finBlocos.travaDoPedido): nada antes do
  * pedido; o lote não recebe mais blocos do que pediu; fora do pedido, só o que continua logo depois dele, até a última folha mais as puladas.
  * Os números que a gráfica pulou numa chegada anterior entram depois como os outros (a nota (2) da r28), dentro da mesma conta. "" = passa.
+ * Os que já estavam com as congregações (#316) não chegam de novo e, no pedido, contam como chegados.
  */
-export function travaDaChegada(l: LoteDaGrafica, faixas: readonly Faixa[]): string {
+export function travaDaChegada(l: LoteDaGrafica, faixas: readonly Faixa[], jaEstavam: readonly Faixa[] = []): string {
   const em = [...faixas].sort((a, b) => a.primeiraFolha - b.primeiraFolha);
-  const blocos = em.flatMap((f) => Array.from({ length: (f.ultimaFolha - f.primeiraFolha + 1) / POR_BLOCO }, (_, i) => f.primeiraFolha + i * POR_BLOCO));
+  const blocos = blocosNovos(em, jaEstavam);
+  if (!blocos.length) return "Os blocos destas faixas já estavam com as congregações: não há bloco novo para marcar.";
   const doPedido = `do pedido do lote (${faixaTxt(l.primeiraFolha, l.ultimaFolha)})`;
   const antes = em.find((f) => f.primeiraFolha < l.primeiraFolha);
   if (antes) return `A folha ${numero(antes.primeiraFolha)} vem antes ${doPedido}: confira as faixas.`;
-  const total = l.criados + blocos.length;
+  const total = l.criados + l.jaEstavam + blocos.length;
   if (total > l.pedidos) return `O pedido do lote foi de ${numero(l.pedidos)} blocos; com estas faixas, chegariam ${numero(total)}: confira as faixas.`;
-  // os que chegaram dentro do pedido: os que existem nele (o pedido menos os pulados) menos os que ainda esperam (esses estão sempre no pedido)
+  // os que chegaram dentro do pedido: os que existem nele (o pedido menos os pulados; os que já estavam com as congregações entram) menos os que ainda esperam (esses estão sempre no pedido)
   const noPedido = l.pedidos - l.pulados - l.esperando + blocos.filter((p) => p + POR_BLOCO - 1 <= l.ultimaFolha).length;
   const limite = l.ultimaFolha + (l.pedidos - noPedido) * POR_BLOCO;
   const longe = em.find((f) => f.ultimaFolha > limite);
@@ -293,12 +304,13 @@ export function linhasDaTrilha(trilha: readonly ItemTrilhaLote[], pedido: Faixa,
 export function textoDoQuadro(l: LoteGrafica | null): string {
   if (!l) return "";
   const base = `Primeira folha ${numero(l.primeiraFolha)} → o sistema numera os ${numero(l.blocos)} blocos.`;
-  if (l.folhasChegaram <= 0) return `${base} Ainda não chegou nenhuma folha; faltam ${numero(l.folhas)}.`;
-  if (l.folhasFaltam <= 0 && !l.pulados) return `${base} Chegaram as ${numero(l.folhas)} folhas.`;
+  const ja = l.jaEstavam > 0 ? `; ${jaEstavamTxt(l.jaEstavam)}` : "";
+  if (l.folhasChegaram <= 0) return `${base} Ainda não chegou nenhuma folha; faltam ${numero(l.folhasFaltam)}${ja}.`;
+  if (l.folhasFaltam <= 0 && !l.pulados && !ja) return `${base} Chegaram as ${numero(l.folhas)} folhas.`;
   const qtd = (n: number): string => (n === 1 ? "1 bloco" : `${numero(n)} blocos`);
   const faltam = l.folhasFaltam > 0 ? `; faltam ${numero(l.folhasFaltam)}` : "";
   const pulou = l.pulados > 0 ? `; a gráfica pulou ${qtd(l.pulados)}` : "";
-  return `${base} Chegaram ${numero(l.folhasChegaram)} folhas (${qtd(l.blocosChegaram)})${faltam}${pulou}.`;
+  return `${base} Chegaram ${numero(l.folhasChegaram)} folhas (${qtd(l.blocosChegaram)})${faltam}${pulou}${ja}.`;
 }
 
 // ---------------- o servidor ----------------

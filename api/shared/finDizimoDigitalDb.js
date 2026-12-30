@@ -16,7 +16,7 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
 const ambiente = require("./ambiente");
 const { criarNotificacao } = require("./notificacoes");
-const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
+const { abrirTransacao, pedidoNaTransacao, fecharTransacao, recusaUsadaAntes } = require("./finBlocosDb");
 const { FAIXAS } = require("./finLancamentosDb");
 const regraBlocos = require("./finBlocos");
 const L = require("./finLancamentos");
@@ -92,7 +92,7 @@ async function conferirFolha(pedirSql, { congregacaoId, congregacao, folha }) {
   const fx = (await pedirSql().input("c", sql.Int, congregacaoId).input("f", sql.Int, folha).query(`
     WITH faixas AS (${FAIXAS("s.CongregacaoId = @c")})
     SELECT TOP 1 fx.SaidaId, fx.BlocoId, fx.Numero FROM faixas fx WHERE fx.Aberta = 1 AND @f BETWEEN fx.De AND fx.Ate`)).recordset[0];
-  if (!fx) return { ok: false, mensagem: `A folha ${n} não é de um bloco em uso por ${congregacao}.` };
+  if (!fx) return { ok: false, mensagem: (await recusaUsadaAntes(pedirSql(), { folha, congregacaoId })) || `A folha ${n} não é de um bloco em uso por ${congregacao}.` };
   const x = (await pedirSql().input("f", sql.Int, folha).query(`
     SELECT (SELECT Destino FROM FinFolhas WHERE Folha = @f) AS Destino,
            (SELECT COUNT(*) FROM FinDizimosDigitais WHERE Folha = @f) AS Ligadas`)).recordset[0];

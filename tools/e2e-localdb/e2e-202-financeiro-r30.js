@@ -76,7 +76,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
 
   console.log("== a folha inexistente: marcar, ver, contar e desfazer ==");
   r = await POST(H, "folha", local, { folha: 70100, oQueAconteceu: "inexistente", observacao: "A gráfica não imprimiu a 50ª" });
-  ok(r.status === 200 && r.body.mensagem === "Folha 70.100 (50ª do bloco 1.401) registrada como inexistente.", "Vila Nova cataloga a 50ª do 1.401 como inexistente", r.body);
+  ok(r.status === 200 && r.body.mensagem === "Folha 70.100 (50ª do bloco 70.051 a 70.100) registrada como inexistente.", "Vila Nova cataloga a 50ª do 1.401 como inexistente", r.body);
   const f = await um(`SELECT Destino, Observacao, RegistradoPor FROM FinFolhas WHERE Folha = 70100`);
   ok(f && f.Destino === "INEXISTENTE" && f.Observacao === "A gráfica não imprimiu a 50ª" && f.RegistradoPor === TESOUREIRA_LOCAL, "guardada como INEXISTENTE, com a observação e quem registrou", f);
   r = await POST(H, "folha", local, { folha: 70099, oQueAconteceu: "inexistente", observacao: "  " });
@@ -94,7 +94,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   ok(r.body.primeiraEmBranco === 70051, "o rastreio procura a primeira em branco ignorando a 50ª inexistente", r.body.primeiraEmBranco);
   // resposta dele: a inexistente só se marca com o bloco já entregue, onde as outras exceções se marcam (nada de marcar antes da entrega)
   r = await POST(H, "folha", geral, { folha: 70200, oQueAconteceu: "inexistente", observacao: "A gráfica não imprimiu" });
-  ok(r.status === 422 && r.body.mensagem === "O bloco 1.403 ainda está na Tesouraria Geral: a folha só tem destino depois da entrega.", "a Geral não marca a inexistente antes da entrega", r.body);
+  ok(r.status === 422 && r.body.mensagem === "O bloco 70.151 a 70.200 ainda está na Tesouraria Geral: a folha só tem destino depois da entrega.", "a Geral não marca a inexistente antes da entrega", r.body);
 
   // desfazer a inexistente (a linha vai inteira para FinFolhasDesfeitas, com o destino de 11 letras)
   r = await POST(H, "desfazer-folha", geral, { folha: 70100, motivo: "A folha estava no fim do bloco" });
@@ -160,7 +160,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   r = await POST(H, "devolver", geral, { primeiraFolha: 70101, pessoa: { nome: "Rute Santos" }, parcial: true, primeiraEmBranco: 70150, data: "2026-11-20" });
   ok(r.status === 422 && r.body.mensagem === "A folha 70.150 não pode ser a primeira em branco: ela é inexistente.", "a própria inexistente não é a primeira em branco", r.body);
   r = await POST(H, "devolver", geral, { primeiraFolha: 70101, pessoa: { nome: "Rute Santos" }, parcial: true, primeiraEmBranco: 70140, data: "2026-11-20" });
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.402 de volta, parcial: as folhas 70.140 a 70.149 estão livres para outra entrega.",
+  ok(r.status === 200 && r.body.mensagem === "Bloco 70.101 a 70.150 de volta, parcial: as folhas 70.140 a 70.149 estão livres para outra entrega.",
     "o 1.402 volta parcial: da 40ª à 49ª livres; a 50ª continua inexistente", r.body);
   ok((await um(`SELECT Destino FROM FinFolhas WHERE Folha = 70150`)).Destino === "INEXISTENTE", "a 50ª continua inexistente");
   r = await GET(H, "livro", geral, {});
@@ -197,14 +197,14 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   r = await GET(H, "rastreio", geral, { folha: 70201 });
   ok(r.status === 200 && r.body.primeiraEmBranco === 70240, "o rastreio sugere a 70.240, ignorando a 45ª inexistente", r.body.primeiraEmBranco);
   r = await POST(H, "devolver", geral, { primeiraFolha: 70201, pessoa: { nome: "Rute Santos" }, parcial: true, primeiraEmBranco: 70240, data: "2026-11-20" });
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.404 de volta, parcial: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres para outra entrega.",
+  ok(r.status === 200 && r.body.mensagem === "Bloco 70.201 a 70.250 de volta, parcial: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres para outra entrega.",
     "o 1.404 volta parcial: a mensagem diz que a 70.245 não está livre", r.body);
   r = await GET(H, "livro", geral, {});
   ent = r.body.registros.find((x) => x.tipo === "entrada" && x.bloco === 1404);
   ok(ent && JSON.stringify(ent.contagem) === JSON.stringify({ lancadas: 39, canceladas: 0, arrancadas: 0, extraviadas: 0, inexistentes: 1, livres: 10 }) && ent.pendentes === 0,
     "a entrada do 1.404 no livro: 39 lançadas, 1 inexistente, 10 livres, nenhuma pendente", ent);
   r = await POST(H, "devolver", geral, { primeiraFolha: 70201, pessoa: { nome: "Rute Santos" }, data: "2026-11-21" });
-  ok(r.status === 422 && r.body.mensagem === "O bloco 1.404 já voltou, parcial, em 20/11/2026: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres na Tesouraria Geral para outra entrega.",
+  ok(r.status === 422 && r.body.mensagem === "O bloco 70.201 a 70.250 já voltou, parcial, em 20/11/2026: as folhas 70.240 a 70.250 (menos a 70.245, inexistente) estão livres na Tesouraria Geral para outra entrega.",
     "a recusa de voltar de novo diz as mesmas livres", r.body);
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70240, congregacaoId: CENTRAL, pessoa: { nome: "Davi Moura" }, data: "2026-11-21" })).status === 200, "o 1.404 sai de novo para a Central");
   r = await GET(H, "", central, {});
@@ -345,14 +345,14 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   // a folha digitada vai junto (portão da parte 2, I1): a de outro bloco é a tela com a resposta de um número anterior, e o servidor recusa
   const antesDigitada = await retratoFin();
   r = await POST(H, "entregar", geral, { primeiraFolha: 70501, folha: 70160, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: "2026-11-20" });
-  ok(r.status === 422 && r.body.mensagem === "A folha 70.160 não é do bloco 1.410: confira o número.", "a saída com a folha digitada de outro bloco: recusa e diz por quê", r.body);
+  ok(r.status === 422 && r.body.mensagem === "A folha 70.160 não é do bloco 70.501 a 70.550: confira o número.", "a saída com a folha digitada de outro bloco: recusa e diz por quê", r.body);
   for (const folha of ["70520", -1, 1.5, "1 OR 1=1"]) {
     r = await POST(H, "entregar", geral, { primeiraFolha: 70501, folha, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: "2026-11-20" });
     ok(r.status === 422 && r.body.mensagem === "A folha digitada não confere.", `a folha digitada que não é número (${JSON.stringify(folha)}): 422`, r.body);
   }
   ok((await retratoFin()) === antesDigitada, "as recusas da folha digitada não mexeram no banco");
   r = await POST(H, "entregar", geral, { primeiraFolha: 70501, folha: 70520, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: "2026-11-20" });
-  ok(r.status === 200 && r.body.mensagem === `Bloco 1.410 entregue a ${vn.Nome}. Está no livro.`, "o 1.410 sai para Vila Nova, com a folha digitada do bloco (a confirmação da r30)", r.body);
+  ok(r.status === 200 && r.body.mensagem === `Bloco 70.501 a 70.550 entregue a ${vn.Nome}. Está no livro.`, "o 1.410 sai para Vila Nova, com a folha digitada do bloco (a confirmação da r30)", r.body);
   // o livro inteiro, de 5 em 5 (a saída do 1.410, de 20/11, vem depois das reentregas de 21/11)
   const todas = [];
   for (let pg = 1; pg <= 10; pg++) {
@@ -379,7 +379,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   r = await POST(H, "devolver", geral, { primeiraFolha: 70501, pessoa: { nome: "Rute Santos" }, parcial: true, primeiraEmBranco: 70536, data: "2026-11-22" });
   ok(r.status === 422 && r.body.mensagem === "A folha 70.536 já está cancelada: a primeira em branco vem depois dela.", "e a que já está cancelada", r.body);
   r = await POST(H, "devolver", geral, { primeiraFolha: 70501, folha: 70551, pessoa: { membroId: TESOUREIRA_LOCAL }, parcial: true, primeiraEmBranco: 70537, data: "2026-11-22" });
-  ok(r.status === 422 && r.body.mensagem === "A folha 70.551 não é do bloco 1.410: confira o número.", "a entrada com a folha digitada de outro bloco: recusa e diz por quê (I1)", r.body);
+  ok(r.status === 422 && r.body.mensagem === "A folha 70.551 não é do bloco 70.501 a 70.550: confira o número.", "a entrada com a folha digitada de outro bloco: recusa e diz por quê (I1)", r.body);
   ok((await retratoFin()) === antesDev, "as recusas não mexeram no banco");
   r = await GET(H, "rastreio", geral, { folha: 70501 });
   ok(r.status === 200 && r.body.primeiraEmBranco === 70537, "o rastreio sugere a 70.537, a seguinte à última com destino", r.body.primeiraEmBranco);
@@ -388,7 +388,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
   await q(`UPDATE Lideranca SET EscopoId = ${CENTRAL} WHERE MembroId = ${TESOUREIRA_LOCAL}`);
   r = await POST(H, "devolver", geral, { primeiraFolha: 70501, folha: 70501, pessoa: { membroId: TESOUREIRA_LOCAL }, parcial: true, primeiraEmBranco: 70537, data: "2026-11-22" });
   await q(`UPDATE Lideranca SET EscopoId = ${VILA_NOVA} WHERE MembroId = ${TESOUREIRA_LOCAL}`);
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.410 de volta, parcial: as folhas 70.537 a 70.550 estão livres para outra entrega.", "o 1.410 de volta, parcial (devolvido por quem o levou, que já não é da liderança de Vila Nova)", r.body);
+  ok(r.status === 200 && r.body.mensagem === "Bloco 70.501 a 70.550 de volta, parcial: as folhas 70.537 a 70.550 estão livres para outra entrega.", "o 1.410 de volta, parcial (devolvido por quem o levou, que já não é da liderança de Vila Nova)", r.body);
   const todasDev = [];
   for (let pg = 1; pg <= 10; pg++) {
     const x = (await GET(H, "livro", geral, { porPagina: 5, pagina: pg })).body.registros;

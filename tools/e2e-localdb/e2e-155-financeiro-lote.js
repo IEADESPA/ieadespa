@@ -229,7 +229,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   // m1 do portão: o quadro do lote na lista dos blocos conta o pedido, o que chegou, o que espera e os pulados
   r = await GET(HB, undefined, geral, {});
   ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000,
-    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
+    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100, jaEstavam: 0 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
   r = await GET(HB, "lotes", geral, { id: loteId });
   ok(r.status === 200 && JSON.stringify(r.body.ilhas) === JSON.stringify([{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }])
     && r.body.trilha.map((x) => x.tipo).join(",") === "cadastro,chegada" && r.body.trilha[1].faixas === "60.001 a 65.000 e 70.001 a 75.000", "um lote: os trechos que existem e a trilha", r.body);
@@ -244,16 +244,16 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   console.log("== 3. a entrega à congregação ==");
   await L.naLiderancaDe(TESOUREIRA_LOCAL, VILA_NOVA);
   r = await POST(HB, "entregar", geral, { primeiraFolha: 70001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.400 entregue a Vila Nova E2E. Está no livro.", "o bloco 1.400 (fora do pedido) entregue a Vila Nova", r.body);
+  ok(r.status === 200 && r.body.mensagem === "Bloco 70.001 a 70.050 entregue a Vila Nova E2E. Está no livro.", "o bloco 70.001 a 70.050 (fora do pedido) entregue a Vila Nova", r.body);
   const antesPulado = await retratoFin();
   r = await POST(HB, "entregar", geral, { primeiraFolha: 65001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status !== 200 && (await retratoFin()) === antesPulado, "o bloco 1.300 (pulado) não se entrega: não existe", r);
+  ok(r.status !== 200 && (await retratoFin()) === antesPulado, "o bloco 65.001 a 65.050 (pulado) não se entrega: não existe", r);
 
   console.log("== 4. o lançamento com a folha ==");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status) VALUES (${DIZIMISTA}, N'Dizimista Teste Lote', ${VILA_NOVA}, 'ATIVO')`);
   const linha = (folha) => ({ folha, referente: "ESTE_MES", tipo: "DIZIMO", forma: "PIX", valor: "150,00", pessoa: { membroId: DIZIMISTA } });
   r = await POST(HL, "salvar", local, { congregacaoId: VILA_NOVA, dia: hoje, linhas: [linha(70001)] });
-  ok(r.status === 200, "Vila Nova lança o dízimo na folha 70.001 do bloco 1.400", r.body);
+  ok(r.status === 200, "Vila Nova lança o dízimo na folha 70.001 do bloco 70.001 a 70.050", r.body);
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinLancamentos WHERE Folha = 70001 AND CongregacaoId = ${VILA_NOVA} AND MembroId = ${DIZIMISTA}`)) === 1, "o lançamento está gravado com a folha 70.001");
   const antes66200 = await retratoFin();
   r = await POST(HL, "salvar", local, { congregacaoId: VILA_NOVA, dia: hoje, linhas: [linha(66200)] });
@@ -312,14 +312,14 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   "a trilha do lote 2028: o cadastro, a chegada desfeita (quem desfez e as faixas) e a chegada marcada de novo", trilha28);
   // a folha registrada: o bloco 2.000 sai, a congregação marca uma folha e ele volta em parte (de novo na Geral, com a folha)
   r = await POST(HB, "entregar", geral, { primeiraFolha: 100001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status === 200, "o bloco 2.000 entregue a Vila Nova", r.body);
+  ok(r.status === 200, "o bloco 100.001 a 100.050 entregue a Vila Nova", r.body);
   r = await POST(HB, "folha", local, { folha: 100010, oQueAconteceu: "cancelada", observacao: "Rasgou na hora de preencher" });
   ok(r.status === 200, "Vila Nova marca a folha 100.010 (cancelada)", r.body);
   r = await POST(HB, "devolver", geral, { primeiraFolha: 100001, pessoa: { nome: "Lia Fontes" }, parcial: true, primeiraEmBranco: 100011 });
-  ok(r.status === 200 && Number(await escalar(`SELECT COUNT(*) FROM FinBlocos WHERE Numero = 2000 AND Situacao = 'NA_GERAL'`)) === 1, "o bloco 2.000 volta em parte: está na Geral de novo", r.body);
+  ok(r.status === 200 && Number(await escalar(`SELECT COUNT(*) FROM FinBlocos WHERE Numero = 2000 AND Situacao = 'NA_GERAL'`)) === 1, "o bloco 100.001 a 100.050 volta em parte: está na Geral de novo", r.body);
   const antesFolha = await retratoFin();
   r = await POST(HB, "desfazer-chegada", geral, { loteId: l28 });
-  ok(r.status === 422 && r.body.mensagem === `O bloco 2.000 já tem folha registrada: ${USADO}` && (await retratoFin()) === antesFolha, "o desfazer é recusado: o bloco 2.000 tem folha registrada; nada gravado", r.body);
+  ok(r.status === 422 && r.body.mensagem === `O bloco 2.000 já tem folha registrada: ${USADO}` && (await retratoFin()) === antesFolha, "o desfazer é recusado: o bloco 100.001 a 100.050 tem folha registrada; nada gravado", r.body);
 
   console.log("== 7. o desfazer × a entrega ao mesmo tempo (o lote 2027): só um passa ==");
   const entrega1600 = { handler: "finBlocos", acao: "entregar", token: tok, corpo: { primeiraFolha: 80001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } } };
@@ -338,7 +338,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   const m27 = await um(`SELECT SUM(CASE WHEN ChegouEm IS NULL THEN 1 ELSE 0 END) AS esperando, SUM(CASE WHEN Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END) AS saiu FROM FinBlocos WHERE LoteId = ${lote2027}`);
   ok(rcsi === 0 && /@@PRESA@@ 1/.test(presa27) && /@@SOLTA@@/.test(solta27)
     && md.status === 200 && md.mensagem === "Chegada desfeita: os 200 blocos do lote 2027 voltaram a esperar a gráfica."
-    && me.status === 422 && me.mensagem === "O bloco 1.600 ainda não chegou da gráfica." && Number(m27.esperando) === 200 && Number(m27.saiu) === 0,
+    && me.status === 422 && me.mensagem === "O bloco 80.001 a 80.050 ainda não chegou da gráfica." && Number(m27.esperando) === 200 && Number(m27.saiu) === 0,
   "a entrega que chega no meio do desfazer espera e é recusada (o bloco voltou a esperar a gráfica); nenhum 500", { rcsi, presa27, solta27, md, me, m27 });
   r = await POST(HB, "chegada", geral, { loteId: lote2027, faixas: [{ primeiraFolha: 80001, ultimaFolha: 90000 }], data: hoje });
   ok(r.status === 200 && r.body.blocos === 200, "o lote 2027 chega inteiro de novo, para a corrida", r.body);
@@ -348,7 +348,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   const e27 = await um(`SELECT SUM(CASE WHEN ChegouEm IS NULL THEN 1 ELSE 0 END) AS esperando, SUM(CASE WHEN Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END) AS saiu,
     SUM(CASE WHEN Situacao <> 'NA_GERAL' AND ChegouEm IS NULL THEN 1 ELSE 0 END) AS torto FROM FinBlocos WHERE LoteId = ${lote2027}`);
   ok(Number(e27.torto) === 0 && (cd.status === 200 ? Number(e27.esperando) === 200 && Number(e27.saiu) === 0 : Number(e27.esperando) === 0 && Number(e27.saiu) === 1),
-    "o lote 2027 fecha: ou tudo esperando a gráfica e nada entregue, ou chegou e o bloco 1.600 entregue (nunca um bloco entregue que não chegou)", e27);
+    "o lote 2027 fecha: ou tudo esperando a gráfica e nada entregue, ou chegou e o bloco 80.001 a 80.050 entregue (nunca um bloco entregue que não chegou)", e27);
   console.log("== 8. o pedido entregue em duas remessas (o lote 2031, 90.001 a 100.000): a 2ª chega depois de um bloco entregue (a nota (2) da r28) ==");
   r = await POST(HB, "lote", geral, { serie: 2031, primeiraFolha: 90001, totalFolhas: 10000 });
   ok(r.status === 201 && r.body.blocos === 200, "o lote 2031 (90.001 a 100.000, os blocos 1.800 a 1.999) é cadastrado", r.body);
@@ -356,7 +356,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   r = await POST(HB, "chegada", geral, { loteId: l31, faixas: [{ primeiraFolha: 90001, ultimaFolha: 95000 }], data: hoje });
   ok(r.status === 200 && r.body.blocos === 100 && r.body.pulados === 100, "a 1ª remessa (90.001 a 95.000): 100 blocos chegam; os outros 100 do pedido ainda não vieram", r.body);
   r = await POST(HB, "entregar", geral, { primeiraFolha: 90001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status === 200, "o bloco 1.800 é entregue a Vila Nova entre as remessas (o uso normal)", r.body);
+  ok(r.status === 200, "o bloco 90.001 a 90.050 é entregue a Vila Nova entre as remessas (o uso normal)", r.body);
   r = await POST(HB, "chegada", geral, { loteId: l31, faixas: [{ primeiraFolha: 95001, ultimaFolha: 100000 }], data: hoje });
   ok(r.status === 200 && r.body.blocos === 100 && r.body.pulados === 0 && r.body.mensagem === "Chegaram 100 blocos da gráfica.",
     "a 2ª remessa (95.001 a 100.000): a chegada é marcada de novo no mesmo lote e os 100 blocos são criados", r.body);
@@ -369,7 +369,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   ok(d31 && d31.pedidos === 200 && d31.criados === 200 && d31.esperando === 0 && d31.pulados === 0 && d31.entregues === 1 && d31.chegadas === 2 && d31.menorFolha === 90001 && d31.maiorFolha === 100000,
     "a lista dos lotes: o 2031 com os 200 blocos, nenhum pulado, duas chegadas", d31);
   r = await POST(HB, "entregar", geral, { primeiraFolha: 95001, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.900 entregue a Vila Nova E2E. Está no livro.", "o bloco 1.900, da 2ª remessa, sai para Vila Nova", r.body);
+  ok(r.status === 200 && r.body.mensagem === "Bloco 95.001 a 95.050 entregue a Vila Nova E2E. Está no livro.", "o bloco 95.001 a 95.050, da 2ª remessa, sai para Vila Nova", r.body);
   const antes8 = await retratoFin();
   r = await POST(HB, "chegada", geral, { loteId: l31, faixas: [{ primeiraFolha: 95001, ultimaFolha: 100000 }], data: hoje });
   ok(r.status === 422 && /^O bloco 1\.900 já tinha chegado em \d{2}\/\d{2}\/\d{4}: confira as faixas\.$/.test(r.body.mensagem) && (await retratoFin()) === antes8,

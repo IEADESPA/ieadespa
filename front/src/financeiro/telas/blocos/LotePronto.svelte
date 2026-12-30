@@ -7,7 +7,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
-  import { avisoDosPulados, blocoDe, lerLote, linhasDaTrilha, linhasDosBlocos, trechosDaRegua } from "../../lotes";
+  import { avisoDosPulados, blocoDe, jaEstavamTxt, lerLote, linhasDaTrilha, linhasDosBlocos, trechosDaRegua } from "../../lotes";
   import type { DetalheLote, Faixa } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
   import TituloLote from "./TituloLote.svelte";
@@ -30,9 +30,11 @@
   const lote = $derived(detalhe?.lote ?? null);
   const pedido = $derived<Faixa | null>(lote ? { primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha } : null);
   // os blocos que existem (os que chegaram e os que ainda esperam): o que não existe no pedido é o pulado
-  const trechos = $derived(pedido && detalhe ? trechosDaRegua(pedido, detalhe.ilhas) : []);
+  // e os que já estavam com as congregações (#316)
+  const jaEstavam = $derived(detalhe && pedido ? detalhe.jaEstavam.filter((b) => b.ultimaFolha <= pedido.ultimaFolha) : []);
+  const trechos = $derived(pedido && detalhe ? trechosDaRegua(pedido, [...detalhe.ilhas, ...jaEstavam]) : []);
   const pulados = $derived(avisoDosPulados(trechos));
-  const linhas = $derived(detalhe ? linhasDosBlocos(trechos, detalhe.borda) : []);
+  const linhas = $derived(detalhe ? linhasDosBlocos(trechos, [...detalhe.borda, ...jaEstavam]) : []);
   const trilha = $derived(detalhe && pedido ? linhasDaTrilha(detalhe.trilha, pedido, trechos) : []);
   // a folha do exemplo de baixo: uma folha do meio do 1º trecho pulado (no caso real, a 66.200)
   const folhaQueNaoExiste = $derived.by(() => {
@@ -41,7 +43,7 @@
   });
   const numeros = $derived(lote && detalhe ? [
       { valor: numero(lote.pedidos), rotulo: "Blocos pedidos", sub: `${numero(lote.primeiraFolha)} a ${numero(lote.ultimaFolha)}`, tom: "" },
-      { valor: numero(lote.criados), rotulo: "Blocos criados", sub: "os que vieram de verdade", tom: "verde" },
+      { valor: numero(lote.criados), rotulo: "Blocos criados", sub: jaEstavam.length ? `e ${jaEstavamTxt(jaEstavam.length)}` : "os que vieram de verdade", tom: "verde" },
       { valor: numero(lote.pulados), rotulo: "Números pulados", sub: pulados ? `blocos ${pulados.blocos}` : "nenhum", tom: lote.pulados ? "verm" : "" },
       { valor: numero(detalhe.proximaFolha), rotulo: "O próximo lote", sub: "começa nesta folha", tom: "" }
     ] : []);

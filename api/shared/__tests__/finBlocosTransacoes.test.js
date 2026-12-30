@@ -120,7 +120,7 @@ describe("a devolução do bloco que está na Geral", () => {
   test("que nunca saiu: \"não saiu para voltar\"", async () => {
     mockRegras = [ACHA, [/FROM FinBlocos (b )?WITH \(UPDLOCK, ROWLOCK\)/, [NA_GERAL]]];
     const r = await GRAVACOES.devolver(await getPool());
-    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.401 ainda está na Tesouraria Geral: não saiu para voltar." });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 70.051 a 70.100 ainda está na Tesouraria Geral: não saiu para voltar." });
     expect(mockLog.filter((x) => /INSERT|UPDATE/.test(x.sql || ""))).toEqual([]);
   });
 
@@ -129,7 +129,7 @@ describe("a devolução do bloco que está na Geral", () => {
       [/Tipo = 'SAIDA' AND BlocoId = @b/, [{ RegistroId: 40, PrimeiraFolha: 70051 }]],
       [/Tipo = 'ENTRADA' AND BlocoId = @b/, [{ DataRegistro: new Date("2026-11-20T00:00:00Z"), PrimeiraFolha: 70081, UltimaFolha: 70100 }]]];
     const r = await GRAVACOES.devolver(await getPool());
-    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.401 já voltou, parcial, em 20/11/2026: as folhas 70.081 a 70.100 estão livres na Tesouraria Geral para outra entrega." });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 70.051 a 70.100 já voltou, parcial, em 20/11/2026: as folhas 70.081 a 70.100 estão livres na Tesouraria Geral para outra entrega." });
     expect(mockLog.filter((x) => /INSERT|UPDATE/.test(x.sql || ""))).toEqual([]);
   });
 });
@@ -290,7 +290,7 @@ describe("desfazer a chegada (#155, decisão dele de 11/12/2026: \"travar e ter 
   const LOTE = [{ LoteId: 1, Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 70000 }];
   const CHEGADAS = [{ Observacao: "60.001 a 65.000 e 70.001 a 75.000", Quantidade: 200, DataRegistro: new Date("2026-02-05T00:00:00Z") }];
   const caminho = ({ chegaram = 200, chegadas = CHEGADAS, usado = [] } = {}) => [
-    [/FROM FinLotesGrafica WHERE LoteId = @id/, LOTE],
+    [/FROM FinLotesGrafica l WHERE l\.LoteId = @id/, LOTE],
     [/FROM FinBlocos b WITH \(UPDLOCK, HOLDLOCK[^)]*\) WHERE b\.LoteId = @id/, [{ Blocos: 200, Chegaram: chegaram }]],
     [/FROM FinLivroBlocos WHERE LoteId = @id AND Tipo = 'CHEGADA' ORDER BY RegistroId/, chegadas],
     [/AS Saiu/, usado]];

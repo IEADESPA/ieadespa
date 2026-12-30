@@ -10,17 +10,43 @@ o sistema sabe onde cada bloco está e o que aconteceu com cada folha. [Voltar a
   exceção.
 - **O bloco só fica com a Tesouraria Geral ou com a congregação.** A área pode levar o bloco, mas é só intermediária: o
   bloco nunca fica com ela.
-- **Ninguém digita o número do bloco:** ele sai da primeira folha (o bloco das folhas 70.051 a 70.100 é o bloco 1.401).
+- **O que vale é o número do recibo:** o bloco aparece pela faixa dos recibos dele ("70.051 a 70.100"). Esse número é único e
+  nunca se repete. Só as telas do lote da gráfica numeram os blocos, pela primeira folha.
 
 A tela tem três abas: **Blocos**, **Folhas do bloco** e **Livro de entrada e saída**.
 
 ## 1. A aba Blocos
 
-A lista dos blocos, em páginas de 40, com a procura **pelo número do bloco ou de uma folha** e as situações: **em uso**,
+A lista dos blocos, em páginas de 40, com a procura **pelo número de um recibo do bloco** e as situações: **em uso**,
 **esperando** (já chegou à congregação, mas ela ainda usa outro) e **fechado** (devolvido). A congregação vê os blocos
 dela, em **Seus blocos**; a área, os das congregações dela; a Tesouraria Geral, todos.
 
 **Bloco novo:** a congregação pede à Tesouraria Geral.
+
+### Os blocos que já estão na congregação (só a Tesouraria Geral)
+
+Quando o sistema começou, as congregações já tinham blocos em casa, fora de sequência e alguns pela metade. O botão
+**Blocos que já estão na congregação**, na aba Blocos, registra esses blocos direto com ela, sem o lote da gráfica nem a
+chegada. O que vale é o **número do recibo**.
+
+1. Escolha a **Congregação** e **Quem está com os blocos** (alguém da liderança dela ou outra pessoa, escrita).
+2. Em **Um recibo do bloco**, digite o número de qualquer recibo dele. O sistema mostra do primeiro ao último ("60.151 a
+   60.200"): confira com o papel.
+3. Se o bloco já começou, digite **o próximo em branco**. O lançamento começa nele, e os recibos de antes ficam "usados
+   antes do sistema": não viram pendência nem entram em conta nenhuma. Bloco inteiro: deixe vazio.
+4. Use **+ outro bloco** para os outros da mesma congregação (até 20 de cada vez, em qualquer ordem) e toque em
+   **Registrar**. Ou entram todos, ou nenhum: a linha errada mostra o motivo (o recibo repetido, o bloco que já está com
+   outra congregação, o próximo em branco que não é daquele bloco).
+
+Ao lado aparecem os blocos que a congregação já tem no sistema. **Registrou errado?** Toque em **Corrigir** e escreva o
+motivo: o registro sai e os números voltam para as linhas, para acertar. Só dá enquanto nenhum recibo do bloco foi
+lançado, marcado ou ligado a um Pix.
+
+Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**
+([lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md)); registrar outro bloco não muda o que está em uso. Na aba Folhas, os recibos de antes
+aparecem em cinza, "usada antes do sistema", e não se marcam. O bloco volta à Tesouraria Geral como os outros. O **lote
+da gráfica** pode ser cadastrado depois, mesmo que cerque esses blocos: eles ficam como estão, sem repetir recibo, e o
+lote diz quantos "já estavam nas congregações".
 
 ### O lote da gráfica (só a Tesouraria Geral)
 
@@ -80,7 +106,7 @@ blocos que vieram**), a chegada desfeita aparece com quem desfez e as faixas que
 
 ## 2. A aba Folhas do bloco: a folha que não foi usada
 
-Escolha o bloco no seletor do alto ("Bloco 1.401 · em uso"). Aparecem os 50 quadradinhos, com a legenda.
+Escolha o bloco no seletor do alto ("70.051 a 70.100 · em uso"). Aparecem os 50 quadradinhos, com a legenda.
 
 1. Toque na **folha livre** que não foi usada. O número vai sozinho para o formulário.
 2. Em **O que aconteceu**, escolha:
@@ -120,8 +146,10 @@ a área veem o livro e os blocos que estão com elas agora.
 
 ## 4. Exemplos do dia a dia
 
-- **A congregação Vila Exemplo acabou o bloco 1.401:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
-  saída do bloco 1.402 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
+- **A congregação Vila Exemplo acabou o bloco 70.051 a 70.100:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
+  saída do bloco 70.101 a 70.150 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
+- **A congregação Vila Exemplo está com três blocos, um deles pela metade:** a Tesouraria Geral registra um recibo de cada
+  um e, no que já começou, o próximo em branco, o 60.180. Em janeiro, Ana Modelo começa a lançar no 60.180.
 - **O bloco veio da gráfica sem a folha 70.150:** a congregação marca a 70.150 como Inexistente, com a observação "a
   gráfica pulou o número".
 - **A folha 70.077 sumiu e ninguém sabe dela:** na aba Folhas do bloco, Extraviada, com a observação do que aconteceu.

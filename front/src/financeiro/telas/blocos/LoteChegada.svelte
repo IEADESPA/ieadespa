@@ -16,7 +16,7 @@
   import { ir, soVeOFinanceiro } from "../../estado.svelte";
   import { hojeBrasilia } from "../../blocos";
   import {
-    avisoDosPulados, blocoDe, conferirFaixas, cruzamentoDasFaixas, erroDaData, FAIXA_VAZIA, lerLote, lerLotes, marcarChegada, proximaFolhaCom,
+    avisoDosPulados, blocoDe, blocosNovos, conferirFaixas, cruzamentoDasFaixas, erroDaData, FAIXA_VAZIA, lerLote, lerLotes, marcarChegada, proximaFolhaCom,
     travaDaChegada, trechosDaRegua, type LinhaFaixa
   } from "../../lotes";
   import type { DetalheLote, Faixa, ListaLotes } from "../../tipos";
@@ -53,19 +53,23 @@
   const pedido = $derived<Faixa | null>(lote ? { primeiraFolha: lote.primeiraFolha, ultimaFolha: lote.ultimaFolha } : null);
   const conf = $derived(conferirFaixas(linhas));
   const cruza = $derived(conf.faixas.length && detalhe ? cruzamentoDasFaixas(conf.faixas, id, detalhe.ilhas, lista?.lotes ?? []) : "");
-  const trava = $derived(conf.faixas.length && !cruza && lote ? travaDaChegada(lote, conf.faixas) : "");
+  // os que já estavam com as congregações (#316) não chegam de novo: ficam como estão
+  const jaEstavam = $derived(detalhe?.jaEstavam ?? []);
+  const trava = $derived(conf.faixas.length && !cruza && lote ? travaDaChegada(lote, conf.faixas, jaEstavam) : "");
   const erroFaixas = $derived(conf.erro || cruza || trava);
   const erroData = $derived(erroDaData(data, lote?.cadastro ?? null, hojeBrasilia()));
   // a régua: o que já tinha chegado mais as faixas de agora
-  const trechos = $derived(pedido && conf.faixas.length && !erroFaixas ? trechosDaRegua(pedido, [...(detalhe?.ilhas ?? []).filter((i) => i.chegou), ...conf.faixas]) : []);
+  const trechos = $derived(pedido && conf.faixas.length && !erroFaixas ? trechosDaRegua(pedido, [...(detalhe?.ilhas ?? []).filter((i) => i.chegou), ...conf.faixas, ...jaEstavam.filter((b) => !fora(b))]) : []);
   const pulados = $derived(avisoDosPulados(trechos));
-  const novos = $derived(conf.faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / 50, 0));
+  const novos = $derived(blocosNovos(conf.faixas, jaEstavam).length);
+  const repetidos = $derived(conf.faixas.reduce((s, f) => s + (f.ultimaFolha - f.primeiraFolha + 1) / 50, 0) - novos);
   const pronto = $derived(trechos.length > 0 && !erroData);
   const fora = (f: Faixa): boolean => !!pedido && (f.primeiraFolha < pedido.primeiraFolha || f.ultimaFolha > pedido.ultimaFolha);
   const temFora = $derived(!erroFaixas && conf.faixas.some(fora));
   const qtdBlocos = (n: number): string => (n === 1 ? "1 bloco" : `${numero(n)} blocos`);
   const conta = $derived<LinhaConta[]>([
     ...conf.faixas.map((f, i): LinhaConta => ({ op: i ? "+" : "", rotulo: `Da ${numero(f.primeiraFolha)} à ${numero(f.ultimaFolha)}`, texto: qtdBlocos((f.ultimaFolha - f.primeiraFolha + 1) / 50), fraco: true })),
+    ...(repetidos ? [{ op: "−", rotulo: "Já estavam nas congregações", texto: qtdBlocos(repetidos), fraco: true } satisfies LinhaConta] : []),
     { op: "=", rotulo: "Blocos criados", texto: numero(novos) }
   ]);
   const rotuloBotao = $derived(novos === 1 ? (celular ? "Confirmar e criar o bloco" : "Confirmar a chegada e criar o bloco")

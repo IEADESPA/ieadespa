@@ -28,6 +28,9 @@ O **Dia do lançamento**, no alto da planilha, vem com hoje. Dá para escolher o
 anterior enquanto o relatório dele não foi mandado (o relatório vai junto com o último repasse do mês). Nunca depois de
 hoje, e nunca um dia de 2026: em janeiro de 2027, só dias de janeiro.
 
+O dia escolhido continua depois de Salvar, até você mudar, trocar de congregação ou sair da tela. Ao voltar à tela, ele
+vem com hoje outra vez: confira antes de lançar o culto de outro dia.
+
 ## 3. A planilha (no computador)
 
 Cada linha tem: **Folha**, **Quem deu**, **Tipo**, **Forma**, **Valor**, **+ Voluntária** e **Referente a**.
@@ -42,6 +45,8 @@ Cada linha tem: **Folha**, **Quem deu**, **Tipo**, **Forma**, **Valor**, **+ Vol
    sem nome e sem valor agora, e a planilha do mês seguinte começa nela, com o nome e o valor obrigatórios.
 7. O Enter leva para a folha seguinte. No fim, toque em **Salvar (Ctrl + S)**: grava todas as folhas digitadas de uma
    vez. Se uma estiver errada, nada é gravado e a tela diz qual folha conferir.
+8. Enquanto o botão diz **Salvando…**, a tela fica parada por alguns segundos: espere as folhas aparecerem lançadas. O
+   cursor vai sozinho para a próxima.
 
 Embaixo da planilha ficam os totais do mês: **Dízimos**, **Oferta de culto**, **Oferta voluntária**, **o mês até aqui**
 (com o Pix e a espécie) e o **Pré-repasse**, que é o que foi lançado no mês.

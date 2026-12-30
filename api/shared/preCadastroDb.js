@@ -93,7 +93,8 @@ const hashOrigem = (v) => (typeof v === "string" && v.trim() ? crypto.createHmac
 
 async function lerCongregacao(rq, congregacaoId) {
   if (!congregacaoId) return null;
-  const r = await rq().input("c", sql.Int, congregacaoId).query("SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WHERE CongregacaoId = @c");
+  // a linha travada até o fim: a exclusão da congregação no mesmo instante (#333) espera e vê o cadastro
+  const r = await rq().input("c", sql.Int, congregacaoId).query("SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @c");
   const c = r.recordset[0];
   return c ? { congregacaoId: Number(c.CongregacaoId), nome: c.Nome, areaId: c.AreaId == null ? null : Number(c.AreaId), ativa: c.Ativa === true || c.Ativa === 1 } : null;
 }

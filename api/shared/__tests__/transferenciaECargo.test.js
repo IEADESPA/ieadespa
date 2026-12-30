@@ -24,7 +24,7 @@ const TESOUREIRO = { Nome: "Tesoureiro", Posicoes: 2, Posicao: 1, Ano: 2027, Esc
 const VICE = { Nome: "Vice-dirigente", Posicoes: 1, Posicao: 1, Ano: 2026, EscopoId: 1 };
 function banco({ locais = [], alcances = [], status = "PENDENTE" } = {}) {
   quando(/FROM MembroReferencia m WITH \(UPDLOCK, ROWLOCK\)/, [{ MembroId: 31, Nome: "Joana Exemplo", Status: "ATIVO", CongregacaoId: 1, CongregacaoNome: "Vila Nova", AreaId: 5 }]);
-  quando(/FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 5 }]);
+  quando(/FROM Congregacoes WITH \(HOLDLOCK, ROWLOCK\) WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 5 }]);
   quando(/FROM TransferenciasCongregacao t/, [{ TransferenciaId: 8, MembroId: 31, PessoaNome: "Joana Exemplo", CongregacaoOrigemId: 1, OrigemNome: "Vila Nova", CongregacaoDestinoId: 2,
     DestinoNome: "Monte Sião", Regra: "ENTRE_AREAS", PedidoComo: "ORIGEM", PedidoPor: 9, PedidoEm: new Date("2026-12-20T12:00:00Z"), Situacao: status }]);
   quando(/INSERT INTO TransferenciasCongregacao/, [{ TransferenciaId: 8 }]);

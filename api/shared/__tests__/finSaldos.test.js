@@ -113,10 +113,10 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 7, nome: "Peniel", extrato: ext({}), comEla: 0, atrasado: false }))
       .toMatchObject({ naGeral: 0, sub: "nenhum movimento", ultimo: "—", obs: "", ultimoDia: "" });
   });
-  test("a lista: o movimento mais novo primeiro; sem movimento, no fim, por nome", () => {
+  test("a lista: o movimento mais novo primeiro; sem movimento, no fim; no empate, a ordem do servidor (o número, #332)", () => {
     const it = (nome, ultimoDia) => ({ nome, ultimoDia });
     expect(s.ordenarLista([it("Peniel", ""), it("Canaã", "2026-11-10"), it("Betel", ""), it("Vila Nova", "2026-12-03"), it("Bela Vista", "2026-12-03")])
-      .map((x) => x.nome)).toEqual(["Bela Vista", "Vila Nova", "Canaã", "Betel", "Peniel"]);
+      .map((x) => x.nome)).toEqual(["Vila Nova", "Bela Vista", "Canaã", "Peniel", "Betel"]);
   });
 });
 

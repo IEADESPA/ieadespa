@@ -90,11 +90,12 @@ async function derrubarAcessos(pool, membroId, { delegados = [], exceto } = {}) 
   return sessoes;
 }
 
+// v9.2 — o escopo de uma Extensão só vale enquanto ela está ativa (a emancipada deixou de existir como unidade); a congregação excluída (#333) não recebe cargo
+const FILTRO_DO_ESCOPO = { EXTENSAO: " AND Ativa = 1", CONGREGACAO: " AND ExcluidaEm IS NULL" };
 async function escopoExiste(pool, escopoTipo, escopoId) {
   const alvo = TABELA_DO_ESCOPO[escopoTipo];
   if (!alvo) return true;                       // GLOBAL
-  // v9.2 — o escopo de uma Extensão só vale enquanto ela está ativa (a emancipada deixou de existir como unidade)
-  const r = await pool.request().input("id", sql.Int, auth.idDeRota(escopoId)).query(`SELECT 1 AS ok FROM ${alvo[0]} WHERE ${alvo[1]} = @id${escopoTipo === "EXTENSAO" ? " AND Ativa = 1" : ""}`);
+  const r = await pool.request().input("id", sql.Int, auth.idDeRota(escopoId)).query(`SELECT 1 AS ok FROM ${alvo[0]} WHERE ${alvo[1]} = @id${FILTRO_DO_ESCOPO[escopoTipo] || ""}`);
   return r.recordset.length > 0;
 }
 

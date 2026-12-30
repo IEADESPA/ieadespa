@@ -8,6 +8,7 @@
 // nascimento/sexo/estado civil/admissão, processo de cargo... Os atos da Igreja (situação, cargo, dízimo, saída) só a Secretaria Geral escolhe ao juntar.
 const regras = require("./edicaoFicha");
 const { mascararCpf } = require("./fichaMembro");
+const { porNumero } = require("./ordemCongregacoes");
 
 // Os campos que a junção compara. Os 20 da edição campo a campo (com as mesmas travas) e os que só existem aqui: a congregação (com a Extensão), o endereço
 // inteiro (a linha e as 8 partes), a foto e os atos da Igreja. `colunas` = as colunas de MembroReferencia que andam juntas; `rotulo`, `grupo` para a tela.
@@ -343,12 +344,12 @@ function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
     lugar.congs.set(cong, (lugar.congs.get(cong) || 0) + n);
     porLugar.set(rotulo, lugar);
   }
-  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || x.rotulo.localeCompare(y.rotulo, "pt-BR"));
+  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || porNumero({ nome: x.rotulo }, { nome: y.rotulo }));
   const linhas = ordem.length <= 4 ? ordem : ordem.slice(0, 3);
   const fatos = linhas.map((l, i) => {
     let valor = milhar(l.n);
     if (geral && i === 0 && l.congs.size > 1) {
-      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR"))[0];
+      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || porNumero({ nome: x[0] }, { nome: y[0] }))[0];
       valor += ` · ${nome} tem ${milhar(n)}`;
     }
     return { rotulo: l.rotulo, valor };

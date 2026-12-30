@@ -40,7 +40,7 @@ export interface PainelDespesas {
   readonly caixa?: CaixaDaCongregacao; readonly numeros?: { readonly faltaNota: number; readonly conferir: number; readonly esperando: number };
   readonly despesas?: readonly Despesa[]; readonly repetem?: readonly Repete[]; readonly nasceram?: readonly Nasceu[];
 }
-export interface CongregacaoDaArea { readonly id: number; readonly nome: string; readonly area: string | null; readonly noMes: number; readonly esperando: number;
+export interface CongregacaoDaArea { readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null; readonly noMes: number; readonly esperando: number;
   readonly noPresidente: number; readonly semNota: number; readonly caixa: number; readonly aRecompor: number }
 export interface Fila { readonly limite: number | null; readonly aceitar: readonly Despesa[]; readonly presidente: readonly Despesa[]; readonly pagar: readonly Despesa[];
   readonly feitas: readonly Despesa[]; readonly ehPresidente?: boolean;

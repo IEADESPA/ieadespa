@@ -9,6 +9,7 @@
   import { avisarFalha } from "../../../comum/api";
   import Estado from "../../../comum/Estado.svelte";
   import Icone from "../../../comum/Icone.svelte";
+  import { porNumero } from "../../../comum/ordem";
   import { ponte } from "../../../comum/ponte";
   import type { Comprovante } from "../../caixa";
   import { hojeBrasilia } from "../../blocos";
@@ -47,7 +48,7 @@
   // "Todas" (a ordem do servidor) ou "Por área" (as da mesma área juntas), como no relatório do sistema
   let ordem = $state<"todas" | "area">("todas");
   const porArea = (l: readonly Despesa[]): readonly Despesa[] =>
-    l.map((d, i) => ({ d, i })).sort((a, b) => (a.d.area ?? "~").localeCompare(b.d.area ?? "~", "pt-BR", { numeric: true }) || a.i - b.i).map((x) => x.d);
+    l.map((d, i) => ({ d, i })).sort((a, b) => porNumero({ nome: a.d.area ?? "" }, { nome: b.d.area ?? "" }) || a.i - b.i).map((x) => x.d);
   const listaDaAba = $derived<readonly Despesa[]>(!fila ? [] : aba === "aceitar" ? (ordem === "area" ? porArea(fila.aceitar) : fila.aceitar) : aba === "pagar" ? fila.pagar
     : aba === "presidente" ? fila.presidente : fila.feitas);
   /** as que esperam a Tesouraria Geral há mais de 1 dia (o "2 há mais de 1 dia" do desenho), pelo dia de Brasília */

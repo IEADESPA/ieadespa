@@ -29,6 +29,7 @@ const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const ebdChamada = require("./ebdChamada");
 const ebdRevistas = require("./ebdRevistas");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const ORIGEM_CADERNETA = { SISTEMA: "SISTEMA", IMPORTADA: "IMPORTADA" };
 const ORIGEM_FECHAMENTO = { MANUAL: "MANUAL", AUTOMATICO: "AUTOMATICO" };
@@ -345,6 +346,7 @@ function montarNoCongregacao(registros, { ofertaSistema = 0 } = {}) {
   };
 }
 
+// as áreas e as congregações na ordem em que vêm: a do número (#332, o ORDER BY de quem lê)
 function agruparNosPorArea(nos) {
   const areas = new Map();
   for (const no of nos || []) {
@@ -354,9 +356,9 @@ function agruparNosPorArea(nos) {
   }
   const listaAreas = Array.from(areas.values()).map(a => ({
     ...a,
-    congregacoes: a.congregacoes.sort((x, y) => x.congregacaoNome.localeCompare(y.congregacaoNome)),
+    congregacoes: a.congregacoes,
     totais: somarTotais(a.congregacoes.map(c => c.totais))
-  })).sort((a, b) => a.areaNome.localeCompare(b.areaNome));
+  }));
   return { areas: listaAreas, totais: somarTotais(listaAreas.map(a => a.totais)) };
 }
 
@@ -862,7 +864,7 @@ async function listarRegistrosDoTrimestre(pool, { trimestre, nomesCongregacoesPe
     WHERE l.Data BETWEEN @ini AND @fim
       AND (ch.TurmaId IS NOT NULL OR cd.CadernetaId IS NOT NULL)
       ${escopo}
-    ORDER BY a.Nome, c.Nome, t.Nome, l.Data
+    ORDER BY ${ordemPorNumero("a")}, ${ordemPorNumero("c")}, t.Nome, l.Data
   `);
 
   return result.recordset.map(row => {
@@ -947,7 +949,7 @@ async function listarFechamentos(pool, { congregacaoId, nomesCongregacoesPermiti
     SELECT f.FechamentoId, f.CongregacaoId, c.Nome AS CongregacaoNome, f.Trimestre, f.Origem, f.LicoesAbertas, f.Versao, f.FechadoEm, f.RefeitoEm
     FROM EbdFechamentosTrimestrais f JOIN Congregacoes c ON c.CongregacaoId = f.CongregacaoId
     WHERE 1 = 1 ${escopo}${filtroTri}
-    ORDER BY f.Trimestre DESC, c.Nome
+    ORDER BY f.Trimestre DESC, ${ordemPorNumero("c")}
   `);
   return r.recordset.map(x => ({
     fechamentoId: x.FechamentoId, congregacaoId: x.CongregacaoId, congregacaoNome: x.CongregacaoNome, trimestre: x.Trimestre,
@@ -1072,7 +1074,7 @@ async function fecharTrimestresEncerrados(pool, { hojeIso = hojeIsoLocal() } = {
 // (sem acento nem maiúscula), confere o escopo e os conflitos com dado que
 // já existe no sistema. `podeCongregacao(nome)` vem da rota (escopo).
 async function prepararImportacao(pool, itens, { podeCongregacao }) {
-  const congs = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes`);
+  const congs = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE ExcluidaEm IS NULL`);
   const congPorNome = new Map(congs.recordset.map(c => [normalizarTexto(c.Nome), c]));
   const turmasCache = new Map();
   const licaoCache = new Map();

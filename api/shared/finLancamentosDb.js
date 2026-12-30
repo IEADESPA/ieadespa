@@ -22,6 +22,7 @@ const regraRepasse = require("./finRepasses");
 const regraFechamento = require("./finFechamentoMes");
 const fechamentoDb = require("./finFechamentoMesDb");
 const trava = require("./finTravaMes");
+const { ordemPorNumero, numeroDe } = require("./ordemCongregacoes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 
@@ -100,15 +101,15 @@ async function marcadasSemNome(pedirSql, congregacaoId, mes) {
     .recordset.map((x) => Number(x.Folha));
 }
 
-// As congregações que a pessoa alcança (ativas), com a área: o seletor "Lançando por" da Geral e a congregação de quem lança.
+// As congregações que a pessoa alcança (ativas), na ordem do número (#332), com a área: o seletor "Lançando por" da Geral e a congregação de quem lança.
 async function congregacoesDoEscopo(pool, usuario) {
   const pedido = pool.request();
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "c.CongregacaoId");
   if (cond === "") return [];
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY a.Nome, c.Nome`);
-  return r.recordset.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, area: c.Area || null }));
+    SELECT c.CongregacaoId, c.Nome, c.Numero, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
+    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY ${ordemPorNumero("c")}`);
+  return r.recordset.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, numero: numeroDe({ numero: c.Numero, nome: c.Nome }), area: c.Area || null }));
 }
 
 // A planilha de um mês de uma congregação (já conferida no escopo pela rota): as linhas, a próxima folha, os totais e a tira do bloco.
@@ -515,7 +516,7 @@ async function area(pool, usuario, { mes }) {
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = @mes) rm
     OUTER APPLY (SELECT COUNT(*) AS NAnterior FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = DATEADD(MONTH, -1, @mes)) ra
     WHERE ${onde}
-    ORDER BY c.Nome;
+    ORDER BY ${ordemPorNumero("c")};
     WITH faixas AS (${FAIXAS("s.CongregacaoId IN (SELECT c.CongregacaoId FROM Congregacoes c WHERE " + onde + ")")})
     SELECT fx.CongregacaoId, fx.SaidaId, fx.Numero, fx.De, fx.Ate, fx.Aberta, fx.Uso, u.Usadas, u.Ultima FROM faixas fx
     CROSS APPLY (SELECT COUNT(*) AS Usadas, MAX(f.Folha) AS Ultima FROM FinFolhas f WHERE f.Folha BETWEEN fx.De AND fx.Ate) u

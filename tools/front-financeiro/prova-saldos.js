@@ -72,7 +72,7 @@ module.exports = async function provarSaldos(f) {
   ok(t.includes("Conta geral e caixa R$ 186.540,00 a conta na Cora e o caixa da Geral É das congregações R$ 112.870,00 as 48 · a Geral não pode gastar É da Geral R$ 73.670,00 o que a Geral pode usar"),
     "geral: os 3 números da Igreja toda", t.slice(0, 500));
   let ls = await linhasLista(s.page);
-  ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Boa Esperança|Jardim das Oliveiras|Cidade Jardim|Monte Sião" && ls[0].sel,
+  ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Jardim das Oliveiras|Boa Esperança|Cidade Jardim|Monte Sião" && ls[0].sel,
     "geral: 6 à vista, o movimento mais novo primeiro, Vila Nova escolhida", ls);
   ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00 R$ 380,00") && t.includes("Cidade Jardim parte da Geral em 30/11 R$ 5.340,00 R$ 0,00"),
     "geral: a linha de cada uma (o que falta em vermelho; com ela)", t.slice(300, 1100));

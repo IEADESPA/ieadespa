@@ -27,6 +27,33 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   começa e quando. Ao tocar nele de novo, a data não vem mais com hoje, que daria o acesso na hora. E o cargo ocupado até 31/12 ganhou
   o "Pôr o nome de 2027", em Perfis de acesso, "Quem tem este cargo".
 
+- **Lançamentos: a tela espera enquanto salva (#326):** depois de Salvar, por uns 3 segundos, a folha recém-salva voltava para a linha de
+  digitar sem o valor, e o que se digitava na seguinte se perdia. Agora o botão diz **Salvando…** e a tela fica parada, com a folha como foi
+  digitada, até ela aparecer lançada; aí o cursor vai para a próxima folha. Vale também ao corrigir e ao desfazer uma folha.
+- **Lançamentos: o dia escolhido continua (#329):** a cada Salvar, o **Dia do lançamento** voltava sozinho para hoje. Agora o dia que a pessoa
+  escolheu vale até ela mudar, trocar de congregação ou sair da tela. Quem lança o culto de domingo na segunda escolhe o dia uma vez só.
+
+- **As congregações na ordem do número (#332):** toda lista de congregações do sistema aparece agora em 1, 2, 3 até a 40, e não mais 1, 11, 12,
+  2, 20. Vale para o "Trocar" do Financeiro, as telas de Membros e da Estrutura, as escolhas, os relatórios, as impressões e as planilhas. As
+  áreas seguem a mesma regra: a Área 2 vem antes da Área 10. No "Trocar" do Financeiro, a congregação que precisa de atenção continua com a
+  marca colorida, agora no lugar dela, e o fim da lista diz quantas das escondidas precisam ("e mais 34 · 2 precisam de atenção"). A que não
+  tem número fica no fim, pelo nome.
+
+- **O alcance das leituras do Financeiro (#334):** na conciliação por congregação e no relatório de origem e destino das receitas
+  acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
+  Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
+  congregação dela; quem cuida de várias escolhe em qual.
+
+- **Excluir a congregação desativada (#333):** a Secretaria Geral tira do sistema a congregação que foi desativada e não tem nada nele, na
+  ficha dela, em **Excluir a congregação**, com a senha. Ela some das listas, do site, do mapa e das contagens. Se ainda tiver pessoas, cargos,
+  ponto de culto, dinheiro ou blocos de recibo, a tela diz o que falta tirar. Nada se apaga: em **Estrutura › Áreas e números**, a Geral vê as
+  excluídas e pode **Trazer de volta**.
+  - **As outras descem um número, na hora:** sai a 12, a 13 vira 12, e assim até o fim, também no número escrito no nome. Antes da senha, a
+    tela diz quantas descem e mostra o antes e o depois. A que volta entra no fim da lista, com o próximo número.
+  - **"Fechar ou juntar"** agora também acerta o número escrito no nome das outras (antes, só a numeração mudava).
+  - **Na importação, vale o nome da congregação**, e não o número: a planilha feita antes de excluir continua servindo. A linha que só traz o
+    número, ou que está numa congregação excluída, fica de fora, e a prévia avisa.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

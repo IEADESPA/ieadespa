@@ -99,8 +99,8 @@ module.exports = async function provarAberturas(f) {
     "geral: os gerais (o comprovante, o valor, a situação)", l);
   l = await lista(s.page, "As congregações");
   const NAO = (nome) => `${nome} ainda sem o comprovante — Sem saldo de abertura`;
-  ok(l === `As congregações cada uma quando o valor chegar ${NAO("Bela Vista")} ${NAO("Boa Esperança")} ${NAO("Cidade Jardim")} + 42 congregações sem saldo de abertura`,
-    "geral: nenhuma tem saldo: 3 delas (pelo nome) e o resto numa linha", l);
+  ok(l === `As congregações cada uma quando o valor chegar ${NAO("Vila Nova")} ${NAO("Cidade Jardim")} ${NAO("Bela Vista")} + 42 congregações sem saldo de abertura`,
+    "geral: nenhuma tem saldo: 3 delas (na ordem do servidor, o número) e o resto numa linha", l);
   t = await textoTela(s.page);
   ok(t.includes("Lançar um saldo de abertura Centro de custo* Escolha o centro de custo") && t.includes("O negativo aparece em vermelho, como o da Convenção.")
     && t.includes("Anexar o extrato ou a planilha (foto ou PDF)") && t.includes("Vale na hora: entra no tesouro, no extrato da congregação ou no livro do departamento ou da secretaria. Um erro se corrige com estorno, com o motivo."), "geral: o formulário vazio", t.slice(400, 1300));
@@ -109,7 +109,7 @@ module.exports = async function provarAberturas(f) {
   await digitarValor(s.page, "2.450,00");
   t = await textoTela(s.page);
   l = await lista(s.page, "As congregações");
-  ok(t.includes("Lançar: Vila Nova Centro de custo") && l === `As congregações cada uma quando o valor chegar Vila Nova o saldo em 31/12/2026 R$ 2.450,00 Lançando agora ${NAO("Bela Vista")} ${NAO("Boa Esperança")} + 42 congregações sem saldo de abertura`,
+  ok(t.includes("Lançar: Vila Nova Centro de custo") && l === `As congregações cada uma quando o valor chegar Vila Nova o saldo em 31/12/2026 R$ 2.450,00 Lançando agora ${NAO("Cidade Jardim")} ${NAO("Bela Vista")} + 42 congregações sem saldo de abertura`,
     "geral: Vila Nova escolhida: \"Lançando agora\" na lista, com o valor digitado, e mais 2 sem saldo (como o desenho)", l);
   await okSemCorte(s.page, "geral");
   await clicarTexto(s.page, "Negativo (devia)");
@@ -179,7 +179,7 @@ module.exports = async function provarAberturas(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("Primeiro, os gerais") && !t.includes("Centro de custo"), "celular: voltar mostra as listas de novo", t.slice(0, 200));
   l = await lista(s.page, "As congregações");
-  ok(l === "As congregações Vila Nova Lançando agora R$ 2.450,00 Bela Vista Sem saldo de abertura — Boa Esperança Sem saldo de abertura — + 42 congregações sem saldo de abertura",
+  ok(l === "As congregações Vila Nova Lançando agora R$ 2.450,00 Cidade Jardim Sem saldo de abertura — Bela Vista Sem saldo de abertura — + 42 congregações sem saldo de abertura",
     "celular: a lista como o desenho (Vila Nova \"Lançando agora\" e mais 2 sem saldo)", l);
   // tocar num saldo: o cartão com o comprovante e o estorno, e o voltar na barra
   const tocar = async (nome) => { await s.page.evaluate((n) => [...document.querySelectorAll("#financeiroRaiz button.lin-cel")].find((x) => x.textContent.includes(n)).click(), nome); await calmo(s.page); };

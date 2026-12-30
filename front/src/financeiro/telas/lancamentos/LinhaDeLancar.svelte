@@ -61,6 +61,7 @@
   const resumo = $derived(r ? [r.tipo && !ehMarca(r.tipo) ? NOME_TIPO[r.tipo as TipoLancamento] : "", r.forma ? NOME_FORMA[r.forma] : ""].filter(Boolean).join(" · ") : "");
   const primeira = $derived(planilha.linhas?.[0]?.folha ?? r?.folha ?? null);
 
+  export function campo(): HTMLInputElement | null { return campoValor; }
   export function focar(): void { campoValor?.focus(); }
   $effect(() => { if (r && ehMarca(r.tipo)) naoUsada = true; });
 
@@ -140,7 +141,7 @@
 
 {#snippet botaoLancar(largo: boolean, rotulo: string)}
   {#if travado}<button type="button" class="ouro desl" class:largo disabled><Icone nome="cadeado" tam={15} traco={2.2} />Lançar: ligue antes</button>
-  {:else}<button type="button" class="ouro" class:largo disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={largo ? 17 : 18} traco={largo ? 2.4 : 2.2} />{rotulo}</button>{/if}
+  {:else}<button type="button" class="ouro" class:largo disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={largo ? 17 : 18} traco={largo ? 2.4 : 2.2} />{gravando ? "Salvando…" : rotulo}</button>{/if}
 {/snippet}
 
 {#snippet folhaDoPix(grande: boolean)}

@@ -13,6 +13,7 @@ const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const storage = require("../shared/storage");
+const { congregacaoNoEscopo, FORA_DO_ESCOPO } = require("../shared/escopoRotas");
 
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const TAMANHO_MAXIMO_BYTES = 15 * 1024 * 1024;
@@ -26,6 +27,10 @@ module.exports = async function (context, req) {
     const { congregacaoId, mesReferencia } = req.query || {};
     if (!congregacaoId || !mesReferencia) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe congregacaoId e mesReferencia." } };
+      return;
+    }
+    if (!(await congregacaoNoEscopo(pool, usuario, congregacaoId))) {
+      context.res = { status: 403, body: FORA_DO_ESCOPO };
       return;
     }
     const result = await pool.request()

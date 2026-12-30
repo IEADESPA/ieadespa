@@ -1,6 +1,7 @@
-# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325)
+# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332, #334, #333)
 
-Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
+Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. A #320 (PR #324) já está
+na main.
 
 ## O que muda
 
@@ -18,22 +19,30 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **Minhas contribuições (#322, parte):** só o número do recibo, sem o do bloco. A folha do mural fica para depois.
 - **Pôr no cargo quem falta completar (#325):** na Estrutura, a busca de **Quem** acha a pessoa que veio da planilha, e a ficha se completa no
   mesmo quadro, antes de pôr no cargo. Só completa quem já podia; os outros veem a quem pedir. Sem migração.
+- **Lançamentos (#326 e #329):** enquanto salva, o botão diz "Salvando…" e a tela espera, com a folha como foi digitada. O dia do lançamento
+  escolhido continua até a pessoa mudar. Sem migração.
+- **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
+- **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
+  da Geral continua vendo todas. A receita acessória entra na congregação de quem registra. Sem migração.
+- **Excluir a congregação desativada (#333):** a Geral tira do sistema a congregação desativada e vazia, com a senha; as outras descem um
+  número, também no nome. Nada se apaga, e dá para **Trazer de volta**. Migração 512.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
-A casca do aplicativo passa da `v160` para a `v171`.
+A casca do aplicativo passa da `v160` para a `v173`.
 
 ## As migrações
 
-O deploy roda as duas antes de publicar o código. As duas podem rodar mais de uma vez.
+O deploy roda as três antes de publicar o código. As três podem rodar mais de uma vez.
 
 - **237 (saldo de abertura):** acrescenta a situação "estornado", com quem e quando. **Muda dado:** todo saldo que estiver esperando o
   Conselho Fiscal passa a valer, com o movimento em 01/01/2027. Os votos já dados ficam guardados; os devolvidos não mudam.
 - **238 (blocos já entregues):** `FinBlocos.LoteId` passa a aceitar vazio e `FinLivroBlocos` ganha a coluna `JaEstava` (0 em tudo o que já
   existe). Não muda nem apaga dado nenhum.
+- **512 (excluir a congregação):** `Congregacoes` ganha `ExcluidaEm` e `ExcluidaPor`, vazias, e uma conferência. Não muda nem apaga dado nenhum.
 
 ## Antes do merge
 
-1. O PR #324 já na produção, o portão aprovado, a homologação conferida e o **OK do responsável** escrito no PR.
+1. O PR #324 no ar na produção (DEPLOY OK), o portão aprovado, a homologação conferida e o **OK do responsável** escrito no PR.
 2. **Ninguém lança saldo de abertura durante a publicação** (do merge até o DEPLOY OK). Entre a migração e o código novo, o saldo lançado
    ainda entraria como "esperando o Conselho Fiscal", e no código novo ninguém mais vota. Se acontecer, rodar o deploy de novo resolve: a 237
    faz valer o que ficou esperando.
@@ -67,7 +76,7 @@ O deploy roda as duas antes de publicar o código. As duas podem rodar mais de u
 ## O plano de volta
 
 **A. A volta do código (o caminho normal):** `git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). As
-duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
+três migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
 
 - **237:** os saldos que já valem continuam valendo. Os novos voltam a esperar o Conselho Fiscal. O centro com saldo **estornado** não aceita
   outro nesse código, e aparece com o **valor estornado** como se ele valesse: lance o saldo certo dele **antes** de voltar.
@@ -75,12 +84,16 @@ duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em 
   **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos e
   **não devolva nem entregue de novo** um bloco registrado como "já estava": o código de antes não conhece essa marca. Isto vem da
   leitura do código de antes; não foi ensaiado.
+- **512:** a congregação excluída continua desativada, e os números que desceram continuam como ficaram. Somem o cartão **Excluídas** e o
+  **Trazer de volta**: traga de volta **antes** a que precisar.
 
 **B. A volta do banco, só se a A não bastar:**
 
 - **238:** o bloco `VOLTA-238`, no fim da própria migração, desfaz a coluna e o vazio. Roda à mão, e para sem mexer em nada se algum bloco já
   foi registrado como "já estava na congregação".
 - **237:** não tem volta por comando: os saldos que passaram a valer não voltam a esperar o voto. Só pela cópia.
+- **512:** o bloco `VOLTA-512`, no começo da própria migração, tira as duas colunas. Depois dele, a excluída vira uma desativada comum; quem
+  excluiu e quando fica na trilha.
 - **A cópia** `app-db-prod-antes-3012` no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para
   `app-db-prod`), depois da volta do código. Perde-se **tudo** o que entrou depois da cópia, em todos os módulos.
 
@@ -90,13 +103,16 @@ Só dados de mentira.
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api`, em 2 partes | 372 suítes, **10.479/10.479** |
-| Telas (API de mentira): o Painel, os saldos de abertura e os lançamentos | **661/661**, **124/124** e **390/390** |
+| jest inteiro da `api` | o número está no pull request |
+| Telas (API de mentira): o Financeiro, a Estrutura e o Membros, inteiros | o número está no pull request |
 | Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
-| Os testes dos ramos, comparados por nome | nenhum se perdeu na junção |
-| As migrações 237, 238 e 509 num banco de verdade | rodaram na homologação (245 migrações, fluxo 52763185311) |
-| Na homologação, em navegador: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
+| No SQL Server de verdade: excluir a congregação (#333), com a 512 duas vezes e as corridas | **200/200** |
+| No SQL Server de verdade: a ordem do número (#332) | **25/25**, 62 de 62 consultas |
+| No SQL Server de verdade: completar a ficha ao pôr no cargo (#325), com 5.987 pessoas | **37/37** |
+| No SQL Server de verdade: o alcance do Financeiro (#334) | **33/33** |
+| As migrações 237, 238 e 509 | rodaram na homologação (fluxo 52810654120) |
+| Na homologação: entrar só com a senha, com três contas, no notebook e no celular | **12/12** |
+| Na homologação: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |
 
-Na homologação foram provadas a #313 e a #316, com o mesmo código deste pacote. A #317 está lá, mas só tem prova de tela local. A #319 está lá na
-versão anterior à do portão.
+A prova do pacote inteiro na homologação fica escrita no pull request.

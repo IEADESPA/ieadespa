@@ -15,6 +15,7 @@ const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 const { emTransacao } = require("../shared/transacaoCurta");
 const { criarDoDepartamento } = require("../shared/finCentrosDb");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -67,7 +68,7 @@ const CATALOGOS = {
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
   // A Área nasce e recebe congregação pela Estrutura nova (shared/estruturaAreasDb.js, #196): aqui, só o nome.
   areas: {
-    tabela: "Areas", chave: "AreaId", idField: "areaId",
+    tabela: "Areas", chave: "AreaId", idField: "areaId", ordem: ordemPorNumero("Areas"),
     campos: { nome: sql.NVarChar(150), ativa: sql.Bit, ativadaEm: sql.Date, regiaoId: sql.Int },
     soEdita: ["nome"], caminho: "A área nova se cria em Estrutura › Áreas e números. Aqui só se muda o nome."
   },
@@ -142,7 +143,8 @@ const CATALOGOS = {
     }
   },
   congregacoes: {
-    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId",
+    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId", ordem: ordemPorNumero("Congregacoes"),
+    filtroDaLista: "ExcluidaEm IS NULL",   // #333: a congregação excluída não aparece em lista nenhuma (quem a vê é a Estrutura, em Áreas e números)
     // Endereço/bairro/cidade/estado/horário/mapa (v075, vC.2): campos que só
     // existiam soltos na coleção "congregacoes" do Directus (site
     // institucional) — viram fonte única aqui. NomePastor propositalmente
@@ -422,7 +424,7 @@ async function buscarPorId(pool, config, id) {
 }
 
 async function listar(pool, config) {
-  const result = await pool.request().query(`SELECT * FROM ${config.tabela}`);
+  const result = await pool.request().query(`SELECT * FROM ${config.tabela}${config.filtroDaLista ? ` WHERE ${config.filtroDaLista}` : ""}${config.ordem ? ` ORDER BY ${config.ordem}` : ""}`);
   const itens = result.recordset.map(linha => paraJson(config, linha));
   return config.enriquecer ? await config.enriquecer(pool, itens) : itens;
 }

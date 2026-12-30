@@ -39,7 +39,15 @@ jest.mock("../estruturaMudancasDb", () => {
   };
 });
 
+jest.mock("../estruturaExclusaoDb", () => ({
+  formExcluir: jest.fn(async (pool, id) => (String(id) === "12" ? { congregacao: { id: 12, nome: "Monte Sião" }, sede: false, tem: [] }
+    : { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } })),
+  excluir: jest.fn(async () => ({ status: 200, body: { sucesso: true, congregacao: "Monte Sião" } })),
+  trazerDeVolta: jest.fn(async () => ({ status: 200, body: { sucesso: true, congregacaoId: 12, numero: 12 } }))
+}));
+
 const auth = require("../auth");
+const dbExc = require("../estruturaExclusaoDb");
 const db = require("../estruturaIgrejasDb");
 const dbAreas = require("../estruturaAreasDb");
 const dbMud = require("../estruturaMudancasDb");
@@ -57,7 +65,7 @@ async function chamar({ metodo = "GET", acao = "", id, token, corpo, query = {} 
   await handler(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
   return context;
 }
-const chamadas = () => [...Object.values(db), ...Object.values(dbAreas), ...Object.values(dbMud)].reduce((n, f) => n + f.mock.calls.length, 0);
+const chamadas = () => [...Object.values(db), ...Object.values(dbAreas), ...Object.values(dbMud), ...Object.values(dbExc)].reduce((n, f) => n + f.mock.calls.length, 0);
 beforeEach(() => jest.clearAllMocks());
 
 describe("quem pode", () => {
@@ -262,6 +270,41 @@ describe("mudar de área, fechar ou juntar (r35-mudar)", () => {
     }
     expect((await chamar({ metodo: "POST", acao: "chegaram", id: "2", token: tok.geral(), corpo: {} })).res.status).toBe(405);
     expect((await chamar({ acao: "desmarcar", id: "2", token: tok.geral() })).res.status).toBe(405);
+    expect(chamadas()).toBe(0);
+  });
+});
+
+// #333 (30/12/2026): excluir a congregação desativada e vazia, e trazê-la de volta
+describe("excluir a congregação e trazer de volta: só a Geral", () => {
+  const TRES = [["GET", "excluir"], ["POST", "excluir"], ["POST", "trazer"]];
+  test("a área, o local e quem não tem a Estrutura: 403 sem ir ao banco; sem sessão, 401", async () => {
+    for (const [metodo, acao] of TRES) {
+      for (const token of [tok.local(), tok.area(), tok.semEstrutura()]) {
+        expect((await chamar({ metodo, acao, id: "12", token, corpo: { senha: "x" } })).res.status).toBe(403);
+      }
+      expect((await chamar({ metodo, acao, id: "12", corpo: { senha: "x" } })).res.status).toBe(401);
+    }
+    expect(chamadas()).toBe(0);
+  });
+  test("a Geral abre, exclui e traz de volta: vai ao banco quem faz, o id, a senha e o dia; a que não existe, 404", async () => {
+    const g = await chamar({ acao: "excluir", id: "12", token: tok.geral() });
+    expect(g.res.status).toBe(200);
+    expect(g.res.body).toMatchObject({ sucesso: true, congregacao: { id: 12 }, tem: [] });
+    expect((await chamar({ acao: "excluir", id: "999", token: tok.geral() })).res.status).toBe(404);
+    for (const [acao, f] of [["excluir", dbExc.excluir], ["trazer", dbExc.trazerDeVolta]]) {
+      expect((await chamar({ metodo: "POST", acao, id: "12", token: tok.geral(), corpo: { senha: "x" } })).res.status).toBe(200);
+      const [, visao, id, corpo, hoje] = f.mock.calls[0];
+      expect([visao.membroId, String(id), corpo]).toEqual([100, "12", { senha: "x" }]);
+      expect(hoje).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+  test("o lixo no lugar do id: recusado sem ir ao banco", async () => {
+    for (const [metodo, acao] of TRES) {
+      for (const id of [undefined, "0", "-1", "1;DROP TABLE x", "1.5", "abc"]) {
+        const s = (await chamar({ metodo, acao, id, token: tok.geral(), corpo: { senha: "x" } })).res.status;
+        expect([400, 404]).toContain(s);
+      }
+    }
     expect(chamadas()).toBe(0);
   });
 });

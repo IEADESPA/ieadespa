@@ -102,3 +102,8 @@
 | 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |
 | 30/12/2026 | #327 | O Conselho Fiscal abre a parte dele em Finanças (só a construção) | 1,0 | 0,7 | −0,3 |
 | 30/12/2026 | #328 | Relatório do mês: ninguém atrasado com o mês em curso (só a construção) | 0,5 | 0,3 | −0,2 |
+| 30/12/2026 | #326 | Lançamentos: a tela espera enquanto salva, corrige ou desfaz, com o conserto do portão, aprovada | 1,0 | ~1,2 | +0,2 |
+| 30/12/2026 | #329 | Lançamentos: o dia escolhido continua depois de Salvar, com a prova de tela, aprovada | 0,5 | ~0,3 | −0,2 |
+| 30/12/2026 | #332 | Toda lista de congregações na ordem do número, com os acertos do portão (pelas horas dos commits) | 3,0 | ~1,0 | −2,0 |
+| 30/12/2026 | #334 | O alcance das leituras do Financeiro segue a congregação de cada um, com as receitas acessórias (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 30/12/2026 | #333 | Excluir a congregação desativada, com as outras descendo um número (só a construção, pelas horas dos commits) | 4,0 | ~1,3 | −2,7 |

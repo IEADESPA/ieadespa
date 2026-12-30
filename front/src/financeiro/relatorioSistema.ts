@@ -4,6 +4,7 @@
 // ao servidor e os textos como o desenho escreve (testados em api/shared/__tests__/finRelatorioSistemaTela.test.js); o servidor monta os números
 // (api/shared/finRelatorioMesDb.js).
 import { pedir, qs } from "../comum/api";
+import { porNumero } from "../comum/ordem";
 import type { ItemDoRelatorio, ListaDoRelatorio, NivelDoRelatorio, RelatorioDoSistema, RepasseDoRelatorio } from "./tipos";
 import { emReais, nomeDoMes, NomeDoMes } from "./lancamentos";
 
@@ -194,5 +195,5 @@ export function restoDaLista(n: number, nivel: NivelDoRelatorio, area: string | 
 /** a ordem da tabela: a do servidor (o número de abertura) ou por área (Área 1, Área 2, ... Área 11) */
 export function ordemDaLista<I extends Pick<ItemDoRelatorio, "area">>(itens: readonly I[], ordem: Ordem): I[] {
   if (ordem === "todas") return [...itens];
-  return itens.map((x, i) => ({ x, i })).sort((a, b) => (a.x.area ?? "").localeCompare(b.x.area ?? "", "pt-BR", { numeric: true }) || a.i - b.i).map((y) => y.x);
+  return itens.map((x, i) => ({ x, i })).sort((a, b) => porNumero({ nome: a.x.area ?? "" }, { nome: b.x.area ?? "" }) || a.i - b.i).map((y) => y.x);
 }

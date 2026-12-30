@@ -15,6 +15,7 @@ const { recusaDaCadeira } = require("./diretoria");
 const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 const medidaCautelar = require("./medidaCautelar");
+const { porNumero } = require("./ordemCongregacoes");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -125,7 +126,6 @@ function areaNoEscopo(visao, congregacoes) {
   if (regras.nivelDaVisao(visao) === "geral") return true;
   return congregacoes.length > 0 && congregacoes.every((c) => auth.estaNoEscopo(visao, c.Nome));
 }
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 
 async function fichaArea(pool, visao, areaIdRota, hoje) {
   const areaId = auth.idDeRota(areaIdRota);
@@ -189,7 +189,7 @@ async function inicio(pool, visao, hoje) {
   const porArea = new Map();
   for (const c of r.recordset) if (c.AreaId) { const l = porArea.get(c.AreaId) || { id: c.AreaId, nome: c.AreaNome, congs: [] }; l.congs.push(c); porArea.set(c.AreaId, l); }
   const areas = [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).map((a) => ({ id: a.id, nome: a.nome, congregacoes: a.congs.length }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   let escopo;
   if (nivel === "geral") escopo = `Secretaria Geral · ${todas.length} congregações`;
   else if (nivel === "area" && areas.length === 1) escopo = `${areas[0].nome} · ${areas[0].congregacoes} congregações`;
@@ -237,13 +237,12 @@ async function lugaresDoNivel(pool, visao) {
     areaId: c.AreaId || null, areaNome: c.AreaNome || null, conferidoEm: iso(c.DadosConferidosEm) });
   const porArea = new Map();
   for (const c of r.recordset) if (c.AreaId) { const l = porArea.get(c.AreaId) || { id: c.AreaId, nome: c.AreaNome, congs: [] }; l.congs.push(c); porArea.set(c.AreaId, l); }
-  const ordemDoNome = (x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true });
   let congs, areas;
   if (nivel === "geral") {
     congs = r.recordset.map(curta);
-    areas = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome })).sort(ordemDoNome);
+    areas = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome })).sort(porNumero);
   } else {
-    const alcancadas = nivel === "area" ? [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).sort(ordemDoNome) : [];
+    const alcancadas = nivel === "area" ? [...porArea.values()].filter((a) => areaNoEscopo(visao, a.congs)).sort(porNumero) : [];
     if (alcancadas.length) {
       areas = alcancadas.map((a) => ({ id: a.id, nome: a.nome }));
       congs = alcancadas.flatMap((a) => a.congs.map(curta));
@@ -302,7 +301,7 @@ async function lerParaAssinar(pool, membroId, hoje) {
     WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND t.AceitoEm IS NOT NULL AND ${COLUNA_DO_PAPEL[papel]} IS NULL
     GROUP BY a.Nome`);
   const linhas = (r.recordset || []).map((x) => ({ nome: x.AreaNome || "Sem área", n: Number(x.N) || 0 }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   return { total: linhas.reduce((s, x) => s + x.n, 0), areas: linhas.map((x) => x.nome) };
 }
 

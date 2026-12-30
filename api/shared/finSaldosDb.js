@@ -17,6 +17,7 @@ const { numeroDoRecibo, PARTE_DA_GERAL } = require("./finRepasses");
 const abertura = require("./finAbertura");
 const { caixaDoExtrato } = require("./finDespesas");
 const centrosDb = require("./finCentrosDb");
+const { ordemPorNumero, numeroDe } = require("./ordemCongregacoes");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
@@ -89,13 +90,13 @@ async function congregacoes(pool, usuario) {
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "c.CongregacaoId");
   if (cond === "") return [];
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY a.Nome, c.Nome`);
-  return r.recordset.map((x) => ({ id: Number(x.CongregacaoId), nome: x.Nome, areaId: x.AreaId === null ? 0 : Number(x.AreaId), area: x.Area || "Sem área" }));
+    SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
+    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY ${ordemPorNumero("a")}, ${ordemPorNumero("c")}`);
+  return r.recordset.map((x) => ({ id: Number(x.CongregacaoId), nome: x.Nome, numero: numeroDe({ numero: x.Numero, nome: x.Nome }), areaId: x.AreaId === null ? 0 : Number(x.AreaId), area: x.Area || "Sem área" }));
 }
 
-/** a congregação no seletor "Vendo · Trocar" (a peça comum: o nome e a área) */
-const paraOSeletor = (x) => ({ id: x.id, nome: x.nome, area: x.area });
+/** a congregação no seletor "Vendo · Trocar" (a peça comum: o nome, o número da ordem e a área) */
+const paraOSeletor = (x) => ({ id: x.id, nome: x.nome, numero: x.numero, area: x.area });
 
 /** a lista com o saldo de cada uma (o extrato inteiro, para o último movimento), o movimento mais novo primeiro */
 async function itens(pool, lista) {

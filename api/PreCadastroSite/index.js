@@ -32,6 +32,7 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 // A trava das matrículas (23/11/2026, shared/matriculaNova.js): antes da importação do sistema pago concluída, ninguém se cadastra pelo site — a recusa (409)
 // não espera o tempo fixo, como o 400 e o 429: não depende do CPF nem de quem já é da Igreja
 const matriculaNova = require("../shared/matriculaNova");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 // Os números (28/12/2026): 200 pessoas no mesmo Wi-Fi do templo no primeiro domingo, com metade de folga = 300 por conexão; uma conexão sozinha não passa da
@@ -85,7 +86,7 @@ module.exports = async function (context, req) {
     try {
       const pool = await getPool();
       const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-        WHERE c.Ativa = 1 ORDER BY c.Nome`);
+        WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
       return res(200, { sucesso: true, consentimento: { versao: regras.CONSENTIMENTO.versao, texto: regras.CONSENTIMENTO.texto },
         congregacoes: r.recordset.map((l) => ({ congregacaoId: Number(l.CongregacaoId), nome: l.Nome, area: l.Area || null })) }, { "Cache-Control": "public, max-age=600" });
     } catch (e) {

@@ -21,6 +21,7 @@ const ficha = require("./fichaMembro");
 const matriculaNova = require("./matriculaNova");
 const { registrarAuditoriaNaTransacao, registrarAuditoriaEmLoteNaTransacao } = require("./auditoria");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const TRAVA = "importacao-membros";
 const TAMANHO_LOTE = 200;
@@ -207,8 +208,8 @@ async function retratoDoResultado(rq, imp) {
     FROM ImportacoesMembrosLinhas l JOIN MembroReferencia m ON m.MembroId = l.MatriculaFinal
     LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas a ON a.AreaId = c.AreaId
     WHERE l.ImportacaoId = @id AND l.Estado = N'IMPORTADA'
-    GROUP BY a.AreaId, a.Nome, CASE WHEN m.CongregacaoId IS NULL THEN 1 ELSE 0 END
-    ORDER BY CASE WHEN m.CongregacaoId IS NULL THEN 1 ELSE 0 END, CASE WHEN a.AreaId IS NULL THEN 1 ELSE 0 END, a.Nome`)).recordset;
+    GROUP BY a.AreaId, a.Nome, a.Numero, CASE WHEN m.CongregacaoId IS NULL THEN 1 ELSE 0 END
+    ORDER BY CASE WHEN m.CongregacaoId IS NULL THEN 1 ELSE 0 END, CASE WHEN a.AreaId IS NULL THEN 1 ELSE 0 END, ${ordemPorNumero("a")}`)).recordset;
   // os quadros do resultado, cada ficha numa caixa só (como os da prévia): a matrícula nova, depois a possível repetida, depois a que ficou como estava
   const novas = (await rq().input("id", sql.Int, id).query(`SELECT MIN(CASE WHEN NumeroNovo = 1 THEN MatriculaFinal END) AS de,
       MAX(CASE WHEN NumeroNovo = 1 THEN MatriculaFinal END) AS ate, SUM(CASE WHEN NumeroNovo = 1 THEN 1 ELSE 0 END) AS n,

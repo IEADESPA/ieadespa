@@ -492,13 +492,14 @@ function resumirPainel(linhas, { reservado = false } = {}) {
   return r;
 }
 
+// na ordem em que as linhas vêm: a do número da congregação (voluntariosComMenores)
 function agruparPorCongregacao(linhas, opcoes) {
   const mapa = new Map();
   for (const l of linhas) {
     if (!mapa.has(l.congregacaoId)) mapa.set(l.congregacaoId, { congregacaoId: l.congregacaoId, congregacaoNome: l.congregacaoNome, linhas: [] });
     mapa.get(l.congregacaoId).linhas.push(l);
   }
-  return [...mapa.values()].map((g) => ({ congregacaoId: g.congregacaoId, congregacaoNome: g.congregacaoNome, ...resumirPainel(g.linhas, opcoes) })).sort((a, b) => String(a.congregacaoNome).localeCompare(String(b.congregacaoNome), "pt-BR"));
+  return [...mapa.values()].map((g) => ({ congregacaoId: g.congregacaoId, congregacaoNome: g.congregacaoNome, ...resumirPainel(g.linhas, opcoes) }));
 }
 
 // ---------------------------------------------------------------

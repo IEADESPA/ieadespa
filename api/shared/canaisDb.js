@@ -14,6 +14,7 @@ const canais = require("./canais");
 // v7.7 — a regra pura do ministério com menores (rótulos, máscara das pendências e texto do aviso). O banco dele (ministerioMenoresDb.js) importa ESTE arquivo no
 // topo: por isso ele só é carregado sob demanda, dentro das funções (aptidaoMenoresDb), nunca aqui em cima — senão há ciclo.
 const mm = require("./ministerioMenores");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const LIMITE_LISTA = 500;
 const CONFERENCIA_DIAS_PADRAO = 180;
@@ -39,10 +40,11 @@ const arred1 = (n) => Math.round(n * 10) / 10;
 // Contexto territorial e prazos
 // ---------------------------------------------------------------
 
+// As congregações e as áreas ficam na ordem do número (#332): quem lista os Maps não ordena de novo.
 async function carregarContexto(pool) {
   const [cg, ar, dp] = await Promise.all([
-    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes`),
-    pool.request().query(`SELECT AreaId, Nome FROM Areas`),
+    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes ORDER BY ${ordemPorNumero("Congregacoes")}`),
+    pool.request().query(`SELECT AreaId, Nome FROM Areas ORDER BY ${ordemPorNumero("Areas")}`),
     pool.request().query(`SELECT DepartamentoId, Sigla, Nome FROM Departamentos`)
   ]);
   const congregacoes = new Map(cg.recordset.map(c => [c.CongregacaoId, { id: c.CongregacaoId, nome: c.Nome, nomeExibicao: removerPrefixoNumerico(c.Nome), areaId: c.AreaId, ativa: !!c.Ativa }]));
@@ -999,7 +1001,7 @@ async function registrarConferencia(pool, ctx, { canalId, itens, observacao, por
 async function listarTransmissao(pool, ctx) {
   const r = await pool.request().query(`SELECT t.*, m.Nome AS ConferidoPorNome FROM CongregacaoTransmissao t LEFT JOIN MembroReferencia m ON m.MembroId = t.ConferidoPorMembroId`);
   const porCong = new Map(r.recordset.map(x => [x.CongregacaoId, x]));
-  return [...ctx.congregacoes.values()].filter(c => c.ativa).sort((a, b) => a.nomeExibicao.localeCompare(b.nomeExibicao, "pt-BR")).map(c => {
+  return [...ctx.congregacoes.values()].filter(c => c.ativa).map(c => {
     const t = porCong.get(c.id);
     const linha = t ? { transmite: !!t.Transmite, placaAvisoInstaladaEm: isoData(t.PlacaAvisoInstaladaEm), areaCegaSituacao: t.AreaCegaSituacao, areaCegaDescricao: t.AreaCegaDescricao || null } : null;
     const av = canais.avaliarTransmissao(linha);

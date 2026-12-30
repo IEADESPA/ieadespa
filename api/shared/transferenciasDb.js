@@ -11,6 +11,7 @@ const { quemTemOCargo } = require("./quemTemOCargo");
 const { rotuloDoCargo, CARGO_DIRIGENTE } = require("./estrutura");
 const { cargosVigentes, ordemDoCargo } = require("./nivelDoCargo");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouPendenteUnico = (e) => [2601, 2627].includes(erroNumero(e)) && /UX_Transferencias_PendentePorMembro/.test(String(e && e.message));
@@ -259,7 +260,7 @@ async function daPessoa(pool, membroId) {
 
 // As congregações ativas para escolher o destino (nome e área; nada da pessoa).
 async function congregacoesAtivas(pool) {
-  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS AreaNome FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome`);
+  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS AreaNome FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
   return r.recordset.map((l) => ({ congregacaoId: l.CongregacaoId, nome: l.Nome, areaNome: l.AreaNome || null }));
 }
 

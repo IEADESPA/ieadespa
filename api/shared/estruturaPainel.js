@@ -12,6 +12,7 @@
 // o aceite (`termoPendente`, da consulta). O que falta do Presidente e do Secretário Geral aparece no painel dos dois, como "termos para assinar".
 const regras = require("./estrutura");
 const vago = require("./estruturaVago");
+const { porNumero } = require("./ordemCongregacoes");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
 const mesDe = (hoje) => Number(String(hoje).slice(5, 7));
@@ -226,7 +227,6 @@ function avisoParaAssinar(paraAssinar) {
 }
 
 // ---------- a lista da área: quem precisa de atenção primeiro ----------
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 function textoDosVagos(vagos, sozinho, hoje, nomeDoCargo, cargosC) {
   if (vagos.length === 1) {
     const l = vagos[0];
@@ -276,7 +276,7 @@ function listaDasAreas(L, mostrarRenovados) {
     renovados: mostrarRenovados ? { feitos: congs.filter((c) => c.renovado).length + (renovadoPastor ? 1 : 0), total: congs.length + (comPastor ? 1 : 0) } : null
   });
   const linhas = L.areas.map((a) => ({ id: a.id, nome: a.nome, ...conta(L.congs.filter((c) => c.areaId === a.id), a.vagos.length, a.renovado, true, a.termos.length) }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   const ids = new Set(L.areas.map((a) => a.id));
   const soltas = L.congs.filter((c) => !c.areaId || !ids.has(c.areaId));
   if (soltas.length) linhas.push({ id: null, nome: "Sem área", ...conta(soltas, 0, false, false, 0) });

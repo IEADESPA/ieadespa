@@ -116,7 +116,7 @@ async function lista(pool, { congregacoes, mes: mesPedido, hoje = hojeBrasilia()
   const proximo = regra.proximoMes(mes);
   const itens = congregacoes.map((x) => {
     const f = porId.get(x.id);
-    return { id: x.id, nome: x.nome, area: x.area || null, arrecadado: f ? c(f.Arrecadado) : null, liquido: f ? c(f.Liquido) : null,
+    return { id: x.id, nome: x.nome, numero: x.numero ?? null, area: x.area || null, arrecadado: f ? c(f.Arrecadado) : null, liquido: f ? c(f.Liquido) : null,
       parteGeral: f ? c(f.ParteGeral) : null, fechouEm: f ? diaBr(f.AceitoEm) : null, vaiCom: f ? null : proximo, refeitoEm: f && f.Dia ? f.Dia : null };
   });
   const aceitos = itens.map((x) => x.fechouEm).filter(Boolean).sort();

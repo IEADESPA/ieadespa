@@ -11,6 +11,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { membrosSobDisciplina } = require("./disciplina");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -449,7 +450,7 @@ async function marcarPontoExtensao(pool, { dados, por, alcance }) {
 async function extensoesDoMapa(pool, { alcance }) {
   const r = await pool.request().query(`
     SELECT e.ExtensaoId, e.Nome, e.Lat, e.Lng, e.Endereco, e.Bairro, e.Cidade, e.UF, c.Nome AS MaeNome FROM ExtensoesTenda e
-    JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY c.Nome, e.Nome`);
+    JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   return r.recordset.filter((l) => veTudo(alcance) || cobre(alcance, l.MaeNome)).map((l) => ({
     extensaoId: l.ExtensaoId, nome: l.Nome, maeNome: l.MaeNome, lat: num(l.Lat), lng: num(l.Lng),
     endereco: [l.Endereco, l.Bairro, l.Cidade && l.UF ? `${l.Cidade}/${l.UF}` : l.Cidade].filter(Boolean).join(" — ") || null,
@@ -589,7 +590,7 @@ async function simulacao(pool, { alcance, hoje = hojeBrasilia() }) {
   const r = await rq().query(`
     SELECT e.ExtensaoId, e.Nome, e.CongregacaoMaeId, c.Nome AS MaeNome, CONVERT(varchar(10), e.AbertaEm, 120) AS AbertaEm, e.Lat, e.Lng, c.Lat AS MaeLat, c.Lng AS MaeLng,
            (SELECT TOP 1 p.PedidoId FROM PedidosExpansao p WHERE p.ExtensaoId = e.ExtensaoId AND p.Status IN (N'EM_PARECER', N'AGUARDANDO_CLI')) AS PedidoEmAndamento
-    FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY c.Nome, e.Nome`);
+    FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   const extensoes = r.recordset.filter((l) => veTudo(alcance) || cobre(alcance, l.MaeNome)).map((l) => ({
     extensaoId: l.ExtensaoId, nome: l.Nome, congregacaoMaeId: l.CongregacaoMaeId, maeNome: l.MaeNome, abertaEm: l.AbertaEm, lat: num(l.Lat), lng: num(l.Lng),
     maeLat: num(l.MaeLat), maeLng: num(l.MaeLng), pedidoEmAndamento: l.PedidoEmAndamento || null
@@ -618,12 +619,11 @@ async function simulacao(pool, { alcance, hoje = hojeBrasilia() }) {
     }).sort(ordemDaSimulacao)
   };
 }
-// A ordem da simulação: quem atende tudo primeiro, depois quem atende mais; as que não dá para avaliar daqui vão por último; no empate, pela Mãe e pelo nome.
+// A ordem da simulação: quem atende tudo primeiro, depois quem atende mais; as que não dá para avaliar daqui vão por último; no empate, a ordem em que vieram (o número da Mãe e o nome).
 function ordemDaSimulacao(a, b) {
   const fim = (x) => Number(x.avaliacao.situacao === "NAO_AVALIAVEL");
   const tudo = (x) => Number(x.avaliacao.situacao === "ATENDE_TUDO");
-  return (fim(a) - fim(b)) || (tudo(b) - tudo(a)) || ((b.avaliacao.atendidos || 0) - (a.avaliacao.atendidos || 0))
-    || a.maeNome.localeCompare(b.maeNome, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR");
+  return (fim(a) - fim(b)) || (tudo(b) - tudo(a)) || ((b.avaliacao.atendidos || 0) - (a.avaliacao.atendidos || 0));
 }
 
 async function listarCriterios(pool) {

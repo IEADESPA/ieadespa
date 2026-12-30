@@ -20,6 +20,7 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const L = require("./finLancamentos");
 const RP = require("./finRepasses");
 const regra = require("./finRateio");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const TRAVA = "fin-rateio";
 const c = (v) => L.centavosDoBanco(v) || 0;
@@ -60,8 +61,8 @@ async function paginaUm(pool, { de, ate }) {
       WHERE ${CONFERIDO} AND r.AceitoEm >= @ini AND r.AceitoEm < @fim AND ${SEM_RATEIO}
       ORDER BY r.AceitoEm, r.RepasseId;
     SELECT COUNT(*) AS N FROM FinRepasses r WHERE ${CONFERIDO} AND r.AceitoEm >= @ini AND r.AceitoEm < @fim AND ${SEM_RATEIO};
-    SELECT DISTINCT cg.Nome FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
-      WHERE r.Situacao = N'MANDADO' ORDER BY cg.Nome;
+    SELECT cg.Nome FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
+      WHERE r.Situacao = N'MANDADO' GROUP BY cg.Nome, cg.Numero ORDER BY ${ordemPorNumero("cg")};
     SELECT COUNT(*) AS N FROM Congregacoes cg
       WHERE cg.Ativa = 1
         AND EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = cg.CongregacaoId AND l.MesSoma = @mes AND l.Valor IS NOT NULL)
@@ -222,7 +223,7 @@ async function daCongregacoes(pool, usuario, { congregacaoId = null, hoje: soHoj
       FROM FinRateioRepasses x JOIN Congregacoes cg ON cg.CongregacaoId = x.CongregacaoId JOIN FinRepasses r ON r.RepasseId = x.RepasseId
       JOIN FinRateios ra ON ra.RateioId = x.RateioId
      WHERE ${soHoje ? "ra.Dia = @hoje" : "ra.Dia >= @agora AND ra.Dia < DATEADD(MONTH, 1, @agora)"} AND ${onde}
-     ORDER BY ${soHoje ? "r.AceitoEm, x.RateioRepasseId" : "cg.Nome, r.De DESC, x.RateioRepasseId DESC"};`);
+     ORDER BY ${soHoje ? "r.AceitoEm, x.RateioRepasseId" : `${ordemPorNumero("cg")}, r.De DESC, x.RateioRepasseId DESC`};`);
   const linhas = r.recordset.map((x) => {
     const d = { parteGeral: c(x.ParteGeral), presidente: c(x.Presidente), dizimoPastor: c(x.DizimoPastor), tesouro: c(x.Tesouro), fundo: c(x.Fundo) };
     return { id: Number(x.RateioRepasseId), congregacao: x.Congregacao, periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),

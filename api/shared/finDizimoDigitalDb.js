@@ -21,6 +21,7 @@ const { FAIXAS } = require("./finLancamentosDb");
 const regraBlocos = require("./finBlocos");
 const L = require("./finLancamentos");
 const regra = require("./finDizimoDigital");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const milhar = (n) => Number(n).toLocaleString("pt-BR");
@@ -281,7 +282,7 @@ async function area(pool, usuario) {
                         SUM(CASE WHEN d.Situacao = 'INFORMADO' THEN 1 ELSE 0 END) AS ParaLigar
                  FROM FinDizimosDigitais d WHERE d.CongregacaoId = c.CongregacaoId) x
     WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""}
-    ORDER BY c.Nome;
+    ORDER BY ${ordemPorNumero("c")};
     SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE PixEm >= @agora AND PixEm < @seg AND Situacao <> 'EXCLUIDO';`);
   const [linhas, igreja] = r.recordsets;
   const congregacoes = linhas.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, noMes: Number(c.NoMes), paraLigar: Number(c.ParaLigar) }));

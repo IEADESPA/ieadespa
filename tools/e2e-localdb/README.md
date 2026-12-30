@@ -422,7 +422,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   papel da Geral**, sem chave e com a chave feita noutro aparelho, pelo Conselho Fiscal (congregação, área e delegação), pelo cargo posto na Estrutura,
   pelo dirigente e pelo membro: a senha abre a sessão. Prova também a provisória, o aparelho lembrado de antes do cargo, a etapa antiga aposentada (410),
   a confirmação dos atos (continua, com a senha ou a chave; 5 erros trancam a pessoa ali e na porta) e o aviso do aparelho novo (quando sai, quando não
-  sai, e a entrada que segue se ele falha ou se a migração ainda não rodou). Resultado de referência: **49/49**; no código de antes, 5/27.
+  sai, e a entrada que segue se ele falha ou se a migração ainda não rodou). Desde 30/12/2026, também o sino em vários aparelhos (quem tira o aviso de
+  vez), as duas entradas juntas e a sessão aberta na versão de antes. Resultado de referência: **58/58**; antes da mudança de 30/12, 55/58.
 - **O cargo que acabou não derruba a entrada** (issue #207, 18/12/2026; sem migração), na mesma base `cenario-500`: o
   `e2e-500c-cargo-que-acabou.js` prova que quem teve um cargo que acabou (o mandato, o da Geral, o aparelho lembrado depois do fim) entra como membro,
   com a resposta igual à de quem nunca teve cargo; que a Lideranca que acabou não derruba o cargo da Estrutura que vale; que a medida cautelar com o

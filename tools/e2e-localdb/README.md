@@ -609,6 +609,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **Excluir a ficha que não devia ter entrado e a menor matrícula vaga (#341 e #342, migração 514)**, sobre a `cenario-509`:
   `e2e-341-excluir-ficha` (a 514 duas vezes; quem pode; a data; o que segura a ficha, com uma linha de mentira em cada coluna do banco que
   aponta para a pessoa; o que sai junto; a trilha sem nome; a matrícula reaproveitada, que não herda nada; quem fica ao juntar; a menor
-  vaga antes, durante e depois da importação; as corridas; o lote de 50): **68/68**, também com `E2E_RCSI=1`. O `rodar.sh` aplica a 514 em
+  vaga antes, durante e depois da importação; as corridas; o lote de 50): **68/68**. Falta rodar com `E2E_RCSI=1`. O `rodar.sh` aplica a 514 em
   qualquer base, porque a conferência das sessões lê `SessoesRevogadas`. O `lib.js` ganhou `vagas(k)`, os k menores números vagos, que os
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.

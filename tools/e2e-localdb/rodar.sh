@@ -544,6 +544,7 @@ case "$1" in
     base restaurar "${BASE:-cenario}"
     # as bases guardadas são de antes da 230 (#224): a entrada, a crise e a comunicação leem MedidasCautelares.RepostaEm em qualquer base
     migrar 230
+    migrar 514   # e de antes da 514 (#341): toda sessão confere SessoesRevogadas
     node -r ./shim-mssql.js colunas-512.js || exit 1   # e de antes da 512 (#333): as listas leem Congregacoes.ExcluidaEm
     # e as que têm o Financeiro são de antes da 238 (#316): a API dos blocos lê FinLivroBlocos.JaEstava
     case "${BASE:-cenario}" in cenario-200*|cenario-242|cenario-prod*) migrar 238;; esac

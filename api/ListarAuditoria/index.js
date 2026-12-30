@@ -20,11 +20,12 @@ module.exports = async function (context, req) {
   const pool = await getPool();
   const request = pool.request();
 
+  // o nome de quem fez, só se a ficha dele já existia naquela hora: a matrícula vaga vai para outra pessoa, que não "assina" o que não fez (#341, #342)
   let query = `SELECT TOP 200 a.AuditId AS auditId, a.Tabela AS tabela, a.RegistroId AS registroId,
                a.Acao AS acao, a.UsuarioId AS usuarioId, m.Nome AS usuarioNome,
                CONVERT(varchar(33), a.DataHora, 126) AS dataHora, a.DadosAntes AS dadosAntes, a.DadosDepois AS dadosDepois
                FROM AuditLog a
-               LEFT JOIN MembroReferencia m ON m.MembroId = a.UsuarioId
+               LEFT JOIN MembroReferencia m ON m.MembroId = a.UsuarioId AND (m.CriadoEm IS NULL OR m.CriadoEm <= a.DataHora)
                WHERE 1=1`;
   if (tabela) { query += ` AND a.Tabela = @tabela`; request.input("tabela", sql.NVarChar(50), tabela); }
   if (usuarioId) { query += ` AND a.UsuarioId = @usuarioId`; request.input("usuarioId", sql.Int, auth.idDeRota(usuarioId)); }

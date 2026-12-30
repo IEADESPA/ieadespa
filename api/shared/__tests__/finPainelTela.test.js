@@ -55,10 +55,11 @@ describe("a primeira tela de Finanças", () => {
 });
 
 // ---- as contas e os textos ----
-const comum = rodar("comum/formato.ts", ["numero", "plural"], { Intl });
+const comum = rodar("comum/formato.ts", ["numero", "dataBr"], { Intl });
+const { plural } = rodar("financeiro/blocos.ts", ["plural"], comum);
 const lanc = rodar("financeiro/lancamentos.ts", ["emReais", "folhaTxt", "nomeDoMes"], { pedir: () => null, qs: () => "" });
-const P = rodar("financeiro/painel.ts", ["numerosDaCongregacao", "tarefasDaCongregacao", "numerosDaArea", "linhasDaArea", "numerosDaGeral", "tarefasDaGeral", "tarefasDoConselho", "listaCurta"],
-  { ...comum, ...lanc, numerosDoConselho: () => [{ valor: "9", rotulo: "Notas de janeiro", tom: "" }, { valor: "4", rotulo: "Esperando você", tom: "ouro" }] });
+const P = rodar("financeiro/painel.ts", ["numerosDaCongregacao", "tarefasDaCongregacao", "numerosDaArea", "linhasDaArea", "numerosDaGeral", "tarefasDaGeral", "numerosDoFechamento", "tarefasDoConselho", "listaCurta"],
+  { ...comum, ...lanc, plural, numerosDoConselho: () => [{ valor: "9", rotulo: "Notas de janeiro", tom: "" }, { valor: "5", rotulo: "Travadas", tom: "verde" }, { valor: "4", rotulo: "Esperando você", tom: "ouro" }] });
 const peca = (dados, erro = "") => ({ dados, erro });
 const LENDO = peca(null), CAIU = peca(null, "O servidor teve um problema agora.");
 const cong = (o = {}) => ({ id: 2, nome: "Vila Nova", ultimoLancamento: null, lancadoNoMes: 0, folhasNoMes: 0, agora: { bloco: 1401, folha: 70051 }, precisa: [], entrega: null, ...o });
@@ -97,11 +98,11 @@ describe("o Painel da congregação", () => {
     igual(P.tarefasDaCongregacao({ lanc: cong({ folhasNoMes: 3 }), rep: rep({ hoje: "2027-02-04", esperando: { lancado: 9000 }, proximo: null }), livres: 30, hoje: "2027-02-04" }), []);
   });
   test("os números: os do servidor; lendo, o lugar fica à espera; o que falhou, um traço, sem derrubar os outros", () => {
-    const n = (r, l, b) => P.numerosDaCongregacao({ rep: r, lanc: l, livres: b }).map((x) => x.valor);
-    igual(n(peca(rep({ naGeral: 1009800, comEla: 152000, proximo: { lancado: 490000, periodo: "" } })), peca(cong()), peca(12)), ["R$ 10.098,00", "R$ 4.900,00", "R$ 1.520,00", "12"]);
-    igual(n(LENDO, LENDO, peca(12)), [null, null, null, "12"]);
-    igual(n(CAIU, peca(cong()), peca(12)), ["—", "—", "—", "12"]);
-    expect(P.numerosDaCongregacao({ rep: peca(rep({ esperando: { lancado: 9000 }, proximo: null })), lanc: peca(cong()), livres: peca(1) })[1])
+    const n = (r, b) => P.numerosDaCongregacao({ rep: r, livres: b }).map((x) => x.valor);
+    igual(n(peca(rep({ naGeral: 1009800, comEla: 152000, proximo: { lancado: 490000, periodo: "" } })), peca(12)), ["R$ 10.098,00", "R$ 4.900,00", "R$ 1.520,00", "12"]);
+    igual(n(LENDO, peca(12)), [null, null, null, "12"]);
+    igual(n(CAIU, peca(12)), ["—", "—", "—", "12"]);
+    expect(P.numerosDaCongregacao({ rep: peca(rep({ esperando: { lancado: 9000 }, proximo: null })), livres: peca(1) })[1])
       .toMatchObject({ valor: "R$ 90,00", rotulo: "esperando a Geral conferir" });
   });
 });
@@ -161,7 +162,14 @@ describe("o Painel do Conselho Fiscal", () => {
   test("nada esperando", () => igual(P.tarefasDoConselho(f({ notas: [nota(false)] })), []));
   test("as notas, a correção, o voto final e a reabertura", () => igual(titulos(P.tarefasDoConselho(f({ notas: [nota(true), nota(true), nota(false)],
     correcoesPedidas: [{ possoVotar: true }, { possoVotar: false }], final: { possoVotar: true, votos: [] }, ultimoFechado: { mes: "2026-12", reabertura: { situacao: "PEDIDA" } } }))),
-  ["2 notas de janeiro para conferir", "1 pedido de correção para votar", "O fechamento de janeiro espera o seu voto", "Pedido para reabrir dezembro"]));
+  ["O fechamento de janeiro espera o seu voto", "2 notas de janeiro para conferir", "1 pedido de correção para votar", "Pedido para reabrir dezembro"]));
+  test("quem já votou o fechamento não é cobrado de novo", () =>
+    igual(P.tarefasDoConselho(f({ final: { possoVotar: true, votos: [{ eu: false, voto: null }, { eu: true, voto: "FECHAR" }] } })), []));
+  test("os números são os do Fechamento; lendo e com a falha, os lugares ficam", () => {
+    igual(P.numerosDoFechamento(peca(f())).map((x) => [x.valor, x.rotulo, x.tom]), [["9", "notas de janeiro", ""], ["5", "travadas", ""], ["4", "esperando você", "ouro"]]);
+    igual(P.numerosDoFechamento(LENDO).map((x) => x.valor), [null, null, null, null]);
+    igual(P.numerosDoFechamento(CAIU).map((x) => x.valor), ["—", "—", "—", "—"]);
+  });
 });
 
 test("a lista curta de nomes: dois e quantos mais, sem repetir", () => {

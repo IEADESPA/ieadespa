@@ -6,6 +6,7 @@
   import { tela, sobreposta } from "../comum/tela.svelte";
   import EmConstrucao from "../comum/EmConstrucao.svelte";
   import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao, acessoDespesas } from "./estado.svelte";
+  import Painel from "./telas/Painel.svelte";
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
   import Repasses from "./telas/Repasses.svelte";
@@ -27,7 +28,7 @@
     const p = ponte();
     const rotulo = rotuloAgora;
     const passo = barra.passo;
-    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(nivelDaSessao(), acessoDespesas())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
+    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(acessoDespesas())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
     p.trilha(partes, sobreposta.titulo ?? barra.tituloCelular ?? rotulo, sobreposta.fechar ?? passo?.voltar ?? null);
   });
   $effect(() => { const t = textoEscopoModulo(escopo.tela); if (t) ponte().escopoDoModulo(t); });
@@ -35,14 +36,16 @@
 
 <div class="sv financeiro" class:celular={tela.celular}>
   <div class="tela">
-    {#if nav.rota.tela === "blocos"}
+    {#if nav.rota.tela === "painel"}
+      <Painel celular={tela.celular} />
+    {:else if nav.rota.tela === "blocos"}
       <Blocos aba={nav.rota.aba} celular={tela.celular} />
     {:else if nav.rota.tela === "lancamentos"}
-      <Lancamentos celular={tela.celular} />
+      <Lancamentos celular={tela.celular} congregacao={nav.rota.congregacao ?? null} />
     {:else if nav.rota.tela === "caixa"}
       <Caixa celular={tela.celular} />
     {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}
-      <Repasses celular={tela.celular} vista={nav.rota.tela} />
+      <Repasses celular={tela.celular} vista={nav.rota.tela} congregacao={nav.rota.tela === "repasses" ? (nav.rota.congregacao ?? null) : null} />
     {:else if nav.rota.tela === "saldo-congregacoes" || nav.rota.tela === "saldo-geral"}
       <Saldos celular={tela.celular} />
     {:else if nav.rota.tela === "saldos-abertura"}

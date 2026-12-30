@@ -386,7 +386,9 @@ async function area(pool, usuario) {
       id: x.id, nome: x.nome, comoRepassa: regra.comoRepassa(ma.feitos),
       repasses: regra.contagemTexto({ feitos: m.feitos, fechado: !!m.fechadoEm, anteriores: ma.feitos }),
       situacao: regra.situacaoDoRelatorio({ mes, hoje, fechadoEm: m.fechadoEm, esperando: m.esperando > 0, aceitos: m.aceitos }),
-      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0
+      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0,
+      // #323: o repasse que espera a Geral, de qualquer um dos meses lidos (a situação é só a do mês da tabela)
+      aConferir: Object.values(x.meses).some((y) => y.esperando > 0)
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return { sucesso: true, mes, hoje, congregacoes };

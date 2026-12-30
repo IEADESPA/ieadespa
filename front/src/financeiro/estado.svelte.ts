@@ -14,6 +14,7 @@ export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "cheg
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
+  | "painel"
   | "resumo-tesouraria" | "lancamentos" | "dizimistas" | "blocos" | "saidas" | "fechamento" | "conciliacao" | "fechamentos-area"
   | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "saldos-abertura" | "departamentos"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
@@ -34,6 +35,8 @@ const it = (chave: ChaveMenu, rotulo: string, icone: string, niveis: readonly Ni
 
 /** o menu aprovado (rodada 17, r17-blocos op. 1): o que cada nível enxerga está em `niveis` (a Geral vê tudo) */
 export const MENU: readonly GrupoMenu[] = [
+  // #323 (o pedido dele de 30/12/2026): a primeira tela do módulo, como o Painel de Membros e o da Estrutura
+  { nome: "Painel", icone: "grafico", itens: [it("painel", "Painel de Finanças", "grafico", TC)] },
   { nome: "Tesouraria do dia a dia", icone: "planilha", itens: [
     it("resumo-tesouraria", "Resumo da tesouraria", "grafico", TC), it("lancamentos", "Lançamentos", "planilha"), it("dizimistas", "Dizimistas", "pessoas"),
     // a rodada 38 (#137): as despesas da congregação moram em "Saídas" (a congregação cadastra; a Geral aceita e paga; o Presidente autoriza)
@@ -95,11 +98,12 @@ export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespe
 
 /** as telas do módulo: as construídas e o aviso "em construção" de um item do menu */
 export type Rota =
+  | { readonly tela: "painel" }
   | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number;
       /** o lote da gráfica, por cima das abas (#155) */ readonly lote?: TelaLote }
-  | { readonly tela: "lancamentos" }
+  | { readonly tela: "lancamentos"; /** o Painel abre direto nesta congregação (a Geral e a área) */ readonly congregacao?: number }
   | { readonly tela: "caixa" }
-  | { readonly tela: "repasses" }
+  | { readonly tela: "repasses"; readonly congregacao?: number }
   | { readonly tela: "repasses-area" }
   | { readonly tela: "saldo-congregacoes" }
   | { readonly tela: "saldo-geral" }
@@ -119,13 +123,14 @@ export type Rota =
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
   "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
+  if (o.tela === "painel") return { tela: "painel" };
   if (o.tela === "blocos") return { tela: "blocos", aba: o.aba === "folhas" || o.aba === "livro" ? o.aba : "blocos" };
   if (o.tela === "lancamentos") return { tela: "lancamentos" };
   if (o.tela === "caixa") return { tela: "caixa" };
@@ -151,11 +156,9 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: os blocos de recibo (a primeira construída); o Conselho Fiscal começa nos saldos de abertura (é o que ele confere); quem
- *  só tem as despesas, nelas */
-const INICIO: Rota = { tela: "blocos", aba: "blocos" };
-export const inicioDoNivel = (n: Nivel, despesas: AcessoDespesas = "nenhum"): Rota =>
-  (despesas === "so" ? { tela: "saidas" } : n === "conselho" ? { tela: "saldos-abertura" } : INICIO);
+/** a 1ª tela do módulo: o Painel, em todos os níveis (#323); quem só tem as despesas não tem o Painel e começa nelas */
+const INICIO: Rota = { tela: "painel" };
+export const inicioDoNivel = (despesas: AcessoDespesas = "nenhum"): Rota => (despesas === "so" ? { tela: "saidas" } : INICIO);
 export const nav = $state<{ rota: Rota }>({ rota: INICIO });
 
 /** abre uma tela (um item do menu começa o caminho de novo) */
@@ -165,7 +168,7 @@ export function ir(r: Rota): void {
   if (conteudo) conteudo.scrollTop = 0;
 }
 export function irItem(chave: ChaveMenu): void {
-  ir(chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
+  ir(chave === "painel" ? { tela: "painel" } : chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
@@ -229,10 +232,9 @@ export function textoEscopoModulo(e: EscopoTela | null): string {
 }
 
 export function zerarModulo(): void {
-  let n: Nivel = "local";
   let d: AcessoDespesas = "nenhum";
-  try { n = nivelDaSessao(); d = acessoDespesas(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
-  nav.rota = inicioDoNivel(n, d);
+  try { d = acessoDespesas(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
+  nav.rota = inicioDoNivel(d);
   escopo.tela = null;
   barra.tituloCelular = null;
   barra.passo = null;

@@ -91,14 +91,14 @@ function validarPonto(corpo) {
   return { ok: true, dados: { bairroId, dia: corpo.dia, hora: corpo.hora, responsavelMembroId, endereco: endereco || null } };
 }
 
-/** A NUMERAÇÃO QUE DESCE quando uma congregação sai (fecha ou, na #333, é excluída): as que vêm depois descem um número, sem buraco; as de antes e as sem
+/** A NUMERAÇÃO QUE DESCE quando uma congregação é excluída (#333): as que vêm depois descem um número, sem buraco; as de antes e as sem
  *  número ficam. O número mora em dois lugares, a coluna e o começo do nome ("13 - Peniel"), e cada um desce pelo seu valor (os dois podem não combinar).
- *  Se outra aberta continua com o número de quem sai (número repetido), não há buraco: ninguém desce. `fechada`: a que já fechou e espera a rotina descer
- *  a numeração dela (desce junto, mas não ocupa número). -> [{ id, nome, nomeNovo, numero, numeroNovo, de, para }], só as que mudam, pela ordem */
+ *  Se outra continua com o número de quem sai (número repetido), não há buraco: ninguém desce. `outras`: as abertas e as fechadas que guardam o
+ *  número (shared/estruturaNumeracaoDb.js) -> [{ id, nome, nomeNovo, numero, numeroNovo, de, para }], só as que mudam, pela ordem */
 function renumeracao(outras, saiu) {
   const escrito = (c) => numeroDoNome(c.nome) ?? (Number((NUMERO_NO_NOME.exec(c.nome) || [])[2]) === c.numero ? c.numero : null);
   const noNome = (c) => escrito(c) ?? (Number.isInteger(c.numero) ? c.numero : null);
-  const vaga = (n, le) => (n !== null && !outras.some((c) => !c.fechada && le(c) === n) ? n : Infinity);
+  const vaga = (n, le) => (n !== null && !outras.some((c) => le(c) === n) ? n : Infinity);
   const coluna = vaga(numeroDaCongregacao(saiu), numeroDaCongregacao), nome = vaga(noNome(saiu), noNome);
   const zeros = Math.max(0, ...outras.map((c) => (/^\s*(0\d{1,3})\s*[-–—]/.exec(c.nome) || ["", ""])[1].length));
   return outras.map((c) => {
@@ -145,12 +145,6 @@ function conferirFechamento({ id, recebe, fechaTambem = null, vaiReceber = null 
   if (fechaTambem) return { status: 409, mensagem: `${recebe.nome} também está marcada para fechar em ${dataBr(fechaTambem)}. Escolha outra.` };
   if (vaiReceber) return { status: 409, mensagem: `Esta congregação vai receber ${vaiReceber.nome} em ${dataBr(vaiReceber.em)}. Desmarque aquele fechamento antes.` };
   return null;
-}
-
-/** a ordem em que as numerações descem (a rotina do dia seguinte): o dia do fechamento primeiro; no mesmo dia, o número maior antes — a 20 e a 12
- *  fecham juntas: a 21 vira 19 e a 13 vira 12 */
-function ordemDosFechamentos(lista) {
-  return [...lista].sort((a, b) => (a.em < b.em ? -1 : a.em > b.em ? 1 : (b.numero ?? 0) - (a.numero ?? 0)));
 }
 
 /** o nome que o histórico e o dinheiro de antes guardam: "Monte Sião (nº 12, fechada em 28/02/2027)" */
@@ -200,4 +194,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, semMarcaDeSaida, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

@@ -45,7 +45,7 @@
     return [
       { icone: "igreja", forte: `${nome} some do sistema:`, texto: "das listas, do site, do mapa e das contagens." },
       k === 0 ? { icone: "doc", texto: "Nenhuma congregação vem depois dela: a numeração não muda." }
-        : { icone: "doc", forte: k === 1 ? "1 congregação desce um número," : `${k} congregações descem um número,`, texto: "na hora, para não ficar buraco na lista." },
+        : { icone: "doc", forte: k === 1 ? "1 congregação desce um número," : `${k} congregações descem um número,`, texto: `na hora, para não ficar buraco na lista${form.numeracao.some((x) => x.fechada) ? ". A fechada, que guarda o número dela, desce junto" : ""}.` },
       { icone: "voltar", forte: "Nada se apaga.", texto: "Se ela voltar um dia, é só trazer de volta em “Áreas e números”: ela entra no fim da lista, com o próximo número." }
     ];
   });
@@ -86,7 +86,7 @@
   <Cartao titulo="O que vai acontecer"><Vai itens={vai} {celular} /></Cartao>
   {#if f.numeracao.length}
     <div class="ver"><Mais onclick={() => (vendoNumeros = !vendoNumeros)}>{vendoNumeros ? "Esconder a numeração nova" : "Ver a numeração nova ›"}</Mais></div>
-    {#if vendoNumeros}<Cartao titulo="Antes e depois"><NumeracaoNova lista={f.numeracao} {celular} todas /></Cartao>{/if}
+    {#if vendoNumeros}<Cartao titulo="Antes e depois"><NumeracaoNova lista={f.numeracao} {celular} /></Cartao>{/if}
   {/if}
   <CampoSenha id="ex-senha" titulo="Sua senha" sub="a mesma com que você entra no sistema" valor={senha} erro={erroSenha} {celular}
     oninput={(v) => (senha = v)} onenter={() => void excluir()} />

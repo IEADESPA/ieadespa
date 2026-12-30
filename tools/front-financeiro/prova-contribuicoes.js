@@ -61,8 +61,8 @@ module.exports = async function provarContribuicoes(f) {
     + "Até 31/12/2026, as contribuições ficaram no sistema antigo."), "\"2027, mês a mês\": fevereiro aberto, janeiro fechado pelo Conselho Fiscal, a nota do sistema antigo", t);
   ok(t.includes("Informar um dízimo dado por Pix A oferta de culto não tem nome: não aparece aqui. Aparecem o dízimo e a oferta voluntária lançados no seu nome."),
     "o botão do Pix e a nota da oferta de culto", t);
-  ok(t.includes("Os recibos de fevereiro aberto Dízimo de fevereiro, entregue em janeiro 30/01 · recibo nº 70.205 · bloco 1.404 · mês posterior: soma em fevereiro R$ 300,00 "
-    + "Oferta voluntária 10/02 · recibo nº 70.251 · bloco 1.405 R$ 40,00 Dízimo por Pix · R$ 200,00 14/02 · você informou · esperando o recibo da tesouraria esperando "
+  ok(t.includes("Os recibos de fevereiro aberto Dízimo de fevereiro, entregue em janeiro 30/01 · recibo nº 70.205 · mês posterior: soma em fevereiro R$ 300,00 "
+    + "Oferta voluntária 10/02 · recibo nº 70.251 R$ 40,00 Dízimo por Pix · R$ 200,00 14/02 · você informou · esperando o recibo da tesouraria esperando "
     + "Fevereiro ainda está aberto: se faltar um recibo, fale com a tesouraria de Vila Nova."), "os recibos de fevereiro (o mês posterior, a oferta, o Pix esperando) e o pé", t);
   let forma = await page.evaluate(() => {
     const pos = (txt) => { const h = [...document.querySelectorAll(".sv.minha h2")].find((x) => x.textContent.trim().startsWith(txt)); return h ? Math.round(h.getBoundingClientRect().left) : null; };
@@ -76,8 +76,8 @@ module.exports = async function provarContribuicoes(f) {
   ok(!forma.cab && !forma.menu && forma.recolhido === false && forma.cartoes === 0, "a página cheia: sem o cabeçalho da ficha, sem o menu da direita, o menu da esquerda aberto, sem os cartões da casca", forma);
   ok(await clicarMes(page, "Janeiro"), "tocar em janeiro");
   t = await textoMembro(page);
-  ok(t.includes("Os recibos de janeiro fechado Dízimo e oferta voluntária 05/01 · recibo nº 70.064 · bloco 1.401 R$ 320,00 Dízimo por Pix 15/01 · recibo nº 70.131 · bloco 1.402 · "
-    + "o Pix que você informou, ligado a este recibo R$ 200,00 Dízimo 28/01 · recibo nº 70.198 · bloco 1.403 R$ 160,00 Janeiro está fechado: estes recibos não mudam mais."),
+  ok(t.includes("Os recibos de janeiro fechado Dízimo e oferta voluntária 05/01 · recibo nº 70.064 R$ 320,00 Dízimo por Pix 15/01 · recibo nº 70.131 · "
+    + "o Pix que você informou, ligado a este recibo R$ 200,00 Dízimo 28/01 · recibo nº 70.198 R$ 160,00 Janeiro está fechado: estes recibos não mudam mais."),
     "os recibos de janeiro (com a voluntária junto, o Pix ligado) e o pé do mês fechado", t);
   ok(JSON.stringify((await textoDe(page, ".sv.minha button[aria-pressed=true]")).map((x) => x.split(" · ")[0])) === JSON.stringify(["Janeiro"]), "janeiro marcado");
   // a página do Pix
@@ -157,7 +157,7 @@ module.exports = async function provarContribuicoes(f) {
     "celular: os 2 primeiros números, os recibos de fevereiro logo embaixo, sem as pílulas da ficha", t.slice(0, 200));
   ok(t.indexOf("Informar um dízimo dado por Pix") > t.indexOf("Os recibos de fevereiro") && t.indexOf("2027, mês a mês") > t.indexOf("Informar um dízimo dado por Pix"),
     "celular: o botão depois dos recibos; os meses embaixo do botão", t);
-  ok(t.includes("30/01 · recibo nº 70.205 · bloco 1.404 R$ 300,00") && !t.includes("mês posterior: soma"), "celular: a linha do recibo sem a nota", t);
+  ok(t.includes("30/01 · recibo nº 70.205 R$ 300,00") && !t.includes("mês posterior: soma"), "celular: a linha do recibo sem a nota", t);
   let cel = await page.evaluate(() => { const vis = (e) => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0;
     const p = document.getElementById("pilulasCelular");
     return { pilulas: vis(p) ? p.innerText.replace(/\s+/g, " ").trim() : "", voltar: vis(document.getElementById("btnVoltarCelular")), menu: vis(document.getElementById("btnMenuCelular")),
@@ -166,7 +166,7 @@ module.exports = async function provarContribuicoes(f) {
   ok(await clicarMes(page, "Janeiro"), "celular: tocar em janeiro na lista de baixo");
   await espera(400);
   t = await textoMembro(page);
-  ok(t.includes("Os recibos de janeiro fechado") && t.includes("15/01 · recibo nº 70.131 · bloco 1.402 R$ 200,00") && !t.includes("o Pix que você informou"),
+  ok(t.includes("Os recibos de janeiro fechado") && t.includes("15/01 · recibo nº 70.131 R$ 200,00") && !t.includes("o Pix que você informou"),
     "celular: os recibos de janeiro, sem a nota", t.slice(0, 500));
   ok(await clicarM(page, "Informar um dízimo dado por Pix"), "celular: o botão do Pix");
   await esperarSel(page, "#fpValor");

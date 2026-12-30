@@ -2,7 +2,7 @@
      aprovada: rodada 37, "r37-contribuicoes", opção 1 (o "Meus dízimos" da r22 cresce; janeiro fechado, fevereiro aberto e a página do Pix).
      - O título, "o que a tesouraria lançou no seu nome · só você vê · hoje", e os números: o ano, os recibos, os Pix esperando (o celular, os 2 primeiros).
      - À esquerda, "2027, mês a mês" (cada mês com os recibos, aberto ou fechado pelo Conselho Fiscal, e o total; tocar escolhe o mês), "Informar um
-       dízimo dado por Pix" e a nota da oferta de culto. À direita, "Os recibos de <mês>": cada recibo (o dia, o número, o bloco e, no notebook, a nota)
+       dízimo dado por Pix" e a nota da oferta de culto. À direita, "Os recibos de <mês>": cada recibo (o dia, o número e, no notebook, a nota)
        e o Pix esperando o recibo; embaixo, se o mês está fechado ou aberto.
      - A página do Pix: o formulário do r22 (FormPix) e cada Pix que a tesouraria não confirmou, com o motivo.
      - Começa em 01/01/2027 (decisão de 08/12): antes disso, a lista diz quando começa.

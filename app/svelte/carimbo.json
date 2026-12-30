@@ -1,5 +1,5 @@
 {
-  "fonte": "fe6632c26df7d2cb2c6ac623b9f1b3de8073d0ba271791f7c751fbd351bc62a4",
+  "fonte": "8df6f0642fa36850b86f20abdb51eef5ac85d3b77ad62754b96990666050ee55",
   "arquivos": {
     "Cadastrar-B52kMrpn.js": "8a5fea026466f6e87bdc220e212ddc349b3c7f9973b6ad9cf24b60c3ae3763cd",
     "CadastroRapido-LEHhtlVK.js": "fa279863d90bbae2d820f2c752c3da58c1b913cd9a27d77af6556c58b66a72e1",
@@ -12,8 +12,8 @@
     "Importar-Cp4ZAsXw.js": "b4b1215b1cd209caa2d317c026b73aea6266c3c26ff34291165284b8b5880032",
     "Juntar-B54mgwcq.js": "4db632c2567f989e94fd839d4f78e35962cc28664e8041f0ff7e241c3d335833",
     "MinhaCarteirinha-ChGgN59G.js": "5ee7da7e01e0d4d5c43f0edb67c7ede3598d17d306a66cbe1ee4e3f83174f30b",
-    "MinhaVida-BrAxUl31.js": "a5f64a0b42c1ad2bba216a2bba604b9f8223658a2e2c49da6cc7c6a487d9ff18",
-    "MinhasContribuicoes-CbvDK3wb.js": "efecc05851c8d1783cdd2a49f152e1ea667c278a2ecf8843dc6306a09b3842ad",
+    "MinhaVida-BErnouiF.js": "a0e1daae21867bffa9629b6e67491c74d6ffbae37c7b65e925ba6e144675a83b",
+    "MinhasContribuicoes-Cc_skkSg.js": "ffe9b812e8b6183606c223066a821edb8a266f49be14692ccb0a4d7aad8c7b90",
     "Pessoas-C2u6OYuo.js": "9abd8bc6db41550eadb9a0b99698b4f2a4ec08783961b1b7a1b497f3bc2c4f6e",
     "Repetidas-BSYueo8Z.js": "6c2c73c26d3e01df128ec301c07f1ec5faf660c2082d1165ffd6f5a5db61ab9d",
     "Senha-CzM4IWsT.js": "923c10c6aa50f5170c978773694ab2c859dd9d477df69350c9d4952f8100c193",
@@ -25,7 +25,7 @@
     "estrutura.js": "844d9a55cc11e1a9d5d78eee40e9f06ebb9c0e85179df3c2b14abd47bf0e91f1",
     "financeiro.js": "e90974e62724c7a264264293f92ba2fe9bf015254d1f287a6a185d8cce39dae3",
     "imprimir-D_uAZiSZ.js": "8a384c2fa22622c20d211c3458833beb204b48623b270495d3ca684f75062b32",
-    "membros.js": "ff395a00df53b1e3b9768f535abfeb911bd10dbd4319baab75cdd7a3c6c276a1",
+    "membros.js": "455a37e7ddd28fc39a86a4da5a8231704f3f2a31adedd4104126aece62909b2f",
     "preload-helper-ARvDcSUK.js": "e0ef356954b6894e9b3940a8e868e0ca0fa2a8540243bcee48a3b05ae3c61ea1",
     "telas.css": "44e0c1d22df7fed3a2ec155de4d6cf08a21df601addb67d1702ea9968f509bf3",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"

@@ -27,6 +27,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   começa e quando. Ao tocar nele de novo, a data não vem mais com hoje, que daria o acesso na hora. E o cargo ocupado até 31/12 ganhou
   o "Pôr o nome de 2027", em Perfis de acesso, "Quem tem este cargo".
 
+- **O alcance das leituras do Financeiro (#334):** na conciliação por congregação e no relatório de origem e destino das receitas
+  acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
+  Geral continuam vendo todas.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

@@ -102,3 +102,4 @@
 | 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |
 | 30/12/2026 | #327 | O Conselho Fiscal abre a parte dele em Finanças (só a construção) | 1,0 | 0,7 | −0,3 |
 | 30/12/2026 | #328 | Relatório do mês: ninguém atrasado com o mês em curso (só a construção) | 0,5 | 0,3 | −0,2 |
+| 30/12/2026 | #334 | O alcance das leituras do Financeiro segue a congregação de cada um (só a construção) | 1,0 | 0,3 | −0,7 |

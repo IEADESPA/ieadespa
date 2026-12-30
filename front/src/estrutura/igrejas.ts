@@ -183,6 +183,13 @@ export interface FormJuntar {
   readonly marcada: MudancaMarcada | null;
   readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
 }
+/** reabrir uma congregação fechada (#277): ela volta com o mesmo número, vazia, na área e no endereço escolhidos */
+export interface FormReabrir {
+  readonly hoje: string;
+  readonly congregacao: LugarCurto & { readonly numero: number | null; readonly fechadaEm: string | null };
+  readonly areas: FormNova["areas"];
+}
+export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string }
 export interface MudancaFeita {
   readonly mudancaId: number;
   readonly aplicada: boolean;

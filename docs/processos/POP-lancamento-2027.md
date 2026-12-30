@@ -8,9 +8,9 @@
   31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo, os da gráfica e os que já estão nas congregações; a matrícula e a senha
   de quem é da Geral.
 - **Passo a passo:** um dia por vez, nas seções abaixo. Faça na ordem. **Confira** antes de passar ao passo seguinte.
-- **Saídas:** os membros no sistema, a diretoria de 2027 com acesso, os saldos de abertura que já tiverem o valor e o primeiro repasse com
+- **Saídas:** os membros no sistema, a diretoria de 2027 com acesso e o primeiro repasse com
   recibo.
-- **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; cada saldo tem o seu comprovante; tudo o que se
+- **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; tudo o que se
   faz fica registrado, com quem fez e quando.
 - **Indicador:** quantas pessoas com cargo entraram até 05/01 e quantos repasses de janeiro têm recibo.
 - **Última revisão:** 30/12/2026, depois do ensaio da noite de hoje.
@@ -414,38 +414,22 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 
 ### Os blocos
 
-**Os blocos que já estão com as congregações** (mesmo fora de sequência ou pela metade) se registram pelo número do recibo, uma congregação
-por vez. Não passam pelo lote da gráfica. Peça a cada tesoureiro, antes, um recibo de cada bloco e o próximo em branco.
-
-1. O Secretário Geral abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** e toca em **Blocos que já estão na congregação**.
-2. Escolhe a congregação e quem está com os blocos. Em dezembro, o tesoureiro novo ainda não está na lista: escolha **Outra pessoa (escrever
-   o nome)** e escreva o nome dele.
-3. Para cada bloco, digita **um recibo** dele e, se já começou, **o próximo em branco**. Exemplo: 60.180 e 60.180. O sistema mostra "60.151 a
-   60.200 · começa no 60.180: 21 em branco, 29 usados antes do sistema". **+ outro bloco** abre mais uma linha.
-4. Confere a faixa com o papel e toca em **Registrar**. Se uma linha estiver errada, nada é gravado, e o motivo aparece nela.
-
-**Confira:** os blocos aparecem à direita, em **No sistema, com** a congregação. **Errou?** Toque em **Corrigir** no bloco e escreva o motivo: dá
-enquanto nenhum recibo dele foi lançado. O bloco sem nenhum recibo em branco não se registra.
-
-**O próximo em branco vale para 01/01.** Se a congregação ainda usar recibos em dezembro, depois do registro, toque em **Corrigir** e
-registre de novo com o número certo, antes do primeiro lançamento de janeiro. Senão, o sistema vai pedir em janeiro os recibos de dezembro.
-
 **Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
-Registrar saída**. O lote pode ser cadastrado depois: os blocos que já estavam com as congregações não se repetem.
+Registrar saída**.
 
-## 31/12, quinta-feira: os saldos e a virada
+**Os blocos que já estão com as congregações:** não há tela própria para eles (decisão do responsável, 30/12/2026). No sistema, o caminho é o
+mesmo dos novos: o lote, a chegada e a saída. Antes de registrar um bloco já começado, chame o suporte.
 
-1. **Lançar os saldos hoje não é obrigatório.** O Financeiro abre em janeiro sem nenhum saldo, e cada um entra no dia em que o valor
-   estiver à mão, um por vez. O que já estiver pronto, o Secretário Geral lança em **Finanças › Contas e bancos › Saldos de abertura**: o
-   que a conta tinha no fim do dia 31/12, com o comprovante. Quem devia vai como **Negativo (devia)**.
-2. **Confira:** o saldo aparece com "Vale" assim que é lançado. Lançou errado? Toque em **Estornar**, escreva o motivo e lance de novo.
-3. O culto de 31/12 **não** entra como lançamento: já está no saldo de abertura.
-4. **Até a meia-noite** ninguém tem o acesso do cargo posto na Estrutura, nem o Tesoureiro Geral e o Conselho Fiscal. Não é defeito:
+## 31/12, quinta-feira: a virada
+
+1. **Hoje não se lança saldo nenhum.** Todos os caixas abrem zerados em janeiro. O saldo que veio de dezembro entra depois, no fim de
+   janeiro, como uma entrada comum, com o motivo "Saldo anterior".
+2. O culto de 31/12 **não** entra como lançamento: o sistema novo começa em 01/01/2027.
+3. **Até a meia-noite** ninguém tem o acesso do cargo posto na Estrutura, nem o Tesoureiro Geral e o Conselho Fiscal. Não é defeito:
    ele começa sozinho em 01/01.
-5. **Falta entregar senha?** Leve as provisórias ao culto da virada.
+4. **Falta entregar senha?** Leve as provisórias ao culto da virada.
 
-**Se o valor de uma congregação, de um departamento ou de uma secretaria não estiver pronto,** deixe para depois. Não invente valor. Sem o
-saldo, a congregação já lança e manda o repasse; só a despesa comum espera entrar o primeiro dinheiro.
+**Com o caixa zerado,** a congregação já lança e manda o repasse; só a despesa comum espera entrar o primeiro dinheiro.
 
 ## 01/01, sexta-feira: o primeiro dia
 
@@ -482,9 +466,8 @@ fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site
 
 ## 02/01, sábado: a véspera do primeiro culto
 
-Não há voto nos saldos de abertura: o saldo vale quando a Tesouraria Geral lança. Cada titular do Conselho Fiscal pode abrir
-**Finanças › Contas e bancos › Saldos de abertura** para ver os que já entraram, com o comprovante. Achou um valor errado? Avise a Tesouraria
-Geral, que estorna com o motivo e lança o certo.
+Nada a lançar hoje. Cada titular do Conselho Fiscal entra em **Finanças** e confere que o menu dele abriu. O tesoureiro deixa o bloco de
+recibo e a matrícula à mão para amanhã.
 
 ## 03/01, domingo: o primeiro culto
 
@@ -508,7 +491,7 @@ Geral, que estorna com o motivo e lança o certo.
 ## 05/01, terça-feira: a conferência da semana
 
 - **O saldo:** a congregação confere em **Finanças › Contas e bancos › Caixa da congregação**. Exemplo: tinha 2.450,00; mandou 435,50; a
-  parte da Geral é 261,30 (60%). O saldo fica em **2.624,20**. O exemplo é de congregação sem despesa fixa. Se a Tesouraria Geral
+  parte da Geral é 261,30 (60%). O saldo fica em **2.624,20**. O exemplo é de congregação sem despesa fixa e que já tinha dinheiro no caixa; em janeiro, ele começa em zero. Se a Tesouraria Geral
   pagou o aluguel dela, o aluguel sai do repasse **antes** de dividir, e os 60% são só do que sobra.
 - **Quem não entrou:** a Geral vê os termos ainda não aceitos em **Estrutura › Diretoria › Termos de posse** e procura cada pessoa. A senha
   provisória gerada em 30/12 vence em 06/01.

@@ -6,6 +6,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 30/12/2026
 
+- **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
+  janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
+  "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.
 - **Finanças abre num Painel próprio (#323):** ao tocar em Finanças, a primeira tela agora é o Painel, e não mais os blocos de recibo. No
   alto, quatro números; embaixo, o que falta fazer; ao lado, os atalhos, com o principal em destaque (na congregação, "Lançar dízimo e
   oferta"). Cada um vê só o que já via: a congregação, o caixa e o repasse dela; a área, o que está pendente em cada congregação; a
@@ -50,7 +53,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   excluídas e pode **Trazer de volta**.
   - **As outras descem um número, na hora:** sai a 12, a 13 vira 12, e assim até o fim, também no número escrito no nome. Antes da senha, a
     tela diz quantas descem e mostra o antes e o depois. A que volta entra no fim da lista, com o próximo número.
-  - **"Fechar ou juntar"** agora também acerta o número escrito no nome das outras (antes, só a numeração mudava).
+  - **"Fechar ou juntar" não mexe mais na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras
+    desciam no dia seguinte). Se depois outra for excluída, a fechada desce junto. As fechadas aparecem em **Áreas e números**, no cartão
+    **Fechadas**, de onde também se excluem.
   - **Na importação, vale o nome da congregação**, e não o número: a planilha feita antes de excluir continua servindo. A linha que só traz o
     número, ou que está numa congregação excluída, fica de fora, e a prévia avisa.
 
@@ -80,25 +85,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   congregação, da Geral ou da convenção (nova ou ainda pendente) e a despesa do fundo fixo de caixa. A mensagem diz em qual tela nova
   lançar. A Tesouraria Geral ainda consulta e cancela o que já estava nelas, e o retorno do banco de remessa já enviada continua valendo.
 
-- **Saldos de abertura, um por vez e sem prazo (#313):** a Tesouraria Geral lança o saldo de cada departamento e de cada secretaria no
-  dia em que tiver o valor, com o comprovante dele. Antes, era preciso ter os 8 na mão para lançar todos juntos. O Financeiro abre em
-  janeiro mesmo sem nenhum saldo lançado: a congregação lança, manda o repasse e o mês fecha. O saldo que entrar depois não muda o
-  relatório do mês já fechado.
-
-- **O saldo de abertura vale na hora (#313):** assim que a Tesouraria Geral lança, com o comprovante, o saldo já vale, sem esperar o voto
-  do Conselho Fiscal. Lançou errado? Agora há o botão **Estornar**: a Geral escreve o motivo, o saldo deixa de valer, sem apagar nada, e
-  ela lança o certo. O Conselho Fiscal continua vendo os saldos e abrindo os comprovantes. Os que esperavam o voto passam a valer.
-
 - **Centro de custo na hora (#313):** o departamento ou a secretaria que a Geral criar ou reativar já aparece no Financeiro na mesma hora,
-  pronto para receber o saldo e os lançamentos. Nos saldos de abertura, quem ainda não tem o valor aparece como "Sem saldo de abertura", e não
-  mais como "Ainda não começou": a congregação sem saldo lança e manda o repasse normalmente.
+  pronto para receber os lançamentos.
 
-- **Os blocos de recibo que já estão nas congregações (#316):** a Tesouraria Geral registra os blocos que cada congregação já tem, na ordem
-  que quiser, só com o número de um recibo de cada um. No bloco já começado, ela diz o próximo recibo em branco, e o lançamento começa nele: os
-  de antes ficam "usados antes do sistema", sem precisar preencher. Se errar, dá para corrigir enquanto nenhum
-  recibo foi lançado. O lote novo da gráfica continua sendo cadastrado depois. Com mais de um bloco com recibo em branco, a tesouraria escolhe em
-  qual lança, em **Trocar de bloco**; vem aberto o usado por último. E o bloco agora aparece pela faixa dos recibos ("60.151 a 60.200"), que é o
-  que está no papel, e não por um número calculado.
+- **O bloco pela faixa dos recibos (#316):** o bloco agora aparece por ela ("60.151 a 60.200"), que é o que está no papel, e não por um número
+  calculado. Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**; vem aberto o usado por
+  último.
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na

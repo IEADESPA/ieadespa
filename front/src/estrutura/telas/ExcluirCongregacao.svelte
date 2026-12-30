@@ -45,7 +45,7 @@
     return [
       { icone: "igreja", forte: `${nome} some do sistema:`, texto: "das listas, do site, do mapa e das contagens." },
       k === 0 ? { icone: "doc", texto: "Nenhuma congregação vem depois dela: a numeração não muda." }
-        : { icone: "doc", forte: k === 1 ? "1 congregação desce um número," : `${k} congregações descem um número,`, texto: "na hora, para não ficar buraco na lista." },
+        : { icone: "doc", forte: k === 1 ? "1 congregação desce um número," : `${k} congregações descem um número,`, texto: `na hora, para não ficar buraco na lista${form.numeracao.some((x) => x.fechada) ? ". A fechada, que guarda o número dela, desce junto" : ""}.` },
       { icone: "voltar", forte: "Nada se apaga.", texto: "Se ela voltar um dia, é só trazer de volta em “Áreas e números”: ela entra no fim da lista, com o próximo número." }
     ];
   });
@@ -77,16 +77,19 @@
 {#snippet oQueTem(f: FormExcluir)}
   <Cartao titulo="O que ela ainda tem">
     <ul class="tem">{#each f.tem as x (x.chave)}<li>{x.texto}</li>{/each}</ul>
-    <p class="texto">Só dá para excluir a congregação vazia. Tire o que falta ou, para passar os membros para outra congregação, use “Fechar ou juntar”.</p>
+    <p class="texto">Só dá para excluir a congregação vazia. {f.congregacao.fechada ? "Tire antes o que falta: as pessoas, por exemplo, passam para outra congregação."
+      : "Tire o que falta ou, para passar os membros para outra congregação, use “Fechar ou juntar”."}</p>
   </Cartao>
-  <Botao tipo="ouro" icone="saida" tam={celular ? "grande" : "normal"} largo onclick={() => ir({ tela: "juntar", congregacaoId }, true)}>Ir para “Fechar ou juntar”</Botao>
+  {#if !f.congregacao.fechada}
+    <Botao tipo="ouro" icone="saida" tam={celular ? "grande" : "normal"} largo onclick={() => ir({ tela: "juntar", congregacaoId }, true)}>Ir para “Fechar ou juntar”</Botao>
+  {/if}
 {/snippet}
 
 {#snippet confirmar(f: FormExcluir)}
   <Cartao titulo="O que vai acontecer"><Vai itens={vai} {celular} /></Cartao>
   {#if f.numeracao.length}
     <div class="ver"><Mais onclick={() => (vendoNumeros = !vendoNumeros)}>{vendoNumeros ? "Esconder a numeração nova" : "Ver a numeração nova ›"}</Mais></div>
-    {#if vendoNumeros}<Cartao titulo="Antes e depois"><NumeracaoNova lista={f.numeracao} {celular} todas /></Cartao>{/if}
+    {#if vendoNumeros}<Cartao titulo="Antes e depois"><NumeracaoNova lista={f.numeracao} {celular} /></Cartao>{/if}
   {/if}
   <CampoSenha id="ex-senha" titulo="Sua senha" sub="a mesma com que você entra no sistema" valor={senha} erro={erroSenha} {celular}
     oninput={(v) => (senha = v)} onenter={() => void excluir()} />

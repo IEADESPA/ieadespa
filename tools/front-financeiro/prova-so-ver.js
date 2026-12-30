@@ -4,7 +4,6 @@
 // quem só vê (o perfil "soVer": a Geral com "financeiro_ver" e sem "financeiro"). Quem só vê abre o módulo e cada tela, sem nenhum botão de lançar,
 // fechar ou pagar, sem nenhum pedido que grava e sem erro de script. O servidor recusa de novo (api/shared/__tests__/financeiroVer.test.js).
 "use strict";
-const { AGORA_ABERTURAS } = require("./dados-aberturas.js");
 const { AGORA_DEPARTAMENTOS } = require("./dados-departamentos.js");
 const { AGORA_RATEIO } = require("./dados-rateio.js");
 const { AGORA_FECHAMENTO } = require("./dados-fechamento.js");
@@ -75,15 +74,13 @@ module.exports = async function provarSoVer(f) {
       grava: [/^Salvar \(Ctrl \+ S\)$/, /^Linha de lançar$/], geral: ["Lançando por"], soVer: ["Vendo", "só consulta"], soVerNao: ["Lançando por", "fica registrado que a Geral lançou"] },
     { nome: "Dízimos por Pix (a trava)", opcoes: { pix: "trava" }, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Lançamentos"); await escolherVilaNova(s, LANC); },
       grava: [/^Ligar agora$/, /^Salvar: ligue antes$/] },
-    { nome: "Blocos de recibo", opcoes: {}, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"), grava: [/^Cadastrar lote da gráfica$/, /^Blocos que já estão na congregação$/] },
+    { nome: "Blocos de recibo", opcoes: {}, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"), grava: [/^Cadastrar lote da gráfica$/] },
     { nome: "Folhas do bloco", opcoes: {}, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"); await clicarNaTela(s.page, "Folhas do bloco"); },
       grava: [/^Registrar$/], geral: ["A folha que você clicou"], soVerNao: ["A folha que você clicou", "só escolha o que aconteceu"] },
     { nome: "Livro de entrada e saída", opcoes: {}, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"); await clicarNaTela(s.page, "Livro de entrada e saída"); },
       grava: [/^Registrar entrada$/, /^Registrar saída$/], soVer: ["Entrada e saída de blocos quem registra é a Tesouraria Geral."] },
     { nome: "Fechamento do mês", opcoes: { fechamento: "pedido", agora: AGORA_FECHAMENTO.pedido }, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Fechamento do mês"),
       grava: [/^Pedir correção$/, /^Corrigir ›$/, /^Corrigido: volta para a conferência$/] },
-    { nome: "Saldos de abertura", opcoes: { agora: AGORA_ABERTURAS.geral }, ir: (s) => irItem(s, "Contas e bancos", "Saldos de abertura"),
-      grava: [/^Lançar o saldo$/, /^Estornar$/, /^Estornar com o motivo$/, /^Lançar um saldo de abertura$/] },
     { nome: "Deptos. e secretarias (o painel)", opcoes: { agora: AGORA_DEPARTAMENTOS }, ir: (s) => irItem(s, "Contas e bancos", "Deptos. e secretarias"),
       grava: [], geral: ["Toque num centro para lançar."], soVerNao: ["Toque num centro para lançar."] },
     { nome: "Deptos. e secretarias (o livro de um centro)", opcoes: { agora: AGORA_DEPARTAMENTOS },

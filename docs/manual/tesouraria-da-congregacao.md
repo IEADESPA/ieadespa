@@ -25,7 +25,7 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
 
 ## 2. Duas regras antes de começar
 
-- **Nada de 2026 entra.** O dinheiro de 2026 está no saldo de abertura de 31/12/2026, que a Tesouraria Geral lança.
+- **Nada de 2026 entra.** O caixa da congregação começa zerado em janeiro, e isso não impede lançar nem repassar.
   Toda folha, todo Pix e todo repasse são de **01/01/2027** em diante.
 - **Cada folha do bloco de recibo é uma linha.** Não se digita mais o total do culto: o sistema soma sozinho, e o
   repasse sai dessa soma.

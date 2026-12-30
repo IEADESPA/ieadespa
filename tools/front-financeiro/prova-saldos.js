@@ -296,10 +296,10 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · lançado pela Tesouraria Geral 2.450,00"),
     "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
-  ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && t.endsWith("O saldo de abertura é a 1ª linha. Quem lança é a Tesouraria Geral; dali para a frente, o extrato de sempre."),
-    "local celular: quem trouxe a espécie e a ajuda no fim", t.slice(-300));
+  ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && !t.includes("Quem lança é a Tesouraria Geral"),
+    "local celular: quem trouxe a espécie, sem mandar lançar o saldo de abertura", t.slice(-300));
   ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
-    "local celular: o cartão do saldo de abertura, antes da ajuda (#163)", t.slice(-900));
+    "local celular: o cartão do saldo de abertura (#163)", t.slice(-900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato e o cartão`); }
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Caixa da congregação"), "local celular: \"Caixa da congregação\" na barra do alto");
   await fechar(s, "saldo local (celular)");

@@ -1,7 +1,7 @@
 // O Painel de Finanças (issue #323, pedido dele de 30/12/2026): a primeira tela do módulo. Aqui, os números e "o que falta fazer" de cada nível, a
 // partir do que as rotas das outras telas já respondem: nenhuma conta de dinheiro é refeita aqui, só se conta quantos estão em cada situação.
 // O recibo é sempre dito pelo número dele (não há outro número para a tesouraria).
-import type { AberturasGeral, AreaLancamentos, AreaRepasses, CongregacaoDaArea, PainelFechamento, PainelRepasses, TomDoRelatorio } from "./tipos";
+import type { AreaLancamentos, AreaRepasses, CongregacaoDaArea, PainelFechamento, PainelRepasses, TomDoRelatorio } from "./tipos";
 import type { Despesa, Fila } from "./despesas";
 import type { Rota } from "./estado.svelte";
 import { numero } from "../comum/formato";
@@ -116,7 +116,7 @@ export function numerosDaGeral(x: { readonly lanc: Peca<AreaLancamentos>; readon
   ];
 }
 
-export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; readonly rep: AreaRepasses | null; readonly desp: Fila | null; readonly aber: AberturasGeral | null }): Tarefa[] {
+export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; readonly rep: AreaRepasses | null; readonly desp: Fila | null }): Tarefa[] {
   const l: Tarefa[] = [];
   const sem = x.lanc ? semBloco(x.lanc) : [];
   if (sem.length) {
@@ -132,15 +132,6 @@ export function tarefasDaGeral(x: { readonly lanc: AreaLancamentos | null; reado
     despesas("aceitar", x.desp.aceitar, "para aceitar");
     if (x.desp.ehPresidente) despesas("presidente", x.desp.presidente, "para o Presidente autorizar");
     despesas("pagar", x.desp.pagar, "para pagar");
-  }
-  if (x.aber) {
-    // as opções são os centros sem saldo, também os estornados; os departamentos entram aos poucos e não se cobram aqui (#313)
-    const gerais = listaCurta(x.aber.opcoes.filter((o) => o.tipo === "GERAL").map((o) => o.nome));
-    const faltam = x.aber.opcoes.filter((o) => o.tipo === "CONGREGACAO").length;
-    if (faltam || gerais) {
-      l.push({ chave: "abertura", tom: "ouro", icone: "balanca", titulo: faltam ? `${plural(faltam, "congregação", "congregações")} sem o saldo de abertura` : `Falta o saldo de abertura de ${gerais}`,
-        sub: faltam && gerais ? `falta também o de ${gerais}` : "sem prazo: entra quando houver o valor e o comprovante", rota: { tela: "saldos-abertura" } });
-    }
   }
   return l;
 }

@@ -7,18 +7,17 @@ import { nivelDaPessoa } from "./nivel";
 import { soVeAsPermissoes } from "./soVer";
 import type { EscopoTela } from "./tipos";
 
-/** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: vê os saldos de abertura e lê os relatórios) */
+/** a Geral, a área, a congregação e o Conselho Fiscal (quem tem só a permissão do Conselho Fiscal: confere as notas, vota no fechamento e lê os relatórios) */
 export type Nivel = "geral" | "area" | "local" | "conselho";
 export type AbaBlocos = "blocos" | "folhas" | "livro";
-/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada), e o registro dos blocos que
- *  já estão com uma congregação (#316); só a Tesouraria Geral */
-export type TelaLote = { readonly parte: "cadastrar" | "ja-estavam" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
+/** as telas do lote da gráfica (#155): cadastrar (r27-lote-grafica), a chegada e os blocos que vieram (r28-lote-chegada); só a Tesouraria Geral */
+export type TelaLote = { readonly parte: "cadastrar" } | { readonly parte: "chegada" | "blocos"; readonly id: number; /** a mensagem da chegada recém-confirmada */ readonly feito?: string };
 
 /** os itens do menu (a chave é a tela; o rótulo e o ícone são os do desenho aprovado) */
 export type ChaveMenu =
   | "painel"
   | "resumo-tesouraria" | "lancamentos" | "dizimistas" | "blocos" | "saidas" | "fechamento" | "conciliacao" | "fechamentos-area"
-  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "saldos-abertura" | "departamentos"
+  | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "departamentos"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
@@ -51,8 +50,6 @@ export const MENU: readonly GrupoMenu[] = [
     // a parte 7 (r26-saldo-congregacoes): a Geral e a área veem cada congregação; a congregação, o que ela tem na Geral
     // a rodada 38 (#137): o "Saldo na Geral" passa a se chamar "Caixa da congregação" (o saldo dos comprovantes na Geral, de onde saem as despesas comuns)
     it("saldo-congregacoes", "Saldo das congregações", "pasta", GA), it("saldo-geral", "Caixa da congregação", "banco", L),
-    // a parte 7 (r27-saldos-abertura): a Tesouraria Geral lança, o Conselho Fiscal vê, a área acompanha
-    it("saldos-abertura", "Saldos de abertura", "livro", ["geral", "area", "conselho"]),
     // a issue #86 (aprovado por ele em 03/12/2026): os centros de custo dos departamentos e das secretarias; a Geral lança, o Conselho Fiscal vê
     // o nome abreviado no menu (e no título do celular) é o que ele aprovou em 03/12/2026 (I3 do portão); dentro da tela, o nome inteiro
     it("departamentos", "Deptos. e secretarias", "pessoas", ["geral", "conselho"])
@@ -87,7 +84,7 @@ const ITENS = new Map<string, ItemMenu>(MENU.flatMap((g) => g.itens.map((i) => [
 export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chave);
 
 /** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
- *  conselheiro) vê os saldos de abertura. despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
+ *  conselheiro) vê o que o Conselho vê (os departamentos e as secretarias). despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
  *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026) */
 export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum"): readonly GrupoMenu[] {
   const vale = (i: ItemMenu): boolean => {
@@ -109,7 +106,6 @@ export type Rota =
   | { readonly tela: "repasses-area" }
   | { readonly tela: "saldo-congregacoes" }
   | { readonly tela: "saldo-geral" }
-  | { readonly tela: "saldos-abertura" }
   | { readonly tela: "departamentos"; /** o livro de um centro (sem: o painel do mês) */ readonly centro?: number }
   | { readonly tela: "rateio"; /** a página 2 de um rateio (só a Geral); sem: a página 1 (ou a congregação e a área) */ readonly id?: number }
   | { readonly tela: "situacao-tesouro"; /** o livro de um dos 3 centros da Geral (sem: o painel; a congregação e a área, os 60% delas) */ readonly centro?: number }
@@ -125,7 +121,7 @@ export type Rota =
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral", "saldos-abertura",
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral",
   "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
@@ -140,7 +136,8 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "repasses-area") return { tela: "repasses-area" };
   if (o.tela === "saldo-congregacoes") return { tela: "saldo-congregacoes" };
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
-  if (o.tela === "saldos-abertura") return { tela: "saldos-abertura" };
+  // a tela "Saldos de abertura" saiu (decisão dele de 30/12/2026): o endereço antigo leva ao Painel
+  if (o.tela === "saldos-abertura") return INICIO;
   if (o.tela === "departamentos") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "departamentos", centro: o.centro } : { tela: "departamentos" };
   if (o.tela === "rateio") return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { tela: "rateio", id: o.id } : { tela: "rateio" };
   if (o.tela === "situacao-tesouro") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "situacao-tesouro", centro: o.centro } : { tela: "situacao-tesouro" };
@@ -174,7 +171,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "repasses" ? { tela: "repasses" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
-    : chave === "saldos-abertura" ? { tela: "saldos-abertura" } : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
+    : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
     : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
     : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
     : chave === "saidas" ? { tela: "saidas" } : chave === "tipos" ? { tela: "tipos" } : chave === "parametros" ? { tela: "parametros" }
@@ -207,7 +204,7 @@ export function acessoDespesas(): AcessoDespesas {
   return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
 }
 
-/** quem é do Conselho Fiscal (vê os saldos de abertura), seja qual for o nível */
+/** quem é do Conselho Fiscal, seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
 
 /** quem só VÊ o Financeiro (issue #142: o Secretário Geral, ou quem tiver só o "financeiro_ver"): as telas escondem lançar, fechar e pagar.

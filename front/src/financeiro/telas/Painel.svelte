@@ -13,9 +13,8 @@
   import { plural } from "../../comum/formato";
   import type { TomChip } from "../../comum/tipos";
   import { acessoDespesas, escopo, ir, nivelDaSessao, soVeOFinanceiro, temConselhoFiscal, textoEscopoModulo, type Rota } from "../estado.svelte";
-  import type { AreaLancamentos, AreaRepasses, PaginaBlocos, PainelAberturas, PainelFechamento, PainelRepasses, TomDoRelatorio } from "../tipos";
+  import type { AreaLancamentos, AreaRepasses, PaginaBlocos, PainelFechamento, PainelRepasses, TomDoRelatorio } from "../tipos";
   import { hojeBrasilia } from "../blocos";
-  import { lerAberturas } from "../aberturas";
   import { lerFila, type Fila } from "../despesas";
   import { lerFechamento } from "../fechamento";
   import { diaComSemana, lerArea, nomeDoMes } from "../lancamentos";
@@ -39,7 +38,6 @@
   let repArea = $state.raw<Peca<AreaRepasses>>(LENDO);
   let blocos = $state.raw<Peca<PaginaBlocos>>(LENDO);
   let desp = $state.raw<Peca<Fila>>(LENDO);
-  let aber = $state.raw<Peca<PainelAberturas>>(LENDO);
   let fech = $state.raw<Peca<PainelFechamento>>(LENDO);
 
   type Resposta<T> = { readonly ok: true; readonly dados: T } | { readonly ok: false; readonly mensagem: string };
@@ -67,8 +65,7 @@
   const LEITURAS: readonly Leitura[] =
     nivel === "conselho" ? [oFechamento]
     : nivel === "geral" ? [osLancamentos, osRepassesDaArea,
-      { nome: "as despesas", agora: () => desp, ler: () => ler(lerFila(), (p) => { desp = p; }) },
-      { nome: "os saldos de abertura", agora: () => aber, ler: () => ler(lerAberturas(), (p) => { aber = p; }) }]
+      { nome: "as despesas", agora: () => desp, ler: () => ler(lerFila(), (p) => { desp = p; }) }]
     : [...(nivel === "area" ? [osLancamentos, osRepassesDaArea, osBlocos] : [osLancamentos, { nome: "os repasses", agora: () => rep, ler: () => ler(lerRepasses(null), (p) => { rep = p; }) }, osBlocos]), ...(tambemConselho ? [oFechamento] : [])];
   onMount(() => { for (const l of LEITURAS) void l.ler(); });
 
@@ -86,7 +83,7 @@
     if (lendo) return [];
     const doConselho = fech.dados ? tarefasDoConselho(fech.dados) : [];
     if (nivel === "conselho" || porCongregacao) return doConselho;
-    if (nivel === "geral") return tarefasDaGeral({ lanc: lanc.dados, rep: repArea.dados, desp: desp.dados, aber: aber.dados?.nivel === "geral" ? aber.dados : null });
+    if (nivel === "geral") return tarefasDaGeral({ lanc: lanc.dados, rep: repArea.dados, desp: desp.dados });
     const l = tarefasDaCongregacao({ lanc: lanc.dados?.congregacoes[0] ?? null, rep: rep.dados, livres: livres.dados, hoje: rep.dados?.hoje ?? hoje });
     return [...(soVe ? l.filter((t) => t.chave !== "comecar") : l), ...doConselho];
   });
@@ -104,11 +101,10 @@
   const at = (rotulo: string, icone: string, rota: Rota): Atalho => ({ rotulo, icone, rota });
   const saidas = at("Saídas", "maleta", { tela: "saidas" }), fechamento = at("Fechamento do mês", "calendario", { tela: "fechamento" });
   const ATALHOS: readonly Atalho[] =
-    nivel === "conselho" ? [fechamento, at("Relatório do mês", "doc", { tela: "relatorio-mes" }), at("Saldos de abertura", "balanca", { tela: "saldos-abertura" }),
+    nivel === "conselho" ? [fechamento, at("Relatório do mês", "doc", { tela: "relatorio-mes" }),
       at("Deptos. e secretarias", "pessoas", { tela: "departamentos" })]
     : nivel === "geral" ? [at(soVe ? "Repasses" : "Receber repasse", "dinheiro", { tela: "repasses" }), at(soVe ? "Lançamentos" : "Lançar por uma congregação", "planilha", { tela: "lancamentos" }),
-      at(soVe ? "Blocos de recibo" : "Entregar bloco de recibo", "livro", { tela: "blocos", aba: soVe ? "blocos" : "livro" }), at("Caixa único", "bandeja", { tela: "caixa" }), saidas,
-      at("Saldos de abertura", "balanca", { tela: "saldos-abertura" })]
+      at(soVe ? "Blocos de recibo" : "Entregar bloco de recibo", "livro", { tela: "blocos", aba: soVe ? "blocos" : "livro" }), at("Caixa único", "bandeja", { tela: "caixa" }), saidas]
     : [...(nivel === "area"
       ? [at("Lançamentos da área", "planilha", { tela: "lancamentos" }), at("Repasses da área", "dinheiro", { tela: "repasses" }), at("Blocos de recibo", "livro", { tela: "blocos", aba: "blocos" }),
         at("Saldo das congregações", "banco", { tela: "saldo-congregacoes" })]

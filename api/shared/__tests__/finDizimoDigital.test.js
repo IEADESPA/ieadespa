@@ -31,7 +31,7 @@ describe("o que o membro informa: o valor e o dia e a hora do Pix", () => {
   });
   // o F1 do portão de 10/12/2026: a mesma regra da virada dos departamentos e do lançar (shared/finLancamentos.js, jaNoSaldoDeAbertura)
   test("a virada: na produção (o padrão), o Pix de 2026 não vale nem em dezembro; na homologação, até a virada", () => {
-    const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027." };
+    const NAO_2026 = { ok: false, mensagem: "O que é de 2026 não se lança aqui: informe o Pix feito a partir de 01/01/2027." };
     const pix = (pixEm) => ({ valor: "350,00", pixEm });
     expect(r.validarInforme(pix("2026-12-09T21:12"), "2026-12-10")).toEqual(NAO_2026);
     expect(r.validarInforme(pix("2026-12-09T21:12"), "2026-12-10", { homologacao: false })).toEqual(NAO_2026);

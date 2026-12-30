@@ -17,7 +17,7 @@ No celular: os números, os centros e a Convenção.
 ## O livro de um centro e a saída
 
 Tocar num centro abre o livro dele, igual ao dos departamentos ([departamentos-e-secretarias.md](departamentos-e-secretarias.md)):
-o saldo de abertura é a 1ª linha, depois as entradas do rateio e as saídas, com o saldo depois de cada uma.
+começa zerado e mostra as entradas do rateio e as saídas, com o saldo depois de cada uma.
 
 **Lançar a saída** (só a Tesouraria Geral): **O que foi pago**, o dia (a partir de 01/01/2027), o valor e a **Foto da
 nota ou do recibo** (obrigatória). Toque em **Lançar a saída**. O livro pode ficar negativo (o saldo fica em vermelho).

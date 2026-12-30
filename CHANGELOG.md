@@ -4,6 +4,14 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Excluir a congregação desativada (#333):** a Secretaria Geral tira do sistema a congregação que foi desativada e não tem nada nele, na
+  ficha dela, em **Excluir a congregação**, com a senha. Ela some das listas, do site, do mapa e das contagens. Se ainda tiver pessoas, cargos,
+  ponto de culto, dinheiro ou blocos de recibo, a tela diz o que falta tirar. Nada se apaga: em **Estrutura › Áreas e números**, a Geral vê as
+  excluídas e pode **Trazer de volta**. As outras congregações continuam com o número que têm. Na importação, quem está numa congregação
+  excluída fica de fora, e a prévia avisa.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

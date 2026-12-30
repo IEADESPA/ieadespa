@@ -592,3 +592,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
+  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; o número sem repetir; as corridas; a importação): **150/150**.
+  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.

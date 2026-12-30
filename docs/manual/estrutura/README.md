@@ -161,7 +161,19 @@ acesso ao sistema. Um aceite só vale para as três.
 ## 7. A Geral
 
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
-Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
+Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar, excluir).
+
+**Excluir uma congregação** serve para a que foi desativada e não tem nada no sistema:
+
+1. Abra a **Ficha da congregação** e, no fim do **Resumo**, toque em **Excluir a congregação** (no celular, **Excluir**).
+2. Se ela ainda tiver alguma coisa (pessoas, cargos, ponto de culto, dinheiro, blocos de recibo), a tela diz o que é. Tire
+   o que falta ou, para passar os membros para outra congregação, use **Fechar ou juntar**.
+3. Se estiver vazia, escreva a sua senha e toque em **Excluir com a minha senha**.
+
+Ela some das listas, do site, do mapa e das contagens, e as outras continuam com o número que têm. As pessoas que estão
+trabalhando no sistema precisam entrar de novo. A Sede não se exclui. **Para trazer de volta**, abra **Áreas e números**, no
+cartão **Excluídas**, toque em **Trazer de volta** e escreva a senha: ela volta com o mesmo número (ou com o próximo, se o dela já for
+de outra).
 
 Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
 

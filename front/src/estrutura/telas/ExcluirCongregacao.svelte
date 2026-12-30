@@ -73,7 +73,7 @@
 {#snippet oQueTem(f: FormExcluir)}
   <Cartao titulo="O que ela ainda tem">
     <ul class="tem">{#each f.tem as x (x.chave)}<li>{x.texto}</li>{/each}</ul>
-    <p class="texto">Só dá para excluir a congregação vazia. Para passar tudo para outra congregação, use “Fechar ou juntar”.</p>
+    <p class="texto">Só dá para excluir a congregação vazia. Tire o que falta ou, para passar os membros para outra congregação, use “Fechar ou juntar”.</p>
   </Cartao>
   <Botao tipo="ouro" icone="saida" tam={celular ? "grande" : "normal"} largo onclick={() => ir({ tela: "juntar", congregacaoId }, true)}>Ir para “Fechar ou juntar”</Botao>
 {/snippet}

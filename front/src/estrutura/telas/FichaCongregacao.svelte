@@ -128,11 +128,10 @@
       <Cabecalho {titulo} sub={linhaSub}>
         {#snippet acoes()}
           {#if outras.length > 1}{@render vendo(c.nome, false)}{/if}
-          <!-- r32-ficha: os botões que só a Geral tem (F10b; "Excluir", #333); na aba do endereço, o "Ver no site" (r37) -->
+          <!-- r32-ficha: os botões que só a Geral tem (F10b); na aba do endereço, o "Ver no site" (r37) -->
           {#if geral && aba !== "endereco"}
             <Botao tipo="linha" icone="transferir" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}>Mudar de área</Botao>
             <Botao tipo="linha" icone="saida" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}>Fechar ou juntar</Botao>
-            <Botao tipo="linha" icone="fechar" onclick={() => ir({ tela: "excluir", congregacaoId: c.id })}>Excluir</Botao>
           {/if}
           {#if verSite && c.site}{@render verNoSite(c.site)}{/if}
         {/snippet}
@@ -221,6 +220,10 @@
                 {/if}
               </dl>
             </Cartao></div>
+            <!-- #333: no fim do resumo, para o nome da congregação não se espremer no alto a 1280 px -->
+            {#if geral}
+              <Botao tipo="linha" icone="fechar" tam="pequeno" largo onclick={() => ir({ tela: "excluir", congregacaoId: c.id })}>Excluir a congregação</Botao>
+            {/if}
             {#if !geral}
               <p class="info"><Icone nome="ajudaQ" tam={17} traco={2} /><span>O dinheiro e o patrimônio de {c.nome} ficam no Financeiro, para a tesouraria e a Geral.</span></p>
             {/if}

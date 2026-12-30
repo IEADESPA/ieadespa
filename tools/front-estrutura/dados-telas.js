@@ -319,8 +319,8 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }] : [] }); }
   if (p === "/estrutura-igrejas/reabrir/31") {   // #277
     registra();
-    if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 1" });
-    return json({ hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
+    if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 2", membrosDoPonto: 14 });
+    return json({ pontos: [{ id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" } }], hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
   }
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();

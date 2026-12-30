@@ -338,22 +338,28 @@ async function reabrirFechada(largura) {
     "O histórico e o dinheiro de antes ficam com a área e o nome daquela época."]) ok(t.includes(x), `${rot}: diz "${x}"`, t.slice(0, 1200));
   const desligado = () => s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .reabrir button")].find((b) => b.textContent.includes("Reabrir com a minha senha")).disabled);
   const poe = (id, v) => s.page.evaluate((i, x) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); }, id, v);
-  const bairro = await s.page.evaluate(() => document.querySelector("#re-bairro option:not([disabled])").value);
-  const campos = [["re-area", "1"], ["re-rua", "Rua das Palmeiras, 45"], ["re-bairro", bairro], ["re-motivo", "O ponto de culto novo cresceu"], ["re-senha", "senha-de-mentira"]];
+  const valor = (id) => s.page.evaluate((i) => document.getElementById(i).value, id);
+  // o ponto de culto traz a área e o bairro dele, como na congregação nova
+  await poe("re-ponto", "52");
+  ok((await valor("re-area")) === "2" && (await valor("re-bairro")) === "32", `${rot}: o ponto de culto traz a área e o bairro`);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("O ponto de culto de Liberdade sai da lista de Vila Nova, e os membros dele passam para Monte Belo.") && t.includes("Os membros de antes não voltam: continuam onde estão.") && !t.includes("volta vazia"),
+    `${rot}: com o ponto, diz quem passa e não diz que volta vazia`, t.slice(0, 1200));
+  const campos = [["re-rua", "Rua das Palmeiras, 45"], ["re-motivo", "O ponto de culto novo cresceu"], ["re-senha", "senha-de-mentira"]];
   for (const [id, v] of campos) { ok(await desligado(), `${rot}: sem ${id}, o botão fica desligado`); await poe(id, v); }
   await calmo(s.page);
   ok(!(await desligado()), `${rot}: com tudo, o botão liga`);
   await poe("re-em", "2026-08-19");
   ok(await desligado() && (await textoTela(s.page)).includes("A data vai do dia em que fechou (20/08/2026) até hoje."), `${rot}: antes de fechar, a data não vale`);
   await poe("re-em", HOJE_DOS_DADOS);
-  ok((await textoTela(s.page)).includes("o pastor da Área 1 põe o dirigente"), `${rot}: diz quem põe o dirigente`);
+  ok((await textoTela(s.page)).includes("o pastor da Área 2 põe o dirigente"), `${rot}: diz quem põe o dirigente`);
   await s.page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
   await foto(s, "reabrir-2-formulario");
   if (largura < 700) { await rolarPara(s.page, ".sv.estrutura .reabrir button", "Reabrir com a minha senha"); await foto(s, "reabrir-3-fim"); }
   if (largura < 700) { const c = await cortes(s.page); ok(!c.length, `${rot}: nada cortado`, c); }
   await clicar(s.page, ".sv.estrutura .reabrir button", "Reabrir com a minha senha");
   const p = s.estado.pedidos.filter((x) => x.caminho === U && x.metodo === "POST");
-  ok(p.length === 1 && JSON.stringify(p[0].corpo) === JSON.stringify({ areaId: 1, em: HOJE_DOS_DADOS, endereco: "Rua das Palmeiras, 45", bairroId: Number(bairro), motivo: "O ponto de culto novo cresceu", senha: "senha-de-mentira" }), `${rot}: o pedido que sai`, p);
+  ok(p.length === 1 && JSON.stringify(p[0].corpo) === JSON.stringify({ areaId: 2, em: HOJE_DOS_DADOS, endereco: "Rua das Palmeiras, 45", bairroId: 32, pontoId: 52, motivo: "O ponto de culto novo cresceu", senha: "senha-de-mentira" }), `${rot}: o pedido que sai`, p);
   await fim(s, rot);
 }
 async function vagosGeral(largura) {

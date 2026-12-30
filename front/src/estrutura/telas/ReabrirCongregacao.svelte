@@ -1,6 +1,7 @@
 <!-- REABRIR UMA CONGREGAÇÃO FECHADA (#277, decisões dele de 30/12/2026; só a Geral, pelo cartão "Fechadas" de "Áreas e números"), no jeito de "Fechar ou
      juntar". Nenhuma congregação se exclui: a fechada guarda o nome e o número, e um ponto de culto novo pode adotar os dois, em outra área e outro
-     endereço. Ela volta com o MESMO número e VAZIA: os membros que saíram ficam onde estão, os cargos começam vagos e o passado fica como estava. -->
+     endereço. Ela volta com o MESMO número e sem ninguém de antes: os membros que saíram ficam onde estão, os cargos começam vagos e o passado fica
+     como estava. "Veio de um ponto de culto?" faz o mesmo que na congregação nova: traz o bairro e a área, e os membros ligados ao ponto passam. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -14,7 +15,7 @@
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
   import type { BairroParaEscolher } from "../mapa";
-  import { comNumero, type FormReabrir, type Reaberta } from "../igrejas";
+  import { comNumero, rotuloPonto, type FormReabrir, type Reaberta } from "../igrejas";
 
   interface Props { congregacaoId: number; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, celular, onnome }: Props = $props();
@@ -27,6 +28,7 @@
   let em = $state("");
   let endereco = $state("");
   let bairroId = $state<number | null>(null);
+  let pontoId = $state<number | null>(null);
   let motivo = $state("");
   let senha = $state("");
   $effect(() => {
@@ -52,6 +54,15 @@
   $effect(() => { if (form) onnome(form.congregacao.nome); });
 
   const area = $derived(form?.areas.find((a) => a.id === areaId) ?? null);
+  const ponto = $derived(form?.pontos.find((p) => p.id === pontoId) ?? null);
+  // como na congregação nova: o ponto traz o bairro dele e a área da mãe, se ainda não foram escolhidos
+  function escolherPonto(id: number | null) {
+    pontoId = id;
+    const p = form?.pontos.find((x) => x.id === id);
+    if (!p) return;
+    if (bairroId === null && p.bairroId !== null) bairroId = p.bairroId;
+    if (areaId === null && p.areaId !== null) areaId = p.areaId;
+  }
   // de quando fechou até hoje: reabrir vale na hora
   const dataOk = $derived(!!form && /^\d{4}-\d{2}-\d{2}$/.test(em) && em <= form.hoje && (!form.congregacao.fechadaEm || em >= form.congregacao.fechadaEm));
   const pronto = $derived(!!area && dataOk && endereco.trim().length > 0 && bairroId !== null && motivo.trim().length > 0 && senha.length > 0);
@@ -61,7 +72,9 @@
     const c = form.congregacao;
     return [
       { icone: "igreja", forte: c.numero === null ? `${c.nome} volta com o mesmo nome.` : `${c.nome} volta com o mesmo número, o ${c.numero}.`, texto: "Nenhuma outra congregação muda de número." },
-      { icone: "pessoas", forte: "Ela volta vazia:", texto: "os membros que saíram continuam onde estão." },
+      ponto ? { icone: "pessoas", forte: "Os membros de antes não voltam:", texto: "continuam onde estão." }
+        : { icone: "pessoas", forte: "Ela volta vazia:", texto: "os membros que saíram continuam onde estão." },
+      ...(ponto ? [{ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}, e os membros dele passam para ${c.nome}.` }] : []),
       { icone: "chave", texto: `Os cargos começam vagos: o pastor da ${area?.nome ?? "área"} põe o dirigente.` },
       { icone: "doc", texto: "O histórico e o dinheiro de antes ficam com a área e o nome daquela época." }
     ];
@@ -75,7 +88,7 @@
     falha = ""; erroSenha = "";
     enviando = true;
     const r = await pedir<Reaberta>(`/estrutura-igrejas/reabrir/${congregacaoId}`, { metodo: "POST",
-      corpo: { areaId, em, endereco: endereco.trim(), bairroId, motivo: motivo.trim(), senha } });
+      corpo: { areaId, em, endereco: endereco.trim(), bairroId, pontoId, motivo: motivo.trim(), senha } });
     enviando = false;
     if (!r.ok) {
       if (r.status === 422 || r.status === 429) erroSenha = r.mensagem;
@@ -84,7 +97,8 @@
       return;
     }
     senha = "";
-    ponte().avisar(`Pronto: ${comNumero(r.dados.nome, r.dados.numero)} reabriu na ${r.dados.area}.`, "sucesso");
+    const n = r.dados.membrosDoPonto;
+    ponte().avisar(`Pronto: ${comNumero(r.dados.nome, r.dados.numero)} reabriu na ${r.dados.area}${n ? `, com ${n === 1 ? "1 membro" : `${n} membros`} do ponto de culto` : ""}.`, "sucesso");
     ir({ tela: "ficha", congregacaoId, aba: "resumo" }, true);
   }
 </script>
@@ -113,6 +127,12 @@
     <select id="re-bairro" value={bairroId ?? ""} onchange={(e) => (bairroId = Number(e.currentTarget.value))}>
       <option value="" disabled>Escolha na lista</option>
       {#each bairros as b (b.bairroId)}<option value={b.bairroId}>{b.nome}</option>{/each}
+    </select>
+  </CampoCaixa>
+  <CampoCaixa rotulo="Veio de um ponto de culto?" para="re-ponto" icone="casa">
+    <select id="re-ponto" value={pontoId ?? ""} onchange={(e) => escolherPonto(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+      <option value="">Não</option>
+      {#each form!.pontos as p (p.id)}<option value={p.id}>{rotuloPonto(p)}</option>{/each}
     </select>
   </CampoCaixa>
   <CampoCaixa rotulo="Motivo" para="re-motivo" icone="doc" obrig>

@@ -33,6 +33,8 @@ export interface PontoQuePodeVirar {
   readonly congregacao: { readonly id: number; readonly nome: string };
   readonly areaId: number | null;
 }
+/** o ponto na lista do "Veio de um ponto de culto?" (a congregação nova e a que reabre) */
+export const rotuloPonto = (p: PontoQuePodeVirar) => `Sim: o de ${p.bairro ?? p.nome}, de ${p.congregacao.nome}`;
 export interface FormNova {
   readonly hoje: string;
   readonly areas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null }[];
@@ -188,8 +190,9 @@ export interface FormReabrir {
   readonly hoje: string;
   readonly congregacao: LugarCurto & { readonly numero: number | null; readonly fechadaEm: string | null };
   readonly areas: FormNova["areas"];
+  readonly pontos: FormNova["pontos"];
 }
-export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string }
+export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string; readonly membrosDoPonto: number }
 export interface MudancaFeita {
   readonly mudancaId: number;
   readonly aplicada: boolean;

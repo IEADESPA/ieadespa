@@ -22,16 +22,21 @@ describe.each([["no servidor", porNumero], ["na tela", daTela]])("a ordem %s", (
   test("sem número nenhum, no fim, pelo nome; o mesmo número, pelo nome", () => {
     expect(nomes([{ nome: "Vila" }, { nome: "2 - B" }, { nome: "Água Viva" }, { nome: "2 - A" }])).toEqual(["2 - A", "2 - B", "Água Viva", "Vila"]);
   });
+  // a mesma regra da exclusão de congregação (estruturaIgrejas.numeroDaCongregacao): até 4 algarismos seguidos de traço, com ou sem espaço
+  test("só o número seguido de traço vale: a \"3ª Igreja\" e a \"12 Tribos\" não têm número e vão para o fim, pelo nome", () => {
+    expect(nomes(["3ª Igreja", "12 Tribos", "20 - E", "12345 - F", "0 - G", " 7 - H", "8-I"].map((nome) => ({ nome }))))
+      .toEqual([" 7 - H", "8-I", "20 - E", "0 - G", "3ª Igreja", "12 Tribos", "12345 - F"]);
+  });
   test("a Área 2 antes da Área 10", () => {
     expect(nomes([{ nome: "Área 10" }, { nome: "Área 1" }, { nome: "Área 2" }])).toEqual(["Área 1", "Área 2", "Área 10"]);
   });
 });
 
 test("o número de um lugar: o guardado, o do nome ou null", () => {
-  expect([numeroDe({ numero: 7, nome: "1 - A" }), numeroDe({ nome: "12 - B" }), numeroDe({ nome: "Área 3" }), numeroDe({ nome: "Sede" }), numeroDe({ numero: 0, nome: "x" }), numeroDe()])
-    .toEqual([7, 12, 3, null, 0, null]);
+  expect([numeroDe({ numero: 7, nome: "1 - A" }), numeroDe({ nome: "12 - B" }), numeroDe({ nome: "Área 3" }), numeroDe({ nome: "Sede" }), numeroDe({ nome: "3ª Igreja" }), numeroDe({ numero: 0, nome: "x" }), numeroDe()])
+    .toEqual([7, 12, 3, null, null, 0, null]);
 });
 test("no SQL: a coluna, o número do nome, o fim da fila e, no empate, o nome", () => {
   const s = ordemPorNumero("c");
-  expect(s).toMatch(/^COALESCE\(c\.Numero, TRY_CONVERT\(INT, .*\), 2147483647\), c\.Nome$/);
+  expect(s).toMatch(/^COALESCE\(c\.Numero, CASE .* END, 2147483647\), c\.Nome$/);
 });

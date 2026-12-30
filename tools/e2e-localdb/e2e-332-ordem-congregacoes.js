@@ -1,6 +1,6 @@
 // e2e-332-ordem-congregacoes.js — a issue #332 (30/12/2026): toda lista de congregações e de áreas sai pelo número (1, 2, 3 ... 40), contra o SQL
 // Server de verdade. Base: uma com o esquema de hoje (a 509). Cobre:
-// - a regra no banco: o Numero vale sobre o nome; sem ele, o número do começo do nome; sem nenhum, no fim; a Área 2 antes da Área 10;
+// - a regra no banco: o Numero vale sobre o nome; sem ele, o número antes do traço no nome (a "3ª Igreja" não tem); sem nenhum, no fim; a Área 2 antes da 10;
 // - as listas principais, pelas rotas de verdade (Financeiro, Membros, Estrutura, Órgãos, pública), na ordem 1, 2, 3, 5, 10, 11, 20 e a sem número no fim;
 // - cada consulta que usa a regra roda no SQL Server: a regra sai com uma etiqueta do arquivo e da linha, e o roteiro lista as que não rodaram.
 const RELOGIO = require("./relogio");
@@ -24,9 +24,9 @@ sql.Request.prototype.query = async function (texto) {
 const L = require("./lib");
 const { q, escalar, ok, fim, chamar, GERAL, LIDER, obterPool } = L;
 const H = (nome) => require(path.join(API, nome, "index.js"));
-const LUGARES = [["11 - Nova Jerusalém", null, 1], ["Monte Sião", 5, 1], ["2 - Cristo Rei", null, 1], ["20 - Maranata", 20, 2], ["1 - Sede", 1, 1], ["Sem Número", null, 2],
+const LUGARES = [["11 - Nova Jerusalém", null, 1], ["Monte Sião", 5, 1], ["2 - Cristo Rei", null, 1], ["20 - Maranata", 20, 2], ["1 - Sede", 1, 1], ["Sem Número", null, 2], ["3ª Igreja", null, 2],
   ["10 - Filadélfia", null, 2], ["3 - Betel", 3, 1]];
-const NA_ORDEM = ["1 - Sede", "2 - Cristo Rei", "3 - Betel", "Monte Sião", "10 - Filadélfia", "11 - Nova Jerusalém", "20 - Maranata", "Sem Número"];
+const NA_ORDEM = ["1 - Sede", "2 - Cristo Rei", "3 - Betel", "Monte Sião", "10 - Filadélfia", "11 - Nova Jerusalém", "20 - Maranata", "3ª Igreja", "Sem Número"];
 
 const db = (nome) => require(path.join(API, "shared", nome));
 const id = {};
@@ -67,6 +67,10 @@ const conferir = (rotulo, lista, campo = "nome", esperado = NA_ORDEM) => {
   conferir("a regra no SQL Server", await q(`SELECT c.Nome AS nome FROM Congregacoes c WHERE c.Ativa = 1 ORDER BY ${O.ordemPorNumero("c")}`));
   const areas = (await q(`SELECT a.Nome FROM Areas a ORDER BY ${O.ordemPorNumero("a")}`)).map((x) => x.Nome);
   ok(areas.indexOf("Área 2") < areas.indexOf("Área 10"), "a Área 2 antes da Área 10", areas);
+  const NOMES = ["11 - Nova Jerusalém", " 7 - H", "8-I", "0 - G", "3ª Igreja", "3ª - Igreja", "12 Tribos", "12345 - F", "1 2 - X", "- X", "", "40", "Sede - 2", "Área 2", "área 10 - Sul", "Área Sul", "Área 0"];
+  const doSql = [];
+  for (const n of NOMES) doSql.push(Number(await escalar(`SELECT ${O.chaveDoNumero("c")} FROM (SELECT CAST(NULL AS INT) AS Numero, CAST(@n AS NVARCHAR(150)) AS Nome) c`, { n })));
+  ok(JSON.stringify(doSql) === JSON.stringify(NOMES.map((nome) => O.numeroDe({ nome }) ?? 2147483647)), "o número do nome é o mesmo no SQL Server e no JavaScript", doSql);
   const antigos = soNossas((await q("SELECT Nome FROM Congregacoes WHERE Ativa = 1 ORDER BY Nome")).map((x) => x.Nome));
   ok(JSON.stringify(antigos) !== JSON.stringify(NA_ORDEM), "a ordem antiga, pelo nome, era outra (o defeito)", antigos);
 
@@ -92,10 +96,12 @@ const conferir = (rotulo, lista, campo = "nome", esperado = NA_ORDEM) => {
   conferir("Financeiro, as aberturas da Geral", (await aberturas.painelGeral(pool)).opcoes);
   const saldos = require(path.join(API, "shared/finSaldosDb.js"));
   if (saldos.congregacoes) conferir("Financeiro, os saldos (a área e depois a congregação)", await saldos.congregacoes(pool, nivel), "nome",
-    ["1 - Sede", "2 - Cristo Rei", "3 - Betel", "Monte Sião", "11 - Nova Jerusalém", "10 - Filadélfia", "20 - Maranata", "Sem Número"]);
+    ["1 - Sede", "2 - Cristo Rei", "3 - Betel", "Monte Sião", "11 - Nova Jerusalém", "10 - Filadélfia", "20 - Maranata", "3ª Igreja", "Sem Número"]);
 
   // Membros, Estrutura, Órgãos, o cadastro e a lista pública
   conferir("o cadastro das congregações", await pedir("GestaoCongregacoes", {}));
+  conferir("o catálogo das telas antigas (Saídas, fundo fixo e outras)", await pedir("GestaoCatalogos", { catalogo: "congregacoes" }));
+  conferir("o território, por unidade", (await pedir("GestaoTerritorio", { acao: "mapa" })).densidade);
   conferir("os destinos da transferência", (await pedir("GestaoTransferencias", { query: { destinos: "1" } })).congregacoes);
   conferir("a lista pública (o site, sem o número no nome)", comNumero(await require(path.join(API, "shared/congregacoesPublicas.js")).listar(pool)));
   conferir("os canais, as escolhas", comNumero((await pedir("GestaoCanais", { acao: "referencias" })).congregacoes));

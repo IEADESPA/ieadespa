@@ -1,12 +1,12 @@
 // prova-ordem.js — o seletor das congregações do Financeiro na ordem do número (issue #332) no Edge sem tela, com a CSP final. Chamada pelo
 // navegador.js (SO=ordem). A lista chega embaralhada: a tela mostra a atual no alto e o resto em 1, 2, 3 ... 11, com a marca de atenção no lugar de cada
-// uma, e a sem número no fim; a Área 2 vem antes da Área 10. Na versão de antes (APP=<a pasta app dela>), as que precisam sobem e o resto sai 1, 10, 11, 2.
+// uma, e a sem número no fim; o "e mais" diz quantas das escondidas precisam de atenção; a Área 2 vem antes da Área 10. Na versão de antes (APP=<a pasta app dela>), as que precisam sobem e o resto sai 1, 10, 11, 2.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
 const c = (id, nome, area, tom = "ok", numero = undefined) => ({ id, nome, ...(numero ? { numero } : {}), area, situacao: { texto: tom === "ok" ? "em dia" : "1 folha sem destino", tom } });
-const LISTA = [c(11, "11 - Nova Jerusalém", "Área 2", "pend"), c(50, "Sem Número", "Área 2"), c(10, "10 - Filadélfia", "Área 2"), c(1, "1 - Sede", "Área 2"), c(2, "2 - Cristo Rei", "Área 2"),
+const LISTA = [c(11, "11 - Nova Jerusalém", "Área 2", "pend"), c(50, "Sem Número", "Área 2", "pend"), c(10, "10 - Filadélfia", "Área 2"), c(1, "1 - Sede", "Área 2"), c(2, "2 - Cristo Rei", "Área 2"),
   c(5, "Monte Sião", "Área 2", "pend", 5), c(3, "3 - Betel", "Área 2"), c(20, "20 - Maranata", "Área 10"), c(21, "21 - Peniel", "Área 1")];
 
 module.exports = async function provarOrdem(f) {
@@ -26,6 +26,8 @@ module.exports = async function provarOrdem(f) {
     await s.page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent && /^(\+|Ver tod|mais )/i.test(x.textContent.trim())); if (b) b.click(); });
     await espera(200);
     const lista = await nomes(s.page);
+    const mais = await s.page.evaluate(() => { const b = document.querySelector("button.mais"); return b ? b.textContent.trim() : null; });
+    ok(mais === `e mais ${nivel === "geral" ? 3 : 1} · 1 precisa de atenção ›`, `${nivel}, ${disp}: o "e mais" diz quantas das escondidas precisam`, mais);
     const agora = await s.page.evaluate(() => { const e = document.querySelector("button.cong.ativa .nome"); return e ? e.textContent.split(" · ")[0].trim() : null; });
     const NA_ORDEM = ["1 - Sede", "2 - Cristo Rei", "3 - Betel", "Monte Sião", "10 - Filadélfia", "11 - Nova Jerusalém", "Sem Número"];
     const esperada = agora ? [agora, ...NA_ORDEM.filter((n) => n !== agora)] : NA_ORDEM;

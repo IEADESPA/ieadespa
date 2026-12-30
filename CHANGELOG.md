@@ -9,7 +9,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **As congregações na ordem do número (#332):** toda lista de congregações do sistema aparece agora em 1, 2, 3 até a 40, e não mais 1, 11, 12,
   2, 20. Vale para o "Trocar" do Financeiro, as telas de Membros e da Estrutura, as escolhas, os relatórios, as impressões e as planilhas. As
   áreas seguem a mesma regra: a Área 2 vem antes da Área 10. No "Trocar" do Financeiro, a congregação que precisa de atenção continua com a
-  marca colorida, agora no lugar dela. A que não tem número fica no fim, pelo nome.
+  marca colorida, agora no lugar dela, e o fim da lista diz quantas das escondidas precisam ("e mais 34 · 2 precisam de atenção"). A que não
+  tem número fica no fim, pelo nome.
 
 ## 29/12/2026
 

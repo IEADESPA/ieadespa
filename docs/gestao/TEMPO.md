@@ -93,3 +93,4 @@
 | 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
 | 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), aprovado; espera o OK do responsável | 1,0 | 0,3 | −0,7 |
 | 29/12/2026 | #312 | O menu da esquerda fica como a pessoa deixou (PR #315), aprovado; espera o OK do responsável | 1,0 | 0,5 | −0,5 |
+| 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |

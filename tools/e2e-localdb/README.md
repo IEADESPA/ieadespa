@@ -422,7 +422,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **O alcance das leituras do Financeiro** (issue #334, 30/12/2026; sem migração), base `cenario-509`: o `e2e-334-alcance-leituras.js` pede a
   conciliação por congregação e o relatório de origem e destino como a tesouraria da congregação, a da área, a Geral, o Secretário Geral (o papel
-  lido do banco) e quem não tem o Financeiro. Resultado de referência: **14/14**.
+  lido do banco) e quem não tem o Financeiro, e registra a receita acessória e liga a saída dela, cada um nas suas. Resultado de referência: **33/33**.
 - **A senha certa sempre entra; a chave de acesso é um atalho** (issue #320, 29/12/2026; migração 509), base `cenario-509` (`bash rodar.sh
   preparar-509`: a `cenario-prod` passada pelo executor deste ramo). O `e2e-500b-geral-chave.js` (até 28/12 provava o contrário, a #92) passa por **cada
   papel da Geral**, sem chave e com a chave feita noutro aparelho, pelo Conselho Fiscal (congregação, área e delegação), pelo cargo posto na Estrutura,

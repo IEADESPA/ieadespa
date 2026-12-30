@@ -23,7 +23,7 @@ na main.
   escolhido continua até a pessoa mudar. Sem migração.
 - **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
 - **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
-  da Geral continua vendo todas. Sem migração.
+  da Geral continua vendo todas. A receita acessória entra na congregação de quem registra. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v173`.

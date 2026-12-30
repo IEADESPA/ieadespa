@@ -223,7 +223,7 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
 | Presidente (responsável pela entidade) | aprova o escopo, as telas e cada produção; quer a gestão do dinheiro em ordem | o formulário de perguntas, a página de propostas, a homologação e este documento |
 | Secretaria Geral | o cadastro, a importação, as carteirinhas | treinamento em dezembro; conferência na homologação |
 | Tesouraria Geral | a entrada do dinheiro, os repasses, os centros de custo, os saldos de abertura | treinamento em dezembro; conferência na homologação (15 a 19/12) |
-| Conselho Fiscal | confirmar os saldos, auditar e fechar o mês | acesso de leitura no dia 1º; confirma os saldos de 31/12 no começo de janeiro |
+| Conselho Fiscal | auditar e fechar o mês | acesso de leitura no dia 1º; pode abrir e conferir os saldos de abertura, que valem quando a Tesouraria Geral lança |
 | Secretarias e tesourarias das congregações | lançar a partir dos blocos de papel; o cadastro da congregação | treinamento e o acesso por papel no dia 1º |
 | Dirigentes e pastores de área | ver a congregação e a área | o acesso pelo cargo, no fim de janeiro |
 | Membros | a "Minha vida", os próprios dízimos, a carta de mudança | pelo aplicativo, depois da importação |

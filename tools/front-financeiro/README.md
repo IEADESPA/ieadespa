@@ -48,11 +48,11 @@ virando código (há texto de ataque nos nomes e nas observações).
   de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
   servidor de verdade, que só recusa a gravação.
 
-## Os blocos que já estão na congregação (issue #316, 29/12/2026)
+## Os blocos que já estavam com a congregação (issue #316)
 
-- **`SO=jaentregues`** (`prova-ja-entregues.js`, dados em `dados-ja-entregues.js`, com a regra do servidor): o registro pelo
-  número do recibo, com o erro na linha certa, a correção com o motivo, e o bloco nas folhas, no livro e no lote que o
-  cerca. No notebook e no celular (360, 390 e 412 px); a área, a congregação e quem só vê não têm o botão.
+- **`SO=jaentregues`** (`prova-ja-entregues.js`, dados em `dados-ja-entregues.js`): a tela que os registrava foi reprovada em
+  30/12/2026, e a prova confere que nada leva a ela, no notebook e no celular (360, 390 e 412 px). O bloco registrado antes
+  continua certo nas folhas, no livro e no lote que o cerca.
 
 ## Quem é da área e também é o tesoureiro da congregação (issue #265, 23/12/2026)
 

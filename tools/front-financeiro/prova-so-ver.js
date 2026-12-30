@@ -74,7 +74,7 @@ module.exports = async function provarSoVer(f) {
       grava: [/^Salvar \(Ctrl \+ S\)$/, /^Linha de lançar$/], geral: ["Lançando por"], soVer: ["Vendo", "só consulta"], soVerNao: ["Lançando por", "fica registrado que a Geral lançou"] },
     { nome: "Dízimos por Pix (a trava)", opcoes: { pix: "trava" }, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Lançamentos"); await escolherVilaNova(s, LANC); },
       grava: [/^Ligar agora$/, /^Salvar: ligue antes$/] },
-    { nome: "Blocos de recibo", opcoes: {}, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"), grava: [/^Cadastrar lote da gráfica$/, /^Blocos que já estão na congregação$/] },
+    { nome: "Blocos de recibo", opcoes: {}, ir: (s) => irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"), grava: [/^Cadastrar lote da gráfica$/] },
     { nome: "Folhas do bloco", opcoes: {}, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"); await clicarNaTela(s.page, "Folhas do bloco"); },
       grava: [/^Registrar$/], geral: ["A folha que você clicou"], soVerNao: ["A folha que você clicou", "só escolha o que aconteceu"] },
     { nome: "Livro de entrada e saída", opcoes: {}, ir: async (s) => { await irItem(s, "Tesouraria do dia a dia", "Blocos de recibo"); await clicarNaTela(s.page, "Livro de entrada e saída"); },

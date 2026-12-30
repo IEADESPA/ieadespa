@@ -430,3 +430,99 @@ describe("o resumo e a lista (sem dado pessoal)", () => {
     expect(csv).toMatch(/;"'=HYPERLINK\(""x""\)";Entra;70100;/);
   });
 });
+
+// #340 (30/12/2026): a coluna SITUAÇÃO. Quem passa pelas regras de quem completa à mão (shared/arrolamento.js) entra completo; o resto, a completar
+describe("a situação da planilha", () => {
+  const CAB_SIT = "MATRÍCULA;NOME;IGREJA;NASCIMENTO;CPF;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA";
+  const uma = (situacao, data = "", forma = "", nascimento = "01/01/1990") => {
+    const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;${nascimento};;${situacao};${data};${forma}`], CAB_SIT);
+    r.classificar(p.linhas);
+    return p.linhas[0];
+  };
+  const resultado = (...a) => { const l = uma(...a); return [l.dados.situacao, l.avisos]; };
+
+  test("membro com a forma e a data: entra completo, sem aviso", () => {
+    expect(resultado("EM COMUNHÃO", "10/05/2010", "BATISMO")).toEqual(["EM_COMUNHAO", []]);
+    expect(resultado("sem comunhao", "10/05/2010", "CARTA DE MUDANÇA")).toEqual(["SEM_COMUNHAO", []]);
+    expect(resultado("Em Comunhão", "10/05/2010", "RECONCILIAÇÃO", "")).toEqual(["EM_COMUNHAO", []]);
+  });
+  test("o congregado, sem forma nem data: entra completo", () => {
+    expect(resultado("CONGREGADO")).toEqual(["CONGREGADO", []]);
+  });
+  test("faltou algo: a completar, com o que veio e o aviso", () => {
+    for (const [situacao, data, forma] of [["EM COMUNHÃO", "10/05/2010", ""], ["EM COMUNHÃO", "", "BATISMO"], ["SEM COMUNHÃO", "", ""],
+      ["CONGREGADO", "10/05/2010", ""], ["CONGREGADO", "", "BATISMO"]]) {
+      const l = uma(situacao, data, forma);
+      expect([situacao, l.dados.situacao, l.avisos]).toEqual([situacao, null, ["SITUACAO_INCOMPLETA"]]);
+      expect([l.dados.dataAdmissao, l.dados.formaAdmissao]).toEqual([data ? "2010-05-10" : null, forma ? "BATISMO" : null]);
+    }
+  });
+  test("a data ou a forma que não dá para ler não vira completa, nem no congregado", () => {
+    expect(resultado("EM COMUNHÃO", "31/02/2010", "BATISMO")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("EM COMUNHÃO", "10/05/2010", "OUTRO MOTIVO")).toEqual([null, ["FORMA_ADMISSAO_DESCONHECIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("CONGREGADO", "", "OUTRO MOTIVO")).toEqual([null, ["FORMA_ADMISSAO_DESCONHECIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("CONGREGADO", "31/02/2010", "")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+  });
+  test("a entrada antes do nascimento ou depois de hoje: a completar", () => {
+    expect(resultado("EM COMUNHÃO", "10/05/1985", "BATISMO")).toEqual([null, ["SITUACAO_INCOMPLETA"]]);
+    expect(resultado("EM COMUNHÃO", "10/05/2030", "BATISMO")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+  });
+  test("vazia: como antes, sem aviso; desconhecida: a completar, com o aviso", () => {
+    expect(resultado("", "10/05/2010", "BATISMO")).toEqual([null, []]);
+    expect(resultado("ATIVO", "10/05/2010", "BATISMO")).toEqual([null, ["SITUACAO_DESCONHECIDA"]]);
+  });
+  test("a possível repetida entra sempre a completar; a outra, a dona do CPF, entra completa", () => {
+    const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;01/01/1990;${CPF1};EM COMUNHÃO;10/05/2010;BATISMO`,
+      `70002;Bia de Mentira;IEADESPA - Vila Nova;01/01/1991;${CPF1};EM COMUNHÃO;10/05/2010;BATISMO`], CAB_SIT);
+    r.classificar(p.linhas);
+    expect(p.linhas.map((l) => l.dados.situacao)).toEqual(["EM_COMUNHAO", null]);
+    expect(p.linhas[1].avisos).toEqual(["CPF_REPETIDO_NO_ARQUIVO", "SITUACAO_REPETIDA"]);
+  });
+  test("os números da prévia: só quem entra, e só quando a planilha tem a coluna", () => {
+    const corpo = ["70001;Ana de Mentira;IEADESPA - Vila Nova;;;EM COMUNHÃO;10/05/2010;BATISMO", "70002;Bia de Mentira;IEADESPA - Vila Nova;;;SEM COMUNHÃO;10/05/2010;CARTA",
+      "70003;Caio de Mentira;IEADESPA - Vila Nova;;;CONGREGADO;;", "70004;Davi de Mentira;IEADESPA - Vila Nova;;;;;", "70005;Eva de Mentira;GERAL;;;CONGREGADO;;"];
+    const p = preparar(corpo, CAB_SIT);
+    r.classificar(p.linhas);
+    expect(r.resumir(p).situacoes).toEqual({ emComunhao: 1, semComunhao: 1, congregados: 1, aCompletar: 1 });
+    const sem = preparar(["70001;Ana de Mentira;IEADESPA - Vila Nova"]);
+    r.classificar(sem.linhas);
+    expect(r.resumir(sem)).not.toHaveProperty("situacoes");
+  });
+  test("cada aviso novo tem o texto da lista", () => {
+    for (const c of ["SITUACAO_DESCONHECIDA", "SITUACAO_INCOMPLETA", "SITUACAO_REPETIDA"]) expect(r.textoDe(c)).not.toBe(c);
+  });
+});
+
+// #340 (30/12/2026): o endereço em linhas, pelas regras da ficha (shared/territorio.js). A parte que não serve sai sozinha; a pessoa e o resto entram
+describe("o endereço (#340)", () => {
+  const CAB_END = "MATRÍCULA;NOME;IGREJA;RUA;NÚMERO;COMPLEMENTO;BAIRRO;CIDADE;UF;CEP";
+  const uma = (celulas) => { const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;${celulas}`], CAB_END); expect(p.erro).toBeUndefined(); const l = p.linhas[0]; expect(l.problemas).toEqual([]); return [l.dados.endereco, l.avisos]; };
+  const TUDO = { logradouro: "Rua Exemplo", numero: "S/N", complemento: "Casa 2", bairroTexto: "Bairro de Mentira", cidade: "Cidade Exemplo", uf: "PA", cep: "68515-000" };
+  test("completo: as sete partes, o CEP com ou sem traço", () => {
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;pa;68515000")).toEqual([TUDO, []]);
+    expect(uma("Rua  Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;68.515-000")).toEqual([TUDO, []]);
+  });
+  test("sem endereço nenhum: nada, e sem aviso; só uma parte vale", () => {
+    expect(uma(";;;;;;")).toEqual([null, []]);
+    expect(uma("Rua Exemplo;;;;;;")).toEqual([{ logradouro: "Rua Exemplo" }, []]);
+  });
+  test("a parte que não serve sai sozinha, com o aviso", () => {
+    const { cep, ...semCep } = TUDO, { bairroTexto, uf, ...semBairroNemUf } = TUDO;
+    for (const ruim of ["123", "00000000", "abc"]) expect(uma(`Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;${ruim}`)).toEqual([semCep, ["ENDERECO_EM_PARTE"]]);
+    // o bairro escrito pede a cidade e a UF (a regra da ficha)
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;XX;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma(`${"x".repeat(201)};;;;;;`)).toEqual([null, ["ENDERECO_EM_PARTE"]]);
+  });
+  test("como o sistema pago escreve: o número com letras, a quadra e o lote, o bairro com barra; sem o CEP, sem aviso", () => {
+    for (const n of ["S/N", "QD99 LT99", "999C"]) {
+      expect(uma(`Rua Exemplo;${n};;NOVA CONQUISTA/ PALMARES SUL;Cidade Exemplo;PA;`)).toEqual([{ logradouro: "Rua Exemplo", numero: n, bairroTexto: "NOVA CONQUISTA/ PALMARES SUL",
+        cidade: "Cidade Exemplo", uf: "PA" }, []]);
+    }
+  });
+  test("o aviso tem texto; a lista da tela não mostra o endereço; sem as colunas, nada", () => {
+    expect(r.textoDe("ENDERECO_EM_PARTE")).not.toBe("ENDERECO_EM_PARTE");
+    const p = preparar(["70001;Ana de Mentira;IEADESPA - Vila Nova"], "MATRÍCULA;NOME;IGREJA");
+    expect([p.linhas[0].dados.endereco, p.linhas[0].avisos]).toEqual([null, []]);
+  });
+});

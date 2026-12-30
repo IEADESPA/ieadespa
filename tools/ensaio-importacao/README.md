@@ -35,6 +35,9 @@ node tools/ensaio-importacao/roteiro-navegador.js --previa massa-homolog.csv --p
 (cd tools/e2e-localdb && ENSAIO_LINHAS=300 ENSAIO_REALISTA=1 BASE=cenario-prod-membros bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
 node tools/ensaio-importacao/gerar-massa.js --linhas 300 --realista 1 --congregacoes congs.txt --saida massa-300.csv
 
+# a mesma massa com a situação, a data e a forma de entrada e o endereço (#340, base com as migrações da cenario-509)
+(cd tools/e2e-localdb && ENSAIO_LINHAS=1000 ENSAIO_SITUACAO=1 BASE=cenario-509 bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js)
+
 # a planilha de verdade, só no computador de quem a tem (nada sai dele)
 node tools/ensaio-importacao/conferir-planilha.js planilha.csv congs.txt
 ```

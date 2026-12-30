@@ -1067,7 +1067,7 @@ describe("PainelInicial", () => {
 
 // =====================================================================================================================================================
 describe("Notificacoes", () => {
-  beforeEach(() => quando(/SELECT DestinatarioMembroId FROM Notificacoes WHERE NotificacaoId = @id/, (i) => ({ 1: [{ DestinatarioMembroId: 5 }], 2: [{ DestinatarioMembroId: 40 }] }[i.id] || [])));
+  beforeEach(() => quando(/SELECT DestinatarioMembroId, RegraChave, CriadaEm FROM Notificacoes WHERE NotificacaoId = @id/, (i) => ({ 1: [{ DestinatarioMembroId: 5 }], 2: [{ DestinatarioMembroId: 40 }] }[i.id] || [])));
   const put = (recurso, corpo, token = tokenPin()) => chamar(hNotificacoes, { metodo: "PUT", token, ligado: { recurso }, corpo });
 
   test("sem sessão: 401; a lista e a contagem são só do próprio membro", async () => {

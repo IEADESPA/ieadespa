@@ -6,6 +6,15 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
+  aparelho. O sistema não pede mais a chave de acesso (a digital ou o rosto) na entrada. Quando um ato importante pede para **confirmar
+  que é você**, a janela abre no campo da senha; quem cadastrou a chave pode tocar em **Usar a chave de acesso**. A chave virou opcional,
+  em **Meu Perfil › Segurança**, e quem já tinha continua com a dela. A lista das chaves, que ali aparecia com erro, voltou a abrir.
+
+- **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
+  tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
+  desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
+
 - **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
   pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
   das carteirinhas para imprimir e as etapas da Minha vida foram ajustadas para caber com o menu aberto. No celular nada muda.

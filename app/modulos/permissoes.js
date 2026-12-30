@@ -300,9 +300,8 @@ async function removerPermissao(membroId) {
 async function carregarChavesAcessoAdminAcao() {
   const c = document.getElementById("resultadoChavesAcessoAdmin");
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso/admin`, { semFator: true });
-  const data = await jsonDaTela(res, c, "lista");
+  const data = await jsonDaTela(res, c, "objeto");   // { sucesso, lideres }
   if (data === null) return;
-  if (data.sucesso === false) { c.innerHTML = `<p class='subtitle'>${escaparHtmlEbd(data.mensagem || "")}</p>`; return; }
   const lideres = Array.isArray(data.lideres) ? data.lideres : [];
   if (!lideres.length) { c.innerHTML = "<p class='subtitle'>Ninguém da Geral nem com chave de acesso cadastrada.</p>"; return; }
   c.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Líder</th><th>Papel</th><th>Chaves</th><th>Último uso</th><th>E-mail</th><th></th></tr></thead><tbody>` + lideres.map((l) => `
@@ -317,7 +316,7 @@ async function carregarChavesAcessoAdminAcao() {
 }
 
 async function removerChavesAcessoAdminAcao(membroId) {
-  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). Na Geral, a próxima entrada com a senha pede o cadastro da chave do aparelho novo.", "Motivo", "");
+  const motivo = await pedirTexto("Remover TODAS as chaves de acesso desta pessoa? Informe o motivo (ex.: perdeu o celular). A pessoa continua entrando com a senha.", "Motivo", "");
   if (!motivo) return;
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso/admin/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membroId: Number(membroId), motivo: String(motivo).trim() }) });
   const data = await res.json().catch(() => ({ sucesso: false, mensagem: "Resposta inválida." }));

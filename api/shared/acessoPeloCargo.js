@@ -11,7 +11,7 @@
 //
 // Os cargos da GERAL (#242, 22/12/2026: a diretoria e o Conselho Fiscal) também dão o acesso, na igreja toda, com as permissões do PAPEL do cargo em Catálogos
 // (shared/cargosDaGeral.js), e não com o perfil da Estrutura: o perfil muda com a permissão "estrutura", e o acesso da Geral só muda quem tem "permissoes". Não
-// têm termo de posse: pedem a chave do aparelho e o termo de confidencialidade na entrada, como todo cargo da Geral. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
+// têm termo de posse: pedem o termo de confidencialidade na entrada, como todo cargo da Geral. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
 // Quem lê: shared/sessaoLideranca.js (a entrada) e shared/estruturaTermoDb.js (o aceite liga o acesso na hora).
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes } = require("./escopo");

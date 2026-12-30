@@ -13,6 +13,10 @@ Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../
 2. **Lembrar este aparelho** vem marcado: no seu celular, deixe assim e o sistema abre sem pedir a senha de novo (depois
    de 30 dias sem uso, ele pede). **Num computador que outras pessoas usam, desmarque.**
 3. O navegador oferece guardar a senha: no seu aparelho, pode aceitar.
+4. **O sino avisa quando a sua conta entra num aparelho novo**, com o dia, a hora e o tipo do aparelho. Na primeira vez que
+   você entrar com a senha depois da atualização de 30/12/2026, o aviso aparece para todo mundo: é você mesmo, não precisa
+   fazer nada. Se um dia aparecer e **não foi você**, troque a sua senha em **Meu Perfil**. O aviso lido ou arquivado num
+   aparelho novo some só nele; ele sai de vez quando você o arquiva num aparelho que já usava antes.
 
 **A primeira vez, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
 toque em **Enviar código**. Chega no e-mail da sua ficha um código de 6 números, que vale 10 minutos. Digite o código,

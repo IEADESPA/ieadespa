@@ -3,8 +3,8 @@
 //  - quem tem linha de Lideranca ganha as concessões do cargo junto com a do papel; quem não tem e tem cargo que vale entra como liderança só com elas;
 //  - sem cargo que vale, a sessão de membro, como sempre;
 //  - uma concessão não alarga a outra (o financeiro do tesoureiro de Vila Nova não vale na área do secretário da área);
-//  - quem entra só pelo cargo não assina de novo o termo de confidencialidade antigo (a parte 2 do termo de posse é o mesmo compromisso) e não recebe por
-//    delegação o que pede a chave do aparelho (o Conselho Fiscal): falha fechada.
+//  - quem entra só pelo cargo não assina de novo o termo de confidencialidade antigo (a parte 2 do termo de posse é o mesmo compromisso) e recebe a
+//    delegação como todo mundo, também a do Conselho Fiscal (#320).
 // O banco é simulado pelo TEXTO da consulta, como em authEntrar.test.js.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-o-acesso-pelo-cargo-0123456789";
 process.env.ENTRAR_FALHA_MIN_MS = "0";   // a espera da recusa (#213) tem o teste dela: entradaTempo.test.js
@@ -146,14 +146,13 @@ describe("auth/entrar com o cargo da Estrutura", () => {
     expect(auth.visaoDaPermissao(s, "pessoas")).not.toBeNull();
   });
 
-  test("quem entra só pelo cargo não recebe por delegação o que pede a chave do aparelho (falha fechada); o resto da delegação vale", async () => {
+  test("quem entra só pelo cargo recebe a delegação inteira, também a do Conselho Fiscal (a senha basta: #320), no alcance de quem delegou", async () => {
     basico({ mandatos: [mandato()], delegacoes: [{ DelegacaoId: 5, LiderancaId: 1, DataFim: null, DataFimTexto: "2027-06-30", deleganteNome: "Paulo Mendes",
       EscopoTipo: "CONGREGACAO", EscopoId: 7, DepartamentoId: null, LiderancaAtivoAteTexto: null, papelNome: "Conselheiro fiscal", papelNivel: "CONGREGACAO",
       permissoesStr: "conselho_fiscal,reunioes", ExpiradasDoTitular: null }] });
     const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
     const s = auth.getSessao(r.body.token);
-    expect(s.concessoes.some((c) => (c.permissoes || []).includes("conselho_fiscal"))).toBe(false);
-    expect(auth.visaoDaPermissao(s, "conselho_fiscal")).toBeNull();
+    expect(auth.visaoDaPermissao(s, "conselho_fiscal").escopoCongregacoes).toEqual(["Vila Nova"]);
     expect(auth.visaoDaPermissao(s, "reunioes").escopoCongregacoes).toEqual(["Vila Nova"]);
     expect(r.body.delegacoesAtivas).toHaveLength(1);
   });

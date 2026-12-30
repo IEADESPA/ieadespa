@@ -1,14 +1,14 @@
 // ChavesAcesso (vD.4, 07/10/2026; login novo, issue #120, 03/12/2026) — cadastro e gestão das chaves de acesso (passkeys) e a CONFIRMAÇÃO REFORÇADA.
-// Exige sessão de liderança. Decisão do responsável (03/12/2026): na Geral, a confirmação é a chave do aparelho; nos outros cargos, a senha digitada de
-// novo (a mesma do login, nas mesmas tentativas); nada de código por e-mail.
+// Exige sessão de liderança. Decisão do responsável (29/12/2026, #320): para todo cargo, a confirmação é a senha digitada de novo (a mesma do login, nas mesmas
+// tentativas) OU a chave de acesso, que é opcional e nunca é pedida na entrada; nada de código por e-mail.
 //
-// GET  /api/chaves-acesso                      -> { chaves:[{chaveId, apelido, dispositivoInfo, criadoEm, ultimoUsoEm}], fator, fatorRecente, confirmarCom }
+// GET  /api/chaves-acesso                      -> { chaves:[{chaveId, apelido, dispositivoInfo, criadoEm, ultimoUsoEm}], fator, fatorRecente }
 // POST /api/chaves-acesso/registrar/opcoes     -> { opcoes }                  (desafio de cadastro para ESTE aparelho)
 // POST /api/chaves-acesso/registrar            body:{resposta, apelido}       (guarda a chave pública)
 // POST /api/chaves-acesso/remover              body:{chaveId}                 (a própria pessoa remove uma chave sua)
 // POST /api/chaves-acesso/confirmar/opcoes     -> { opcoes }                  (confirmação reforçada: desafio para a chave)
 // POST /api/chaves-acesso/confirmar            body:{resposta}                -> { token } (sessão reassinada com o fator recente)
-// POST /api/chaves-acesso/confirmar/senha      body:{senha}                   -> { token } (os cargos que não são da Geral: a senha de novo)
+// POST /api/chaves-acesso/confirmar/senha      body:{senha}                   -> { token } (a senha de novo)
 // POST /api/chaves-acesso/confirmar/codigo[/enviar]                           -> 410 (o código por e-mail acabou)
 // GET  /api/chaves-acesso/admin                (nível geral) -> { lideres:[{membroId, nome, papel, chaves, ultimoUsoEm, temEmail}] }
 // POST /api/chaves-acesso/admin/remover        (nível geral) body:{membroId, motivo} — quem perdeu o aparelho; fica na auditoria
@@ -39,8 +39,7 @@ module.exports = async function (context, req) {
 
   if (metodo === "GET" && acao === "") {
     const s = await segundoFator.situacaoDaPessoa(pool, usuario.membroId);
-    responder(200, { sucesso: true, chaves: s.chaves.map(segundoFator.semSegredos), fator: usuario.fator || null, fatorRecente: segundoFator.fatorRecente(usuario),
-      confirmarCom: auth.confirmarCom(usuario) });
+    responder(200, { sucesso: true, chaves: s.chaves.map(segundoFator.semSegredos), fator: usuario.fator || null, fatorRecente: segundoFator.fatorRecente(usuario) });
     return;
   }
 
@@ -61,8 +60,8 @@ module.exports = async function (context, req) {
   if (metodo !== "POST") { responder(405, { sucesso: false, mensagem: "Método não suportado." }); return; }
 
   // Cadastrar ou remover uma chave (a própria, ou as de alguém, pela gestão da Geral) pede a confirmação recente: a sessão aberta (o aparelho lembrado, que
-  // não pede a digital) não basta para pôr uma chave nova, que depois confirmaria os atos de dinheiro grande. Na Geral, com a chave que já existe; nos
-  // outros cargos, com a senha de novo. (A 1ª chave da Geral se cadastra na entrada, com a senha: auth/segundo-fator.)
+  // não pede a digital) não basta para pôr uma chave nova, que depois confirmaria os atos de dinheiro grande. Vale a
+  // senha de novo ou uma chave que já existe.
   if (["registrar/opcoes", "registrar", "remover", "admin/remover"].includes(acao) && !auth.exigirFatorRecente(req, context)) return;
 
   if (acao === "registrar/opcoes") {
@@ -104,8 +103,6 @@ module.exports = async function (context, req) {
     return;
   }
   if (acao === "confirmar/senha") {
-    // A Geral confirma com a chave do aparelho (a decisão de 03/12/2026: a digital nos atos de dinheiro grande); a senha não serve de atalho.
-    if (auth.confirmarCom(usuario) === "CHAVE") { responder(403, { sucesso: false, mensagem: "Na Geral, a confirmação é a chave do aparelho (a digital ou o rosto)." }); return; }
     if (typeof corpo.senha !== "string" || !corpo.senha || corpo.senha.length > senhas.TAMANHO_MAXIMO) { responder(400, { sucesso: false, mensagem: "Digite a sua senha." }); return; }
     const r = await senhas.conferir(pool, usuario.membroId, corpo.senha);
     if (!r.ok) { responder(403, { sucesso: false, mensagem: "A senha não confere, ou há muitas tentativas seguidas. Aguarde alguns minutos." }); return; }
@@ -122,9 +119,9 @@ module.exports = async function (context, req) {
     // pessoa da gestão, a sessão de agora continua.
     const encerradas = await auth.revogarSessoesDoMembro(pool, sql, membroId, { exceto: Number(membroId) === Number(usuario.membroId) ? usuario.sid : null });
     await registrarAuditoria({ tabela: "ChavesAcesso", registroId: membroId, acao: "CHAVES_ACESSO_REMOVIDAS_PELA_GESTAO", usuarioId: usuario.membroId, dadosDepois: { alvoMembroId: membroId, removidas: n, sessoesEncerradas: encerradas, motivo: String(corpo.motivo || "").slice(0, 200) } }).catch(() => {});
-    responder(200, { sucesso: true, mensagem: `${n ? `${n} chave(s) removida(s). Na próxima entrada, com a senha, a pessoa cadastra a chave do aparelho de novo.` : "A pessoa não tinha chave ativa."}`
+    responder(200, { sucesso: true, mensagem: `${n ? `${n} chave(s) removida(s). A pessoa continua entrando com a senha.` : "A pessoa não tinha chave ativa."}`
       + (encerradas ? " Os aparelhos lembrados e as sessões abertas dela foram encerrados." : " Ela não tinha aparelhos lembrados nem sessões abertas.")
-      // o navegador do aparelho perdido pode ter guardado a matrícula e a senha (o login novo): com elas, quem está com o aparelho cadastraria outra chave
+      // o navegador do aparelho perdido pode ter guardado a matrícula e a senha (o login novo): com elas, quem está com o aparelho entraria de novo
       + " Se o aparelho foi perdido, gere também a senha provisória na ficha da pessoa: o navegador dele pode ter guardado a senha dela." });
     return;
   }

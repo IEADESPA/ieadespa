@@ -5,8 +5,8 @@
   fique sem entrar e sem dinheiro lançado errado.
 - **Quando é executado:** uma vez só, de 28/12/2026 a 05/01/2027.
 - **Entradas (documentos/dados necessários):** a planilha do sistema pago (`.csv`), já conferida; os saldos de cada conta em
-  31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo da gráfica; o celular ou o notebook com a
-  chave do aparelho de quem é da Geral.
+  31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo da gráfica; a matrícula e a senha de quem
+  é da Geral.
 - **Passo a passo:** um dia por vez, nas seções abaixo. Faça na ordem. **Confira** antes de passar ao passo seguinte.
 - **Saídas:** os membros no sistema, a diretoria de 2027 com acesso, os saldos de abertura valendo e o primeiro repasse com
   recibo.
@@ -26,7 +26,7 @@ nome do grupo para abrir. Neste roteiro, "Estrutura › Diretoria › Termos de 
 
 ## Amanhã, 30/12, na ordem
 
-**Hoje, antes de dormir:** a planilha está conferida, e os dois da Geral entraram com a chave do aparelho. A lista de quem vai ter
+**Hoje, antes de dormir:** a planilha está conferida, e os dois da Geral entraram com a senha. A lista de quem vai ter
 cargo está pronta, **por congregação e em ordem de matrícula**.
 
 **Bem cedo, um de cada vez:**
@@ -91,7 +91,7 @@ mesmo que tenham ficado para o dia 29. A permissão do banco foi conferida em 28
 | Quem | O que faz | Confira | Se der errado |
 | --- | --- | --- | --- |
 | O suporte | Roda a conferência da permissão do banco, na produção | A última linha diz "PERMISSAO OK" | "FALTA O ALTER": a importação pode ir; só juntar fichas espera |
-| O Presidente e o Secretário Geral | Saem e entram de novo, com a senha e a chave do aparelho | Os dois veem Membros, Finanças e Estrutura | **Pare** e chame o suporte: sem os dois, não há importação |
+| O Presidente e o Secretário Geral | Saem e entram de novo, com a matrícula e a senha | Os dois veem Membros, Finanças e Estrutura | **Pare** e chame o suporte: sem os dois, não há importação |
 | O suporte | Confere, na produção, até quando vale o acesso do Presidente e do Secretário Geral. Nenhuma tela mostra essa data | Nenhum dos dois acaba em 31/12/2026 | Um acerta o acesso do outro, hoje: **Administração de Acesso › Permissões › Editar**, com a data nova em **ou vale até** |
 | A Geral | Em **Estrutura › Só a Geral › Áreas e números**, confere as congregações, e abre a que faltar | A lista está completa, com os nomes certos | Abrir uma congregação faz todos os outros entrarem de novo: é normal. A congregação nova já pode receber saldo na hora |
 | Quem tem a planilha | Exporta a planilha do sistema pago em `.csv`, **depois** de conferidas as congregações. **Não abra nem salve a planilha no Excel.** Daí em diante, ninguém muda mais nada no sistema pago, a não ser para corrigir a planilha | A data do arquivo é a de hoje | Alguém mudou algo, ou abriu e salvou no Excel: exporte de novo e refaça as duas linhas de baixo. Só sai em Excel (`.xlsx`)? Não abra: o suporte converte |
@@ -144,8 +144,8 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
 
 - **O suporte publica hoje as últimas atualizações** e confere, uma por uma, se estão no ar. A partir da noite, nada mais se publica até a
   importação terminar. **Uma ficou de fora?** O suporte avisa, porque este roteiro conta com todas.
-- **Depois da última atualização,** o Presidente e o Secretário Geral saem e entram de novo, no aparelho que vão usar amanhã. Na
-  primeira vez naquele aparelho, tocam em **Cadastrar a chave deste aparelho**.
+- **Depois da última atualização,** o Presidente e o Secretário Geral saem e entram de novo, no aparelho que vão usar amanhã,
+  com a matrícula e a senha. O sino pode avisar que a conta entrou num aparelho novo: são eles mesmos.
 - **Faça a lista de quem vai ter cargo,** a partir da planilha: a Geral, os pastores de área e as congregações que começam em janeiro.
   Ponha **uma congregação por vez, em ordem de matrícula, da menor para a maior**. É nessa ordem que o sistema mostra as fichas para
   completar, e ele não deixa procurar pelo nome.
@@ -174,7 +174,7 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
   importação no meio.
 - **Enquanto a importação roda, ninguém mais usa o sistema.** O que for gravado nessa hora espera ou falha.
 - **O Presidente e o Secretário Geral entram cedo,** antes de todos. Deixam marcado **Lembrar este aparelho** e **não tocam em Sair**: assim
-  não dependem de código por e-mail no meio do dia. Se o sistema pedir a chave do aparelho de novo, é normal.
+  não dependem de código por e-mail no meio do dia. Se o sistema pedir a senha de novo, é normal.
 - **Nenhum comunicado por e-mail,** de hoje a 03/01 (regra 10).
 
 ### De manhã: a importação
@@ -185,7 +185,7 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
    prévia; nenhuma ficha foi criada ainda.
 3. **Confira a prévia:** os números são os de 28/12? Apareceu congregação que não foi achada? As linhas que
    ficam de fora têm motivo que faz sentido?
-4. Marque **Conferi os números** e toque em **Confirmar e trazer as fichas** (o botão diz quantas). O sistema pede a chave do aparelho. **Não feche a tela** até terminar.
+4. Marque **Conferi os números** e toque em **Confirmar e trazer as fichas** (o botão diz quantas). O sistema pede a senha de novo. **Não feche a tela** até terminar.
 5. **Confira:** o número de importados; depois, abra três pessoas conhecidas em **Membros › Pessoas** e veja o nome, a
    congregação e o nascimento.
 6. Toque em **Baixar a lista do que aconteceu (sem CPF)** e guarde só no computador do responsável **(a confirmar)**. Ela traz quem
@@ -364,12 +364,8 @@ um dia.
 
 ## 01/01, sexta-feira: o primeiro dia
 
-**Primeiro, os da Geral.** O Presidente, o Secretário Geral, o Tesoureiro Geral e o Conselho Fiscal **saem e entram de novo**.
-O sistema pede a chave do aparelho.
-
-**Na primeira entrada com um cargo da Geral** (o Tesoureiro Geral e os três do Conselho), a pessoa ainda não tem a chave. Logo depois da
-senha, ela toca em **Cadastrar a chave deste aparelho**. A chave fica naquele celular ou notebook. Por isso, faça essa entrada no
-aparelho que a pessoa vai usar.
+**Primeiro, os da Geral.** O Presidente, o Secretário Geral, o Tesoureiro Geral e o Conselho Fiscal **saem e entram de novo**,
+com a matrícula e a senha, em qualquer aparelho.
 
 **Depois, os cargos da Geral que ficaram para hoje:** os que estavam ocupados até 31/12 aparecem vagos no **Painel da estrutura**. Ponha a
 pessoa de 2027, com **Começa em** no dia de hoje.

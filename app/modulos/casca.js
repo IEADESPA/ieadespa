@@ -651,8 +651,8 @@ function desenharMeuPerfilCasca(jaCarregado) {
       ${linhaPerfil("Telefone", tel, linkPerfil("dados", "Trocar"))}
       <div class="perfil-acoes">${linkPerfil("vinculos", "Minha família")}${linkPerfil("lgpd", "Meus dados (LGPD)")}</div>
     </section>
-    <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">chave do aparelho e senha</p>
-      ${lideranca ? linhaPerfil("Chave deste aparelho", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> entra com a digital ou o rosto` : "nenhuma ainda", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
+    <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">senha e chave de acesso</p>
+      ${lideranca ? linhaPerfil("Chave de acesso", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> confirma com a digital ou o rosto` : "opcional", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
       ${linhaPerfil("Senha", "••••••••", linkPerfil("seguranca", "Trocar"))}
       ${lideranca ? linhaPerfil("Chaves cadastradas", chaves === null ? esperando : String(chaves), linkPerfil("seguranca", "Ver")) : ""}
     </section>

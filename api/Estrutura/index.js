@@ -10,18 +10,18 @@
 // POST /api/estrutura/mandatos           -> "Dar a posse" / "Pôr o dirigente" (r32-posse): o cargo vago preenchido, valendo no cadastro
 // GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
 // GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
-// POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a chave do aparelho)
+// POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a senha de novo ou a chave de acesso)
 // GET  /api/estrutura/acessos[?congregacao=|?area=] -> F6b (r36-varios): os acessos dos cargos do lugar (sem lugar: o do nível de quem vê)
 // POST /api/estrutura/lembrar/{mandatoId} -> "Lembrar": o aviso no sino de quem foi posto no cargo e ainda não aceitou o termo
 // POST /api/estrutura/confirmar/{mandatoId} -> #242: confirmar o cargo da Geral que já existia (o acesso e a cadeira; só quem o poria, com a confirmação
-//                                            reforçada: 428 até a chave do aparelho; shared/estruturaConfirmarDb.js)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso; shared/estruturaConfirmarDb.js)
 // GET  /api/estrutura/tirar/{mandatoId}  -> #271 "Tirar do cargo": quem é, a situação do cargo e o que vai acontecer (quem pode pôr aquele cargo, nunca a si mesmo)
 // POST /api/estrutura/tirar/{mandatoId}  -> { motivo } o cargo acaba hoje, com o acesso, a cadeira e as sessões; o porquê fica na trilha (a confirmação
-//                                            reforçada: 428 até a chave do aparelho; shared/estruturaTirarDb.js)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso; shared/estruturaTirarDb.js)
 // GET  /api/estrutura/sem-cargo           -> F6c (r36-varios "dar"): os acessos sem cargo de hoje, os perfis que se podem dar, os lugares e o máximo (só a Geral)
 // GET  /api/estrutura/sem-cargo/quem?busca= -> a busca de "Quem" (só a Geral)
 // POST /api/estrutura/sem-cargo           -> { membroId, perfilCargoId, lugar, fim, motivo } dar o acesso sem cargo, a exceção (só a Geral, com a confirmação
-//                                            reforçada: 428 até a chave do aparelho)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso)
 // POST /api/estrutura/sem-cargo/{mandatoId} -> "Tirar": o acesso sem cargo acaba hoje e as sessões da pessoa caem (só a Geral)
 // GET  /api/estrutura/vagos              -> F6e (r36-vago): os cargos vagos do nível de quem vê, o que falta e quem resolve; a causa e quem saiu, só a Geral
 // GET  /api/estrutura/subir/{mandatoId}  -> "O 2º passa a 1º": a tela (o mandato do 2º; quem põe aquele cargo, com o 1º vago)

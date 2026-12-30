@@ -43,7 +43,7 @@ const arred1 = (n) => Math.round(n * 10) / 10;
 // As congregações e as áreas ficam na ordem do número (#332): quem lista os Maps não ordena de novo.
 async function carregarContexto(pool) {
   const [cg, ar, dp] = await Promise.all([
-    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes ORDER BY ${ordemPorNumero("Congregacoes")}`),
+    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WHERE ExcluidaEm IS NULL ORDER BY ${ordemPorNumero("Congregacoes")}`),
     pool.request().query(`SELECT AreaId, Nome FROM Areas ORDER BY ${ordemPorNumero("Areas")}`),
     pool.request().query(`SELECT DepartamentoId, Sigla, Nome FROM Departamentos`)
   ]);

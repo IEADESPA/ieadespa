@@ -287,6 +287,65 @@ async function areasNumeros(largura) {
   ok(pediu(s.estado, "/estrutura/congregacoes/12"), `${rot}: abre a ficha dela`);
   await fecha(s, rot);
 }
+// excluir a congregação vazia e trazer de volta (#333), no celular e no notebook
+async function excluirCongregacao(largura) {
+  let rot = `excluir ${largura} (Geral)`;
+  const digitar = async (page, id, senha) => { await page.$eval(id, (x) => { x.value = ""; x.dispatchEvent(new Event("input", { bubbles: true })); }); await page.type(id, senha); };
+  const ateAFicha = async (s) => {
+    await menu(s.page, "Áreas e números");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, ".sv.estrutura .areas button", "~Cidade Jardim");
+    await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+    await calmo(s.page);
+  };
+  let s = await abre("geral", largura);
+  await menu(s.page, "Áreas e números");
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  ok(!limpo(await textoTela(s.page)).includes("Excluídas"), `${rot}: sem nenhuma excluída, o cartão não aparece`);
+  await ateAFicha(s);
+  await foto(s, "excluir-ficha");
+  ok(await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir"), `${rot}: "Excluir" aparece na ficha`);
+  await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+  let t = limpo(await textoTela(s.page));
+  ok(t.includes("Cidade Jardim (nº 12) está vazia") && t.includes("Nada se apaga.") && t.includes("9 congregações descem um número,"), `${rot}: diz que está vazia, o que vai acontecer e quantas descem`, t.slice(0, 600));
+  ok(await s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .excluir button")].find((b) => /Excluir com/.test(b.textContent)).disabled), `${rot}: sem a senha, o botão fica desligado`);
+  await foto(s, "excluir-vazia");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Ver a numeração nova ›");
+  ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll(".sv.estrutura .excluir .num-lista li")].map((x) => x.textContent.replace(/\s+/g, "")); return l.length === 9 && l[0] === "1312Peniel" && l[8] === "2120NovaVida"; }), `${rot}: o antes e o depois de cada uma que desce`);
+  await foto(s, "excluir-numeracao");
+  await digitar(s.page, "#ex-senha", "errada");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+  ok(limpo(await textoTela(s.page)).includes("Senha errada."), `${rot}: a senha errada aparece embaixo do campo`);
+  await digitar(s.page, "#ex-senha", "certa");
+  await clicar(s.page, ".sv.estrutura .excluir button", "Excluir com a minha senha");
+  await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+  await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Excluídas · 1") && !t.includes("Sem área"), `${rot}: volta às áreas; ela sai da lista e fica entre as excluídas`, t.slice(0, 900));
+  await rolarPara(s.page, ".sv.estrutura .areas button", "Trazer de volta");
+  await foto(s, "excluir-excluidas");
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "Trazer de volta"), `${rot}: "Trazer de volta" pede a senha ali mesmo`);
+  await digitar(s.page, "#volta-senha", "certa");
+  await foto(s, "excluir-trazer");
+  ok(/Ela volta no fim da lista, com o nº \d+\./.test(limpo(await textoTela(s.page))), `${rot}: diz o número com que ela volta`);
+  await clicar(s.page, ".sv.estrutura .areas .passo button", "Trazer de volta");
+  await calmo(s.page); await pausa(150); await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(pediu(s.estado, "/estrutura-igrejas/trazer/12", "POST") && t.includes("Sem área · 1 congregação") && !t.includes("Excluídas"), `${rot}: voltou para a lista`, t.slice(0, 900));
+  await fecha(s, rot);
+  rot = `excluir ${largura} (com gente)`;
+  s = await abre("geral", largura, { comGente: true });
+  await ateAFicha(s);
+  await clicar(s.page, ".sv.estrutura .ficha button", "~Excluir");
+  await s.page.waitForSelector(".sv.estrutura .excluir", { timeout: 10000 }).catch(() => null);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("ainda não pode ser excluída") && t.includes("12 pessoas no cadastro") && t.includes("3 blocos de recibo entregues") && !(await visivel(s.page, "#ex-senha", "")), `${rot}: diz o que ela ainda tem, sem o campo da senha`, t.slice(0, 600));
+  await foto(s, "excluir-com-gente");
+  ok(await clicar(s.page, ".sv.estrutura .excluir button", "Ir para “Fechar ou juntar”"), `${rot}: o caminho para "Fechar ou juntar"`);
+  await calmo(s.page);
+  ok(pediu(s.estado, "/estrutura-igrejas/juntar/12"), `${rot}: abre "Fechar ou juntar"`);
+  await fim(s, rot);
+}
 async function vagosGeral(largura) {
   const rot = `vagos ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -1484,6 +1543,7 @@ async function notebook() {
   const L = 1280;
   // as despesas no perfil (#137) também no notebook
   await perfisDespesas(L);
+  await excluirCongregacao(L);   // #333
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
@@ -1609,6 +1669,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   fimDoAno: [fimDoAno],
   anoSeguinte: [anoSeguinte, geralAnoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
+  excluir: [excluirCongregacao],
   endereco: [enderecoPedido, enderecoGeral],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],

@@ -1074,7 +1074,7 @@ async function fecharTrimestresEncerrados(pool, { hojeIso = hojeIsoLocal() } = {
 // (sem acento nem maiúscula), confere o escopo e os conflitos com dado que
 // já existe no sistema. `podeCongregacao(nome)` vem da rota (escopo).
 async function prepararImportacao(pool, itens, { podeCongregacao }) {
-  const congs = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes`);
+  const congs = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE ExcluidaEm IS NULL`);
   const congPorNome = new Map(congs.recordset.map(c => [normalizarTexto(c.Nome), c]));
   const turmasCache = new Map();
   const licaoCache = new Map();

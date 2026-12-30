@@ -602,3 +602,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
   não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
+- **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
+  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão;
+  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **200/200**.
+  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.

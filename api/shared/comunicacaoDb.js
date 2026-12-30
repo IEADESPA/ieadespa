@@ -81,7 +81,7 @@ const EXCLUIDO_SQL = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.Me
 // null = todas (nível geral); senão os ids das congregações que a pessoa alcança.
 async function congregacoesDoEscopo(pool, ver) {
   if (ver && ver.geral) return null;
-  const r = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes`);
+  const r = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE ExcluidaEm IS NULL`);
   return r.recordset.filter((c) => ver && ver.podeVerCongregacao(c.Nome)).map((c) => c.CongregacaoId);
 }
 function filtroDeIds(rq, coluna, ids, prefixo) {
@@ -343,7 +343,7 @@ async function arquivarModelo(pool, { ver, modeloId }) {
 async function opcoes(pool, { ver }) {
   const escopo = await congregacoesDoEscopo(pool, ver);
   const rq = pool.request();
-  const congs = (await rq.query(`SELECT c.CongregacaoId, c.Nome, c.AreaId FROM Congregacoes c WHERE ${filtroDeIds(rq, "c.CongregacaoId", escopo, "e")} ORDER BY ${ordemPorNumero("c")}`)).recordset;
+  const congs = (await rq.query(`SELECT c.CongregacaoId, c.Nome, c.AreaId FROM Congregacoes c WHERE c.ExcluidaEm IS NULL AND ${filtroDeIds(rq, "c.CongregacaoId", escopo, "e")} ORDER BY ${ordemPorNumero("c")}`)).recordset;
   const areasIds = [...new Set(congs.map((c) => c.AreaId).filter((x) => x != null))];
   const rqa = pool.request();
   const areas = areasIds.length ? (await rqa.query(`SELECT AreaId, Nome, RegiaoId FROM Areas a WHERE ${filtroDeIds(rqa, "AreaId", areasIds, "a")} ORDER BY ${ordemPorNumero("a")}`)).recordset : [];

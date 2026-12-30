@@ -2,7 +2,7 @@
      marcada abre ao lado, com as congregações pelo número de abertura e o dirigente ("Mudar o pastor"); os níveis acima da área (desligados). No alto,
      "+ Área nova" e "Congregação nova". No celular: os três números, "Congregação nova" e "Área nova" logo embaixo, no alto, longe da barra do telefone
      (rodada 37, r37Areas, aprovada em 08/12), a lista das áreas (tocar abre a ficha da área) e os níveis (da 35); e, pela regra dele de 11/12 (#163:
-     toda função do notebook vai ao celular), também as congregações sem área. -->
+     toda função do notebook vai ao celular), também as congregações sem área. As excluídas (#333), só quando há, com "Trazer de volta". -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -12,6 +12,7 @@
   import Mais from "../partes/Mais.svelte";
   import Etiq from "../partes/Etiq.svelte";
   import Numeros from "../partes/Numeros.svelte";
+  import Excluidas from "../partes/Excluidas.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir } from "../estado.svelte";
   import { dataBr } from "../agenda";
@@ -93,6 +94,7 @@
         {#if d.areas.length === 0}<p class="texto">Nenhuma área cadastrada.</p>{/if}
       </Cartao>
       {@render semArea(d.semArea)}
+      {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
       {@render niveis(true)}
     {:else}
       <Cabecalho titulo="As áreas e os números"
@@ -125,10 +127,11 @@
                   {/each}
                 </ul>
               {:else}<p class="texto">Nenhuma congregação nesta área.</p>{/if}
-              <p class="nota">A ordem é pelo número de abertura, não pelo nome. Cada congregação tem “Mudar de área” e “Fechar ou juntar” na ficha.</p>
+              <p class="nota">A ordem é pelo número de abertura, não pelo nome. Cada congregação tem “Mudar de área”, “Fechar ou juntar” e “Excluir” na ficha.</p>
             </Cartao>
           {/if}
           {@render semArea(d.semArea)}
+          {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
           {@render niveis(false)}
         </div>
       </div>

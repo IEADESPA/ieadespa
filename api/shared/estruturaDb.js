@@ -16,6 +16,7 @@ const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 const medidaCautelar = require("./medidaCautelar");
 const { porNumero } = require("./ordemCongregacoes");
+const { congregacaoExcluida } = require("./estruturaExclusao");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -75,7 +76,7 @@ async function fichaCongregacao(pool, visao, congregacaoId, hoje) {
   const c = (await pool.request().input("id", sql.Int, id).query(`
     SELECT c.CongregacaoId, c.Nome, c.Ativa, c.Numero, c.AbertaEm, c.FundacaoAno, c.DadosConferidosEm, c.Endereco, c.Bairro, c.Cidade, c.Estado, c.Cep,
            c.Telefone, c.Slug, c.Horarios, a.AreaId, a.Nome AS AreaNome
-    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id`)).recordset[0];
+    FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.ExcluidaEm IS NULL`)).recordset[0];
   if (!c || !auth.estaNoEscopo(visao, c.Nome)) return null;
 
   // F2: os cultos da ficha vêm da agenda (a mesma fonte do site); sem agenda mandada, o texto antigo (require aqui: estruturaAgendaDb usa este módulo)
@@ -536,6 +537,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
       const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];
       if (!ficha || Number(ficha.CongregacaoId) !== Number(escopoId)) { await desfazer(); return recusa(409, "A congregação desta pessoa mudou agora há pouco. Escolha a pessoa de novo."); }
     }
+    // #333: a congregação excluída no mesmo instante
+    if (escopoTipo === "CONGREGACAO" && await congregacaoExcluida(() => new sql.Request(t), escopoId)) { await desfazer(); return recusa(409, "Esta congregação foi excluída agora há pouco."); }
     const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
     if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)

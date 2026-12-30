@@ -44,7 +44,8 @@ async function lerPessoa(rq, membroId, { travar = false } = {}) {
 }
 
 async function lerCongregacao(rq, congregacaoId) {
-  const r = await rq().input("id", sql.Int, congregacaoId).query(`SELECT CongregacaoId, Nome, Ativa, AreaId FROM Congregacoes WHERE CongregacaoId = @id`);
+  // a linha travada até o fim: a exclusão da congregação no mesmo instante (#333) espera e vê a transferência
+  const r = await rq().input("id", sql.Int, congregacaoId).query(`SELECT CongregacaoId, Nome, Ativa, AreaId FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @id`);
   const l = r.recordset[0];
   return l ? { congregacaoId: l.CongregacaoId, nome: l.Nome, ativa: !!l.Ativa, areaId: l.AreaId } : null;
 }

@@ -100,7 +100,7 @@ async function atualizarTipo(pool, { tipoId, dados, ativo, membroId }) {
 // Congregações e Áreas num formato que o motor entende (areaDe) e que o escopo
 // de quem propõe consulta. As congregações e as áreas ficam na ordem do número (#332): quem lista os Maps não ordena de novo.
 async function carregarContextoTerritorial(pool) {
-  const congregacoes = (await pool.request().query(`SELECT c.CongregacaoId, c.Nome, c.Slug, c.AreaId, c.Ativa FROM Congregacoes c ORDER BY ${ordemPorNumero("c")}`)).recordset;
+  const congregacoes = (await pool.request().query(`SELECT c.CongregacaoId, c.Nome, c.Slug, c.AreaId, c.Ativa FROM Congregacoes c WHERE c.ExcluidaEm IS NULL ORDER BY ${ordemPorNumero("c")}`)).recordset;
   const areas = (await pool.request().query(`SELECT a.AreaId, a.Nome FROM Areas a ORDER BY ${ordemPorNumero("a")}`)).recordset;
   const mapa = new Map(congregacoes.map(c => [c.CongregacaoId, { id: c.CongregacaoId, nome: c.Nome, nomePublico: removerPrefixoNumerico(c.Nome), slug: c.Slug, areaId: c.AreaId, ativa: !!c.Ativa }]));
   const mapaAreas = new Map(areas.map(a => [a.AreaId, a.Nome]));

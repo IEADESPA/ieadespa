@@ -1,4 +1,4 @@
-# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332, #334)
+# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332, #334, #333)
 
 Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. A #320 (PR #324) já está
 na main.
@@ -24,18 +24,21 @@ na main.
 - **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
 - **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
   da Geral continua vendo todas. Sem migração.
+- **Excluir a congregação desativada (#333):** a Geral tira do sistema a congregação desativada e vazia, com a senha; as outras descem um
+  número, também no nome. Nada se apaga, e dá para **Trazer de volta**. Migração 512.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v173`.
 
 ## As migrações
 
-O deploy roda as duas antes de publicar o código. As duas podem rodar mais de uma vez.
+O deploy roda as três antes de publicar o código. As três podem rodar mais de uma vez.
 
 - **237 (saldo de abertura):** acrescenta a situação "estornado", com quem e quando. **Muda dado:** todo saldo que estiver esperando o
   Conselho Fiscal passa a valer, com o movimento em 01/01/2027. Os votos já dados ficam guardados; os devolvidos não mudam.
 - **238 (blocos já entregues):** `FinBlocos.LoteId` passa a aceitar vazio e `FinLivroBlocos` ganha a coluna `JaEstava` (0 em tudo o que já
   existe). Não muda nem apaga dado nenhum.
+- **512 (excluir a congregação):** `Congregacoes` ganha `ExcluidaEm` e `ExcluidaPor`, vazias, e uma conferência. Não muda nem apaga dado nenhum.
 
 ## Antes do merge
 
@@ -73,7 +76,7 @@ O deploy roda as duas antes de publicar o código. As duas podem rodar mais de u
 ## O plano de volta
 
 **A. A volta do código (o caminho normal):** `git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). As
-duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
+três migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
 
 - **237:** os saldos que já valem continuam valendo. Os novos voltam a esperar o Conselho Fiscal. O centro com saldo **estornado** não aceita
   outro nesse código, e aparece com o **valor estornado** como se ele valesse: lance o saldo certo dele **antes** de voltar.
@@ -81,12 +84,16 @@ duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em 
   **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos e
   **não devolva nem entregue de novo** um bloco registrado como "já estava": o código de antes não conhece essa marca. Isto vem da
   leitura do código de antes; não foi ensaiado.
+- **512:** a congregação excluída continua desativada, e os números que desceram continuam como ficaram. Somem o cartão **Excluídas** e o
+  **Trazer de volta**: traga de volta **antes** a que precisar.
 
 **B. A volta do banco, só se a A não bastar:**
 
 - **238:** o bloco `VOLTA-238`, no fim da própria migração, desfaz a coluna e o vazio. Roda à mão, e para sem mexer em nada se algum bloco já
   foi registrado como "já estava na congregação".
 - **237:** não tem volta por comando: os saldos que passaram a valer não voltam a esperar o voto. Só pela cópia.
+- **512:** o bloco `VOLTA-512`, no começo da própria migração, tira as duas colunas. Depois dele, a excluída vira uma desativada comum; quem
+  excluiu e quando fica na trilha.
 - **A cópia** `app-db-prod-antes-3012` no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para
   `app-db-prod`), depois da volta do código. Perde-se **tudo** o que entrou depois da cópia, em todos os módulos.
 

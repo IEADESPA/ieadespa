@@ -5,8 +5,8 @@
 //   3. as outras portas: a provisória ("crie a sua senha"), o aparelho lembrado de antes do cargo; e a etapa antiga da chave, aposentada (410);
 //   4. a confirmação dos atos sensíveis: continua existindo (428) e aceita a senha OU a chave, também na Geral; a senha errada na confirmação conta nas 5
 //      tentativas da pessoa e tranca, e a tranca vale também para a entrada;
-//   5. o aviso do aparelho novo no sino: quando sai, quando não sai, o que diz, e a entrada que segue quando ele falha;
-//   6. quem está com a sessão aberta continua.
+//   5. o aviso do aparelho novo no sino: quando sai, quando não sai, o que diz, quem o tira de vez, e a entrada que segue quando ele falha;
+//   6. quem está com a sessão aberta desde a versão de antes continua, sem entrar de novo.
 // Monta o próprio cenário sobre a base cenario-509 (`bash rodar.sh preparar-509`, depois `BASE=cenario-509 bash rodar.sh roteiro e2e-500b-geral-chave.js`).
 // Dados de mentira: "Pessoa ... E2E500B", na faixa de matrícula 5.050.000.
 process.env.AUTH_SECRET = "segredo-do-roteiro-da-chave-da-geral-" + "x".repeat(24);
@@ -35,6 +35,7 @@ const cookieDe = (r) => { const c = r && r.headers && r.headers["Set-Cookie"]; r
 const sessaoDe = (r) => (r && r.body && r.body.token && L.auth.getSessao(r.body.token)) || {};
 const entrou = (r) => r.status === 200 && r.body.sucesso === true && typeof r.body.token === "string" && r.body.segundoFator === undefined && r.body.bilhete === undefined
   && (sessaoDe(r).via === "MEMBRO" || sessaoDe(r).fator.via === "SENHA");   // (a sessão de membro não faz ato sensível: sem o carimbo)
+const sino = (token, metodo = "GET", recurso, corpo = {}) => chamarRota("Notificacoes/index.js", { metodo, binding: { recurso }, token, corpo });
 const avisos = (id) => q("SELECT Titulo, Mensagem FROM Notificacoes WHERE DestinatarioMembroId = @m AND RegraChave = N'APARELHO_NOVO' ORDER BY NotificacaoId", { m: id });
 
 async function principal() {
@@ -201,6 +202,42 @@ async function principal() {
   const beto = await comSenha("Beto no aparelho da Ana");
   await entrar(beto, SENHA.nova, { aparelho: NOTEBOOK });
   ok((await avisos(beto)).length === 1, "outra pessoa no mesmo aparelho recebe o aviso dela (o conhecido é por pessoa)");
+  // quem tira o aviso de vez: um aparelho que a pessoa já usava antes dele
+  const caio = await comSenha("Caio do sino"), IGREJA = "3f2a1b0c-9d8e-4c7b-a6f5-e4d3c2b1a090";
+  const eCasa = await entrar(caio, SENHA.nova, { aparelho: NOTEBOOK });
+  await q("UPDATE SessoesAtivas SET CriadoEm = DATEADD(HOUR, -3, CriadoEm) WHERE MembroId = @m; DELETE FROM Notificacoes WHERE DestinatarioMembroId = @m", { m: caio });
+  const eNovo = await entrar(caio, SENHA.nova, { aparelho: CELULAR }, UA_CEL);
+  const doCaio = async () => (await q("SELECT NotificacaoId AS id, Lida AS lida, Arquivada AS arquivada FROM Notificacoes WHERE DestinatarioMembroId = @m AND RegraChave = N'APARELHO_NOVO' ORDER BY NotificacaoId", { m: caio }))
+    .map((n) => ({ id: n.id, solto: !n.lida && !n.arquivada }));
+  const noSino = async (token) => { const l = (await sino(token)).body; return { ids: l.map((n) => n.notificacaoId), abertos: l.filter((n) => !n.lida).map((n) => n.notificacaoId), conta: (await sino(token, "GET", "contagem")).body.naoLidas }; };
+  const [n1] = await doCaio();
+  const antesDeVer = await noSino(eNovo.body.token);
+  ok(antesDeVer.conta === 1 && antesDeVer.abertos.includes(n1.id), "o aviso aparece também no aparelho que entrou", antesDeVer);
+  const rTodas = await sino(eNovo.body.token, "PUT", "marcar-todas-lidas"), depoisDeTodas = await noSino(eNovo.body.token);
+  ok(rTodas.status === 200 && depoisDeTodas.conta === 0 && depoisDeTodas.ids.includes(n1.id), "nele, 'marcar todas' limpa o sino dele", depoisDeTodas);
+  const rArq = await sino(eNovo.body.token, "PUT", String(n1.id), { acao: "ARQUIVAR" }), depoisDeArquivar = await noSino(eNovo.body.token);
+  const eOutra = await entrar(caio, SENHA.nova, { aparelho: CELULAR }, UA_CEL), outraEntrada = await noSino(eOutra.body.token);
+  ok(rArq.status === 200 && /neste aparelho/.test(rArq.body.mensagem) && !depoisDeArquivar.ids.length && !outraEntrada.ids.length && outraEntrada.conta === 0, "e o arquivado sai da lista dele, também na entrada seguinte", { rArq: rArq.body, depoisDeArquivar, outraEntrada });
+  const eIgreja = await entrar(caio, SENHA.nova, { aparelho: IGREJA });   // um terceiro aparelho, mais novo que o aviso
+  await sino(eIgreja.body.token, "PUT", String(n1.id), { acao: "LER" }); await sino(eIgreja.body.token, "PUT", String(n1.id), { acao: "ARQUIVAR" }); await sino(eIgreja.body.token, "PUT", "marcar-todas-lidas");
+  const eSemNumero = await entrar(caio, SENHA.nova);   // e a tela de antes, sem o número
+  await sino(eSemNumero.body.token, "PUT", String(n1.id), { acao: "ARQUIVAR" });
+  const emCasa = await noSino(eCasa.body.token);
+  ok((await doCaio()).find((n) => n.id === n1.id).solto && emCasa.abertos.includes(n1.id) && emCasa.conta === 3, "no aparelho que a pessoa já usava, o aviso continua aberto e contado", emCasa);
+  const rCasa = await sino(eCasa.body.token, "PUT", String(n1.id), { acao: "ARQUIVAR" });
+  await sino(eCasa.body.token, "PUT", "marcar-todas-lidas");
+  const fimEmCasa = await noSino(eCasa.body.token);
+  ok(rCasa.status === 200 && (await doCaio()).every((n) => !n.solto) && fimEmCasa.conta === 0 && !fimEmCasa.ids.includes(n1.id), "e dele o aviso sai de vez: arquivar e 'marcar todas'", fimEmCasa);
+  const alheio = await sino(eCasa.body.token, "PUT", String((await escalar("SELECT TOP 1 NotificacaoId FROM Notificacoes WHERE DestinatarioMembroId = @m", { m: beto }))), { acao: "ARQUIVAR" });
+  ok(alheio.status === 404, "o aviso de outra pessoa: a mesma recusa de sempre", resumo(alheio));
+  // duas entradas juntas no mesmo aparelho novo: as duas sessões já têm o número quando cada uma pergunta "já entrou aqui?"
+  const { avisarSeNovo } = require(L.path.join(L.API, "shared/aparelhoNovo.js"));
+  const dora = await comSenha("Dora duas vezes");
+  const juntas = await q(`INSERT INTO SessoesAtivas (MembroId, AparelhoId, CriadoEm) OUTPUT INSERTED.SessaoId AS sid VALUES (@m, @a, DATEADD(MILLISECOND, -40, SYSUTCDATETIME()));
+    INSERT INTO SessoesAtivas (MembroId, AparelhoId) OUTPUT INSERTED.SessaoId AS sid VALUES (@m, @a)`, { m: dora, a: IGREJA });
+  const duas = juntas.length === 2 ? juntas : await q("SELECT SessaoId AS sid FROM SessoesAtivas WHERE MembroId = @m ORDER BY CriadoEm", { m: dora });
+  for (const { sid } of duas) await avisarSeNovo(pool, { headers: UA, body: { aparelho: IGREJA } }, L.sessao(dora, { via: "MEMBRO", sid }));
+  ok(duas.length === 2 && (await avisos(dora)).length === 1, "duas entradas juntas no mesmo aparelho novo: a primeira avisa", await avisos(dora));
   // o motor quebrado: a entrada segue
   await q("EXEC sp_rename 'dbo.NotificacaoRegras', 'NotificacaoRegras_fora'");
   const calado = console.error; console.error = () => {};
@@ -213,12 +250,26 @@ async function principal() {
   const semColuna = await entrar(ana, SENHA.nova, { aparelho: NOTEBOOK }), lembSemColuna = await renovar(cookieDe(eCel), { aparelho: CELULAR });
   console.error = calado;
   await q("EXEC sp_rename 'dbo.SessoesAtivas.AparelhoId_fora', 'AparelhoId', 'COLUMN'");
-  ok(entrou(semColuna) && [200, 401].includes(lembSemColuna.status), "sem a migração 509 (o servidor na frente do banco), a senha entra igual", `${resumo(semColuna)} | ${resumo(lembSemColuna)}`);
+  ok(entrou(semColuna) && lembSemColuna.status === 200 && sessaoDe(lembSemColuna).membroId === ana, "sem a migração 509 (o servidor na frente do banco), a senha entra e o aparelho lembrado abre", `${resumo(semColuna)} | ${resumo(lembSemColuna)}`);
 
   // ------------------------------------------------------------------------------------------------------------------
   console.log("== 6. quem está com a sessão aberta continua ==");
-  const aindaVale = await chaves(gerais[1].token, "");
-  ok(aindaVale.status === 200 && Array.isArray(aindaVale.body.chaves), "a sessão aberta segue valendo depois de outras entradas da mesma conta", resumo(aindaVale));
+  // a sessão como a versão de antes gravava: a entrada com a senha E a chave (fator CHAVE), o aparelho lembrado com a chave, sem o número do aparelho
+  const lembrado = require(L.path.join(L.API, "shared/aparelhoLembrado.js"));
+  const deAntes = gerais.find((g) => g.papel === "Secretário Geral"), segredo = lembrado.novoSegredo();
+  const sid = await escalar("INSERT INTO SessoesAtivas (MembroId, DispositivoInfo) OUTPUT INSERTED.SessaoId VALUES (@m, N'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')", { m: deAntes.id });
+  await q("UPDATE SessoesAtivas SET AparelhoHash = CONVERT(VARBINARY(32), @h, 2), LembrarAte = DATEADD(DAY, 20, SYSUTCDATETIME()), LembradoComChave = 1, CriadoEm = DATEADD(HOUR, -2, SYSUTCDATETIME()) WHERE SessaoId = @s",
+    { h: lembrado.hashDoSegredo(segredo).toString("hex"), s: sid });
+  const { sid: _sid, fator: _fator, exp: _exp, ...claims } = sessaoDe({ body: { token: deAntes.token } });
+  const tokenDeAntes = L.auth.reassinarSessao({ ...claims, via: "SENHA", fator: { via: "CHAVE", em: Date.now() - 60000 }, sid });
+  const nAvisos = (await avisos(deAntes.id)).length;
+  const lista = await chaves(tokenDeAntes, ""), confirma = await ato(tokenDeAntes);
+  ok(lista.status === 200 && Array.isArray(lista.body.chaves) && confirma.status === 200, "o token dela vale, e a confirmação com a chave de um minuto atrás também", `${resumo(lista)} | ${resumo(confirma)}`);
+  const abre = await renovar(`${lembrado.NOME_COOKIE}=${sid}.${segredo}`, { aparelho: IGREJA });
+  ok(abre.status === 200 && String(sessaoDe(abre).sid).toLowerCase() === String(sid).toLowerCase() && sessaoDe(abre).nivel === "GLOBAL" && sessaoDe(abre).membroId === deAntes.id,
+    "o aparelho lembrado com a chave abre a MESMA sessão, com o cargo da Geral", resumo(abre));
+  await entrar(deAntes.id, SENHA.geral, { aparelho: IGREJA });
+  ok((await avisos(deAntes.id)).length === nAvisos, "e fica conhecido: a senha nele, depois, não avisa");
 }
 
 const NOME = "e2e-500b (a senha sempre entra; a chave é um atalho)";

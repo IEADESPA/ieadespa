@@ -43,6 +43,12 @@ test("aparelho em que ela já entrou: sem aviso", async () => {
   await avisarSeNovo(await getPool(), req(APARELHO), token());
   expect(avisos()).toHaveLength(0);
 });
+test("duas entradas juntas no mesmo aparelho novo: só a sessão mais ANTIGA conta como \"já tinha entrado\" (a primeira sempre avisa)", async () => {
+  await avisarSeNovo(await getPool(), req(APARELHO), token());
+  const consulta = mockConsultas.find((c) => /AS conhecido/.test(c.sql)).sql;
+  expect(consulta).toMatch(/s\.CriadoEm < eu\.CriadoEm OR \(s\.CriadoEm = eu\.CriadoEm AND s\.SessaoId < eu\.SessaoId\)/);
+  expect(consulta).not.toMatch(/SessaoId <> @sid/);
+});
 test("sem o número (a tela antiga), ou com um que não tem a forma certa: avisa, e o valor torto nunca vai ao banco", async () => {
   for (const torto of [undefined, null, 7, "", "x", ["a"], `${APARELHO}' OR 1=1`]) {
     mockConsultas = [];

@@ -1,4 +1,4 @@
-# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316, #323, #327, #328, #322)
+# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325)
 
 Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
 
@@ -16,9 +16,11 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
   isso". Sem migração.
 - **Relatório do mês (#328):** com o mês em curso, nenhuma congregação aparece atrasada.
 - **Minhas contribuições (#322, parte):** só o número do recibo, sem o do bloco. A folha do mural fica para depois.
+- **Pôr no cargo quem falta completar (#325):** na Estrutura, a busca de **Quem** acha a pessoa que veio da planilha, e a ficha se completa no
+  mesmo quadro, antes de pôr no cargo. Só completa quem já podia; os outros veem a quem pedir. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
-A casca do aplicativo passa da `v160` para a `v169`.
+A casca do aplicativo passa da `v160` para a `v171`.
 
 ## As migrações
 
@@ -68,10 +70,11 @@ O deploy roda as duas antes de publicar o código. As duas podem rodar mais de u
 duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
 
 - **237:** os saldos que já valem continuam valendo. Os novos voltam a esperar o Conselho Fiscal. O centro com saldo **estornado** não aceita
-  outro nesse código: lance o saldo certo dele **antes** de voltar.
+  outro nesse código, e aparece com o **valor estornado** como se ele valesse: lance o saldo certo dele **antes** de voltar.
 - **238:** o bloco já registrado continua com a congregação, e o lançamento parte do próximo recibo em branco dele. Some a escolha
-  **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos.
-  Isto vem da leitura do código de antes; não foi ensaiado.
+  **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos e
+  **não devolva nem entregue de novo** um bloco registrado como "já estava": o código de antes não conhece essa marca. Isto vem da
+  leitura do código de antes; não foi ensaiado.
 
 **B. A volta do banco, só se a A não bastar:**
 

@@ -1,6 +1,7 @@
-# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332)
+# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332, #334)
 
-Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
+Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. A #320 (PR #324) já está
+na main.
 
 ## O que muda
 
@@ -21,6 +22,8 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **Lançamentos (#326 e #329):** enquanto salva, o botão diz "Salvando…" e a tela espera, com a folha como foi digitada. O dia do lançamento
   escolhido continua até a pessoa mudar. Sem migração.
 - **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
+- **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
+  da Geral continua vendo todas. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v173`.
@@ -36,7 +39,7 @@ O deploy roda as duas antes de publicar o código. As duas podem rodar mais de u
 
 ## Antes do merge
 
-1. O PR #324 já na produção, o portão aprovado, a homologação conferida e o **OK do responsável** escrito no PR.
+1. O PR #324 no ar na produção (DEPLOY OK), o portão aprovado, a homologação conferida e o **OK do responsável** escrito no PR.
 2. **Ninguém lança saldo de abertura durante a publicação** (do merge até o DEPLOY OK). Entre a migração e o código novo, o saldo lançado
    ainda entraria como "esperando o Conselho Fiscal", e no código novo ninguém mais vota. Se acontecer, rodar o deploy de novo resolve: a 237
    faz valer o que ficou esperando.

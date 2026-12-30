@@ -1,6 +1,6 @@
 // e2e-85-ficha-cpf-matricula.js — a ficha do membro por dentro (FASE 10, v10.1b, migração 174, 14/11/2026): o CPF (conferido pelos dígitos, único, mascarado em
 // toda resposta; inteiro só para a Secretaria Geral, com a leitura registrada, e para a própria pessoa em Meus Dados), a filiação, a escolaridade e a MATRÍCULA
-// GERADA pelo sistema (primeiro o menor número liberado ao juntar fichas, senão a maior + 1), com corridas de vários processos node, cada um com a sua conexão.
+// GERADA pelo sistema (depois da importação, a menor vaga: #342), com corridas de vários processos node, cada um com a sua conexão.
 // Roda sobre a base cenario-174 (`bash rodar.sh preparar-174` e depois `BASE=cenario-174 bash rodar.sh roteiro e2e-85-ficha-cpf-matricula.js`); monta o próprio cenário.
 // Desde 23/11/2026 (a trava das matrículas) semeia uma importação do sistema pago CONCLUÍDA: rode sobre a cenario-185 (`bash rodar.sh preparar-185`).
 process.env.AUTH_SECRET = "segredo-da-ficha-cpf-e-matricula-" + "x".repeat(24);
@@ -141,32 +141,31 @@ async function principal() {
   ok(alheio.status === 403, "outra pessoa não abre os dados dela");
   semCpfBruto(alheio, "a recusa dos dados alheios", CPF_B);
 
-  console.log("== a matrícula gerada: o número liberado primeiro, senão a maior + 1 ==");
-  await q("INSERT INTO MatriculasLivres (MembroId) VALUES (850001), (850050), (850051)");   // 850001 está em uso: precisa ser pulado
+  console.log("== a matrícula gerada: a menor vaga (#342) ==");
+  const [v1, v2] = await L.vagas(2);
+  await q(`INSERT INTO MatriculasLivres (MembroId) VALUES (850001), (${v1}), (850051)`);   // 850001 está em uso: precisa ser pulado
   const g1 = await pessoas(tokenLocalA(), { nome: "Gerada 1 E2E85", congregacaoId: congA, status: "ATIVO", gerarMatricula: true });
-  ok(g1.body.sucesso === true && g1.body.membro.membroId === 850050 && /850050/.test(g1.body.mensagem), "sem matrícula: recebe a menor livre que ninguém usa (850050, pulando a 850001)", JSON.stringify(g1.body).slice(0, 200));
-  ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 850050")) === 0, "e o número sai da lista de livres");
+  ok(g1.body.sucesso === true && g1.body.membro.membroId === v1 && g1.body.mensagem.includes(`matrícula ${v1}`), `sem matrícula: recebe a menor vaga (${v1})`, JSON.stringify(g1.body).slice(0, 200));
+  ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = @v", { v: v1 })) === 0, "e o número sai da lista de livres");
   await q("DELETE FROM MatriculasLivres WHERE MembroId IN (850001, 850051)");
-  const maior = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
   const g2 = await pessoas(tokenLocalA(), { nome: "Gerada 2 E2E85", congregacaoId: congA, status: "ATIVO", gerarMatricula: true });
-  ok(g2.body.sucesso === true && g2.body.membro.membroId === maior + 1, `sem número livre: a maior + 1 (${maior + 1})`, JSON.stringify(g2.body).slice(0, 200));
+  ok(g2.body.sucesso === true && g2.body.membro.membroId === v2, `fora da lista de livres: a menor nunca usada (${v2})`, JSON.stringify(g2.body).slice(0, 200));
   const digitada = await pessoas(tokenLocalA(), { membroId: "850070", nome: "Digitada E2E85", congregacaoId: congA, status: "ATIVO" });
   ok(digitada.body.sucesso === true && digitada.body.membro.membroId === 850070, "a matrícula digitada continua valendo");
   const semPedir = await pessoas(tokenLocalA(), { nome: "Sem Pedir E2E85", congregacaoId: congA, status: "ATIVO" });
   ok(semPedir.status === 400 && (await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = N'Sem Pedir E2E85'")) === 0, "sem matrícula e sem pedir para gerar: recusado (uma tela que mandasse vazio por engano não cria ninguém)");
   ok((await pessoas(tokenLocalA(), { membroId: "85x", nome: "Ruim E2E85", congregacaoId: congA })).status === 400, "matrícula que não é número: 400");
 
-  console.log("== corrida: 6 cadastros sem matrícula ao mesmo tempo, com 2 números livres ==");
-  await q("INSERT INTO MatriculasLivres (MembroId) VALUES (850060), (850061)");
-  const maiorAntes = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
+  console.log("== corrida: 6 cadastros sem matrícula ao mesmo tempo, com 2 números na lista de livres ==");
+  const esperados = await L.vagas(6);
+  await q(`INSERT INTO MatriculasLivres (MembroId) VALUES (${esperados[1]}), (${esperados[4]})`);
   const res = await disparar(Array.from({ length: 6 }, (_, i) => ({ nome: `Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", gerarMatricula: true })));
   const bons = res.filter((r) => r.ok && r.status === 200 && r.sucesso);
   ok(bons.length === 6, "os 6 cadastros simultâneos gravam (nenhum erro por matrícula repetida)", JSON.stringify(res.map((r) => ({ s: r.status, ok: r.sucesso, id: r.id, m: r.mensagem || r.erro }))));
   const ids = bons.map((r) => r.id).sort((a, b) => a - b);
   ok(new Set(ids).size === 6, "as 6 matrículas são diferentes", ids.join(", "));
-  const esperados = [850060, 850061, maiorAntes + 1, maiorAntes + 2, maiorAntes + 3, maiorAntes + 4].sort((a, b) => a - b);
-  ok(JSON.stringify(ids) === JSON.stringify(esperados), "os 2 números livres foram usados primeiro, e depois a maior + 1, + 2, + 3, + 4 (sem pular)", `${ids.join(", ")} × ${esperados.join(", ")}`);
-  ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId IN (850060, 850061)")) === 0, "os números livres saíram da lista");
+  ok(JSON.stringify(ids) === JSON.stringify(esperados), "os 6 menores números vagos, sem pular", `${ids.join(", ")} × ${esperados.join(", ")}`);
+  ok((await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId IN (@a, @b)", { a: esperados[1], b: esperados[4] })) === 0, "os números livres saíram da lista");
 
   console.log("== corrida: 4 cadastros com o MESMO CPF ao mesmo tempo ==");
   const resCpf = await disparar(Array.from({ length: 4 }, (_, i) => ({ nome: `Cpf Corrida ${i} E2E85`, congregacaoId: congA, status: "ATIVO", cpf: CPF_CORRIDA, gerarMatricula: true })));

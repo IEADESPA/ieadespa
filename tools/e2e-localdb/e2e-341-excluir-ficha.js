@@ -76,7 +76,7 @@ async function principal() {
   const existe = async (id) => Number(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = @id", { id })) === 1;
   await ficha(GERAL, "Secretário Geral E2E341");
   await senhas.gravarSenha(pool, GERAL, SENHA);
-  const concluida = async (sim) => { if (sim) await L.importacaoConcluida(); else await q("UPDATE ImportacoesMembros SET Situacao = N'DESCARTADA' WHERE Situacao = N'CONCLUIDA'"); };
+  const concluida = async (sim) => { if (sim) await L.importacaoConcluida(); else await q("UPDATE ImportacoesMembros SET Situacao = N'DESCARTADA', ConcluidaEm = NULL, DescartadaEm = SYSUTCDATETIME() WHERE Situacao = N'CONCLUIDA'"); };
   const proxima = () => matriculaNova.proximaMatricula(() => pool.request());
   const menorVaga = async (fora = []) => {
     const usadas = new Set([...(await q("SELECT MembroId FROM MembroReferencia")).map((l) => l.MembroId), ...fora]);
@@ -126,7 +126,7 @@ async function principal() {
     const dito = r.body.ficam && r.body.ficam[0] && r.body.ficam[0].impede.join("; ");
     ok(r.status === 409 && texto.test(dito || "") && v.body.fichas[0].impede.join("; ") === dito && await existe(id), rotulo, [r.status, dito]);
   };
-  await seg(934111, { sql: `INSERT INTO FinDizimosDigitais (MembroId, CongregacaoId, Valor, DataPagamento) VALUES (@id, @c, 10, '2027-01-03')`, tolera: true }, /^dízimo ou oferta lançado$/, "o dízimo digital segura").catch(async (e) => ok(false, "o dízimo digital segura", e.message));
+  await seg(934111, { sql: `INSERT INTO FinDizimosDigitais (MembroId, CongregacaoId, Valor, PixEm) VALUES (@id, @c, 10, '2027-01-03')`, tolera: true }, /^dízimo ou oferta lançado$/, "o dízimo digital segura").catch(async (e) => ok(false, "o dízimo digital segura", e.message));
   await seg(934112, { sql: `INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) SELECT TOP 1 @id, PapelId, 'CONGREGACAO', @c FROM Papeis WHERE Nome = 'Tesoureiro'` }, /^cargo ou acesso no sistema$/, "o cargo segura");
   await seg(934114, { status: "FALECIDO" }, /saída do rol registrada/, "quem já está fora do rol fica no registro");
   await seg(934115, { sql: `INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId) VALUES (N'MembroReferencia', @g, N'Atualizou pessoa', @id)` }, /lançou ou registrou/, "quem já gravou algo no sistema fica");
@@ -148,6 +148,8 @@ async function principal() {
     const tr = new sql.Transaction(pool); await tr.begin();
     try {
       const rt = () => new sql.Request(tr);
+      // (a tabela de uma linha só, que a base já tem, prova com a linha dela)
+      if (t === "PscParametros") await rt().query("DELETE FROM dbo.PscParametros");
       await rt().query(`ALTER TABLE dbo.[${t}] NOCHECK CONSTRAINT ALL; IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_id = OBJECT_ID('dbo.${t}')) DISABLE TRIGGER ALL ON dbo.[${t}];
         INSERT INTO dbo.[${t}] ([${c}]${cols.map((x) => `, [${x.n}]`).join("")}) VALUES (${V}${cols.map((x) => ", " + valor(x)).join("")})`);
       const f = (await camada.conferir(rt, [V], GERAL))[0];
@@ -224,10 +226,14 @@ async function principal() {
   ok(!JSON.stringify(qr.body || {}).includes("Pessoa Nova"), "a carteirinha antiga não mostra a pessoa nova", qr.body);
   const herdou = [];
   for (const [t, donos] of X.SAI_JUNTO) for (const d of donos) {
-    const n = Number(await escalar(`SELECT COUNT(*) FROM ${t} WHERE ${d} = @s`, { s: S }));
+    // (o aviso que a própria pessoa nova acabou de receber não é herança: conta só o do dono antigo)
+    const n = Number(await escalar(`SELECT COUNT(*) FROM ${t} WHERE ${d} = @s${t === "Notificacoes" ? " AND Mensagem = N'Do dono antigo'" : ""}`, { s: S }));
     if (n && !["SenhasPessoa", "SessoesAtivas"].includes(t)) herdou.push(`${t}: ${n}`);   // a senha e a sessão que a pessoa nova acabou de criar
   }
   ok(!herdou.length, "nenhuma linha do dono antigo na ficha nova", herdou);
+  const avisos = await q("SELECT Titulo, CriadaEm FROM Notificacoes WHERE DestinatarioMembroId = @s", { s: S });
+  const nasceu = (await um("SELECT CriadoEm FROM MembroReferencia WHERE MembroId = @s", { s: S })).CriadoEm;
+  ok(avisos.every((a) => a.CriadaEm >= nasceu), "e os avisos dela são de depois do cadastro", avisos);
   ok((await excluir("geral", [S])).status === 200 && await proxima() === S, "a ficha nova também pode ser excluída, e o número volta a ficar vago");
 
   console.log("== quem é a mais antiga ao juntar, agora que a pessoa nova recebe um número baixo ==");
@@ -260,7 +266,7 @@ async function principal() {
   ok(await proxima() !== saiu && (await excluir("geral", [saiu])).status === 409, "a matrícula de quem saiu pelo rol não fica vaga");
 
   console.log("== as corridas ==");
-  const vagas = []; { const usadas = new Set((await q("SELECT MembroId FROM MembroReferencia")).map((l) => l.MembroId)); for (let n = 1; vagas.length < 4; n++) if (!usadas.has(n)) vagas.push(n); }
+  const vagas = await L.vagas(4);
   const quatro = await disparar([1, 2, 3, 4].map((i) => ({ tipo: "cadastrar", nome: `Corrida ${"ABCD"[i - 1]}${i} Vaga E2E341`, cong })));
   ok(quatro.every((r) => r.status === 200) && quatro.map((r) => r.matricula).sort((a, b) => a - b).join() === vagas.join(), "quatro cadastros ao mesmo tempo: quatro números diferentes, os quatro menores vagos", quatro);
   for (const id of [934140, 934141, 934142, 934143, 934144, 934145]) await ficha(id, `Corrida ${id} E2E341`);

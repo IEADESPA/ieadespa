@@ -19,9 +19,10 @@ const cargosDaGeral = require("./cargosDaGeral");
 const regras = require("./estrutura");
 
 // as despesas da congregação (#137, migração 507): uma permissão própria no perfil, "despesas" (cadastra) ou "despesas_ver" (só vê), que não abre o Financeiro
-const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
+// #330 (30/12/2026): "financas_ver" é o Financeiro só para ver (o pastor de área, na área dele); o "financeiro" é o módulo inteiro
+const MODULOS = ["membros", "financeiro", "estrutura", "financas_ver", "despesas", "despesas_ver"];
 // o módulo da tela (r36) e a chave de acesso de hoje que as rotas conferem
-const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura", despesas: "despesas", despesas_ver: "despesas_ver" };
+const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura", financas_ver: "financeiro_ver", despesas: "despesas", despesas_ver: "despesas_ver" };
 const NIVEIS_COM_ACESSO = new Set(["CONGREGACAO", "AREA"]);
 const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 
@@ -30,8 +31,9 @@ const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 const soVeOCadastro = (cargo, nivel) => nivel === "AREA" && cargo === regras.CARGO_PASTOR_DE_AREA;
 function permissoesDosModulos(modulos, soVe = false) {
   const lista = new Set((Array.isArray(modulos) ? modulos : []).filter((m) => Object.prototype.hasOwnProperty.call(PERMISSAO_DO_MODULO, m)));
-  // o "despesas" já vê: com os dois (a tela não deixa), fica ele
+  // o módulo inteiro já vê: com os dois (a tela não deixa), fica ele
   if (lista.has("despesas")) lista.delete("despesas_ver");
+  if (lista.has("financeiro")) lista.delete("financas_ver");
   return MODULOS.filter((m) => lista.has(m)).map((m) => (soVe && m === "membros" ? "pessoas_ver" : PERMISSAO_DO_MODULO[m]));
 }
 

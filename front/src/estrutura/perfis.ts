@@ -10,11 +10,18 @@ export type DespesasDoPerfil = Extract<ModuloDoPerfil, "despesas" | "despesas_ve
 export const DESPESAS: readonly { readonly valor: DespesasDoPerfil; readonly rotulo: string }[] = [
   { valor: "despesas", rotulo: "Cadastra e acompanha" }, { valor: "despesas_ver", rotulo: "Só vê" }
 ];
-/** a ordem da tela e do servidor: os três módulos, depois as despesas */
-export const ORDEM: readonly ModuloDoPerfil[] = [...MODULOS.map((m) => m.chave), "despesas", "despesas_ver"];
+/** o Financeiro inteiro ou só para ver (#330, 30/12/2026: o pastor de área vê, sem lançar, as congregações da área dele); nunca os dois */
+export type FinanceiroDoPerfil = Extract<ModuloDoPerfil, "financeiro" | "financas_ver">;
+export const FINANCEIRO: readonly { readonly valor: FinanceiroDoPerfil; readonly rotulo: string }[] = [
+  { valor: "financeiro", rotulo: "Entra inteiro" }, { valor: "financas_ver", rotulo: "Só vê" }
+];
+export const financeiroDe = (lista: readonly ModuloDoPerfil[]): FinanceiroDoPerfil | null =>
+  lista.includes("financeiro") ? "financeiro" : lista.includes("financas_ver") ? "financas_ver" : null;
+/** a ordem da tela e do servidor: os três módulos, o Financeiro só para ver e as despesas */
+export const ORDEM: readonly ModuloDoPerfil[] = [...MODULOS.map((m) => m.chave), "financas_ver", "despesas", "despesas_ver"];
 export const despesasDe = (lista: readonly ModuloDoPerfil[]): DespesasDoPerfil | null =>
   lista.includes("despesas") ? "despesas" : lista.includes("despesas_ver") ? "despesas_ver" : null;
-export const nomeDoModulo = (m: ModuloDoPerfil): string => (m === "despesas" || m === "despesas_ver" ? "Despesas" : MODULOS.find((x) => x.chave === m)?.nome ?? m);
+export const nomeDoModulo = (m: ModuloDoPerfil): string => (m === "despesas" || m === "despesas_ver" ? "Despesas" : m === "financas_ver" ? "Financeiro" : MODULOS.find((x) => x.chave === m)?.nome ?? m);
 
 /** "na congregação", "na área", "na Geral" */
 export const NO_NIVEL: Record<NivelDoCargo, string> = { CONGREGACAO: "na congregação", AREA: "na área", GERAL: "na Geral" };
@@ -32,6 +39,13 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
     GERAL: ["Receber o repasse e dar o recibo", "O caixa único (espécie e Pix)", "O extrato da Cora", "O rateio dos 60% da Geral", "O Tesouro Geral e a Convenção",
       "Os centros de custo", "Quanto cada congregação tem na Geral", "Os saldos de abertura", "Os blocos da gráfica", "O contador (o ano numa linha)",
       "Os relatórios da igreja toda"]
+  },
+  // só para ler, e só nos cargos da congregação e da área (o cargo da Geral que só vê tem o papel dele)
+  financas_ver: {
+    CONGREGACAO: ["Os dízimos e as ofertas da congregação (as folhas do bloco)", "Os repasses e os recibos da Geral", "O mural dos dizimistas", "Os relatórios da congregação"],
+    AREA: ["Os dízimos e as ofertas de cada congregação da área (as folhas do bloco)", "Os repasses das congregações da área", "O mural das congregações da área",
+      "Os relatórios da área"],
+    GERAL: []
   },
   // as despesas não entram no cargo da Geral (a Tesouraria Geral aceita e paga pelo Financeiro)
   despesas: {
@@ -78,10 +92,11 @@ export function oQueNaoVe(nivel: NivelDoCargo, comFinanceiro: boolean, soVeOFina
 
 /** "Membros e Estrutura", "os 3 módulos", "Financeiro", "nenhum módulo"; com o que só vê: "Membros e Estrutura · vê o Financeiro" */
 export function resumoDosModulos(lista: readonly ModuloDoPerfil[], soVe: readonly ModuloDoPerfil[] = []): string {
-  const ve = soVe.length ? ` · vê o ${soVe.map(nomeDoModulo).join(" e o ")}` : "";
+  const vistos = lista.includes("financas_ver") ? ["financas_ver" as const, ...soVe] : soVe;
+  const ve = vistos.length ? ` · vê o ${vistos.map(nomeDoModulo).join(" e o ")}` : "";
   // as despesas vêm à parte: "Membros e Estrutura · as despesas", "Financeiro · vê as despesas", "só as despesas"
   const desp = despesasDe(lista);
-  const tres = lista.filter((m) => m !== "despesas" && m !== "despesas_ver");
+  const tres = lista.filter((m) => MODULOS.some((x) => x.chave === m));
   if (!desp) return resumoSo(tres) + ve;
   const oQue = desp === "despesas" ? "as despesas" : "vê as despesas";
   return (tres.length ? `${resumoSo(tres)} · ${oQue}` : `só ${oQue}`) + ve;

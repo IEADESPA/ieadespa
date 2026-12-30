@@ -51,8 +51,14 @@ async function totalDespesasDoMes(pool, departamentoId, mes, ano) {
 }
 
 module.exports = async function (context, req) {
-  const usuario = auth.exigirPermissao(req, context, "tesouraria_departamental");
-  if (!usuario) return;
+  const sessao = auth.exigirPermissao(req, context, "tesouraria_departamental");
+  if (!sessao) return;
+  // o cargo de um departamento abre só o dele; sem departamento, só o nível geral (o "só ver" do Financeiro na área é das congregações dela, #330)
+  const usuario = auth.restringirVisao(sessao, (c) => !!c.departamentoId || c.escopoCongregacoes === "TODAS");
+  if (!usuario) {
+    context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
+    return;
+  }
 
   const pool = await getPool();
   const acao = context.bindingData.acao;

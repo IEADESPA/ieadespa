@@ -241,7 +241,8 @@ function cargoQueAcabou(m, hoje) {
   const rotulo = regras.rotuloDoCargo({ nome: m.cargo, posicoes: m.posicoes }, m.posicao);
   const lugarDe = m.escopoTipo === "AREA" ? `da ${m.lugar}` : `de ${m.lugar}`;
   const cargo = `${rotulo.replace(/ (da|de) área$/i, "")} ${lugarDe}`;
-  const mods = ["membros", "financeiro", "estrutura"].filter((x) => (m.modulos || []).includes(x)).map((x) => NOME_DO_MODULO[x]);
+  const doCargo = (m.modulos || []).map(regras.moduloDaTela);
+  const mods = ["membros", "financeiro", "estrutura"].filter((x) => doCargo.includes(x)).map((x) => NOME_DO_MODULO[x]);
   const juntos = mods.length <= 1 ? mods[0] : `${mods.slice(0, -1).join(", ")} e ${mods[mods.length - 1]}`;
   const menu = mods.length ? ` ${maiuscula(juntos)} ${lugarDe} ${mods.length === 1 ? "saiu" : "saíram"} do seu menu.` : "";
   return {

@@ -176,6 +176,8 @@ function recusaDoTempo(nome, sexo, dataAdmissao, tempo) {
 // semDirigente (só na diretoria da congregação: o cargo de dirigente vago hoje) }.
 const CARGO_DIRIGENTE = "Dirigente";
 const CARGO_PASTOR_DE_AREA = "Pastor de área";
+// #330: o "financas_ver" do perfil (o Financeiro só para ver, migração 510) é o Financeiro nas telas que dizem em que módulo o cargo entra
+const moduloDaTela = (modulo) => (modulo === "financas_ver" ? "financeiro" : modulo);
 const concessaoGeral = (c) => !!c && c.nivel === "GLOBAL" && c.escopoCongregacoes === "TODAS";
 // OS CARGOS DA GERAL DÃO O ACESSO DA GERAL (#242, 22/12/2026): só põe quem, na mesma concessão da Geral, também tem a permissão de dar acesso ("permissoes").
 // Só com a Estrutura, a pessoa daria a outra um acesso maior que o dela.
@@ -314,4 +316,4 @@ function marcarQuemTira(diretoria, cargos, concessoes, nivelDoCargo, congregacoe
 }
 
 module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
-  podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, MESES_PARA_CONFERIR };
+  podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, moduloDaTela, MESES_PARA_CONFERIR };

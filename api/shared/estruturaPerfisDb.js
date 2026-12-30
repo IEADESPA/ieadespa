@@ -14,7 +14,8 @@ const cargosDaGeral = require("./cargosDaGeral");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 // as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
-const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
+// e "financas_ver" (#330, migração 510): o Financeiro só para ver, também só nesses cargos
+const MODULOS = ["membros", "financeiro", "estrutura", "financas_ver", "despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const SEM_ACESSO = { permissoes: [], modulos: [], soVe: [] };
 const papelDoCargo = (c) => (c.Nivel === "GERAL" ? (cargosDaGeral.doCargo(c.Nome) || {}).papel || null : null);

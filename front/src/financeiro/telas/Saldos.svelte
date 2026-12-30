@@ -205,7 +205,7 @@
     <div class="ab-cab"><h2>O saldo de abertura de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
     {#if a}<strong class="grande" class:verm={a.valor < 0}>{saldoTexto(a.valor)}</strong>{/if}
     {#each linhasDoCartao(a) as [rot, v] (rot)}<div class="lin"><span>{rot}</span><span class="v">{v}</span></div>{/each}
-    <p class="nota">É a 1ª linha do extrato. Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>
+    <p class="nota">{a?.situacao === "VALE" ? "É a 1ª linha do extrato." : "Não vale: não entra no extrato."} Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>
   </section>
 {/snippet}
 
@@ -251,7 +251,7 @@
       {#snippet oExtrato()}{@render extratoLocal(local, true)}{/snippet}
       {#snippet aoLado()}{#if celular}
         {#if local.abertura}{@render cartaoAbertura(local)}{/if}
-        {@render ajuda("O saldo de abertura é a 1ª linha.", "Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre.")}
+        {@render ajuda("O saldo de abertura é a 1ª linha.", "Quem lança é a Tesouraria Geral; dali para a frente, o extrato de sempre.")}
       {:else}{@render ladoDireito(local)}{/if}{/snippet}
       {#if !celular}
         <header class="cab-pag">

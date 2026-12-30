@@ -132,7 +132,7 @@ module.exports = async function provarDepartamentos(f) {
   ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não pode gastar"),
     "geral: o livro: o título, o voltar e o saldo de agora", t.slice(0, 300));
   let tb = await tabela(s.page);
-  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura conferido pelo Conselho Fiscal 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
+  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura lançado pela Tesouraria Geral 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
     "geral: o livro como o extrato do r27 (o saldo de abertura na 1ª linha, sem sinal; o saldo depois de cada linha; comprovante e estornar)", tb);
   ok(await s.page.evaluate(() => { const f = document.querySelectorAll("#financeiroRaiz .fila:not(.cab)"); return f[0].classList.contains("abr") && !f[1].classList.contains("abr"); }), "geral: a linha do saldo de abertura em destaque");
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila")].find((x) => x.textContent.includes("aluguel do ônibus")).querySelectorAll(".val.verm, .val.sai").length === 2),
@@ -273,7 +273,7 @@ module.exports = async function provarDepartamentos(f) {
   await abrirCentro(s, "União de Mocidade");
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
-  ok(t.startsWith("O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
+  ok(t.startsWith("O livro começa no saldo de abertura É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · lançado pela Tesouraria Geral 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
     && t.endsWith("Lançar uma entrada ou uma saída") && voltar, "celular: o livro (o dia na linha de baixo, sem a coluna do saldo) e o botão de lançar, com o voltar", t.slice(0, 300));
   await clicarTexto(s.page, "Lançar uma entrada ou uma saída");
   t = await textoTela(s.page);

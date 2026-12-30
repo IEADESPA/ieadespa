@@ -28,9 +28,8 @@ virando código (há texto de ataque nos nomes e nas observações).
   gerais (r21-tesouro, opção 1), o livro de cada centro (o extrato do r27), o cartão de lançar a entrada e a saída (o do
   r21-caixa, passo 3, com a foto obrigatória na saída) e o cartão do motivo para estornar. A Tesouraria Geral lança; o
   Conselho Fiscal só vê; a área e a congregação não têm o item no menu e, abrindo de fora, veem a recusa do servidor.
-- **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também o grupo dos 8 no saldo de abertura (a
-  3ª lista, o formulário dos 8 com um comprovante, a soma) e a conferência única do Conselho Fiscal, no notebook e no
-  celular (`grupo: true` nos dados).
+- **`SO=aberturas`** (`prova-aberturas.js`, dados em `dados-aberturas.js`): também os departamentos e as secretarias,
+  um por vez (#313), o estorno com o motivo e o Conselho Fiscal, que só vê, no notebook e no celular.
 - **`SO=saldos`** (`prova-saldos.js`, dados em `dados-saldos.js`): também o dinheiro deles na conta geral (o r26 da
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".

@@ -36,6 +36,7 @@ const retrato = async () => JSON.stringify(await Promise.all(["Congregacoes", "F
   const token = L.sessao(JOAO, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura"], sid: crypto.randomUUID() });
   const abrir = (nome) => chamarRota("EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao: "nova" }, token, corpo: { nome, areaId: area, abertaEm: "2027-01-05", senha: SENHA } });
   await aplicarMigracao200();   // o deploy: as congregações que já existem têm o centro
+  await L.aplicarMigracao(237);   // o saldo de abertura vale direto (#313)
 
   console.log("== abrir a congregação cria o centro de custo dela ==");
   let r = await abrir(NOVA);

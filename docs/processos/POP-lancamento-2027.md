@@ -8,9 +8,9 @@
   31/12/2026, com o extrato ou a planilha do fechamento; os blocos de recibo da gráfica; o celular ou o notebook com a
   chave do aparelho de quem é da Geral.
 - **Passo a passo:** um dia por vez, nas seções abaixo. Faça na ordem. **Confira** antes de passar ao passo seguinte.
-- **Saídas:** os membros no sistema, a diretoria de 2027 com acesso, os saldos de abertura valendo e o primeiro repasse com
+- **Saídas:** os membros no sistema, a diretoria de 2027 com acesso, os saldos de abertura que já tiverem o valor e o primeiro repasse com
   recibo.
-- **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; os saldos passam pelo Conselho Fiscal; tudo o que se
+- **Controles (quem confere/aprova):** cada passo tem o seu "Confira"; cada saldo tem o seu comprovante; tudo o que se
   faz fica registrado, com quem fez e quando.
 - **Indicador:** quantas pessoas com cargo entraram até 05/01 e quantos repasses de janeiro têm recibo.
 - **Última revisão:** 29/12/2026, com as atualizações do sistema de 29/12.
@@ -73,7 +73,7 @@ O passo a passo inteiro está na seção de 30/12.
 7. **Cada pessoa digita a própria senha.** Ninguém anota nem manda senha em grupo.
 8. **A ordem de cada pessoa:** junte as fichas repetidas **antes** de completar e de pôr no cargo; transfira **antes** do cargo;
    complete a ficha; e só então ponha no cargo.
-9. **Reuniões no sistema, por enquanto, não.** O cargo posto na Estrutura dá o acesso e o voto nos saldos. Mas a reunião ainda não lê esse
+9. **Reuniões no sistema, por enquanto, não.** O cargo posto na Estrutura dá o acesso. Mas a reunião ainda não lê esse
    cargo: ela só lê os nomes de **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. Sem os nomes lá, ela conta a igreja toda e marca
    falta em quem não é do órgão. Por isso:
    - **Diretoria e Conselho Fiscal:** não abra reunião no sistema. Faça a ata no papel até o suporte avisar que o conserto saiu (#282 e
@@ -154,7 +154,6 @@ As duas têm dado pessoal e não vão por e-mail nem por conversa. A lista é a 
 - **Veja também as cadeiras de 2026** em **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. Se a cadeira da Diretoria ou do Conselho
   Fiscal está aberta com **outra pessoa**, o sistema não deixa pôr a de 2027. Se quem está lá é a mesma pessoa, não precisa fazer nada.
 - Resolva o que ficou de ontem. Não deixe congregação nova, nome de congregação nem planilha para o dia 30.
-- Combine com o Conselho Fiscal a conferência dos saldos em 02/01, com o aparelho de cada um na mão.
 - **Vai ou não vai:** à noite, o Presidente decide. **Só vai** se os dois da Geral entram, a planilha está conferida, a prévia
   de 28/12 bateu e a lista de congregações está completa. Se faltar um desses, a importação passa para o dia 31.
 
@@ -269,7 +268,7 @@ No cadastro, escreva a **data de entrada verdadeira**, a do sistema pago: é del
    partir de 01/01/2027. Quem não tem celular aceita na secretaria: **Estrutura › Diretoria › Termos de posse › Aceite no balcão**.
    Os cargos da Geral não têm termo para aceitar: a pessoa só cria a senha.
 
-**O Tesoureiro Geral e o Conselho Fiscal se põem só na Estrutura,** como os outros. O acesso e o voto nos saldos vêm com o cargo, em
+**O Tesoureiro Geral e o Conselho Fiscal se põem só na Estrutura,** como os outros. O acesso vem com o cargo, em
 01/01. Não é preciso mexer em Permissões. Duas regras: quem é da Diretoria não pode ser do Conselho Fiscal, nem quem é parente
 até o 2º grau de alguém da Diretoria (marido ou mulher, filho, irmão, neto, sogro, cunhado). O
 sistema só percebe o parentesco que está cadastrado: confiram vocês também.
@@ -349,18 +348,17 @@ dezembro, o tesoureiro novo ainda não está na lista de **Entregue a**: escolha
 
 ## 31/12, quinta-feira: os saldos e a virada
 
-1. O Secretário Geral abre **Finanças › Contas e bancos › Saldos de abertura** e lança o que cada conta tinha no fim do dia 31/12, com o
-   comprovante: os gerais, os departamentos e secretarias, e as congregações que começam em janeiro. Quem devia vai como
-   **Negativo (devia)**.
-2. **Confira:** cada um aparece com "Conselho Fiscal: 0 de 3". O saldo ainda não vale: vale depois da conferência, em 02/01.
-   Lançou errado? O Conselho devolve em 02/01, e a Tesouraria Geral lança de novo.
+1. **Lançar os saldos hoje não é obrigatório.** O Financeiro abre em janeiro sem nenhum saldo, e cada um entra no dia em que o valor
+   estiver à mão, um por vez. O que já estiver pronto, o Secretário Geral lança em **Finanças › Contas e bancos › Saldos de abertura**: o
+   que a conta tinha no fim do dia 31/12, com o comprovante. Quem devia vai como **Negativo (devia)**.
+2. **Confira:** o saldo aparece com "Vale" assim que é lançado. Lançou errado? Toque em **Estornar**, escreva o motivo e lance de novo.
 3. O culto de 31/12 **não** entra como lançamento: já está no saldo de abertura.
 4. **Até a meia-noite** ninguém tem o acesso do cargo posto na Estrutura, nem o Tesoureiro Geral e o Conselho Fiscal. Não é defeito:
    ele começa sozinho em 01/01.
 5. **Falta entregar senha?** Leve as provisórias ao culto da virada.
 
-**Se o fechamento de uma congregação não estiver pronto,** deixe-a para depois. Não invente valor: cada uma pode começar em
-um dia.
+**Se o valor de uma congregação, de um departamento ou de uma secretaria não estiver pronto,** deixe para depois. Não invente valor. Sem o
+saldo, a congregação já lança e manda o repasse; só a despesa comum espera entrar o primeiro dinheiro.
 
 ## 01/01, sexta-feira: o primeiro dia
 
@@ -399,12 +397,11 @@ fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site
 | Ninguém entra no Wi-Fi da igreja, mas entra pelo 4G | Muita gente errou a senha na mesma internet, e o sistema a segurou. Passem todos para a internet do celular, que funciona na hora. O Wi-Fi volta em 15 minutos na primeira vez; se travar de novo, em 1 hora, depois 4 e 24 horas. A senha provisória não destrava o Wi-Fi. **Para evitar: não ponha todo mundo para entrar ao mesmo tempo no mesmo Wi-Fi** |
 | Alguém vê o que não devia | **Pare** o uso dessa conta e chame o suporte na hora |
 
-## 02/01, sábado: o Conselho Fiscal
+## 02/01, sábado: a véspera do primeiro culto
 
-1. Cada titular abre **Finanças › Contas e bancos › Saldos de abertura**, toca no saldo, abre o comprovante e escolhe **Confere: confirmo** ou
-   **Não confere: devolver**, com o motivo.
-2. **Confira:** com 2 dos 3 votos, o saldo aparece em **Já valem**.
-3. Saldo devolvido: a Tesouraria Geral corrige e lança de novo. Saldo que já vale só se corrige com estorno.
+Não há voto nos saldos de abertura: o saldo vale quando a Tesouraria Geral lança. Cada titular do Conselho Fiscal pode abrir
+**Finanças › Contas e bancos › Saldos de abertura** para ver os que já entraram, com o comprovante. Achou um valor errado? Avise a Tesouraria
+Geral, que estorna com o motivo e lança o certo.
 
 ## 03/01, domingo: o primeiro culto
 

@@ -203,9 +203,9 @@ const PERFIS = {
   area: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   local: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // o Conselho Fiscal (o Paulo Mendes do desenho r27, de mentira): só a permissão do Conselho Fiscal
-  conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "GLOBAL", authGeral: "1", authPermissoesGerais: JSON.stringify(["conselho_fiscal"]) },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
-  localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "GLOBAL", authGeral: "1", authPermissoesGerais: JSON.stringify(["conselho_fiscal"]) },
   // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral

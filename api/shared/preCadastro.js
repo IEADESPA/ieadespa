@@ -47,6 +47,9 @@ const PENDENCIAS = {
 };
 
 const MSG = {
+  // o teto do dia (#338): quem envia pelo site fica sabendo o que fazer
+  LIMITE_DO_DIA: "Hoje já recebemos muitos cadastros pelo site. Tente de novo amanhã ou procure a secretaria da sua congregação.",
+  VARIOS_INVALIDO: "Escolha de 1 a 200 cadastros que vieram pelo site.",
   RECEBIDO: "Recebemos o seu cadastro. A secretaria da congregação vai conferir e falar com você.",
   // quem completou pelo link do e-mail: a mesma resposta em todos os casos; nenhum e-mail sai depois dela (#281)
   COMPLETOU: "Recebemos o seu cadastro. A secretaria da sua congregação vai conferir e falar com você: é ela quem passa a matrícula do primeiro acesso.",

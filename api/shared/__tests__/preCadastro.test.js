@@ -301,8 +301,24 @@ describe("o formulário do site (PreCadastroSite)", () => {
     expect(r.status).toBe(429);
     expect(r.headers["Retry-After"]).toBe("600");
     expect(ch.processar).toBe(0);
-    expect(ch.opcoesGravar).toMatchObject({ porConexaoHora: 300, totalHora: 600, consentimento: regras.CONSENTIMENTO });
+    expect(ch.opcoesGravar).toMatchObject({ porConexaoHora: 300, totalHora: 600, tetoDia: 1500, consentimento: regras.CONSENTIMENTO });
     expect(ch.opcoesGravar.origemHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+  test("o teto do dia (#338): 429 com o recado de tentar amanhã ou procurar a secretaria", async () => {
+    const h = comChave();
+    const ch = preparar(null, { limite: true, doDia: true });
+    const r = await chamar(hSite, { corpo: valido(), headers: h });
+    expect([r.status, r.body.mensagem, ch.processar]).toEqual([429, regras.MSG.LIMITE_DO_DIA, 0]);
+    expect(regras.MSG.LIMITE_DO_DIA).toMatch(/amanhã ou procure a secretaria da sua congregação/);
+  });
+  test("a marca de conferir com atenção (#338): só o true do site marca, e a resposta é a mesma", async () => {
+    const h = comChave(), respostas = [];
+    for (const [conferirAtencao, marca] of [[true, true], [false, false], [undefined, false], ["true", false], [1, false]]) {
+      const ch = preparar({ sucesso: true, situacao: "PENDENTE", pendencias: ["VEIO_DO_SITE"] });
+      respostas.push(JSON.stringify(await chamar(hSite, { corpo: valido({ conferirAtencao }), headers: h })));
+      expect(ch.opcoesGravar.conferirAtencao).toBe(marca);
+    }
+    expect(new Set(respostas).size).toBe(1);
   });
   test("a gravação que falha (banco fora): 500, sem 'recebemos' falso", async () => {
     const h = comChave();
@@ -391,6 +407,23 @@ describe("a fila (PreCadastros)", () => {
     expect(vista.body.preCadastro.podeResolver).toBe(false);
     const local = await chamar(hFila, { corpo: { motivo: "teste" }, binding: { id: "77", acao: "descartar" }, headers: { "x-auth-token": tokenDe() } });
     expect(local.body.sucesso).toBe(true);
+  });
+  test("descartar vários (#338): a resposta de cada resultado; sem a permissão, 'não existe'; 'varios' só vale para descartar", async () => {
+    const varios = (r, token = tokenDe(), acao = "descartar") => {
+      const visto = [];
+      mockPdb.descartarVarios = async (_p, _v, o) => { visto.push(o); return r; };
+      return chamar(hFila, { corpo: { itens: [{ id: 1, versao: "2" }], motivo: "Cadastro falso" }, binding: { id: "varios", acao }, headers: { "x-auth-token": token } }).then((x) => [x.status, x.body, visto]);
+    };
+    const [st, corpo, visto] = await varios({ sucesso: true, descartados: 3, ficaram: 1 });
+    expect([st, corpo]).toEqual([200, { sucesso: true, descartados: 3, ficaram: 1 }]);
+    expect(visto[0]).toMatchObject({ itens: [{ id: 1, versao: "2" }], motivo: "Cadastro falso" });
+    expect((await varios({ sucesso: false, conflito: true, mensagem: "x" }))[0]).toBe(409);
+    expect((await varios({ sucesso: false, proibido: true, mensagem: "x" }, tokenArea()))[0]).toBe(403);
+    expect((await varios({ sucesso: false, mensagem: "x" })).slice(0, 2)).toEqual([200, { sucesso: false, mensagem: "x" }]);
+    for (const [token, acao] of [[tokenMembro(), "descartar"], [tokenDe(), "aceitar"], [tokenDe(), "completar"]]) {
+      const r = await varios({ sucesso: true }, token, acao);
+      expect([r[1], r[2]]).toEqual([{ sucesso: false, mensagem: regras.MSG.NAO_EXISTE }, []]);
+    }
   });
   test("fora do escopo: a mesma resposta de 'não existe'", async () => {
     mockPdb.lerPreCadastro = async () => linha({ CongregacaoNome: "Jardim Real", Situacao: "PENDENTE" });

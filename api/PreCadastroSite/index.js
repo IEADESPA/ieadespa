@@ -33,12 +33,15 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 // não espera o tempo fixo, como o 400 e o 429: não depende do CPF nem de quem já é da Igreja
 const matriculaNova = require("../shared/matriculaNova");
 const { ordemPorNumero } = require("../shared/ordemCongregacoes");
+const { avisarPertoDoLimite } = require("../shared/avisoCadastrosDoSite");
 
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 // Os números (28/12/2026): 200 pessoas no mesmo Wi-Fi do templo no primeiro domingo, com metade de folga = 300 por conexão; uma conexão sozinha não passa da
 // metade do total = 600. No banco: 600 envios x 21 pedidos = 12.600 por hora, uns 3,5 por segundo
 const POR_CONEXAO_HORA = 300;
 const TOTAL_HORA = 600;
+// O teto do dia de Belém, das 0h às 24h (#338, decisão de 30/12/2026): muito acima do que a Igreja espera num dia. Para mudar, é só este número
+const TETO_DIA = 1500;
 const FOLGA_MS = 300;   // entre o fim do prazo do trabalho e a resposta: o banco confirma (ou desfaz) o último passo e a resposta sai no tempo fixo
 const tempoFixo = () => { const v = Number(process.env.PRE_CADASTRO_SITE_MIN_MS); return Number.isFinite(v) && v >= 0 ? Math.min(v, 20000) : 3000; };
 const dormirAte = (instante) => new Promise((r) => setTimeout(r, Math.max(0, instante - Date.now())));
@@ -57,7 +60,8 @@ async function receber(context, dados, corpo, ate, estado) {
     const cong = await pdb.lerCongregacao(() => pdb.pedidoNoPrazo(pool, ate), dados.congregacaoId);
     if (!cong || !cong.ativa) return { status: 400, body: { sucesso: false, mensagem: "Escolha uma congregação da lista." } };
     const gravado = await pdb.inserirDoSite(pool, dados, { envioId: corpo.envioId, consentimento: regras.CONSENTIMENTO, origemHash: pdb.hashOrigem(corpo.origemVisitante),
-      porConexaoHora: POR_CONEXAO_HORA, totalHora: TOTAL_HORA, ate });
+      conferirAtencao: corpo.conferirAtencao === true, porConexaoHora: POR_CONEXAO_HORA, totalHora: TOTAL_HORA, tetoDia: TETO_DIA, ate });
+    if (gravado.limite && gravado.doDia) return { status: 429, body: { sucesso: false, mensagem: regras.MSG.LIMITE_DO_DIA }, extra: { "Retry-After": "3600" } };
     if (gravado.limite) return { status: 429, body: { sucesso: false, mensagem: "Recebemos muitos cadastros agora. Tente de novo daqui a pouco." }, extra: { "Retry-After": "600" } };
     estado.gravado = gravado.id;
     if (!gravado.avaliado) {
@@ -67,6 +71,7 @@ async function receber(context, dados, corpo, ate, estado) {
         else registrar("error", `[PreCadastroSite] processar o pré-cadastro ${gravado.id}:`, e && e.stack ? e.stack : e);
       }
     }
+    await avisarPertoDoLimite(pool, { doDia: gravado.doDia, teto: TETO_DIA, hojeISO: hojeBrasilia(), log: { error: (...m) => registrar("error", ...m) } });
     return { recebido: true };
   } catch (e) {
     if (foraDoPrazo(e)) return { naoCoube: true };

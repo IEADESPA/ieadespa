@@ -4,7 +4,7 @@
   import Cartao from "../../comum/Cartao.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Linha from "./Linha.svelte";
-  import CampoSenha from "./CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { lerInicio } from "../estado.svelte";

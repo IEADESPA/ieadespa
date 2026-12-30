@@ -8,7 +8,7 @@
   import Botao from "../../comum/Botao.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Vai from "../../comum/Vai.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import Mais from "../partes/Mais.svelte";
   import NumeracaoNova from "../partes/NumeracaoNova.svelte";
   import { pedir, avisarFalha } from "../../comum/api";

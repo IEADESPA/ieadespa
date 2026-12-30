@@ -2,6 +2,7 @@
 // (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
+const regrasExcluir = require("../../api/shared/excluirFicha.js");   // #341: a data, o limite e os motivos de verdade
 
 // "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila diz o dia de quem
 // entrou sozinho por decididoEm
@@ -106,8 +107,19 @@ function responder(estado, metodo, u, corpo) {
       return json({ resumo: resumo(id ? estado.congs.filter((c) => String(c.congregacaoId) === id) : estado.congs) });
     }
     const mat = q("matricula");
-    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS;
+    const PESSOAS_AGORA = PESSOAS.filter((x) => !(estado.excluidas || []).includes(x.membroId));
+    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS_AGORA;
     return json({ itens, total: itens.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
+  }
+  // #341: excluir a ficha que não devia ter entrado (a rota de verdade só responde à Geral; com `semExclusao`, o prazo já passou)
+  if (p === "/excluir-fichas") {
+    registra();
+    const base = { sucesso: true, pode: !estado.semExclusao, ate: regrasExcluir.ATE, maximo: estado.maximoExcluir || regrasExcluir.MAXIMO, motivos: regrasExcluir.MOTIVOS };
+    const nomes = (ids) => ids.map((id) => ({ membroId: id, nome: (PESSOAS.find((x) => x.membroId === id) || { nome: "Pessoa Teste " + id }).nome, congregacao: "Vila Nova", impede: (estado.seguram || {})[id] || [] }));
+    if (metodo === "GET") return json(q("ids") && base.pode ? { ...base, fichas: nomes(regrasExcluir.lerMatriculas(q("ids"))) } : base);
+    if (corpo.senha !== "senha-de-mentira") return json({ sucesso: false, mensagem: "Senha errada. Confira e tente de novo." }, 422);
+    estado.excluidas = corpo.matriculas;
+    return json({ sucesso: true, excluidas: corpo.matriculas, ficam: [] });
   }
   let m = /^\/pessoas\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json({ cpf: q("ver") === "cpf" ? "123.456.789-09" : null }); }

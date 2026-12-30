@@ -15,8 +15,9 @@ const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 // ---- por onde se entra ----
 function estado(sessao) {
   const soVer = rodar("financeiro/soVer.ts", ["soVeAsPermissoes"]);
+  const nivel = rodar("financeiro/nivel.ts", ["nivelDaPessoa"]);
   return rodar("financeiro/estado.svelte.ts", ["nav", "zerarModulo", "inicioDoNivel", "menuDoNivel", "itemDoMenu", "itemDe", "lerRota", "irItem"],
-    { $state: (x) => x, ponte: () => ({ sessao: () => sessao }), document: { querySelector: () => null }, ...soVer });
+    { $state: (x) => x, ponte: () => ({ sessao: () => sessao }), document: { querySelector: () => null }, ...soVer, ...nivel });
 }
 const S = (o) => ({ geral: false, nivel: "CONGREGACAO", permissoes: ["financeiro"], ...o });
 

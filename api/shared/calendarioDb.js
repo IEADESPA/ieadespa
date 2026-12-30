@@ -99,7 +99,7 @@ async function atualizarTipo(pool, { tipoId, dados, ativo, membroId }) {
 // Congregações e Áreas num formato que o motor entende (areaDe) e que o escopo
 // de quem propõe consulta.
 async function carregarContextoTerritorial(pool) {
-  const congregacoes = (await pool.request().query(`SELECT CongregacaoId, Nome, Slug, AreaId, Ativa FROM Congregacoes`)).recordset;
+  const congregacoes = (await pool.request().query(`SELECT CongregacaoId, Nome, Slug, AreaId, Ativa FROM Congregacoes WHERE ExcluidaEm IS NULL`)).recordset;
   const areas = (await pool.request().query(`SELECT AreaId, Nome FROM Areas`)).recordset;
   const mapa = new Map(congregacoes.map(c => [c.CongregacaoId, { id: c.CongregacaoId, nome: c.Nome, nomePublico: removerPrefixoNumerico(c.Nome), slug: c.Slug, areaId: c.AreaId, ativa: !!c.Ativa }]));
   const mapaAreas = new Map(areas.map(a => [a.AreaId, a.Nome]));

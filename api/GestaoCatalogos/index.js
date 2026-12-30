@@ -143,6 +143,7 @@ const CATALOGOS = {
   },
   congregacoes: {
     tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId",
+    filtroDaLista: "ExcluidaEm IS NULL",   // #333: a congregação excluída não aparece em lista nenhuma (quem a vê é a Estrutura, em Áreas e números)
     // Endereço/bairro/cidade/estado/horário/mapa (v075, vC.2): campos que só
     // existiam soltos na coleção "congregacoes" do Directus (site
     // institucional) — viram fonte única aqui. NomePastor propositalmente
@@ -422,7 +423,7 @@ async function buscarPorId(pool, config, id) {
 }
 
 async function listar(pool, config) {
-  const result = await pool.request().query(`SELECT * FROM ${config.tabela}`);
+  const result = await pool.request().query(`SELECT * FROM ${config.tabela}${config.filtroDaLista ? ` WHERE ${config.filtroDaLista}` : ""}`);
   const itens = result.recordset.map(linha => paraJson(config, linha));
   return config.enriquecer ? await config.enriquecer(pool, itens) : itens;
 }

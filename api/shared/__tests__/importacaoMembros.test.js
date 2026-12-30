@@ -123,6 +123,17 @@ describe("cada linha", () => {
     const p = preparar(["1;;IEADESPA - Vila Nova", "2;Ana;IEADESPA - Lugar Nenhum", "3;Bia;IEADESPA - Fechada Antiga", "4;Caio;IEADESPA - Duplicada"]);
     expect(p.linhas.map((l) => l.problemas)).toEqual([["SEM_NOME"], ["CONGREGACAO_NAO_ENCONTRADA"], ["CONGREGACAO_INATIVA"], ["CONGREGACAO_AMBIGUA"]]);
   });
+  // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém; a pessoa fica de fora, com o aviso claro
+  test("a congregação excluída do sistema: a pessoa fica de fora, com o motivo e o aviso; o mesmo nome numa aberta, vale a aberta", () => {
+    const congregacoes = r.mapaDeCongregacoes([{ congregacaoId: 1, nome: "Vila Nova", ativa: true }, { congregacaoId: 6, nome: "Beira Rio", ativa: false, excluida: true },
+      { congregacaoId: 7, nome: "Monte Belo", ativa: false, excluida: true }, { congregacaoId: 8, nome: "Monte Belo", ativa: true }]);
+    const prep = r.prepararArquivo([CAB, "1;Ana;IEADESPA - Beira Rio", "2;Bia;IEADESPA - Monte Belo", "3;Caio;IEADESPA - Vila Nova"].join("\r\n"), { congregacoes, hojeISO: HOJE });
+    expect(prep.linhas.map((l) => [l.problemas, l.dados.congregacaoId])).toEqual([[["CONGREGACAO_EXCLUIDA"], null], [[], 8], [[], 1]]);
+    expect(r.linhaParaLista(prep.linhas[0]).motivos[0]).toContain("foi excluída do sistema");
+    r.classificar(prep.linhas, { existentes: [], maiorMatriculaSistema: 0 });
+    const aviso = r.resumir(prep, { maiorMatriculaSistema: 0 }).avisosGerais.find((a) => a.codigo === "CONGREGACAO_EXCLUIDA");
+    expect(aviso.texto).toMatch(/^1 pessoa está numa congregação que foi excluída do sistema e fica de fora/);
+  });
   test("o valor estragado não impede: a pessoa entra SEM ele, com o aviso (CPF inválido, data impossível, sexo, estado civil, e-mail, celular)", () => {
     const p = preparar(["9;Davi;IEADESPA - Monte Sião;X;31/02/1990;NOIVO;davi@;123;;;12345678900"]);
     expect(p.linhas[0].problemas).toEqual([]);

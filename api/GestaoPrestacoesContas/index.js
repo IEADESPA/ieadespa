@@ -47,7 +47,7 @@ module.exports = async function (context, req) {
       // algo, senão quem nunca prestou contas simplesmente some da listagem
       // em vez de aparecer "EM ATRASO".
       const request = pool.request().input("mes", sql.Char(7), mesReferencia);
-      let where = "1=1";
+      let where = "c.ExcluidaEm IS NULL";
       if (filtroCong.id) { request.input("cong", sql.Int, filtroCong.id); where += " AND c.CongregacaoId = @cong"; }
       const result = await request.query(`
         SELECT c.CongregacaoId AS congregacaoId, c.Nome AS congregacaoNome,

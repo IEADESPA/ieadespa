@@ -245,6 +245,9 @@ const PROBLEMAS = Object.freeze({
   NOME_INVALIDO: "O nome tem caracteres que não podem ser usados ou passa de 200 letras",
   CONGREGACAO_NAO_ENCONTRADA: "A congregação não existe no sistema (confira o nome)",
   CONGREGACAO_INATIVA: "A congregação está desativada no sistema",
+  // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém
+  CONGREGACAO_EXCLUIDA: "A congregação foi excluída do sistema: corrija a congregação na planilha, ou peça à Secretaria Geral para trazê-la de volta em Estrutura, "
+    + "Áreas e números",
   CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome",
   SEM_CONGREGACAO: "Sem congregação (no arquivo: GERAL ou vazio): fica de fora. Ponha a congregação na planilha e faça a prévia de novo, ou continue sem esta linha",
   COLUNAS_A_MAIS: "A linha tem mais colunas que o cabeçalho (um ';' no meio de um nome?)",
@@ -324,8 +327,10 @@ function lerLinha(celulas, mapa, { congregacoes, hojeISO, colunasCabecalho }) {
   const k = chaveDaIgreja(cel("igreja"));
   if (!k || k === "GERAL") problemas.push("SEM_CONGREGACAO");
   else {
-    const achadas = (congregacoes && congregacoes.get(k)) || [];
-    if (!achadas.length) problemas.push("CONGREGACAO_NAO_ENCONTRADA");
+    const todas = (congregacoes && congregacoes.get(k)) || [];
+    const achadas = todas.filter((c) => !c.excluida);   // o mesmo nome numa aberta e numa excluída: vale a aberta
+    if (!achadas.length && todas.length) problemas.push("CONGREGACAO_EXCLUIDA");
+    else if (!achadas.length) problemas.push("CONGREGACAO_NAO_ENCONTRADA");
     else if (achadas.length > 1) problemas.push("CONGREGACAO_AMBIGUA");
     else if (!achadas[0].ativa) problemas.push("CONGREGACAO_INATIVA");
     else dados.congregacaoId = achadas[0].congregacaoId;
@@ -603,6 +608,14 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
   if (naoAchadas.size) {
     avisosGerais.push({ codigo: "CONGREGACOES_NAO_ENCONTRADAS", texto: `${naoAchadas.size === 1 ? "Uma congregação do arquivo não foi achada" : `${naoAchadas.size} congregações do arquivo não foram achadas`} no sistema: essas pessoas ficam de fora até o nome bater (confira o nome no sistema ou no arquivo e faça a prévia de novo).` });
   }
+  // quem está numa congregação excluída (#333): fica de fora, com o aviso
+  const naExcluida = conta((l) => l.problemas.includes("CONGREGACAO_EXCLUIDA"));
+  if (naExcluida) {
+    avisosGerais.push({ codigo: "CONGREGACAO_EXCLUIDA", texto: (naExcluida === 1
+      ? "1 pessoa está numa congregação que foi excluída do sistema e fica de fora"
+      : `${naExcluida.toLocaleString("pt-BR")} pessoas estão em congregação que foi excluída do sistema e ficam de fora`)
+      + ": corrija a congregação na planilha, ou traga a congregação de volta (Estrutura, Áreas e números), e faça a prévia de novo." });
+  }
   // as linhas sem congregação (G3): ficam de fora; a Geral corrige a planilha ou continua sem elas
   const semCong = conta((l) => l.problemas.includes("SEM_CONGREGACAO"));
   if (semCong) {
@@ -678,14 +691,14 @@ function csvDaLista(itens) {
   return "﻿" + [cab.join(";"), ...linhas].join("\r\n") + "\r\n";
 }
 
-// Para o mapa das congregações: Map(chave do nome -> [{ congregacaoId, nome, ativa }]) a partir das linhas do banco.
+// Para o mapa das congregações: Map(chave do nome -> [{ congregacaoId, nome, ativa, excluida }]) a partir das linhas do banco.
 function mapaDeCongregacoes(lista) {
   const m = new Map();
   for (const c of lista || []) {
     const k = chave(c.nome);
     if (!k) continue;
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1 });
+    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1, excluida: !!c.excluida });
   }
   return m;
 }

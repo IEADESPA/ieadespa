@@ -41,7 +41,7 @@ const arred1 = (n) => Math.round(n * 10) / 10;
 
 async function carregarContexto(pool) {
   const [cg, ar, dp] = await Promise.all([
-    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes`),
+    pool.request().query(`SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WHERE ExcluidaEm IS NULL`),
     pool.request().query(`SELECT AreaId, Nome FROM Areas`),
     pool.request().query(`SELECT DepartamentoId, Sigla, Nome FROM Departamentos`)
   ]);

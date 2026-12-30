@@ -257,8 +257,8 @@ async function criarPrevia(pool, usuario, { nomeArquivo, texto, colunas, resto }
     if (sit.andamento) return { sucesso: false, status: 409, mensagem: MSG.EM_ANDAMENTO };
   }
   const restoDaImportacao = ehResto ? Number(sit.concluida.ImportacaoId) : null;
-  const congs = (await pool.request().query("SELECT CongregacaoId, Nome, Ativa FROM Congregacoes")).recordset
-    .map((c) => ({ congregacaoId: Number(c.CongregacaoId), nome: c.Nome, ativa: c.Ativa }));
+  const congs = (await pool.request().query("SELECT CongregacaoId, Nome, Ativa, ExcluidaEm FROM Congregacoes")).recordset
+    .map((c) => ({ congregacaoId: Number(c.CongregacaoId), nome: c.Nome, ativa: c.Ativa, excluida: !!c.ExcluidaEm }));
   const prep = regras.prepararArquivo(texto, { congregacoes: regras.mapaDeCongregacoes(congs), hojeISO: hojeBrasilia(), escolha: colunas });
   // a coluna que falta: o mapa volta junto (só os nomes do cabeçalho, nenhum dado pessoal) para a tela ligar a coluna certa
   if (prep.erro) return { sucesso: false, status: 400, mensagem: prep.erro, ...(prep.colunas ? { colunas: prep.colunas, totalColunas: prep.totalColunas } : {}) };
@@ -676,18 +676,22 @@ async function gravarLinha(rq, id, l, por) {
               IF @nomeChave IS NOT NULL SELECT TOP 1 @donoNome = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE NomeChave = @nomeChave;
               IF @emailChave IS NOT NULL SELECT TOP 1 @donoEmail = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE EmailChave = @emailChave;
               IF @telChave IS NOT NULL SELECT TOP 1 @donoTel = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE TelefoneChave = @telChave;
-              IF @ocupada = 0 AND @donoCpf IS NULL AND @donoNome IS NULL AND @donoEmail IS NULL AND @donoTel IS NULL
+              -- #333: a congregação excluída depois da prévia; a trava segura a exclusão até esta ficha estar gravada
+              DECLARE @excluida BIT = CASE WHEN EXISTS (SELECT 1 FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @c AND ExcluidaEm IS NOT NULL) THEN 1 ELSE 0 END;
+              IF @excluida = 0 AND @ocupada = 0 AND @donoCpf IS NULL AND @donoNome IS NULL AND @donoEmail IS NULL AND @donoTel IS NULL
               BEGIN
                 INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Sexo, EstadoCivil, Email, Telefone, Cpf, NomeMae, NomePai,
                   Escolaridade, DataAdmissao, FormaAdmissao, DataBatismo)
                 VALUES (@id, @nome, @c, N'ATIVO', N'ARROLAMENTO', @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat);
                 DELETE FROM MatriculasLivres WHERE MembroId = @id;
               END
-              SELECT @ocupada AS ocupada, @donoCpf AS donoCpf, @donoNome AS donoNome, @donoEmail AS donoEmail, @donoTel AS donoTel`)).recordset[0];
-    if (r.donoNome != null) {
+              SELECT @ocupada AS ocupada, @excluida AS excluida, @donoCpf AS donoCpf, @donoNome AS donoNome, @donoEmail AS donoEmail, @donoTel AS donoTel`)).recordset[0];
+    const excluida = r.excluida === true || r.excluida === 1;
+    if (r.donoNome != null || excluida) {
       // #124: uma ficha com o mesmo nome completo foi gravada depois da prévia: a linha fica de fora (o nome não repete), com o motivo, para a secretaria corrigir
-      await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).query(`
-        UPDATE ImportacoesMembrosLinhas SET Acao = N'PROBLEMA', Estado = N'FORA', Problemas = N'NOME_EM_OUTRA_FICHA'
+      // #333: o mesmo para quem está numa congregação excluída depois da prévia
+      await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).input("motivo", sql.NVarChar(60), excluida ? "CONGREGACAO_EXCLUIDA" : "NOME_EM_OUTRA_FICHA").query(`
+        UPDATE ImportacoesMembrosLinhas SET Acao = N'PROBLEMA', Estado = N'FORA', Problemas = @motivo
         WHERE ImportacaoId = @id AND Linha = @l AND Estado = N'PENDENTE'`);
       adiada = true;
       break;

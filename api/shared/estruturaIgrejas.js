@@ -34,7 +34,7 @@ function numeroDaCongregacao({ numero, nome }) {
 }
 
 /** A NUMERAÇÃO AO EXCLUIR (#333): as outras MANTÊM o número, e o da excluída fica guardado para ela (a congregação nova recebe o maior + 1, contando as
- *  excluídas). A decisão mora só aqui: é o filtro de quem ocupa número, usado em toda conta do próximo. */
+ *  excluídas). A decisão mora aqui (o filtro de quem ocupa número, usado em toda conta do próximo); a tela a conta em front/src/estrutura/telas/ExcluirCongregacao.svelte. */
 const NA_NUMERACAO = "(Ativa = 1 OR ExcluidaEm IS NOT NULL)";
 
 /** o endereço da página da congregação no site (congregacao/<slug>): sem acento, minúsculas, hífen; o que já existe ganha -2, -3 */

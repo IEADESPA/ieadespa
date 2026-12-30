@@ -415,7 +415,7 @@ module.exports = async function (context, req) {
     }
     let destinoCongregacaoNome = null, destinoExtensaoNome = null;
     if (congregacaoId) {
-      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id`);
+      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id AND ExcluidaEm IS NULL`);
       if (c.recordset.length === 0) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Congregação inválida." } };
         return;

@@ -1,13 +1,7 @@
 const API_BASE = "/api";
 
 // ---- mensagens em tela (substituem alert/confirm/prompt do navegador) ----
-const errosDeAgora = new Set();   // o Painel de Finanças (#323) lê 3 ou 4 rotas juntas: a mesma recusa em todas dá um aviso só
 function mostrarToast(mensagem, tipo) {
-  if (tipo === "erro") {
-    if (errosDeAgora.has(mensagem)) return;
-    errosDeAgora.add(mensagem);
-    setTimeout(() => errosDeAgora.delete(mensagem), 1000);
-  }
   const container = document.getElementById("toastContainer");
   const toast = document.createElement("div");
   toast.className = "toast" + (tipo === "sucesso" ? " toast-sucesso" : tipo === "erro" ? " toast-erro" : "");

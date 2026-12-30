@@ -68,6 +68,7 @@
   const lista = $derived(procurandoCongregacao ? encontradas : daArea);
   const mostradas = $derived(procurandoCongregacao || todas ? lista : lista.slice(0, VISIVEIS));
   const resto = $derived(lista.slice(mostradas.length));
+  const pendentes = $derived(resto.filter(precisa).length);
   const listaRecentes = $derived(nivel === "area" && procurandoCongregacao
     ? recentes.map((id) => congregacoes.find((c) => c.id === id)).filter((c): c is CongregacaoDoSeletor => !!c && !encontradas.includes(c)).slice(0, 3) : []);
   const escolhiveis = $derived([...mostradas, ...listaRecentes]);
@@ -233,7 +234,7 @@
         <span class="cab">{cabecalho}</span>
         {#each mostradas as c, i (c.id)}{@render linhaCongregacao(c, i, procurandoCongregacao && nivel === "geral")}{/each}
         {#if resto.length}
-          <button type="button" class="mais" onclick={() => (todas = true)}>e mais {resto.length}{resto.every((c) => !precisa(c)) ? " em dia" : ""} ›</button>
+          <button type="button" class="mais" onclick={() => (todas = true)}>e mais {resto.length}{pendentes ? ` · ${n(pendentes, "precisa", "precisam")} de atenção` : " em dia"} ›</button>
         {/if}
         {#if listaRecentes.length}
           <span class="cab recentes">Recentes</span>

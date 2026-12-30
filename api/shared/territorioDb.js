@@ -203,7 +203,7 @@ async function catalogos(pool, { alcance }) {
 
 // As unidades ativas (as congregações e as Extensões), com o ponto quando há. Públicas: aparecem a todos.
 async function unidades(rq) {
-  const c = await rq().query(`SELECT CongregacaoId, Nome, Lat, Lng, ISNULL(Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes WHERE Ativa = 1`);
+  const c = await rq().query(`SELECT CongregacaoId, Nome, Lat, Lng, ISNULL(Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes WHERE Ativa = 1 ORDER BY ${ordemPorNumero("Congregacoes")}`);
   const e = await rq().query(`SELECT e.ExtensaoId, e.Nome, e.Lat, e.Lng, c.Nome AS MaeNome FROM ExtensoesTenda e
                               JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1`);
   return [

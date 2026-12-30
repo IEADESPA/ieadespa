@@ -78,4 +78,5 @@ o build de antes do incremento 2 dá 49/134 (as duas abas eram "em construção"
 ## A ordem das congregações (issue #332, 30/12/2026)
 
 - **`SO=ordem`** (`prova-ordem.js`): a lista chega embaralhada e o "Trocar" mostra 1, 2, 3 ... 11 e a sem número no fim, com a marca de atenção no
-  lugar de cada uma e a Área 2 antes da Área 10, na Geral e na área, no notebook e no celular. Referência: **30/30**; no build de antes, 26/30.
+  lugar de cada uma, o "e mais" dizendo quantas das escondidas precisam de atenção e a Área 2 antes da Área 10, na Geral e na área, no notebook e no
+  celular. Referência: **34/34**; no build de antes, 26/34.

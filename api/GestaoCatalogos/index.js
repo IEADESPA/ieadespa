@@ -143,7 +143,7 @@ const CATALOGOS = {
     }
   },
   congregacoes: {
-    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId",
+    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId", ordem: ordemPorNumero("Congregacoes"),
     // Endereço/bairro/cidade/estado/horário/mapa (v075, vC.2): campos que só
     // existiam soltos na coleção "congregacoes" do Directus (site
     // institucional) — viram fonte única aqui. NomePastor propositalmente

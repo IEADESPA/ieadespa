@@ -19,6 +19,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   fechou". Acabado o mês, quem não fechou aparece como antes.
 - **Minhas contribuições mostra só o número do recibo (#322, parte):** saiu o número do bloco, que não está em papel nenhum.
 
+- **Pôr no cargo sem sair da tela (#325):** na hora de pôr alguém num cargo, a busca acha a pessoa por parte do nome ou pela matrícula, mostra
+  a congregação e a situação de cada uma e inclui quem veio da planilha e ainda não tem a ficha completa. Escolhida a pessoa, os
+  campos que faltam abrem ali mesmo, e um botão só completa a ficha e põe no cargo. Não é mais preciso ir antes à fila do cadastro.
+
+- **Os cargos da Geral para o ano que vem (#325):** o Painel não chama mais de vago o cargo que já tem alguém posto para janeiro: diz quem
+  começa e quando. Ao tocar nele de novo, a data não vem mais com hoje, que daria o acesso na hora. E o cargo ocupado até 31/12 ganhou
+  o "Pôr o nome de 2027", em Perfis de acesso, "Quem tem este cargo".
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

@@ -93,6 +93,11 @@
 | 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
 | 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), no ar em 29/12 | 1,0 | 0,3 | −0,7 |
 | 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |
+| 30/12/2026 | #313 | Saldos de 31/12 sem o voto do Conselho, um centro de custo por vez (só a construção, pelas horas dos commits) | 3,0 | ~2,0 | −1,0 |
+| 30/12/2026 | #316 | Os blocos que já estão nas congregações, a partir do recibo em branco (só a construção, pelas horas dos commits) | 4,0 | ~2,3 | −1,7 |
+| 30/12/2026 | #317 | A busca abre o Financeiro novo, e as rotas antigas recusam 2027 (só a construção, pelas horas dos commits) | 2,0 | ~1,6 | −0,4 |
+| 30/12/2026 | #320 | A senha certa sempre entra, e a chave é só um atalho, com as correções do portão (pelas horas dos commits) | 3,0 | ~1,5 | −1,5 |
+| 30/12/2026 | #325 | Completar a ficha na hora de pôr no cargo, com as correções do portão (pelas horas dos commits) | 4,0 | ~1,1 | −2,9 |
 | 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |
 | 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |
 | 30/12/2026 | #327 | O Conselho Fiscal abre a parte dele em Finanças (só a construção) | 1,0 | 0,7 | −0,3 |

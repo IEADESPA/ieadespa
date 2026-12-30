@@ -21,6 +21,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
   import { ir } from "../estado.svelte";
+  import Mais from "../partes/Mais.svelte";
   import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, ORDEM, despesasDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
     from "../perfis";
   import type { DespesasDoPerfil } from "../perfis";
@@ -158,7 +159,8 @@
         <ul class="lista">
           {#each quem.pessoas as p (p.mandatoId)}
             <li class="pessoa">
-              <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small></span>
+              <span class="txt"><strong>{p.nome}</strong><small>{p.rotulo}{p.lugar ? ` · ${p.lugar}` : ""}{p.numero != null ? ` (nº ${p.numero})` : ""}</small>
+                {#if p.porONovo}{@const alvo = p.porONovo}<Mais onclick={() => ir({ tela: "preencher", alvo })}>Pôr o nome de {alvo.inicio?.slice(0, 4)} ›</Mais>{/if}</span>
               {#if p.espera}<Chip tom="pendente">espera a confirmação</Chip>
               {:else if p.comeca}<Chip tom="info">começa em {dataBr(p.comeca)}</Chip>
               {:else if p.valendo === null}<Chip tom="neutro">só a cadeira</Chip>
@@ -309,6 +311,8 @@
   .ic { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: #DCFCE7; color: #15803D; }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .txt strong { font-size: 13.5px; color: var(--sv-titulo); }
+  .pessoa .txt :global(.mais) { align-self: flex-start; padding-left: 0; }
+  .celular .pessoa .txt :global(.mais) { min-height: 44px; }
   /* o nome e a linha de baixo quebram em vez de cortar com "…": no celular (#163, nomes do tamanho real a 360 px) e no notebook ("Membros e Estrutura · vê o Financeiro") */
   .txt small { font-size: 11.5px; color: var(--sv-suave); overflow-wrap: anywhere; }
   .seta { color: var(--sv-link); display: flex; flex: none; }

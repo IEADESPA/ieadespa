@@ -61,6 +61,18 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 
 - **Pôr no cargo:** escolha o cargo, procure a pessoa e confirme. O sistema pode pedir que você confirme de novo quem
   é (a confirmação reforçada, quando a última passou de 10 minutos).
+- **Quem ainda não tem a ficha completa** (veio da planilha do sistema antigo) também aparece na busca, com o aviso "falta
+  completar a ficha". Não precisa sair da tela:
+  1. Em **Quem**, escreva parte do nome ou a matrícula. Cada pessoa vem com a matrícula, a congregação e a situação.
+  2. Toque no nome. Abrem ali mesmo os campos que faltam: a situação, como entrou e quando entrou. O que veio na planilha já
+     está escrito.
+  3. Confira e toque em **Completar a ficha e pôr no cargo**. O sistema faz as duas coisas, uma depois da outra.
+  - Se a ficha ficar completa e o cargo for recusado (menos de 90 dias de membro, por exemplo), a tela diz o motivo. A ficha
+    não se perde.
+  - Quem põe no cargo mas não cuida do cadastro vê a quem pedir para completar.
+  - Em **Trocar o pastor** e em **Área nova**, a pessoa aparece com o cadeado e o lugar onde completar: lá não se completa.
+  - Exemplo: a Geral procura "maria exemplo", acha as três da igreja toda, escolhe a de Vila Exemplo, confere "membro em
+    comunhão, por batismo, em 12/05/2010" e toca no botão. Ela sai com a ficha completa e o cargo.
 - **Quem põe:** o dirigente põe a diretoria da congregação dele; o pastor de área, a diretoria da área e os dirigentes
   (e, na congregação sem dirigente, também a diretoria dela). A **Secretaria Geral põe qualquer cargo**, em qualquer
   congregação e área, sem precisar esperar o dirigente nem o pastor de área.
@@ -101,6 +113,12 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
 - **Quem já foi posto para depois** aparece na linha do cargo: "Fulano começa em 01/01/2027". Até lá, o cargo continua vago, ou
   com quem está hoje. Se precisar de alguém só até 31/12, toque em **Preencher**: o "Começa em" vem com a data de hoje.
+  - **Na Geral é diferente,** porque o cargo dá o acesso na hora, sem termo. O Painel diz "Tesoureiro Geral: já posto" e quem
+    começa. O "Começa em" vem com o dia dessa pessoa, e o botão fica desligado. Para pôr alguém só até lá, mude a data de
+    propósito.
+- **Pôr o nome do ano que vem num cargo da Geral que ainda tem alguém:** em dezembro, abra **Perfis de acesso**, toque no
+  cargo e em **Quem tem este cargo**. Embaixo do nome de quem fica até 31/12 está **Pôr o nome de 2027**. O "Começa em" já
+  vem com 01/01, e quem está hoje continua até 31/12.
 - **Os termos de quem começa em 01/01** já aparecem em dezembro nos Termos de posse, no Aceite no balcão e nos Termos para
   assinar. Cada linha diz de que ano é o termo.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.

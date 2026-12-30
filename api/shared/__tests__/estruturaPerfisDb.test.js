@@ -133,6 +133,20 @@ describe("os cargos da Geral na tela dos perfis (#242): o que a tela mostra é o
     expect(await ve(VE)).toEqual([[undefined, true], [undefined, undefined], ["2027-03-01", true]]);
     expect(await ve({ ...VE, permissoes: ["estrutura"] })).toEqual([[undefined, undefined], [undefined, undefined], ["2027-03-01", undefined]]);
   });
+  // #325 (o ensaio de 30/12): a rota já aceita o nome do ano que vem no cargo ocupado até 31/12; faltava a tela oferecer
+  test("em dezembro, o cargo da Geral que acaba em 31/12 oferece pôr o do ano que vem; com alguém já posto, sem poder pôr ou fora de dezembro, não", async () => {
+    mockRegras[0][1] = [geral(9, "2º Tesoureiro Geral", 31)];
+    const gente = (...l) => { mockRegras[4] = [/FROM EstruturaMandatos m\s+JOIN MembroReferencia/, l.map(([MandatoId, Inicio, Fim]) => (
+      { MandatoId, MembroId: 30 + MandatoId, Inicio, Fim, Posicao: 1, EscopoTipo: "GLOBAL", Nome: "Pessoa Exemplo", AceitoEm: null }))]; };
+    const ve = async (visao, hoje) => (await quemTem(pool, visao, 9, hoje)).pessoas.map((x) => x.porONovo);
+    const ATE = [1, "2026-02-01", "2026-12-31"];
+    gente(ATE);
+    expect(await ve(VE, "2026-12-30")).toEqual([{ cargoId: 9, posicao: 1, lugarTipo: "GLOBAL", lugarId: null, rotulo: "2º Tesoureiro Geral", lugarNome: "a Geral", vagoDesde: null, inicio: "2027-01-01" }]);
+    expect(await ve({ ...VE, permissoes: ["estrutura"] }, "2026-12-30")).toEqual([undefined]);
+    expect(await ve(VE, "2026-11-30")).toEqual([undefined]);
+    gente(ATE, [2, "2027-01-01", "2027-12-31"]);
+    expect(await ve(VE, "2026-12-30")).toEqual([undefined, undefined]);
+  });
   test("modulosDoPapel: o de agir ganha do só ver", () => {
     expect(modulosDoPapel(["financeiro", "financeiro_ver", "pessoas_ver", "relatorios"])).toEqual({ modulos: ["financeiro"], soVe: ["membros"] });
     expect(modulosDoPapel([])).toEqual({ modulos: [], soVe: [] });

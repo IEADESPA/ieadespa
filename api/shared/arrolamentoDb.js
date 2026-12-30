@@ -166,6 +166,18 @@ async function fichaParaCompletar(pool, usuario, query, hoje) {
   };
 }
 
+// NA HORA DE PÔR NO CARGO (#325): os campos que faltam, para quem pode completar ESTA ficha (a conferência é a do fichaParaCompletar), ou a quem pedir.
+// `visao`: a da permissão "pessoas" de verdade (auth.visaoParaAgir), ou null; sem ela, nada da ficha sai daqui.
+async function fichaParaOCargo(pool, visao, membroId, congregacao, hoje) {
+  const r = visao ? await fichaParaCompletar(pool, visao, { matricula: membroId }, hoje) : {};
+  if (r.status === 409) return { pode: false, motivo: r.mensagem };
+  if (!r.ficha) return { pode: false, motivo: `Falta completar a ficha desta pessoa, e o seu acesso não completa fichas. Peça à secretaria de ${congregacao}, à da área ou à Geral. Depois, ponha no cargo.` };
+  const pode = regras.podeCompletar({ propria: membroId === Number(visao.membroId), temCongregacao: true });
+  if (!pode.pode) return { pode: false, motivo: pode.mensagem };
+  const { matricula, nascimento, congregacaoId, formaAdmissao, dataAdmissao } = r.ficha;
+  return { pode: true, ficha: { matricula, nascimento, congregacaoId, formaAdmissao, dataAdmissao } };
+}
+
 // COMPLETAR. corpo: { matricula, situacao, formaAdmissao, dataAdmissao } (a função eclesiástica e a congregação não: shared/arrolamento.js recusa).
 // Devolve { sucesso, status, mensagem, proxima }.
 async function completar(pool, usuario, corpo, hoje) {
@@ -211,4 +223,4 @@ async function completar(pool, usuario, corpo, hoje) {
   return { sucesso: true, status: 200, mensagem: regras.recadoFeito(d.situacao, l.Nome), proxima };
 }
 
-module.exports = { painel, fichaParaCompletar, completar, NAO_ENCONTRADA };
+module.exports = { painel, fichaParaCompletar, fichaParaOCargo, completar, NAO_ENCONTRADA };

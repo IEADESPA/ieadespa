@@ -9,7 +9,10 @@
      hoje, com o novo cargo, pelo cargo de), a regra "Um cargo não alarga o outro" e o que vai acontecer. Sem cargo nenhum, a tela de sempre.
      F6e (r36-vago "novo2", "Escolher o novo 2º tesoureiro"): o 2º vago porque o 2º subiu a 1º. O cargo ("vago desde 01/02, quando a Sueli subiu") e a
      congregação com o cadeado e a busca à esquerda; "Quem a busca achou" (só membros; o escolhido marcado, quem ainda não tem os 90 dias com o
-     cadeado) e o que vai acontecer à direita; "Pôr no cargo". As datas do mandato continuam (dúvida 12: sem elas não há como pôr o fim). -->
+     cadeado) e o que vai acontecer à direita; "Pôr no cargo". As datas do mandato continuam (dúvida 12: sem elas não há como pôr o fim).
+     #325 (pedido dele de 30/12/2026): quem veio da planilha e ainda não tem a ficha completa aparece na busca com "falta completar a ficha"; escolhida, os
+     campos que faltam abrem ali mesmo e um botão só completa a ficha (POST arrolamento/completar) e põe no cargo (POST estrutura/mandatos). Quem não
+     completa cadastro vê a quem pedir. -->
 <script lang="ts">
   import { untrack } from "svelte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -20,12 +23,15 @@
   import Icone from "../../comum/Icone.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import Chip from "../../comum/Chip.svelte";
+  import CamposArrolamento from "../../comum/CamposArrolamento.svelte";
+  import { formInicial, montarEnvio, type CampoComErro, type FormCompletar } from "../../comum/arrolamento";
   import { pedir, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, primeiroNome } from "../../comum/formato";
   import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
-  import { comecoSugerido, avisoDoFim } from "../comeco";
-  import type { AlvoPosse, Candidato, JaTem, PosseFeita } from "../tipos";
+  import { avisoDoFim, comecoDoCargo, jaEDeAlguem } from "../comeco";
+  import { fichaCompletaSemCargo, impedimento } from "../completarNoCargo";
+  import type { AlvoPosse, Candidato, FichaACompletar, JaTem, PosseFeita } from "../tipos";
 
   interface Props { alvo: AlvoPosse; celular: boolean; onnome?: (nome: string) => void }
   let { alvo, celular, onnome }: Props = $props();
@@ -52,6 +58,7 @@
     : "Os cargos da Geral dão o acesso da Geral: põe quem tem, na Geral, a Estrutura e as Permissões.");
 
   // ---------- quem: a busca no cadastro (o servidor só devolve quem pode tomar posse deste cargo) ----------
+  const MAXIMO = 15;   // quantos o servidor devolve (api/shared/estruturaDb.js, buscarCandidatos)
   let pessoa = $state<Candidato | null>(null);
   let busca = $state("");
   let achados = $state<Candidato[]>([]);
@@ -82,6 +89,7 @@
   // quem ainda não tem os 90 dias não é escolhido: a recusa aparece (r35-perfis) e a lista fica
   let recusa = $state("");
   function escolher(p: Candidato) {
+    if (enviando) return;
     if (p.aindaNaoPode) { recusa = p.aindaNaoPode; return; }
     // r36-novo2: a lista fica, com o escolhido marcado, e a busca mostra o nome dele
     if (novo2) { pessoa = p; busca = p.nome; erro = ""; recusa = ""; }
@@ -89,19 +97,23 @@
     void lerJaTem(p);
   }
   function trocar() {
-    pessoa = null; jaTem = null;
+    if (enviando) return;
+    pessoa = null; jaTem = null; completar = null; erro = "";
     controleJa?.abort();
   }
 
   const semTitulo = (n: string) => n.replace(/^(Pr|Pb|Ev|Dc)\.\s+/, "");
-  // na lista (r35-perfis): "membro desde 03/05/2019" ou "membro há 78 dias · pode a partir de 13/02/2027"; sem a data de admissão, a matrícula
-  const subDaLista = (p: Candidato) => p.podeAPartirDe ? `membro há ${p.diasDeMembro} dias · pode a partir de ${dataBr(p.podeAPartirDe)}`
-    : p.membroDesde ? `membro desde ${dataBr(p.membroDesde)}` : subDe(p);
-  const subDe = (p: Candidato) => `matrícula ${numero(p.matricula)} · ${p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao}${p.congregacao ? ` · ${p.congregacao}` : ""}`;
+  // na lista (r35-perfis): "membro desde 03/05/2019" ou "membro há 78 dias · pode a partir de 13/02/2027", com a matrícula e a congregação (#325: entre
+  // milhares de pessoas, é o que separa dois nomes iguais)
+  const situacaoDe = (p: Candidato) => p.completar ? "falta completar a ficha"
+    : p.podeAPartirDe ? `membro há ${p.diasDeMembro} dias · pode a partir de ${dataBr(p.podeAPartirDe)}`
+    : p.membroDesde ? `membro desde ${dataBr(p.membroDesde)}` : p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao;
+  const subDaLista = (p: Candidato) => `matrícula ${numero(p.matricula)}${p.congregacao ? ` · ${p.congregacao}` : ""}${p.completar ? "" : ` · ${situacaoDe(p)}`}`;
+  const subDe = (p: Candidato) => `matrícula ${numero(p.matricula)} · ${p.completar ? "veio da planilha" : p.funcao === "em comunhão" ? "membro em comunhão" : p.funcao}${p.congregacao ? ` · ${p.congregacao}` : ""}`;
 
   // ---------- as datas: hoje e a virada do ano ----------
   // a virada (r33-posse "virada"): o "Pôr o novo ›" já vem com o 01/01 do ano que vem (a tela é refeita a cada alvo: vale o primeiro)
-  const comeco = untrack(() => alvo.inicio ?? (alvo.jaPosto ? hoje : null)) ?? comecoSugerido(hoje);
+  const comeco = untrack(() => comecoDoCargo(alvo, hoje));
   let inicio = $state(comeco);
   let fim = $state(`${comeco.slice(0, 4)}-12-31`);
   function mudouInicio(v: string) {
@@ -111,6 +123,7 @@
   }
   const naVirada = $derived(fim.slice(5) === "12-31");
   const acabaEm = $derived(avisoDoFim(hoje, inicio, fim));
+  const tomado = $derived(jaEDeAlguem(alvo.proximo, inicio));
   const depois = $derived(inicio > hoje);
   const quando = $derived(depois ? `em ${dataBr(inicio).slice(0, 5)}` : "agora");
   const desdeQuando = $derived(depois ? `a partir de ${dataBr(inicio).slice(0, 5)}, com o termo aceito` : "desde o aceite");
@@ -128,10 +141,38 @@
     controleJa?.abort();
     const c = new AbortController();
     controleJa = c;
-    jaTem = null;
-    const r = await pedir<{ jaTem: JaTem | null }>(`/estrutura/candidatos/${p.membroId}` + qs({ cargoId: alvo.cargoId, lugarTipo: alvo.lugarTipo, lugarId: alvo.lugarId ?? "" }), { sinal: c.signal });
-    if (c !== controleJa || !r.ok) return;
+    jaTem = null; completar = null; fichaPronta = false;
+    const r = await pedir<{ jaTem: JaTem | null; completar?: FichaACompletar }>(`/estrutura/candidatos/${p.membroId}` + qs({ cargoId: alvo.cargoId, lugarTipo: alvo.lugarTipo, lugarId: alvo.lugarId ?? "" }), { sinal: c.signal });
+    if (c !== controleJa) return;
+    if (!r.ok) { if (p.completar && !r.cancelado) erro = `${r.mensagem} Escolha a pessoa de novo.`; return; }
     jaTem = r.dados.jaTem && r.dados.jaTem.cargos.length ? r.dados.jaTem : null;
+    completar = r.dados.completar ?? null;
+    if (completar?.pode) { form = formInicial(completar.ficha); erroCampo = null; }
+    fichaPronta = !completar;   // outra pessoa pode ter completado depois da busca
+  }
+
+  // ---------- #325: a ficha que falta completar ----------
+  let completar = $state<FichaACompletar | null>(null);
+  let form = $state<FormCompletar>({ situacao: "EM_COMUNHAO", formaAdmissao: "", dataAdmissao: "" });
+  let erroCampo = $state<{ campo: CampoComErro; mensagem: string } | null>(null);
+  let fichaPronta = $state(false);
+  const falta = $derived(!!pessoa?.completar && !fichaPronta);
+  const naoPode = $derived(completar?.pode ? impedimento(form, hoje) : "");
+  // o botão só depois de saber o que falta; sem poder completar, ou com a situação ou a data que não deixa ter cargo, não há o que mandar
+  const podeMandar = $derived(!!pessoa && !tomado && (!falta || (!!completar?.pode && !naoPode)));
+  async function completarFicha(p: Candidato): Promise<boolean> {
+    if (!completar?.pode) return false;
+    const envio = montarEnvio(form, completar.ficha, hoje);
+    if (!envio.ok) { erroCampo = { campo: envio.campo, mensagem: envio.mensagem }; return false; }
+    const r = await pedir("/arrolamento/completar", { metodo: "POST", corpo: envio.corpo });
+    if (!r.ok) {
+      // 409: alguém completou neste meio-tempo; a pessoa é lida de novo, e o cargo fica para o próximo toque
+      if (r.status === 409) await lerJaTem(p);
+      erro = r.mensagem;
+      return false;
+    }
+    completar = null; fichaPronta = true;
+    return true;
   }
   // r36-varios: com quem já tem cargo, a trilha e o título do celular dizem "Pôr no cargo" (r36-novo2: o novo 2º também)
   $effect(() => { onnome?.(jaTem || novo2 ? "Pôr no cargo" : ""); });
@@ -169,16 +210,20 @@
   // ---------- dar a posse ----------
   let erro = $state("");
   let enviando = $state(false);
+  // a pessoa e as datas são as do toque: completar a ficha pode demorar, e até a resposta a tela não deixa trocar nada (#325)
   async function darPosse() {
     if (enviando) return;
-    if (!pessoa) { erro = "Escolha quem vai tomar posse."; return; }
+    const p = pessoa;
+    if (!p) { erro = "Escolha quem vai tomar posse."; return; }
     if (!inicio || !fim) { erro = "Preencha as datas do mandato."; return; }
     enviando = true; erro = "";
-    const r = await pedir<PosseFeita>("/estrutura/mandatos", { metodo: "POST", corpo: {
-      cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: pessoa.membroId, inicio, fim } });
+    const completou = falta;
+    const corpo = { cargoId: alvo.cargoId, posicao: alvo.posicao, lugar: { tipo: alvo.lugarTipo, id: alvo.lugarId }, membroId: p.membroId, inicio, fim };
+    if (completou && !(await completarFicha(p))) { enviando = false; return; }
+    const r = await pedir<PosseFeita>("/estrutura/mandatos", { metodo: "POST", corpo });
     enviando = false;
-    if (!r.ok) { erro = r.mensagem; return; }
-    ponte().avisar(`Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} ${depois ? "será" : "é"} o ${cargoDoLugarMinusculo}${depois ? ` a partir de ${dataBr(inicio).slice(0, 5)}` : ""}.`, "sucesso");
+    if (!r.ok) { erro = completou ? fichaCompletaSemCargo(r.mensagem) : r.mensagem; return; }
+    ponte().avisar(`${completou ? "Ficha completa. " : ""}Pronto: ${artigo(r.dados.nome)} ${primeiroNome(semTitulo(r.dados.nome))} ${depois ? "será" : "é"} o ${cargoDoLugarMinusculo}${depois ? ` a partir de ${dataBr(inicio).slice(0, 5)}` : ""}.`, "sucesso");
     voltar();
   }
 </script>
@@ -206,9 +251,10 @@
       <div class="escolhido">
         <Avatar nome={semTitulo(pessoa.nome)} tam={30} cor="#15803D" />
         <span class="txt"><strong>{pessoa.nome}</strong><small class="sv-num">{jaTem && pessoa.membroDesde ? `membro desde ${pessoa.membroDesde.slice(0, 4)}` : subDe(pessoa)}</small></span>
-        <button type="button" class="trocar" onclick={trocar}>Trocar</button>
+        <button type="button" class="trocar" disabled={enviando} onclick={trocar}>Trocar</button>
       </div>
       {#if avisoJa}<Aviso><strong>{avisoJa.forte}</strong>{avisoJa.resto}</Aviso>{/if}
+      {@render oQueFalta()}
     {:else}
       <label class="rot" for="posse-quem">Quem<span class="sub">{" · procurado no cadastro de membros"}</span></label>
       <div class="caixa busca"><Icone nome="busca" tam={16} traco={2} />
@@ -223,9 +269,10 @@
       {#if achados.length}
         <ul class="achados">
           {#each achados as p (p.membroId)}
-            <li><button type="button" class:trancado={!!p.aindaNaoPode} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small></span>{#if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}</button></li>
+            <li><button type="button" class:trancado={!!p.aindaNaoPode} disabled={enviando} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={28} cor="#15803D" /><span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small>{#if p.completar}<small class="falta">{situacaoDe(p)}</small>{/if}</span>{#if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}</button></li>
           {/each}
         </ul>
+        {#if achados.length === MAXIMO}<p class="nota">Aparecem os primeiros {MAXIMO}. Não achou? Escreva mais do nome.</p>{/if}
         <p class="nota">Os congregados não aparecem na busca: não têm cargo nenhum. Quem ainda não tem os 90 dias aparece com o cadeado e a data em que poderá.</p>
       {/if}
     {/if}
@@ -233,19 +280,33 @@
   {@render datas()}
 {/snippet}
 
+<!-- #325: a ficha que falta completar, no mesmo quadro -->
+{#snippet oQueFalta()}
+  {#if falta && completar?.pode}
+    <div class="completar">
+      <p class="tit-falta"><strong>Falta completar a ficha.</strong> Preencha aqui mesmo:</p>
+      <CamposArrolamento {form} {erroCampo} {hoje} empilhado ontrocar={(f) => { if (enviando) return; form = f; erroCampo = null; erro = ""; }} />
+      {#if naoPode}<div class="recusa" role="alert"><Icone nome="alerta" tam={18} traco={2} /><span>{naoPode}</span></div>{/if}
+    </div>
+  {:else if falta && completar}
+    <Aviso tom="alerta">{completar.pode ? "" : completar.motivo}</Aviso>
+  {/if}
+{/snippet}
+
 {#snippet ninguem()}
   {#each deFora as texto (texto)}<p class="msg">{texto}</p>{:else}<p class="msg">Ninguém com esse nome ou matrícula pode tomar posse deste cargo.</p>{/each}
 {/snippet}
 
 {#snippet datas()}
+  {#if alvo.proximo}<Aviso tom="alerta"><strong>{alvo.proximo.texto}.</strong> Para pôr alguém só até lá, mude o “Começa em”. Com a data de hoje, o acesso vale na hora.</Aviso>{/if}
   <div class="datas">
     <div class="campo">
       <label class="rot" for="posse-inicio">Começa em</label>
-      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-inicio" type="date" min={hoje} value={inicio} oninput={(e) => mudouInicio(e.currentTarget.value)} /></div>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-inicio" type="date" min={hoje} disabled={enviando} value={inicio} oninput={(e) => mudouInicio(e.currentTarget.value)} /></div>
     </div>
     <div class="campo">
       <label class="rot" for="posse-fim">Termina em{#if !celular && naVirada}<span class="sub">{" · a virada do ano"}</span>{/if}</label>
-      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
+      <div class="caixa"><Icone nome="calendario" tam={16} traco={2} /><input id="posse-fim" type="date" min={inicio} max={`${inicio.slice(0, 4)}-12-31`} disabled={enviando} value={fim} oninput={(e) => (fim = e.currentTarget.value)} /></div>
     </div>
   </div>
   {#if acabaEm}<div class="aviso-fim"><Aviso tom="alerta">{acabaEm}</Aviso></div>{/if}
@@ -261,6 +322,7 @@
     {#if recusa}
       <div class="recusa" role="alert"><Icone nome="alerta" tam={18} traco={2} /><span><strong>Ainda não pode.</strong>{recusa.replace(/^Ainda não pode\./, "")}</span></div>
     {/if}
+    {@render oQueFalta()}
   </div>
 {/snippet}
 {#snippet achadosNovo2()}
@@ -273,8 +335,8 @@
       <ul class="lista-n2">
         {#each achados as p (p.membroId)}
           {@const sel = pessoa?.membroId === p.membroId}
-          <li class:sel><button type="button" aria-pressed={sel} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={30} cor="#15803D" />
-            <span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small></span>
+          <li class:sel><button type="button" aria-pressed={sel} disabled={enviando} onclick={() => escolher(p)}><Avatar nome={semTitulo(p.nome)} tam={30} cor="#15803D" />
+            <span class="txt"><strong>{p.nome}</strong><small class="sv-num">{subDaLista(p)}</small>{#if p.completar}<small class="falta">{situacaoDe(p)}</small>{/if}</span>
             {#if sel}<Chip tom="ok">escolhido</Chip>{:else if p.aindaNaoPode}<span class="cadeado" title="Ainda não tem os 90 dias de membro"><Icone nome="cadeado" tam={15} traco={2} /></span>{/if}
           </button></li>
         {/each}
@@ -313,10 +375,12 @@
 
 {#snippet botao()}
   {#if erro}<p class="msg erro" role="alert">{erro}</p>{/if}
-  {#if jaTem || novo2}
-    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>Pôr no cargo</Botao>
+  {#if falta}
+    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>Completar a ficha e pôr no cargo</Botao>
+  {:else if jaTem || novo2}
+    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>Pôr no cargo</Botao>
   {:else}
-    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
+    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
   {/if}
 {/snippet}
 
@@ -472,16 +536,21 @@
   .caixa:focus-within { border-color: #FFB800; box-shadow: 0 0 0 3px rgba(255, 184, 0, .25); }
   .fixa span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .escolhido { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 10px; border: 2px solid #FFB800; border-radius: 10px; background: var(--sv-campo); }
+  .escolhido { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; border: 2px solid #FFB800; border-radius: 10px; background: var(--sv-campo); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
-  .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* #325: o nome, a matrícula e a congregação inteiros (quebram a linha em vez de cortar): é o que separa dois nomes iguais */
+  .txt strong { font-size: 13.5px; color: var(--sv-titulo); font-weight: 700; overflow-wrap: anywhere; }
+  .txt small { font-size: 11.5px; color: var(--sv-suave); overflow-wrap: anywhere; }
   .trocar { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); background: transparent; border: 0; cursor: pointer; padding: 6px 2px; }
   .trocar:focus-visible, .achados button:focus-visible { outline: 3px solid #FFB800; outline-offset: 2px; border-radius: 6px; }
   .achados { list-style: none; margin: 0; padding: 0; border: 1px solid var(--sv-borda); border-radius: 10px; overflow: hidden; }
   .achados li + li { border-top: 1px solid var(--sv-linha); }
   .achados button { width: 100%; display: flex; align-items: center; gap: 10px; background: var(--sv-sup); border: 0; padding: 7px 10px; font: inherit; cursor: pointer; text-align: left; }
   .achados button:hover { background: var(--sv-campo); }
+  .txt small.falta { color: #92400E; font-weight: 700; }
+  .completar { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--sv-ouro); border-radius: 10px; }
+  .tit-falta { margin: 0; font-size: 13px; line-height: 1.45; color: var(--sv-texto); }
+  .tit-falta strong { color: var(--sv-titulo); }
   .recusa { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--sv-atr-fundo); border: 1px solid #F5B5B5; font-size: 13px; line-height: 1.45; color: var(--sv-atr); }
   .recusa :global(svg) { color: #B91C1C; margin-top: 1px; }
   .cadeado { color: var(--sv-suave); display: flex; }

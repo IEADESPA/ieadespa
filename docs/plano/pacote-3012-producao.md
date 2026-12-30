@@ -23,7 +23,7 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
-A casca do aplicativo passa da `v160` para a `v171`.
+A casca do aplicativo passa da `v160` para a `v173`.
 
 ## As migrações
 

@@ -40,3 +40,10 @@ test("no SQL: a coluna, o número do nome, o fim da fila e, no empate, o nome", 
   const s = ordemPorNumero("c");
   expect(s).toMatch(/^COALESCE\(c\.Numero, CASE .* END, 2147483647\), c\.Nome$/);
 });
+test("a numeração da Estrutura (excluir, fechar ou juntar) lê o número por esta mesma regra", () => {
+  const { numeroDaCongregacao, numeroDoNome } = require("../estruturaIgrejas");
+  for (const nome of ["11 - Nova Jerusalém", " 7 - H", "8-I", "0 - G", "3ª Igreja", "12 Tribos", "12345 - F", "11 – Sinai", "Vila", "", null]) {
+    expect(numeroDoNome(nome)).toBe(numeroDe({ nome }));
+    for (const numero of [null, undefined, 4]) expect(numeroDaCongregacao({ numero, nome })).toBe(numeroDe({ numero, nome }));
+  }
+});

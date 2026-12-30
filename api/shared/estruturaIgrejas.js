@@ -6,6 +6,7 @@
 //  - o ponto de culto guarda o bairro (da lista), o dia e a hora, o responsável e o endereço da casa (só a liderança vê).
 // O banco em shared/estruturaIgrejasDb.js; a rota em api/EstruturaIgrejas.
 const { dataValida } = require("./estrutura");
+const { numeroDe } = require("./ordemCongregacoes");
 
 // o id vai a uma coluna INT do banco: maior que 2.147.483.647 é recusado aqui (no banco, viraria erro 500)
 const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2147483647 ? v : null);
@@ -27,17 +28,11 @@ function proximoNumero(numeros) {
 }
 
 /** o número da congregação: o da coluna; sem ele (o catálogo antigo), o que o nome guarda ("11 - Nova Jerusalém"); sem nenhum, null */
-function numeroDaCongregacao({ numero, nome }) {
-  if (numero !== null && numero !== undefined) return Number(numero);
-  return numeroDoNome(nome);
-}
+const numeroDaCongregacao = ({ numero, nome }) => numeroDe({ numero, nome });
 // ler o número do nome é a regra única da #332 (shared/ordemCongregacoes.js e front/src/comum/ordem.ts): até 4 algarismos no começo, seguidos de hífen.
 // Escrever aceita também o travessão: com a coluna 11, o nome "11 – Sinai" muda junto com ela
 const NUMERO_NO_NOME = /^(\s*)(\d{1,4})(?=\s*[-–—])/;
-function numeroDoNome(nome) {
-  const m = /^(\s*)(\d{1,4})\s*-/.exec(String(nome || ""));
-  return m && Number(m[2]) > 0 ? Number(m[2]) : null;
-}
+const numeroDoNome = (nome) => numeroDe({ nome });
 /** o nome sem o número: "13 - Peniel" -> "Peniel" */
 const nomeSemNumero = (nome) => String(nome || "").replace(/^\s*\d{1,4}\s*[-–—]\s*/, "") || String(nome || "");
 /** o nome é único: a que saiu com o nome que uma aberta vai receber fica "12 - Peniel (desativada, código 7)" (shared/estruturaNumeracaoDb.js); sem a marca,

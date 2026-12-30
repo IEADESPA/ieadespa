@@ -6,7 +6,9 @@
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
 // GET  /api/estrutura/candidatos?cargoId=&lugarTipo=&lugarId=&busca=  -> a busca de "Quem" de "Preencher o cargo" (r32-posse)
 // GET  /api/estrutura/candidatos/{membroId}?cargoId=&lugarTipo=&lugarId= -> F6d (r36-varios): a pessoa escolhida já tem cargo? Os cargos dela e "como fica
-//                                           o acesso" com o novo (shared/estruturaVariosCargos.js); fora do alcance da busca, o mesmo 404 de quem não existe
+//                                           o acesso" com o novo (shared/estruturaVariosCargos.js); fora do alcance da busca, o mesmo 404 de quem não existe.
+//                                           #325: `completar`, quando a ficha ainda está no arrolamento: os campos que faltam, ou a quem pedir (quem
+//                                           completa é POST /api/arrolamento/completar, com as regras de sempre)
 // POST /api/estrutura/mandatos           -> "Dar a posse" / "Pôr o dirigente" (r32-posse): o cargo vago preenchido, valendo no cadastro
 // GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
 // GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
@@ -53,6 +55,7 @@ const tirarDb = require("../shared/estruturaTirarDb");
 const viradaRegras = require("../shared/estruturaVirada");
 const viradaDb = require("../shared/estruturaViradaDb");
 const anoDb = require("../shared/estruturaDiretoriaDoAnoDb");
+const arrolamentoDb = require("../shared/arrolamentoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
@@ -105,7 +108,10 @@ module.exports = async function (context, req) {
       if (membroId) {
         const r = await variosDb.comoFicaDaPosse(await getPool(), visao, alvo, membroId, hoje);
         if (r.erro) { responder(r.erro.status, r.erro.body); return; }
-        responder(200, { sucesso: true, jaTem: r.jaTem });
+        // quem completa é a permissão "pessoas" de verdade (só ver o cadastro não basta), no escopo dela, que pode não ser o da Estrutura
+        const completar = r.faltaCompletar
+          ? await arrolamentoDb.fichaParaOCargo(await getPool(), auth.visaoParaAgir(auth.exigirLogin(req, context), "pessoas"), membroId, r.faltaCompletar.congregacao, hoje) : null;
+        responder(200, { sucesso: true, jaTem: r.jaTem, ...(completar ? { completar } : {}) });
         return;
       }
       const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" }, hoje);

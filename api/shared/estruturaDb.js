@@ -386,22 +386,25 @@ function filtroDoAlcance(rq, alcance) {
 }
 // o texto da busca vira LIKE com os curingas do usuário escapados (o "%" e o "_" digitados valem como letra)
 const ESCAPE_LIKE = /[\\%_[]/g;
-const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x)}%`;
+// e o espaço entre as palavras aceita qualquer coisa no meio: "maria silva" acha "Maria da Silva" (#325)
+const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x).replace(/\s+/g, "%")}%`;
 
 // GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo. Quem ainda não tem
 // os 90 dias de membro vem com a data em que poderá (r35-perfis, a recusa: o cadeado e "pode a partir de"). Na diretoria da congregação, quando ninguém
 // dela tem aquele nome, `deFora` diz onde é membro quem tem (no máximo 3), só das pessoas que quem procura já vê (regras.congregacoesQueVe).
+// Quem veio da planilha e ainda está no arrolamento vem com `completar`: a ficha se completa ali mesmo, antes de pôr no cargo (#325).
 async function candidatos(pool, visao, pedido, hoje) {
   const prep = await prepararPosse(pool, visao, pedido);
   if (prep.erro) return prep;
-  const lista = await buscarCandidatos(pool, alcanceDaBusca(prep), pedido.busca, hoje);
+  const lista = await buscarCandidatos(pool, alcanceDaBusca(prep), pedido.busca, hoje, { comArrolamento: true });
   if (lista.length || !soDaCongregacao(prep)) return { lista };
-  const outros = await buscarCandidatos(pool, regras.congregacoesQueVe(auth.concessoesDaVisao(visao)), pedido.busca, hoje);
+  const outros = await buscarCandidatos(pool, regras.congregacoesQueVe(auth.concessoesDaVisao(visao)), pedido.busca, hoje, { comArrolamento: true });
   if (!outros.length) return { lista };
   return { lista, deFora: outros.slice(0, 3).map((p) => regras.recusaDeOutraCongregacao(p.nome, p.congregacao, prep.lugar.nome)) };
 }
-// a busca no cadastro, no alcance dado ({ todas } | { ids } | { nomes }); também a do acesso sem cargo (shared/estruturaSemCargoDb.js, a Geral: todas)
-async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje) {
+// a busca no cadastro, no alcance dado ({ todas } | { ids } | { nomes }); também a do acesso sem cargo (shared/estruturaSemCargoDb.js, a Geral: todas), que
+// fica só com quem está em comunhão: lá não se completa ficha
+async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje, { comArrolamento = false } = {}) {
   const busca = String(texto || "").trim().slice(0, 60);
   if (busca.length < 2) return [];
   const rq = pool.request();
@@ -410,14 +413,15 @@ async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje) {
   rq.input("busca", sql.NVarChar(200), paraLike(busca));
   if (porMatricula) rq.input("mat", sql.Int, Number(busca));
   const r = await rq.query(`SELECT TOP 15 ${CANDIDATO} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-    WHERE ${ROL} AND m.SituacaoMembro = N'EM_COMUNHAO' AND (${alcance})
-      AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome LIKE @busca ESCAPE '\\')
+    WHERE ${ROL} AND m.SituacaoMembro ${comArrolamento ? "IN (N'EM_COMUNHAO', N'ARROLAMENTO')" : "= N'EM_COMUNHAO'"} AND (${alcance})
+      AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome COLLATE Latin1_General_CI_AI LIKE @busca ESCAPE '\\')
     ORDER BY m.Nome`);
   return r.recordset.map((m) => {
     const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
+    const completar = m.SituacaoMembro === "ARROLAMENTO";   // a data da planilha ainda se confere: os 90 dias aparecem no quadro, sem trancar a escolha
     return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), matricula: m.MembroId, funcao: regras.funcaoDoCandidato(m.CargoMinisterial),
       congregacao: m.CongregacaoNome, membroDesde: iso(m.DataAdmissao), diasDeMembro: tempo.dias, podeAPartirDe: tempo.podeAPartirDe,
-      aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo) };
+      aindaNaoPode: completar ? null : regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), ...(completar ? { completar } : {}) };
   });
 }
 
@@ -477,7 +481,7 @@ async function pessoaParaPosse(pool, visao, alvo, membroId) {
   const pessoa = (await rqM.query(`SELECT ${CANDIDATO}, CASE WHEN ${alcance} THEN 1 ELSE 0 END AS NoAlcance
     FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @m`)).recordset[0];
   const doRol = !!pessoa && !["DESLIGADO", "FALECIDO"].includes(pessoa.Status);
-  if (doRol && !pessoa.NoAlcance && soDaCongregacao(prep) && pessoa.SituacaoMembro === "EM_COMUNHAO") {
+  if (doRol && !pessoa.NoAlcance && soDaCongregacao(prep) && ["EM_COMUNHAO", "ARROLAMENTO"].includes(pessoa.SituacaoMembro)) {
     const ve = regras.congregacoesQueVe(auth.concessoesDaVisao(visao));
     if (ve.todas || ve.nomes.includes(pessoa.CongregacaoNome)) {
       return recusa(409, regras.recusaDeOutraCongregacao(regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial), pessoa.CongregacaoNome, prep.lugar.nome));
@@ -501,6 +505,7 @@ async function recusaDoCargoDaGeral(t, cargo, pessoa, pedido) {
 
 // o cargo leva o acesso: só quem está em comunhão e é membro há 90 dias ou mais (r35-perfis, a recusa)
 function recusaDaPessoa(pessoa, hoje) {
+  if (pessoa.SituacaoMembro === "ARROLAMENTO") return "Falta completar a ficha desta pessoa: a situação, como e quando entrou.";
   if (pessoa.SituacaoMembro !== "EM_COMUNHAO") return "Só quem está em comunhão pode tomar posse de um cargo.";
   const admissao = iso(pessoa.DataAdmissao);
   return regras.recusaDoTempo(pessoa.Nome, pessoa.Sexo, admissao, regras.tempoDeMembro(admissao, hoje));

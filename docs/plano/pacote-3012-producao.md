@@ -1,0 +1,90 @@
+# O pacote de 30/12/2026: Financeiro, Membros e o menu (#319, #317, #313, #316)
+
+Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
+
+## O que muda
+
+- **Saldos de 31/12 (#313):** a Tesouraria Geral lança o saldo de cada centro de custo, com o comprovante, e ele vale na hora, sem o voto
+  do Conselho Fiscal, que continua vendo os saldos. O valor errado se corrige com estorno e o motivo. Cada centro entra no seu dia; nenhum
+  segura os lançamentos.
+- **Blocos que já estão nas congregações (#316):** a Tesouraria Geral registra cada bloco pelo número de um recibo dele, sem o lote da
+  gráfica. O bloco pela metade começa no próximo recibo em branco. Com mais de um bloco, a tesouraria escolhe em **Trocar de bloco**.
+- **Busca e avisos (#317):** abrem o Financeiro novo, e as telas antigas recusam o lançamento de 2027, dizendo onde lançar.
+- **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
+
+A casca do aplicativo passa da `v160` para a `v167`.
+
+## As migrações
+
+O deploy roda as duas antes de publicar o código. As duas podem rodar mais de uma vez.
+
+- **237 (saldo de abertura):** acrescenta a situação "estornado", com quem e quando. **Muda dado:** todo saldo que estiver esperando o
+  Conselho Fiscal passa a valer, com o movimento em 01/01/2027. Os votos já dados ficam guardados; os devolvidos não mudam.
+- **238 (blocos já entregues):** `FinBlocos.LoteId` passa a aceitar vazio e `FinLivroBlocos` ganha a coluna `JaEstava` (0 em tudo o que já
+  existe). Não muda nem apaga dado nenhum.
+
+## Antes do merge
+
+1. O PR #324 já na produção, o portão aprovado, a homologação conferida e o **OK do responsável** escrito no PR.
+2. **Ninguém lança saldo de abertura durante a publicação** (do merge até o DEPLOY OK). Entre a migração e o código novo, o saldo lançado
+   ainda entraria como "esperando o Conselho Fiscal", e no código novo ninguém mais vota. Se acontecer, rodar o deploy de novo resolve: a 237
+   faz valer o que ficou esperando.
+3. A consulta de antes, para anotar no PR quantos saldos vão passar a valer (só leitura):
+
+   ```sql
+   SELECT Situacao, COUNT(*) AS Quantos FROM dbo.FinSaldosAbertura GROUP BY Situacao;
+   ```
+
+4. A cópia do banco, na conta da IEADESPA. Só depois de "Online" se aperta o merge:
+
+   ```bash
+   export AZURE_CONFIG_DIR="$HOME/.azure-ieadespa"
+   date -u +%Y-%m-%dT%H:%M:%SZ          # anotar no PR: a hora de antes (serve também para a restauração a um ponto no tempo)
+   az sql db copy --resource-group ieadespa --server srv-app-sql --name app-db-prod --dest-name app-db-prod-antes-3012
+   az sql db show --resource-group ieadespa --server srv-app-sql --name app-db-prod-antes-3012 --query status   # esperar "Online"
+   ```
+
+   A cópia fica 7 dias e depois se apaga (`az sql db delete ... --name app-db-prod-antes-3012 --yes`): enquanto existir, é um banco a mais
+   na conta. Não serve a cópia de antes da #320: entre as duas entram dados.
+
+## Depois do deploy
+
+1. `bash tools/conferir-deploy.sh`: a última linha tem de ser **DEPLOY OK**.
+2. A mesma consulta: nenhuma linha em `CONSELHO`.
+3. Com a Tesouraria Geral: **Finanças › Saldos de abertura** abre com "vale assim que é lançado", e **Blocos de recibo** mostra o botão
+   **Blocos que já estão na congregação**. Só olhar: nada de dado de teste na produção.
+
+## O plano de volta
+
+**A. A volta do código (o caminho normal):** `git revert -m 1 <commit do merge>` na `main`, por pull request, e o deploy (~10 minutos). As
+duas migrações ficam no banco. A #320 continua no ar, porque entrou antes, em outro PR. Com o código de antes:
+
+- **237:** os saldos que já valem continuam valendo. Os novos voltam a esperar o Conselho Fiscal. O centro com saldo **estornado** não aceita
+  outro nesse código: lance o saldo certo dele **antes** de voltar.
+- **238:** o bloco já registrado continua com a congregação, e o lançamento parte do próximo recibo em branco dele. Some a escolha
+  **Trocar de bloco**, e não se registram outros blocos assim. Enquanto durar a volta, não cadastre lote da gráfica que cerque esses blocos.
+  Isto vem da leitura do código de antes; não foi ensaiado.
+
+**B. A volta do banco, só se a A não bastar:**
+
+- **238:** o bloco `VOLTA-238`, no fim da própria migração, desfaz a coluna e o vazio. Roda à mão, e para sem mexer em nada se algum bloco já
+  foi registrado como "já estava na congregação".
+- **237:** não tem volta por comando: os saldos que passaram a valer não voltam a esperar o voto. Só pela cópia.
+- **A cópia** `app-db-prod-antes-3012` no lugar do banco da produção (`az sql db rename` do banco de agora para outro nome e da cópia para
+  `app-db-prod`), depois da volta do código. Perde-se **tudo** o que entrou depois da cópia, em todos os módulos.
+
+## Os testes rodados (30/12/2026)
+
+Só dados de mentira.
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api`, em 2 partes | 370 suítes, **10.442/10.442** |
+| Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
+| Os testes dos quatro ramos, comparados por nome | nenhum se perdeu na junção |
+| As migrações 237, 238 e 509 num banco de verdade | rodaram na homologação (245 migrações, fluxo 52763185311) |
+| Na homologação, em navegador: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
+| Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |
+
+Na homologação foram provadas a #313 e a #316, com o mesmo código deste pacote. A #317 está lá, mas só tem prova de tela local. A #319 está lá na
+versão anterior à do portão.

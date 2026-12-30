@@ -23,7 +23,7 @@ na main.
   escolhido continua até a pessoa mudar. Sem migração.
 - **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
 - **O alcance das leituras (#334):** a conciliação por congregação e o relatório de origem e destino seguem a congregação de cada um. Quem é
-  da Geral continua vendo todas. Sem migração.
+  da Geral continua vendo todas. A receita acessória entra na congregação de quem registra. Sem migração.
 - **Excluir a congregação desativada (#333):** a Geral tira do sistema a congregação desativada e vazia, com a senha; as outras descem um
   número, também no nome. Nada se apaga, e dá para **Trazer de volta**. Migração 512.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
@@ -103,13 +103,16 @@ Só dados de mentira.
 
 | O que | Resultado |
 | --- | --- |
-| jest inteiro da `api`, em 2 partes | 372 suítes, **10.479/10.479** |
-| Telas (API de mentira): o Painel, os saldos de abertura e os lançamentos | **661/661**, **124/124** e **390/390** |
+| jest inteiro da `api` | @JEST@ |
+| Telas (API de mentira): o Financeiro, a Estrutura e o Membros, inteiros | @TELAS@ |
 | Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
-| Os testes dos ramos, comparados por nome | nenhum se perdeu na junção |
-| As migrações 237, 238 e 509 num banco de verdade | rodaram na homologação (245 migrações, fluxo 52763185311) |
-| Na homologação, em navegador: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
+| No SQL Server de verdade: excluir a congregação (#333), com a 512 duas vezes e as corridas | **200/200** |
+| No SQL Server de verdade: a ordem do número (#332) | **25/25**, 62 de 62 consultas |
+| No SQL Server de verdade: completar a ficha ao pôr no cargo (#325), com 5.987 pessoas | **37/37** |
+| No SQL Server de verdade: o alcance do Financeiro (#334) | **33/33** |
+| As migrações 237, 238 e 509 | rodaram na homologação (fluxo 52810654120) |
+| Na homologação: entrar só com a senha, com três contas, no notebook e no celular | **12/12** |
+| Na homologação: registrar 2 blocos, lançar do meio, trocar de bloco | **7/7** |
 | Na homologação: lançar e estornar um saldo; o menu do Membros | **3/3** e **5/5** |
 
-Na homologação foram provadas a #313 e a #316, com o mesmo código deste pacote. A #317 está lá, mas só tem prova de tela local. A #319 está lá na
-versão anterior à do portão.
+@HOMOLOG@

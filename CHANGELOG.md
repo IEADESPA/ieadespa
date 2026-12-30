@@ -6,9 +6,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 30/12/2026
 
-- **Lançamentos: depois de Salvar, a folha não reaparece vazia (#326):** por uns 3 segundos, a folha recém-salva voltava para a linha de
-  digitar sem o valor, e o que se digitava na folha seguinte se perdia. Agora ela fica como foi digitada até aparecer lançada, o botão
-  espera junto, e dá para já ir digitando a próxima.
+- **Lançamentos: a tela espera enquanto salva (#326):** depois de Salvar, por uns 3 segundos, a folha recém-salva voltava para a linha de
+  digitar sem o valor, e o que se digitava na seguinte se perdia. Agora o botão diz **Salvando…** e a tela fica parada, com a folha como foi
+  digitada, até ela aparecer lançada; aí o cursor vai para a próxima folha. Vale também ao corrigir e ao desfazer uma folha.
+- **Lançamentos: o dia escolhido continua (#329):** a cada Salvar, o **Dia do lançamento** voltava sozinho para hoje. Agora o dia que a pessoa
+  escolheu vale até ela mudar, trocar de congregação ou sair da tela. Quem lança o culto de domingo na segunda escolhe o dia uma vez só.
 
 ## 29/12/2026
 

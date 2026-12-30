@@ -1581,7 +1581,7 @@ async function provarRastreioVelho() {
       await provarLancamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "apossalvar") {
-      console.log("Lançamentos: do Salvar até a planilha nova chegar (#326)");
+      console.log("Lançamentos: do Salvar até a planilha nova chegar (#326) e o dia escolhido (#329)");
       await provarAposSalvar({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, clicar });
     }
     if (!SO || SO === "dizimos") {

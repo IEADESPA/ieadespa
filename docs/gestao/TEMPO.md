@@ -94,4 +94,5 @@
 | 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), no ar em 29/12 | 1,0 | 0,3 | −0,7 |
 | 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |
 | 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |
-| 30/12/2026 | #326 | Depois de Salvar em Lançamentos, a folha não reaparece vazia, com a prova de tela; falta o portão | 1,0 | ~0,7 | −0,3 |
+| 30/12/2026 | #326 | Lançamentos: a tela espera enquanto salva, corrige ou desfaz, com o conserto do portão; falta a reconferência | 1,0 | ~1,2 | +0,2 |
+| 30/12/2026 | #329 | Lançamentos: o dia escolhido continua depois de Salvar, com a prova de tela; falta o portão | 0,5 | ~0,3 | −0,2 |

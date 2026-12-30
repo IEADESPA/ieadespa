@@ -20,9 +20,11 @@
     historico: HistoricoLancamento | null;
     /** quem lança, no mês que ainda se lança: corrige */
     pode: boolean;
+    /** o pedido da correção começou, ou falhou: a tela trava até a planilha nova chegar (#326) */
+    ongravar: (gravando: boolean) => void;
     oncorrigido: () => void;
   }
-  let { celular, linha: l, historico, pode, oncorrigido }: Props = $props();
+  let { celular, linha: l, historico, pode, ongravar, oncorrigido }: Props = $props();
 
   let corrigindo = $state(false);
   let tipo = $state<TipoLancamento | null>(null);
@@ -47,6 +49,7 @@
     if (!motivo.trim()) { falta = "Escreva o motivo da correção."; return; }
     falta = "";
     gravando = true;
+    ongravar(true);
     const p = pessoa;
     const r = await corrigirLinha({
       folha: l.folha, motivo: motivo.trim(),
@@ -55,7 +58,7 @@
       ...(p ? { pessoa: "membroId" in p ? { membroId: p.membroId } : { nome: p.digitado } } : {})
     });
     gravando = false;
-    if (!r.ok) { if (r.status === 422) falta = r.mensagem; else avisarFalha(r); return; }
+    if (!r.ok) { ongravar(false); if (r.status === 422) falta = r.mensagem; else avisarFalha(r); return; }
     ponte().avisar(r.dados.mensagem, "sucesso");
     corrigindo = false;
     oncorrigido();

@@ -8,6 +8,8 @@
        depois de hoje: escolher um dia do mês anterior abre a planilha dele. O servidor confere tudo de novo.
      - Com mais de um bloco com recibo em branco (#316), a tesouraria escolhe em qual lança ("Trocar de bloco", na tira e na linha de lançar); vem o
        usado por último.
+     - Do Salvar (ou do corrigir, ou do desfazer) até a planilha nova chegar, a tela fica travada, com "Salvando…": ninguém digita numa planilha que
+       vai ser trocada, e o cursor só vai para a próxima folha no fim (#326).
      - O que se digitou e não se salvou não se perde sem aviso: trocar de congregação, de mês ou de bloco pede para salvar ou descartar antes.
      - O dízimo digital (incremento 4, r22 e r24): com Pix esperando, a planilha abre para ver e não se salva ("Salvar: ligue antes"); o aviso
        amarelo fica no lugar da faixa do bloco e o "Ligar agora" abre os Dízimos por Pix dos membros (Digitais), dentro de Lançamentos. A folha
@@ -62,7 +64,8 @@
   /** a última folha nova que aparece (a vazia, "a próxima folha") */
   let ate = $state<number | null>(null);
   let dia = $state("");
-  let diaDesejado: string | null = null;
+  /** o dia que a pessoa escolheu: vale até ela mudar, trocar de congregação ou sair da tela (#329); null = o de hoje */
+  let diaEscolhido: string | null = null;
   let modo = $state<"planilha" | "linha">("planilha");
   let gravando = $state(false);
   let recusa = $state<{ folha: number | null; mensagem: string } | null>(null);
@@ -74,12 +77,21 @@
   let motivoDesfazer = $state("");
   let faltaDesfazer = $state("");
   let desfazendo = $state(false);
-  let linhaDeLancar = $state<{ focar: () => void } | null>(null);
+  let corrigindo = $state(false);
+  let linhaDeLancar = $state<{ focar: () => void; campo: () => HTMLInputElement | null } | null>(null);
   /** a planilha ou os Dízimos por Pix dos membros (o "Ligar agora"; a área, pelo botão dela) */
   let vista = $state<"planilha" | "pix">("planilha");
   /** um Pix foi ligado ou excluído: a planilha lê de novo ao voltar */
   let pixMudou = false;
   let pedido = 0;
+
+  /** #326: do pedido de gravar até a planilha nova chegar; o <fieldset> da tela trava tudo o que está nela, e as funções conferem de novo */
+  const ocupado = $derived(gravando || desfazendo || corrigindo);
+  // solta o cursor antes de travar: no campo já desligado o navegador não avisa a tela das teclas, e o Tab iria para o menu (veja segurar)
+  $effect.pre(() => {
+    const a = ocupado ? document.activeElement : null;
+    if (a instanceof HTMLElement && a.closest(".lancamentos")) a.blur();
+  });
 
   /** quem só vê o Financeiro (#142, o Secretário Geral) abre a planilha para consultar, como a área: nada se digita nem se desfaz */
   const soVe = soVeOFinanceiro();
@@ -154,7 +166,7 @@
   // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
     barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" && soAcompanha ? "Lançamentos" : "Lançar";
-    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; blocoPedido = null; void carregar(); }) } : null;
+    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -182,9 +194,8 @@
     if (r.dados.congregacao) atual = r.dados.congregacao.id;
     ate = r.dados.proxima?.folha ?? null;
     blocoPedido = r.dados.proxima ? (r.dados.tira?.primeiraFolha ?? null) : null;
-    const desejado = diaDesejado;
-    diaDesejado = null;
-    dia = desejado && mesDe(desejado) === r.dados.mes ? desejado : (r.dados.diaPadrao ?? r.dados.hoje ?? hojeBrasilia());
+    if (diaEscolhido && mesDe(diaEscolhido) !== r.dados.mes) diaEscolhido = null;
+    dia = diaEscolhido ?? r.dados.diaPadrao ?? r.dados.hoje ?? hojeBrasilia();
   }
 
   onMount(() => {
@@ -197,6 +208,7 @@
 
   /** trocar de congregação, de mês ou de bloco com folhas digitadas e não salvas: pergunta antes */
   function pedirTroca(acao: () => void): void {
+    if (ocupado) return;
     if (digitadas) { trocaPendente = acao; return; }
     acao();
   }
@@ -209,16 +221,17 @@
 
   function escolherCongregacao(id: number | null): void {
     if (id === atual) return;
-    pedirTroca(() => { atual = id; mesPedido = null; blocoPedido = null; void carregar(); });
+    pedirTroca(() => { atual = id; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); });
   }
   function trocarBloco(primeiraFolha: number): void { pedirTroca(() => { blocoPedido = primeiraFolha; void carregar(); }); }
   function trocarDia(d: string): void {
-    if (!planilha || d < minimo || d > hoje) return;
-    if (mesDe(d) === planilha.mes) { dia = d; return; }
-    pedirTroca(() => { diaDesejado = d; mesPedido = d.slice(0, 7); void carregar(); });
+    if (ocupado || !planilha || d < minimo || d > hoje) return;
+    if (mesDe(d) === planilha.mes) { dia = diaEscolhido = d; return; }
+    pedirTroca(() => { diaEscolhido = d; mesPedido = d.slice(0, 7); void carregar(); });
   }
 
   function mudar(folha: number, como: Rascunho["como"], patch: Partial<Rascunho>): void {
+    if (ocupado) return;
     const base = rascunhos[folha] ?? rascunhoNovo(folha, como, ligadas.get(folha) ?? null);
     rascunhos = { ...rascunhos, [folha]: { ...base, ...patch } };
     if (recusa?.folha === folha) recusa = null;
@@ -227,7 +240,8 @@
   /** Enter numa linha: a próxima folha que se digita (a vazia do fim abre a seguinte) */
   async function proximaLinha(folha: number): Promise<void> {
     const i = ordem.findIndex((o) => o.folha === folha);
-    let seguinte = i >= 0 ? ordem[i + 1]?.folha : undefined;
+    if (ocupado || i < 0) return;
+    let seguinte = ordem[i + 1]?.folha;
     if (seguinte === undefined) {
       if (folha + 1 > limite) return;
       ate = folha + 1;
@@ -237,29 +251,38 @@
     document.querySelector<HTMLElement>(`.lancamentos [data-quem="${seguinte}"]`)?.focus();
   }
 
-  async function focarRecusa(): Promise<void> {
+  /** o cursor só se mexe por conta da tela quando está nela ou em lugar nenhum: quem foi para a busca do alto enquanto salvava continua lá */
+  function porCursor(campo: () => HTMLElement | null | undefined): void {
+    const a = document.activeElement;
+    if (!a || a === document.body || a.closest(".lancamentos")) campo()?.focus();
+  }
+
+  /** a folha que o servidor recusou; sem ela, o campo em que a pessoa estava */
+  async function focarRecusa(estava: HTMLElement | null): Promise<void> {
     await tick();
     const f = recusa?.folha;
-    if (!f) return;
+    if (!f) { porCursor(() => estava); return; }
     const linha = document.querySelector<HTMLElement>(`.lancamentos [data-folha="${f}"]`);
     linha?.scrollIntoView({ block: "center" });
-    (linha?.querySelector<HTMLElement>("input, select, button") ?? document.querySelector<HTMLElement>(`.lancamentos [data-quem="${f}"]`))?.focus();
+    porCursor(() => linha?.querySelector<HTMLElement>("input, select, button") ?? document.querySelector<HTMLElement>(`.lancamentos [data-quem="${f}"]`));
   }
 
   /** grava as folhas digitadas (a planilha: todas de uma vez; a linha de lançar: só a de agora) */
   async function gravar(lista: readonly Rascunho[]): Promise<boolean> {
-    if (gravando || !congregacao || !lancavel || travado) return false;
+    if (ocupado || !congregacao || !lancavel || travado) return false;
+    const estava = document.activeElement as HTMLElement | null;
     gravando = true;
     recusa = null;
     const r = await salvarLinhas(congregacao.id, dia, lista.map(paraSalvar));
     if (!r.ok) {
       gravando = false;
-      if (r.status === 422 || r.status === 409) { recusa = { folha: folhaDaRecusa(r.corpo), mensagem: r.mensagem }; void focarRecusa(); }
+      if (r.status === 422 || r.status === 409) recusa = { folha: folhaDaRecusa(r.corpo), mensagem: r.mensagem };
       else avisarFalha(r);
+      void focarRecusa(estava);
       return false;
     }
     ponte().avisar(r.dados.mensagem, "sucesso");
-    // #326: o que se digitou só sai quando a planilha nova chega; antes, a folha salva reaparecia aberta, sem o valor, com o Salvar liberado
+    // #326: o que se digitou só sai quando a planilha nova chega, e só aí a tela destrava
     await carregar();
     const salvas = new Set(r.dados.folhas);
     rascunhos = Object.fromEntries(Object.entries(rascunhos).filter(([f]) => !salvas.has(Number(f))));
@@ -267,20 +290,29 @@
     return true;
   }
   async function salvarTudo(): Promise<void> {
+    if (ocupado) return;
     const lista = aGravar;
     if (!lista.length) { recusa = { folha: null, mensagem: "Nada para salvar: digite as folhas primeiro." }; return; }
     if (await gravar(lista)) {
       await tick();
       const p = planilha?.proxima?.folha;
-      if (p) document.querySelector<HTMLElement>(`.lancamentos [data-quem="${p}"]`)?.focus();
+      if (p) porCursor(() => document.querySelector<HTMLElement>(`.lancamentos [data-quem="${p}"]`));
     }
   }
   async function lancarUma(): Promise<void> {
     if (!rascunhoDaLinha) return;
-    if (await gravar([rascunhoDaLinha])) { await tick(); linhaDeLancar?.focar(); }
+    if (await gravar([rascunhoDaLinha])) { await tick(); porCursor(() => linhaDeLancar?.campo()); }
+  }
+
+  /** enquanto trava, as teclas não fazem nada: sem isto, o Tab de quem digita depressa ia para o menu e o Enter saía da tela */
+  function segurar(e: KeyboardEvent): boolean {
+    const digita = e.key === "Tab" || e.key === "Enter" || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey);
+    const alvo = e.target as Element | null;
+    return ocupado && digita && (!alvo || alvo === document.body || !!alvo.closest?.(".lancamentos"));
   }
 
   function teclas(e: KeyboardEvent): void {
+    if (segurar(e)) { e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       if (lancavel && !celular && !travado && vista === "planilha") void (modo === "planilha" ? salvarTudo() : lancarUma());
@@ -289,6 +321,7 @@
 
   // a folha clicada: o histórico e o Corrigir (a lançada) ou o desfazer (a marcada), no quadro embaixo da planilha
   async function clicar(l: LinhaPlanilha): Promise<void> {
+    if (ocupado) return;
     if (clicada?.folha === l.folha) { clicada = null; return; }
     clicada = l; historicoLanc = null; historicoFolha = null; motivoDesfazer = ""; faltaDesfazer = "";
     if (l.situacao === "lancada") {
@@ -301,14 +334,14 @@
   }
   async function desfazer(): Promise<void> {
     const l = clicada;
-    if (!l || desfazendo) return;
+    if (!l || ocupado) return;
     if (!motivoDesfazer.trim()) { faltaDesfazer = "Escreva o motivo para desfazer."; return; }
     desfazendo = true;
     const r = await pedir<{ mensagem: string }>("/financeiro/blocos/desfazer-folha", { metodo: "POST", corpo: { folha: l.folha, motivo: motivoDesfazer.trim() } });
-    desfazendo = false;
-    if (!r.ok) { if (r.status === 422) faltaDesfazer = r.mensagem; else avisarFalha(r); return; }
+    if (!r.ok) { desfazendo = false; if (r.status === 422) faltaDesfazer = r.mensagem; else avisarFalha(r); return; }
     ponte().avisar(r.dados.mensagem, "sucesso");
     await carregar();
+    desfazendo = false;
   }
   function verPix(): void { vista = "pix"; seletorAberto = false; }
   function verPlanilha(): void {
@@ -319,6 +352,7 @@
   async function corrigido(): Promise<void> {
     const f = clicada?.folha;
     await carregar();
+    corrigindo = false;
     const l = planilha?.linhas?.find((x) => x.folha === f);
     if (l) await clicar(l);
   }
@@ -369,7 +403,7 @@
 {#snippet folhaClicada()}
   {#if clicada && clicada.situacao === "lancada"}
     {#key clicada.folha}
-      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={!soVe && podeCorrigirFolha(clicada, lancavel)} oncorrigido={() => void corrigido()} />
+      <FolhaLancada {celular} linha={clicada} historico={historicoLanc} pode={!soVe && podeCorrigirFolha(clicada, lancavel)} ongravar={(sim) => (corrigindo = sim)} oncorrigido={() => void corrigido()} />
     {/key}
   {:else if clicada && clicada.situacao === "excecao"}
     <FolhaMarcada {celular} blocoNumero={clicada.bloco} folha={clicada.folha} posicao={clicada.folha - clicada.bloco * 50}
@@ -379,7 +413,7 @@
   {/if}
 {/snippet}
 
-<div class="lancamentos" class:cel={celular}>
+<fieldset class="lancamentos" class:cel={celular} disabled={ocupado} aria-busy={ocupado}>
   {#if vista === "pix"}
     <Digitais {celular} {nivel} congregacaoId={atual} areaNome={congregacoes[0]?.area ?? null} {seletor} onplanilha={verPlanilha} onmudou={() => (pixMudou = true)} />
   {:else if celular}
@@ -398,7 +432,7 @@
         {:else}
           <Avisos tipo="comeco" mes={planilha.mes} {marcadas} celular />
           {@render recusaSnip()}
-          <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro="" {mesSeguinte}
+          <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} gravando={ocupado} erro="" {mesSeguinte}
             onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()}
             clicada={clicada?.folha ?? null} onclicar={(l) => void clicar(l)} folha={folhaClicada} />
           {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} celular />{/if}
@@ -417,7 +451,7 @@
           {@render modos()}
           {#if modo === "planilha"}
             {#if travado}<button type="button" class="desligado" disabled><Icone nome="cadeado" tam={14} traco={2.2} />Salvar: ligue antes</button>
-            {:else}<button type="button" class="ouro" disabled={gravando} aria-busy={gravando} onclick={() => void salvarTudo()}>Salvar (Ctrl + S)</button>{/if}
+            {:else}<button type="button" class="ouro" disabled={ocupado} aria-busy={ocupado} onclick={() => void salvarTudo()}>{ocupado ? "Salvando…" : "Salvar (Ctrl + S)"}</button>{/if}
           {/if}
         {/if}
       </div>
@@ -437,7 +471,7 @@
       {:else if modo === "linha" && lancavel}
         {#if travado}<AvisoDigital n={paraLigar} celular={false} congregacao={congregacao.nome} geral={nivel === "geral"} onligar={verPix} />{/if}
         <Avisos tipo="comeco" mes={planilha.mes} {marcadas} />
-        <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} {gravando} erro={recusa?.mensagem ?? ""} {mesSeguinte}
+        <LinhaDeLancar bind:this={linhaDeLancar} {celular} {planilha} r={rascunhoDaLinha} {lancavel} {travado} gravando={ocupado} erro={recusa?.mensagem ?? ""} {mesSeguinte}
           onmudar={(patch) => folhaDaLinha && mudar(folhaDaLinha.folha, folhaDaLinha.como, patch)} onlancar={() => void lancarUma()} ontrocarbloco={trocarBloco} />
         {#if semBloco}<Vazio titulo={semBloco.titulo} texto={semBloco.texto} />{/if}
         <Avisos tipo="nota" mes={planilha.mes} {marcadas} />
@@ -454,11 +488,11 @@
       {/if}
     {/if}
   {/if}
-</div>
+</fieldset>
 
 <style>
   button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .lancamentos { display: flex; flex-direction: column; gap: 12px; }
+  .lancamentos { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
   .cab-pag { display: flex; align-items: center; gap: 14px; }
   .textos { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
   h1 { font-size: 22px; font-weight: 700; color: var(--sv-titulo); line-height: 1.25; }

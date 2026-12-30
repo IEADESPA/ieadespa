@@ -91,4 +91,5 @@
 | 29/12/2026 | #292 | O código por e-mail dentro do limite do serviço (PRs #293 e #301), na produção; falta a parte do site (PR #300) | 2,0 | 0,7 | −1,3 |
 | 29/12/2026 | #284 | O cargo de quem vai junto quando o ponto de culto vira congregação (PR #297), aprovado; entra em janeiro | 2,0 | 1,7 | −0,3 |
 | 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
-| 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), aprovado; espera o OK do responsável | 1,0 | 0,3 | −0,7 |
+| 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), no ar em 29/12 | 1,0 | 0,3 | −0,7 |
+| 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |

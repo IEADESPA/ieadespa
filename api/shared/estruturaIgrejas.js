@@ -29,13 +29,20 @@ function proximoNumero(numeros) {
 /** o número da congregação: o da coluna; sem ele (o catálogo antigo), o que o nome guarda ("11 - Nova Jerusalém"); sem nenhum, null */
 function numeroDaCongregacao({ numero, nome }) {
   if (numero !== null && numero !== undefined) return Number(numero);
-  const m = /^\s*(\d{1,4})\s*-/.exec(String(nome || ""));
-  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+  return numeroDoNome(nome);
 }
-
-/** A NUMERAÇÃO AO EXCLUIR (#333): as outras MANTÊM o número, e o da excluída fica guardado para ela (a congregação nova recebe o maior + 1, contando as
- *  excluídas). A decisão mora aqui (o filtro de quem ocupa número, usado em toda conta do próximo); a tela a conta em front/src/estrutura/telas/ExcluirCongregacao.svelte. */
-const NA_NUMERACAO = "(Ativa = 1 OR ExcluidaEm IS NOT NULL)";
+const NUMERO_NO_NOME = /^(\s*)(\d{1,4})(?=\s*[-–—])/;
+function numeroDoNome(nome) {
+  const m = NUMERO_NO_NOME.exec(String(nome || ""));
+  return m && Number(m[2]) > 0 ? Number(m[2]) : null;
+}
+/** o nome sem o número: "13 - Peniel" -> "Peniel" */
+const nomeSemNumero = (nome) => String(nome || "").replace(/^\s*\d{1,4}\s*[-–—]\s*/, "") || String(nome || "");
+/** o nome com outro número na frente, na mesma forma de escrever ("013 - Peniel" -> "012 - Peniel"); o nome sem número fica como está. `zeros`: as casas
+ *  da lista escrita com zero na frente (01, 02, ... 10: a 10 vira 09) */
+function nomeComNumero(nome, numero, zeros = 0) {
+  return String(nome).replace(NUMERO_NO_NOME, (_, espaco, n) => espaco + String(numero).padStart(n.startsWith("0") ? n.length : n.length >= zeros ? zeros : 0, "0"));
+}
 
 /** o endereço da página da congregação no site (congregacao/<slug>): sem acento, minúsculas, hífen; o que já existe ganha -2, -3 */
 function slugDe(nome, usados) {
@@ -84,11 +91,21 @@ function validarPonto(corpo) {
   return { ok: true, dados: { bairroId, dia: corpo.dia, hora: corpo.hora, responsavelMembroId, endereco: endereco || null } };
 }
 
-/** quando a congregação de número `sai` fecha: as que vêm depois descem um número (as de antes e as sem número ficam) */
-function renumeracao(congregacoes, sai) {
-  if (!Number.isInteger(sai)) return [];
-  return congregacoes.filter((c) => Number.isInteger(c.numero) && c.numero > sai).sort((a, b) => a.numero - b.numero)
-    .map((c) => ({ id: c.id, nome: c.nome, de: c.numero, para: c.numero - 1 }));
+/** A NUMERAÇÃO QUE DESCE quando uma congregação sai (fecha ou, na #333, é excluída): as que vêm depois descem um número, sem buraco; as de antes e as sem
+ *  número ficam. O número mora em dois lugares, a coluna e o começo do nome ("13 - Peniel"), e cada um desce pelo seu valor (os dois podem não combinar).
+ *  Se outra aberta continua com o número de quem sai (número repetido), não há buraco: ninguém desce. `fechada`: a que já fechou e espera a rotina descer
+ *  a numeração dela (desce junto, mas não ocupa número). -> [{ id, nome, nomeNovo, numero, numeroNovo, de, para }], só as que mudam, pela ordem */
+function renumeracao(outras, saiu) {
+  const noNome = (c) => numeroDoNome(c.nome) ?? (Number.isInteger(c.numero) ? c.numero : null);
+  const vaga = (n, le) => (n !== null && !outras.some((c) => !c.fechada && le(c) === n) ? n : Infinity);
+  const coluna = vaga(numeroDaCongregacao(saiu), numeroDaCongregacao), nome = vaga(noNome(saiu), noNome);
+  const zeros = Math.max(0, ...outras.map((c) => (/^\s*(0\d{1,3})\s*[-–—]/.exec(c.nome) || ["", ""])[1].length));
+  return outras.map((c) => {
+    const n = numeroDoNome(c.nome);
+    const nomeNovo = n !== null && n > nome ? nomeComNumero(c.nome, n - 1, zeros) : c.nome;
+    const numero = c.numero ?? null, numeroNovo = numero !== null && numero > coluna ? numero - 1 : numero;
+    return { id: c.id, nome: c.nome, nomeNovo, numero, numeroNovo, de: numeroDaCongregacao(c), para: numeroDaCongregacao({ nome: nomeNovo, numero: numeroNovo }) };
+  }).filter((x) => x.nomeNovo !== x.nome || x.numeroNovo !== x.numero).sort((a, b) => a.de - b.de);
 }
 
 // a data da mudança: de hoje até um ano (para trás, o passado mudaria de área ou de nome — e o passado fica como estava)
@@ -182,4 +199,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { numeroDaCongregacao, NA_NUMERACAO, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

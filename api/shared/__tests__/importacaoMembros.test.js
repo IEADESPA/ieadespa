@@ -123,6 +123,46 @@ describe("cada linha", () => {
     const p = preparar(["1;;IEADESPA - Vila Nova", "2;Ana;IEADESPA - Lugar Nenhum", "3;Bia;IEADESPA - Fechada Antiga", "4;Caio;IEADESPA - Duplicada"]);
     expect(p.linhas.map((l) => l.problemas)).toEqual([["SEM_NOME"], ["CONGREGACAO_NAO_ENCONTRADA"], ["CONGREGACAO_INATIVA"], ["CONGREGACAO_AMBIGUA"]]);
   });
+  // #333 (30/12/2026): ao excluir, as outras descem um número. A planilha escrita ANTES traz os números antigos: vale o NOME, nunca o número
+  describe("a planilha com os números antigos", () => {
+    const depois = [{ congregacaoId: 11, nome: "11 - Betel", ativa: true, numero: 11 }, { congregacaoId: 12, nome: "12 - Monte Belo", ativa: false, excluida: true, numero: 12 },
+      { congregacaoId: 13, nome: "12 - Peniel", ativa: true, numero: 12 }, { congregacaoId: 14, nome: "13 - Ebenézer", ativa: true, numero: 13 }, { congregacaoId: 46, nome: "Nova Vida", ativa: true, numero: 45 }];
+    const ler = (igrejas, lista = depois, op) => r.prepararArquivo(["MATRÍCULA;NOME;IGREJA", ...igrejas.map((x, i) => `${i + 1};PESSOA ${"ABCDEFGHIJKLMNOP"[i]} TESTE;${x}`)].join("\r\n"),
+      { congregacoes: r.mapaDeCongregacoes(lista, op), hojeISO: "2026-12-30" });
+    const onde = (igrejas, lista, op) => ler(igrejas, lista, op).linhas.map((l) => l.dados.congregacaoId || l.problemas[0]);
+    test("cada pessoa cai na congregação do nome, com ou sem o número antigo; a excluída não passa ninguém para quem herdou o número", () => {
+      expect(onde(["IEADESPA - 13 - PENIEL", "13 - Peniel", "12 - PENIEL", "Peniel", "14 - EBENEZER", "14. Ebenézer", "Nº 14 - Ebenézer", "14 Ebenézer", "46 - Nova Vida", "12 - Monte Belo", "11 - Betel"]))
+        .toEqual([13, 13, 13, 13, 14, 14, 14, 14, 46, "CONGREGACAO_EXCLUIDA", 11]);
+    });
+    test("só o número não diz qual é: a linha fica de fora, com o aviso", () => {
+      const p = ler(["IEADESPA - 13", "13", "Nº 12", "Congregação 12"]);
+      expect(p.linhas.map((l) => [l.problemas, l.dados.congregacaoId])).toEqual(Array(4).fill([["CONGREGACAO_SO_NUMERO"], null]));
+      r.classificar(p.linhas, {});
+      const a = r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_SO_NUMERO");
+      expect(a.texto).toMatch(/^4 pessoas estão só com o número da congregação/);
+    });
+    test("o número que não combina com o nome: vale o nome, e a prévia conta quantas são", () => {
+      const p = ler(["13 - Peniel", "12 - Peniel", "14 - Ebenézer"]);
+      r.classificar(p.linhas, {});
+      expect(r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_OUTRO_NUMERO").texto).toMatch(/^2 pessoas estão com um número de congregação diferente do de hoje/);
+    });
+    test("duas abertas com o mesmo nome: depois que a numeração mudou, o número não desempata (fica de fora); antes, o nome inteiro desempata", () => {
+      const duas = [{ congregacaoId: 1, nome: "12 - Peniel", ativa: true }, { congregacaoId: 2, nome: "13 - Peniel", ativa: true }];
+      expect(onde(["13 - Peniel", "Peniel"], duas)).toEqual([2, "CONGREGACAO_AMBIGUA"]);
+      expect(onde(["13 - Peniel", "Peniel"], duas, { numeracaoMudou: true })).toEqual(["CONGREGACAO_AMBIGUA", "CONGREGACAO_AMBIGUA"]);
+    });
+    test("a excluída e a aberta de mesmo nome: vai para a aberta, e a prévia avisa", () => {
+      const p = ler(["12 - Peniel"], [{ congregacaoId: 1, nome: "12 - Peniel (desativada, código 1)", ativa: false, excluida: true }, { congregacaoId: 2, nome: "12 - Peniel", ativa: true }]);
+      expect(p.linhas[0].dados.congregacaoId).toBe(2);
+      r.classificar(p.linhas, {});
+      expect(r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_MESMO_NOME").texto).toMatch(/^1 pessoa está/);
+    });
+    test("o nome que começa com número sem traço continua inteiro", () => {
+      const l = [{ congregacaoId: 1, nome: "7 de Setembro", ativa: true }, { congregacaoId: 2, nome: "9 - 2 de Setembro", ativa: true }];
+      expect(onde(["7 de Setembro", "2 de Setembro", "10 - 2 de Setembro"], l)).toEqual([1, 2, 2]);
+    });
+  });
+
   // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém; a pessoa fica de fora, com o aviso claro
   test("a congregação excluída do sistema: a pessoa fica de fora, com o motivo e o aviso; o mesmo nome numa aberta, vale a aberta", () => {
     const congregacoes = r.mapaDeCongregacoes([{ congregacaoId: 1, nome: "Vila Nova", ativa: true }, { congregacaoId: 6, nome: "Beira Rio", ativa: false, excluida: true },

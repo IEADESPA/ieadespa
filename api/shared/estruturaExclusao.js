@@ -4,8 +4,9 @@
 //  - o que o próprio sistema cria para toda congregação (o órgão JAI, o centro de custo, a área e o número de cada época) NÃO é "ter alguma coisa": é
 //    desligado na exclusão e religado na volta;
 //  - a história já acabada (a transferência concluída, o cargo que venceu, o ponto que parou) também não segura a exclusão: continua no banco;
-//  - nada se apaga: a excluída fica com Ativa = 0, ExcluidaEm e ExcluidaPor (migração 512), e a Geral pode trazê-la de volta.
-// O banco em shared/estruturaExclusaoDb.js; a rota em api/EstruturaIgrejas; a numeração em shared/estruturaIgrejas.js (NA_NUMERACAO).
+//  - nada se apaga: a excluída fica com Ativa = 0, ExcluidaEm e ExcluidaPor (migração 512), e a Geral pode trazê-la de volta;
+//  - as outras DESCEM um número, na hora e sem buraco (resposta dele de 30/12/2026); a que volta entra no fim da lista, com o próximo número.
+// O banco em shared/estruturaExclusaoDb.js; a rota em api/EstruturaIgrejas; a numeração em shared/estruturaIgrejas.js (renumeracao).
 const { sql } = require("./db");
 const { numeroDaCongregacao } = require("./estruturaIgrejas");
 
@@ -80,9 +81,6 @@ function frase(tem) {
 /** a Sede (a nº 1, ou a de endereço "sede" no site; a mesma regra da agenda) não se exclui */
 const ehSede = (c) => numeroDaCongregacao(c) === 1 || String(c.slug || "").toLowerCase() === "sede";
 
-/** o número de quem volta: o dela, se nenhuma aberta o usa (a numeração pode ter descido no meio-tempo); senão, o próximo. Quem não tinha, volta sem */
-const numeroNaVolta = ({ numero, emUso, proximo }) => (numero === null || !emUso.includes(numero) ? numero : proximo);
-
 /** dentro da transação de quem põe uma pessoa ou um cargo na congregação: ela foi excluída? A linha fica travada até o fim: a exclusão no mesmo instante
  *  espera e vê o que foi gravado (ou já valeu, e aqui se recusa) */
 async function congregacaoExcluida(rq, congregacaoId) {
@@ -90,4 +88,4 @@ async function congregacaoExcluida(rq, congregacaoId) {
   return !!((r && r.recordset) || [])[0] && r.recordset[0].excluida === 1;
 }
 
-module.exports = { GRUPOS, NAO_CONTA, oQueTem, frase, ehSede, numeroNaVolta, congregacaoExcluida };
+module.exports = { GRUPOS, NAO_CONTA, oQueTem, frase, ehSede, congregacaoExcluida };

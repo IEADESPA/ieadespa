@@ -257,9 +257,12 @@ async function criarPrevia(pool, usuario, { nomeArquivo, texto, colunas, resto }
     if (sit.andamento) return { sucesso: false, status: 409, mensagem: MSG.EM_ANDAMENTO };
   }
   const restoDaImportacao = ehResto ? Number(sit.concluida.ImportacaoId) : null;
-  const congs = (await pool.request().query("SELECT CongregacaoId, Nome, Ativa, ExcluidaEm FROM Congregacoes")).recordset
-    .map((c) => ({ congregacaoId: Number(c.CongregacaoId), nome: c.Nome, ativa: c.Ativa, excluida: !!c.ExcluidaEm }));
-  const prep = regras.prepararArquivo(texto, { congregacoes: regras.mapaDeCongregacoes(congs), hojeISO: hojeBrasilia(), escolha: colunas });
+  const congs = (await pool.request().query("SELECT CongregacaoId, Nome, Numero, Ativa, ExcluidaEm FROM Congregacoes")).recordset
+    .map((c) => ({ congregacaoId: Number(c.CongregacaoId), nome: c.Nome, numero: c.Numero, ativa: c.Ativa, excluida: !!c.ExcluidaEm }));
+  // a numeração já mudou alguma vez (#333)? A que voltou não aparece mais como excluída: quem conta é a trilha
+  const mudou = (await pool.request().query(`SELECT CASE WHEN EXISTS (SELECT 1 FROM AuditLog WHERE Tabela = N'Congregacoes'
+    AND Acao IN (N'NUMERACAO_DESCEU', N'CONGREGACAO_VOLTOU')) THEN 1 ELSE 0 END AS Mudou`)).recordset[0];
+  const prep = regras.prepararArquivo(texto, { congregacoes: regras.mapaDeCongregacoes(congs, { numeracaoMudou: !!(mudou && mudou.Mudou) }), hojeISO: hojeBrasilia(), escolha: colunas });
   // a coluna que falta: o mapa volta junto (só os nomes do cabeçalho, nenhum dado pessoal) para a tela ligar a coluna certa
   if (prep.erro) return { sucesso: false, status: 400, mensagem: prep.erro, ...(prep.colunas ? { colunas: prep.colunas, totalColunas: prep.totalColunas } : {}) };
   // o resto: só as linhas da lista seguem (as outras nem vão ao banco)

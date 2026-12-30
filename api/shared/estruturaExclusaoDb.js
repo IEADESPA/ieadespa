@@ -4,6 +4,8 @@
 // A TRAVA: a exclusão marca a congregação PRIMEIRO e confere depois, na mesma transação; com alguma coisa, tudo se desfaz. Dois pedidos ao mesmo tempo: o
 // segundo espera e recebe "já foi excluída". A conferência lê com trava (REPEATABLE READ): o banco usa a leitura por versão (RCSI), que não veria a pessoa
 // que está sendo gravada naquele instante; assim ela espera e vê. Quem grava pessoa ou cargo trava a congregação antes (X.congregacaoExcluida).
+// A NUMERAÇÃO desce na mesma transação (as outras descem um número, sem buraco), e por isso toda exclusão entra primeiro na fila da numeração: duas ao mesmo
+// tempo, mesmo de congregações diferentes, valem uma depois da outra. Quem volta entra no fim da lista.
 // Nada se apaga. As sessões abertas caem (menos a de quem fez): o bilhete leva os nomes das congregações do alcance.
 const auth = require("./auth");
 const { sql } = require("./db");
@@ -11,6 +13,7 @@ const R = require("./estruturaIgrejas");
 const X = require("./estruturaExclusao");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { numerosOcupados } = require("./estruturaIgrejasDb");
+const { descerNumeracao, gravarNumeros } = require("./estruturaNumeracaoDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { criarDaCongregacao } = require("./finCentrosDb");
@@ -37,11 +40,15 @@ async function formExcluir(pool, idRota, hoje) {
   const id = auth.idDeRota(idRota);
   if (!id) return NAO_ACHOU;
   const rq = () => pool.request();
-  const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, a.Nome AS AreaNome FROM Congregacoes c
-    LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.Ativa = 1`)).recordset[0];
+  const abertas = (await rq().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, a.Nome AS AreaNome FROM Congregacoes c
+    LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1`)).recordset;
+  const c = abertas.find((x) => x.CongregacaoId === id);
   if (!c) return NAO_ACHOU;
+  const curta = (x) => ({ id: x.CongregacaoId, nome: x.Nome, numero: x.Numero === null ? null : Number(x.Numero) });
   return { hoje, congregacao: { id, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), area: c.AreaNome || null }, sede: X.ehSede(lugarDe(c)),
-    tem: await oQueTem(rq, id, hoje) };
+    tem: await oQueTem(rq, id, hoje),
+    // o antes e o depois de cada uma que desce
+    numeracao: R.renumeracao(abertas.filter((x) => x !== c).map(curta), curta(c)).map((x) => ({ id: x.id, nome: R.nomeSemNumero(x.nome), de: x.de, para: x.para })) };
 }
 
 async function excluir(pool, visao, idRota, corpo, hoje) {
@@ -51,6 +58,7 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
   const feito = naTransacao(pool, async (t) => {
     const rq = () => new sql.Request(t);
+    await numerosOcupados(rq, { travar: true });   // a fila da numeração
     const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`
       UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
       DECLARE @agora INT = @@ROWCOUNT;
@@ -66,10 +74,15 @@ async function excluir(pool, visao, idRota, corpo, hoje) {
       UPDATE FinCentrosCusto SET Ativo = 0 WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = @id;
       UPDATE VinculoCongregacaoArea SET DataFim = CASE WHEN DataInicio > @hoje THEN DataInicio ELSE @hoje END WHERE CongregacaoId = @id AND DataFim IS NULL;
       UPDATE EstruturaNumeroPeriodos SET Ate = CASE WHEN Desde > @hoje THEN Desde ELSE @hoje END WHERE CongregacaoId = @id AND Ate IS NULL;`);
+    const desceram = await descerNumeracao(rq, id, R.somaDias(hoje, -1));   // o número novo vale desde hoje
+    if (desceram.length) {
+      await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "NUMERACAO_DESCEU", usuarioId: visao.membroId,
+        dadosDepois: { excluida: c.Nome, saiu: lugarDe(c).numero, desde: hoje, desceram: desceram.length, nomes: desceram.map((x) => [x.id, x.nome, x.nomeNovo]) } });
+    }
     await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_EXCLUIDA", usuarioId: visao.membroId,
       dadosAntes: { nome: c.Nome, numero: c.Numero, areaId: c.AreaId || null }, dadosDepois: { excluidaEm: hoje, via: conferida.via } });
     await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
-    return { status: 200, body: { sucesso: true, congregacao: c.Nome } };
+    return { status: 200, body: { sucesso: true, congregacao: c.Nome, desceram: desceram.length } };
   });
   return feito.catch((e) => { if (disputou(e)) return recusa(409, OCUPADA); throw e; });
 }
@@ -83,34 +96,33 @@ async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
-      const ocupados = await numerosOcupados(rq, { travar: true });   // a fila: duas voltas, ou uma volta e uma congregação nova, não pegam o mesmo número
+      const ocupados = await numerosOcupados(rq, { travar: true });   // a fila da numeração
       const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, c.Ativa, c.ExcluidaEm, a.AreaId FROM Congregacoes c
         WITH (UPDLOCK, ROWLOCK) LEFT JOIN Areas a ON a.AreaId = c.AreaId AND a.Ativa = 1 WHERE c.CongregacaoId = @id`)).recordset[0];
       if (!c || (!c.ExcluidaEm && !c.Ativa)) return NAO_ACHOU;
       if (!c.ExcluidaEm) return recusa(409, `${c.Nome} já está aberta.`);
+      // as outras desceram: ela volta no fim da lista, com o próximo número, onde ela tinha número (a coluna, o nome ou os dois). Quem não tinha volta sem
       const antigo = lugarDe(c).numero;
-      const numero = X.numeroNaVolta({ numero: antigo, emUso: ocupados.filter((x) => x.ativa).map((x) => x.numero), proximo: R.proximoNumero(ocupados.map((x) => x.numero)) });
-      const naColuna = numero === antigo ? c.Numero : numero;   // o número que só o nome guarda continua só no nome
-      await rq().input("id", sql.Int, id).input("num", sql.Int, naColuna).input("area", sql.Int, c.AreaId || null).input("hoje", sql.Date, hoje).query(`
-        UPDATE Congregacoes SET Ativa = 1, ExcluidaEm = NULL, ExcluidaPor = NULL, Numero = @num, AreaId = @area WHERE CongregacaoId = @id;
+      const numero = antigo === null ? null : R.proximoNumero(ocupados);
+      const nome = numero === null ? c.Nome : R.nomeComNumero(c.Nome, numero);
+      await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).query(`
+        UPDATE EstruturaNumeroPeriodos SET Ate = CASE WHEN Desde >= @hoje THEN NULL ELSE DATEADD(DAY, -1, @hoje) END WHERE CongregacaoId = @id AND Ate >= @hoje`);
+      await gravarNumeros(rq, [{ id, nome: c.Nome, nomeNovo: nome, numero: c.Numero, numeroNovo: c.Numero === null ? null : numero, periodo: true }], R.somaDias(hoje, -1));
+      await rq().input("id", sql.Int, id).input("area", sql.Int, c.AreaId || null).input("hoje", sql.Date, hoje).query(`
+        UPDATE Congregacoes SET Ativa = 1, ExcluidaEm = NULL, ExcluidaPor = NULL, AreaId = @area WHERE CongregacaoId = @id;
         UPDATE OrgaosLocais SET Ativo = 1 WHERE Nivel = 1 AND ReferenciaId = @id;
         UPDATE FinCentrosCusto SET Ativo = 1 WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = @id;
-        -- a área e o número: excluída hoje mesmo, o período de antes reabre; senão, começa um novo hoje
+        -- a área: excluída hoje mesmo, o período de antes reabre; senão, começa um novo hoje
         IF @area IS NOT NULL
         BEGIN
           UPDATE TOP (1) VinculoCongregacaoArea SET DataFim = NULL WHERE CongregacaoId = @id AND AreaId = @area AND DataFim >= @hoje;
           IF @@ROWCOUNT = 0 INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio) VALUES (@id, @area, @hoje);
-        END
-        IF @num IS NOT NULL
-        BEGIN
-          UPDATE TOP (1) EstruturaNumeroPeriodos SET Ate = NULL WHERE CongregacaoId = @id AND Numero = @num AND Ate >= @hoje;
-          IF @@ROWCOUNT = 0 INSERT INTO EstruturaNumeroPeriodos (CongregacaoId, Numero, Desde) VALUES (@id, @num, @hoje);
         END`);
       await criarDaCongregacao(rq, id);
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_VOLTOU", usuarioId: visao.membroId,
         dadosAntes: { excluidaEm: new Date(c.ExcluidaEm).toISOString().slice(0, 10), numero: antigo }, dadosDepois: { numero, areaId: c.AreaId || null, via: conferida.via } });
       await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
-      return { status: 200, body: { sucesso: true, congregacaoId: id, congregacao: c.Nome, numero, numeroNovo: numero !== antigo } };
+      return { status: 200, body: { sucesso: true, congregacaoId: id, congregacao: nome, numero } };
     });
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, MUDOU);

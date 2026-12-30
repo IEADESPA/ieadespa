@@ -21,6 +21,7 @@
 const ficha = require("./fichaMembro");
 const pre = require("./preCadastro");
 const dadosUnicos = require("./dadosUnicos");
+const { nomeSemNumero, numeroDaCongregacao } = require("./estruturaIgrejas");
 
 const LIMITE_TEXTO = 8 * 1024 * 1024;   // 8 milhões de letras (o arquivo real tem uns 5 mil membros: ~1 milhão)
 const LIMITE_LINHAS = 20000;
@@ -239,6 +240,35 @@ function chaveDaIgreja(v) {
   return chave(t.replace(PREFIXO_IGREJA, ""));
 }
 
+// #333 (30/12/2026): quando uma congregação sai, as outras descem um número, e a planilha pode ser de antes ("13 - Peniel", hoje "12 - Peniel"). A
+// congregação se acha pelo NOME, sem o número; o número sozinho nunca decide.
+const NUMERO_NA_FRENTE = /^\s*(?:n[ºo°.]*\s*)?(\d{1,4})\s*[-–—.:)]+\s*(?=\S)/i;
+const SO_NUMERO = /^(?:(?:N|NO|NUMERO|CONGREGACAO|IGREJA) )*\d{1,4}$/;
+const DESATIVADA = / \(desativada, código \d+\)$/;   // o nome que a excluída cedeu a uma aberta (shared/estruturaNumeracaoDb.js)
+/** -> { achada } | { problema }, e o que a prévia conta: outroNumero (o número escrito não é o de hoje), mesmoNome (há outra, que já saiu, com esse nome) */
+function acharCongregacao(congregacoes, v) {
+  const inteira = chaveDaIgreja(v);
+  if (!inteira || inteira === "GERAL") return { problema: "SEM_CONGREGACAO" };
+  const bruto = String(v).trim().replace(PREFIXO_IGREJA, "");
+  const das = (k) => (congregacoes && congregacoes.get(k)) || [];
+  const semTraco = /^(?:NO? )?(\d{1,4}) (?=.)/.exec(inteira);
+  let todas = das(chave(bruto.replace(NUMERO_NA_FRENTE, "")));
+  let numero = (NUMERO_NA_FRENTE.exec(bruto) || [])[1];
+  if (/^\d+$/.test(inteira) || (!todas.length && SO_NUMERO.test(inteira))) return { problema: "CONGREGACAO_SO_NUMERO" };
+  if (!todas.length && semTraco) { todas = das(inteira.slice(semTraco[0].length)); numero = semTraco[1]; }
+  if (!todas.length) return { problema: "CONGREGACAO_NAO_ENCONTRADA" };
+  // o mesmo nome numa aberta e numa que saiu: vale a aberta. Duas abertas: só o nome inteiro desempata, e só se a numeração nunca mudou
+  let abertas = todas.filter((c) => c.ativa && !c.excluida);
+  if (abertas.length > 1 && (!numero || !congregacoes.numeracaoMudou)) {
+    const iguais = abertas.filter((c) => chave(c.nome) === inteira);
+    if (iguais.length === 1) abertas = iguais;
+  }
+  if (abertas.length > 1) return { problema: "CONGREGACAO_AMBIGUA" };
+  if (!abertas.length) return { problema: todas.some((c) => c.excluida) ? "CONGREGACAO_EXCLUIDA" : "CONGREGACAO_INATIVA" };
+  const achada = abertas[0];
+  return { achada, outroNumero: !!numero && achada.numero != null && Number(numero) !== achada.numero, mesmoNome: todas.some((c) => !c.ativa || c.excluida) };
+}
+
 // ------------------------------------------------------------------ os motivos (o que a tela e a lista para baixar mostram)
 const PROBLEMAS = Object.freeze({
   SEM_NOME: "Sem nome",
@@ -248,7 +278,8 @@ const PROBLEMAS = Object.freeze({
   // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém
   CONGREGACAO_EXCLUIDA: "A congregação foi excluída do sistema: corrija a congregação na planilha, ou peça à Secretaria Geral para trazê-la de volta em Estrutura, "
     + "Áreas e números",
-  CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome",
+  CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome, e o número não basta para saber qual é: mude o nome de uma delas no sistema e na planilha",
+  CONGREGACAO_SO_NUMERO: "A planilha só traz o número da congregação, e a numeração pode ter mudado: escreva o nome",
   SEM_CONGREGACAO: "Sem congregação (no arquivo: GERAL ou vazio): fica de fora. Ponha a congregação na planilha e faça a prévia de novo, ou continue sem esta linha",
   COLUNAS_A_MAIS: "A linha tem mais colunas que o cabeçalho (um ';' no meio de um nome?)",
   MATRICULA_JA_EXISTE: "A matrícula já é de uma ficha do sistema: fica de fora (essa ficha se completa à mão)",
@@ -324,17 +355,9 @@ function lerLinha(celulas, mapa, { congregacoes, hojeISO, colunasCabecalho }) {
 
   dados.igrejaArquivo = cel("igreja").slice(0, 150) || null;
   dados.congregacaoId = null;
-  const k = chaveDaIgreja(cel("igreja"));
-  if (!k || k === "GERAL") problemas.push("SEM_CONGREGACAO");
-  else {
-    const todas = (congregacoes && congregacoes.get(k)) || [];
-    const achadas = todas.filter((c) => !c.excluida);   // o mesmo nome numa aberta e numa excluída: vale a aberta
-    if (!achadas.length && todas.length) problemas.push("CONGREGACAO_EXCLUIDA");
-    else if (!achadas.length) problemas.push("CONGREGACAO_NAO_ENCONTRADA");
-    else if (achadas.length > 1) problemas.push("CONGREGACAO_AMBIGUA");
-    else if (!achadas[0].ativa) problemas.push("CONGREGACAO_INATIVA");
-    else dados.congregacaoId = achadas[0].congregacaoId;
-  }
+  const cong = acharCongregacao(congregacoes, cel("igreja"));
+  if (cong.problema) problemas.push(cong.problema);
+  else dados.congregacaoId = cong.achada.congregacaoId;
 
   const valor = (lido, aviso) => { if (lido === false) { avisos.push(aviso); return null; } return lido; };
   dados.sexo = valor(lerSexo(cel("sexo")), "SEXO_DESCONHECIDO");
@@ -353,7 +376,7 @@ function lerLinha(celulas, mapa, { congregacoes, hojeISO, colunasCabecalho }) {
   dados.dataBatismo = valor(lerData(cel("batismo"), hojeISO), "BATISMO_INVALIDO");
   dados.escolaridade = valor(lerEscolaridade(cel("escolaridade")), "ESCOLARIDADE_DESCONHECIDA");
 
-  return { dados, matricula, problemas, avisos };
+  return { dados, matricula, problemas, avisos, ...(cong.outroNumero ? { outroNumero: true } : {}), ...(cong.mesmoNome ? { mesmoNome: true } : {}) };
 }
 
 // ------------------------------------------------------------------ o arquivo inteiro (sem o banco)
@@ -616,6 +639,23 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
       : `${naExcluida.toLocaleString("pt-BR")} pessoas estão em congregação que foi excluída do sistema e ficam de fora`)
       + ": corrija a congregação na planilha, ou traga a congregação de volta (Estrutura, Áreas e números), e faça a prévia de novo." });
   }
+  // o número da planilha e a numeração de hoje (#333): só o número fica de fora; o número diferente e o nome que também é de uma que saiu entram, com o aviso
+  const pessoas = (n, um, varias) => (n === 1 ? `1 pessoa ${um}` : `${n.toLocaleString("pt-BR")} pessoas ${varias}`);
+  const soNumero = conta((l) => l.problemas.includes("CONGREGACAO_SO_NUMERO"));
+  if (soNumero) {
+    avisosGerais.push({ codigo: "CONGREGACAO_SO_NUMERO", texto: pessoas(soNumero, "está só com o número da congregação e fica de fora", "estão só com o número da congregação e ficam de fora")
+      + ": a numeração pode ter mudado. Escreva o nome da congregação na planilha e faça a prévia de novo." });
+  }
+  const outroNumero = conta((l) => l.acao === "NOVA" && l.outroNumero);
+  if (outroNumero) {
+    avisosGerais.push({ codigo: "CONGREGACAO_OUTRO_NUMERO", texto: pessoas(outroNumero, "está com um número de congregação diferente do de hoje e entra", "estão com um número de congregação diferente do de hoje e entram")
+      + " pelo nome da congregação: o número da planilha não vale." });
+  }
+  const mesmoNome = conta((l) => l.acao === "NOVA" && l.mesmoNome);
+  if (mesmoNome) {
+    avisosGerais.push({ codigo: "CONGREGACAO_MESMO_NOME", texto: pessoas(mesmoNome, "está", "estão") + " numa congregação que tem o mesmo nome de outra já excluída ou fechada: "
+      + (mesmoNome === 1 ? "entra" : "entram") + " na que está aberta. Confira se é essa mesmo." });
+  }
   // as linhas sem congregação (G3): ficam de fora; a Geral corrige a planilha ou continua sem elas
   const semCong = conta((l) => l.problemas.includes("SEM_CONGREGACAO"));
   if (semCong) {
@@ -691,14 +731,17 @@ function csvDaLista(itens) {
   return "﻿" + [cab.join(";"), ...linhas].join("\r\n") + "\r\n";
 }
 
-// Para o mapa das congregações: Map(chave do nome -> [{ congregacaoId, nome, ativa, excluida }]) a partir das linhas do banco.
-function mapaDeCongregacoes(lista) {
+// Para o mapa das congregações: Map(chave do nome SEM o número -> [{ congregacaoId, nome, ativa, excluida, numero }]) a partir das linhas do banco.
+// `numeracaoMudou`: alguma já saiu, e as outras desceram (também se vê por haver uma fechada ou excluída na lista)
+function mapaDeCongregacoes(lista, { numeracaoMudou = false } = {}) {
   const m = new Map();
+  m.numeracaoMudou = numeracaoMudou || (lista || []).some((c) => c.excluida || !c.ativa);
   for (const c of lista || []) {
-    const k = chave(c.nome);
+    const k = chave(nomeSemNumero(String(c.nome || "").replace(DESATIVADA, "")));
     if (!k) continue;
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1, excluida: !!c.excluida });
+    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1, excluida: !!c.excluida,
+      numero: numeroDaCongregacao(c) });
   }
   return m;
 }

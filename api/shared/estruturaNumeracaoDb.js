@@ -1,0 +1,46 @@
+// shared/estruturaNumeracaoDb.js — a numeração das congregações no banco: quando uma sai, as que vêm depois descem um número, sem buraco (resposta do
+// responsável de 30/12/2026, #333). A regra pura é R.renumeracao (shared/estruturaIgrejas.js). Usam: a exclusão, na hora (shared/estruturaExclusaoDb.js), e
+// o fechamento, no dia seguinte (shared/estruturaMudancasDb.js).
+// O número muda em todo lugar onde está escrito, junto: a coluna Numero (com o período do histórico), o começo do Nome ("13 - Peniel"), o nome do centro de
+// custo e o do órgão da congregação, que são cópias do nome. O que já foi emitido (termos, avisos, trilha) fica com o nome da época.
+const { sql } = require("./db");
+const R = require("./estruturaIgrejas");
+
+// `lista`: [{ id, nome, nomeNovo, numero, numeroNovo, periodo? }]; `ate`: o último dia do número antigo (o novo vale desde o dia seguinte)
+async function gravarNumeros(rq, lista, ate) {
+  if (!lista.length) return;
+  const j = lista.map((x) => ({ id: x.id, antes: x.nome, nome: x.nomeNovo, para: x.numeroNovo, p: x.numeroNovo !== null && (x.periodo || x.numeroNovo !== x.numero) ? 1 : 0 }));
+  await rq().input("j", sql.NVarChar(sql.MAX), JSON.stringify(j)).input("d", sql.Date, ate).query(`
+    DECLARE @mov TABLE (CongregacaoId INT PRIMARY KEY, Antes NVARCHAR(150) NOT NULL, Nome NVARCHAR(150) NOT NULL, Para INT NULL, Periodo BIT NOT NULL);
+    INSERT INTO @mov SELECT id, antes, nome, para, p FROM OPENJSON(@j) WITH (id INT, antes NVARCHAR(150), nome NVARCHAR(150), para INT, p BIT);
+    -- o nome novo que ainda está numa que já saiu ("12 - Peniel", cadastrada duas vezes): o nome é único, e quem cede é a que não está aberta
+    UPDATE c SET Nome = LEFT(c.Nome, 120) + N' (desativada, código ' + CONVERT(NVARCHAR(10), c.CongregacaoId) + N')'
+    FROM Congregacoes c JOIN @mov mv ON mv.Nome = c.Nome WHERE c.Ativa = 0 AND NOT EXISTS (SELECT 1 FROM @mov x WHERE x.CongregacaoId = c.CongregacaoId);
+    UPDATE c SET Numero = mv.Para, Nome = mv.Nome FROM Congregacoes c JOIN @mov mv ON mv.CongregacaoId = c.CongregacaoId;
+    UPDATE cc SET Nome = mv.Nome FROM FinCentrosCusto cc JOIN @mov mv ON mv.CongregacaoId = cc.CongregacaoId WHERE cc.Tipo = 'CONGREGACAO' AND cc.Nome = mv.Antes;
+    UPDATE o SET Nome = LEFT(o.Nome, LEN(o.Nome) - LEN(mv.Antes)) + mv.Nome FROM OrgaosLocais o JOIN @mov mv ON mv.CongregacaoId = o.ReferenciaId
+    WHERE o.Nivel = 1 AND LEN(o.Nome) > LEN(mv.Antes) AND RIGHT(o.Nome, LEN(mv.Antes)) = mv.Antes;
+    -- o número de cada época: o de antes vale até @d e o novo desde o dia seguinte; o período que começou depois de @d muda no lugar
+    UPDATE p SET Numero = mv.Para FROM EstruturaNumeroPeriodos p JOIN @mov mv ON mv.CongregacaoId = p.CongregacaoId WHERE mv.Periodo = 1 AND p.Ate IS NULL AND p.Desde > @d;
+    UPDATE p SET Ate = @d FROM EstruturaNumeroPeriodos p JOIN @mov mv ON mv.CongregacaoId = p.CongregacaoId WHERE mv.Periodo = 1 AND p.Ate IS NULL AND p.Desde <= @d;
+    INSERT INTO EstruturaNumeroPeriodos (CongregacaoId, Numero, Desde)
+    SELECT mv.CongregacaoId, mv.Para, DATEADD(DAY, 1, @d) FROM @mov mv
+    WHERE mv.Periodo = 1 AND NOT EXISTS (SELECT 1 FROM EstruturaNumeroPeriodos p WHERE p.CongregacaoId = mv.CongregacaoId AND p.Ate IS NULL);`);
+}
+
+/** dentro da transação de quem tirou a congregação `id` da lista (ela já está com Ativa = 0): as que vêm depois descem. A lista fica travada até o fim: duas
+ *  saídas ao mesmo tempo descem uma depois da outra. Devolve o que mudou (R.renumeracao) */
+async function descerNumeracao(rq, id, ate) {
+  const r = await rq().input("saiu", sql.Int, id).query(`
+    SELECT c.CongregacaoId, c.Nome, c.Numero, c.Ativa FROM Congregacoes c WITH (UPDLOCK, HOLDLOCK)
+    WHERE c.Ativa = 1 OR c.CongregacaoId = @saiu OR EXISTS (SELECT 1 FROM EstruturaMudancas mu   -- a que fechou e ainda espera a rotina descer a numeração dela
+      WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND mu.RenumeradaEm IS NULL)`);
+  const todas = r.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), fechada: !c.Ativa }));
+  const saiu = todas.find((c) => c.id === id);
+  if (!saiu) return [];
+  const mudam = R.renumeracao(todas.filter((c) => c.id !== id), saiu);
+  await gravarNumeros(rq, mudam, ate);
+  return mudam;
+}
+
+module.exports = { gravarNumeros, descerNumeracao };

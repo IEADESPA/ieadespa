@@ -20,6 +20,7 @@ const R = require("./estruturaIgrejas");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance } = require("./estruturaIgrejasDb");
 const { moverDeArea } = require("./estruturaAreasDb");
+const { descerNumeracao } = require("./estruturaNumeracaoDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
@@ -169,12 +170,12 @@ async function avisarPedidosRecusados(pool, feito) {
 
 // ---------- a numeração que desce no dia seguinte ----------
 // os fechamentos já valendo, de antes de `dia`, cuja numeração ainda não desceu — na ordem certa (R.ordemDosFechamentos), cada um na sua transação
-async function renumerarAte(pool, dia) {
+async function renumerarAte(pool, dia, { exceto } = {}) {
   const r = await pool.request().input("dia", sql.Date, dia).query(`
-    SELECT mu.MudancaId, CONVERT(char(10), mu.Em, 23) AS Em, c.Numero, mu.CongregacaoId, mu.PorMembroId FROM EstruturaMudancas mu
+    SELECT mu.MudancaId, CONVERT(char(10), mu.Em, 23) AS Em, c.Nome, c.Numero, mu.CongregacaoId, mu.PorMembroId FROM EstruturaMudancas mu
     JOIN Congregacoes c ON c.CongregacaoId = mu.CongregacaoId
     WHERE mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND mu.RenumeradaEm IS NULL AND mu.Em < @dia AND c.Ativa = 0 AND c.FechadaEm IS NOT NULL`);
-  const fila = R.ordemDosFechamentos(r.recordset.map((x) => ({ mudancaId: x.MudancaId, em: x.Em, numero: num(x.Numero), congregacaoId: x.CongregacaoId,
+  const fila = R.ordemDosFechamentos(r.recordset.map((x) => ({ mudancaId: x.MudancaId, em: x.Em, numero: R.numeroDaCongregacao({ numero: x.Numero, nome: x.Nome }), congregacaoId: x.CongregacaoId,
     porMembroId: x.PorMembroId })));
   let desceram = 0;
   for (const f of fila) {
@@ -183,21 +184,13 @@ async function renumerarAte(pool, dia) {
       const ainda = (await rq().input("id", sql.Int, f.mudancaId)
         .query(`SELECT MudancaId FROM EstruturaMudancas WITH (UPDLOCK, ROWLOCK) WHERE MudancaId = @id AND RenumeradaEm IS NULL`)).recordset[0];
       if (!ainda) return 0;   // outra rotina já desceu
-      const x = await rq().input("id", sql.Int, f.mudancaId).input("n", sql.Int, f.numero).input("d", sql.Date, f.em).query(`
-        DECLARE @mov TABLE (CongregacaoId INT PRIMARY KEY, Para INT NOT NULL);
-        IF @n IS NOT NULL
-          UPDATE Congregacoes SET Numero = Numero - 1 OUTPUT INSERTED.CongregacaoId, INSERTED.Numero INTO @mov WHERE Ativa = 1 AND Numero > @n;
-        -- o número de cada época: o de antes vale até o dia do fechamento e o novo desde o dia seguinte; a congregação que abriu depois muda no lugar
-        UPDATE p SET Numero = mv.Para FROM EstruturaNumeroPeriodos p JOIN @mov mv ON mv.CongregacaoId = p.CongregacaoId WHERE p.Ate IS NULL AND p.Desde > @d;
-        UPDATE p SET Ate = @d FROM EstruturaNumeroPeriodos p JOIN @mov mv ON mv.CongregacaoId = p.CongregacaoId WHERE p.Ate IS NULL AND p.Desde <= @d;
-        INSERT INTO EstruturaNumeroPeriodos (CongregacaoId, Numero, Desde)
-        SELECT mv.CongregacaoId, mv.Para, DATEADD(DAY, 1, @d) FROM @mov mv
-        WHERE NOT EXISTS (SELECT 1 FROM EstruturaNumeroPeriodos p WHERE p.CongregacaoId = mv.CongregacaoId AND p.Ate IS NULL);
-        UPDATE EstruturaMudancas SET RenumeradaEm = SYSUTCDATETIME() WHERE MudancaId = @id;
-        SELECT COUNT(*) AS Desceram FROM @mov;`);
-      const n = x.recordset[0].Desceram;
+      // o número de antes vale até o dia do fechamento e o novo desde o dia seguinte
+      const mudaram = await descerNumeracao(rq, f.congregacaoId, f.em);
+      await rq().input("id", sql.Int, f.mudancaId).query("UPDATE EstruturaMudancas SET RenumeradaEm = SYSUTCDATETIME() WHERE MudancaId = @id");
+      const n = mudaram.length;
+      if (mudaram.some((x) => x.nomeNovo !== x.nome)) await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto });   // o bilhete leva o nome das congregações
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: f.congregacaoId, acao: "NUMERACAO_DESCEU", usuarioId: f.porMembroId,
-        dadosDepois: { mudancaId: f.mudancaId, saiu: f.numero, desde: R.somaDias(f.em, 1), desceram: n } });
+        dadosDepois: { mudancaId: f.mudancaId, saiu: f.numero, desde: R.somaDias(f.em, 1), desceram: n, nomes: mudaram.map((x) => [x.id, x.nome, x.nomeNovo]) } });
       return n;
     });
   }
@@ -330,7 +323,7 @@ async function formJuntar(pool, idRota, hoje) {
     },
     recebem: congs.recordset.filter((x) => x.CongregacaoId !== id).map((x) => ({ id: x.CongregacaoId, nome: x.Nome, numero: num(x.Numero),
       area: x.AreaId ? { id: x.AreaId, nome: x.AreaNome } : null, fecha: fecha.get(x.CongregacaoId) || null })).sort(porNumero),
-    numeracao: R.renumeracao(outras, num(c.Numero)),
+    numeracao: R.renumeracao(outras, { nome: c.Nome, numero: num(c.Numero) }).map((x) => ({ id: x.id, nome: R.nomeSemNumero(x.nome), de: x.de, para: x.para })),
     totalDepois: outras.length,
     marcada,
     vaiReceber: recebendo ? { nome: recebendo.Nome, em: recebendo.Em } : null
@@ -347,7 +340,7 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
   const d = v.dados;
   // fecha hoje: antes, a numeração dos fechamentos de antes desce (se a rotina ainda não passou), para o número de quem fecha ser o de hoje
-  if (d.em === hoje) await renumerarAte(pool, hoje);
+  if (d.em === hoje) await renumerarAte(pool, hoje, { exceto: visao.sid });
   let feito = null;
   try {
     const r = await naTransacao(pool, async (t) => {

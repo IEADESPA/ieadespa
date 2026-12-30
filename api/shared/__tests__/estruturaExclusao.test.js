@@ -65,10 +65,11 @@ describe("a numeração", () => {
     expect(X.ehSede({ numero: null, nome: "Templo Central", slug: "sede" })).toBe(true);
     expect(X.ehSede({ numero: 2, nome: "Vila Nova", slug: "vila-nova" })).toBe(false);
   });
-  test("trazer de volta: o número dela, se ninguém o usa; senão, o próximo; quem não tinha volta sem", () => {
-    expect(X.numeroNaVolta({ numero: 12, emUso: [1, 11, 13], proximo: 41 })).toBe(12);
-    expect(X.numeroNaVolta({ numero: 12, emUso: [1, 12, 13], proximo: 41 })).toBe(41);
-    expect(X.numeroNaVolta({ numero: null, emUso: [1, 12, 13], proximo: 41 })).toBeNull();
+  test("trazer de volta: o próximo número também no começo do nome; o nome sem número fica como está", () => {
+    expect(R.nomeComNumero("12 - Monte Belo", 41)).toBe("41 - Monte Belo");
+    expect(R.nomeComNumero("Monte Belo", 41)).toBe("Monte Belo");
+    expect(R.nomeSemNumero("12 - Monte Belo")).toBe("Monte Belo");
+    expect(R.nomeSemNumero("12 de Outubro")).toBe("12 de Outubro");
   });
 });
 

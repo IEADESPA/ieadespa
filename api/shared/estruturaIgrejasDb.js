@@ -45,11 +45,11 @@ async function cargosDeHoje(pool, nivel, cargo, hoje) {
   return mapa;
 }
 
-// quem ocupa número (R.NA_NUMERACAO: as abertas e as excluídas, que guardam o delas), com o número da coluna ou do nome; `travar`: a fila de quem vai dar um
-// número (duas congregações novas, ou uma nova e uma que volta, esperam uma pela outra)
+// os números em uso (só as abertas: quem sai não guarda número, #333), da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas, uma nova
+// e uma que volta, ou uma que sai, esperam uma pela outra)
 async function numerosOcupados(rq, { travar = false } = {}) {
-  const r = await rq().query(`SELECT Nome, Numero, Ativa FROM Congregacoes ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${R.NA_NUMERACAO}`);
-  return r.recordset.map((c) => ({ ativa: !!c.Ativa, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }) }));
+  const r = await rq().query(`SELECT Nome, Numero FROM Congregacoes ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE Ativa = 1`);
+  return r.recordset.map((c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }));
 }
 
 // ---------- as áreas e os números (r35AreasGeral; só a Geral) ----------
@@ -75,7 +75,7 @@ async function areasDaGeral(pool, hoje) {
   }).sort(porNumero);
   return {
     hoje,
-    numeros: { areas: lista.length, congregacoes: todas.length, proximo: R.proximoNumero(ocupados.map((x) => x.numero)), proximaArea: R.proximoNumero(lista.map((a) => a.numero)) },
+    numeros: { areas: lista.length, congregacoes: todas.length, proximo: R.proximoNumero(ocupados), proximaArea: R.proximoNumero(lista.map((a) => a.numero)) },
     areas: lista,
     semArea: todas.filter((c) => !c.areaId).map(({ areaId, ...c }) => { void areaId; return c; }),
     niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 },
@@ -97,7 +97,7 @@ async function formNova(pool, hoje) {
   return {
     hoje,
     areas: areas.recordset.map((a) => ({ id: a.AreaId, nome: a.Nome, numero: num(a.Numero) })).sort(porNumero),
-    proximoNumero: R.proximoNumero(ocupados.map((x) => x.numero)),
+    proximoNumero: R.proximoNumero(ocupados),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
       congregacao: { id: e.CongregacaoId, nome: e.MaeNome }, areaId: e.MaeAreaId || null }))
       .sort((a, b) => String(a.bairro || a.nome).localeCompare(String(b.bairro || b.nome), "pt-BR"))
@@ -125,7 +125,7 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
       if (d.pontoId && !ponto) return recusa(409, "Esse ponto de culto não está mais na lista. Abra o formulário de novo.");
 
       // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
-      const numero = R.proximoNumero((await numerosOcupados(rq, { travar: true })).map((x) => x.numero));
+      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const existentes = (await rq().query(`SELECT Nome, Slug, ExcluidaEm FROM Congregacoes`)).recordset;
       const mesmoNome = existentes.filter((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome));
       if (mesmoNome.length) return recusa(409, mesmoNome.every((c) => c.ExcluidaEm) ? EXCLUIDA : JA_EXISTE);

@@ -92,12 +92,36 @@ describe("o ponto de culto (r35Ponto)", () => {
 describe("a numeração que desce (r35Numeros)", () => {
   const congs = [{ id: 1, nome: "Sede", numero: 1 }, { id: 7, nome: "Vila Nova", numero: 7 }, { id: 13, nome: "São Jorge", numero: 13 },
     { id: 15, nome: "Bela Vista", numero: 15 }, { id: 46, nome: "Nova Carajás", numero: 46 }, { id: 99, nome: "Sem número", numero: null }];
-  test("fecha a 12: as que vêm depois descem um número, em ordem; as de antes e as sem número não mudam", () => {
-    expect(R.renumeracao(congs, 12)).toEqual([{ id: 13, nome: "São Jorge", de: 13, para: 12 }, { id: 15, nome: "Bela Vista", de: 15, para: 14 },
-      { id: 46, nome: "Nova Carajás", de: 46, para: 45 }]);
+  const dePara = (outras, saiu) => R.renumeracao(outras, saiu).map((x) => [x.nome, x.de, x.para]);
+  const nomes = (outras, saiu) => R.renumeracao(outras, saiu).map((x) => x.nomeNovo);
+  test("sai a 12: as que vêm depois descem um número, em ordem; as de antes e as sem número não mudam", () => {
+    expect(dePara(congs, { nome: "Monte Sião", numero: 12 })).toEqual([["São Jorge", 13, 12], ["Bela Vista", 15, 14], ["Nova Carajás", 46, 45]]);
+    expect(R.renumeracao(congs, { nome: "Monte Sião", numero: 12 })[0]).toEqual({ id: 13, nome: "São Jorge", nomeNovo: "São Jorge", numero: 13, numeroNovo: 12, de: 13, para: 12 });
   });
-  test("fecha a que não tem número: ninguém desce", () => {
-    expect(R.renumeracao(congs, null)).toEqual([]);
+  test("sai a que não tem número: ninguém desce", () => {
+    expect(R.renumeracao(congs, { nome: "Sem Número", numero: null })).toEqual([]);
+  });
+  // #333 (30/12/2026): "as outras descem um número", também no número escrito no começo do nome
+  test("o número do nome desce junto, com a mesma forma de escrever (zeros, espaços e traço)", () => {
+    const l = [{ id: 1, nome: "1 - Sede", numero: 1 }, { id: 2, nome: "13 - Peniel", numero: 13 }, { id: 3, nome: "14-Ebenézer", numero: 14 }, { id: 4, nome: "Betel", numero: 15 }];
+    expect(nomes(l, { nome: "12 - Monte Belo", numero: 12 })).toEqual(["12 - Peniel", "13-Ebenézer", "Betel"]);
+    const zeros = [{ id: 1, nome: "09 - Sinai", numero: 9 }, { id: 2, nome: "10 - Betânia", numero: 10 }, { id: 3, nome: "11 - Moriá", numero: 11 }];
+    expect(nomes(zeros, { nome: "08 - Monte Belo", numero: 8 })).toEqual(["08 - Sinai", "09 - Betânia", "10 - Moriá"]);
+  });
+  test("o número só no nome (a coluna vazia): desce no nome, e a coluna continua vazia; a que só tem a coluna desce nela", () => {
+    const r = R.renumeracao([{ id: 2, nome: "13 - Peniel", numero: null }, { id: 3, nome: "Nova Vida", numero: 46 }], { nome: "12 - Monte Belo", numero: null });
+    expect(r).toEqual([{ id: 2, nome: "13 - Peniel", nomeNovo: "12 - Peniel", numero: null, numeroNovo: null, de: 13, para: 12 },
+      { id: 3, nome: "Nova Vida", nomeNovo: "Nova Vida", numero: 46, numeroNovo: 45, de: 46, para: 45 }]);
+  });
+  test("o número e o nome que não combinam: cada um desce pelo seu", () => {
+    const r = R.renumeracao([{ id: 2, nome: "30 - Peniel", numero: 5 }, { id: 3, nome: "6 - Betel", numero: 20 }], { nome: "12 - Monte Belo", numero: 12 });
+    expect(r.map((x) => [x.nomeNovo, x.numeroNovo])).toEqual([["29 - Peniel", 5], ["6 - Betel", 19]]);
+  });
+  test("o número repetido: enquanto outra aberta continua com ele, não há buraco, e ninguém desce", () => {
+    expect(R.renumeracao([{ id: 2, nome: "12 - Peniel", numero: null }, { id: 3, nome: "13 - Betel", numero: null }], { nome: "12 - Monte Belo", numero: null })).toEqual([]);
+  });
+  test("o nome que começa com número sem traço não é numeração: fica como está", () => {
+    expect(R.renumeracao([{ id: 2, nome: "20 de Novembro", numero: 13 }], { nome: "Monte Belo", numero: 12 })[0].nomeNovo).toBe("20 de Novembro");
   });
 });
 

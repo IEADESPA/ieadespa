@@ -73,7 +73,7 @@ O passo a passo inteiro está na seção de 30/12.
 7. **Cada pessoa digita a própria senha.** Ninguém anota nem manda senha em grupo.
 8. **A ordem de cada pessoa:** junte as fichas repetidas **antes** de completar e de pôr no cargo; transfira **antes** do cargo;
    complete a ficha; e só então ponha no cargo.
-9. **Reuniões no sistema, por enquanto, não.** O cargo posto na Estrutura dá o acesso e o voto nos saldos. Mas a reunião ainda não lê esse
+9. **Reuniões no sistema, por enquanto, não.** O cargo posto na Estrutura dá o acesso. Mas a reunião ainda não lê esse
    cargo: ela só lê os nomes de **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**. Sem os nomes lá, ela conta a igreja toda e marca
    falta em quem não é do órgão. Por isso:
    - **Diretoria e Conselho Fiscal:** não abra reunião no sistema. Faça a ata no papel até o suporte avisar que o conserto saiu (#282 e

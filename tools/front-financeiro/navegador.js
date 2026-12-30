@@ -31,7 +31,7 @@
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=apossalvar, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca, SO=jaentregues roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=apossalvar, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca, SO=pelametade roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -54,7 +54,8 @@ const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
-const { apiJaEntregues } = require("./dados-ja-entregues.js");
+const { apiPelaMetade } = require("./dados-pela-metade.js");
+const regraBlocos = require(path.join(__dirname, "..", "..", "api", "shared", "finBlocos.js"));
 const { semCortes } = require("./cortes.js");
 const provarPainel = require("./prova-painel.js");
 const provarLancamentos = require("./prova-lancamentos.js");
@@ -81,7 +82,7 @@ const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
 const provarBusca = require("./prova-busca.js");
 const provarOrdem = require("./prova-ordem.js");
-const provarJaEntregues = require("./prova-ja-entregues.js");
+const provarPelaMetade = require("./prova-pela-metade.js");
 const provarAposSalvar = require("./prova-apos-salvar.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -201,7 +202,7 @@ function rastreio(folha) {
     return { sucesso: true, bloco: blocoMentira(7, 67001, "Monte Sião", "fechado", 50, { devolvidoEm: "2026-10-02" }),
       contagem: { lancadas: 50, canceladas: 0, arrancadas: 0, extraviadas: 0, livres: 0 }, pessoas: [] };
   }
-  return { status: 422, corpo: { sucesso: false, mensagem: `Nenhum bloco tem a folha ${folha.toLocaleString("pt-BR")}.` } };
+  return { status: 422, corpo: { sucesso: false, mensagem: regraBlocos.mensagemSemBloco(folha, null) } };
 }
 
 const PERFIS = {
@@ -249,7 +250,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const relatorioSistema = apiRelatorioSistema(perfil, opcoes);
   const contador = apiContador(perfil, opcoes);
   const lotes = apiLotes(nivel, opcoes);
-  const jaEntregues = apiJaEntregues(nivel, opcoes, { congregacoes: PARA_SAIDA, lideres: LIDERES, escopo: ESCOPO[nivel] });
+  const pelaMetade = apiPelaMetade(opcoes, ESCOPO[nivel]);
   const estado = { registradas: [], desfeitas: [], pedidos: [], saidas: [], saiu: [], lancamentos: lancamentos.estado, repasses: repasses.estado, caixa: caixa.estado,
     saldos: saldos.estado, departamentos: departamentos.estado, rateio: rateio.estado, tesouro: tesouro.estado, mural: mural.estado,
     graficos: graficos.estado, fechamento: fechamento.estado, relatorioSistema: relatorioSistema.estado, contador: contador.estado, lotes: lotes.estado, despesas: despesas.estado };
@@ -284,8 +285,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rs) return rs;
     const rd = departamentos.responder(metodo, u, corpo);
     if (rd) return rd;
-    const rja = jaEntregues.responder(metodo, u, corpo);
-    if (rja) return rja;
+    const rpm = pelaMetade.responder(metodo, u);
+    if (rpm) return rpm;
     const rlo = lotes.responder(metodo, u, corpo);
     if (rlo) return rlo;
     if (p === "/api/financeiro/blocos" && metodo === "GET") {
@@ -383,11 +384,16 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
       estado.saiu.push(corpo.primeiraFolha);
       const cong = PARA_SAIDA.find((x) => x.id === corpo.congregacaoId);
       const pessoa = corpo.pessoa.nome || (LIDERES[corpo.congregacaoId] || []).find((x) => x.membroId === corpo.pessoa.membroId).nome;
-      const parcial = corpo.primeiraFolha === 64436;
+      const parcial = corpo.primeiraFolha === 64436, inicio = corpo.folha, pelaMetade = !parcial && inicio > 70151;
       estado.saidas.unshift({ id: 100 + estado.saidas.length, tipo: "saida", data: corpo.data, registradoPor: "João da Silva", bloco: parcial ? 1288 : 1403, congregacao: cong.nome, pessoa,
-        levadoPelaArea: corpo.levadoPelaArea, contagem: null, folhas: parcial ? { primeiraFolha: 64436, ultimaFolha: 64450 } : { primeiraFolha: 70151, ultimaFolha: 70200 },
-        blocoPrimeiraFolha: parcial ? 64401 : 70151 });
+        levadoPelaArea: corpo.levadoPelaArea, contagem: null, folhas: parcial ? { primeiraFolha: 64436, ultimaFolha: 64450 } : { primeiraFolha: inicio, ultimaFolha: 70200 },
+        blocoPrimeiraFolha: parcial ? 64401 : 70151, pelaMetade, desfaz: !parcial });
+      if (pelaMetade) return { corpo: { sucesso: true, mensagem: `Bloco 70.151 a 70.200, pela metade, entregue a ${cong.nome}: começa no ${inicio.toLocaleString("pt-BR")}. Está no livro.` } };
       return { corpo: { sucesso: true, mensagem: parcial ? `Bloco 64.401 a 64.450 (folhas 64.436 a 64.450) entregue a ${cong.nome}. Está no livro.` : `Bloco 70.151 a 70.200 entregue a ${cong.nome}. Está no livro.` } };
+    }
+    if (p === "/api/financeiro/blocos/desfazer-entrega" && metodo === "POST") {
+      estado.saidas.splice(estado.saidas.findIndex((x) => x.id === corpo.registroId), 1);
+      return { corpo: { sucesso: true, mensagem: "Entrega desfeita: o bloco 70.151 a 70.200 voltou para a Tesouraria Geral." } };
     }
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
   };
@@ -1124,7 +1130,7 @@ const classeDoBotao = (page, texto) => page.evaluate((texto) => { const b = [...
 const caixaSaida = (page) => page.evaluate(() => { const c = document.querySelector("#financeiroRaiz .caixa-bloco"); return c ? { texto: c.innerText.replace(/\s+/g, " ").trim(), erro: c.classList.contains("erro") } : null; });
 async function folhaDaSaida(page, api, texto) {
   const antes = pedidos(api, "/api/financeiro/blocos/rastreio").length;
-  await digitar(page, "Primeira folha do bloco", texto);
+  await digitar(page, "Primeiro recibo em branco", texto);
   const r = await esperarPedido(api, "/api/financeiro/blocos/rastreio", "GET", antes);
   await calmo(page);
   return r;
@@ -1332,13 +1338,13 @@ async function provarSaida() {
   const e0 = pedidos(api, "/api/financeiro/blocos/entregar", "POST").length;
   await clicar(page, "Registrar a saída");
   t = await textoTela(page);
-  ok(t.includes("Informe a primeira folha do bloco.") && t.includes("Escolha a congregação.") && t.includes("Escolha quem recebeu o bloco."), "geral: vazio, as três mensagens", t.slice(0, 900));
+  ok(t.includes("Informe o primeiro recibo em branco.") && t.includes("Escolha a congregação.") && t.includes("Escolha quem recebeu o bloco."), "geral: vazio, as três mensagens", t.slice(0, 900));
   ok(pedidos(api, "/api/financeiro/blocos/entregar", "POST").length === e0, "geral: vazio não grava");
-  const r1 = await folhaDaSaida(page, api, "70.160");
-  ok(r1 && r1.busca.folha === "70160", "geral: qualquer folha do bloco puxa o bloco (o rastreio, só com os números)", r1 && r1.busca);
+  const r1 = await folhaDaSaida(page, api, "70.151");
+  ok(r1 && r1.busca.folha === "70151", "geral: o primeiro recibo em branco puxa o bloco (o rastreio, só com os números)", r1 && r1.busca);
   let cx = await caixaSaida(page);
   ok(cx && !cx.erro && cx.texto === "Bloco 70.151 a 70.200 (veio sozinho) · chegou em 05/02/2026 · está na Tesouraria Geral", "geral: a caixa do bloco (verde-água)", cx);
-  ok(!(await textoTela(page)).includes("Informe a primeira folha do bloco."), "geral: a mensagem da folha some quando a pessoa digita");
+  ok(!(await textoTela(page)).includes("Informe o primeiro recibo em branco."), "geral: a mensagem da folha some quando a pessoa digita");
   const pc0 = pedidos(api, "/api/financeiro/blocos/para-saida").length;
   ok(await escolher(page, "Congregação", "Vila Nova"), "geral: escolher Vila Nova");
   const pc1 = await esperarPedido(api, "/api/financeiro/blocos/para-saida", "GET", pc0);
@@ -1362,7 +1368,7 @@ async function provarSaida() {
   const lv = pedidos(api, "/api/financeiro/blocos/livro").length;
   await clicar(page, "Registrar a saída");
   const ent = await esperarPedido(api, "/api/financeiro/blocos/entregar", "POST", e0);
-  ok(ent && JSON.stringify(ent.corpo) === JSON.stringify({ primeiraFolha: 70151, folha: 70160, congregacaoId: 2, pessoa: { membroId: 101 }, levadoPelaArea: false, data: hojeBrasilia() }),
+  ok(ent && JSON.stringify(ent.corpo) === JSON.stringify({ primeiraFolha: 70151, folha: 70151, congregacaoId: 2, pessoa: { membroId: 101 }, levadoPelaArea: false, data: hojeBrasilia() }),
     "geral: a saída vai pela PRIMEIRA folha do bloco, com a pessoa do cadastro, sem a área e a data", ent && ent.corpo);
   const relido = await esperarPedido(api, "/api/financeiro/blocos/livro", "GET", lv);
   ok(relido && (!relido.busca.pagina || relido.busca.pagina === "1"), "geral: o livro volta à 1ª página", relido && relido.busca);
@@ -1396,7 +1402,7 @@ async function provarSaida() {
   await clicar(page, "Registrar a saída");
   ok((await textoTela(page)).includes("Escreva o nome de quem recebeu o bloco.") && pedidos(api, "/api/financeiro/blocos/entregar", "POST").length === e2, "geral: sem o nome, a mensagem e nada grava");
   // a caixa em vermelho: o que não pode sair
-  for (const [folhaT, msg, desc] of [["70101", "O bloco 70.101 a 70.150 ainda não chegou da gráfica.", "o que não chegou"], ["68010", "O bloco 68.001 a 68.050 já saiu: está com Bela Vista desde 08/09/2026.", "o que já saiu"],
+  for (const [folhaT, msg, desc] of [["70101", "O bloco 70.101 a 70.150 ainda não chegou da gráfica: marque a chegada dele no lote.", "o que não chegou"], ["68010", "O bloco 68.001 a 68.050 já saiu: está com Bela Vista desde 08/09/2026.", "o que já saiu"],
     ["67001", "O bloco 67.001 a 67.050 voltou completo em 02/10/2026: não tem folha livre para sair.", "o que voltou completo"], ["5", "Nenhum bloco tem a folha 5.", "a folha que nenhum bloco tem"]]) {
     await folhaDaSaida(page, api, folhaT);
     cx = await caixaSaida(page);
@@ -1479,14 +1485,14 @@ async function provarSaida() {
   await clicar(page, "Registrar a saída");
   await calmo(page);
   t = await textoTela(page);
-  ok(t.includes("O livro") && t.includes("Registrar entrada") && !t.includes("Primeira folha do bloco"), "celular: depois de registrar, o formulário fecha e o livro volta", t.slice(0, 500));
+  ok(t.includes("O livro") && t.includes("Registrar entrada") && !t.includes("Primeiro recibo em branco"), "celular: depois de registrar, o formulário fecha e o livro volta", t.slice(0, 500));
   ok(/\bouro\b/.test(await classeDoBotao(page, "Registrar saída")), "celular: a saída fica dourada (r30Botoes)");
   ok((await ultimoAviso(page)) === "Bloco 70.151 a 70.200 entregue a Vila Nova. Está no livro.", "celular: a confirmação", await ultimoAviso(page));
   await clicar(page, "Registrar saída");
   ok(await page.evaluate(() => { const b = document.querySelector("#financeiroRaiz button[aria-label=Fechar]"); if (!b) return false; b.click(); return true; }), "celular: o X do formulário");
   await calmo(page);
   t = await textoTela(page);
-  ok(t.includes("O livro") && !t.includes("Primeira folha do bloco"), "celular: o X fecha o formulário");
+  ok(t.includes("O livro") && !t.includes("Primeiro recibo em branco"), "celular: o X fecha o formulário");
   await clicar(page, "Registrar entrada");
   t = await textoTela(page);
   ok(t.includes("Primeira folha do bloco") && !t.includes("O livro") && await page.evaluate(() => !!document.querySelector("#financeiroRaiz button[aria-label=Fechar]")), "celular: a entrada também fica no lugar do livro, com o X (r30)");
@@ -1528,7 +1534,7 @@ async function provarRastreioVelho() {
   await escolher(page, "Entregue a", "Rute Santos · tesoureira de Vila Nova");
   const e0 = pedidos(api, "/api/financeiro/blocos/entregar", "POST").length;
   const r0 = pedidos(api, "/api/financeiro/blocos/rastreio").length;
-  let v = await trocarEClicar(page, "Primeira folha do bloco", "64.436", "Registrar a saída");
+  let v = await trocarEClicar(page, "Primeiro recibo em branco", "64.436", "Registrar a saída");
   ok(v && v.desligado, "saída: trocou o número, o botão fica parado até o bloco novo chegar", v);
   ok(v && !(v.caixa || "").includes("70.151"), "saída: a caixa do bloco anterior some na troca", v);
   await espera(250);
@@ -1676,9 +1682,9 @@ async function provarRastreioVelho() {
       console.log("O seletor das congregações na ordem do número (#332)");
       await provarOrdem({ abrir, fechar, ok, calmo, espera });
     }
-    if (!SO || SO === "jaentregues") {
-      console.log("Os blocos que já estão na congregação (#316)");
-      await provarJaEntregues({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar, escolher, infoFolha });
+    if (!SO || SO === "pelametade") {
+      console.log("O bloco entregue pela metade (#316)");
+      await provarPelaMetade({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar, escolher, infoFolha, folhaDaSaida, caixaSaida, digitar, ultimoAviso });
     }
   } finally {
     await nav.close();

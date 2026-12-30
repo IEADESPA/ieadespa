@@ -1,6 +1,6 @@
 # Os blocos e as folhas
 
-Em **Finanças › Blocos de recibo**, a primeira tela do Financeiro. O bloco de recibo de papel tem 50 folhas numeradas, e
+Em **Finanças › Blocos de recibo**. O bloco de recibo de papel tem 50 folhas numeradas, e
 o sistema sabe onde cada bloco está e o que aconteceu com cada folha. [Voltar ao índice](README.md).
 
 ## O que muda

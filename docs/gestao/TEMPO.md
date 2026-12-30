@@ -94,3 +94,4 @@
 | 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), no ar em 29/12 | 1,0 | 0,3 | −0,7 |
 | 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |
 | 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |
+| 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |

@@ -388,7 +388,7 @@ if (typeof describe === "function") {
         expect(codigo.slice(i, i + 900)).toContain('jsonDaTela(res, c, "objeto")');
       }
     });
-    test("service-worker: cache novo (v167, o pacote de 30/12: #319, #317, #313 e #316), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v167, o pacote de 30/12: #319, #317, #313, #316 e #323), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
       expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v167";/);
       expect(sw).not.toMatch(/"\/svelte\//);

@@ -521,6 +521,8 @@ export interface AreaRepasses {
     readonly situacao: { readonly texto: string; readonly tom: TomDoRelatorio };
     readonly recebidoNoMes: number;
     readonly comEla: number;
+    /** tem repasse esperando a Tesouraria Geral, do mês da tabela ou de outro (o Painel, #323) */
+    readonly aConferir: boolean;
   }[];
 }
 /** o recibo do repasse aceito (financeiro/repasses/recibo): o QR vem como o lado e o caminho do SVG */

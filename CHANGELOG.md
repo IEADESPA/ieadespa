@@ -4,6 +4,14 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Finanças abre num Painel próprio (#323):** ao tocar em Finanças, a primeira tela agora é o Painel, e não mais os blocos de recibo. No
+  alto, quatro números; embaixo, o que falta fazer; ao lado, os atalhos, com o principal em destaque (na congregação, "Lançar dízimo e
+  oferta"). Cada um vê só o que já via: a congregação, o caixa e o repasse dela; a área, o que está pendente em cada congregação; a
+  Tesouraria Geral, os repasses para conferir, as despesas e quem está sem bloco; o Conselho Fiscal, o que espera a conferência dele. Quem
+  só cuida das despesas continua abrindo nelas.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

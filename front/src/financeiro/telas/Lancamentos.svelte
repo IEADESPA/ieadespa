@@ -14,7 +14,7 @@
        reservada para um Pix vem preenchida e vai junto ao salvar.
      A regra pura está em api/shared/finLancamentos.js; os textos e o pedido, em ../lancamentos.ts. -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { avisarFalha, pedir, qs } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import Icone from "../../comum/Icone.svelte";
@@ -42,14 +42,15 @@
   import AvisoDigital from "./lancamentos/AvisoDigital.svelte";
   import Digitais from "./lancamentos/Digitais.svelte";
 
-  interface Props { celular: boolean }
-  let { celular }: Props = $props();
+  /** congregacao: a que o Painel abre direto (#323); sem ela, a tela de sempre */
+  interface Props { celular: boolean; congregacao: number | null }
+  let { celular, congregacao: pedida }: Props = $props();
 
   const nivel = nivelDaTesouraria();
   const mesDe = (d: string): string => `${d.slice(0, 7)}-01`;
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);
-  let atual = $state<number | null>(null);
+  let atual = $state<number | null>(untrack(() => pedida));
   /** o mês pedido ("AAAA-MM"); null = o de agora */
   let mesPedido = $state<string | null>(null);
   /** o bloco em que se lança (o primeiro recibo dele); null = o usado por último (o servidor diz) */

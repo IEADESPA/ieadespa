@@ -39,6 +39,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   marca colorida, agora no lugar dela, e o fim da lista diz quantas das escondidas precisam ("e mais 34 · 2 precisam de atenção"). A que não
   tem número fica no fim, pelo nome.
 
+- **O alcance das leituras do Financeiro (#334):** na conciliação por congregação e no relatório de origem e destino das receitas
+  acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
+  Geral continuam vendo todas.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

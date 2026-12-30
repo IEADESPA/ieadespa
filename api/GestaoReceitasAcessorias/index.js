@@ -39,11 +39,12 @@ module.exports = async function (context, req) {
 
   if (req.method === "GET" && recurso === "relatorio-origem-destino") {
     const result = await pool.request().query(`
-      SELECT r.*, b.Descricao AS bemDescricao FROM ReceitasAcessorias r
-      LEFT JOIN BensPatrimoniais b ON b.BemId = r.BemId WHERE r.CanceladaEm IS NULL ORDER BY r.DataRecebimento DESC
+      SELECT r.*, b.Descricao AS bemDescricao, c.Nome AS congregacaoNome FROM ReceitasAcessorias r
+      LEFT JOIN BensPatrimoniais b ON b.BemId = r.BemId
+      LEFT JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId WHERE r.CanceladaEm IS NULL ORDER BY r.DataRecebimento DESC
     `);
     const grupos = {};
-    result.recordset.forEach(r => {
+    result.recordset.filter(r => auth.estaNoEscopo(usuario, r.congregacaoNome)).forEach(r => {
       const chave = r.bemDescricao || r.EventoDescricao || "Sem imóvel/evento vinculado";
       if (!grupos[chave]) grupos[chave] = { origemDestino: chave, totalArrecadado: 0, totalComprovado: 0, totalPendente: 0, lancamentos: 0 };
       const g = grupos[chave];

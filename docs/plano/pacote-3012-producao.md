@@ -1,4 +1,4 @@
-# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325)
+# O pacote de 30/12/2026: Financeiro, Membros, Estrutura e o menu (#319, #317, #313, #316, #323, #327, #328, #322, #325, #326, #329, #332)
 
 Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request. Entra **depois** do PR #324 (#320).
 
@@ -18,6 +18,9 @@ Ramo `implantacao-3012` → `main`. Marco: Lançamento (01/01/2027). Este é o t
 - **Minhas contribuições (#322, parte):** só o número do recibo, sem o do bloco. A folha do mural fica para depois.
 - **Pôr no cargo quem falta completar (#325):** na Estrutura, a busca de **Quem** acha a pessoa que veio da planilha, e a ficha se completa no
   mesmo quadro, antes de pôr no cargo. Só completa quem já podia; os outros veem a quem pedir. Sem migração.
+- **Lançamentos (#326 e #329):** enquanto salva, o botão diz "Salvando…" e a tela espera, com a folha como foi digitada. O dia do lançamento
+  escolhido continua até a pessoa mudar. Sem migração.
+- **As congregações na ordem do número (#332):** toda lista do sistema em 1, 2, 3 até a 40, e a Área 2 antes da Área 10. Sem migração.
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas do Membros e a Minha vida cabem no espaço.
 
 A casca do aplicativo passa da `v160` para a `v171`.

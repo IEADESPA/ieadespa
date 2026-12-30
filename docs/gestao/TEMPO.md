@@ -104,3 +104,4 @@
 | 30/12/2026 | #328 | Relatório do mês: ninguém atrasado com o mês em curso (só a construção) | 0,5 | 0,3 | −0,2 |
 | 30/12/2026 | #326 | Lançamentos: a tela espera enquanto salva, corrige ou desfaz, com o conserto do portão, aprovada | 1,0 | ~1,2 | +0,2 |
 | 30/12/2026 | #329 | Lançamentos: o dia escolhido continua depois de Salvar, com a prova de tela, aprovada | 0,5 | ~0,3 | −0,2 |
+| 30/12/2026 | #332 | Toda lista de congregações na ordem do número, com os acertos do portão (pelas horas dos commits) | 3,0 | ~1,0 | −2,0 |

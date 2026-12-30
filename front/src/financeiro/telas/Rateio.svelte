@@ -63,7 +63,7 @@
   const linhasAtivas = $derived(dois ? dois.linhas.filter((x) => !x.estornado) : []);
   const congregacoesDoSeletor = $derived<readonly CongregacaoDoSeletor[]>(!doLocal ? [] : doLocal.nivel === "local"
     ? (doLocal.congregacaoId ? [{ id: doLocal.congregacaoId, nome: doLocal.congregacao ?? "", area: null }] : [])
-    : doLocal.congregacoes.map((x) => ({ id: x.id, nome: x.nome, area: doLocal?.area ?? null })));
+    : doLocal.congregacoes.map((x) => ({ id: x.id, nome: x.nome, numero: x.numero, area: doLocal?.area ?? null })));
   const nomeLocal = $derived(doLocal ? (doLocal.nivel === "local" ? doLocal.congregacao
     : escolhida !== null ? (doLocal.congregacoes.find((x) => x.id === escolhida)?.nome ?? null) : doLocal.area) : null);
 

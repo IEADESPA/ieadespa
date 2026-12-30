@@ -43,7 +43,7 @@
   const mural = $derived(dados?.mural ?? null);
   const nomeDaCongregacao = $derived(dados?.congregacao.nome ?? "");
   const congregacoesDoSeletor = $derived<readonly CongregacaoDoSeletor[]>(!dados ? [] : dados.congregacoes.length
-    ? dados.congregacoes.map((c) => ({ id: c.id, nome: c.nome, area: c.area }))
+    ? dados.congregacoes.map((c) => ({ id: c.id, nome: c.nome, numero: c.numero, area: c.area }))
     : [{ id: dados.congregacao.id, nome: dados.congregacao.nome, area: dados.congregacao.area }]);
   const rotuloDoSeletor = $derived(dados?.congregacao.area ? `Congregação da ${dados.congregacao.area}` : "Congregação");
   const notas = $derived(mural ? notasDoMural({ congregacao: mural.congregacao, mes: mural.mes, total: mural.total, primeira: mural.folhas[0]?.primeira ?? null,

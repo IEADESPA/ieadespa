@@ -78,14 +78,14 @@ export function lancandoAgora(f: { readonly centro: number | null; readonly valo
 
 /** quantas linhas a lista das congregações da Geral mostra no mínimo (o desenho: Vila Nova "Lançando agora" e mais 2 sem saldo) */
 const VISTAS_GERAL = 3;
-/** as que ainda não têm saldo completam a lista da Geral até 3 linhas, pelo nome; o resto vai para a
+/** as que ainda não têm saldo completam a lista da Geral até 3 linhas, pelo número (a ordem do servidor); o resto vai para a
  * linha "+ N congregações…". As que já estão na lista (com saldo lançado) e a que está sendo lançada ocupam as 3 primeiro. */
 export function semSaldoDaGeral(g: { readonly faltam: number; readonly congregacoes: readonly { readonly centro: number }[];
   readonly opcoes: readonly OpcaoAbertura[] }, lancando: number | null):
   { vistas: { centro: number; nome: string }[]; resto: number } {
   const ja = new Set(g.congregacoes.map((x) => x.centro));
   if (lancando !== null) ja.add(lancando);
-  const vistas = g.opcoes.filter((o) => o.tipo === "CONGREGACAO" && !ja.has(o.centro)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+  const vistas = g.opcoes.filter((o) => o.tipo === "CONGREGACAO" && !ja.has(o.centro))
     .slice(0, Math.max(0, VISTAS_GERAL - ja.size)).map((o) => ({ centro: o.centro, nome: o.nome }));
   return { vistas, resto: Math.max(0, g.faltam - (lancando === null ? 0 : 1) - vistas.length) };
 }

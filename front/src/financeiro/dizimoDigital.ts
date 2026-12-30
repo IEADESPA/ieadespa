@@ -53,7 +53,7 @@ export function dicaDaFolha(ultimo: { folha: number; dia: string | null } | null
     depois: folha && escritos ? `${depois}: aqui é a ${folhaTxt(folha)}, porque ${recibos} depois do último lançamento.` : `${depois}.` };
 }
 /** a tabela da área (o r22): as congregações com Pix esperando o recibo de papel no alto, depois as que tiveram Pix no mês; no mais, a ordem do
- *  servidor (o nome) */
+ *  servidor (o número) */
 export function ordemDaArea<T extends { readonly noMes: number; readonly paraLigar: number }>(lista: readonly T[]): T[] {
   return [...lista].sort((a, b) => b.paraLigar - a.paraLigar || b.noMes - a.noMes);
 }

@@ -881,7 +881,7 @@ export interface LinhaRateioDaCongregacao extends DivisaoRateio {
 export interface RateioDaCongregacao {
   readonly hoje: string; readonly mes: string; readonly total: DivisaoRateio; readonly linhas: readonly LinhaRateioDaCongregacao[];
   readonly nivel: "local" | "area"; readonly congregacao: string | null; readonly congregacaoId: number | null; readonly area: string | null;
-  readonly congregacoes: readonly { readonly id: number; readonly nome: string }[];
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly numero?: number | null }[];
 }
 
 // ===== a situação do tesouro (parte 9, issue #126; rodada 21, "r21-tesouro", opção 1) =====
@@ -929,7 +929,7 @@ export interface MuralDoMes {
 export interface RespostaDoMural {
   readonly congregacao: { readonly id: number; readonly nome: string; readonly area: string | null };
   /** as congregações do seletor (vazio quando é uma só) */
-  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null }[];
   readonly vazio: boolean; readonly mes: string | null; readonly mural: MuralDoMes | null;
   /** o endereço da página pública que o papel mostra ("app.ieadespa.org.br/conferir-financeiro.html") */
   readonly endereco: string;
@@ -960,7 +960,7 @@ export interface RespostaDosGraficos {
   readonly ate: string; readonly meses: readonly string[];
   readonly numeros: readonly { readonly chave: ChaveDoNumero; readonly rotulo: string }[];
   readonly padrao: readonly ChaveDoNumero[]; readonly por: readonly PorDoGrafico[];
-  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly area: string | null }[];
+  readonly congregacoes: readonly { readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null }[];
   readonly linhas: readonly LinhaDoGrafico[];
   readonly guardados: readonly GraficoGuardado[]; readonly maxGuardados: number;
 }
@@ -1023,7 +1023,7 @@ export interface ReaberturaFech {
   readonly votos: readonly { readonly membro: number; readonly nome: string; readonly voto: "REABRIR" | "NAO"; readonly em: string }[];
 }
 export interface CongregacaoDoFech {
-  readonly id: number; readonly nome: string; readonly area: string | null; readonly notas: number; readonly travadas: number; readonly conferencia: number;
+  readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null; readonly notas: number; readonly travadas: number; readonly conferencia: number;
   readonly problema: number; readonly correcoes: number;
 }
 /** o que a rota financeiro/fechamento devolve: o mês da auditoria ("AAAA-MM"), as notas e, para o Conselho e a Geral, o voto final e o último mês fechado */
@@ -1073,7 +1073,7 @@ export interface RelatorioDoSistema {
   readonly reabrir: { readonly podePedir: boolean; readonly pedido: boolean } | null;
 }
 export interface ItemDoRelatorio {
-  readonly id: number; readonly nome: string; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
+  readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null; readonly arrecadado: number | null; readonly liquido: number | null; readonly parteGeral: number | null;
   readonly fechouEm: string | null; readonly vaiCom: string | null;
   /** #159: o dia do novo fechamento que refez o relatório, depois de uma reabertura */
   readonly refeitoEm?: string | null;

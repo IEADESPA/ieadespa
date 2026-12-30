@@ -113,7 +113,7 @@ function responder(estado, metodo, u, corpo) {
     return json({ membroId: Number(m[1]), nome: "Ana Paula Teste", eventos: [{ data: "2010-03-07", tipo: "ADMISSAO", categoria: "IGREJA", titulo: "Entrou no rol", detalhe: "por batismo" }], total: 1, pagina: 1, porPagina: 200,
       vidaEspiritual: { conversao: { data: "2005-06-01" }, batismoAguas: { data: "2010-03-07", local: "Vila Nova" }, batismoEspiritoSanto: { data: "2011-08-15" }, procedencia: { formaAdmissao: "BATISMO", dataAdmissao: "2010-03-07" } } });
   }
-  if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: [] } : { itens: [], total: 0 }); }
+  if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: estado.camposFicha || [] } : { itens: [], total: 0 }); }
   if (p === "/pre-cadastros" && metodo === "GET") {
     registra();
     const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "sozinhos" ? estado.sozinhos : [];
@@ -125,7 +125,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: estado.juncoes || [], total: (estado.juncoes || []).length, diasParaDesfazer: 30 }); }
   if (p === "/fichas-repetidas/alerta") { registra(); return json({ precisaConfirmar: false }); }
   if (p === "/fichas-repetidas/pendencias") { registra(); return json({ pendencias: [], impressaoFisicaBloqueada: false }); }
-  if (p === "/fila-aprovacoes") { registra(); return json([]); }
+  if (p === "/fila-aprovacoes") { registra(); return json(estado.sugestoes || []); }
   if (p === "/arrolamento" && metodo === "GET") { registra(); return json({ andamento: { vieram: 0, completadas: 0, faltam: 0 }, veioEm: null, porCongregacao: [], proximas: [], porArea: null, semCongregacao: 0 }); }
   if (p === "/arrolamento/ficha") {
     registra();
@@ -178,6 +178,11 @@ function responder(estado, metodo, u, corpo) {
   }
   if (p === "/importacao-membros/lista.csv") { registra(); return { status: 200, texto: "linha;nome;o que aconteceu\n7;Otávio Teste Planilha;matrícula nova\n", tipo: "text/csv; charset=utf-8" }; }
   // a minha vida (o membro comum)
+  if (p === "/carteirinhas/minha") {
+    registra();
+    return json({ carteirinha: { nome: "Rute Teste Membro", matricula: 4501, tipo: "MEMBRO", tipoRotulo: "Membro", cargo: null, funcao: null, congregacao: "Vila Nova", area: "Área 3",
+      membroDesde: "2015-05-05", situacao: "EM_COMUNHAO", exerceCargo: null, foto: null, qrSvg: FOTO_SVG, url: "https://exemplo.invalid/conferir" } });
+  }
   if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json({ dados: { nome: "Rute Teste Membro" }, campos: [] }); }
   if (/^\/minha-linha-do-tempo\//.test(p)) { registra(); return json({ membroId: 4501, nome: "Rute Teste Membro", congregacao: "Vila Nova", situacao: "EM_COMUNHAO", dataAdmissao: "2015-05-05", eventos: [], total: 0, vidaEspiritual: null }); }
   if (/^\/solicitacoes-edicao\//.test(p) && metodo === "GET") { registra(); return json([]); }

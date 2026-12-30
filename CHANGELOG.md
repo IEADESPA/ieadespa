@@ -19,6 +19,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 29/12/2026
 
+- **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
+  pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
+  das carteirinhas para imprimir e as etapas da Minha vida foram ajustadas para caber com o menu aberto. No celular nada muda.
+
 - **A reunião da Diretoria e do Conselho Fiscal reconhece quem foi posto na Estrutura (#227):** quem está no cargo pela Estrutura entra na
   lista da reunião, no quórum e nas faltas, sem precisar ser posto de novo em Órgãos. Quem está nos dois lugares conta uma vez, e quem
   começa em 01/01 só conta nesse dia. O suplente do Conselho Fiscal conta quando vem no lugar de um titular, e não leva falta quando não é

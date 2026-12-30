@@ -326,34 +326,34 @@
   <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail, nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém: a matrícula nasce na hora. O sistema não avisa a pessoa: a secretaria passa a matrícula para ela criar a senha em "Primeiro acesso". <strong>Quem vem pelo site espera a secretaria aceitar.</strong> O Cadastro rápido sempre vai para a fila.</span></div>
   {#if erro}<Estado tipo="erro" texto={erro} ontentar={() => void carregar()} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
-  {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
-      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
-    </div>
-    <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
-    {@render quantos()}
-    <div class="lista-cel">
-      {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
-    </div>
-    {@render maisDaFila()}
-    {@render resolverPainel()}
-    {@render entraram()}
-    {@render osDescartados()}
   {:else}
-    {@render quantos()}
-    <div class="quadro">
-      <section class="col"><h2><i class="d marrom"></i>Você confere e aceita<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
-        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
-      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
-        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
-      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
-        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
-      {@render entraram()}
-    </div>
+    {#if celular}
+      <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
+        <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
+        <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
+        <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
+      </div>
+      <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
+      {@render quantos()}
+      <div class="lista-cel">
+        {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
+      </div>
+    {:else}
+      {@render quantos()}
+      <div class="quadro">
+        <section class="col"><h2><i class="d marrom"></i>Você confere e aceita<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
+          {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+        <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
+          {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
+        <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
+          {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+        {@render entraram()}
+      </div>
+    {/if}
+    <!-- o cadastro aberto fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo (#319) -->
     {@render maisDaFila()}
     {@render resolverPainel()}
+    {#if celular}{@render entraram()}{/if}
     {@render osDescartados()}
   {/if}
 </div>

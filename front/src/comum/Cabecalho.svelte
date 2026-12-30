@@ -21,10 +21,9 @@
   h1 { font-size: 25px; font-weight: 700; color: var(--sv-titulo); line-height: 1.25; overflow-wrap: anywhere; }
   p { font-size: 14.5px; color: var(--sv-suave); }
   .acoes { display: flex; gap: 10px; align-items: center; flex: none; }
-  @media (max-width: 640px) {
-    .cab { flex-wrap: wrap; }
-    h1 { font-size: 21px; }
-    p { font-size: 13.5px; }
-    .acoes { width: 100%; }
-  }
+  :global(:where(.sv.celular)) .cab { flex-wrap: wrap; }
+  :global(:where(.sv.celular)) h1 { font-size: 21px; }
+  :global(:where(.sv.celular)) p { font-size: 13.5px; }
+  :global(:where(.sv.celular)) .acoes { width: 100%; }
+  @media (min-width: 641px) { :global(:where(.sv.celular)) .acoes { flex-wrap: wrap; } }
 </style>

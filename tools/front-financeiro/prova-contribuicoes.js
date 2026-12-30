@@ -181,6 +181,33 @@ module.exports = async function provarContribuicoes(f) {
   ok(t.includes("Os recibos de janeiro") && !t.includes("Um Pix não confirmado"), "celular: a seta volta à lista (no mês escolhido)", t.slice(0, 200));
   await fechar(s, "Minhas contribuições no celular");
 
+  // ================= o tablet com o menu aberto (#319): a página do Pix com a seta ← do alto, e o que se digitou fica ao mexer no ☰ =================
+  s = await abrir("membro", "celular-800", { agora: AGORA });
+  ({ page, api } = s);
+  await clicarM(page, "Contribuições");
+  await calmo(page); await espera(400); await calmo(page);
+  const alto = () => page.evaluate(() => { const vis = (e) => !!e && e.offsetParent !== null; return { seta: vis(document.getElementById("btnVoltarCelular")), link: [...document.querySelectorAll(".trilha-link")].some(vis) }; });
+  let cima = await alto();
+  ok(cima.seta && !cima.link, "tablet 800: em Minhas contribuições, a seta ← no lugar do caminho", cima);
+  ok(await clicarM(page, "Informar um dízimo dado por Pix"), "tablet 800: o botão do Pix");
+  await esperarSel(page, "#fpValor");
+  await escrever(page, "#fpValor", "123,45");
+  await page.evaluate(() => { window.__campo = document.querySelector("#fpValor"); });
+  const campo = () => page.evaluate(() => ({ mesmo: window.__campo.isConnected, valor: (document.querySelector("#fpValor") || {}).value, celular: document.querySelector(".sv.minha").classList.contains("celular") }));
+  const doPix = [await campo()];
+  for (let i = 0; i < 2; i++) { await page.click("#btnRecolherMenu"); await espera(400); doPix.push(await campo()); }
+  ok(doPix[0].celular !== doPix[1].celular && doPix.every((x) => x.mesmo && x.valor === "123,45"), "tablet 800: o ☰ troca o desenho e o valor digitado fica", doPix);
+  cima = await alto();
+  ok(cima.seta && !cima.link, "tablet 800: na página do Pix, a seta ←", cima);
+  await page.evaluate(() => document.getElementById("btnVoltarCelular").click());
+  await calmo(page); await espera(300);
+  t = await textoMembro(page);
+  ok(t.includes("Os recibos de fevereiro") && !t.includes("Um Pix não confirmado"), "tablet 800: a seta volta à lista", t.slice(0, 200));
+  await page.evaluate(() => document.getElementById("btnVoltarCelular").click());
+  await calmo(page); await espera(300);
+  ok(await page.evaluate(() => !!document.querySelector(".sv.minha .cab h1") && !document.querySelector(".sv.minha.cheia")), "tablet 800: da lista, a seta volta à Minha vida");
+  await fechar(s, "Minhas contribuições no tablet");
+
   // ================= antes de 01/01/2027; o ataque no texto; a falha do servidor =================
   s = await abrirPagina("notebook", { contribuicoes: "antes", agora: "2026-12-08T15:00:00Z" });
   ({ page } = s);

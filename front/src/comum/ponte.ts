@@ -18,6 +18,8 @@ export interface Sessao {
 export interface ParteTrilha {
   readonly rotulo: string;
   readonly ir?: () => void;
+  /** a pessoa já está neste lugar (a primeira tela do módulo): o ← do tablet não volta para ele (#319) */
+  readonly aqui?: boolean;
 }
 
 export type TipoAviso = "sucesso" | "erro";

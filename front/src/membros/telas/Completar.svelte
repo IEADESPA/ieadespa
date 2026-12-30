@@ -178,44 +178,43 @@
       </div>
       <div><Botao tipo="ouro" onclick={() => ir({ tela: "painel" }, true)}>Voltar ao painel</Botao></div>
     </Cartao>
-  {:else if celular}
-    {@render quem()}
-    {@render situacao()}
-    {@render entradaCampos()}
-    {@render funcao()}
-    {@render muda()}
-    {@render botao()}
-    <!-- o "Pular esta" do cabeçalho do notebook, embaixo do botão principal no celular (#163) -->
-    <Botao tipo="linha" icone="seta" largo desligado={!resp?.proxima || enviando} onclick={pular}>Pular esta</Botao>
   {:else}
     {@render quem()}
-    <div class="colunas">
-      <Cartao titulo="O que falta" nota="o sistema pago não trouxe">
-        <div class="form">
+    <!-- o formulário fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo (#319) -->
+    <div class={celular ? "solto" : "colunas"}>
+      <Cartao titulo="O que falta" nota="o sistema pago não trouxe" solto={celular}>
+        <div class={celular ? "solto" : "form"}>
           {@render situacao()}
           {@render entradaCampos()}
           {@render funcao()}
         </div>
       </Cartao>
-      <div class="dir">
-        <Cartao titulo="Ao completar">
-          <div class="ao">
-            {@render muda()}
-            {#if nota}<p class="nota">{nota}</p>{/if}
-            {@render botao()}
-            {#if resp.proxima}<p class="prox">A próxima: {resp.proxima.nome} (nº {numero(resp.proxima.matricula)})</p>{/if}
-          </div>
-        </Cartao>
-        <Cartao titulo="O que veio do sistema pago">
-          <dl class="fatos">
-            <div><dt>Nome</dt><dd>{ficha.nome}</dd></div>
-            <div><dt>Matrícula</dt><dd class="sv-num">{numero(ficha.matricula)}</dd></div>
-            <div><dt>Nascimento</dt><dd class:nada={!ficha.nascimento}>{dataBr(ficha.nascimento) || "não veio"}</dd></div>
-            <div><dt>Congregação</dt><dd class:nada={!ficha.congregacao}>{ficha.congregacao ?? "não veio"}</dd></div>
-            <div><dt>Departamento</dt><dd class:nada={!ficha.departamento}>{ficha.departamento ?? "não veio"}</dd></div>
-          </dl>
-        </Cartao>
-      </div>
+      {#if celular}
+        {@render muda()}
+        {@render botao()}
+        <!-- o "Pular esta" do cabeçalho do notebook, embaixo do botão principal no celular (#163) -->
+        <Botao tipo="linha" icone="seta" largo desligado={!resp?.proxima || enviando} onclick={pular}>Pular esta</Botao>
+      {:else}
+        <div class="dir">
+          <Cartao titulo="Ao completar">
+            <div class="ao">
+              {@render muda()}
+              {#if nota}<p class="nota">{nota}</p>{/if}
+              {@render botao()}
+              {#if resp.proxima}<p class="prox">A próxima: {resp.proxima.nome} (nº {numero(resp.proxima.matricula)})</p>{/if}
+            </div>
+          </Cartao>
+          <Cartao titulo="O que veio do sistema pago">
+            <dl class="fatos">
+              <div><dt>Nome</dt><dd>{ficha.nome}</dd></div>
+              <div><dt>Matrícula</dt><dd class="sv-num">{numero(ficha.matricula)}</dd></div>
+              <div><dt>Nascimento</dt><dd class:nada={!ficha.nascimento}>{dataBr(ficha.nascimento) || "não veio"}</dd></div>
+              <div><dt>Congregação</dt><dd class:nada={!ficha.congregacao}>{ficha.congregacao ?? "não veio"}</dd></div>
+              <div><dt>Departamento</dt><dd class:nada={!ficha.departamento}>{ficha.departamento ?? "não veio"}</dd></div>
+            </dl>
+          </Cartao>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -228,6 +227,8 @@
   .quem-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
   .quem-t strong { font-size: 15px; font-weight: 600; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quem-t small { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (min-width: 641px) { .celular .quem-t small { white-space: normal; } }   /* o tablet com o menu aberto (#319) */
+  .solto { display: contents; }
   .colunas { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .dir { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .form { display: flex; flex-direction: column; gap: 14px; }

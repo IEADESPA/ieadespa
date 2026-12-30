@@ -183,4 +183,7 @@
   .rep :global(.r-desistir) {
     border: 0; background: transparent; padding: 0 4px; min-height: 40px; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--sv-link); cursor: pointer; white-space: nowrap;
   }
+  /* #319: com pouco espaço ao lado do menu, a matrícula, a congregação e a data quebram a linha em vez de sumir nas reticências */
+  @media (min-width: 641px) { .painel { container-type: inline-size; } }
+  @container (max-width: 1000px) { .rep :global(.tx strong), .rep :global(.tx small), .rep :global(.tx .nome) { white-space: normal; } }
 </style>

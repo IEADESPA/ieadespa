@@ -1417,6 +1417,38 @@ async function notebook() {
   await enderecoPedido(L);
   await enderecoGeral(L);
   await enderecoAtalho(L);
+  await tabletSeta();
+}
+
+// o tablet com o menu aberto (#319): os links do caminho não cabem na barra do alto, e a seta ← volta no lugar deles
+async function tabletSeta() {
+  const rot = "tablet 800";
+  const topo = (s) => s.page.evaluate(() => { const vis = (e) => !!e && e.offsetParent !== null; return { seta: vis(document.getElementById("btnVoltarCelular")), link: [...document.querySelectorAll(".trilha-link")].some(vis),
+    atual: (document.querySelector(".trilha-atual") || {}).textContent }; });
+  const voltar = async (s) => { await s.page.evaluate(() => document.getElementById("btnVoltarCelular").click()); await calmo(s.page); await pausa(300); await calmo(s.page); };
+  for (const [nivel, item, dentro, espera] of [["geral", "Áreas e números", "~Área nova", "Áreas e números"], ["geral", "Modelos do termo", "~odelo novo", "Modelos do termo"], ["area", "Cultos e pontos", null, null], ["local", "Ficha da congregação", null, null]]) {
+    const s = await abre(nivel, 800);
+    let t = await topo(s);
+    ok(!t.seta, `${rot} (${nivel}): no Painel, sem seta`, t);
+    ok(await menu(s.page, item), `${rot} (${nivel}): abre "${item}"`);
+    await pausa(300);
+    t = await topo(s);
+    ok(t.seta && !t.link, `${rot} (${nivel}): em "${item}", a seta ← no lugar do caminho`, t);
+    if (dentro) {
+      ok(await clicar(s.page, ".sv.estrutura button", dentro), `${rot} (${nivel}): abre "${dentro}"`);
+      await pausa(300);
+      t = await topo(s);
+      ok(t.seta && t.atual !== item, `${rot} (${nivel}): na tela de dentro, a seta`, t);
+      await foto(s, `seta-${nivel}-${item.split(" ")[0].toLowerCase()}`);
+      await voltar(s);
+      t = await topo(s);
+      ok(t.atual === espera, `${rot} (${nivel}): a seta volta a "${espera}"`, t);
+    }
+    await voltar(s);
+    t = await topo(s);
+    ok(t.atual === "Painel" && !t.seta, `${rot} (${nivel}): a seta volta ao Painel`, t);
+    await fim(s, `${rot} (${nivel})`);
+  }
 }
 
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {

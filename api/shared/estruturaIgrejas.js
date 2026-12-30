@@ -26,6 +26,17 @@ function proximoNumero(numeros) {
   return n.length ? Math.max(...n) + 1 : 1;
 }
 
+/** o número da congregação: o da coluna; sem ele (o catálogo antigo), o que o nome guarda ("11 - Nova Jerusalém"); sem nenhum, null */
+function numeroDaCongregacao({ numero, nome }) {
+  if (numero !== null && numero !== undefined) return Number(numero);
+  const m = /^\s*(\d{1,4})\s*-/.exec(String(nome || ""));
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+}
+
+/** A NUMERAÇÃO AO EXCLUIR (#333): as outras MANTÊM o número, e o da excluída fica guardado para ela (a congregação nova recebe o maior + 1, contando as
+ *  excluídas). A decisão mora só aqui: é o filtro de quem ocupa número, usado em toda conta do próximo. */
+const NA_NUMERACAO = "(Ativa = 1 OR ExcluidaEm IS NOT NULL)";
+
 /** o endereço da página da congregação no site (congregacao/<slug>): sem acento, minúsculas, hífen; o que já existe ganha -2, -3 */
 function slugDe(nome, usados) {
   const base = String(nome || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "congregacao";
@@ -171,4 +182,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, NA_NUMERACAO, conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

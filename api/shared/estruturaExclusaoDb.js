@@ -1,0 +1,114 @@
+// shared/estruturaExclusaoDb.js — excluir a congregação desativada e vazia, e trazê-la de volta (issue #333, 30/12/2026). As regras puras em
+// shared/estruturaExclusao.js; a rota em api/EstruturaIgrejas (só a Geral, com a senha de quem faz).
+//
+// A TRAVA: a exclusão marca a congregação PRIMEIRO e confere depois, na mesma transação. Quem está gravando alguma coisa nela segura a linha (a chave
+// estrangeira), e a exclusão espera e vê; com alguma coisa, tudo se desfaz. Dois pedidos ao mesmo tempo: o segundo espera e recebe "já foi excluída".
+// Nada se apaga. As sessões abertas caem (menos a de quem fez): o bilhete leva os nomes das congregações do alcance.
+const auth = require("./auth");
+const { sql } = require("./db");
+const R = require("./estruturaIgrejas");
+const X = require("./estruturaExclusao");
+const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
+const { numerosOcupados } = require("./estruturaIgrejasDb");
+const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
+const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { criarDaCongregacao } = require("./finCentrosDb");
+
+const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
+const A_SEDE = "A Sede não se exclui.";
+const MUDOU = "A numeração mudou agora mesmo. Tente de novo.";
+
+// uma consulta só, com uma conta por grupo (as tabelas e os filtros são os de X.GRUPOS, escritos no código: nada vem do pedido)
+const CONTAS = `SELECT ${X.GRUPOS.map((g) => [
+  ...g.fontes.map(([tabela, coluna, filtro]) => `SELECT COUNT(*) FROM ${tabela} WHERE ${coluna} = @c${filtro ? ` AND ${filtro}` : ""}`), ...(g.extras || [])
+].map((s) => `(${s})`).join(" + ") + ` AS ${g.chave}`).join(",\n  ")}`;
+const oQueTem = async (rq, id, hoje) => X.oQueTem((await rq().input("c", sql.Int, id).input("hoje", sql.Date, hoje).query(CONTAS)).recordset[0]);
+
+const lugarDe = (c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), slug: c.Slug });
+
+// ---------- a tela: a congregação e o que ela ainda tem ----------
+async function formExcluir(pool, idRota, hoje) {
+  const id = auth.idDeRota(idRota);
+  if (!id) return NAO_ACHOU;
+  const rq = () => pool.request();
+  const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, a.Nome AS AreaNome FROM Congregacoes c
+    LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.Ativa = 1`)).recordset[0];
+  if (!c) return NAO_ACHOU;
+  return { hoje, congregacao: { id, nome: c.Nome, numero: c.Numero === null ? null : Number(c.Numero), area: c.AreaNome || null }, sede: X.ehSede(lugarDe(c)),
+    tem: await oQueTem(rq, id, hoje) };
+}
+
+async function excluir(pool, visao, idRota, corpo, hoje) {
+  const id = auth.idDeRota(idRota);
+  if (!id) return NAO_ACHOU;
+  const conferida = await confirmarCredencial(pool, visao.membroId, corpo.senha);
+  if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
+  return naTransacao(pool, async (t) => {
+    const rq = () => new sql.Request(t);
+    const c = (await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId).query(`
+      UPDATE Congregacoes SET Ativa = 0, ExcluidaEm = @hoje, ExcluidaPor = @por WHERE CongregacaoId = @id AND Ativa = 1;
+      DECLARE @agora INT = @@ROWCOUNT;
+      SELECT CongregacaoId, Nome, Numero, Slug, AreaId, ExcluidaEm, @agora AS Agora FROM Congregacoes WHERE CongregacaoId = @id`)).recordset[0];
+    if (!c) return NAO_ACHOU;
+    if (!c.Agora) return c.ExcluidaEm ? recusa(409, `${c.Nome} já foi excluída.`) : NAO_ACHOU;
+    if (X.ehSede(lugarDe(c))) return recusa(409, A_SEDE);
+    const tem = await oQueTem(rq, id, hoje);
+    if (tem.length) return recusa(409, `${c.Nome} ainda tem ${X.frase(tem)}. Só dá para excluir a congregação vazia.`, { tem });
+    // o que o sistema criou sozinho para ela: o órgão e o centro de custo desligam; a área e o número de agora ficam para o passado
+    await rq().input("id", sql.Int, id).input("hoje", sql.Date, hoje).query(`
+      UPDATE OrgaosLocais SET Ativo = 0 WHERE Nivel = 1 AND ReferenciaId = @id AND Ativo = 1;
+      UPDATE FinCentrosCusto SET Ativo = 0 WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = @id;
+      UPDATE VinculoCongregacaoArea SET DataFim = CASE WHEN DataInicio > @hoje THEN DataInicio ELSE @hoje END WHERE CongregacaoId = @id AND DataFim IS NULL;
+      UPDATE EstruturaNumeroPeriodos SET Ate = CASE WHEN Desde > @hoje THEN Desde ELSE @hoje END WHERE CongregacaoId = @id AND Ate IS NULL;`);
+    await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_EXCLUIDA", usuarioId: visao.membroId,
+      dadosAntes: { nome: c.Nome, numero: c.Numero, areaId: c.AreaId || null }, dadosDepois: { excluidaEm: hoje, via: conferida.via } });
+    await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
+    return { status: 200, body: { sucesso: true, congregacao: c.Nome } };
+  });
+}
+
+// ---------- trazer de volta: aberta de novo, com o que o sistema criou religado ----------
+async function trazerDeVolta(pool, visao, idRota, corpo, hoje) {
+  const id = auth.idDeRota(idRota);
+  if (!id) return NAO_ACHOU;
+  const conferida = await confirmarCredencial(pool, visao.membroId, corpo.senha);
+  if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
+  try {
+    return await naTransacao(pool, async (t) => {
+      const rq = () => new sql.Request(t);
+      const ocupados = await numerosOcupados(rq, { travar: true });   // a fila: duas voltas, ou uma volta e uma congregação nova, não pegam o mesmo número
+      const c = (await rq().input("id", sql.Int, id).query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.Slug, c.Ativa, c.ExcluidaEm, a.AreaId FROM Congregacoes c
+        WITH (UPDLOCK, ROWLOCK) LEFT JOIN Areas a ON a.AreaId = c.AreaId AND a.Ativa = 1 WHERE c.CongregacaoId = @id`)).recordset[0];
+      if (!c || (!c.ExcluidaEm && !c.Ativa)) return NAO_ACHOU;
+      if (!c.ExcluidaEm) return recusa(409, `${c.Nome} já está aberta.`);
+      const antigo = lugarDe(c).numero;
+      const numero = X.numeroNaVolta({ numero: antigo, emUso: ocupados.filter((x) => x.ativa).map((x) => x.numero), proximo: R.proximoNumero(ocupados.map((x) => x.numero)) });
+      const naColuna = numero === antigo ? c.Numero : numero;   // o número que só o nome guarda continua só no nome
+      await rq().input("id", sql.Int, id).input("num", sql.Int, naColuna).input("area", sql.Int, c.AreaId || null).input("hoje", sql.Date, hoje).query(`
+        UPDATE Congregacoes SET Ativa = 1, ExcluidaEm = NULL, ExcluidaPor = NULL, Numero = @num, AreaId = @area WHERE CongregacaoId = @id;
+        UPDATE OrgaosLocais SET Ativo = 1 WHERE Nivel = 1 AND ReferenciaId = @id;
+        UPDATE FinCentrosCusto SET Ativo = 1 WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = @id;
+        -- a área e o número: excluída hoje mesmo, o período de antes reabre; senão, começa um novo hoje
+        IF @area IS NOT NULL
+        BEGIN
+          UPDATE TOP (1) VinculoCongregacaoArea SET DataFim = NULL WHERE CongregacaoId = @id AND AreaId = @area AND DataFim >= @hoje;
+          IF @@ROWCOUNT = 0 INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio) VALUES (@id, @area, @hoje);
+        END
+        IF @num IS NOT NULL
+        BEGIN
+          UPDATE TOP (1) EstruturaNumeroPeriodos SET Ate = NULL WHERE CongregacaoId = @id AND Numero = @num AND Ate >= @hoje;
+          IF @@ROWCOUNT = 0 INSERT INTO EstruturaNumeroPeriodos (CongregacaoId, Numero, Desde) VALUES (@id, @num, @hoje);
+        END`);
+      await criarDaCongregacao(rq, id);
+      await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_VOLTOU", usuarioId: visao.membroId,
+        dadosAntes: { excluidaEm: new Date(c.ExcluidaEm).toISOString().slice(0, 10), numero: antigo }, dadosDepois: { numero, areaId: c.AreaId || null, via: conferida.via } });
+      await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
+      return { status: 200, body: { sucesso: true, congregacaoId: id, congregacao: c.Nome, numero, numeroNovo: numero !== antigo } };
+    });
+  } catch (e) {
+    if (violouUnicidade(e)) return recusa(409, MUDOU);
+    throw e;
+  }
+}
+
+module.exports = { formExcluir, excluir, trazerDeVolta, oQueTem };

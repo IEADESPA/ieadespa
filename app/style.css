@@ -2352,9 +2352,13 @@ body { font-family: var(--fonte-sistema); }
   }
 }
 @media (min-width: 641px) and (max-width: 900px) {
-  body:has(.sidebar:not(.recolhido)) .cabecalho-secretaria { padding: 0 16px; gap: 8px; }
+  body:has(.sidebar:not(.recolhido)) .cabecalho-secretaria { padding: 0 16px; gap: 6px; }
   body:has(.sidebar:not(.recolhido)) #subMeupainelMinhavida > .vida-grade { grid-template-columns: minmax(0, 1fr); }
+  /* os links do caminho não cabem: a seta ← volta no lugar deles (casca.js, voltarDoAltoCasca) */
   body:has(.sidebar:not(.recolhido)) .trilha-casca > :not(.trilha-atual) { display: none; }
+  body:has(.sidebar:not(.recolhido)) .btn-voltar-celular:not([hidden]) {
+    width: 36px; min-width: 36px; height: 40px; margin-left: -12px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--cor-icone-topo);
+  }
   body:has(.sidebar:not(.recolhido)) .trilha-atual { white-space: normal; line-height: 1.2; }
   body:has(.sidebar:not(.recolhido)) .conteudo > #abaMembros,
   body:has(.sidebar:not(.recolhido)) .conteudo > #abaMeupainel:has(#mvFicha .sv) { margin: 16px 16px 0; }

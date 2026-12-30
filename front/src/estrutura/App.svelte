@@ -74,7 +74,7 @@
     const r = nav.rota;
     const p = ponte();
     const nivel = inicio.dados?.nivel ?? null;
-    const raiz: ParteTrilha = { rotulo: "Estrutura", ir: () => ir({ tela: "painel" }, true) };
+    const raiz: ParteTrilha = { rotulo: "Estrutura", ir: () => ir({ tela: "painel" }, true), aqui: r.tela === "painel" };
     const partes: ParteTrilha[] = [raiz];
     let titulo = "Estrutura";
     if (r.tela === "ficha") {

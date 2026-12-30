@@ -117,6 +117,8 @@ function responder(estado, metodo, u, corpo) {
     return json({ membroId: Number(m[1]), nome: "Ana Paula Teste", eventos: [{ data: "2010-03-07", tipo: "ADMISSAO", categoria: "IGREJA", titulo: "Entrou no rol", detalhe: "por batismo" }], total: 1, pagina: 1, porPagina: 200,
       vidaEspiritual: { conversao: { data: "2005-06-01" }, batismoAguas: { data: "2010-03-07", local: "Vila Nova" }, batismoEspiritoSanto: { data: "2011-08-15" }, procedencia: { formaAdmissao: "BATISMO", dataAdmissao: "2010-03-07" } } });
   }
+  if (p === "/estrutura-mapa/escolher") { registra(); return json({ bairros: [{ bairroId: 1, nome: "Bairro Teste Norte" }, { bairroId: 2, nome: "Vila Teste Rural", rural: true }] }); }
+  if (/^\/estrutura-mapa\/membro\/\d+$/.test(p)) { registra(); return json({ membro: { lat: -6.07, lng: -49.9, origem: "CASA" }, bairro: null, bairros: [{ bairroId: 1, nome: "Bairro Teste Norte", lat: -6.07, lng: -49.9 }, { bairroId: 2, nome: "Vila Teste Rural", lat: -6.09, lng: -49.88 }] }); }
   if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: estado.camposFicha || [] } : { itens: [], total: 0 }); }
   if (p === "/pre-cadastros" && metodo === "GET") {
     registra();

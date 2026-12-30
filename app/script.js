@@ -1819,10 +1819,13 @@ function entrarModulo(chave) {
   document.querySelectorAll(".grupo-modulo").forEach(g => g.style.display = "none");
   document.getElementById(`grupoModulo${capitalize(chave)}`).style.display = "block";
   document.getElementById("btnVoltarModulo").style.display = "flex";
+  mostrarAbaSecretaria(primeiraAbaDoModulo(chave));
+}
+// a aba em que a pessoa entra no módulo
+function primeiraAbaDoModulo(chave) {
   // (Trava 7-C) quem só chega à aba dos menores pela Proteção geral entra pela aba da Proteção (a do trabalho dela), não pela das funções
   const soPelaProtecao = (a) => a === "menores" && !permissoesDaAba(a).some(k => authPermissoes.includes(k));
-  const primeiraAbaPermitida = MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
-  mostrarAbaSecretaria(primeiraAbaPermitida);
+  return MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
 }
 
 function sairDoModulo() {

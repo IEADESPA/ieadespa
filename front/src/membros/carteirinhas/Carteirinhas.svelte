@@ -150,6 +150,8 @@
   let novoPublico = $state<Publico>("OUTRO");
   let criando = $state(false);
   let erroNovo = $state("");
+  // a parte dos modelos, onde o formulário fica no espaço pequeno: ele continua à vista se o desenho trocar
+  function abrirNovo() { novo = true; aba = "modelos"; }
   async function criar() {
     if (criando) return;
     criando = true;
@@ -199,7 +201,7 @@
     <div class="modelos" class:local={!geral}>
       {#each ativos as m (m.modeloId)}{@render cartaoModelo(m, !geral)}{/each}
       {#if geral && !celular}
-        <button type="button" class="modelo novo" onclick={() => (novo = true)}><span class="mais"><Icone nome="mais" tam={26} traco={2.4} /></span><strong>Novo modelo</strong><small>ex.: visitante</small></button>
+        <button type="button" class="modelo novo" onclick={abrirNovo}><span class="mais"><Icone nome="mais" tam={26} traco={2.4} /></span><strong>Novo modelo</strong><small>ex.: visitante</small></button>
       {/if}
     </div>
   {/if}
@@ -330,9 +332,26 @@
       {#if tela.celular}
         <Aviso tom="info"><strong>Os modelos se criam e se editam no computador.</strong> Aqui você confere como estão.</Aviso>
       {:else}
-        {#if geral}<div><Botao tipo="ouro" icone="mais" onclick={() => (novo = true)}>Novo modelo</Botao></div>{/if}
-        {@render formNovo()}
+        {#if geral}<div><Botao tipo="ouro" icone="mais" onclick={abrirNovo}>Novo modelo</Botao></div>{/if}
       {/if}
+    {/if}
+  {:else if visaoTabela}
+    <Cabecalho titulo="Carteirinhas" sub="Os modelos da Igreja em cima (a Secretaria Geral cria e muda); embaixo, as carteirinhas de cada congregação">
+      {#snippet acoes()}{#if geral}<Botao tipo="ouro" icone="mais" onclick={abrirNovo}>Novo modelo</Botao>{/if}{/snippet}
+    </Cabecalho>
+  {:else}
+    <Cabecalho titulo="Carteirinhas" sub={nomeCong ? `${nomeCong} · os modelos são da Secretaria Geral; aqui você imprime as suas` : "Os modelos são da Secretaria Geral; aqui você imprime as suas"}>
+      {#snippet acoes()}
+        {#if congregacaoId !== null && (geral || !preso || (resumo?.congregacoes.length ?? 0) > 1)}<Botao tipo="linha" icone="voltar" onclick={() => ir({ tela: "carteirinhas", congregacaoId: null }, true)}>Todas as congregações</Botao>{/if}
+        <!-- o cadeado só para quem está preso à congregação (a local); a Geral e a área só estão vendo uma delas -->
+        {#if nomeCong}<span class="trancada">{#if !geral && preso && (resumo?.congregacoes.length ?? 0) <= 1}<Icone nome="cadeado" tam={16} traco={2} />{:else}<Icone nome="igreja" tam={16} />{/if}{nomeCong}</span>{/if}
+      {/snippet}
+    </Cabecalho>
+  {/if}
+  <!-- o "Novo modelo" fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo (#319) -->
+  {#if !tela.celular && (!celular || aba === "modelos")}{@render formNovo()}{/if}
+  {#if celular}
+    {#if aba === "modelos"}
       {@render listaModelos()}
       {@render listaGuardados()}
     {:else if aba === "imprimir"}
@@ -345,10 +364,6 @@
       {#if congAtual !== null}{@render imprimirCong(true)}{:else}{@render barraBloqueio()}{#if !totalBloq}<Estado tipo="vazio" texto="Nenhuma carteirinha bloqueada." />{/if}{/if}
     {/if}
   {:else if visaoTabela}
-    <Cabecalho titulo="Carteirinhas" sub="Os modelos da Igreja em cima (a Secretaria Geral cria e muda); embaixo, as carteirinhas de cada congregação">
-      {#snippet acoes()}{#if geral}<Botao tipo="ouro" icone="mais" onclick={() => (novo = true)}>Novo modelo</Botao>{/if}{/snippet}
-    </Cabecalho>
-    {@render formNovo()}
     <h4 class="secao">Os modelos{geral ? " (editar abre o editor)" : " da Igreja (só para ver)"}</h4>
     {@render listaModelos()}
     <h4 class="secao">As carteirinhas das congregações</h4>
@@ -356,14 +371,6 @@
     {@render barraBloqueio()}
     {@render listaGuardados()}
   {:else}
-    <Cabecalho titulo="Carteirinhas" sub={nomeCong ? `${nomeCong} · os modelos são da Secretaria Geral; aqui você imprime as suas` : "Os modelos são da Secretaria Geral; aqui você imprime as suas"}>
-      {#snippet acoes()}
-        {#if congregacaoId !== null && (geral || !preso || (resumo?.congregacoes.length ?? 0) > 1)}<Botao tipo="linha" icone="voltar" onclick={() => ir({ tela: "carteirinhas", congregacaoId: null }, true)}>Todas as congregações</Botao>{/if}
-        <!-- o cadeado só para quem está preso à congregação (a local); a Geral e a área só estão vendo uma delas -->
-        {#if nomeCong}<span class="trancada">{#if !geral && preso && (resumo?.congregacoes.length ?? 0) <= 1}<Icone nome="cadeado" tam={16} traco={2} />{:else}<Icone nome="igreja" tam={16} />{/if}{nomeCong}</span>{/if}
-      {/snippet}
-    </Cabecalho>
-    {@render formNovo()}
     <h4 class="secao">Os modelos da Igreja{geral ? " (editar abre o editor)" : " (só para ver)"}</h4>
     {@render listaModelos()}
     {#if congAtual === null}

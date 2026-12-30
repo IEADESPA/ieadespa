@@ -38,7 +38,7 @@
   const pilulas = $derived<{ chave: Pilula; rotulo: string; n?: number }[]>([{ chave: "painel", rotulo: "Painel" }, { chave: "pessoas", rotulo: "Pessoas" },
     ...(cuidaDoCadastro() ? [{ chave: "fila" as const, rotulo: "Fila", n: contadores.fila }] : []), { chave: "transferencias", rotulo: "Transferências" }]);
 
-  // o caminho do topo, o título do celular e o ← de cada tela; o menu recolhido (o trilho) nas telas em que o desenho o mostra
+  // o caminho do topo, o título do celular e o ← de cada tela
   $effect(() => {
     const r = nav.rota;
     const p = ponte();
@@ -70,8 +70,6 @@
     }
     const interna = pilulaDe(r) === null;
     p.trilha(partes, titulo, interna ? () => voltar({ tela: "painel" }) : null);
-    // o desenho aprovado mostra o menu recolhido (o trilho de ícones) no painel, na ficha, na esteira e na caixa de sugestões
-    p.menuRecolhido(["painel", "ficha", "fila", "sugestoes", "carteirinhas", "editor"].includes(r.tela) ? true : null);
   });
   $effect(() => { const t = textoEscopo(escopo.resumo); if (t) ponte().escopoDoModulo(t); });
   // a mesma tela com outra parte (a ficha trocando de seção, a caixa trocando de aba) não é montada de novo

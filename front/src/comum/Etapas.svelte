@@ -33,7 +33,7 @@
   button.circ { cursor: pointer; }
   .feita .circ { background: var(--sv-ok); border-color: var(--sv-ok); color: var(--sv-sup); }
   .agora .circ { background: var(--sv-ouro); border-color: var(--sv-ouro); color: #0A2342; }
-  .nome { font-size: 14px; color: var(--sv-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  .nome { font-size: 14px; color: var(--sv-texto); line-height: 1.2; min-width: 0; flex: 0 1 auto; }
   .agora .nome { font-weight: 700; color: var(--sv-titulo); }
   .fio { flex: 1; height: 2px; min-width: 16px; margin: 0 6px; background: var(--sv-borda); }
   .feita .fio { background: var(--sv-ok); }
@@ -42,7 +42,7 @@
   @media (max-width: 640px) {
     .nome { display: none; }
     li.agora { flex: 0 1 auto; min-width: auto; }
-    .agora .nome { display: inline; font-size: 13px; white-space: normal; overflow: visible; min-width: min-content; line-height: 1.2; }
+    .agora .nome { display: inline; font-size: 13px; min-width: min-content; }
     .fio { min-width: 6px; margin: 0 4px; }
     .circ { width: 26px; height: 26px; }
   }

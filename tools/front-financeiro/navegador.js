@@ -1260,10 +1260,10 @@ async function provarAviso() {
   m = await aviso(s.page, "financeiro", "Falha simulada.", "erro");
   ok(m && m.embaixo && m.fundo === "rgb(185, 28, 28)" && m.icone && m.texto === "Falha simulada.", "notebook: o aviso de erro em vermelho, no mesmo lugar", m);
   // com o menu recolhido, o meio do conteúdo muda
-  await s.page.evaluate(() => ponteSvelteCasca("financeiro").menuRecolhido(true));
+  await s.page.click("#btnRecolherMenu");
   m = await aviso(s.page, "financeiro", FEITO, "sucesso");
   ok(m && Math.abs(m.meio - m.meioConteudo) <= 2, "notebook: com o menu recolhido, no meio do conteúdo", m);
-  await s.page.evaluate(() => ponteSvelteCasca("financeiro").menuRecolhido(null));
+  await s.page.click("#btnRecolherMenu");
   // fora das telas novas: no alto, à direita, sem mudança
   await s.page.evaluate(() => sairDoModulo());
   await calmo(s.page);

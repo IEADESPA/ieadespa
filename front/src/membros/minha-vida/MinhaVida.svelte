@@ -2,7 +2,7 @@
      o que ele muda sozinho e o que sugere; à direita o menu "Minha ficha" completo (cresce para baixo). No celular, pílulas no alto e o ← do topo.
      As sugestões seguem o fluxo de 4 etapas (rodada 10): o que posso mudar → mudo sozinho → sugiro o resto → a secretaria confere. -->
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { tela } from "../../comum/tela.svelte";
@@ -101,10 +101,6 @@
   });
   const resumoDoAcesso = $derived(meusCargos.length === 1 ? meusCargos[0]!.titulo
     : meusCargos.every((c) => c.nivel !== "SEM_CARGO") ? `${meusCargos.length} cargos, cada um no nível dele` : `${meusCargos.length} acessos, cada um no nível dele`);
-  // como no desenho: o menu principal recolhido (o trilho) enquanto a ficha está aberta; os Meus dízimos (r22) com o menu aberto; ao sair, volta a
-  // escolha da pessoa
-  $effect(() => { ponte().menuRecolhido(paginaCheia ? null : true); });
-  onMount(() => () => ponte().menuRecolhido(null));
   $effect(() => {
     if (parte === "familia" && vinculos === null) {
       void lerVinculos();

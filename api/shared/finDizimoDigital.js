@@ -31,7 +31,7 @@ function validarInforme(d, hoje, { homologacao = false } = {}) {
   if (!m || !L.dataValida(m[1])) return { ok: false, mensagem: "Informe o dia e a hora do Pix." };
   const dia = m[1];
   if (dia > hoje) return { ok: false, mensagem: "O dia do Pix é depois de hoje: confira a data." };
-  if (L.jaNoSaldoDeAbertura(dia, hoje, { homologacao })) return { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027." };
+  if (L.jaNoSaldoDeAbertura(dia, hoje, { homologacao })) return { ok: false, mensagem: "O que é de 2026 não se lança aqui: informe o Pix feito a partir de 01/01/2027." };
   const antes = L.mesAnterior(L.mesDe(hoje));
   if (dia < antes) return { ok: false, mensagem: `Só se informa o Pix deste mês ou do anterior (${L.nomeDoMes(antes)}).` };
   return { ok: true, valor, pixEm: `${dia}T${m[2]}:${m[3]}:00`, dia };

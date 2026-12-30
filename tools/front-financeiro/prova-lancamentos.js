@@ -497,7 +497,7 @@ module.exports = async function provarLancamentos(f) {
     for (const nivel of ["local", "geral"]) {
       const { s2, aberta } = await vilaNova(nivel, disp, { producao: true });
       t = await textoTela(s2.page);
-      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 já está no saldo de abertura."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
+      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 não se lança aqui."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
       ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && (await campos(s2.page)) === 0, `#187 produção antes da virada, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
       ok(!pedidos(s2.api, `${P}/salvar`, "POST").length, `#187 produção antes da virada, ${nivel} no ${disp}: nada vai ao servidor`);
       if (disp === "celular") await semCortes(ok, s2.page, `#187 produção antes da virada, ${nivel} no celular`);

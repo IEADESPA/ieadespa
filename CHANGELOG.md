@@ -6,6 +6,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 30/12/2026
 
+- **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
+  janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
+  "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.
 - **Finanças abre num Painel próprio (#323):** ao tocar em Finanças, a primeira tela agora é o Painel, e não mais os blocos de recibo. No
   alto, quatro números; embaixo, o que falta fazer; ao lado, os atalhos, com o principal em destaque (na congregação, "Lançar dízimo e
   oferta"). Cada um vê só o que já via: a congregação, o caixa e o repasse dela; a área, o que está pendente em cada congregação; a

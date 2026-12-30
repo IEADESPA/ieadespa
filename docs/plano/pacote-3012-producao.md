@@ -70,7 +70,7 @@ O deploy roda as três antes de publicar o código. As três podem rodar mais de
 2. A mesma consulta: nenhuma linha em `CONSELHO`.
 3. **Quem está com o sistema aberto precisa sair e entrar de novo.** Só atualizar a página não basta: o menu do Conselho Fiscal (#327) depende
    do que a entrada nova traz.
-4. Com a Tesouraria Geral: **Finanças › Saldos de abertura** abre com "vale assim que é lançado", e **Blocos de recibo** mostra o botão
+4. Com a Tesouraria Geral: em **Finanças**, o item **Saldos de abertura** não aparece mais no menu nem no Painel, e **Blocos de recibo** mostra o botão
    **Blocos que já estão na congregação**. Só olhar: nada de dado de teste na produção.
 
 ## O plano de volta

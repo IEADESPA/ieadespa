@@ -249,10 +249,7 @@
     {#if local}
       <!-- a congregação -->
       {#snippet oExtrato()}{@render extratoLocal(local, true)}{/snippet}
-      {#snippet aoLado()}{#if celular}
-        {#if local.abertura}{@render cartaoAbertura(local)}{/if}
-        {@render ajuda("O saldo de abertura é a 1ª linha.", "Quem lança é a Tesouraria Geral; dali para a frente, o extrato de sempre.")}
-      {:else}{@render ladoDireito(local)}{/if}{/snippet}
+      {#snippet aoLado()}{@render ladoDireito(local)}{/snippet}
       {#if !celular}
         <header class="cab-pag">
           <div class="textos"><h1>O caixa de {local.nome}</h1><p>o saldo dos comprovantes na Geral, antes do repasse, como um extrato de banco · {diaComSemana(hoje)}</p></div>

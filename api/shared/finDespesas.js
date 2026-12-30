@@ -32,7 +32,7 @@ const MSG = Object.freeze({
   VALOR: "Confira o valor: maior que zero, com até 2 casas.",
   DIA: "Confira a data.",
   DIA_LONGE: "Confira a data: mais de um ano à frente.",
-  NO_SALDO_DE_ABERTURA: "O que é de 2026 já está no saldo de abertura: cadastre a despesa a partir de 01/01/2027.",
+  NO_SALDO_DE_ABERTURA: "O que é de 2026 não se lança aqui: cadastre a despesa a partir de 01/01/2027.",
   PAGO_DEPOIS_DE_HOJE: "O dia do pagamento é depois de hoje: confira a data.",
   QUEM_PAGA: "Diga quem paga: a Geral, ou a congregação já pagou.",
   REPETE: "Confira a marca “Repete todo mês”.",

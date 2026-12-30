@@ -80,7 +80,7 @@ function dataValida(s) {
 
 /** o dia em que o saldo de abertura entra no extrato e o sistema começa (o 1º do ano novo) */
 const DIA_DA_ABERTURA = "2027-01-01";
-const NO_SALDO_DE_ABERTURA = "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.";
+const NO_SALDO_DE_ABERTURA = "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.";
 /** o dia é de 2026, que já está no saldo de abertura? Na PRODUÇÃO, sempre: também em dezembro de 2026 (o código chega antes da virada e o de 2026
  *  entraria duas vezes, no extrato e no saldo de abertura). Na HOMOLOGAÇÃO (o banco "homolog", shared/ambiente.js), antes da virada o de 2026 vale,
  *  para ele testar em dezembro; depois dela, a mesma regra. Uma regra só para o livro dos departamentos (o I1 do portão de 03/12/2026), o lançar, o

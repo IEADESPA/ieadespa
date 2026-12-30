@@ -14,6 +14,7 @@ O **Presidente** continua lançando. [Voltar ao índice](README.md).
 
 | Tela | O que a Secretaria Geral vê | O que não aparece |
 | --- | --- | --- |
+| Painel de Finanças | os mesmos números e o que está pendente | os atalhos de gravar: no lugar deles, o nome de cada tela |
 | Lançamentos | escolhe a congregação em **Vendo** e abre a planilha dela (o título "Lançamentos de Vila Exemplo", com "só consulta" embaixo), com os totais e o histórico de cada folha | Salvar, Lançar, Corrigir, desfazer a folha marcada |
 | Dízimos por Pix | a lista dos Pix de cada congregação | Ligar, Excluir, Desligar |
 | Repasses | escolhe a congregação em **Vendo** e vê os repasses e os recibos | Mandar, Aceitar e dar o recibo |

@@ -49,7 +49,7 @@ const AREA = [
   [8, "Betel", "uma vez no mês", "1 de 1", ["fechado em 01/12", "verde"], 5100, 0], [7, "Nova Esperança", "a cada 15 dias", "2 de 2", ["fechado em 01/12", "verde"], 4300, 0],
   [21, "Bom Pastor", "uma vez no mês", "1 de 1", ["fechado em 30/11", "verde"], 3900, 0], [22, "Vale de Bênçãos", "uma vez no mês", "1 de 1", ["fechado em 02/12", "verde"], 2800, 0],
   [23, "Rosa de Saron", "uma vez no mês", "1 de 1", ["fechado em 01/12", "verde"], 2500, 0], [24, "Filadélfia", "uma vez no mês", "1 de 1", ["fechado em 30/11", "verde"], 2100, 0]
-].map(([id, nome, como, rep, sit, rec, com]) => ({ id, nome, comoRepassa: como, repasses: rep, situacao: { texto: sit[0], tom: sit[1] }, recebidoNoMes: c(rec), comEla: c(com) }));
+].map(([id, nome, como, rep, sit, rec, com]) => ({ id, nome, comoRepassa: como, repasses: rep, situacao: { texto: sit[0], tom: sit[1] }, recebidoNoMes: c(rec), comEla: c(com), aConferir: sit[1] === "ouro" }));
 
 function apiRepasses(nivel, opcoes = {}) {
   // #265: quem é da área e também é o tesoureiro de uma congregação dela manda o repasse dessa, e só o dela

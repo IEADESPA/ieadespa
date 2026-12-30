@@ -4,6 +4,14 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Finanças abre num Painel próprio (#323):** ao tocar em Finanças, a primeira tela agora é o Painel, e não mais os blocos de recibo. No
+  alto, quatro números; embaixo, o que falta fazer; ao lado, os atalhos, com o principal em destaque (na congregação, "Lançar dízimo e
+  oferta"). Cada um vê só o que já via: a congregação, o caixa e o repasse dela; a área, o que está pendente em cada congregação; a
+  Tesouraria Geral, os repasses para conferir, as despesas e quem está sem bloco; o Conselho Fiscal, o que espera a conferência dele. Quem
+  só cuida das despesas continua abrindo nelas.
+
 ## 29/12/2026
 
 - **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
@@ -20,6 +28,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   tela antiga. As telas antigas também deixam de aceitar o dízimo, a oferta e o fechamento de 2027 e, a partir de 01/01/2027, a saída da
   congregação, da Geral ou da convenção (nova ou ainda pendente) e a despesa do fundo fixo de caixa. A mensagem diz em qual tela nova
   lançar. A Tesouraria Geral ainda consulta e cancela o que já estava nelas, e o retorno do banco de remessa já enviada continua valendo.
+
 
 - **Saldos de abertura, um por vez e sem prazo (#313):** a Tesouraria Geral lança o saldo de cada departamento e de cada secretaria no
   dia em que tiver o valor, com o comprovante dele. Antes, era preciso ter os 8 na mão para lançar todos juntos. O Financeiro abre em
@@ -49,6 +58,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
   tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
   desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
+
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na

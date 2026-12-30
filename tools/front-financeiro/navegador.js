@@ -56,6 +56,7 @@ const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
 const { apiJaEntregues } = require("./dados-ja-entregues.js");
 const { semCortes } = require("./cortes.js");
+const provarPainel = require("./prova-painel.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
 const provarRepasses = require("./prova-repasses.js");
@@ -210,6 +211,8 @@ const PERFIS = {
   conselho: { authToken: "tok-conselho-simulado", authNome: "Paulo Mendes", authPermissoes: JSON.stringify(["conselho_fiscal"]), authMatricula: "700301", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // a tesoureira de uma congregação que também é do Conselho Fiscal
   localConselho: { authToken: "tok-local-simulado", authNome: "Rute Santos", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700101", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
+  // quem é da área e do Conselho Fiscal (#323: as notas dele também no Painel)
+  areaConselho: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   // o membro comum (a Márcia Alves do desenho r37, de mentira): sem nenhuma permissão, só a página dele
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
@@ -228,7 +231,7 @@ const PERFIS = {
 function apiFinanceiro(perfilDaSessao, opcoes) {
   // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
   const perfil = ["soVer", "soVerDesp", "pres"].includes(perfilDaSessao) ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
-    : perfilDaSessao === "areaDesp" ? "area" : perfilDaSessao;
+    : perfilDaSessao === "areaDesp" || perfilDaSessao === "areaConselho" ? "area" : perfilDaSessao;
   const despesas = apiDespesas(perfil === "conselho" || perfil === "localConselho" ? "local" : perfil, { ...opcoes, presidente: perfilDaSessao === "pres" });
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
@@ -253,6 +256,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
   const responder = (metodo, u, corpo) => {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
+    // o Painel (#323): a prova dá a resposta inteira de cada leitura dele (dados-painel.js), ou a falha dela
+    if (metodo === "GET" && opcoes.respostas && Object.hasOwn(opcoes.respostas, p)) return opcoes.respostas[p];
     const rdp = despesas.responder(metodo, u, corpo);
     if (rdp) return rdp;
     const rf = fechamento.responder(metodo, u, corpo);
@@ -437,6 +442,13 @@ async function abrir(nivel, disp, opcoes = {}) {
   if (membro) await page.evaluate(() => irMinhaParteCasca("minhavida"));
   else await page.evaluate(() => entrarModulo("financeiro"));
   await calmo(page);
+  // o módulo abre no Painel (#323). As provas das outras telas partem da tela em que o módulo abria antes dele, sem os pedidos do Painel na lista;
+  // a do Painel (opcoes.painel) fica nele, e quem só tem as despesas já abre nelas
+  if (!membro && !opcoes.painel && nivel !== "dirigente") {
+    api.estado.pedidos.length = 0;
+    await page.evaluate((r) => abrirFinanceiroSvelte(r), nivel === "conselho" ? { tela: "saldos-abertura" } : { tela: "blocos" });
+    await calmo(page);
+  }
   return { page, ctx, api, erros };
 }
 // uma página PÚBLICA (sem login nem casca: conferir-financeiro.html), com a CSP final e a API de mentira `api` (o que ela não atende em /api/ é 404)
@@ -1566,6 +1578,10 @@ async function provarRastreioVelho() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   try {
+    if (!SO || SO === "painel") {
+      console.log("O Painel de Finanças (#323)");
+      await provarPainel({ abrir, fechar, ok, calmo, pedidos, textoTela, clicar });
+    }
     if (!SO || SO === "folhas") { console.log("Folhas do bloco"); await provarFolhas(); }
     if (!SO || SO === "desfazer") { console.log("Desfazer e o histórico da folha"); await provarDesfazer(); }
     if (!SO || SO === "livro") { console.log("Livro de entrada e saída"); await provarLivro(); }

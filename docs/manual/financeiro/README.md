@@ -12,7 +12,7 @@ congregação](../tesouraria-da-congregacao.md), e o passo a passo com os contro
 
 ## Onde fica
 
-No menu, **Finanças** abre o módulo novo. À esquerda (no celular, no menu que abre pelo botão do alto) ficam os grupos
+No menu, **Finanças** abre o módulo novo, no **Painel de Finanças** ([painel.md](painel.md)). À esquerda (no celular, no menu que abre pelo botão do alto) ficam os grupos
 de trabalho; cada pessoa vê só os itens do nível dela. As telas construídas estão em:
 
 - **Tesouraria do dia a dia:** Lançamentos, Blocos de recibo, Saídas (as despesas das congregações) e Fechamento do mês;
@@ -35,6 +35,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 | Tela | Quem usa | Página |
 | --- | --- | --- |
+| O Painel de Finanças, a primeira tela | todos (menos quem só tem as despesas) | [painel.md](painel.md) |
 | Lançar dízimos e ofertas | a tesouraria da congregação; a Tesouraria Geral por ela; a área acompanha | [lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md) |
 | O dízimo por Pix | o membro informa; a tesouraria liga à folha do bloco | [dizimo-por-pix.md](dizimo-por-pix.md) |
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |

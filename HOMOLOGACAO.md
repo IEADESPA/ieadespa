@@ -248,6 +248,12 @@ cd tools/e2e-localdb && E2E_LOCALDB=1 node -r ./shim-mssql.js ../../api/scripts/
   tela. E-mails só em `@example.org` (domínio reservado) e telefones com DDD (00).
 - **Permissões:** a massa não mexe em papel. `ebd_gestao` e `escalas` não vêm nos
   papéis das migrações; na homologação o semeador pequeno as acrescenta.
+## Esperando o responsável ver e aprovar aqui
+
+- **O Painel de Finanças (#323, 30/12/2026):** entre como cada nível e toque em Finanças. Confira os quatro números, o "O
+  que falta fazer" e os atalhos, no notebook e no celular. Quem só tem as despesas deve continuar abrindo em Saídas.
+
+---
 
 ## O que a homologação prova — e o que não prova (vD.3, 07/10/2026)
 

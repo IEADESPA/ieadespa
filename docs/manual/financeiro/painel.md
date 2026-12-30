@@ -21,6 +21,13 @@ Para voltar ao Painel, toque em **Finanças** no caminho do alto ou em **Painel 
 | A Tesouraria Geral | o lançado no mês, quantas congregações já lançaram, os repasses para conferir e as despesas para aceitar | cada repasse para conferir, as despesas para aceitar e pagar, as congregações sem bloco e as sem o saldo de abertura |
 | O Conselho Fiscal | as notas do mês, as travadas, as que esperam por você e os pedidos de correção | as notas para conferir, os pedidos para votar e o voto do fechamento |
 
+Quem é da tesouraria da congregação ou da área e também é do Conselho Fiscal vê, na mesma lista, as notas e os pedidos que
+esperam o voto dele. O saldo de abertura que falta aparece só como lembrete, sem prazo: entra quando houver o valor e o
+comprovante, e não passa pelo voto do Conselho.
+
+Número em vermelho no caixa da congregação, com o sinal de menos, quer dizer que saiu mais do que entrou. No dinheiro com a
+congregação, o texto muda para "falta acertar".
+
 Quem só consulta vê os mesmos números, sem os atalhos de gravar. Quem só tem a permissão das despesas não tem o Painel:
 continua abrindo em **Saídas**.
 

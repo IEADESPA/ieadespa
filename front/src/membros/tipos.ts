@@ -90,8 +90,8 @@ export interface CadeirasForaDoRol {
   readonly itens: readonly { readonly tipo: "CADEIRA" | "COMISSAO"; readonly onde: string; readonly nome: string }[];
 }
 
-/** COMPLETAR O ARROLAMENTO (rodada 28): os tipos moram em ./arrolamento.ts, junto com a conferência das respostas */
-export type { Andamento, LugarArrolamento, PainelArrolamento, FichaArrolamento, RespostaFichaArrolamento } from "./arrolamento";
+/** COMPLETAR O ARROLAMENTO (rodada 28): os tipos moram em ../comum/arrolamento.ts, junto com a conferência das respostas */
+export type { Andamento, LugarArrolamento, PainelArrolamento, FichaArrolamento, RespostaFichaArrolamento } from "../comum/arrolamento";
 
 /** um acontecimento da linha do tempo (GET /api/pessoas/{id}/linha-do-tempo) */
 export interface EventoVida {

@@ -1,5 +1,7 @@
 // Os tipos do módulo Estrutura (o que a rota api/Estrutura devolve).
 
+import type { FichaBase } from "../comum/arrolamento";
+
 export type Nivel = "local" | "area" | "geral";
 export type Tom = "verm" | "ouro" | "verde";
 
@@ -120,7 +122,11 @@ export interface Candidato {
   readonly podeAPartirDe: string | null;
   /** a frase da recusa, a mesma do servidor no "Dar a posse" */
   readonly aindaNaoPode: string | null;
+  /** #325: veio da planilha e a ficha ainda não está completa: completa-se ali mesmo, antes de pôr no cargo */
+  readonly completar?: boolean;
 }
+/** #325: o que falta na ficha da pessoa escolhida (GET estrutura/candidatos/{membroId}), para quem completa cadastro; para os outros, a quem pedir */
+export type FichaACompletar = { readonly pode: true; readonly ficha: FichaBase } | { readonly pode: false; readonly motivo: string };
 /** a resposta do "Dar a posse" (POST estrutura/mandatos) */
 export interface PosseFeita {
   readonly mandatoId: number;

@@ -6,7 +6,7 @@
 //   node tools/front-estrutura/prova-telas.js   (PUPPETEER_CORE = a pasta do puppeteer-core; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos
 //   de 360, 412 e 1280 px; SO=cultos,notebook roda só essas; APP=<pasta app> prova outra versão, ex.: a de antes)
 "use strict";
-const { ok, abrir, limpo, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, cortes, fim, rodar, calmo, pausa } = require("./equipamento.js");
+const { ok, abrir, limpo, visivel, clicar, menu, textoTela, pediu, foto, rolarPara, cortes, fim, rodar, calmo, pausa, FOTOS } = require("./equipamento.js");
 const { responder, responderLongos } = require("./dados-telas.js");
 
 const abre = (nivel, largura, extra) => abrir(nivel, largura, { responder, extra });
@@ -352,6 +352,90 @@ async function geralPoe(largura) {
   ok(t.includes("A diretoria da área, o pastor de área ou a Geral põe."), `${rot}: abre o "Preencher o cargo" da área`, t.slice(0, 500));
   await fecha(s, `${rot} (área)`);
 }
+// #325: quem veio da planilha e ainda não tem a ficha completa aparece na busca, e a ficha se completa no mesmo quadro, num toque só com a posse
+async function completarNoCargo(largura) {
+  const ANA = { membroId: 620, nome: "Ana Teste", matricula: 1620, funcao: "em comunhão", congregacao: "Vila Nova", membroDesde: "2015-02-01", diasDeMembro: 4000, podeAPartirDe: null, aindaNaoPode: null };
+  const JOAO = { ...ANA, membroId: 630, nome: "João Batista dos Santos Albuquerque Teste", matricula: 810030, membroDesde: null, diasDeMembro: null, completar: true };
+  const FICHA = { matricula: 630, nascimento: "1980-05-04", congregacaoId: 7, formaAdmissao: "BATISMO", dataAdmissao: "2010-03-12" };
+  const POSSE = ".sv.estrutura .posse", BOTAO = "Completar a ficha e pôr no cargo";
+  const responderAqui = (caso) => (estado, metodo, u, corpo) => {
+    const p = u.pathname.replace(/^\/api/, "");
+    const guarda = (r, status) => { estado.pedidos.push({ caminho: p, metodo, corpo }); return { status: status || 200, corpo: r }; };
+    if (p === "/estrutura/inicio") { const r = responder(estado, metodo, u, corpo); r.corpo = { ...r.corpo, hoje: "2026-12-30" }; return r; }
+    if (p === "/estrutura/candidatos") return guarda({ sucesso: true, lista: [ANA, JOAO] });
+    if (p === "/estrutura/candidatos/630") return guarda({ sucesso: true, jaTem: null, completar: caso.motivo ? { pode: false, motivo: caso.motivo } : { pode: true, ficha: { ...FICHA, ...caso.ficha } } });
+    if (p === "/arrolamento/completar") return guarda({ sucesso: true, mensagem: "Arrolamento completado.", proxima: null });
+    if (p === "/estrutura/mandatos") return caso.recusa ? guarda({ sucesso: false, mensagem: caso.recusa }, 409)
+      : guarda({ sucesso: true, mandatoId: 9901, termoId: null, rotulo: "Tesoureiro", lugar: "a Geral", nome: JOAO.nome, inicio: corpo.inicio, fim: corpo.fim }, 201);
+    return responder(estado, metodo, u, corpo);
+  };
+  const posts = (s) => s.estado.pedidos.filter((x) => x.metodo === "POST" && /^\/(arrolamento|estrutura)\//.test(x.caminho)).map((x) => x.caminho);
+  const mostrar = async (s, nome) => { if (FOTOS) { await s.page.evaluate(() => { const q = document.querySelector(".conteudo"); if (q) q.scrollTop = 0; window.scrollTo(0, 0); });
+    await s.page.setViewport({ ...s.page.viewport(), height: largura < 700 ? 1500 : 1000 }); await pausa(200); await s.page.screenshot({ path: `${FOTOS}/325-${nome}-${largura}.png` }); } };
+  const naBusca = async (caso) => {
+    const s = await abrir("geral", largura, { extra: { daGeral: true }, responder: responderAqui(caso) });
+    await clicar(s.page, ".sv.estrutura .painel button.abre", "");
+    await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, largura >= 1000 ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", "");
+    await s.page.waitForSelector("#posse-quem", { timeout: 10000 }).catch(() => null);
+    await s.page.click("#posse-quem"); await s.page.keyboard.type("joao");
+    await s.page.waitForSelector(`${POSSE} .achados button`, { timeout: 10000 }).catch(() => null);
+    return s;
+  };
+  const escolhido = async (caso) => { const s = await naBusca(caso); await clicar(s.page, `${POSSE} .achados button`, "~João Batista"); return s; };
+  const botao = (s) => s.page.evaluate((q, t) => { const b = [...document.querySelectorAll(`${q} button`)].find((x) => x.offsetParent !== null && x.textContent.trim() === t); return b ? !b.disabled : null; }, POSSE, BOTAO);
+  const data = async (s, v) => { await s.page.evaluate((x) => { const i = document.querySelector("#quando"); i.value = x; i.dispatchEvent(new Event("input", { bubbles: true })); }, v); await calmo(s.page); };
+  let rot = `completar no cargo ${largura}`;
+  let s = await naBusca({});
+  let t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("matrícula 810.030 · Vila Novafalta completar a ficha") && t.includes("matrícula 1.620 · Vila Nova · membro desde 01/02/2015"), `${rot}: a busca mostra a matrícula, a congregação e a situação de cada um`, t);
+  await mostrar(s, "1-busca");
+  ok(await clicar(s.page, `${POSSE} .achados button`, "~João Batista"), `${rot}: quem falta completar pode ser escolhido`);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Falta completar a ficha.") && t.includes("Batismo nas águas") && (await s.page.evaluate(() => document.querySelector("#quando").value)) === "2010-03-12", `${rot}: os campos abrem no quadro, com o que veio da planilha`, t);
+  ok((await botao(s)) === true && !(await visivel(s.page, `${POSSE} button`, "Dar a posse")), `${rot}: um botão só`);
+  ok((await s.page.evaluate(() => document.querySelector("#posse-inicio").value)) === "2027-01-01", `${rot}: "Começa em" continua com 01/01/2027`);
+  await mostrar(s, "2-quadro");
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  const [c, m] = s.estado.pedidos.filter((x) => x.metodo === "POST" && /completar|mandatos/.test(x.caminho));
+  ok(posts(s).join() === "/arrolamento/completar,/estrutura/mandatos" && JSON.stringify(c.corpo) === JSON.stringify({ matricula: 630, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2010-03-12" })
+    && m.corpo.membroId === 630 && m.corpo.inicio === "2027-01-01", `${rot}: completa e põe no cargo, nesta ordem, uma vez cada`, [posts(s), c && c.corpo, m && m.corpo]);
+  ok((await s.page.evaluate(() => document.body.innerText)).includes("Ficha completa. Pronto: o João"), `${rot}: o aviso diz as duas coisas`);
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (o cargo é recusado depois)`;
+  s = await escolhido({ recusa: "Ana e João são cunhados: quem é parente de alguém da Diretoria não pode ser do Conselho Fiscal." });
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("A ficha ficou completa, mas a pessoa não entrou no cargo. Ana e João são cunhados"), `${rot}: a tela diz as duas coisas`, t.slice(-500));
+  ok((await botao(s)) === null && !(await visivel(s.page, `${POSSE} .completar`, "")), `${rot}: os campos da ficha saem`);
+  await mostrar(s, "3-recusado");
+  await clicar(s.page, `${POSSE} button`, "Dar a posse");
+  ok(posts(s).join() === "/arrolamento/completar,/estrutura/mandatos,/estrutura/mandatos", `${rot}: a segunda vez só põe no cargo`, posts(s));
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (quem não completa cadastro)`;
+  s = await escolhido({ motivo: "Falta completar a ficha desta pessoa, e o seu acesso não completa fichas. Peça à secretaria de Vila Nova, à da área ou à Geral. Depois, ponha no cargo." });
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Peça à secretaria de Vila Nova, à da área ou à Geral.") && (await botao(s)) === false && !(await visivel(s.page, "#quando", "")), `${rot}: vê a quem pedir, e o botão não vai`, t);
+  await mostrar(s, "4-a-quem-pedir");
+  await fecha(s, rot);
+
+  rot = `completar no cargo ${largura} (o que não deixa ter cargo)`;
+  s = await escolhido({ ficha: { formaAdmissao: null, dataAdmissao: "2026-12-01" } });
+  t = limpo(await textoDaPosse(s.page));
+  ok(t.includes("Com essa data de entrada, ainda não pode ter cargo: são 90 dias de membro. Pode a partir de 01/03/2027.") && (await botao(s)) === false, `${rot}: os 90 dias aparecem assim que se escolhe`, t);
+  await mostrar(s, "5-noventa-dias");
+  await data(s, "2020-01-05");
+  ok((await botao(s)) === true, `${rot}: com a data certa, o botão volta`);
+  await clicar(s.page, `${POSSE} button`, BOTAO);
+  ok(limpo(await textoDaPosse(s.page)).includes("Escolha como a pessoa entrou.") && !posts(s).length, `${rot}: o campo vazio é cobrado, sem mandar nada`, posts(s));
+  await clicar(s.page, `${POSSE} [role=radio]`, "Congregado");
+  ok(limpo(await textoDaPosse(s.page)).includes("Só quem está em comunhão pode ter cargo.") && (await botao(s)) === false, `${rot}: o congregado não tem cargo`);
+  await fecha(s, rot);
+}
+// o notebook dele (1366 px), uma vez só no grupo
+const completarNoCargoNotebook = async (largura) => { if (largura === 390) await completarNoCargo(1366); };
 // #242: a diretoria da Geral e o Conselho Fiscal, na mesma tela de pôr no cargo; o acesso deles, só para ler nos perfis
 async function cargosDaGeral(largura) {
   const rot = `cargos da Geral ${largura}`;
@@ -1425,6 +1509,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
+  completar: [completarNoCargo, completarNoCargoNotebook],
   confirmar: [confirmarCargo],
   tirar: [tirarDoCargo],
   fimDoAno: [fimDoAno],

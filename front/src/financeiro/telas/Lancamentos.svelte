@@ -252,16 +252,18 @@
     gravando = true;
     recusa = null;
     const r = await salvarLinhas(congregacao.id, dia, lista.map(paraSalvar));
-    gravando = false;
     if (!r.ok) {
+      gravando = false;
       if (r.status === 422 || r.status === 409) { recusa = { folha: folhaDaRecusa(r.corpo), mensagem: r.mensagem }; void focarRecusa(); }
       else avisarFalha(r);
       return false;
     }
     ponte().avisar(r.dados.mensagem, "sucesso");
+    // #326: o que se digitou só sai quando a planilha nova chega; antes, a folha salva reaparecia aberta, sem o valor, com o Salvar liberado
+    await carregar();
     const salvas = new Set(r.dados.folhas);
     rascunhos = Object.fromEntries(Object.entries(rascunhos).filter(([f]) => !salvas.has(Number(f))));
-    await carregar();
+    gravando = false;
     return true;
   }
   async function salvarTudo(): Promise<void> {

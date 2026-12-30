@@ -30,7 +30,7 @@
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
 //   node tools/front-financeiro/navegador.js            (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules)
-//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca, SO=jaentregues roda
+//   LISTA=1 mostra cada caso aprovado; SO=folhas, SO=desfazer, SO=livro, SO=saida, SO=rastreio, SO=vazios, SO=aviso, SO=lancamentos, SO=apossalvar, SO=dizimos, SO=repasses, SO=caixa, SO=saldos, SO=aberturas, SO=departamentos, SO=rateio, SO=tesouro, SO=mural, SO=graficos, SO=contribuicoes, SO=fechamento, SO=relatorio, SO=contador, SO=sover, SO=conferir, SO=lotes ou SO=busca, SO=jaentregues roda
 //   só uma parte.
 "use strict";
 const fs = require("fs");
@@ -81,6 +81,7 @@ const provarDespesas = require("./prova-despesas.js");
 const provarLotes = require("./prova-lotes.js");
 const provarBusca = require("./prova-busca.js");
 const provarJaEntregues = require("./prova-ja-entregues.js");
+const provarAposSalvar = require("./prova-apos-salvar.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -415,7 +416,9 @@ async function abrir(nivel, disp, opcoes = {}) {
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
     const r = doFinanceiro ? api.responder(req.method(), u, corpo) : membro.responder(req.method(), u, corpo);
-    req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) });
+    const responder = () => req.respond({ status: r.status || 200, contentType: "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: JSON.stringify(r.corpo) }).catch(() => { /* a página fechou */ });
+    const ms = opcoes.demora ? opcoes.demora(req.method(), u) : 0;   // #326: a resposta que demora, como a do servidor de verdade
+    if (ms) setTimeout(responder, ms); else responder();
   });
   await page.evaluateOnNewDocument(instrumento, { modelo });
   // outro relógio parado (opcoes.agora, em UTC), por cima do 04/10/2026 do instrumento: o do exemplo do desenho (os Meus dízimos: sexta 20/11)
@@ -1576,6 +1579,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "lancamentos") {
       console.log("Lançar dízimos e ofertas");
       await provarLancamentos({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "apossalvar") {
+      console.log("Lançamentos: do Salvar até a planilha nova chegar (#326)");
+      await provarAposSalvar({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, clicar });
     }
     if (!SO || SO === "dizimos") {
       console.log("O dízimo digital (Pix ligado à folha do recibo de papel)");

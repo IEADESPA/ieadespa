@@ -4,6 +4,12 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Lançamentos: depois de Salvar, a folha não reaparece vazia (#326):** por uns 3 segundos, a folha recém-salva voltava para a linha de
+  digitar sem o valor, e o que se digitava na folha seguinte se perdia. Agora ela fica como foi digitada até aparecer lançada, o botão
+  espera junto, e dá para já ir digitando a próxima.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

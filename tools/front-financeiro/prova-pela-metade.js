@@ -53,6 +53,7 @@ module.exports = async function provarPelaMetade(f) {
     const LINHA = "Saída: bloco 70.151 a 70.200, pela metade, entregue a Rute Santos (Vila Nova) começa no 70.180, 29 folhas já usadas antes do sistema · registrou João da Silva · Tesouraria Geral";
     let t = await textoTela(page);
     ok(t.includes(LINHA), `${disp}: a linha do livro`, t.slice(t.indexOf("O livro"), t.indexOf("O livro") + 400));
+    await foto(page, `livro-com-desfazer-${disp}`);
     // desfazer a entrega errada
     const quantos = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button")].filter((b) => b.textContent.trim() === "Desfazer").length);
     ok(quantos === 1, `${disp}: só a entrega sem uso tem o "Desfazer"`, quantos);

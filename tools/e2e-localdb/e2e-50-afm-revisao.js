@@ -73,13 +73,14 @@ const afmPost = (acao, corpo, token = SEC) => chamarRota("GestaoAFM/index.js", {
   const O2 = await reuniao("ORDINARIA", [...SEMPRE]);
   const pedido = await chamarRota("SolicitarJustificativa/index.js", { metodo: "POST", binding: { matricula: P.fiscal, sessaoId: O2 }, token: PIN(P.fiscal), corpo: { codigo: "VIAGEM_PROFISSIONAL", detalhe: "Viagem de trabalho" } });
   ok(pedido.status === 200, "o Conselheiro pede justificativa da 2ª falta (fica pendente)");
-  // o CEI sai da CLI antes da 3ª e volta depois
+  // o CEI sai da CLI antes da 3ª e volta depois: nas datas das reuniões, que o roteiro envelhece (a reunião vale pela composição do dia dela, #227)
+  const diaDaUltima = () => -(300 - 7 * idade);
   const orgaoCEI = await escalar("SELECT OrgaoId FROM Orgaos WHERE Sigla = 'CEI'");
-  await q("UPDATE Assentos SET DataFim = DATEADD(DAY, -1, CAST(SYSUTCDATETIME() AS DATE)), MotivoEncerramento = 'FIM_MANDATO' WHERE MembroId = @m AND OrgaoId = @o AND DataFim IS NULL", { m: P.cei, o: orgaoCEI });
+  await q("UPDATE Assentos SET DataFim = DATEADD(DAY, @d, CAST(SYSUTCDATETIME() AS DATE)), MotivoEncerramento = 'FIM_MANDATO' WHERE MembroId = @m AND OrgaoId = @o AND DataFim IS NULL", { m: P.cei, o: orgaoCEI, d: diaDaUltima() + 1 });
   const O3 = await reuniao("ORDINARIA", [...SEMPRE]);
   ok(!(await vigente(P.fiscal)), "pedido pendente na sequência: a exclusão NÃO nasce enquanto a Secretaria não decide");
   ok(!(await um("SELECT 1 x FROM Presencas WHERE SessaoId = @s AND MembroId = @m", { s: O3, m: P.cei })), "fora da CLI, o CEI não era esperado na 3ª");
-  await q("INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, 'FUNCAO', N'Conselheiro de Ética', CAST(SYSUTCDATETIME() AS DATE))", { m: P.cei, o: orgaoCEI });
+  await q("INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, 'FUNCAO', N'Conselheiro de Ética', DATEADD(DAY, @d, CAST(SYSUTCDATETIME() AS DATE)))", { m: P.cei, o: orgaoCEI, d: diaDaUltima() + 1 });
   const O4 = await reuniao("ORDINARIA", [...SEMPRE, P.fiscal]);
   ok(!(await vigente(P.cei)), "faltou 2, ficou fora, voltou e faltou 1: o período fora interrompe — não é excluído");
   const O5 = await reuniao("ORDINARIA", [...SEMPRE, P.fiscal, P.cei]);

@@ -69,10 +69,10 @@ async function principal() {
   ok(p1.body && p1.body.sucesso === true, "o 1º titular registra a presença", resumo(p1));
   RELOGIO.fixar("2028-01-01T13:00:00Z");
   const fechada = await encerrar(daVirada.body.sessaoId);
-  ok(fechada.status === 200 && fechada.body.sucesso === true && /Presentes: 1\nFaltas geradas: 0\n/.test(fechada.body.mensagem), "01/01, 10h: encerra, com o presente guardado e nenhuma falta", resumo(fechada));
-  ok(igual(await faltas(daVirada.body.sessaoId), []) && (await escalar("SELECT Status FROM Sessoes WHERE SessaoId = @s", { s: daVirada.body.sessaoId })) === "ENCERRADA", "no banco: encerrada e sem falta");
+  ok(fechada.status === 200 && fechada.body.sucesso === true && /Presentes: 1\nFaltas geradas: 1\n/.test(fechada.body.mensagem), "01/01, 10h: encerra pelos nomes do dia da reunião (#227): o presente e a falta do titular que não veio", resumo(fechada));
+  ok(igual(await faltas(daVirada.body.sessaoId), [ID.titular2]) && (await escalar("SELECT Status FROM Sessoes WHERE SessaoId = @s", { s: daVirada.body.sessaoId })) === "ENCERRADA", "no banco: encerrada, com a falta só do 2º titular");
   const freq = await chamarRota("ListarFrequencia/index.js", { token: geral(), binding: { sessaoId: String(daVirada.body.sessaoId) } });
-  ok(freq.status === 200 && freq.body.quorum && freq.body.quorum.totalAtivos === 0 && freq.body.quorum.percentualPresenca === 0 && freq.body.frequencia.length === 1, "a frequência abre, com 0%", resumo(freq));
+  ok(freq.status === 200 && freq.body.quorum && freq.body.quorum.totalAtivos === 2 && freq.body.quorum.percentualPresenca === 50 && freq.body.frequencia.length === 2, "a frequência abre, com 1 de 2", resumo(freq));
   const ata = await chamarRota("MinutaAta/index.js", { token: geral(), binding: { sessaoId: String(daVirada.body.sessaoId) } });
   ok(ata.status === 200 && Buffer.isBuffer(ata.body), "a minuta da ata sai", ata.status);
 

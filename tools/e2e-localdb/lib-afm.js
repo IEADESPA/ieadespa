@@ -38,7 +38,7 @@ async function montarCenario() {
   }
   const orgao = async (sigla) => escalar("SELECT OrgaoId FROM Orgaos WHERE Sigla = @s", { s: sigla });
   const assento = async (m, sigla, cargo) => q(`IF NOT EXISTS (SELECT 1 FROM Assentos WHERE MembroId = @m AND OrgaoId = @o AND DataFim IS NULL)
-      INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, 'FUNCAO', @c, '2026-01-01')`, { m, o: await orgao(sigla), c: cargo });
+      INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (@o, @m, 'FUNCAO', @c, '2025-01-01')`, { m, o: await orgao(sigla), c: cargo });
   await assento(P.tesoureiro, "DIRETORIA_EXECUTIVA", "1º Tesoureiro");
   await assento(P.fiscal, "CONSELHO_FISCAL", "Conselheiro Fiscal");
   await assento(P.cei, "CEI", "Conselheiro de Ética");

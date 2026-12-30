@@ -472,27 +472,22 @@
   <Estado tipo="erro" texto={erro} ontentar={carregarPessoa} />
 {:else if !pessoa}
   <div class="cartao-base pad"><Estado tipo="carregando" linhas={5} /></div>
-{:else if celular}
-  <div class="ficha-cel">
-    <Pilulas rotulo="Nesta ficha" cheias={false} itens={SECOES.map((s) => ({ chave: s.chave, rotulo: s.curto }))} ativa={secao} onescolher={(k) => ir2(k)} />
-    <div class="corpo-cel">
-      {#if secao === "resumo"}{@render cabecalho()}{/if}
-      {#if secao !== "resumo"}<h2 class="tit-sec">{SECOES.find((s) => s.chave === secao)?.rotulo}</h2>{/if}
-      {@render secaoAtual()}
-    </div>
-  </div>
 {:else}
-  <div class="ficha">
-    <div class="centro">
-      {@render cabecalho()}
+  <!-- a parte aberta fica num lugar só, nos dois desenhos: trocar de desenho (o ☰, a largura) não a monta de novo, e o que se digitou fica (#319) -->
+  <div class={celular ? "ficha-cel" : "ficha"}>
+    {#if celular}<Pilulas rotulo="Nesta ficha" cheias={false} itens={SECOES.map((s) => ({ chave: s.chave, rotulo: s.curto }))} ativa={secao} onescolher={(k) => ir2(k)} />{/if}
+    <div class={celular ? "corpo-cel" : "centro"}>
+      {#if !celular || secao === "resumo"}{@render cabecalho()}{:else}<h2 class="tit-sec">{SECOES.find((s) => s.chave === secao)?.rotulo}</h2>{/if}
       {@render secaoAtual()}
     </div>
-    <nav class="sub" aria-label="Nesta ficha">
-      <span class="sub-tit">Nesta ficha</span>
-      {#each SECOES as s (s.chave)}
-        <button type="button" class:ativo={s.chave === secao} aria-current={s.chave === secao ? "page" : undefined} onclick={() => ir2(s.chave)}><Icone nome={s.icone} tam={17} traco={2} />{s.rotulo}</button>
-      {/each}
-    </nav>
+    {#if !celular}
+      <nav class="sub" aria-label="Nesta ficha">
+        <span class="sub-tit">Nesta ficha</span>
+        {#each SECOES as s (s.chave)}
+          <button type="button" class:ativo={s.chave === secao} aria-current={s.chave === secao ? "page" : undefined} onclick={() => ir2(s.chave)}><Icone nome={s.icone} tam={17} traco={2} />{s.rotulo}</button>
+        {/each}
+      </nav>
+    {/if}
   </div>
 {/if}
 

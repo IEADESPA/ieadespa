@@ -12,7 +12,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas de Membros e a Minha vida não quebram mais as palavras
   no meio nem escondem texto e botões. Quando o espaço ao lado do menu é pequeno, a tela se arruma como no celular, e a busca do alto
-  vira uma lupa. O e-mail comprido da ficha aparece inteiro. No celular e com o menu encolhido nada muda.
+  vira uma lupa. O e-mail comprido da ficha aparece inteiro. No tablet em pé, onde o caminho do alto não cabe, uma seta ← volta à tela
+  de antes, em todos os módulos. O que você está digitando não se perde ao abrir ou encolher o menu nem ao girar o tablet. No celular nada
+  muda.
 
 - **A busca abre o Financeiro novo (#317):** quem procura um lançamento na busca do alto cai em Finanças › Lançamentos, e não mais na
   tela antiga. As telas antigas também deixam de aceitar o dízimo, a oferta e o fechamento de 2027 e, a partir de 01/01/2027, a saída da

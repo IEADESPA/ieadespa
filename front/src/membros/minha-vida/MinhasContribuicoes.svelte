@@ -132,14 +132,14 @@
         <div class="tits"><h1>Minhas contribuições · o dízimo por Pix</h1><p>{subtituloDoPix(dados.hoje)}</p></div>
         <button type="button" class="voltar" onclick={() => onpagina("lista")}><Icone nome="voltar" tam={17} traco={2} />Voltar</button>
       </header>
-      <div class="dois pix">
-        <FormPix {celular} conta={dados.conta} oninformado={carregar} />
-        {#if dados.naoConfirmados.length}<div class="col">{@render naoConfirmados(dados)}</div>{/if}
-      </div>
     {:else}
       {@render naoConfirmados(dados)}
-      <FormPix {celular} conta={dados.conta} oninformado={carregar} />
     {/if}
+    <!-- o formulário fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo, e o que se digitou fica (#319) -->
+    <div class={celular ? "solto" : "dois pix"}>
+      <FormPix {celular} conta={dados.conta} oninformado={carregar} />
+      {#if !celular && dados.naoConfirmados.length}<div class="col">{@render naoConfirmados(dados)}</div>{/if}
+    </div>
   {:else if celular}
     {@render numeros(dados)}
     {@render recibos(dados)}
@@ -174,6 +174,7 @@
   .numero .rot { font-size: 12px; color: var(--sv-suave); }
   .numero strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); }
   .numero .sub { font-size: 11.5px; color: var(--sv-suave); }
+  .solto { display: contents; }
   .dois { display: grid; gap: 14px; align-items: start; }
   .dois.lista { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
   .dois.pix { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }

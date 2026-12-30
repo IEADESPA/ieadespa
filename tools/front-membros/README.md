@@ -31,7 +31,12 @@ o lado. Referência: **192/192**; no build de antes, caem os casos do menu em ca
 
 **`SO=tablet`** (issue #319, 29/12/2026): com o menu aberto, em oito larguras de 641 a 1536 px (`LARGURAS=641,1280` escolhe outras), todas as
 telas do Membros e a Minha vida: nada quebra no meio da palavra, corta, passa do cartão nem rola para o lado, a barra do alto cabe e nenhum
-botão do notebook some. Referência: **1314/1314**; no build de antes (o do #315), 1005/1314.
+botão do notebook some. Até 900 px, prova também a seta ← no lugar do caminho e o foco que volta à lupa depois do Esc. Referência a 800 px
+(`LARGURAS=800`): **174/174**; no build de antes, 168/174.
+
+**`SO=digitado`** (issue #319, 30/12/2026): em seis formulários (a ficha, o casamento, Completar, Endereço, a fila e o modelo novo da
+carteirinha), a pessoa digita, toca no ☰ e muda a largura: a tela troca de desenho, e o campo continua o mesmo, com o texto e o cursor.
+Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova outra versão.
 
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 

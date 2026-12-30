@@ -48,7 +48,7 @@
     const r = nav.rota;
     const p = ponte();
     const m = (rotulo: string, rota: Rota): ParteTrilha => ({ rotulo, ir: () => ir(rota, true) });
-    const raiz = m("Membros", { tela: "painel" });
+    const raiz: ParteTrilha = { ...m("Membros", { tela: "painel" }), aqui: r.tela === "painel" };
     let partes: ParteTrilha[] = [raiz];
     let titulo = "Membros";
     switch (r.tela) {

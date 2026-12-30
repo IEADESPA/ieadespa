@@ -27,7 +27,8 @@
     const p = ponte();
     const rotulo = rotuloAgora;
     const passo = barra.passo;
-    const partes = [{ rotulo: "Finanças", ir: () => ir(inicioDoNivel(nivelDaSessao(), acessoDespesas())) }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
+    const inicio = inicioDoNivel(nivelDaSessao(), acessoDespesas());
+    const partes = [{ rotulo: "Finanças", ir: () => ir(inicio), aqui: nav.rota.tela === inicio.tela }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
     p.trilha(partes, sobreposta.titulo ?? barra.tituloCelular ?? rotulo, sobreposta.fechar ?? passo?.voltar ?? null);
   });
   $effect(() => { const t = textoEscopoModulo(escopo.tela); if (t) ponte().escopoDoModulo(t); });

@@ -4,6 +4,19 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 30/12/2026
+
+- **Órgãos reconhece quem foi posto na Estrutura (#227):** quem está na Diretoria ou é titular do Conselho Fiscal pela Estrutura entra
+  sozinho na Câmara de Liderança e na Comissão de Finanças, e aparece na lista das cadeiras e em "Meus órgãos". Na lista, no lugar do
+  "Encerrar", vem escrito "pela Estrutura": o cargo se tira lá. O suplente não entra na Câmara, como diz o Estatuto.
+
+- **A diretoria de 2027 com a de 2026 ainda aberta (#227):** dá para pôr o nome do ano que vem quando a cadeira antiga, em Órgãos, acaba
+  antes do dia em que ele começa. A cadeira sem data de fim continua pedindo para ser encerrada antes.
+
+- **A reunião vale pelos nomes do dia dela (#227):** a reunião que passa da meia-noite continua com os membros do dia em que abriu, e a
+  reunião antiga não muda de número quando a diretoria troca. O suplente que veio no lugar de um titular e não digitou a senha aparece na
+  frequência, para a Secretaria lançar a presença. O suplente do Conselho de Ética segue a mesma regra do Conselho Fiscal.
+
 ## 29/12/2026
 
 - **A reunião da Diretoria e do Conselho Fiscal reconhece quem foi posto na Estrutura (#227):** quem está no cargo pela Estrutura entra na

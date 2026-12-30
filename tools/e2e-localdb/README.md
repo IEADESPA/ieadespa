@@ -382,7 +382,10 @@ Cada versão parte da base da anterior (`BASE=...`):
 - **A reunião com quem está no cargo pela Estrutura** (#227, 29/12/2026; sem migração), base `cenario-prod` passada pelo executor
   (`cenario-242`): `e2e-227-reunioes-pelos-cargos`, pelas rotas, de 30/12/2026 a 02/01/2028. A Diretoria e o Conselho Fiscal com gente só na
   Estrutura, só em Órgãos, nos dois (uma vez), esperando a confirmação e com início futuro; o quórum, a presença, as faltas, a ata e a votação; o
-  suplente nos dois caminhos da regra; sem ninguém no cargo, não abre. **53/53**; no código de antes, 38/53.
+  suplente nos dois caminhos da regra; sem ninguém no cargo, não abre. **53/53**; no código de antes, 38/53. O `e2e-227-camara-e-virada` (30/12/2026) prova as correções do
+  portão: a Câmara, a Comissão de Finanças, a lista das cadeiras e "Meus órgãos" com quem está na Estrutura; o nome de 2027 com a cadeira de
+  2026 aberta; a reunião que passa da meia-noite de 31/12; a presença do suplente lançada à mão; o suplente do CEI; e a reunião relida um ano
+  depois.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam

@@ -404,6 +404,8 @@ let authNivel = sessionStorage.getItem("authNivel") || null;
 let authGeral = sessionStorage.getItem("authGeral") === "1";
 // v8.2 — em QUAIS permissões a sessão é do nível geral (o login diz). Sem a lista (sessão de antes da v8.2, servidor antigo), vale o authGeral de sempre.
 let authPermissoesGerais = (() => { try { const l = JSON.parse(sessionStorage.getItem("authPermissoesGerais") || "null"); return Array.isArray(l) ? l : null; } catch (_) { return null; } })();
+// #327 — o nível do cargo que dá o Financeiro (o authNivel é o mais alto de todos os cargos)
+let authNivelFinanceiro = sessionStorage.getItem("authNivelFinanceiro") || null;
 function geralPara(permissao) { return Array.isArray(authPermissoesGerais) ? authPermissoesGerais.includes(permissao) : authGeral; }
 // Elementos com a classe "so-geral" (index.html) só aparecem para o nível geral: a regra de visibilidade fica no CSS, ligada por esta classe no <body>.
 function marcarSessaoGeralNaPagina() { if (typeof document !== "undefined" && document.body) document.body.classList.toggle("sessao-geral", authGeral); }
@@ -412,7 +414,7 @@ document.addEventListener("DOMContentLoaded", marcarSessaoGeralNaPagina);
 // professor da aba EBD) — recarregada a cada abrirPainelConteudo.
 let ebdTurmasProfessor = [];
 
-function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais) {
+function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, nivelFinanceiro) {
   authToken = token;
   authNome = nome;
   authPermissoes = permissoes || [];
@@ -424,6 +426,8 @@ function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, 
   sessionStorage.setItem("authGeral", authGeral ? "1" : "0");
   authPermissoesGerais = Array.isArray(permissoesGerais) ? permissoesGerais : null;
   if (authPermissoesGerais) sessionStorage.setItem("authPermissoesGerais", JSON.stringify(authPermissoesGerais)); else sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = nivelFinanceiro || null;
+  if (authNivelFinanceiro) sessionStorage.setItem("authNivelFinanceiro", authNivelFinanceiro); else sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.setItem("authToken", token);
   sessionStorage.setItem("authNome", nome || "");
@@ -475,6 +479,8 @@ function limparSessao() {
   sessionStorage.removeItem("authGeral");
   authPermissoesGerais = null;
   sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = null;
+  sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.removeItem("authToken");
   sessionStorage.removeItem("authNome");
@@ -681,7 +687,7 @@ function renovarEntrada() {
         const data = await res.json().catch(() => null);
         if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
         if (!res.ok || !data || !data.sucesso || !data.token) return null;
-        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
         return data;
       } catch (_) { return null; }
     })().finally(() => { renovandoEntrada = null; });
@@ -715,7 +721,7 @@ async function concluirEntrada(data) {
   entradaPendente = null;
   criarSenhaPendente = null;
   const matricula = data.matricula != null ? String(data.matricula) : p.matricula;
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
   try { if (p.lembrar) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
   guardarSenhaNoNavegador(matricula, p.senha, data.nome);
   ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
@@ -1635,7 +1641,7 @@ function aplicarPermissoesNoMenu() {
 // entrada); a página troca o crachá, o cartão e o menu SEM sair da tela (o termo assinado continua aberto). Termo do sistema pendente: o aviso dele.
 function aplicarEntradaRenovada(data) {
   if (!authToken || !data || !data.sucesso || typeof data.token !== "string" || !data.token) return;
-  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
   mostrarBotoesDasPermissoes();
   if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();
   if (Array.isArray(data.termosPendentes) && data.termosPendentes.length > 0) mostrarModalTermos(data.termosPendentes);

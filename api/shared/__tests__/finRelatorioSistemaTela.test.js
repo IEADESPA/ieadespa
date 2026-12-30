@@ -176,6 +176,11 @@ describe("a lista das congregações (r37: a área e a Geral)", () => {
     expect(json(T.etiquetaDaLinha(AREA.itens[0], true))).toEqual({ texto: "01/02", tom: "verde" });
     expect(json(T.etiquetaDaLinha(AREA.itens[2], false))).toEqual({ texto: "vai com fevereiro", tom: "verm" });
     expect(json(T.etiquetaDaLinha(AREA.itens[2], true))).toEqual({ texto: "fevereiro", tom: "verm" });
+    // #328: com o mês em curso ninguém está atrasado
+    const emCurso = item(7, "Nova Esperança", "Área 2", null, null);
+    expect(json(T.etiquetaDaLinha(emCurso, false))).toEqual({ texto: "ainda não fechou", tom: "azul" });
+    expect(json(T.etiquetaDaLinha(emCurso, true))).toEqual({ texto: "em curso", tom: "azul" });
+    expect(T.subDaLinhaCelular(emCurso, "2027-01")).toBe("ainda não fechou janeiro");
     expect(T.subDaLinhaCelular(AREA.itens[0], "2027-01")).toBe("parte da Geral R$ 9.402,00");
     expect(T.subDaLinhaCelular(AREA.itens[2], "2027-01")).toBe("não fechou janeiro");
     expect(T.nomeNaLinha(AREA.itens[0], "geral")).toBe("Vila Nova · Área 2");

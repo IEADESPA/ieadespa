@@ -3,6 +3,7 @@
 // Os itens do menu que ainda não foram construídos abrem o aviso "em construção" (nunca a tela antiga no lugar). Os itens que as rodadas 18 a
 // 26 acrescentaram (despesas congregacionais, caixa único, para o contador, saldo das congregações) entram no incremento da tela de cada um.
 import { ponte } from "../comum/ponte";
+import { nivelDaPessoa } from "./nivel";
 import { soVeAsPermissoes } from "./soVer";
 import type { EscopoTela } from "./tipos";
 
@@ -185,14 +186,8 @@ export function irItem(chave: ChaveMenu): void {
 export const barra = $state<{ tituloCelular: string | null; passo: { readonly rotulo: string; readonly voltar: () => void } | null }>({ tituloCelular: null, passo: null });
 
 /** o nível de quem está vendo: a Geral, a área (mais de uma congregação), a congregação ou o Conselho Fiscal (só a permissão dele, sem a do
- *  Financeiro). O servidor confere tudo de novo. */
-export function nivelDaSessao(): Nivel {
-  const s = ponte().sessao();
-  if (s.geral) return "geral";
-  if (s.permissoes.includes("conselho_fiscal") && !s.permissoes.includes("financeiro")) return "conselho";
-  if (s.nivel && !["CONGREGACAO", "LOCAL"].includes(s.nivel)) return "area";
-  return "local";
-}
+ *  Financeiro). O servidor confere tudo de novo. A regra está em nivel.ts. */
+export const nivelDaSessao = (): Nivel => nivelDaPessoa(ponte().sessao());
 
 /** o nível nas telas da tesouraria (o seletor de congregação conhece a Geral, a área e a congregação): o Conselho Fiscal, que não chega a elas
  *  pelo menu, fica como a congregação (o mais fechado) */
@@ -208,7 +203,7 @@ export type AcessoDespesas = "so" | "tambem" | "nenhum";
 const DO_FINANCEIRO = ["financeiro", "financeiro_ver", "conselho_fiscal"];
 export function acessoDespesas(): AcessoDespesas {
   const s = ponte().sessao();
-  if (s.geral || !s.permissoes.some((p) => p === "despesas" || p === "despesas_ver")) return "nenhum";
+  if (nivelDaSessao() === "geral" || !s.permissoes.some((p) => p === "despesas" || p === "despesas_ver")) return "nenhum";
   return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
 }
 
@@ -224,7 +219,7 @@ export const escopo = $state<{ tela: EscopoTela | null }>({ tela: null });
 
 /** o cabeçalho do módulo no menu (desenho: "Sede administrativa · Tesouraria Geral", "Área 2 · 12 congregações", "Congregação Vila Nova") */
 export function textoEscopoModulo(e: EscopoTela | null): string {
-  if (e?.geral || (!e && ponte().sessao().geral)) return "Sede administrativa · Tesouraria Geral";
+  if (e?.geral || (!e && nivelDaSessao() === "geral")) return "Sede administrativa · Tesouraria Geral";
   if (!e && nivelDaSessao() === "conselho") return "Conselho Fiscal · a Igreja toda";
   if (!e) return "";
   if (e.congregacao) return `Congregação ${e.congregacao}`;

@@ -12,6 +12,13 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Tesouraria Geral, os repasses para conferir, as despesas e quem está sem bloco; o Conselho Fiscal, o que espera a conferência dele. Quem
   só cuida das despesas continua abrindo nelas.
 
+- **O Conselho Fiscal abre a parte dele (#327):** em Finanças, quem é só do Conselho via o menu da Tesouraria Geral e o aviso "Você não tem
+  permissão para isso". Agora vê o menu do Conselho: a conferência e os relatórios. Quem também é da tesouraria de uma congregação ou da
+  área continua com a tela dela.
+- **Relatório do mês: ninguém está atrasado antes de o mês acabar (#328):** com o mês em curso, a linha da congregação diz "ainda não
+  fechou". Acabado o mês, quem não fechou aparece como antes.
+- **Minhas contribuições mostra só o número do recibo (#322, parte):** saiu o número do bloco, que não está em papel nenhum.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer

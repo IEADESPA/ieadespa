@@ -889,7 +889,8 @@ function ponteSvelteCasca(contexto) {
     pedir: (url, opcoes) => fetchProtegido(url, opcoes || {}),
     sessao: () => ({
       matricula: String(authMatricula || ""), nome: String(authNome || ""), permissoes: Array.isArray(authPermissoes) ? authPermissoes.slice() : [],
-      geral: !!authGeral, nivel: authNivel || null, congregacao: (membroCasca && membroCasca.congregacao) || null
+      geral: !!authGeral, permissoesGerais: Array.isArray(authPermissoesGerais) ? authPermissoesGerais.slice() : null, nivel: authNivel || null, nivelFinanceiro: (typeof authNivelFinanceiro !== "undefined" && authNivelFinanceiro) || null,
+      congregacao: (membroCasca && membroCasca.congregacao) || null
     }),
     icones: ICONES_CASCA,
     avisar: (texto, tipo) => mostrarToast(String(texto || ""), tipo === "erro" ? "erro" : "sucesso"),

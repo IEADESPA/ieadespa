@@ -458,7 +458,7 @@
   .card > :global(.chip) { align-self: flex-start; }
   .caixa { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border: 2px solid var(--sv-campo-borda); border-radius: 6px; background: var(--sv-sup); }
   .caixa.marcado { background: var(--sv-ouro); border-color: var(--sv-ouro); color: #0A2342; }
-  .varios { position: sticky; top: 8px; z-index: 4; background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; outline: none; }
+  .varios { position: sticky; top: 80px; z-index: 4; background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; outline: none; }
   .celular .varios { top: 60px; }
   .varios strong { font-size: 16px; color: var(--sv-titulo); }
   .v-botoes { display: flex; flex-wrap: wrap; gap: 8px; }

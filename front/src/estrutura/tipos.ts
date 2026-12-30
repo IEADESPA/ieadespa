@@ -106,6 +106,8 @@ export interface AlvoPosse {
   readonly inicio?: string;
   /** #255: o ano que vem já tem alguém: o "Começa em" vem com hoje */
   readonly jaPosto?: boolean;
+  /** #325, só na Geral (o cargo dá o acesso sem termo): quem já foi posto e quando começa; o "Começa em" nunca vem com hoje */
+  readonly proximo?: { readonly texto: string; readonly inicio: string };
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -518,7 +520,9 @@ export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
   readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true;
     /** #271: quem foi posto e ainda não começou (o dia), e se quem vê pode tirar */
-    readonly comeca?: string; readonly podeTirar?: true }[];
+    readonly comeca?: string; readonly podeTirar?: true;
+    /** #325: o cargo da Geral que acaba em 31/12: pôr o nome do ano que vem */
+    readonly porONovo?: AlvoPosse }[];
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }

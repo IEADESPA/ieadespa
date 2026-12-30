@@ -52,7 +52,7 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `fimDoAno` (#251, também a 1280 px): o "Começa em" e o aviso de quando o cargo acaba, com o "hoje" do servidor em 19/12, 20/12, 31/12 e 01/01, na
   congregação, na área e na Geral.
 - `anoSeguinte` (#255 e #256, também a 1280 px): o cargo posto para 01/01 com quem começa e quando, nas fichas, nos acessos, nos cargos vagos e no
-  painel, e o "Começa em" de hoje; e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
+  painel, e o "Começa em" de hoje (na Geral, #325, o dia de quem já foi posto, com o botão desligado, e o "Pôr o nome de 2027"); e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
 - `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
   tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
 - `completar` (#325, também a 1366 px): a busca de pôr no cargo com quem falta completar a ficha, os campos no mesmo quadro, o botão que completa e põe no

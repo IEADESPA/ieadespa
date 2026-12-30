@@ -5,7 +5,8 @@
 //   2. a pessoa escolhida: os campos com o que veio da planilha, para quem completa ESTA ficha; para os outros, a quem pedir, sem dado nenhum da ficha;
 //   3. completar e pôr no cargo (Geral, Conselho Fiscal, área, pastor de área e congregação), com a ficha, a pendência, o mandato e a trilha gravados;
 //   4. nada afrouxou: a posse sem completar, os 90 dias, o congregado, outra congregação, o parente, a própria pessoa, quem não tem a permissão;
-//   5. a ficha completada por outra pessoa no meio do caminho: a posse segue; o cargo recusado depois deixa a ficha completa.
+//   5. a ficha completada por outra pessoa no meio do caminho: a posse segue; o cargo recusado depois deixa a ficha completa;
+//   6. os cargos da Geral para o ano que vem: o painel e os vagos dizem quem já foi posto; o ocupado até 31/12 oferece pôr o nome de 2027.
 // Base em dia com as migrações: `BASE=cenario-242 bash rodar.sh roteiro e2e-325-completar-no-cargo.js` (ou a do ensaio, com 6 mil pessoas).
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-completar-325-" + "x".repeat(30);
 const RELOGIO = require("./relogio"); RELOGIO.fixar("2026-12-30T15:00:00Z");
@@ -138,5 +139,21 @@ async function principal() {
   r = await por(T.geral(), TG, M.irmao);
   ok(c5.status === 200 && r.status === 409 && (await situacao(M.irmao)) === "EM_COMUNHAO" && (await mandatos(M.irmao)) === 0, "o cargo já ocupado: a posse é recusada e a ficha fica completa", [res(c5), res(r)]);
   ok((await por(T.geral(), VICE, M.irmao)).status === 201 && (await por(T.localSemCadastro(), TES, M.presid)).status === 201, "e a pessoa entra noutro cargo depois; quem não completa cadastro continua pondo quem já tem a ficha completa");
+
+  console.log("== 6. os cargos da Geral para o ano que vem ==");
+  const SG = await alvo("Secretário Geral", "GERAL"), abrir = (acao, id) => chamarRota("Estrutura/index.js", { token: T.geral(), binding: { acao, ...(id ? { id: String(id) } : {}) }, query: {} });
+  r = await abrir("painel");
+  const av = ((r.body || {}).precisa || []).find((x) => x.chave === `vago:G:${TG.cargoId}:1`) || {};
+  ok(av.titulo === "Tesoureiro Geral: já posto" && /começa em 01\/01\/2027$/.test(av.depois || "") && av.acao && av.acao.alvo.proximo && av.acao.alvo.proximo.inicio === ANO, "o painel diz quem já foi posto, e o \"Preencher\" leva o dia dele", JSON.stringify(av));
+  r = await abrir("vagos");
+  const vg = ((r.body || {}).linhas || []).find((x) => x.acao && x.acao.alvo && x.acao.alvo.lugarTipo === "GLOBAL" && x.acao.alvo.cargoId === TG.cargoId);
+  ok(vg && vg.acao.alvo.proximo && vg.acao.alvo.proximo.inicio === ANO, "os cargos vagos levam o mesmo", res(r));
+  ok((await por(T.geral(), SG, M.geral2, "2026-12-30")).status === 201, "alguém no cargo só até 31/12");
+  const novoNome = async () => { const x = await abrir("perfis", SG.cargoId); return ((x.body || {}).pessoas || []).map((p) => p.porONovo || null); };
+  let nn = await novoNome();
+  ok(nn.length === 1 && nn[0] && nn[0].inicio === ANO && nn[0].cargoId === SG.cargoId, "\"Quem tem este cargo\" oferece pôr o nome de 2027", nn);
+  r = await por(T.geral(), SG, M.geral2, nn[0] && nn[0].inicio);
+  nn = await novoNome();
+  ok(r.status === 201 && nn.length === 2 && nn.every((x) => !x), "posto o de 2027 (a mesma pessoa que continua), deixa de oferecer", [res(r), nn]);
 }
 principal().catch((e) => ok(false, "o roteiro parou no meio", e && e.stack)).finally(() => { L.fim("e2e-325"); L.shimEncerrar(); });

@@ -51,12 +51,13 @@ async function perfis(pool, hoje) {
 
 // GET estrutura/perfis/{cargoId}: "Quem tem este cargo" — quem está no cargo hoje, o lugar e se o acesso já vale (o termo aceito; na Geral, sem termo, vale desde a posse
 // confirmada — `espera`: falta a confirmação de quem dá os acessos —, e `null` é quem tem só a cadeira, porque o papel do cargo não dá acesso). null no lugar da resposta: o cargo não existe.
+// #325: em dezembro, o cargo da Geral que acaba em 31/12 e ainda não tem o nome do ano que vem leva o `porONovo` (o alvo do "Preencher", com 01/01).
 // #271: vem também quem foi posto e ainda não começou (`comeca`: o dia) e, em cada um, se quem vê pode tirar (`podeTirar`).
 async function quemTem(pool, visao, cargoId, hoje) {
   const cargo = (await lerCargos(pool, cargoId))[0];
   if (!cargo) return null;
   const linhas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje).query(`
-    SELECT TOP 500 m.MandatoId, m.MembroId, m.Posicao, m.EscopoTipo, CONVERT(char(10), m.Inicio, 23) AS Inicio, m.Fim, p.Nome, p.CargoMinisterial,
+    SELECT TOP 500 m.MandatoId, m.MembroId, m.Posicao, m.EscopoTipo, CONVERT(char(10), m.Inicio, 23) AS Inicio, CONVERT(char(10), m.Fim, 23) AS Fim, p.Nome, p.CargoMinisterial,
            c.Nome AS Congregacao, c.Numero, a.Nome AS Area,
            (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = m.MandatoId) AS AceitoEm
     FROM EstruturaMandatos m
@@ -70,13 +71,18 @@ async function quemTem(pool, visao, cargoId, hoje) {
   const esperam = cargo.Nivel === "GERAL" ? await cargosDaGeral.idsQueEsperam(pool, hoje) : new Set();
   // só a Geral abre os perfis, e ela põe (e tira) qualquer cargo; o da Geral, só com as Permissões
   const tira = regras.podePor(auth.concessoesDaVisao(visao), { nivelDoCargo: cargo.Nivel, cargo: cargo.Nome });
+  const ano = Number(hoje.slice(0, 4));
+  const jaPostas = new Set(linhas.filter((l) => l.Inicio > hoje).map((l) => Number(l.Posicao)));
+  const porONovo = (l) => (tira && cargo.Nivel === "GERAL" && hoje.slice(5, 7) === "12" && l.Fim === `${ano}-12-31` && !jaPostas.has(Number(l.Posicao))
+    ? { porONovo: { cargoId: Number(cargo.CargoId), posicao: Number(l.Posicao), lugarTipo: "GLOBAL", lugarId: null, rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)), lugarNome: "a Geral",
+      vagoDesde: null, inicio: `${ano + 1}-01-01` } } : {});
   return {
     cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) },
     pessoas: linhas.map((l) => ({
       mandatoId: Number(l.MandatoId), nome: regras.nomeComTitulo(l.Nome, l.CargoMinisterial), rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)),
       lugar: l.EscopoTipo === "GLOBAL" ? "a Geral" : l.EscopoTipo === "AREA" ? l.Area || "" : l.Congregacao || "", numero: l.Numero == null ? null : Number(l.Numero),
       ...(esperam.has(Number(l.MandatoId)) ? { valendo: false, espera: true } : { valendo: l.EscopoTipo === "GLOBAL" ? daGeral : !!l.AceitoEm }),
-      ...(l.Inicio > hoje ? { comeca: l.Inicio } : {}), ...(tira && !regras.poeASiMesmo(visao, l.MembroId) ? { podeTirar: true } : {})
+      ...(l.Inicio > hoje ? { comeca: l.Inicio } : {}), ...(tira && !regras.poeASiMesmo(visao, l.MembroId) ? { podeTirar: true } : {}), ...porONovo(l)
     }))
   };
 }

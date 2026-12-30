@@ -29,7 +29,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr, numero, primeiroNome } from "../../comum/formato";
   import { voltar, inicio as inicioDoModulo } from "../estado.svelte";
-  import { comecoSugerido, avisoDoFim } from "../comeco";
+  import { avisoDoFim, comecoDoCargo, jaEDeAlguem } from "../comeco";
   import { fichaCompletaSemCargo, impedimento } from "../completarNoCargo";
   import type { AlvoPosse, Candidato, FichaACompletar, JaTem, PosseFeita } from "../tipos";
 
@@ -111,7 +111,7 @@
 
   // ---------- as datas: hoje e a virada do ano ----------
   // a virada (r33-posse "virada"): o "Pôr o novo ›" já vem com o 01/01 do ano que vem (a tela é refeita a cada alvo: vale o primeiro)
-  const comeco = untrack(() => alvo.inicio ?? (alvo.jaPosto ? hoje : null)) ?? comecoSugerido(hoje);
+  const comeco = untrack(() => comecoDoCargo(alvo, hoje));
   let inicio = $state(comeco);
   let fim = $state(`${comeco.slice(0, 4)}-12-31`);
   function mudouInicio(v: string) {
@@ -121,6 +121,7 @@
   }
   const naVirada = $derived(fim.slice(5) === "12-31");
   const acabaEm = $derived(avisoDoFim(hoje, inicio, fim));
+  const tomado = $derived(jaEDeAlguem(alvo.proximo, inicio));
   const depois = $derived(inicio > hoje);
   const quando = $derived(depois ? `em ${dataBr(inicio).slice(0, 5)}` : "agora");
   const desdeQuando = $derived(depois ? `a partir de ${dataBr(inicio).slice(0, 5)}, com o termo aceito` : "desde o aceite");
@@ -156,7 +157,7 @@
   const falta = $derived(!!pessoa?.completar && !fichaPronta);
   const naoPode = $derived(completar?.pode ? impedimento(form, hoje) : "");
   // o botão só depois de saber o que falta; sem poder completar, ou com a situação ou a data que não deixa ter cargo, não há o que mandar
-  const podeMandar = $derived(!!pessoa && (!falta || (!!completar?.pode && !naoPode)));
+  const podeMandar = $derived(!!pessoa && !tomado && (!falta || (!!completar?.pode && !naoPode)));
   async function completarFicha(): Promise<boolean> {
     if (!completar?.pode || !pessoa) return false;
     const envio = montarEnvio(form, completar.ficha, hoje);
@@ -293,6 +294,7 @@
 {/snippet}
 
 {#snippet datas()}
+  {#if alvo.proximo}<Aviso tom="alerta"><strong>{alvo.proximo.texto}.</strong> Para pôr alguém só até lá, mude o “Começa em”. Com a data de hoje, o acesso vale na hora.</Aviso>{/if}
   <div class="datas">
     <div class="campo">
       <label class="rot" for="posse-inicio">Começa em</label>
@@ -372,9 +374,9 @@
   {#if falta}
     <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>Completar a ficha e pôr no cargo</Botao>
   {:else if jaTem || novo2}
-    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>Pôr no cargo</Botao>
+    <Botao tipo="ouro" icone="chave" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>Pôr no cargo</Botao>
   {:else}
-    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!pessoa} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
+    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={enviando} desligado={!podeMandar} onclick={() => void darPosse()}>{ehDirigente ? "Pôr o dirigente" : "Dar a posse"}</Botao>
   {/if}
 {/snippet}
 

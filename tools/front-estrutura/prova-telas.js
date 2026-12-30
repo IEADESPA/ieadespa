@@ -1188,7 +1188,7 @@ async function anoSeguinte(largura) {
     if (p === "/estrutura/inicio") return { ...c, hoje: HOJE };
     if (/^\/estrutura\/(congregacoes|areas)\/\d+$/.test(p)) return { ...c, diretoria: { ...c.diretoria, linhas: c.diretoria.linhas.map(naLinha) } };
     if (p === "/estrutura/acessos") return c.tipo === "area" ? { ...c, hoje: HOJE, diretoria: c.diretoria.map(naLinha) } : { ...c, hoje: HOJE, linhas: c.linhas.map(naLinha) };
-    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l, i) => ({ ...l, depois: outros(i), oQueFalta: "pôr alguém até lá", oQueFaltaGeral: "pôr alguém até lá", ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true } } } : {}) })) };
+    if (p === "/estrutura/vagos") return { ...c, hoje: HOJE, linhas: c.linhas.map((l, i) => ({ ...l, depois: outros(i), oQueFalta: "pôr alguém até lá", oQueFaltaGeral: "pôr alguém até lá", ...(l.acao && l.acao.alvo ? { acao: { ...l.acao, alvo: { ...l.acao.alvo, jaPosto: true, ...(l.acao.alvo.lugarTipo === "GLOBAL" ? { proximo: { texto: outros(i), inicio: "2027-01-01" } } : {}) } } } : {}) })) };
     if (p === "/estrutura/painel") return { ...c, hoje: HOJE, precisa: c.precisa.map((a) => (/vag/i.test(a.titulo) ? { ...a, depois: NOVO } : a)) };
     return c;
   };
@@ -1256,7 +1256,23 @@ async function anoSeguinte(largura) {
     await s.page.waitForSelector(".sv.estrutura .vagos", { timeout: 10000 }).catch(() => null);
     await confere(s, rot, quantos, 0);
     await foto(s, `255-vagos-${nivel}`);
-    if (nivel === "geral") { await clicar(s.page, notebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", ""); await comecaHoje(s, rot); }
+    if (nivel === "geral") {
+      // #325: na Geral o cargo dá o acesso sem termo: o quadro mostra quem já foi posto, o começo é o dele (nunca hoje) e só outra data libera o botão
+      await clicar(s.page, notebook ? ".sv.estrutura .vagos .tab .resolve" : ".sv.estrutura .vagos .lista-cel button", "");
+      await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+      ok((await s.page.evaluate(() => (document.querySelector("#posse-inicio") || {}).value)) === "2027-01-01", `${rot}: o "Começa em" vem com o dia de quem já foi posto, e não com hoje`);
+      ok(limpo(await textoDaPosse(s.page)).includes(`${NOVO}.`), `${rot}: o quadro diz quem já foi posto e quando começa`);
+      await s.page.click("#posse-quem"); await s.page.keyboard.type("Ana");
+      await s.page.waitForFunction(() => /Ana Teste/.test(document.querySelector(".sv.estrutura .posse").textContent), { timeout: 10000 }).catch(() => null);
+      await clicar(s.page, ".sv.estrutura .posse .achados button", "~Ana Teste");
+      await calmo(s.page);
+      const travado = () => s.page.evaluate(() => { const b = [...document.querySelectorAll(".sv.estrutura .posse button")].find((x) => x.offsetParent !== null && /Dar a posse/.test(x.textContent)); return b ? b.disabled : null; });
+      ok((await travado()) === true, `${rot}: com 01/01, que já é de alguém, o botão fica desligado`);
+      await foto(s, "325-6-ja-posto");
+      await s.page.evaluate((d) => { const i = document.querySelector("#posse-inicio"); i.value = d; i.dispatchEvent(new Event("input", { bubbles: true })); }, HOJE);
+      await calmo(s.page);
+      ok((await travado()) === false, `${rot}: com a data de hoje, escolhida de propósito, pode`);
+    }
     await fim(s, rot, { medirCortes: true });
   }
 
@@ -1265,6 +1281,37 @@ async function anoSeguinte(largura) {
   await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
   await confere(s, rot, 1, 0);
   await foto(s, "255-painel");
+  await fim(s, rot, { medirCortes: true });
+}
+// #325: o cargo da Geral ocupado até 31/12 oferece pôr o nome do ano que vem, em "Quem tem este cargo"; e o já posto no painel da Geral
+async function geralAnoSeguinte(largura) {
+  const rot = `a Geral no ano seguinte ${largura}`;
+  const alvo = { cargoId: 29, posicao: 1, lugarTipo: "GLOBAL", lugarId: null, rotulo: "Presidente", lugarNome: "a Geral", vagoDesde: null, inicio: "2027-01-01" };
+  const muda = (estado, metodo, u, corpo) => {
+    const r = responder(estado, metodo, u, corpo), p = u.pathname.replace(/^\/api/, "");
+    if (!r || !r.corpo || r.status !== 200) return r;
+    if (p === "/estrutura/inicio") r.corpo = { ...r.corpo, hoje: "2026-12-30" };
+    if (p === "/estrutura/perfis/29") r.corpo = { cargo: { cargoId: 29, nome: "Presidente" }, pessoas: [{ mandatoId: 8900, nome: "Pr. João Batista dos Santos Teste", rotulo: "Presidente", lugar: "a Geral", numero: null, valendo: true, podeTirar: true, porONovo: alvo }] };
+    if (p === "/estrutura/painel") r.corpo = { ...r.corpo, hoje: "2026-12-30", precisa: [{ chave: "vago:G:23:1", icone: "maleta", tom: "ouro", titulo: "Tesoureiro Geral: já posto", sub: "vago até lá",
+      depois: "Pb. Abel Teste começa em 01/01/2027", meu: true, etiqueta: null, acao: { rotulo: "Preencher", tela: "preencher", alvo: { ...alvo, cargoId: 23, rotulo: "Tesoureiro Geral", inicio: undefined, jaPosto: true,
+        proximo: { texto: "Pb. Abel Teste começa em 01/01/2027", inicio: "2027-01-01" } } } }] };
+    return r;
+  };
+  const s = await abrir("geral", largura, { responder: muda });
+  await s.page.waitForSelector(".sv.estrutura .painel", { timeout: 10000 }).catch(() => null);
+  const painel = limpo(await textoTela(s.page));
+  ok(painel.includes("Tesoureiro Geral: já posto") && painel.includes("Pb. Abel Teste começa em 01/01/2027"), `${rot}: o painel diz quem já foi posto`, painel.slice(0, 500));
+  await foto(s, "325-7-painel-ja-posto");
+  await menu(s.page, "Perfis de acesso");
+  await s.page.waitForSelector(".sv.estrutura .perfis", { timeout: 10000 }).catch(() => null);
+  await clicar(s.page, ".sv.estrutura .perfis button.linha", "~Presidente");
+  await clicar(s.page, ".sv.estrutura .perfis button", "Quem tem este cargo");
+  await calmo(s.page);
+  await rolarPara(s.page, ".sv.estrutura .perfis button", "Pôr o nome de 2027");
+  await foto(s, "325-8-nome-de-2027");
+  ok(await clicar(s.page, ".sv.estrutura .perfis button", "~Pôr o nome de 2027"), `${rot}: o ocupado até 31/12 oferece pôr o nome de 2027`);
+  await s.page.waitForSelector("#posse-inicio", { timeout: 10000 }).catch(() => null);
+  ok((await s.page.evaluate(() => (document.querySelector("#posse-inicio") || {}).value)) === "2027-01-01", `${rot}: abre com o "Começa em" 01/01/2027`);
   await fim(s, rot, { medirCortes: true });
 }
 // #256: em dezembro, os termos do ano que vem já estão nas três listas, com o ano em cada linha; com um ano só, a tela é a de sempre.
@@ -1485,6 +1532,7 @@ async function notebook() {
   await confirmarCargo(L);
   await tirarDoCargo(L);
   await anoSeguinte(L);
+  await geralAnoSeguinte(L);
   await termosDosDoisAnos(L);
   s = await abre("area", L);
   await clicar(s.page, ".sv.estrutura .painel button.abre", "");
@@ -1513,7 +1561,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   confirmar: [confirmarCargo],
   tirar: [tirarDoCargo],
   fimDoAno: [fimDoAno],
-  anoSeguinte: [anoSeguinte, termosDosDoisAnos],
+  anoSeguinte: [anoSeguinte, geralAnoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   endereco: [enderecoPedido, enderecoGeral],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],

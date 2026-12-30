@@ -2,8 +2,7 @@
      esperando, fechado), a lista em páginas de 40 e, à direita, o lote da gráfica (Geral e área) ou "Seus blocos" (a congregação). O número do bloco
      sai da primeira folha (70.051 → 1.401): ninguém digita. No celular: as abas, a procura e as pílulas no alto (a procura veio da r30, "o desenho
      mais novo vale", 26/11), a lista em linhas e "Próxima página". O botão do lote é dourado, como na r30, e abre o cadastro do lote da gráfica
-     (#155, r27); no celular ele fica no fim da página (#163: a regra dele de 11/12/2026, toda função do notebook vai ao celular; é a porta do lote).
-     Embaixo do quadro do lote, "Blocos que já estão na congregação" (#316): registra, pelo número do recibo, os que elas já tinham quando o sistema começou. -->
+     (#155, r27); no celular ele fica no fim da página (#163: a regra dele de 11/12/2026, toda função do notebook vai ao celular; é a porta do lote). -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
   import { numero } from "../../../comum/formato";
@@ -89,7 +88,7 @@
   const TOM: Record<SituacaoBloco, TomChip> = { "na-geral": "neutro", esperando: "pendente", "em-uso": "ok", fechado: "ok" };
   function uso(b: Bloco): string {
     if (b.situacao === "em-uso") return `${plural(b.usadas, "usada", "usadas")} · ${plural(b.livres, "livre", "livres")}`;
-    // o que saiu já começado (voltou em parte, ou já estava com ela antes do sistema, #316): quantas folhas livres tem
+    // o que saiu já começado (voltou em parte, ou foi entregue pela metade, #316): quantas folhas livres tem
     if (b.situacao === "esperando") return b.livres < 50 ? `entregue com ${plural(b.livres, "livre", "livres")}` : "entregue, não aberto";
     if (b.situacao === "fechado") return `devolvido ${diaMes(b.devolvidoEm)}`.trim();
     return b.chegouEm ? `chegou da gráfica ${diaMes(b.chegouEm)}` : "ainda na gráfica";
@@ -181,9 +180,6 @@
       {/if}
     </Quadro>
     <Aviso><strong>Bloco só fica com a Tesouraria Geral ou com a congregação.</strong> A área é só intermediária.</Aviso>
-    {#if cadastraLote}
-      <button type="button" class="contorno" onclick={() => ir({ tela: "blocos", aba: "blocos", lote: { parte: "ja-estavam" } })}><Icone nome="livro" tam={17} traco={2} />Blocos que já estão na congregação</button>
-    {/if}
   {/if}
 {/snippet}
 
@@ -234,13 +230,7 @@
     height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #FFB800; color: #0A2342; display: inline-flex; align-items: center; gap: 8px;
     font-size: 14px; font-weight: 700; white-space: nowrap; transition: transform .12s ease, box-shadow .15s ease;
   }
-  .contorno {
-    height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: transparent; color: var(--sv-titulo); display: flex;
-    align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap;
-  }
-  .contorno :global(svg) { color: var(--sv-icone); }
-  .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
-  .cel .ouro, .cel .contorno { height: 44px; justify-content: center; }
+  .cel .ouro { height: 44px; justify-content: center; }
   .ouro:active { transform: scale(.97); }
   @media (hover: hover) { .ouro:hover { box-shadow: 0 2px 6px rgba(10, 35, 66, .18); } }
 

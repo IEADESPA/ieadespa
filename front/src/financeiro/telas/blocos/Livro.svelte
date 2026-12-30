@@ -3,7 +3,9 @@
      é o dourado); a entrada (a devolução, completa ou parcial) está em FormEntrada.svelte e a saída em FormSaida.svelte. À direita, o livro em
      páginas (5 no notebook, 3 no celular). A área e a congregação veem o aviso, os blocos delas agora e o livro das suas congregações (no celular
      também, desde a #163). No celular a
-     Geral vê os dois botões e o livro; o formulário abre ao tocar, no lugar deles, com o X; depois de registrar, fecha e o livro volta. -->
+     Geral vê os dois botões e o livro; o formulário abre ao tocar, no lugar deles, com o X; depois de registrar, fecha e o livro volta.
+     Na saída de agora, enquanto nenhum recibo do bloco foi usado, a Geral tem o "Desfazer" (com o motivo): a entrega errada sai, e o bloco volta para
+     ela (#316). -->
 <script lang="ts">
   import { pedir, qs } from "../../../comum/api";
   import { numero } from "../../../comum/formato";
@@ -81,6 +83,23 @@
     noCelular = null;
     if (pagina === 1) await ler(1, porPagina); else pagina = 1;
   }
+
+  // ---- desfazer a entrega errada (#316): o cartão do motivo, na própria linha do livro ----
+  let desfazendo = $state<number | null>(null);
+  let motivo = $state("");
+  let erroMotivo = $state("");
+  let gravando = $state(false);
+  function abrirDesfazer(id: number | null) { desfazendo = id; motivo = ""; erroMotivo = ""; }
+  async function desfazer(registroId: number): Promise<void> {
+    if (gravando) return;
+    if (!motivo.trim()) { erroMotivo = "Escreva o motivo para desfazer."; return; }
+    gravando = true;
+    const r = await pedir<{ mensagem: string }>("/financeiro/blocos/desfazer-entrega", { metodo: "POST", corpo: { registroId, motivo: motivo.trim() } });
+    gravando = false;
+    if (!r.ok) { if (!r.cancelado) erroMotivo = r.mensagem; return; }
+    abrirDesfazer(null);
+    await feito(r.dados.mensagem);
+  }
 </script>
 
 {#snippet botoes()}
@@ -109,7 +128,20 @@
         <ul class="registros" aria-busy={carregando}>
           {#each dados.registros as r (r.id)}
             {@const l = linhaDoLivro(r, nivel)}
-            <li><span class="dia">{diaMes(r.data)}</span><div class="txt"><strong>{l.titulo}</strong><span>{l.detalhe}</span></div></li>
+            <li><span class="dia">{diaMes(r.data)}</span><div class="txt"><strong>{l.titulo}</strong><span>{l.detalhe}</span>
+              {#if desfazendo === r.id}
+                <div class="cartao-motivo">
+                  <label for="motivo-desfazer">Por que desfazer? O bloco volta para a Tesouraria Geral.</label>
+                  <input id="motivo-desfazer" type="text" autocomplete="off" maxlength="300" placeholder="o que estava errado" bind:value={motivo} oninput={() => (erroMotivo = "")} aria-invalid={erroMotivo ? true : undefined} />
+                  {#if erroMotivo}<span class="erro-campo" role="alert">{erroMotivo}</span>{/if}
+                  <div class="acoes-motivo">
+                    <button type="button" class="link" onclick={() => abrirDesfazer(null)}>Cancelar</button>
+                    <button type="button" class="perigo" disabled={gravando} aria-busy={gravando} onclick={() => void desfazer(r.id)}>Desfazer a entrega</button>
+                  </div>
+                </div>
+              {/if}
+            </div>
+            {#if registra && r.tipo === "saida" && r.desfaz && desfazendo !== r.id}<button type="button" class="link" onclick={() => abrirDesfazer(r.id)}>Desfazer</button>{/if}</li>
           {/each}
         </ul>
       {:else}
@@ -212,4 +244,21 @@
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .txt strong { font-size: 13px; font-weight: 600; color: var(--sv-titulo); }
   .txt span { font-size: 11.5px; color: var(--sv-suave); }
+
+  /* desfazer a entrega: o cartão do motivo (o de lancamentos/Digitais) */
+  .link { align-self: flex-start; flex: none; border: 0; background: transparent; padding: 0; font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
+  .cel .link { min-height: 44px; margin: -10px 0; }
+  .cartao-motivo { --verm: #B91C1C; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--sv-borda); background: var(--sv-fundo); margin-top: 6px; }
+  :global(html[data-tema="escuro"]) .cartao-motivo { --verm: #FCA5A5; }
+  .cartao-motivo label { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--sv-titulo); }
+  .cartao-motivo input {
+    height: 40px; border: 1px solid var(--sv-campo-borda); border-radius: 9px; background: var(--sv-campo); padding: 0 11px; font: inherit; font-size: 13.5px; color: var(--sv-texto); min-width: 0;
+  }
+  .cartao-motivo input::placeholder { color: var(--sv-suave); opacity: 1; }
+  .cartao-motivo .erro-campo { font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--verm); }
+  .acoes-motivo { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+  .acoes-motivo .link { align-self: center; margin: 0; }
+  .perigo { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--verm); background: var(--sv-sup); color: var(--verm); font-weight: 700; font-size: 13.5px; }
+  .cel .perigo { height: 44px; }
+  .perigo:disabled { opacity: .6; cursor: default; }
 </style>

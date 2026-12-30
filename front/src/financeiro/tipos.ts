@@ -35,8 +35,6 @@ export interface LoteGrafica {
   readonly folhasFaltam: number;
   /** os blocos do pedido que a gráfica pulou (a chegada por faixas, #155) */
   readonly pulados: number;
-  /** os blocos do pedido que já estavam com as congregações, registrados antes do lote (#316) */
-  readonly jaEstavam: number;
 }
 
 /** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
@@ -50,8 +48,6 @@ export interface LoteDaGrafica {
   readonly criados: number;
   readonly esperando: number;
   readonly pulados: number;
-  /** os do pedido que já estavam com as congregações, registrados antes do lote (#316): não esperam a gráfica nem são pulados */
-  readonly jaEstavam: number;
   readonly entregues: number;
   readonly menorFolha: number;
   readonly maiorFolha: number;
@@ -77,8 +73,6 @@ export interface DetalheLote {
   readonly proximaFolha: number;
   readonly ilhas: readonly IlhaDoLote[];
   readonly borda: readonly BlocoDaBorda[];
-  /** os blocos que já estavam com as congregações (#316), no pedido e logo depois dele */
-  readonly jaEstavam: readonly BlocoDaBorda[];
   readonly trilha: readonly ItemTrilhaLote[];
 }
 
@@ -147,7 +141,7 @@ export interface BlocoDasFolhas {
   readonly faixa?: Faixa;
   /** na Geral, o bloco que voltou em parte e está com ela: de onde voltou */
   readonly volta?: VoltaBloco | null;
-  /** os recibos usados antes do sistema, no bloco que já estava com a congregação (#316); null = nenhum */
+  /** os recibos usados antes do sistema, no bloco entregue pela metade (#316); null = nenhum */
   readonly usadosAntes?: Faixa | null;
 }
 
@@ -223,8 +217,10 @@ export interface RegistroBloco {
   /** só na saída: as folhas que saíram e a primeira folha do bloco (a saída do bloco que voltou em parte diz as folhas e as posições) */
   readonly folhas?: Faixa;
   readonly blocoPrimeiraFolha?: number;
-  /** só na saída: o registro do bloco que já estava com a congregação (#316) */
-  readonly jaEstava?: boolean;
+  /** só na saída: o bloco entregue pela metade, com os recibos de antes usados antes do sistema (#316) */
+  readonly pelaMetade?: boolean;
+  /** só na saída e só para a Geral: a entrega ainda se desfaz (é a de agora, e nenhum recibo do bloco foi usado) */
+  readonly desfaz?: boolean;
   /** só na entrada (r30): a devolução parcial, as usadas da entrega, as folhas sem destino que ficaram com a congregação e a faixa que voltou livre */
   readonly parcial?: boolean;
   readonly usadas?: number;
@@ -266,16 +262,6 @@ export interface Rastreio {
 export interface CongregacaoSaida { readonly id: number; readonly nome: string; readonly area: string | null }
 /** a congregação escolhida e a liderança dela (a lista do "Entregue a") */
 export interface LiderancaSaida { readonly congregacao: CongregacaoSaida; readonly pessoas: readonly PessoaDevolve[] }
-
-/** um bloco que a congregação tem agora no sistema (#316, ao lado do "Blocos que já estão na congregação") */
-export interface BlocoDaCongregacao {
-  readonly id: number; readonly primeiraFolha: number; readonly ultimaFolha: number;
-  /** o primeiro recibo que o sistema aceita nele */
-  readonly inicio: number;
-  readonly jaEstava: boolean; readonly pessoa: string; readonly entregueEm: string | null;
-  /** o registro ainda se corrige: já estava com ela, e nenhum recibo foi lançado, marcado nem ligado a um Pix */
-  readonly corrigivel: boolean;
-}
 
 // ---- incremento 3 (26/11/2026): lançar dízimos e ofertas (r24-lancamento, opção 1) ----
 

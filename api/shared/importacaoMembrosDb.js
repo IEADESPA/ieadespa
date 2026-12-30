@@ -3,7 +3,8 @@
 //
 // Decisões do responsável (18/11 e 22/11/2026): só a Secretaria Geral; UMA VEZ SÓ (depois de confirmada, nenhuma outra importação; o que mudar depois se
 // corrige à mão); colunas extras aceitas; matrícula repetida ou zerada entra com a próxima do sistema e a pendência NUMERO; possível repetida, a pendência
-// REPETIDA; todo importado entra em "Arrolamento a completar" (sem voto) com a pendência ARROLAMENTO. E a de 24/11/2026 (G3): sem congregação não há
+// REPETIDA; todo importado entra em "Arrolamento a completar" (sem voto) com a pendência ARROLAMENTO — menos (30/12/2026, #340) quem traz na planilha a
+// situação, a forma e a data que a secretaria preencheria: entra completo, com a pendência já resolvida por quem importa (SituacaoMembro, migração 513). E a de 24/11/2026 (G3): sem congregação não há
 // importação — a linha "IEADESPA - GERAL" ou sem congregação fica de fora, com o motivo (a da prévia de antes da regra também: SEM_CONGREGACAO_FORA).
 // E a de 24/11/2026 (G2): a importação que parou e passou do prazo deixa de fora as linhas que faltavam, guardando QUAIS (a linha e o nome); com essa lista, a
 // Secretaria Geral faz UMA importação nova só com elas (o RESTO: RestoDe, migração 187) — a única exceção ao "uma vez só", e só para o resto daquela importação.
@@ -39,10 +40,10 @@ const POR_PAGINA = 100;
 // (#79, 28/12/2026: limpar as 6 mil no último lote era um comando só, perto dos 15 s do driver no banco menor); a conclusão limpa as de fora; a rotina diária
 // (aplicarRetencao) limpa as que terminaram antes desta versão. Os AINDA_* deixam a rotina tocar só na linha que ainda tem alguma coisa.
 const LIMPAR_PESSOAIS = "IgrejaArquivo = NULL, CongregacaoId = NULL, Sexo = NULL, DataNascimento = NULL, EstadoCivil = NULL, Email = NULL, Telefone = NULL, NomeMae = NULL, "
-  + "NomePai = NULL, Cpf = NULL, DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, Escolaridade = NULL";
+  + "NomePai = NULL, Cpf = NULL, DataAdmissao = NULL, FormaAdmissao = NULL, DataBatismo = NULL, Escolaridade = NULL, SituacaoMembro = NULL";
 const AINDA_PESSOAIS = "(l.IgrejaArquivo IS NOT NULL OR l.CongregacaoId IS NOT NULL OR l.Sexo IS NOT NULL OR l.DataNascimento IS NOT NULL OR l.EstadoCivil IS NOT NULL "
   + "OR l.Email IS NOT NULL OR l.Telefone IS NOT NULL OR l.NomeMae IS NOT NULL OR l.NomePai IS NOT NULL OR l.Cpf IS NOT NULL OR l.DataAdmissao IS NOT NULL "
-  + "OR l.FormaAdmissao IS NOT NULL OR l.DataBatismo IS NOT NULL OR l.Escolaridade IS NOT NULL)";
+  + "OR l.FormaAdmissao IS NOT NULL OR l.DataBatismo IS NOT NULL OR l.Escolaridade IS NOT NULL OR l.SituacaoMembro IS NOT NULL)";
 // (o número novo e o motivo do número saem juntos: CK_ImportacoesMembrosLinhas_Numero)
 const LIMPAR_FORA = "MatriculaArquivo = NULL, Matricula = NULL, NumeroNovo = 0, MotivoNumero = NULL, RepetidaLinha = NULL, RepetidaMembro = NULL, Avisos = NULL";
 const AINDA_FORA = "(l.MatriculaArquivo IS NOT NULL OR l.Matricula IS NOT NULL OR l.NumeroNovo = 1 OR l.MotivoNumero IS NOT NULL OR l.RepetidaLinha IS NOT NULL "
@@ -342,15 +343,15 @@ async function criarPrevia(pool, usuario, { nomeArquivo, texto, colunas, resto }
         l: l.linha, a: l.acao, ma: l.matricula.texto || null, m: l.matriculaNumero, nn: l.numeroNovo ? 1 : 0, mn: l.motivoNumero, rl: l.repetidaLinha, rm: l.repetidaMembro,
         p: l.problemas.join(",").slice(0, 300) || null, av: l.avisos.join(",").slice(0, 400) || null, n: l.dados.nome, ig: l.dados.igrejaArquivo, c: l.dados.congregacaoId,
         s: l.dados.sexo, dn: l.dados.dataNascimento, ec: l.dados.estadoCivil, e: l.dados.email, t: l.dados.telefone, mae: l.dados.nomeMae, pai: l.dados.nomePai,
-        cpf: l.dados.cpf, da: l.dados.dataAdmissao, fa: l.dados.formaAdmissao, db: l.dados.dataBatismo, esc: l.dados.escolaridade }));
+        cpf: l.dados.cpf, da: l.dados.dataAdmissao, fa: l.dados.formaAdmissao, db: l.dados.dataBatismo, esc: l.dados.escolaridade, sit: l.dados.situacao }));
       await rq().input("id", sql.Int, id).input("j", sql.NVarChar(sql.MAX), JSON.stringify(bloco)).query(`
         INSERT INTO ImportacoesMembrosLinhas (ImportacaoId, Linha, Acao, MatriculaArquivo, Matricula, NumeroNovo, MotivoNumero, RepetidaLinha, RepetidaMembro, Problemas,
           Avisos, Nome, IgrejaArquivo, CongregacaoId, Sexo, DataNascimento, EstadoCivil, Email, Telefone, NomeMae, NomePai, Cpf, DataAdmissao, FormaAdmissao, DataBatismo,
-          Escolaridade)
-        SELECT @id, j.l, j.a, j.ma, j.m, j.nn, j.mn, j.rl, j.rm, j.p, j.av, j.n, j.ig, j.c, j.s, j.dn, j.ec, j.e, j.t, j.mae, j.pai, j.cpf, j.da, j.fa, j.db, j.esc
+          Escolaridade, SituacaoMembro)
+        SELECT @id, j.l, j.a, j.ma, j.m, j.nn, j.mn, j.rl, j.rm, j.p, j.av, j.n, j.ig, j.c, j.s, j.dn, j.ec, j.e, j.t, j.mae, j.pai, j.cpf, j.da, j.fa, j.db, j.esc, j.sit
         FROM OPENJSON(@j) WITH (l INT, a NVARCHAR(10), ma NVARCHAR(20), m INT, nn BIT, mn NVARCHAR(30), rl INT, rm INT, p NVARCHAR(300), av NVARCHAR(400), n NVARCHAR(200),
           ig NVARCHAR(150), c INT, s NCHAR(1), dn DATE, ec NVARCHAR(20), e NVARCHAR(150), t NVARCHAR(20), mae NVARCHAR(150), pai NVARCHAR(150), cpf CHAR(11), da DATE,
-          fa NVARCHAR(30), db DATE, esc NVARCHAR(30)) j`);
+          fa NVARCHAR(30), db DATE, esc NVARCHAR(30), sit NVARCHAR(30)) j`);
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "ImportacoesMembros", registroId: id, usuarioId: Number(usuario.membroId),
       acao: ehResto ? "Fez a prévia da importação das linhas que faltaram" : "Fez a prévia da importação do sistema pago",
@@ -534,6 +535,7 @@ const DETALHE_NUMERO = {
 };
 // menor 6 do portão da volta 5: o arrolamento completa a situação, a data e a forma de entrada; o cargo não passa por ele (o detalhe não promete o cargo)
 const DETALHE_ARROLAMENTO = "Importada do sistema pago: complete a situação, a data e a forma de entrada (até lá, sem voto).";
+const DETALHE_COMPLETADA = "Importada do sistema pago: completada pela importação, com a situação, a data e a forma de entrada da planilha.";
 const DETALHE_REPETIDA = "Importação do sistema pago: pode ser a mesma pessoa (o mesmo CPF, o mesmo nome e nascimento, ou a mesma matrícula e o mesmo nome).";
 
 async function abrirPendencia(rq, { membroId, tipo, outro = null, detalhe, por }) {
@@ -542,6 +544,13 @@ async function abrirPendencia(rq, { membroId, tipo, outro = null, detalhe, por }
       IF (@o IS NULL OR EXISTS (SELECT 1 FROM MembroReferencia WHERE MembroId = @o))
          AND NOT EXISTS (SELECT 1 FROM FichasPendencias WHERE MembroId = @m AND Tipo = @t AND (OutroMembroId = @o OR (OutroMembroId IS NULL AND @o IS NULL)) AND Situacao = N'ABERTA')
         INSERT INTO FichasPendencias (MembroId, Tipo, OutroMembroId, Detalhe, Origem, AbertaPor) VALUES (@m, @t, @o, @d, N'IMPORTACAO', @por)`);
+}
+
+// #340: a ficha que entrou completa conta como completada (o andamento do arrolamento lê a pendência resolvida), por quem importou
+async function pendenciaCompletada(rq, { membroId, por }) {
+  await rq().input("m", sql.Int, membroId).input("d", sql.NVarChar(300), DETALHE_COMPLETADA).input("por", sql.Int, por).query(`
+    INSERT INTO FichasPendencias (MembroId, Tipo, Detalhe, Origem, AbertaPor, Situacao, Resolucao, ResolvidaEm, ResolvidaPor)
+    VALUES (@m, N'ARROLAMENTO', @d, N'IMPORTACAO', @por, N'RESOLVIDA', N'COMPLETADA', SYSUTCDATETIME(), @por)`);
 }
 
 // Importa até `tamanho` linhas pendentes, numa transação (menos, quando o orçamento de tempo da chamada acaba antes: ORCAMENTO_LOTE_MS). Primeiro as que têm a matrícula do arquivo (na ordem do arquivo), depois as de número novo (que
@@ -623,7 +632,7 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
   const linhas = (await rq().input("id", sql.Int, id).input("n", sql.Int, n).query(`
     SELECT TOP (@n) Linha, MatriculaArquivo, Matricula, NumeroNovo, MotivoNumero, RepetidaMembro, Nome, CongregacaoId, Sexo, CONVERT(varchar(10), DataNascimento, 120) AS DataNascimento,
       EstadoCivil, Email, Telefone, NomeMae, NomePai, Cpf, CONVERT(varchar(10), DataAdmissao, 120) AS DataAdmissao, FormaAdmissao,
-      CONVERT(varchar(10), DataBatismo, 120) AS DataBatismo, Escolaridade
+      CONVERT(varchar(10), DataBatismo, 120) AS DataBatismo, Escolaridade, SituacaoMembro
     FROM ImportacoesMembrosLinhas WITH (UPDLOCK) WHERE ImportacaoId = @id AND Acao = N'NOVA' AND Estado = N'PENDENTE' ORDER BY NumeroNovo, Linha`)).recordset;
   const trilha = [];
   for (const [i, l] of linhas.entries()) {
@@ -651,7 +660,7 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
   return { sucesso: true, importacaoId: id, importadas: trilha.length, fora: fora.length, restantes: 0, concluida: true, resultado: final };
 }
 
-// Uma linha: grava a ficha (em ARROLAMENTO), as pendências e a marcação da linha; devolve a entrada da trilha, ou null quando a linha foi para o fim da fila.
+// Uma linha: grava a ficha (em ARROLAMENTO, ou completa quando a situação veio na planilha e serviu), as pendências e a marcação da linha; devolve a entrada da trilha, ou null quando a linha foi para o fim da fila.
 async function gravarLinha(rq, id, l, por) {
   const numeroNovo = l.NumeroNovo === true || l.NumeroNovo === 1;
   const motivo = l.MotivoNumero || null;
@@ -661,6 +670,7 @@ async function gravarLinha(rq, id, l, por) {
   // #124: o e-mail e o celular de uma ficha gravada depois da prévia saem (a linha entra sem eles, com o aviso); o nome dela deixa a linha de fora
   let email = l.Email || null, telefone = l.Telefone || null;
   const avisosNovos = [];
+  let situacao = l.SituacaoMembro || null;
   const nomeChave = dadosUnicos.nomeParaBanco(l.Nome);
   // A matrícula e o CPF são conferidos e a ficha gravada no MESMO comando, com a faixa da chave travada (UPDLOCK, HOLDLOCK) da conferência até a gravação:
   // outro cadastro no mesmo instante espera, e a gravação não falha no meio da transação (o lote inteiro não se perde por uma linha).
@@ -674,6 +684,7 @@ async function gravarLinha(rq, id, l, por) {
       .input("telChave", sql.NVarChar(24), dadosUnicos.chaveTelefone(telefone))
       .input("mae", sql.NVarChar(150), l.NomeMae).input("pai", sql.NVarChar(150), l.NomePai).input("esc", sql.NVarChar(30), l.Escolaridade)
       .input("adm", sql.Date, l.DataAdmissao || null).input("fa", sql.NVarChar(30), l.FormaAdmissao).input("bat", sql.Date, l.DataBatismo || null)
+      .input("sit", sql.NVarChar(30), situacao)
       .query(`DECLARE @ocupada BIT = CASE WHEN EXISTS (SELECT 1 FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @id) THEN 1 ELSE 0 END;
               DECLARE @donoCpf INT = NULL, @donoNome INT = NULL, @donoEmail INT = NULL, @donoTel INT = NULL;
               IF @cpf IS NOT NULL SELECT TOP 1 @donoCpf = MembroId FROM MembroReferencia WITH (UPDLOCK, HOLDLOCK) WHERE Cpf = @cpf;
@@ -686,7 +697,7 @@ async function gravarLinha(rq, id, l, por) {
               BEGIN
                 INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Sexo, EstadoCivil, Email, Telefone, Cpf, NomeMae, NomePai,
                   Escolaridade, DataAdmissao, FormaAdmissao, DataBatismo)
-                VALUES (@id, @nome, @c, N'ATIVO', N'ARROLAMENTO', @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat);
+                VALUES (@id, @nome, @c, N'ATIVO', ISNULL(@sit, N'ARROLAMENTO'), @nasc, @sexo, @ec, @email, @tel, @cpf, @mae, @pai, @esc, @adm, @fa, @bat);
                 DELETE FROM MatriculasLivres WHERE MembroId = @id;
               END
               SELECT @ocupada AS ocupada, @excluida AS excluida, @donoCpf AS donoCpf, @donoNome AS donoNome, @donoEmail AS donoEmail, @donoTel AS donoTel`)).recordset[0];
@@ -706,13 +717,15 @@ async function gravarLinha(rq, id, l, por) {
       // alguém gravou o mesmo CPF depois da prévia: entra sem ele, como possível repetida da ficha que tem o CPF
       if (repetidaMembro == null) repetidaMembro = Number(r.donoCpf);
       cpf = null;
+      if (situacao) { situacao = null; avisosNovos.push("SITUACAO_REPETIDA"); }
     }
     if ((r.ocupada === true || r.ocupada === 1) && !numeroNovo) {
       // a matrícula do arquivo foi usada depois da prévia: a linha vira de número novo e vai para o FIM DA FILA (a ordem é NumeroNovo, Linha). Tomar a
       // próxima do sistema agora (a maior + 1) poderia ocupar a matrícula de uma linha do arquivo que ainda vai entrar e empurrar essa também (23/11,
       // achado do e2e-96); depois que todas as matrículas do arquivo estão no lugar, a maior + 1 é livre.
-      await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).input("cpf", sql.Char(11), cpf).input("rm", sql.Int, repetidaMembro).query(`
-        UPDATE ImportacoesMembrosLinhas SET NumeroNovo = 1, MotivoNumero = N'DE_OUTRA_FICHA', Cpf = @cpf, RepetidaMembro = @rm
+      await rq().input("id", sql.Int, id).input("l", sql.Int, Number(l.Linha)).input("cpf", sql.Char(11), cpf).input("rm", sql.Int, repetidaMembro)
+        .input("sit", sql.NVarChar(30), situacao).query(`
+        UPDATE ImportacoesMembrosLinhas SET NumeroNovo = 1, MotivoNumero = N'DE_OUTRA_FICHA', Cpf = @cpf, RepetidaMembro = @rm, SituacaoMembro = @sit
         WHERE ImportacaoId = @id AND Linha = @l AND Estado = N'PENDENTE'`);
       adiada = true;
       break;
@@ -723,7 +736,8 @@ async function gravarLinha(rq, id, l, por) {
   }
   if (adiada) return null;
   if (!feito) throw new Error(`importação: não foi possível gravar a linha ${l.Linha}`);
-  await abrirPendencia(rq, { membroId: numero, tipo: "ARROLAMENTO", detalhe: DETALHE_ARROLAMENTO, por });
+  if (situacao) await pendenciaCompletada(rq, { membroId: numero, por });
+  else await abrirPendencia(rq, { membroId: numero, tipo: "ARROLAMENTO", detalhe: DETALHE_ARROLAMENTO, por });
   if (numeroNovo) await abrirPendencia(rq, { membroId: numero, tipo: "NUMERO", detalhe: (DETALHE_NUMERO[motivo] || DETALHE_NUMERO.VAZIA)(l.MatriculaArquivo), por });
   if (repetidaMembro != null && repetidaMembro !== numero) await abrirPendencia(rq, { membroId: numero, tipo: "REPETIDA", outro: repetidaMembro, detalhe: DETALHE_REPETIDA, por });
   // a linha já é regravada aqui: os dados pessoais dela saem no mesmo comando (a ficha já os tem), e o último lote não regrava a importação inteira
@@ -732,9 +746,10 @@ async function gravarLinha(rq, id, l, por) {
     .query(`UPDATE ImportacoesMembrosLinhas SET Estado = N'IMPORTADA', MatriculaFinal = @m, NumeroNovo = @nn, MotivoNumero = @mn,
       RepetidaMembro = @rm, Avisos = CASE WHEN @av IS NULL THEN Avisos ELSE LEFT(CONCAT(Avisos + N',', @av), 400) END, ${LIMPAR_PESSOAIS}
       WHERE ImportacaoId = @id AND Linha = @l`);
-  return { registroId: numero, acao: "Importou pessoa do sistema pago", usuarioId: por,
+  return { registroId: numero, acao: situacao ? "Importou pessoa do sistema pago, já completada pela importação" : "Importou pessoa do sistema pago", usuarioId: por,
     dadosDepois: { importacaoId: id, linha: Number(l.Linha), congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId), cpf: ficha.mascararCpf(cpf),
-      numeroNovo, possivelRepetida: repetidaMembro != null } };
+      numeroNovo, possivelRepetida: repetidaMembro != null,
+      ...(situacao ? { situacaoMembro: situacao, formaAdmissao: l.FormaAdmissao || null, dataAdmissao: l.DataAdmissao || null } : {}) } };
 }
 
 // O fim: as possíveis repetidas entre linhas do arquivo (as duas já têm a matrícula final), o resumo final e a limpeza das linhas de fora.
@@ -783,9 +798,9 @@ const PARADA_VENCIDA = `(i.UltimoLoteEm < DATEADD(DAY, -@d, SYSUTCDATETIME()) OR
 async function aplicarRetencao(pool) {
   const { diasPrevia, diasFora } = await prazosDaGuarda(pool);
   // a base de antes da migração 185 (as bases antigas dos roteiros e2e): não há importação para guardar (o mesmo cuidado do afmDb e da minimizacaoLgpd); a
-  // base com a 185 e sem a 187 (as dos roteiros de antes do G2) também não: a rotina lê o último lote, que nasce na 187
+  // base com a 185 e sem a 513 (as dos roteiros de antes da #340) também não: a rotina limpa a situação da linha, que nasce na 513
   const tabela = (await pool.request()
-    .query("SELECT OBJECT_ID(N'dbo.ImportacoesMembros', N'U') AS id, COL_LENGTH(N'dbo.ImportacoesMembros', N'UltimoLoteEm') AS col")).recordset[0];
+    .query("SELECT OBJECT_ID(N'dbo.ImportacoesMembros', N'U') AS id, COL_LENGTH(N'dbo.ImportacoesMembrosLinhas', N'SituacaoMembro') AS col")).recordset[0];
   if (!tabela || tabela.id == null || tabela.col == null) return { previasDescartadas: 0, linhasForaApagadas: 0, linhasLimpas: 0, diasPrevia, diasFora };
   const r = await emTransacao(pool, async (t, rq) => {
     const velhas = (await rq().input("d", sql.Int, diasPrevia)

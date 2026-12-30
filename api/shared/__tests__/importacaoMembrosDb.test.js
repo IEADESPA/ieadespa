@@ -97,9 +97,44 @@ describe("o lote", () => {
     await db.importarLote(POOL, QUEM, 7);
     const marca = mockConsultas.find((c) => /MatriculaFinal = @m/.test(c.sql)).sql;
     for (const c of ["IgrejaArquivo", "CongregacaoId", "Sexo", "DataNascimento", "EstadoCivil", "Email", "Telefone", "NomeMae", "NomePai", "Cpf", "DataAdmissao",
-      "FormaAdmissao", "DataBatismo", "Escolaridade"]) expect(marca).toMatch(new RegExp(`\\b${c} = NULL`));
+      "FormaAdmissao", "DataBatismo", "Escolaridade", "SituacaoMembro"]) expect(marca).toMatch(new RegExp(`\\b${c} = NULL`));
     expect(marca).not.toMatch(/\bNome = NULL/);
     expect(marca).toMatch(/WHERE ImportacaoId = @id AND Linha = @l/);
+  });
+  // #340 (30/12/2026): a linha com a situação conferida na prévia entra completa, como se a secretaria a tivesse completado
+  const COMPLETA = { SituacaoMembro: "EM_COMUNHAO", DataAdmissao: "2010-05-10", FormaAdmissao: "BATISMO" };
+  const ficha = () => mockConsultas.find((c) => /DECLARE @ocupada/.test(c.sql)).inputs;
+  test("a linha com a situação entra completa: a pendência ARROLAMENTO já resolvida, por quem importa, e a trilha diz", async () => {
+    cenario({ linhas: [linha(COMPLETA)], gravar: () => ({ ocupada: false, donoCpf: null }) });
+    await db.importarLote(POOL, QUEM, 7);
+    expect(ficha()).toMatchObject({ sit: "EM_COMUNHAO", adm: "2010-05-10", fa: "BATISMO" });
+    const pend = mockConsultas.filter((c) => /INSERT INTO FichasPendencias/.test(c.sql));
+    expect(pend).toHaveLength(1);
+    expect(pend[0].sql).toMatch(/N'ARROLAMENTO'.*N'RESOLVIDA', N'COMPLETADA', SYSUTCDATETIME\(\), @por/s);
+    expect(pend[0].inputs).toMatchObject({ m: 500, por: 1 });
+    const [t] = registrarAuditoriaEmLoteNaTransacao.mock.calls[0][2];
+    expect(t).toMatchObject({ acao: "Importou pessoa do sistema pago, já completada pela importação",
+      dadosDepois: { situacaoMembro: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2010-05-10" } });
+    expect(t.acao.length).toBeLessThanOrEqual(100);
+  });
+  test("o CPF tomado depois da prévia: a possível repetida entra a completar, com o aviso", async () => {
+    cenario({ linhas: [linha({ ...COMPLETA, Cpf: "52998224725" })], gravar: (i) => ({ ocupada: false, donoCpf: i.cpf ? 321 : null }) });
+    await db.importarLote(POOL, QUEM, 7);
+    const gravada = mockConsultas.filter((c) => /DECLARE @ocupada/.test(c.sql)).pop().inputs;
+    expect([gravada.cpf, gravada.sit]).toEqual([null, null]);
+    expect(pendencias().map((p) => p.tipo)).toEqual(["ARROLAMENTO", "REPETIDA"]);
+    expect(marcacao()[0].av).toBe("SITUACAO_REPETIDA");
+    expect(registrarAuditoriaEmLoteNaTransacao.mock.calls[0][2][0].acao).toBe("Importou pessoa do sistema pago");
+  });
+  test("a prévia guarda a situação conferida de cada linha", async () => {
+    mockRegras = [[/sp_getapplock/, [{ rc: 0 }]], [/FROM Congregacoes$/, [{ CongregacaoId: 3, Nome: "Vila Nova", Numero: 1, Ativa: true, ExcluidaEm: null }]],
+      [/ISNULL\(MAX\(MembroId\), 0\)/, [{ m: 2 }]], [/INSERT INTO ImportacoesMembros \(/, [{ ImportacaoId: 7 }]]];
+    const texto = ["MATRÍCULA;NOME;IGREJA;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA", "500;Ana de Mentira;Vila Nova;EM COMUNHÃO;10/05/2010;BATISMO",
+      "501;Bia de Mentira;Vila Nova;EM COMUNHÃO;;"].join("\r\n");
+    const r = await db.criarPrevia(await require("../db").getPool(), QUEM, { nomeArquivo: "a.csv", texto });
+    expect(r.resumo.situacoes).toEqual({ emComunhao: 1, semComunhao: 0, congregados: 0, aCompletar: 1 });
+    const gravadas = mockConsultas.find((c) => /INSERT INTO ImportacoesMembrosLinhas/.test(c.sql));
+    expect(JSON.parse(gravadas.inputs.j).map((l) => l.sit)).toEqual(["EM_COMUNHAO", null]);
   });
   test("a matrícula usada DEPOIS da prévia: a linha vira de número novo e vai para o FIM DA FILA (sem tomar a maior + 1 antes das outras do arquivo)", async () => {
     cenario({ linhas: [linha({ Cpf: "52998224725" }), linha({ Linha: 3, MatriculaArquivo: "501", Matricula: 501 })],
@@ -373,7 +408,8 @@ describe("o que fica nas linhas quando a importação termina", () => {
   const path = require("path");
   const T185 = fs.readFileSync(path.join(__dirname, "..", "..", "..", "sql", "migrations", "185_importacao_membros.sql"), "utf8");
   const bloco = T185.slice(T185.indexOf("CREATE TABLE dbo.ImportacoesMembrosLinhas"), T185.indexOf("CONSTRAINT PK_ImportacoesMembrosLinhas"));
-  const COLUNAS = [...bloco.matchAll(/^\s+(\w+)\s+(?:INT|NVARCHAR|BIT|NCHAR|CHAR|DATE)\b/gm)].map((m) => m[1]);
+  const T513 = fs.readFileSync(path.join(__dirname, "..", "..", "..", "sql", "migrations", "513_importacao_situacao.sql"), "utf8");
+  const COLUNAS = [...bloco.matchAll(/^\s+(\w+)\s+(?:INT|NVARCHAR|BIT|NCHAR|CHAR|DATE)\b/gm), ...T513.matchAll(/ImportacoesMembrosLinhas ADD (\w+) NVARCHAR/g)].map((m) => m[1]);
   const FICA_IMPORTADA = ["ImportacaoId", "Linha", "Acao", "Estado", "MatriculaArquivo", "Matricula", "NumeroNovo", "MotivoNumero", "MatriculaFinal", "RepetidaLinha",
     "RepetidaMembro", "Problemas", "Avisos", "Nome"];
   const FICA_FORA = ["ImportacaoId", "Linha", "Acao", "Estado", "Nome", "Problemas"];
@@ -386,9 +422,9 @@ describe("o que fica nas linhas quando a importação termina", () => {
     mockRegras.push([/SUM\(CASE WHEN Estado = N'IMPORTADA'/, [{ importadas: 1, fora: 1, numeroNovo: 0, possivelRepetida: 0, semCongregacao: 0 }]]);
   }
 
-  test("as 28 colunas da migração 185, cada uma numa lista", () => {
-    expect(COLUNAS).toHaveLength(28);
-    expect(COLUNAS).toEqual(expect.arrayContaining([...FICA_IMPORTADA, "Cpf", "Telefone", "Email", "NomeMae", "NomePai", "DataNascimento"]));
+  test("as 28 colunas da migração 185 e a da 513, cada uma numa lista", () => {
+    expect(COLUNAS).toHaveLength(29);
+    expect(COLUNAS).toEqual(expect.arrayContaining([...FICA_IMPORTADA, "SituacaoMembro", "Cpf", "Telefone", "Email", "NomeMae", "NomePai", "DataNascimento"]));
   });
   test("a importada fica só com a linha, a matrícula, o nome e a situação (e as marcas do resultado): CPF, celular, e-mail, mãe, pai, nascimento e o resto saem", async () => {
     concluir();
@@ -538,7 +574,7 @@ describe("a guarda dos dados da importação (a rotina diária)", () => {
   function cenarioGuarda({ previas = [], foraApagadas = [], limpas = [], politicas = {}, rc = 0, semTabela = false, sem187 = false, paradas = [], paradasDeFora = 0,
     ninguem = [] }) {
     mockRegras = [
-      [/OBJECT_ID\(N'dbo\.ImportacoesMembros', N'U'\) AS id, COL_LENGTH\(N'dbo\.ImportacoesMembros', N'UltimoLoteEm'\) AS col/,
+      [/OBJECT_ID\(N'dbo\.ImportacoesMembros', N'U'\) AS id, COL_LENGTH\(N'dbo\.ImportacoesMembrosLinhas', N'SituacaoMembro'\) AS col/,
         [{ id: semTabela ? null : 1234, col: semTabela || sem187 ? null : 4 }]],
       [/FROM PoliticasRetencao/, (i) => (politicas[i.c] ? [{ DiasRetencao: politicas[i.c] }] : [])],
       [/sp_getapplock/, [{ rc }]],
@@ -707,7 +743,7 @@ describe("a guarda dos dados da importação (a rotina diária)", () => {
     expect(mockConsultas.some((c) => /sp_getapplock|DELETE/.test(c.sql))).toBe(false);
     expect(mockTx).toEqual([]);
   });
-  test("a base com a 185 e sem a 187 (as bases dos roteiros de antes do G2): a rotina não faz nada e não falha", async () => {
+  test("a base com a 185 e sem a 513 (as bases dos roteiros de antes da #340): a rotina não faz nada e não falha", async () => {
     cenarioGuarda({ previas: [12], paradas: [{ ImportacaoId: 9, Resumo: "{}" }], sem187: true });
     expect(await db.aplicarRetencao(POOL_G)).toEqual({ previasDescartadas: 0, linhasForaApagadas: 0, linhasLimpas: 0, diasPrevia: 7, diasFora: 90 });
     expect(mockConsultas.some((c) => /sp_getapplock|DELETE|UltimoLoteEm </.test(c.sql))).toBe(false);

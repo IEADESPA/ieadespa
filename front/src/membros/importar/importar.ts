@@ -26,6 +26,8 @@ export interface ResumoImportacao {
   readonly possivelRepetida: number;
   /** as linhas que ficam de fora por falta de congregação (G3, decisão dele de 24/11/2026: sem congregação não há importação) */
   readonly semCongregacao: number;
+  /** #340: quantos entram já completos e quantos a completar; só quando a planilha traz a coluna da situação */
+  readonly situacoes?: { readonly emComunhao: number; readonly semComunhao: number; readonly congregados: number; readonly aCompletar: number };
   readonly separador: string;
   readonly colunas: { readonly lista: readonly ColunaArquivo[]; readonly escolhidas: boolean };
   readonly avisosGerais: readonly { readonly codigo: string; readonly texto: string }[];
@@ -141,6 +143,20 @@ export type FiltroLista = "acertar" | "repetidas" | "problemas";
 export function resumoDaTela(r: ResumoImportacao | null | undefined): r is ResumoImportacao {
   return !!r && !!r.quadros && !!r.colunas && Array.isArray(r.colunas.lista);
 }
+
+/** #340: o aviso do arrolamento na prévia: quantos entram já completos (a situação veio na planilha) e quantos a completar */
+export function fraseDoArrolamento(r: ResumoImportacao): string {
+  const s = r.situacoes;
+  const completas = s ? s.emComunhao + s.semComunhao + s.congregados : 0;
+  if (!s || !completas) return "Todos entram com a pendência “completar o arrolamento” e sem voto até completar.";
+  return `${completas === 1 ? "1 ficha entra já completa" : `${numero(completas)} fichas entram já completas`}: ${numero(s.emComunhao)} em comunhão, ${numero(s.semComunhao)} sem comunhão e `
+    + `${s.congregados === 1 ? "1 congregado" : `${numero(s.congregados)} congregados`}. `
+    + (s.aCompletar === 0 ? "Nenhuma fica a completar."
+      : `${s.aCompletar === 1 ? "1 entra" : `${numero(s.aCompletar)} entram`} com a pendência “completar o arrolamento” e sem voto até completar.`);
+}
+/** a segunda frase do aviso (notebook), quando a planilha trouxe a situação */
+export const notaDaSituacao = (r: ResumoImportacao | null | undefined): string | undefined =>
+  r?.situacoes ? "Para votar, continuam valendo os 18 anos e os 90 dias de entrada. O cargo não vem na planilha." : undefined;
 
 const BASE = "/importacao-membros";
 export const lerEstado = (): Promise<Resultado<EstadoImportacao>> => pedir<EstadoImportacao>(BASE);

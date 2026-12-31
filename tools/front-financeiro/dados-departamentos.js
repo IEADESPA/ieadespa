@@ -1,6 +1,6 @@
 // dados-departamentos.js — a API simulada dos centros de custo dos departamentos e das secretarias (issue #86; financeiro/centros-custo/departamentos,
 // livro, entrada, saida, estornar e comprovante-movimento) para o navegador.js e as fotos do construído. Tudo de mentira: sexta, 15/01/2027, 16h40;
-// os 8 centros gerais do catálogo, cada um com o saldo de abertura (o da União de Homens negativo; o do Ministério de Família zero, sem
+// os 8 centros gerais do catálogo, cada um com o saldo anterior (o da União de Homens negativo; o do Ministério de Família zero, sem
 // linha) e alguns lançamentos de janeiro (um estornado). Os textos saem da REGRA DE VERDADE (api/shared/finCentros.js); o formato das respostas é o
 // de api/shared/finCentrosDb.js. Lançar e estornar mudam o estado da página (o que o servidor faria). Só a Geral e o Conselho Fiscal veem; só a
 // Geral lança (os outros: 403, como a rota). opcoes.ataque: um nome e uma descrição com HTML (a tela escapa); opcoes.livroLongo: 46 linhas no
@@ -25,7 +25,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
   const centros = new Map(CATALOGO.map(([id, sigla, nome, tipo]) => [id, { id, sigla, nome: opcoes.ataque && id === 36 ? `Ação ${ATAQUE}` : nome, tipo, ativo: !(opcoes.fechado && id === 34) }]));
   let proximo = 500;
   const mov = (centro, dia, tipo, valor, extra = {}) => ({ id: proximo++, centro, dia, tipo, valor, categoria: null, descricao: null, arquivo: null, estornoDe: null, ...extra });
-  // os saldos de abertura (o zero não entra no livro) e os lançamentos de janeiro
+  // o saldo anterior no tipo antigo (ABERTURA), que a tela mostra como "Saldo anterior" (#339; o zero não entra no livro), e os lançamentos de janeiro
   const movimentos = [
     mov(31, "2027-01-01", "ABERTURA", c(850)), mov(32, "2027-01-01", "ABERTURA", c(3400.5)), mov(33, "2027-01-01", "ABERTURA", c(2100)),
     mov(34, "2027-01-01", "ABERTURA", -c(150)), mov(35, "2027-01-01", "ABERTURA", c(12800)), mov(36, "2027-01-01", "ABERTURA", c(1950)),
@@ -48,7 +48,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
     for (let i = 0; i < 39; i++) movimentos.push(mov(32, `2027-01-${String(2 + (i % 12)).padStart(2, "0")}`, "ENTRADA", c(10 + i), { categoria: "OFERTA_CULTO", descricao: `culto ${i + 1}` }));
   }
   const estornado = (m) => movimentos.some((x) => x.tipo === "ESTORNO" && x.estornoDe === m.id);
-  // o livro começa no saldo de abertura (sempre em primeiro, como o servidor), depois por dia e por lançamento
+  // o livro começa no saldo anterior (sempre em primeiro, como o servidor), depois por dia e por lançamento
   const primeiro = (m) => (m.tipo === "ABERTURA" ? 0 : 1);
   const doCentro = (id) => movimentos.filter((m) => m.centro === id).sort((a, b) => primeiro(a) - primeiro(b) || (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
   const saldoDe = (id) => doCentro(id).reduce((t, m) => t + m.valor, 0);

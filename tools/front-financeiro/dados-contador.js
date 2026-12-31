@@ -32,7 +32,7 @@ const DIARIO = [
   { dia: "2027-02-01", tipo: "Despesas congregacionais", historico: "Despesas congregacionais de Vila Nova (janeiro de 2027)", onde: "Vila Nova", entrada: 0, saida: c(1250), entreCentros: 0 }
 ];
 const RAZAO = [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: c(11256.9), linhas: [
-  { dia: "2027-01-01", tipo: "Saldo de abertura", historico: "Saldo de abertura", valor: c(10000), saldo: c(10000) },
+  { dia: "2027-01-01", tipo: "Saldo anterior", historico: "Saldo anterior", valor: c(10000), saldo: c(10000) },
   { dia: "2027-01-12", tipo: "Rateio", historico: "Rateio dos repasses de 11/01", valor: c(2102.4), saldo: c(12102.4) },
   { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", valor: -c(845.5), saldo: c(11256.9) }] }];
 

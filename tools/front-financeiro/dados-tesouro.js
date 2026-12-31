@@ -5,7 +5,7 @@
 // (R$ 295.616,74 nos 3 centros). Os textos e as recusas saem da REGRA DE VERDADE (api/shared/finTesouro.js e finCentros.js); o formato das
 // respostas é o de api/shared/finTesouroDb.js e finCentrosDb.js (o conjunto "tesouro"). Lançar e estornar mudam o estado da página. Só a Geral e o
 // Conselho Fiscal veem; só a Geral lança (os outros: 403, como a rota FinTesouro). opcoes.tesouroSemRateio: nenhum rateio hoje; opcoes.tesouroFalha:
-// a falha do servidor; opcoes.ataque: uma descrição com HTML (a tela escapa); opcoes.tesouroMuitas: 52 saídas hoje (o painel mostra as 50 mais novas).
+// a falha do servidor; opcoes.tesouroJaneiro: o começo do sistema (sexta, 15/01/2027), o saldo anterior já lançado e as primeiras entradas (#339); opcoes.ataque: uma descrição com HTML (a tela escapa); opcoes.tesouroMuitas: 52 saídas hoje (o painel mostra as 50 mais novas).
 "use strict";
 const path = require("path");
 const API = path.join(__dirname, "..", "..", "api", "shared");
@@ -16,8 +16,7 @@ const rateio = require(path.join(API, "finRateio.js"));
 const ATAQUE = '<img src=x onerror="__xss(1)">';
 const c = (reais) => Math.round(reais * 100);
 const AGORA_TESOURO = "2026-11-20T19:40:00Z";   // sexta, 20/11/2026, 16h40 em Brasília (o exemplo do desenho)
-const HOJE = "2026-11-20";
-const MES = "2026-11-01";
+const AGORA_TESOURO_JANEIRO = "2027-01-15T19:40:00Z";   // opcoes.tesouroJaneiro
 const POR_PAGINA = 40;
 const NAS_SAIDAS = 50;
 const IDS = { GERAL_PRESIDENTE: 901, GERAL_TESOURO: 902, GERAL_CONVENCAO: 903 };
@@ -30,6 +29,7 @@ const DE_HOJE = [["Cidade Jardim", 2160, "16 a 19/11"], ["Jardim das Oliveiras",
 const DE_12_11 = [["Vila Nova", 9994, "01 a 10/11"], ["Peniel", 6080, "01 a 08/11"], ["Cidade Jardim", 9596, "01 a 10/11"]];
 
 function apiTesouro(perfil, opcoes = {}) {
+  const janeiro = !!opcoes.tesouroJaneiro, HOJE = janeiro ? "2027-01-15" : "2026-11-20", MES = `${HOJE.slice(0, 7)}-01`;
   const estado = { pedidos: [] };
   const centros = new Map(Object.entries(IDS).map(([codigo, id]) => [id, { id, tipo: "GERAL", codigo, ativo: true, nome: tesouro.nomeDoCentro({ codigo }).nome }]));
   let proximo = 7000;
@@ -45,21 +45,28 @@ function apiTesouro(perfil, opcoes = {}) {
       }
     }
   }
-  ratear(rateio.numeroDoRateio(2026, 398), "2026-11-12", DE_12_11);
-  if (!opcoes.tesouroSemRateio) ratear(rateio.numeroDoRateio(2026, 412), HOJE, DE_HOJE);
-  // as saídas de hoje (o desenho: a energia, a mais nova, e o material de escritório, do Tesouro Geral)
-  movimentos.push(mov(902, HOJE, "SAIDA", -c(500), { descricao: "Material de escritório", arquivo: "cct-material.jpg" }));
-  movimentos.push(mov(902, HOJE, "SAIDA", -c(780), { descricao: opcoes.ataque ? `Energia ${ATAQUE}` : "Energia da Sede administrativa", arquivo: "cct-energia.jpg" }));
-  if (opcoes.tesouroMuitas) for (let i = 0; i < 50; i++) movimentos.push(mov(901, HOJE, "SAIDA", -c(1 + i), { descricao: `tarifa ${i + 1}`, arquivo: "cct-tarifa.jpg" }));
-  // os saldos de abertura: o que falta para os saldos do desenho (a 1ª linha do livro)
-  for (const id of Object.values(IDS)) {
-    const resto = movimentos.filter((m) => m.centro === id).reduce((t, m) => t + m.valor, 0);
-    movimentos.unshift(mov(id, "2026-11-01", "ABERTURA", SALDO_DO_DESENHO[id] - resto));
+  if (janeiro) {
+    for (const [id, reais] of [[901, 8420], [902, 12000], [903, 3150]]) movimentos.push(mov(id, "2027-01-04", "ENTRADA", c(reais), { categoria: "ANTERIOR", arquivo: "cct-extrato-dezembro.pdf" }));
+    movimentos.push(mov(902, "2027-01-08", "ENTRADA", c(85), { categoria: "OUTRA", descricao: "devolução da conta de energia" }));
+    ratear(rateio.numeroDoRateio(2027, 1), "2027-01-12", [["Vila Nova", 1980, "01 a 11/01"], ["Peniel", 1140, "01 a 10/01"]]);
+    movimentos.push(mov(902, "2027-01-13", "SAIDA", -c(312.4), { descricao: "Internet da Sede administrativa", arquivo: "cct-internet.jpg" }));
+  } else novembro();
+  function novembro() {
+    ratear(rateio.numeroDoRateio(2026, 398), "2026-11-12", DE_12_11);
+    if (!opcoes.tesouroSemRateio) ratear(rateio.numeroDoRateio(2026, 412), HOJE, DE_HOJE);
+    // as saídas de hoje (o desenho: a energia, a mais nova, e o material de escritório, do Tesouro Geral)
+    movimentos.push(mov(902, HOJE, "SAIDA", -c(500), { descricao: "Material de escritório", arquivo: "cct-material.jpg" }));
+    movimentos.push(mov(902, HOJE, "SAIDA", -c(780), { descricao: opcoes.ataque ? `Energia ${ATAQUE}` : "Energia da Sede administrativa", arquivo: "cct-energia.jpg" }));
+    if (opcoes.tesouroMuitas) for (let i = 0; i < 50; i++) movimentos.push(mov(901, HOJE, "SAIDA", -c(1 + i), { descricao: `tarifa ${i + 1}`, arquivo: "cct-tarifa.jpg" }));
+    // o saldo anterior (#339): o que falta para os saldos do desenho (a 1ª linha do livro, em 01/11)
+    for (const id of Object.values(IDS)) {
+      const resto = movimentos.filter((m) => m.centro === id).reduce((t, m) => t + m.valor, 0);
+      movimentos.unshift(mov(id, "2026-11-01", "ENTRADA", SALDO_DO_DESENHO[id] - resto, { categoria: "ANTERIOR" }));
+    }
   }
 
   const estornado = (m) => movimentos.some((x) => x.tipo === "ESTORNO" && x.estornoDe === m.id);
-  const primeiro = (m) => (m.tipo === "ABERTURA" ? 0 : 1);
-  const doCentro = (id) => movimentos.filter((m) => m.centro === id).sort((a, b) => primeiro(a) - primeiro(b) || (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+  const doCentro = (id) => movimentos.filter((m) => m.centro === id).sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
   const saldoDe = (id) => doCentro(id).reduce((t, m) => t + m.valor, 0);
   const soma = (lista) => lista.reduce((t, m) => t + m.valor, 0);
 
@@ -67,7 +74,7 @@ function apiTesouro(perfil, opcoes = {}) {
   function painel() {
     const doRateio = (filtro) => movimentos.filter((m) => m.tipo === "RATEIO" && filtro(m));
     const parte = (lista, p) => soma(lista.filter((m) => m.parte === p));
-    const hojeR = doRateio((m) => m.dia === HOJE), mesR = doRateio((m) => m.dia >= MES && m.dia < "2026-12-01");
+    const hojeR = doRateio((m) => m.dia === HOJE), mesR = doRateio((m) => m.dia.startsWith(MES.slice(0, 7)));
     const hojeD = { presidente: parte(hojeR, "PRESIDENTE"), tesouro: parte(hojeR, "TESOURO"), fundo: parte(hojeR, "FUNDO"), dizimoPastor: parte(hojeR, "DIZIMO_PASTOR") };
     const total = { parteGeral: hojeD.presidente + hojeD.dizimoPastor + hojeD.tesouro + hojeD.fundo, ...hojeD, convencao: hojeD.fundo + hojeD.dizimoPastor };
     const parteDeHoje = { GERAL_PRESIDENTE: hojeD.presidente, GERAL_TESOURO: hojeD.tesouro, GERAL_CONVENCAO: total.convencao };
@@ -154,4 +161,4 @@ function apiTesouro(perfil, opcoes = {}) {
   return { estado, responder, movimentos };
 }
 
-module.exports = { apiTesouro, AGORA_TESOURO, IDS_DO_TESOURO: IDS };
+module.exports = { apiTesouro, AGORA_TESOURO, AGORA_TESOURO_JANEIRO, IDS_DO_TESOURO: IDS };

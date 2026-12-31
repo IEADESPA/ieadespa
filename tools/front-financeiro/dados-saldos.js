@@ -2,9 +2,9 @@
 // para o navegador.js e as fotos do construído. Os dados são os do desenho aprovado, todos de mentira:
 // - "r26" (quinta, 03/12/2026, r26-saldo-congregacoes): as 12 congregações da Área 2 do desenho (6 à vista e 6 numa linha), com o Pix, a espécie
 //   entregue e a parte da Geral de cada repasse conferido (a decisão de 11/12/2026: uma linha por repasse, no lugar do relatório de novembro do
-//   desenho; os valores do desenho, repartidos pelos repasses) de cada uma (sem o "Já era de Vila Nova": dali em diante é o saldo de abertura do r27; sem a conta de luz e a de água: a despesa
+//   desenho; os valores do desenho, repartidos pelos repasses) de cada uma (sem o "Já era de Vila Nova": dali em diante é o saldo anterior do r27; sem a conta de luz e a de água: a despesa
 //   paga pela Geral é da parte 8);
-// - "r27" (terça, 12/01/2027, r27-saldos-abertura, a congregação): Vila Nova com o saldo de abertura que vale (R$ 2.450,00) e o mês de janeiro.
+// - "r27" (terça, 12/01/2027, r27-saldos-abertura, a congregação): Vila Nova com o saldo anterior que vale (R$ 2.450,00) e o mês de janeiro.
 // - "r339" (domingo, 31/01/2027; a issue #339): a Área 2 do r26 com as datas em janeiro, onde a Geral lança o saldo anterior no caixa (e o estorna).
 // O extrato, a lista e os números saem da REGRA DE VERDADE (api/shared/finSaldos.js e finAbertura.js); o formato das respostas é o de
 // api/shared/finSaldosDb.js. opcoes.ataque: um nome com HTML (a tela escapa). opcoes.departamentos (em reais, com sinal; issue #86): o livro dos
@@ -54,7 +54,7 @@ const AREA1 = [{ id: 1, nome: "Congregação Sede" }, { id: 2, nome: "Betel" }, 
   .map((x) => ({ ...x, comEla: 0, atrasado: false, livro: { abertura: null, pix: [], entregas: [], partes: [] } }));
 const AREAS = [{ id: 1, nome: "Área 1", lista: AREA1 }, { id: 2, nome: "Área 2", lista: AREA2 }];
 
-// o r27 (a congregação, janeiro de 2027): o saldo de abertura que vale é a 1ª linha
+// o r27 (a congregação, janeiro de 2027): o saldo anterior que vale é a 1ª linha
 const ABERTURA_VILA = { situacao: "VALE", valor: c(2450), arquivo: "planilha-2026-vila-nova.pdf", lancadoEm: "2027-01-05", estornadoEm: null,
   devolvidoEm: null, motivo: null };
 const VILA_R27 = { id: 12, nome: "Vila Nova", comEla: c(260), atrasado: false, livro: {

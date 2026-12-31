@@ -9,7 +9,7 @@ const fs = require("fs");
 const path = require("path");
 const { semCortes } = require("./cortes.js");
 const { AGORA_DEPARTAMENTOS } = require("./dados-departamentos.js");
-const { AGORA_TESOURO } = require("./dados-tesouro.js");
+const { AGORA_TESOURO, AGORA_TESOURO_JANEIRO } = require("./dados-tesouro.js");
 const { AGORA_SALDOS } = require("./dados-saldos.js");
 
 module.exports = async function provarSaldoAnterior(f) {
@@ -163,9 +163,24 @@ module.exports = async function provarSaldoAnterior(f) {
     if (aparelho === "celular") await clicar(s.page, "Lançar uma entrada ou uma saída");
     await clicar(s.page, "Saldo anterior", PILULAS);
     ok((await aviso(s.page)).startsWith("Já há um saldo anterior aqui: R$ 1.000,00"), `${nome}: o segundo só avisa`);
-    await foto(s, `tesouro-${aparelho}`);
+    await foto(s, `tesouro-aviso-${aparelho}`);
     await clicar(s.page, "Uma saída", PILULAS);
     ok(!(await aviso(s.page)) && (await cartao(s.page)).includes("O que foi pago*"), `${nome}: a saída, sem o aviso`);
+    await fechar(s, nome);
+  }
+
+  // o livro em janeiro de 2027: o saldo anterior já lançado e as primeiras entradas; ninguém lê "saldo de abertura"
+  for (const aparelho of ["notebook", "celular"]) {
+    const nome = `tesouro em janeiro, ${aparelho}`;
+    const s = await abrir("geral", aparelho, { agora: AGORA_TESOURO_JANEIRO, tesouroJaneiro: true, tesouroSemRateio: true });
+    await irItem(s, "Relatórios", "Situação do tesouro");
+    await abrirItem(s, ".centro", "Tesouro Geral");
+    const t = await textoTela(s.page), linhas = await s.page.evaluate(() => document.querySelectorAll("#financeiroRaiz .abr").length);
+    const partes = ["Saldo anterior", "+ 12.000,00", "devolução da conta de energia", "+ 85,00", "Internet da Sede administrativa", "− 312,40"].map((x) => t.indexOf(x));
+    ok(partes.every((x, i) => x >= 0 && (!i || x > partes[i - 1])) && !linhas, `${nome}: o saldo anterior primeiro, depois as entradas e a saída, por dia`, t.slice(0, 1200));
+    ok(!/abertura/i.test(await s.page.evaluate(() => document.body.innerText)), `${nome}: nada fala em saldo de abertura`);
+    // sem a prova das larguras: o nome comprido do rateio já saía com reticências no livro do tesouro, antes da #339
+    await foto(s, `tesouro-${aparelho}`);
     await fechar(s, nome);
   }
 

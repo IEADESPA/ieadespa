@@ -1,7 +1,7 @@
 // prova-saldos.js — a prova do saldo de cada congregação na Geral (parte 7: r26-saldo-congregacoes op. 1; a tela da congregação é a do
-// r27-saldos-abertura, com o saldo de abertura como a 1ª linha e o cartão dele) no Edge sem tela, com a CSP final. Chamada pelo navegador.js
+// r27-saldos-abertura, com o saldo anterior como a 1ª linha e o cartão dele) no Edge sem tela, com a CSP final. Chamada pelo navegador.js
 // (SO=saldos), que passa as ferramentas. Os dados são de mentira (dados-saldos.js, a regra de verdade do servidor): quinta, 03/12/2026, 10h40,
-// a Área 2 com 12 congregações; e terça, 12/01/2027, 11h00, Vila Nova com o saldo de abertura que vale.
+// a Área 2 com 12 congregações; e terça, 12/01/2027, 11h00, Vila Nova com o saldo anterior que vale.
 // Prova o que a tela mostra em cada nível, no notebook e no celular, o que ela pede ao servidor, e que o nome com HTML fica texto.
 "use strict";
 const fs = require("fs");
@@ -214,8 +214,8 @@ module.exports = async function provarSaldos(f) {
   ok(JSON.stringify(buscas(s).slice(n1)) === JSON.stringify([{ congregacao: "14" }]), "área: escolher Bela Vista no seletor lê o extrato dela", buscas(s).slice(n1));
   t = await textoTela(s.page);
   ok(t.includes("Quanto Bela Vista tem na Geral como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40") && t.includes("O extrato de Bela Vista na Geral sem mês")
-    && t.includes("Como um extrato de banco, sem mês. Entra o Pix") && !t.includes("O saldo de abertura de Bela Vista"),
-    "área: a tela de Bela Vista antes do saldo de abertura (o r26: sem mês e a ajuda; sem o cartão)", t.slice(0, 500));
+    && t.includes("Como um extrato de banco, sem mês. Entra o Pix") && !t.includes("O saldo anterior de Bela Vista"),
+    "área: a tela de Bela Vista antes do saldo anterior (o r26: sem mês e a ajuda; sem o cartão)", t.slice(0, 500));
   ok((await trilha(s.page)).includes("Bela Vista"), "área: o caminho no alto com Bela Vista", await trilha(s.page));
   await s.page.evaluate(() => { const b = [...document.querySelectorAll("#trilhaCasca button")].find((x) => x.textContent.trim() === "Saldo das congregações"); if (b) b.click(); });
   await calmo(s.page);
@@ -236,7 +236,7 @@ module.exports = async function provarSaldos(f) {
   ok(r && r.busca.congregacao === "17" && t.includes("Boa Esperança · o extrato"), "área celular: tocar abre o extrato", t.slice(0, 300));
   await fechar(s, "saldo área (celular)");
 
-  // ================= a congregação (o r27: janeiro de 2027, com o saldo de abertura) =================
+  // ================= a congregação (o r27: janeiro de 2027, com o saldo anterior) =================
   s = await abrir("local", "notebook", R27);
   await abrirGrupo(s.page);
   ok((await temItem(s.page, "Caixa da congregação")) && !(await temItem(s.page, "Saldo das congregações")), "local: \"Caixa da congregação\" no menu (o r27)");
@@ -245,18 +245,18 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.includes("O caixa de Vila Nova o saldo dos comprovantes na Geral, antes do repasse, como um extrato de banco · terça, 12/01/2027") && /A sua congregação Vila Nova/.test(t),
     "local: o título, a linha de baixo e o cadeado \"A sua congregação\"", t.slice(0, 260));
-  ok(t.includes("O extrato de Vila Nova na Geral começa no saldo de abertura É nosso, na Geral R$ 8.180,00 a Geral não pode gastar Com a congregação R$ 260,00"),
+  ok(t.includes("O extrato de Vila Nova na Geral começa no saldo anterior É nosso, na Geral R$ 8.180,00 a Geral não pode gastar Com a congregação R$ 260,00"),
     "local: as duas caixas (\"É nosso\")", t.slice(0, 500));
-  ok(t.includes("Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura lançado pela Tesouraria Geral 2.450,00 R$ 2.450,00 02 a 08/01 Pix na conta geral 9 Pix lançados + 2.140,00 R$ 4.590,00")
+  ok(t.includes("Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo anterior lançado pela Tesouraria Geral 2.450,00 R$ 2.450,00 02 a 08/01 Pix na conta geral 9 Pix lançados + 2.140,00 R$ 4.590,00")
     && t.includes("10/01 Espécie entregue Rute Santos · recibo 2027-0007 + 2.980,00 R$ 7.570,00") && t.includes("11 e 12/01 Pix na conta geral 3 Pix lançados + 610,00 R$ 8.180,00"),
-    "local: o extrato com a coluna do dia, o saldo de abertura na 1ª linha", t.slice(300, 1100));
+    "local: o extrato com a coluna do dia, o saldo anterior na 1ª linha", t.slice(300, 1100));
   d = await destaques(s.page);
-  ok(d.length === 1 && d[0].startsWith("abr: 01/01 Saldo de abertura"), "local: o saldo de abertura em destaque", d);
-  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
-    "local: o cartão do saldo de abertura", t.slice(-500));
+  ok(d.length === 1 && d[0].startsWith("abr: 01/01 Saldo anterior"), "local: o saldo anterior em destaque", d);
+  ok(t.includes("O saldo anterior de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
+    "local: o cartão do saldo anterior", t.slice(-500));
   await fechar(s, "saldo local (notebook)");
 
-  // a congregação antes do saldo de abertura (o r26: dezembro de 2026)
+  // a congregação antes do saldo anterior (o r26: dezembro de 2026)
   s = await abrir("local", "notebook", R26);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
@@ -265,7 +265,7 @@ module.exports = async function provarSaldos(f) {
     && t.includes("10/11 Parte da Geral · repasse 01 a 09/11 recibo nº 2026-0412 − 3.420,00 R$ 2.280,00")
     && t.includes("30/11 Parte da Geral · repasse 20 a 30/11 recibo nº 2026-0461 − 2.190,00 R$ 6.228,00") && !t.includes("Relatório de novembro")
     && t.includes("Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação.") && t.endsWith("Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.")
-    && !t.includes("O saldo de abertura de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
+    && !t.includes("O saldo anterior de"), "local r26: o extrato sem mês e a ajuda ao lado (sem o cartão)", t.slice(0, 400));
   ok(!(await cortados(s.page)).length, "local r26: o título da parte da Geral inteiro, sem reticências", await cortados(s.page));
   await fechar(s, "saldo local r26 (notebook)");
 
@@ -294,12 +294,12 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · lançado pela Tesouraria Geral 2.450,00"),
-    "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
+  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo anterior 01/01 · lançado pela Tesouraria Geral 2.450,00"),
+    "local celular: as caixas curtas e o extrato, o saldo anterior primeiro", t.slice(0, 300));
   ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && !t.includes("Quem lança é a Tesouraria Geral"),
-    "local celular: quem trouxe a espécie, sem mandar lançar o saldo de abertura", t.slice(-300));
-  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
-    "local celular: o cartão do saldo de abertura (#163)", t.slice(-900));
+    "local celular: quem trouxe a espécie, sem mandar lançar o saldo anterior", t.slice(-300));
+  ok(t.includes("O saldo anterior de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
+    "local celular: o cartão do saldo anterior (#163)", t.slice(-900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato e o cartão`); }
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Caixa da congregação"), "local celular: \"Caixa da congregação\" na barra do alto");
   await fechar(s, "saldo local (celular)");
@@ -321,7 +321,7 @@ module.exports = async function provarSaldos(f) {
     && t.includes("12/02 Luz · conta de janeiro · comum · a Geral pagou inteira o caixa ficou negativo: recompõe com o que entrar − R$ 180,00 −R$ 30,00"), "r38 local: a reposta e a paga inteira, com o caixa negativo", t.slice(300, 1100));
   ok(t.includes("A comum sai deste caixa no dia em que é paga; a fixa sai do repasse, antes de dividir. A fixa (o aluguel) é tirada do que a congregação arrecadou, e só o resto se divide: 60% da Geral e 40% da congregação.") && t.includes("O caixa de Vila Nova a recompor Tinha em 12/02 R$ 150,00 A luz, paga inteira pela Geral − R$ 180,00 O caixa hoje −R$ 30,00 Recompõe sozinho"),
     "r38 local: o aviso e o cartão do caixa ao lado", t.slice(-1500));
-  ok(t.includes("O extrato de Vila Nova na Geral") && t.includes("O saldo de abertura de Vila Nova"), "r38 local: o extrato inteiro e o saldo de abertura continuam embaixo");
+  ok(t.includes("O extrato de Vila Nova na Geral") && t.includes("O saldo anterior de Vila Nova"), "r38 local: o extrato inteiro e o saldo anterior continuam embaixo");
   await foto(s, "saldo-local-1280");
   await fechar(s, "r38 local (notebook)");
   s = await abrir("local", "celular", R38);

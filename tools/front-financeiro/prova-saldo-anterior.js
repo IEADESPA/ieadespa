@@ -3,6 +3,7 @@
 // caso "r339" e dados-contador.js, com a regra de verdade do servidor). Prova, no notebook e no celular:
 // - a mesma entrada nos 3 lugares (o departamento, o centro do tesouro e o caixa da congregação): "Saldo anterior" pronto, sem perguntar de onde veio;
 // - o que a tela manda, o aviso de que já há um (sem travar), a linha nova e o estorno com o motivo;
+// - a "Outra entrada" escrita "Saldo anterior": a tela diz que vai entrar como saldo anterior; o estorno que deixa o caixa negativo avisa, sem travar;
 // - "Entrou em janeiro" sem ele; no contador, a linha à parte do superávit; a área e a congregação veem a linha e não lançam nem estornam.
 "use strict";
 const fs = require("fs");
@@ -55,6 +56,14 @@ module.exports = async function provarSaldoAnterior(f) {
   async function nasLarguras(s, nome) {
     for (const w of [360, 412, 390]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `${nome}, ${w}`); }
   }
+  const DE_ONDE = "#financeiroRaiz section.acao input.texto", VAI_COMO = "Vai entrar como saldo anterior: não conta como receita.";
+  async function deOnde(page, texto) {
+    const el = await page.$(DE_ONDE);
+    await el.evaluate((e) => { e.focus(); e.select(); });
+    await page.keyboard.press("Backspace");
+    if (texto) await el.type(texto);
+    await calmo(page);
+  }
   /** lança o saldo anterior no cartão aberto e devolve o que foi ao servidor */
   async function lancar(s, rota, valor) {
     const antes = pedidos(s.api, `${rota}/entrada`, "POST").length;
@@ -81,6 +90,13 @@ module.exports = async function provarSaldoAnterior(f) {
     ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada.", `${nome}: sem o tipo, a tela recusa`);
     await clicar(s.page, "Outra entrada", PILULAS);
     ok((await cartao(s.page)).includes("De onde veio*"), `${nome}: a outra entrada pede de onde veio`);
+    await deOnde(s.page, "devolução de saldo");
+    ok(!(await aviso(s.page)), `${nome}: a devolução de saldo é outra entrada, sem aviso`);
+    await deOnde(s.page, "saldo  Anterior");
+    ok((await aviso(s.page)) === VAI_COMO, `${nome}: escrito "saldo anterior", a tela diz como vai entrar`, await aviso(s.page));
+    if (cel) await nasLarguras(s, `${nome}, a outra entrada escrita saldo anterior`);
+    await foto(s, `congregacao-outra-${aparelho}`);
+    await deOnde(s.page, "");
     await clicar(s.page, "Saldo anterior", PILULAS);
     ok(!(await cartao(s.page)).includes("De onde veio") && !(await aviso(s.page)), `${nome}: o saldo anterior não pede de onde veio; o primeiro, sem aviso`);
     await clicar(s.page, "Lançar a entrada");
@@ -101,12 +117,16 @@ module.exports = async function provarSaldoAnterior(f) {
     await clicar(s.page, "Lançar uma entrada");
     await clicar(s.page, "Saldo anterior", PILULAS);
     ok((await aviso(s.page)) === "Já há um saldo anterior aqui: R$ 850,00, em 31/01. Confira antes de lançar outro.", `${nome}: o segundo só avisa`, await aviso(s.page));
+    await clicar(s.page, "Outra entrada", PILULAS);
+    await deOnde(s.page, "Saldo de dezembro");
+    ok((await aviso(s.page)) === `${VAI_COMO} Já há um saldo anterior aqui: R$ 850,00, em 31/01. Confira antes de lançar outro.`, `${nome}: escrito na outra entrada, os dois avisos`, await aviso(s.page));
+    await deOnde(s.page, "");
     await clicar(s.page, "Cancelar");
     ok(!(await cartao(s.page)), `${nome}: cancelar fecha o cartão`);
     // o estorno
     ok(await clicar(s.page, "estornar"), `${nome}: a linha tem o "estornar"`);
     c = await cartao(s.page);
-    ok(c.startsWith(cel ? "Estornar Saldo anterior 31/01" : "Estornar Vila Nova Saldo anterior 31/01") && c.includes("− 850,00"), `${nome}: o cartão do motivo mostra a linha e o que sai`, c);
+    ok(c.startsWith(cel ? "Estornar Saldo anterior 31/01" : "Estornar Vila Nova Saldo anterior 31/01") && c.includes("− 850,00") && !(await aviso(s.page)), `${nome}: o cartão do motivo mostra a linha e o que sai`, c);
     await clicar(s.page, "Estornar com o motivo");
     ok((await erroNaTela(s.page)) === "Diga o motivo do estorno.", `${nome}: sem o motivo, a tela recusa`);
     await (await s.page.$("#financeiroRaiz section.acao textarea")).type("era de outra congregação");
@@ -123,6 +143,23 @@ module.exports = async function provarSaldoAnterior(f) {
       await calmo(s.page);
       ok((await textoTela(s.page)).includes("Vila Nova · o extrato") && !(await cartao(s.page)), `${nome}: o voltar fecha o cartão e mostra o extrato`);
     }
+    await fechar(s, nome);
+  }
+  // o estorno que deixa o caixa negativo: a entrada maior do que o caixa tem hoje sem ela
+  for (const aparelho of ["notebook", "celular"]) {
+    const nome = `estorno que deixa negativo, ${aparelho}`;
+    const s = await abrir("geral", aparelho, { ...R339, entradas: [{ id: 8002, congregacao: 12, tipo: "ESTORNO", categoria: null, dia: "2027-01-26", titulo: "Estorno", detalhe: "teste", valor: -800000 },
+      { id: 8001, congregacao: 12, tipo: "ENTRADA", categoria: "ANTERIOR", dia: "2027-01-25", titulo: "Saldo anterior", valor: 85000 }] });
+    await irItem(s, "Contas e bancos", "Saldo das congregações");
+    if (aparelho === "celular") await abrirItem(s, ".lista-cel .lc", "Vila Nova");
+    await clicar(s.page, "estornar");
+    ok((await aviso(s.page)) === "Com o estorno, o saldo fica negativo: − R$ 772,00. Confira antes.", `${nome}: avisa antes`, [await aviso(s.page), (await textoTela(s.page)).slice(0, 900)]);
+    if (aparelho === "celular") await nasLarguras(s, nome);
+    await foto(s, `congregacao-estorno-negativo-${aparelho}`);
+    await (await s.page.$("#financeiroRaiz section.acao textarea")).type("valor errado");
+    await clicar(s.page, "Estornar com o motivo");
+    ok(!!(await esperarPedido(s.api, `${SALDOS}/estornar`, "POST", 0)), `${nome}: e não trava`);
+    await assentar(s.page);
     await fechar(s, nome);
   }
   // a área e a congregação: veem a linha, sem lançar nem estornar

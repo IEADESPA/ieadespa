@@ -10,6 +10,8 @@
 // - as recusas (valor vazio, zero ou negativo, dia de 2026, futuro, categoria, centro de outro conjunto, lixo) e quem não pode (a área, a congregação,
 //   o Conselho Fiscal, sem permissão, sem sessão), sem gravar nada; o estorno (motivo, 428, uma vez só) e o comprovante;
 // - o Conselho Fiscal confere as notas e fecha janeiro: depois nada entra nem se estorna; o contador: separado, fora das receitas e do diário.
+// - o portão: a "Outra entrada" escrita "Saldo anterior" (nos 3 conjuntos) entra como saldo anterior, fora do "Entrou em janeiro" e da receita do
+//   contador; a devolução de saldo não; o aviso olha o saldo antigo; o estorno que deixa negativo passa; quem só vê não recebe a linha estornável.
 // Dados de mentira.
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-30T15:00:00Z");
@@ -32,10 +34,11 @@ const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003, CENTRAL = 1, VILA_NOVA =
 const ANA = 7900201, CF_ANA = 7900911, CF_PAULO = 7900912, CF_SERGIO = 7900913;
 const PNG = { tipo: "image/png", nome: "extrato.png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" };
 
-let geral, semFator, local, area, semPermissao, conselheiro;
+let geral, soVe, semFator, local, area, semPermissao, conselheiro;
 function irPara(iso, rotulo) {
   RELOGIO.fixar(iso);
   geral = GERAL(TESOUREIRO_GERAL, ["financeiro"]);
+  soVe = GERAL(TESOUREIRO_GERAL, ["financeiro_ver"]);
   semFator = sessao(TESOUREIRO_GERAL, { via: "SENHA", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] });
   local = LIDER(TESOUREIRA_LOCAL, ["financeiro", "despesas"], ["Vila Nova E2E"]);
   area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");
@@ -227,6 +230,47 @@ const erroDe = async (texto) => { try { await q(texto); return null; } catch (e)
   ok(r.status === 201 && (await GET(HT, "livro", geral, { centro: CONVENCAO })).body.anterior.valor === 5000, "o segundo da Convenção estornado: o aviso volta ao primeiro", r.body);
   ok(/50239|já há saldo anterior/.test(await erroDe(VOLTA) || "") && (await trava()) === nova, "a volta B com saldo anterior lançado: para sem mexer em nada");
 
+  console.log("== o portão: a outra entrada escrita saldo anterior; o saldo antigo; o estorno negativo; quem só vê ==");
+  const noDepto = async () => (await GET(HC, "departamentos", geral, {})).body;
+  const entrouAntes = (await noDepto()).numeros[1].valor, anteriorAntes = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
+  for (const [nome, h, id, descricao, valor, cent, fica] of [["o tesouro", HT, TESOURO, "saldo de dezembro", "100,00", 10000, "saldo de dezembro"],
+    ["o departamento", HC, UMA, "  SÁLDO   anterior ", "40,00", 4000, null], ["a congregação", HS, VILA, "Saldo de abertura 2026", "60,00", 6000, "Saldo de abertura 2026"]]) {
+    r = await POST(h, "entrada", geral, saldo(id, valor, { categoria: "OUTRA", descricao }));
+    const g = await um(`SELECT Tipo, Categoria, Descricao, Valor FROM FinMovimentosCentro WHERE MovimentoId = ${Number(r.body.id)}`);
+    ok(r.status === 201 && g.Tipo === "ENTRADA" && g.Categoria === "ANTERIOR" && g.Descricao === fica && Math.round(Number(g.Valor) * 100) === cent, `${nome}: "Outra entrada" escrita "${descricao}" grava como saldo anterior`, [r.body, g]);
+  }
+  const resAgora = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
+  ok((await noDepto()).numeros[1].valor === entrouAntes, "\"Entrou em janeiro\" não muda");
+  ok(resAgora.saldoAnterior === anteriorAntes.saldoAnterior + 20000 && resAgora.totalReceitas === anteriorAntes.totalReceitas, "o contador: + R$ 200,00 no saldo anterior e nada na receita", [anteriorAntes, resAgora]);
+  r = await POST(HC, "entrada", geral, saldo(UMA, "1,00", { categoria: "OUTRA", descricao: "devolução de saldo da loja" }));
+  ok(r.status === 201 && (await noDepto()).numeros[1].valor === entrouAntes + 100, "a devolução de saldo continua outra entrada: conta no \"Entrou em janeiro\"", r.body);
+  ok((await POST(HC, "estornar", geral, { movimento: r.body.id, motivo: "só para a prova" })).status === 201, "e se estorna");
+  // o saldo antigo (o movimento ABERTURA), gravado direto: o aviso olha, e o estornado não conta
+  await q(`INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, CriadoPor) VALUES (${CENTRAL_CC}, 'ABERTURA', -380, '2027-01-01', N'Saldo de abertura (31/12/2026)', 1002)`);
+  const antigo = Number(await escalar(`SELECT MAX(MovimentoId) FROM FinMovimentosCentro WHERE CentroCustoId = ${CENTRAL_CC} AND Tipo = 'ABERTURA'`));
+  const avisoDaCentral = async () => (await GET(HS, "", geral, { congregacao: CENTRAL })).body.congregacao.centro.anterior;
+  ok(JSON.stringify(await avisoDaCentral()) === JSON.stringify({ dia: "2027-01-01", valor: -38000 }), "o aviso olha também o saldo antigo", await avisoDaCentral());
+  await q(`INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, EstornoDeId, CriadoPor) VALUES (${CENTRAL_CC}, 'ESTORNO', 380, '2027-01-25', N'teste', ${antigo}, 1002)`);
+  ok((await avisoDaCentral()) === null, "estornado, o saldo antigo não avisa");
+  await q(`DELETE FROM FinMovimentosCentro WHERE EstornoDeId = ${antigo}; DELETE FROM FinMovimentosCentro WHERE MovimentoId = ${antigo}`);
+  // o estorno que deixa o centro no vermelho: a tela avisa, o servidor não trava
+  const noPresidente = await saldoDoCentro(PRESIDENTE);
+  r = await POST(HT, "saida", geral, { centro: PRESIDENTE, dia: "2027-01-25", valor: (noPresidente / 100).toFixed(2).replace(".", ","), descricao: "a prova do estorno", comprovante: PNG });
+  const PAGO = r.body.id;
+  ok(r.status === 201 && (await saldoDoCentro(PRESIDENTE)) === 0, "o Presidente gasta tudo o que tinha", r.body);
+  r = await POST(HT, "estornar", geral, { movimento: MOV[PRESIDENTE], motivo: "valor errado" });
+  ok(r.status === 201 && (await saldoDoCentro(PRESIDENTE)) === -20000, "o estorno do saldo anterior passa e o centro fica em − R$ 200,00", r.body);
+  ok((await POST(HT, "estornar", geral, { movimento: PAGO, motivo: "só para a prova" })).status === 201, "a saída da prova estornada");
+  r = await POST(HT, "entrada", geral, saldo(PRESIDENTE, "200,00"));
+  ok(r.status === 201 && (await saldoDoCentro(PRESIDENTE)) === noPresidente, "lançado de novo: o centro volta ao que tinha", r.body);
+  // quem só vê, o Conselho Fiscal e a Geral
+  const estornaveis = async (token) => [(await GET(HT, "livro", token, { centro: TESOURO })).body, (await GET(HC, "livro", token, { centro: UMA })).body]
+    .map((x) => x.linhas.filter((l) => l.estornavel).length);
+  const daGeral = await estornaveis(geral);
+  ok(daGeral.every((x) => x > 0) && (await estornaveis(soVe)).join() === "0,0" && (await estornaveis(conselheiro(CF_ANA))).join() === "0,0", "os livros: estornável só para a Geral que lança", daGeral);
+  const xVe = (await extrato(soVe)).body.congregacao, xGeral = (await extrato(geral)).body.congregacao, estornaNoExtrato = (x) => x.linhas.filter((l) => l.movimento && l.movimento.estornavel).length;
+  ok(estornaNoExtrato(xGeral) > 0 && estornaNoExtrato(xVe) === 0 && xVe.linhas.length === xGeral.linhas.length, "o extrato da congregação: quem só vê recebe as mesmas linhas, nenhuma estornável", xVe);
+
   irPara("2027-02-03T15:00:00Z", "03/02/2027: o Conselho Fiscal confere e fecha janeiro");
   r = await POST(HR, "mandar", local, { vaiLevar: "0,00", ultimo: true });
   r = await POST(HR, "aceitar", geral, { id: r.body.id, entregue: "0,00" });
@@ -254,9 +298,9 @@ const erroDe = async (texto) => { try { await q(texto); return null; } catch (e)
 
   console.log("== o contador ==");
   const pacote = (await GET(HK, "pacote", geral, { ano: "2027" })).body, res = pacote.resultado;
-  ok(res.saldoAnterior === 260000, "o saldo anterior separado: os 5, já sem o estornado (R$ 2.600,00)", res);
+  ok(res.saldoAnterior === 280000, "o saldo anterior separado: os 5 e os 3 da outra entrada, já sem os estornados (R$ 2.800,00)", res);
   ok(res.totalReceitas === 55000 + 30000 && !JSON.stringify(res.receitas).includes("anterior"), "as receitas do ano: os recibos e a oferta do departamento, sem ele", res);
   ok(!pacote.diario.some((x) => /saldo anterior/i.test(`${x.tipo} ${x.historico}`)), "o livro diário não o traz");
-  ok(JSON.stringify(pacote.razao).includes("Saldo anterior") && pacote.balancetes[0].resultado.saldoAnterior === 260000, "o razão e o balancete de janeiro trazem");
+  ok(JSON.stringify(pacote.razao).includes("Saldo anterior") && pacote.balancetes[0].resultado.saldoAnterior === 280000, "o razão e o balancete de janeiro trazem");
   fim("e2e-339 (o saldo anterior como entrada comum)");
 })().catch((e) => { console.error("ERRO", e); ok(false, "o roteiro parou no meio", e.message); fim("e2e-339 (o saldo anterior como entrada comum)"); });

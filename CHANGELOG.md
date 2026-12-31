@@ -13,6 +13,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 30/12/2026
 
+- **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
+  e, para o membro, como e quando ela entrou, a ficha entra **já completa**, e a secretaria não precisa completar de novo. A tela da
+  importação diz, antes de gravar, quantas entram assim e quantas ficam a completar. A rua, o número, o complemento, o bairro, a cidade, a UF e o CEP
+  também entram, para quem tem. Para votar, continuam valendo os 18 anos e os 90 dias de entrada. A planilha sem essas colunas funciona como antes.
 - **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
   janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
   "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.

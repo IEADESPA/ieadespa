@@ -15,6 +15,7 @@ const estado = require("./finFechamentoMes");
 const { diaEHora } = require("./finAbertura");
 const centrosRegra = require("./finCentros");
 const tesouro = require("./finTesouro");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 const { emTransacao } = require("./transacaoCurta");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
@@ -129,14 +130,14 @@ async function dadosDoPacote(pedir, ano, fechados) {
   const antes = (await pedir().input("i", sql.Date, `${ano}-01-01`).query(`
     SELECT CentroCustoId, SUM(Valor) AS Saldo FROM FinMovimentosCentro WHERE DataMovimento < @i GROUP BY CentroCustoId`)).recordset;
   const saldosAntes = new Map(antes.map((x) => [Number(x.CentroCustoId), c(x.Saldo)]));
-  // os centros com movimento no ano ou saldo antes dele: os da Geral primeiro, depois os departamentos e as secretarias, depois os outros
+  // os centros com movimento no ano ou saldo antes dele: os da Geral primeiro, depois os outros (as congregações pelo número) e os departamentos
   const ids = [...new Set([...movimentos.map((x) => x.centroId), ...saldosAntes.keys()])];
   const centros = ids.length ? (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
     SELECT cc.CentroCustoId, COALESCE(d.Nome, g.Nome, cc.Nome) AS Nome FROM FinCentrosCusto cc LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
       LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId
     WHERE cc.CentroCustoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))
     ORDER BY CASE WHEN cc.Codigo IN (${DO_TESOURO}) THEN 0 WHEN cc.DepartamentoId IS NOT NULL THEN 2 ELSE 1 END,
-             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, COALESCE(d.Nome, g.Nome, cc.Nome), cc.CentroCustoId`)).recordset
+             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, ${ordemPorNumero("g")}, COALESCE(d.Nome, cc.Nome), cc.CentroCustoId`)).recordset
     .map((x) => ({ id: Number(x.CentroCustoId), nome: x.Nome })) : [];
   return { meses, repasses, despesas, movimentos, centros, saldosAntes, acertos: doAcerto.acertos, refeitos: doAcerto.refeitos };
 }

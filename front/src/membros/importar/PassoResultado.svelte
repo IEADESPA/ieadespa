@@ -9,7 +9,7 @@
   import { numero, plural } from "../../comum/formato";
   import Quadros from "./Quadros.svelte";
   import Arrolamento from "./Arrolamento.svelte";
-  import { baixarLista, diaMesHora, fraseDoResto, fraseForaApagada, notaForaAte, quandoCurto, type EstadoResto, type Guarda, type Importacao, type Quadro,
+  import { baixarLista, diaMesHora, fraseDoResto, fraseForaApagada, notaDaSituacao, notaForaAte, quandoCurto, type EstadoResto, type Guarda, type Importacao, type Quadro,
     type Retrato } from "./importar";
 
   interface Props {
@@ -89,7 +89,7 @@
 {/snippet}
 
 <Quadros {quadros} {celular} />
-<Arrolamento {celular} {forte} />
+<Arrolamento {celular} {forte} nota={notaDaSituacao(importacao.resumo)} />
 
 {#if restoTexto || descartadaResto}
   <section class="resto" class:pode={resto?.possivel}>

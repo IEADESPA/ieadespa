@@ -191,6 +191,26 @@ Ela roda no computador de quem tem a planilha. Não usa internet nem o banco, e 
 
 A conferência não vê o que já está no sistema. Por isso a prévia pode deixar algumas pessoas a mais de fora: as que já têm ficha.
 
+### As colunas da situação e do endereço (#340)
+
+São opcionais. A planilha sem elas entra como sempre: todos com o arrolamento a completar.
+
+| Coluna | O que se escreve |
+| --- | --- |
+| SITUAÇÃO | EM COMUNHÃO, SEM COMUNHÃO ou CONGREGADO |
+| DATA DE ENTRADA | dia/mês/ano, a data verdadeira. Congregado: vazia |
+| FORMA DE ENTRADA | BATISMO, CARTA, RECONCILIAÇÃO ou ACLAMAÇÃO. Congregado: vazia |
+| DATA DE BATISMO | dia/mês/ano, se houver |
+| RUA, NÚMERO, COMPLEMENTO | como estão ("S/N", "QD99 LT99") |
+| BAIRRO, CIDADE, UF | o bairro só entra com a cidade e a UF juntas (UF: PA) |
+| CEP | os 8 números |
+
+- **Entra completa** a ficha com a situação e, para o membro, com a data e a forma de entrada. **Faltou algo?** Entra a completar, com o
+  que veio, e a lista diz o motivo.
+- **A possível ficha repetida** entra sempre a completar: a secretaria confere antes.
+- **O endereço** não impede ninguém de entrar: a parte que não serve fica de fora, com aviso.
+- **Na prévia,** confira a frase "fichas entram já completas": os números batem com os da planilha?
+
 **Se a planilha precisar de correção**, siga esta ordem. **Nunca abra nem salve a planilha no Excel:** ele estraga o celular, o CPF e a
 data, a pessoa entra sem o dado, e os totais da prévia continuam iguais.
 

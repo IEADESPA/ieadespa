@@ -107,4 +107,14 @@ recebeu um bloco de volta. Depois, o código da `main` de agora (`e1c2e2be`), no
 livro, rastreio, planilha e repasse) sem erro e com os mesmos números, e lançar, mandar o repasse, devolver, entregar de novo e fechar o mês. Ficou
 confirmado que ele entrega o bloco **inteiro** quando se digita um recibo do meio.
 
-**Não foi provado:** a homologação deste pacote está em curso.
+**A homologação (31/12/2026):** no ar com a casca `v180` (DEPLOY OK no `05588358`), só com contas e dados fictícios.
+
+- Blocos, pela tela da Tesouraria Geral: **17/17**. O recibo do meio avisa na hora, a entrega vai ao livro como "pela metade" e o **Desfazer**
+  devolve o bloco. A congregação leva 403, igual para a entrega que existe e a que não existe.
+- Áreas e números, no notebook e no celular: **14/14**. Nenhum **Excluir**, nem na lista nem na ficha, e a rota de excluir e a de trazer de
+  volta respondem 405. A homologação não tem congregação fechada: o cartão **Fechadas** foi visto com uma fictícia posta só na resposta que o
+  navegador recebeu.
+- A prévia da importação: **9/9**, com os mesmos números de antes deste pacote (20 pessoas inventadas, 16 completas e 4 a completar). Foi
+  descartada no fim.
+
+**Não foi provado na homologação:** lançar recibos no bloco pela metade (provado no LocalDB) e a volta do código (ensaiada só no LocalDB).

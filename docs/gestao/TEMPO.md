@@ -111,3 +111,4 @@
 | 30/12/2026 | #333 | Nenhuma congregação se exclui: sai o "Excluir", com a rota e a numeração que descia (só a construção) | 1,0 | ~0,6 | −0,4 |
 | 30/12/2026 | #316 | O bloco pela metade na entrega de sempre, no lugar da tela reprovada (só a construção, pelas horas dos commits) | 2,0 | ~0,9 | −1,1 |
 | 31/12/2026 | #309 | O teste do pedido de código aceita a folga do temporizador do Node | 0,3 | ~0,1 | −0,2 |
+| 31/12/2026 | #316, #333, #309 | O pacote de 31/12: a junção, as provas, o PR #345, a homologação e o ensaio da volta (pelas horas dos commits) | — | ~1,2 | — |

@@ -48,7 +48,6 @@
   // mudar de área, fechar ou juntar (F10b, r35-mudar)
   import MudarDeArea from "./telas/MudarDeArea.svelte";
   import FecharOuJuntar from "./telas/FecharOuJuntar.svelte";
-  import ExcluirCongregacao from "./telas/ExcluirCongregacao.svelte";
   import Chegaram from "./telas/Chegaram.svelte";
 
   void lerInicio();
@@ -62,7 +61,7 @@
   // as telas de dentro de "Áreas e números" (F10): o caminho é "Estrutura › Áreas e números › …"
   const DE_AREAS = { nova: "Congregação nova", areaNova: "Área nova", trocarPastor: "Trocar o pastor" } as const;
   type TelaDeAreas = keyof typeof DE_AREAS;
-  type TelaDaMudanca = "mudar" | "juntar" | "excluir" | "chegaram";
+  type TelaDaMudanca = "mudar" | "juntar" | "chegaram";
   const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "tirar" | "vagos" | "virada" | "diretoria-do-ano" | "modeloNovo" | "guardados"
     | TelaDaAgenda | TelaDeAreas | TelaDaMudanca>, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
@@ -187,12 +186,11 @@
       // r35Nova / r36: "Estrutura › Áreas e números › Congregação nova" (e "› Área nova", "› Trocar o pastor")
       partes.push({ rotulo: ROTULOS.areas, ir: () => ir({ tela: "areas" }, true) }, { rotulo: DE_AREAS[r.tela] });
       titulo = DE_AREAS[r.tela];
-    } else if (r.tela === "mudar" || r.tela === "juntar" || r.tela === "excluir") {
-      // r35Mudar / r35Juntar: "Estrutura › Áreas e números › Recanto › Mudar de área" (a congregação volta à ficha); r35Numeros: "› A numeração nova"
+    } else if (r.tela === "mudar" || r.tela === "juntar") {
+      // r35Mudar / r35Juntar: "Estrutura › Áreas e números › Recanto › Mudar de área" (a congregação volta à ficha)
       partes.push({ rotulo: ROTULOS.areas, ir: () => ir({ tela: "areas" }, true) });
-      titulo = { mudar: "Mudar de área", juntar: "Fechar ou juntar", excluir: "Excluir" }[r.tela];
-      if (r.tela === "juntar" && nomeDaTela === "A numeração nova") titulo = nomeDaTela;
-      else if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar({ tela: "ficha", congregacaoId: r.congregacaoId, aba: "resumo" }) });
+      titulo = { mudar: "Mudar de área", juntar: "Fechar ou juntar" }[r.tela];
+      if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar({ tela: "ficha", congregacaoId: r.congregacaoId, aba: "resumo" }) });
       partes.push({ rotulo: titulo });
     } else if (r.tela === "chegaram") {
       // r35MuLocal: "Estrutura › Vila Nova › Chegaram de Monte Sião" (a congregação que recebeu volta à ficha)
@@ -263,7 +261,6 @@
         {:else if nav.rota.tela === "trocarPastor"}{@const r = nav.rota}<TrocarPastor areaId={r.areaId} celular={tela.celular} />
         {:else if nav.rota.tela === "mudar"}{@const r = nav.rota}<MudarDeArea congregacaoId={r.congregacaoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "juntar"}{@const r = nav.rota}<FecharOuJuntar congregacaoId={r.congregacaoId} celular={tela.celular} {onnome} />
-        {:else if nav.rota.tela === "excluir"}{@const r = nav.rota}<ExcluirCongregacao congregacaoId={r.congregacaoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "chegaram"}{@const r = nav.rota}<Chegaram congregacaoId={r.congregacaoId} celular={tela.celular} {onnome} />
         {:else}
           {@const rotulo = ROTULOS[nav.rota.tela]}

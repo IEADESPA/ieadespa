@@ -8,7 +8,7 @@
 //  - fechar e juntar na hora: todos os do rol passam, com o dízimo e o ponto de culto (quem saiu do rol fica); os cargos acabam (FECHAMENTO; o marcado
 //    para depois, no dia em que começaria), o acesso pelo cargo acaba e a sessão de quem tinha cargo CAI (a de quem fez fica); o que estava pendente é
 //    desfeito (a transferência, o pedido da agenda, o culto acrescentado) e o pedido de bairro passa para a que recebe; o nome do passado na trilha;
-//  - fechar NÃO MEXE na numeração (decisão de 30/12/2026): a fechada guarda o número dela e nenhuma outra desce (o que desce, só ao excluir: e2e-333);
+//  - fechar NÃO MEXE na numeração (decisão de 30/12/2026): a fechada guarda o número dela e nenhuma outra desce;
 //  - as travas: a que recebe também marcada para fechar e a que fecha marcada para receber, 409; "os que chegaram" para quem alcança a que recebeu (a de
 //    fora e a que não existe, o MESMO 404);
 //  - a rotina das 7h fecha a marcada (a sessão de quem tinha cargo cai também);

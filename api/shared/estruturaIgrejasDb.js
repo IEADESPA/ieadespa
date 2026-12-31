@@ -21,7 +21,6 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { criarDaCongregacao } = require("./finCentrosDb");
-const { GUARDA_NUMERO } = require("./estruturaNumeracaoDb");
 const { porNumero } = require("./ordemCongregacoes");
 
 const CIDADE = "Parauapebas", UF = "PA";
@@ -31,7 +30,6 @@ const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? Strin
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
 // o nome sem o número do catálogo antigo ("11 - Nova Jerusalém") e sem maiúscula, acento e espaço sobrando: "Nova Jerusalém" e "nova jerusalem" são o mesmo
 const nomeComparavel = (n) => String(n || "").replace(/^\s*\d+\s*-\s*/, "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-const EXCLUIDA = "Essa congregação está entre as excluídas. Em Áreas e números, use “Trazer de volta”.";
 const JA_EXISTE = "Já existe uma congregação com esse nome (maiúsculas, acentos e o número do catálogo não diferenciam). Escolha outro nome.";
 
 // os cargos que valem hoje, de uma vez: o pastor de cada área e o dirigente de cada congregação
@@ -46,16 +44,19 @@ async function cargosDeHoje(pool, nivel, cargo, hoje) {
   return mapa;
 }
 
-// os números em uso (os das abertas e os que as fechadas guardam; a excluída não guarda, #333), da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas, uma nova
-// e uma que volta, ou uma que sai, esperam uma pela outra)
-async function numerosOcupados(rq, { travar = false, cede = "" } = {}) {   // `cede`: veja CEDE em shared/estruturaNumeracaoDb.js
-  const r = await rq().query(`${cede}SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${GUARDA_NUMERO}`);
+// Quem GUARDA o número: a aberta e a fechada (decisão dele de 30/12/2026: a fechada continua com o número dela, e ninguém mais o usa). A que fechou antes desta
+// regra e já fez as outras descerem (RenumeradaEm) não guarda: outra já está com o número dela
+const GUARDA_NUMERO = `(c.Ativa = 1 OR (c.ExcluidaEm IS NULL AND NOT EXISTS (SELECT 1 FROM EstruturaMudancas mu
+      WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.RenumeradaEm IS NOT NULL)))`;
+// os números em uso, da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas esperam uma pela outra)
+async function numerosOcupados(rq, { travar = false } = {}) {
+  const r = await rq().query(`SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${GUARDA_NUMERO}`);
   return r.recordset.map((c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }));
 }
 
 // ---------- as áreas e os números (r35AreasGeral; só a Geral) ----------
 async function areasDaGeral(pool, hoje) {
-  const [areas, congs, pastores, dirigentes, acima, excluidas, fechadas, ocupados] = await Promise.all([
+  const [areas, congs, pastores, dirigentes, acima, fechadas, ocupados] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
     pool.request().query(`SELECT CongregacaoId, Nome, Numero, AreaId, AbertaEm FROM Congregacoes WHERE Ativa = 1`),
     cargosDeHoje(pool, "AREA", "Pastor de área", hoje),
@@ -63,9 +64,7 @@ async function areasDaGeral(pool, hoje) {
     // os níveis do Regimento acima da área (região, quadrante, distrito): ligados ou não (só este cartão da Geral fala deles)
     pool.request().query(`SELECT (SELECT COUNT(*) FROM Regioes WHERE Ativa = 1) + (SELECT COUNT(*) FROM Quadrantes WHERE Ativo = 1)
       + (SELECT COUNT(*) FROM Distritos WHERE Ativo = 1) AS Ligados`),
-    // as excluídas (#333): só aqui, para a Geral trazer de volta
-    pool.request().query(`SELECT CongregacaoId, Nome, Numero, ExcluidaEm FROM Congregacoes WHERE ExcluidaEm IS NOT NULL`),
-    // as fechadas, também a inativa de antes da tela de fechar (sem FechadaEm): guardam o número, e daqui a Geral as exclui
+    // as fechadas, também a inativa de antes da tela de fechar (sem FechadaEm): guardam o número
     pool.request().query(`SELECT CongregacaoId, Nome, Numero, FechadaEm FROM Congregacoes WHERE Ativa = 0 AND ExcluidaEm IS NULL`),
     numerosOcupados(() => pool.request())
   ]);
@@ -82,7 +81,6 @@ async function areasDaGeral(pool, hoje) {
     areas: lista,
     semArea: todas.filter((c) => !c.areaId).map(({ areaId, ...c }) => { void areaId; return c; }),
     niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 },
-    excluidas: excluidas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), excluidaEm: iso(c.ExcluidaEm) })).sort(porNumero),
     fechadas: fechadas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), fechadaEm: iso(c.FechadaEm) })).sort(porNumero)
   };
 }
@@ -130,9 +128,8 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
 
       // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
       const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
-      const existentes = (await rq().query(`SELECT Nome, Slug, ExcluidaEm FROM Congregacoes`)).recordset;
-      const mesmoNome = existentes.filter((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome));
-      if (mesmoNome.length) return recusa(409, mesmoNome.every((c) => c.ExcluidaEm) ? EXCLUIDA : JA_EXISTE);
+      const existentes = (await rq().query(`SELECT Nome, Slug FROM Congregacoes`)).recordset;
+      if (existentes.some((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome))) return recusa(409, JA_EXISTE);
       const slug = R.slugDe(d.nome, new Set(existentes.map((c) => c.Slug).filter(Boolean).map((s) => String(s).toLowerCase())));
 
       // o lugar no mapa e no site: o do ponto de culto que virou congregação; sem ele, o meio do bairro
@@ -397,5 +394,5 @@ async function avisosDaArea(pool, visao, areaIdRota, hoje) {
   };
 }
 
-module.exports = { areasDaGeral, numerosOcupados, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, encerrarPonto, aplicarPontosEncerrados, avisosDaArea, nomeComparavel,
+module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, encerrarPonto, aplicarPontosEncerrados, avisosDaArea, nomeComparavel,
   congregacaoNoAlcance };

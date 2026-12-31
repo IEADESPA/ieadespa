@@ -124,7 +124,8 @@ const saldoDoCentro = async (id) => Number(await escalar(`SELECT ISNULL(SUM(Valo
   await nenhumSaldo("no fim");
 
   const doContador = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
-  ok(JSON.stringify(doContador.receitas).includes("50000") && doContador.saldoAnterior === 0, "no pacote do contador, a \"Outra entrada\" é receita, mesmo com esse motivo: o separado é o tipo \"Saldo anterior\" (#339)", doContador);
+  ok(doContador.saldoAnterior === 50000 && doContador.totalReceitas === 55000 && !doContador.receitas.some((x) => /Departamentos/.test(x.rotulo)),
+    "no pacote do contador, a \"Outra entrada\" com esse motivo é o saldo anterior, separado, e não receita (#339)", doContador);
   r = await POST(HC, "entrada", geral, entradaDe(UMA, "2027-01-01"));
   ok(r.status === 409, "com janeiro fechado, a entrada com o dia 01/01 é recusada: tem de ser num mês aberto", r.body);
   fim("e2e-338 (o Financeiro inteiro com os centros zerados)");

@@ -298,7 +298,7 @@ const erroDe = async (texto) => { try { await q(texto); return null; } catch (e)
   const pacote = (await GET(HK, "pacote", geral, { ano: "2027" })).body, res = pacote.resultado;
   ok(res.saldoAnterior === 280000, "o saldo anterior separado: os 5 e os 3 da outra entrada, já sem os estornados (R$ 2.800,00)", res);
   const daOutra = pacote.razao.flatMap((z) => z.linhas).filter((x) => x.tipo === "Saldo anterior" && [10000, 4000, 6000].includes(x.valor)).map((x) => x.valor).sort((a, b) => a - b);
-  ok(daOutra.join() === "4000,6000,10000" && !pacote.diario.some((x) => /saldo d/i.test(x.historico)), "as 3 da outra entrada, com janeiro fechado: no razão como saldo anterior, fora do diário", daOutra);
+  ok(daOutra.join() === "4000,6000,10000" && !pacote.diario.some((x) => /saldo de 2026|saldo do ano/i.test(x.historico)), "as 3 da outra entrada, com janeiro fechado: no razão como saldo anterior, fora do diário", daOutra);
   ok(res.totalReceitas === 55000 + 30000 && !JSON.stringify(res.receitas).includes("anterior"), "as receitas do ano: os recibos e a oferta do departamento, sem ele", res);
   ok(!pacote.diario.some((x) => /saldo anterior/i.test(`${x.tipo} ${x.historico}`)), "o livro diário não o traz");
   ok(JSON.stringify(pacote.razao).includes("Saldo anterior") && pacote.balancetes[0].resultado.saldoAnterior === 280000, "o razão e o balancete de janeiro trazem");

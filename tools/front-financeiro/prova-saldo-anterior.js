@@ -97,7 +97,10 @@ module.exports = async function provarSaldoAnterior(f) {
     await deOnde(s.page, "saldo  Anterior");
     ok((await aviso(s.page)) === VAI_COMO, `${nome}: escrito "saldo anterior", a tela diz como vai entrar`, await aviso(s.page));
     if (cel) await nasLarguras(s, `${nome}, a outra entrada escrita saldo anterior`);
+    await digitar(s.page, "850,00");
+    await deOnde(s.page, "Saldo anterior");
     await foto(s, `congregacao-outra-${aparelho}`);
+    await digitar(s.page, "");
     await deOnde(s.page, "");
     await clicar(s.page, "Saldo anterior", PILULAS);
     ok(!(await cartao(s.page)).includes("De onde veio") && !(await aviso(s.page)), `${nome}: o saldo anterior não pede de onde veio; o primeiro, sem aviso`);

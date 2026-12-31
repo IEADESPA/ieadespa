@@ -164,4 +164,4 @@ function apiDespesas(perfil, opcoes = {}) {
   return { estado, responder };
 }
 
-module.exports = { apiDespesas };
+module.exports = { apiDespesas, despesa, inteira };

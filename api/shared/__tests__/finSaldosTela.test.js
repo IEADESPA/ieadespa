@@ -76,11 +76,11 @@ describe("os textos da lista e do alto", () => {
     expect(T.saldoTexto(-32000)).toBe("− R$ 320,00");
     expect(T.saldoTexto(0)).toBe("R$ 0,00");
   });
-  test("a linha de baixo da lista no celular: com ela; quando falta, o faltou", () => {
-    expect(T.subDaLista({ falta: false, comEla: 41000, sub: "relatório em 03/12" })).toBe("com ela 410,00");
+  test("a linha de baixo da lista no celular: a entregar; quando falta, o faltou", () => {
+    expect(T.subDaLista({ falta: false, comEla: 41000, sub: "relatório em 03/12" })).toBe("a entregar 410,00");
     expect(T.subDaLista({ falta: true, comEla: 38000, sub: "faltou: cobre com a espécie" })).toBe("faltou: cobre com a espécie");
     // #159 (o M1 do portão): a folha corrigida para menos que já tinha ido à Geral deixa a espécie com ela negativa: é o que falta acertar
-    expect(T.subDaLista({ falta: false, comEla: -10001, sub: "relatório em 03/12" })).toBe("com ela: falta acertar 100,01");
+    expect(T.subDaLista({ falta: false, comEla: -10001, sub: "relatório em 03/12" })).toBe("falta acertar 100,01");
   });
   test("#159 (o M1 do portão): a espécie com a congregação; a negativa é o que falta acertar", () => {
     expect(T.comElaTexto(41000)).toBe("R$ 410,00");
@@ -97,7 +97,7 @@ describe("os textos da lista e do alto", () => {
   });
 });
 
-describe("a lista: 6 à vista e o resto numa linha (o r26: \"+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada\")", () => {
+describe("a lista: 6 à vista e o resto numa linha (o r26: \"+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie a entregar\")", () => {
   const item = (id, o = {}) => ({ id, nome: `C${id}`, naGeral: 100000, comEla: 0, falta: false, obs: "", ...o });
   test("até 6, todas à vista e nada no resto", () => {
     const l = [1, 2, 3, 4, 5, 6].map((i) => item(i));
@@ -122,9 +122,9 @@ describe("a lista: 6 à vista e o resto numa linha (o r26: \"+ 6 congregações 
     expect(r.resto).toEqual({ n: 1, naGeral: 100000, comEla: 0 });
   });
   test("o texto do resto, como o desenho", () => {
-    expect(T.textoDoResto({ n: 6, naGeral: 1430200, comEla: 0 }, "Área 2")).toBe("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada");
-    expect(T.textoDoResto({ n: 1, naGeral: -5000, comEla: 0 }, "Área 1")).toBe("+ 1 congregação da Área 1, com − R$ 50,00 na Geral e nenhuma espécie parada");
-    expect(T.textoDoResto({ n: 2, naGeral: 0, comEla: 0 }, null)).toBe("+ 2 congregações, com R$ 0,00 na Geral e nenhuma espécie parada");
+    expect(T.textoDoResto({ n: 6, naGeral: 1430200, comEla: 0 }, "Área 2")).toBe("+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie a entregar");
+    expect(T.textoDoResto({ n: 1, naGeral: -5000, comEla: 0 }, "Área 1")).toBe("+ 1 congregação da Área 1, com − R$ 50,00 na Geral e nenhuma espécie a entregar");
+    expect(T.textoDoResto({ n: 2, naGeral: 0, comEla: 0 }, null)).toBe("+ 2 congregações, com R$ 0,00 na Geral e nenhuma espécie a entregar");
   });
 });
 

@@ -81,8 +81,9 @@ export function contaEspecie(especie: number, entregue: number | null): { fica: 
 export function linhaDoMesLocal(r: Repasse): { titulo: string; sub: string; valor: number; aceito: boolean } {
   const titulo = `${r.numero}º · ${r.periodo}`;
   if (r.situacao === "ACEITO") {
+    const ficou = r.especie - (r.entregue ?? 0);
     const dia = r.aceitoEm ? dm(new Date(new Date(r.aceitoEm).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)) : "";
-    return { titulo, sub: `recebido em ${dia} · recibo ${reciboCurto(r.recibo)}`, valor: r.recebido ?? 0, aceito: true };
+    return { titulo, sub: `recebido em ${dia} · recibo ${reciboCurto(r.recibo)}${ficou > 0 ? ` · ficou ${reais(ficou)} com a congregação` : ""}`, valor: r.recebido ?? 0, aceito: true };
   }
   return { titulo, sub: `vai: Pix ${reais(r.pix)} + espécie ${reais(r.vaiLevar)} · esperando a Geral`, valor: r.pix + r.vaiLevar, aceito: false };
 }

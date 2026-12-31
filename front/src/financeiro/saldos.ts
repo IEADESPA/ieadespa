@@ -51,18 +51,19 @@ export function linhaDeBaixo(l: LinhaExtrato, onde: "geral" | "local" | "tabela"
 /** "R$ 9.298,00" e "− R$ 320,00" */
 export const saldoTexto = (v: number): string => (v < 0 ? `− ${emReais(-v)}` : emReais(v));
 
-/** a espécie com a congregação ("R$ 410,00"). #159 (o M1 do portão): a negativa é a folha corrigida para menos que já tinha ido à Geral, o que
+/** a espécie que a congregação ainda vai entregar ("R$ 410,00"): a lançada que nenhum recibo recebeu. O que ficou com ela num repasse aceito é só
+ *  informação dele, não soma aqui (#354). #159 (o M1 do portão): a negativa é a folha corrigida para menos que já tinha ido à Geral, o que
  *  falta acertar ("falta acertar R$ 100,01") */
 export const comElaTexto = (v: number): string => (v < 0 ? `falta acertar ${emReais(-v)}` : emReais(v));
-/** a linha de baixo da lista no celular: a espécie com ela; quando falta, o faltou */
+/** a linha de baixo da lista no celular: a espécie a entregar; quando falta, o faltou */
 export const subDaLista = (x: { readonly falta: boolean; readonly comEla: number; readonly sub: string }): string =>
-  (x.falta ? x.sub : x.comEla < 0 ? `com ela: falta acertar ${reais(-x.comEla)}` : `com ela ${reais(x.comEla)}`);
+  (x.falta ? x.sub : x.comEla < 0 ? `falta acertar ${reais(-x.comEla)}` : x.comEla ? `a entregar ${reais(x.comEla)}` : "nada a entregar");
 
 /** quantas a lista mostra antes de somar o resto numa linha (o r26: 6 à vista e "+ 6 congregações da Área 2, …") */
 export const VISTAS = 6;
 type ParaDividir = { readonly naGeral: number; readonly comEla: number; readonly falta: boolean; readonly obs: string };
 /** a lista do r26: as 6 primeiras (a ordem do servidor: o movimento mais novo primeiro) e o resto somado numa linha. A que precisa de atenção (o
- *  que falta cobrir, o relatório atrasado, a espécie parada com ela) nunca fica escondida: entra no lugar da mais antiga que não precisa. */
+ *  que falta cobrir, o relatório atrasado, a espécie a entregar) nunca fica escondida: entra no lugar da mais antiga que não precisa. */
 export function dividirLista<T extends ParaDividir>(lista: readonly T[]): { vistas: readonly T[]; resto: { n: number; naGeral: number; comEla: number } | null } {
   if (lista.length <= VISTAS) return { vistas: lista, resto: null };
   const precisa = (x: T): boolean => x.falta || x.obs !== "" || x.comEla !== 0;
@@ -75,7 +76,7 @@ export function dividirLista<T extends ParaDividir>(lista: readonly T[]): { vist
 }
 /** "+ 6 congregações da Área 2, com R$ 14.302,00 na Geral e nenhuma espécie parada" (a espécie parada sempre fica à vista) */
 export function textoDoResto(r: { readonly n: number; readonly naGeral: number }, area: string | null): string {
-  return `+ ${r.n} ${r.n === 1 ? "congregação" : "congregações"}${area ? ` da ${area}` : ""}, com ${saldoTexto(r.naGeral)} na Geral e nenhuma espécie parada`;
+  return `+ ${r.n} ${r.n === 1 ? "congregação" : "congregações"}${area ? ` da ${area}` : ""}, com ${saldoTexto(r.naGeral)} na Geral e nenhuma espécie a entregar`;
 }
 
 /** a linha de baixo do título: a Geral, a área e a congregação (o desenho de cada uma; a congregação antes do saldo de abertura é a do r26) */

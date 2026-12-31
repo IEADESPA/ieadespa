@@ -45,7 +45,7 @@ export function numerosDaCongregacao(x: { readonly rep: Peca<PainelRepasses>; re
   return [
     num(x.rep, "no caixa da congregação", (r) => saldoTexto(r.naGeral ?? 0), (r) => seHouver(-(r.naGeral ?? 0), "verm"), { tela: "saldo-geral" }),
     num(x.rep, e ? "esperando a Geral conferir" : "a mandar no próximo repasse", (r) => emReais(r.esperando ? r.esperando.lancado : r.proximo?.lancado), undefined, { tela: "repasses" }),
-    num(x.rep, falta ? "falta acertar, do dinheiro com a congregação" : "em dinheiro com a congregação", (r) => emReais(Math.abs(r.comEla ?? 0)), () => (falta ? "verm" : ""), { tela: "repasses" }),
+    num(x.rep, falta ? "falta acertar, do dinheiro com a congregação" : "em dinheiro, a entregar à Geral", (r) => emReais(Math.abs(r.comEla ?? 0)), () => (falta ? "verm" : ""), { tela: "repasses" }),
     num(x.livres, x.livres.dados === 1 ? "recibo em branco" : "recibos em branco", numero, (n) => (n <= RECIBOS_ACABANDO ? "ouro" : ""), { tela: "blocos", aba: "blocos" })
   ];
 }

@@ -29,10 +29,12 @@ Cada entrada e cada saída, desde o primeiro lançamento, com o saldo depois del
 5. Toque em **Lançar a entrada** (ou **Lançar a saída**). A linha entra no livro, e o saldo se refaz.
 
 **O saldo anterior** soma no saldo do centro, mas não conta em "Entrou em janeiro", porque não é dinheiro novo. Se o centro
-já tem um, a tela avisa o valor e o dia; não trava, porque pode haver outro de verdade.
+já tem um, a tela avisa o valor e o dia; não trava, porque pode haver outro de verdade. Quem escrever "Saldo anterior" (ou "saldo de dezembro",
+"saldo de 2026") em **Outra entrada** lança do mesmo jeito: a tela diz "Vai entrar como saldo anterior: não conta como receita".
 
 **Estornar:** na linha errada, toque em **estornar**, escreva **O motivo** e confirme. A linha fica, riscada, e o estorno
-entra hoje, com o motivo, na trilha. O estorno pode pedir para confirmar que é você.
+entra hoje, com o motivo, na trilha. O estorno pode pedir para confirmar que é você. Se o saldo do centro for ficar
+negativo, a tela avisa antes; não trava.
 
 O centro fechado mostra "Este centro está fechado: o livro fica, e não recebe lançamento".
 

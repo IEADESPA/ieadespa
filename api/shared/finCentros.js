@@ -52,14 +52,20 @@ function descricaoDe(v) {
 const MSG_CENTRO = "Escolha o departamento ou a secretaria.";
 const MSG_DESCRICAO_LONGA = `A descrição passa de ${MAX_DESCRICAO} letras.`;
 
-/** "Outra entrada" escrita "Saldo anterior" é o saldo anterior (#339, como o responsável disse que faria): o texto que começa por saldo anterior, de
- *  dezembro, de abertura ou inicial, sem ligar para acento, maiúscula nem espaço. "Devolução de saldo" não é. A tela tem a mesma regra
- *  (front/src/financeiro/departamentos.ts) */
-const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const RX_SALDO_ANTERIOR = /^[^a-z0-9]*saldo[^a-z0-9]*(anterior|inicial|de[^a-z0-9]*(dezembro|abertura))(?![a-z])/;
-const ehSaldoAnterior = (texto) => typeof texto === "string" && RX_SALDO_ANTERIOR.test(semAcento(texto));
+/** "Outra entrada" escrita "Saldo anterior" é o saldo anterior (#339, como o responsável disse que faria): o texto que fala, em qualquer posição, em
+ *  saldo ligado a anterior, inicial, abertura, dezembro, 2026 ou ano passado, sem ligar para acento, maiúscula nem espaço. O saldo de outra coisa ("o
+ *  saldo da festa de dezembro") e a devolução não são. A tela tem a mesma regra (front/src/financeiro/departamentos.ts) */
+const emPalavras = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/saldo(?=anterior|inicial)/, "saldo ").trim();
+const LIGA = "(?: (?:de|do|da|dos|das|em|no|na|o|a|que|tinha|havia|ficou|sobrou|caixa|conta|ano|mes|fim|final|dia|igreja|congregacao))*";
+const DE_ANTES = "(?:anterior|anteriores|inicial|iniciais|abertura|dezembro|2026|passado|31 12)";
+const RX_SALDO_ANTERIOR = new RegExp(`(?:^| )saldos?${LIGA} ${DE_ANTES}(?: |$)|(?:^| )${DE_ANTES}${LIGA} saldos?${LIGA}$`);
+const RX_DEVOLUCAO = /(?:^| )(?:devol|reembols)/;
+const ehSaldoAnterior = (texto) => {
+  const t = typeof texto === "string" ? emPalavras(texto) : "";
+  return RX_SALDO_ANTERIOR.test(t) && !RX_DEVOLUCAO.test(t);
+};
 /** o texto que só repetiria o título da linha não fica na descrição */
-const soOTitulo = (texto) => semAcento(texto).replace(/[^a-z0-9]/g, "") === "saldoanterior";
+const soOTitulo = (texto) => emPalavras(texto) === "saldo anterior";
 
 const MSG_TIPO_DA_GERAL = "Escolha o tipo da entrada: outra entrada ou saldo anterior.";
 

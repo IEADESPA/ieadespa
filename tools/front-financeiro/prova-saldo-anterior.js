@@ -38,7 +38,7 @@ module.exports = async function provarSaldoAnterior(f) {
   }
   const cartao = (page) => page.evaluate(() => { const s = document.querySelector("#financeiroRaiz section.acao"); return s ? s.innerText.replace(/\s+/g, " ").trim() : ""; });
   const erroNaTela = (page) => page.evaluate(() => document.querySelector("#financeiroRaiz .erro")?.textContent.trim() || "");
-  const aviso = (page) => page.evaluate(() => document.querySelector("#financeiroRaiz section.acao .aviso")?.textContent.trim() || "");
+  const aviso = (page) => page.evaluate(() => document.querySelector("#financeiroRaiz section.acao .aviso")?.textContent.replace(/\s+/g, " ").trim() || "");
   const toast = (page) => page.evaluate(() => { const t = [...document.querySelectorAll("#toastContainer .toast")]; return t.length ? t[t.length - 1].textContent : ""; });
   async function digitar(page, texto) {
     const el = await page.$(VALOR);
@@ -90,6 +90,8 @@ module.exports = async function provarSaldoAnterior(f) {
     ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada.", `${nome}: sem o tipo, a tela recusa`);
     await clicar(s.page, "Outra entrada", PILULAS);
     ok((await cartao(s.page)).includes("De onde veio*"), `${nome}: a outra entrada pede de onde veio`);
+    await deOnde(s.page, "Oferta do saldo da festa");
+    ok(!(await aviso(s.page)), `${nome}: a oferta do saldo da festa é outra entrada, sem aviso`);
     await deOnde(s.page, "devolução de saldo");
     ok(!(await aviso(s.page)), `${nome}: a devolução de saldo é outra entrada, sem aviso`);
     await deOnde(s.page, "saldo  Anterior");
@@ -118,7 +120,7 @@ module.exports = async function provarSaldoAnterior(f) {
     await clicar(s.page, "Saldo anterior", PILULAS);
     ok((await aviso(s.page)) === "Já há um saldo anterior aqui: R$ 850,00, em 31/01. Confira antes de lançar outro.", `${nome}: o segundo só avisa`, await aviso(s.page));
     await clicar(s.page, "Outra entrada", PILULAS);
-    await deOnde(s.page, "Saldo de dezembro");
+    await deOnde(s.page, "o saldo do ano anterior");
     ok((await aviso(s.page)) === `${VAI_COMO} Já há um saldo anterior aqui: R$ 850,00, em 31/01. Confira antes de lançar outro.`, `${nome}: escrito na outra entrada, os dois avisos`, await aviso(s.page));
     await deOnde(s.page, "");
     await clicar(s.page, "Cancelar");

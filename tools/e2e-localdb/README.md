@@ -604,7 +604,8 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
-  estorno, o comprovante e o mês fechado; o contador, separado): **61/61**.
+  estorno, o comprovante e o mês fechado; o contador, separado; a outra entrada escrita "Saldo anterior", o aviso do saldo antigo, o estorno que deixa
+  negativo e quem só vê): **76/76**.
 - **As colunas da 512 (#333):** congregação não se exclui (decisão de 30/12/2026), e o roteiro da exclusão saiu; as colunas ficaram no banco, sem uso.
   O `rodar.sh` as põe em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`. E as duas da 513, onde há
   a tabela da importação.

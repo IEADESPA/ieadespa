@@ -368,7 +368,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   let corrido = 0;
   ok(r.body.linhas[0].tipo === "ABERTURA" && porDia.join() === [...porDia].sort().join() && r.body.linhas.every((x) => (corrido += x.valor) === x.saldo) && corrido === r.body.saldo,
     "o livro começa no saldo de abertura (mesmo com as linhas de 2026 da homologação); depois, em ordem de dia; o saldo corrido fecha", r.body.linhas.map((x) => `${x.dia} ${x.tipo} ${x.saldo}`));
-  ok(igual(r, await livro(paulo, { centro: UMA })), "o Conselho Fiscal vê o mesmo livro");
+  // #339: as mesmas linhas, nenhuma estornável (o Conselho não estorna)
+  const semEstornar = { ...r, body: { ...r.body, linhas: r.body.linhas.map((x) => ({ ...x, estornavel: false })) } };
+  ok(r.body.linhas.some((x) => x.estornavel) && igual(semEstornar, await livro(paulo, { centro: UMA })), "o Conselho Fiscal vê o mesmo livro, sem poder estornar");
   r = await departamentos(geral);
   const uma = r.body.centros.find((x) => x.id === UMA);
   ok(uma.saldo === SALDO_UMA && uma.entrou === 45000 && uma.nEntradas === 2 && uma.saiu === 400000 && uma.nSaidas === 1, "o painel: a União de Mocidade no mês", uma);

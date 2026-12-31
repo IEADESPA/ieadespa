@@ -48,11 +48,12 @@ mais (o dinheiro volta), com **−** se tirou a menos ([fechamento-do-mes.md](fe
 
 1. Abra o extrato da congregação e toque em **Lançar uma entrada**.
 2. Escolha **Saldo anterior**. Para outro dinheiro que não passou pela folha, escolha **Outra entrada** e diga de onde veio.
+   Se ali você escrever "Saldo anterior", também entra como saldo anterior, e a tela diz.
 3. Digite o valor e o dia, a partir de 01/01/2027 e num mês que o Conselho Fiscal ainda não fechou. O comprovante é opcional.
 4. Toque em **Lançar a entrada**. A linha entra no extrato, e o saldo se refaz. A congregação e a área veem a linha.
 
 Se a congregação já tem um saldo anterior, a tela avisa o valor e o dia; não trava. **Errou?** Na linha, toque em **estornar**
-e escreva o motivo: a linha fica, riscada, e o caixa volta ao que era. A que o Conselho Fiscal já conferiu não se estorna.
+e escreva o motivo: a linha fica, riscada, e o caixa volta ao que era. Se ele for ficar negativo, a tela avisa antes. A que o Conselho Fiscal já conferiu não se estorna.
 
 ## Exemplo
 

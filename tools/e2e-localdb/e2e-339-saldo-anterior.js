@@ -232,16 +232,14 @@ const erroDe = async (texto) => { try { await q(texto); return null; } catch (e)
 
   console.log("== o portão: a outra entrada escrita saldo anterior; o saldo antigo; o estorno negativo; quem só vê ==");
   const noDepto = async () => (await GET(HC, "departamentos", geral, {})).body;
-  const entrouAntes = (await noDepto()).numeros[1].valor, anteriorAntes = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
-  for (const [nome, h, id, descricao, valor, cent, fica] of [["o tesouro", HT, TESOURO, "saldo de dezembro", "100,00", 10000, "saldo de dezembro"],
-    ["o departamento", HC, UMA, "  SÁLDO   anterior ", "40,00", 4000, null], ["a congregação", HS, VILA, "Saldo de abertura 2026", "60,00", 6000, "Saldo de abertura 2026"]]) {
+  const entrouAntes = (await noDepto()).numeros[1].valor;   // o contador só soma o mês fechado: as contas dele estão no fim
+  for (const [nome, h, id, descricao, valor, cent, fica] of [["o tesouro", HT, TESOURO, "Saldo de 2026", "100,00", 10000, "Saldo de 2026"],
+    ["o departamento", HC, UMA, "  SÁLDO   anterior ", "40,00", 4000, null], ["a congregação", HS, VILA, "o saldo do ano anterior", "60,00", 6000, "o saldo do ano anterior"]]) {
     r = await POST(h, "entrada", geral, saldo(id, valor, { categoria: "OUTRA", descricao }));
     const g = await um(`SELECT Tipo, Categoria, Descricao, Valor FROM FinMovimentosCentro WHERE MovimentoId = ${Number(r.body.id)}`);
     ok(r.status === 201 && g.Tipo === "ENTRADA" && g.Categoria === "ANTERIOR" && g.Descricao === fica && Math.round(Number(g.Valor) * 100) === cent, `${nome}: "Outra entrada" escrita "${descricao}" grava como saldo anterior`, [r.body, g]);
   }
-  const resAgora = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
   ok((await noDepto()).numeros[1].valor === entrouAntes, "\"Entrou em janeiro\" não muda");
-  ok(resAgora.saldoAnterior === anteriorAntes.saldoAnterior + 20000 && resAgora.totalReceitas === anteriorAntes.totalReceitas, "o contador: + R$ 200,00 no saldo anterior e nada na receita", [anteriorAntes, resAgora]);
   r = await POST(HC, "entrada", geral, saldo(UMA, "1,00", { categoria: "OUTRA", descricao: "devolução de saldo da loja" }));
   ok(r.status === 201 && (await noDepto()).numeros[1].valor === entrouAntes + 100, "a devolução de saldo continua outra entrada: conta no \"Entrou em janeiro\"", r.body);
   ok((await POST(HC, "estornar", geral, { movimento: r.body.id, motivo: "só para a prova" })).status === 201, "e se estorna");
@@ -299,6 +297,8 @@ const erroDe = async (texto) => { try { await q(texto); return null; } catch (e)
   console.log("== o contador ==");
   const pacote = (await GET(HK, "pacote", geral, { ano: "2027" })).body, res = pacote.resultado;
   ok(res.saldoAnterior === 280000, "o saldo anterior separado: os 5 e os 3 da outra entrada, já sem os estornados (R$ 2.800,00)", res);
+  const daOutra = pacote.razao.flatMap((z) => z.linhas).filter((x) => x.tipo === "Saldo anterior" && [10000, 4000, 6000].includes(x.valor)).map((x) => x.valor).sort((a, b) => a - b);
+  ok(daOutra.join() === "4000,6000,10000" && !pacote.diario.some((x) => /saldo d/i.test(x.historico)), "as 3 da outra entrada, com janeiro fechado: no razão como saldo anterior, fora do diário", daOutra);
   ok(res.totalReceitas === 55000 + 30000 && !JSON.stringify(res.receitas).includes("anterior"), "as receitas do ano: os recibos e a oferta do departamento, sem ele", res);
   ok(!pacote.diario.some((x) => /saldo anterior/i.test(`${x.tipo} ${x.historico}`)), "o livro diário não o traz");
   ok(JSON.stringify(pacote.razao).includes("Saldo anterior") && pacote.balancetes[0].resultado.saldoAnterior === 280000, "o razão e o balancete de janeiro trazem");

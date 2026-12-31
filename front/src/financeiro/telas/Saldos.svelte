@@ -233,7 +233,7 @@
     </section>
   {:else}
     <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
-      <div class="ex-cab"><h2>O extrato de {e.nome} na Geral</h2><span>{e.abertura ? "começa no saldo de abertura" : "sem mês"}</span></div>
+      <div class="ex-cab"><h2>O extrato de {e.nome} na Geral</h2><span>{e.abertura ? "começa no saldo anterior" : "sem mês"}</span></div>
       <div class="ex-caixas">{@render duasCaixas(e, nosso, false)}</div>
       <div class="tab" role="table" aria-label="O que aconteceu">
         <div class="fila l cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>
@@ -253,8 +253,8 @@
 <!-- o cartão do saldo de abertura (o r27, a tela da congregação no notebook) -->
 {#snippet cartaoAbertura(e: ExtratoCongregacao)}
   {@const a = e.abertura}
-  <section class="cartao abertura" aria-label={`O saldo de abertura de ${e.nome}`}>
-    <div class="ab-cab"><h2>O saldo de abertura de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
+  <section class="cartao abertura" aria-label={`O saldo anterior de ${e.nome}`}>
+    <div class="ab-cab"><h2>O saldo anterior de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
     {#if a}<strong class="grande" class:verm={a.valor < 0}>{saldoTexto(a.valor)}</strong>{/if}
     {#each linhasDoCartao(a) as [rot, v] (rot)}<div class="lin"><span>{rot}</span><span class="v">{v}</span></div>{/each}
     <p class="nota">{a?.situacao === "VALE" ? "É a 1ª linha do extrato." : "Não vale: não entra no extrato."} Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>

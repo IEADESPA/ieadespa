@@ -141,7 +141,7 @@ describe("a planilha do pacote (o regime de caixa, sem nome de membro)", () => {
   const P = { ...RESUMO, ateMes: 1, mesesDoPacote: ["2027-01"], hoje: "2027-02-20",
     diario: [{ dia: "2027-01-11", tipo: "Repasse", historico: "Repasse nº 1 de Vila Nova (01/01 a 10/01), recibo 0512", onde: "Vila Nova", entrada: 584000, saida: 0, entreCentros: 0 },
       { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", onde: "Tesouro Geral", entrada: 0, saida: 4550, entreCentros: 0 }],
-    razao: [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: 95450, linhas: [{ dia: "2027-01-01", tipo: "Saldo de abertura", historico: "Saldo de abertura", valor: 100000, saldo: 100000 },
+    razao: [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: 95450, linhas: [{ dia: "2027-01-01", tipo: "Saldo anterior", historico: "Saldo anterior", valor: 100000, saldo: 100000 },
       { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", valor: -4550, saldo: 95450 }] }],
     balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [{ centro: "Tesouro Geral", saldo: 95450 }] }] };
   test("o nome do arquivo: o ano e até que mês", () => {
@@ -167,7 +167,7 @@ describe("a planilha do pacote (o regime de caixa, sem nome de membro)", () => {
     expect(di[2][5]).toBe(45.5);
     const rz = abas[3].linhas;
     expect(rz).toContainEqual(["Tesouro Geral", "", "Saldo antes do ano", "", 0]);
-    expect(rz).toContainEqual(["01/01/2027", "Saldo de abertura", "Saldo de abertura", 1000, 1000]);
+    expect(rz).toContainEqual(["01/01/2027", "Saldo anterior", "Saldo anterior", 1000, 1000]);
     expect(rz).toContainEqual(["", "", "Saldo final", "", 954.5]);
     const bal = abas[4].linhas;
     expect(bal).toContainEqual(["Balancete de janeiro de 2027"]);

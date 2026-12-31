@@ -82,7 +82,7 @@ function situacaoDoPacote(ate) {
 // a coluna de cada tipo de movimento da Geral: a entrada, a saída (o valor da saída é negativo) e o que só muda de centro
 // (#159: o ACERTO da reabertura nos 3 centros da Geral também só muda de centro: a parte da Geral volta à congregação ou sai dela)
 const COLUNA = { ENTRADA: "entrada", SAIDA: "saida", RATEIO: "entreCentros", REPASSE: "entreCentros", ACERTO: "entreCentros" };
-const NOME_DO_TIPO = { ENTRADA: "Entrada", SAIDA: "Saída", RATEIO: "Rateio", REPASSE: "Repasse ao centro", ABERTURA: "Saldo de abertura", ACERTO: "Acerto da reabertura", ANTERIOR: "Saldo anterior" };
+const NOME_DO_TIPO = { ENTRADA: "Entrada", SAIDA: "Saída", RATEIO: "Rateio", REPASSE: "Repasse ao centro", ABERTURA: "Saldo anterior", ACERTO: "Acerto da reabertura", ANTERIOR: "Saldo anterior" };
 const tipoReal = (x) => (x.anterior ? "ANTERIOR" : x.tipo === "ESTORNO" ? x.estornoDe : x.tipo);
 const tipoDoMovimento = (x) => (x.tipo === "ESTORNO" ? `Estorno de ${(NOME_DO_TIPO[tipoReal(x)] || "movimento").toLowerCase()}` : NOME_DO_TIPO[tipoReal(x)] || x.tipo);
 /** o saldo de abertura e o estorno dele (#313): o que havia antes do ano, nunca movimento do período */
@@ -174,7 +174,8 @@ function razao({ centros, movimentos, saldosAntes }) {
     let saldo = saldoInicial;
     const linhas = doCentro.map((x) => {
       saldo += x.valor;
-      return { dia: x.dia, tipo: tipoDoMovimento(x), historico: x.descricao || tipoDoMovimento(x), valor: x.valor, saldo };
+      // o dado antigo (o tipo ABERTURA) sai como "Saldo anterior": a descrição gravada nele ainda diz o nome de antes (#339)
+      return { dia: x.dia, tipo: tipoDoMovimento(x), historico: (x.tipo !== "ABERTURA" && x.descricao) || tipoDoMovimento(x), valor: x.valor, saldo };
     });
     r.push({ centro: cc.nome, saldoInicial, saldoFinal: saldo, linhas });
   }

@@ -30,8 +30,8 @@ const db = require("../shared/finAberturaDb");
 const livros = require("../shared/finCentrosDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
-const MSG_SO_GERAL = "Quem lança e estorna o saldo de abertura é a Tesouraria Geral.";
-const MSG_COMPROVANTE = "O comprovante do saldo de abertura, só a Tesouraria Geral e o Conselho Fiscal abrem.";
+const MSG_SO_GERAL = "Quem lança e estorna o saldo anterior é a Tesouraria Geral.";
+const MSG_COMPROVANTE = "O comprovante do saldo anterior, só a Tesouraria Geral e o Conselho Fiscal abrem.";
 const MSG_VER_CENTROS = "Os livros dos departamentos e das secretarias, só a Tesouraria Geral e o Conselho Fiscal veem.";
 const MSG_LANCAR_CENTROS = "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral.";
 const erro = (context, status, mensagem) => { context.res = { status, headers: SEM_CACHE, body: { sucesso: false, mensagem } }; };

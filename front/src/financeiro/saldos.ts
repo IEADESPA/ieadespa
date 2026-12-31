@@ -84,7 +84,7 @@ export function subDoTitulo(x: { readonly nivel: "geral" | "area" | "local"; rea
   const dia = diaComSemana(x.hoje);
   if (x.nivel === "geral" || (x.nivel === "local" && !x.comAbertura)) return `como um extrato de banco, sem mês · ${dia}, ${x.hora ?? ""}`;
   if (x.nivel === "area") return `${x.area ? `${x.area} · ` : ""}como um extrato, sem mês · ${dia}`;
-  return `o extrato começa no saldo de abertura · ${dia}, ${x.hora ?? ""}`;
+  return `o extrato começa no saldo anterior · ${dia}, ${x.hora ?? ""}`;
 }
 
 /** as linhas do cartão do saldo de abertura (o r27, a tela da congregação); sem saldo lançado, nenhuma */

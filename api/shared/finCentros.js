@@ -109,7 +109,7 @@ function validarEstorno(d, { movimento }) {
 
 /** o título e a linha de baixo de cada linha do livro */
 function linhaDoLivro({ tipo, categoria, descricao }) {
-  if (tipo === "ABERTURA") return { titulo: "Saldo de abertura", sub: "lançado pela Tesouraria Geral" };   // vale direto desde a #313
+  if (tipo === "ABERTURA") return { titulo: "Saldo anterior", sub: "lançado pela Tesouraria Geral" };   // vale direto desde a #313
   if (tipo === "ENTRADA") return { titulo: NOME_CATEGORIA.get(categoria) || "Entrada", sub: descricao || "" };
   if (tipo === "SAIDA") return { titulo: descricao || "Saída", sub: "saída · com o comprovante" };
   if (tipo === "ESTORNO") return { titulo: "Estorno", sub: descricao || "" };

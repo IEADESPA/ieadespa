@@ -123,7 +123,7 @@ describe("o razão por centro de custo e os balancetes", () => {
     const z = r.razao({ centros, movimentos: MOV, saldosAntes: new Map([[9, 0], [2, 5000]]) });
     expect(z.map((x) => x.centro)).toEqual(["Presidente", "Tesouro Geral", "UMADESPA"]);
     expect(z[0]).toEqual({ centro: "Presidente", saldoInicial: 0, saldoFinal: 1000000, linhas: [
-      { dia: "2027-01-01", tipo: "Saldo de abertura", historico: "Saldo de abertura", valor: 1000000, saldo: 1000000 },
+      { dia: "2027-01-01", tipo: "Saldo anterior", historico: "Saldo anterior", valor: 1000000, saldo: 1000000 },
       { dia: "2027-02-02", tipo: "Rateio", historico: "Rateio de janeiro: 30% do Presidente", valor: 300000, saldo: 1300000 },
       { dia: "2027-02-04", tipo: "Estorno de rateio", historico: "Rateio refeito", valor: -300000, saldo: 1000000 }] });
     expect(z[1]).toMatchObject({ saldoInicial: 5000, saldoFinal: -40000 });
@@ -133,7 +133,7 @@ describe("o razão por centro de custo e os balancetes", () => {
     const corrigido = [...MOV, { ...x, id: 20, dia: "2027-02-05", tipo: "ESTORNO", valor: -1000000, descricao: "valor de outra conta", estornoDe: "ABERTURA" },
       { ...x, id: 21, dia: "2027-01-01", tipo: "ABERTURA", valor: 700000, descricao: "Saldo de abertura" }];
     const z = r.razao({ centros, movimentos: corrigido, saldosAntes: new Map() })[0];
-    expect(z.linhas.slice(0, 3).map((l) => [l.tipo, l.saldo])).toEqual([["Saldo de abertura", 1000000], ["Estorno de saldo de abertura", 0], ["Saldo de abertura", 700000]]);
+    expect(z.linhas.slice(0, 3).map((l) => [l.tipo, l.saldo])).toEqual([["Saldo anterior", 1000000], ["Estorno de saldo anterior", 0], ["Saldo anterior", 700000]]);
     const de = (movimentos) => r.balancetes({ meses: ["2027-01", "2027-02"], repasses: REPASSES, despesas: DESPESAS, movimentos, centros, saldosAntes: new Map() });
     expect(de(corrigido).map((b) => b.resultado)).toEqual(de(MOV).map((b) => b.resultado));
     expect(de(corrigido).map((b) => b.saldos[0].saldo)).toEqual([700000, 700000]);

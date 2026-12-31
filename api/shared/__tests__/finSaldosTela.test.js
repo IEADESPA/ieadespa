@@ -91,7 +91,7 @@ describe("os textos da lista e do alto", () => {
     expect(T.subDoTitulo({ nivel: "geral", hoje: "2026-12-03", hora: "10h40" })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: "Área 2" })).toBe("Área 2 · como um extrato, sem mês · quinta, 03/12/2026");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: null })).toBe("como um extrato, sem mês · quinta, 03/12/2026");
-    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00");
+    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo anterior · terça, 12/01/2027, 11h00");
     // antes do saldo de abertura (o r26): como a Geral
     expect(T.subDoTitulo({ nivel: "local", hoje: "2026-12-03", hora: "11h00", comAbertura: false })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 11h00");
   });

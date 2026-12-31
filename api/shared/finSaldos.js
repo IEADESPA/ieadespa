@@ -93,7 +93,7 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [],
     }
     if (e.tipo === "abertura") {
       saldo += e.x.valor;
-      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "lançado pela Tesouraria Geral",
+      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo anterior", detalhe: "lançado pela Tesouraria Geral",
         detalheLocal: "lançado pela Tesouraria Geral", valor: e.x.valor, saldo });
     } else if (e.tipo === "pix") {
       saldo += e.x.valor;
@@ -158,7 +158,7 @@ function ultimoMovimento(l, u) {
   if (!l) return { curto: "nenhum movimento", longo: "—" };
   const d = dm(l.ate);
   if (l.tipo === "pix" && u && u.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(u.valor)}` };
-  if (l.tipo === "abertura") return { curto: `abertura em ${d}`, longo: `${d} · saldo de abertura: ${saldoTexto(l.valor)}` };
+  if (l.tipo === "abertura") return { curto: `saldo anterior em ${d}`, longo: `${d} · saldo anterior: ${saldoTexto(l.valor)}` };
   if (l.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(l.valor)}` };
   if (l.tipo === "especie") return { curto: `espécie em ${d}`, longo: `${d} · espécie entregue: ${comSinal(l.valor)}` };
   if (l.tipo === "entrada") return { curto: `${l.titulo.toLowerCase()} em ${d}`, longo: `${d} · ${l.titulo.toLowerCase()}: ${comSinal(l.valor)}` };

@@ -267,16 +267,6 @@ export interface CongregacaoSaida { readonly id: number; readonly nome: string; 
 /** a congregação escolhida e a liderança dela (a lista do "Entregue a") */
 export interface LiderancaSaida { readonly congregacao: CongregacaoSaida; readonly pessoas: readonly PessoaDevolve[] }
 
-/** um bloco que a congregação tem agora no sistema (#316, ao lado do "Blocos que já estão na congregação") */
-export interface BlocoDaCongregacao {
-  readonly id: number; readonly primeiraFolha: number; readonly ultimaFolha: number;
-  /** o primeiro recibo que o sistema aceita nele */
-  readonly inicio: number;
-  readonly jaEstava: boolean; readonly pessoa: string; readonly entregueEm: string | null;
-  /** o registro ainda se corrige: já estava com ela, e nenhum recibo foi lançado, marcado nem ligado a um Pix */
-  readonly corrigivel: boolean;
-}
-
 // ---- incremento 3 (26/11/2026): lançar dízimos e ofertas (r24-lancamento, opção 1) ----
 
 /** a linha da planilha: lançada no mês, a marcada "mês posterior" que espera o nome e o valor, a que somou em outro mês (tarja), a marcada

@@ -1,7 +1,6 @@
-<!-- FECHAR OU JUNTAR (rodada 35, r35Juntar e r35Numeros, aprovadas; só a Geral): a congregação que fecha (fixa), quem recebe e em que dia; "{nome}
-     hoje" (os membros, os pontos de culto, os cargos e o número que sai da lista) e "Ver a numeração nova ›"; "O que vai acontecer" e "Fechar e juntar".
-     A numeração nova (r35Numeros) abre aqui mesmo, sem perder o que já foi escolhido: o antes e o depois de cada congregação que desce e "E o passado";
-     "Está certo" e "Voltar" voltam ao formulário. Com data (hoje: vale na hora; depois: a rotina das 7h do dia); a numeração desce no dia seguinte.
+<!-- FECHAR OU JUNTAR (rodada 35, r35Juntar, aprovada; só a Geral): a congregação que fecha (fixa), quem recebe e em que dia; "{nome} hoje" (os membros, os
+     pontos de culto, os cargos e o número); "O que vai acontecer" e "Fechar e juntar". Com data (hoje: vale na hora; depois: a rotina das 7h do dia).
+     A NUMERAÇÃO NÃO MUDA (decisão dele de 30/12/2026, no lugar da r35Numeros): a fechada guarda o número dela, e nenhuma outra desce. Só excluir desce.
      "Com o meu PIN" virou "com a minha senha" (03/12). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -13,15 +12,12 @@
   import CampoSenha from "../partes/CampoSenha.svelte";
   import Vai from "../../comum/Vai.svelte";
   import Fatos from "../partes/Fatos.svelte";
-  import Mais from "../partes/Mais.svelte";
-  import Etiq from "../partes/Etiq.svelte";
   import MudancaMarcada from "../partes/MudancaMarcada.svelte";
-  import NumeracaoNova from "../partes/NumeracaoNova.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
-  import { comNumero, congregacoes, diaMes, mesDe, somaDias, type FormJuntar, type MudancaFeita } from "../igrejas";
+  import { comNumero, diaMes, somaDias, type FormJuntar, type MudancaFeita } from "../igrejas";
 
   interface Props { congregacaoId: number; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, celular, onnome }: Props = $props();
@@ -32,7 +28,6 @@
   let recebeId = $state(0);
   let em = $state("");
   let senha = $state("");
-  let vendoNumeros = $state(false);
   $effect(() => {
     void tentativa;
     const id = congregacaoId;
@@ -47,8 +42,8 @@
     })();
     return () => ctl.abort();
   });
-  // o caminho do topo: "Áreas e números › Monte Sião › Fechar ou juntar"; na numeração, "Áreas e números › A numeração nova"
-  $effect(() => { if (form) onnome(vendoNumeros ? "A numeração nova" : form.congregacao.nome); });
+  // o caminho do topo: "Áreas e números › Monte Sião › Fechar ou juntar"
+  $effect(() => { if (form) onnome(form.congregacao.nome); });
 
   const dataOk = $derived(!!form && /^\d{4}-\d{2}-\d{2}$/.test(em) && em >= form.hoje && em <= somaDias(form.hoje, 365));
   const recebe = $derived(form?.recebem.find((x) => x.id === recebeId) ?? null);
@@ -59,7 +54,7 @@
 
   const fatos = $derived.by((): (readonly [string, string])[] => {
     if (!form) return [];
-    const f = form.fatos, c = form.congregacao;
+    const f = form.fatos;
     const pontos = f.pontos.length === 0 ? "nenhum" : f.pontos.length === 1 ? `1, no ${f.pontos[0]!.nome}` : `${f.pontos.length}: ${f.pontos.map((p) => p.nome).join(", ")}`;
     const cargos = f.cargos === 0 ? (f.semDirigente ? "nenhum (o dirigente está vago)" : "nenhum") : `${f.cargos} com acesso${f.semDirigente ? " (o dirigente está vago)" : ""}`;
     const linhas: (readonly [string, string])[] = [
@@ -67,7 +62,7 @@
       ["Ponto de culto", pontos],
       ["Cargos", cargos]
     ];
-    if (c.numero !== null) linhas.push(["Número", `${c.numero}, que sai da lista`]);
+    if (form.numero !== null) linhas.push(["Número", `${form.numero}, que continua dela`]);
     return linhas;
   });
 
@@ -85,30 +80,8 @@
     if (f.cargos === 1) itens.push({ icone: "chave", texto: `O cargo de ${c.nome} acaba, e o acesso acaba junto.` });
     else if (f.cargos > 1) itens.push({ icone: "chave", texto: `Os ${f.cargos} cargos de ${c.nome} acabam, e o acesso deles acaba junto.` });
     itens.push({ icone: "doc", texto: `O histórico e o dinheiro de antes ficam com o nome “${nomeDoPassado}”.` });
-    const k = form.numeracao.length;
-    if (c.numero !== null) {
-      itens.push({ icone: "igreja", texto: k === 0 ? `Nenhuma congregação vem depois da ${c.numero}: a numeração não muda.`
-        : `A numeração desce: ${k === 1 ? "a congregação" : `as ${k} congregações`} depois da ${c.numero} ${k === 1 ? "desce" : "descem"} um número.` });
-    }
-    return itens;
-  });
-
-  // a numeração nova (r35Numeros)
-  const desde = $derived(dia ? somaDias(dia, 1) : "");
-  const passado = $derived.by(() => {
-    if (!form) return [];
-    const c = form.congregacao;
-    const ex = form.numeracao[Math.min(2, form.numeracao.length - 1)];
-    const itens: { icone: string; forte?: string; texto: string }[] = [];
-    if (ex && desde) {
-      const depois = desde.slice(8, 10) === "01" ? `${mesDe(desde)} de ${desde.slice(0, 4)}` : dataBr(desde);
-      itens.push({ icone: "doc", forte: "O histórico guarda o número de cada época:",
-        texto: `o relatório de ${Number(dia.slice(0, 4)) - 1} mostra ${ex.nome} como nº ${ex.de}; o de ${depois} em diante, como nº ${ex.para}.` });
-    }
-    if (c.numero !== null && c.numero > 1) {
-      const fica = recebe && recebe.numero !== null && recebe.numero < c.numero ? ` (${recebe.nome} continua a ${recebe.numero})` : "";
-      itens.push({ icone: "igreja", texto: `Os números de 1 a ${c.numero - 1} não mudam${fica}.` });
-    }
+    itens.push({ icone: "igreja", forte: "Nenhuma outra congregação muda de número.",
+      texto: form.numero === null ? "" : `${c.nome} guarda o nº ${form.numero}, e nenhuma outra usa esse número.` });
     return itens;
   });
 
@@ -172,30 +145,6 @@
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
 {:else if !form}
   <Estado tipo="carregando" linhas={5} />
-{:else if vendoNumeros}
-  {@const c = form.congregacao}
-  <div class="juntar" class:celular>
-    {#if celular}
-      <Aviso tom="info">{comNumero(c.nome, c.numero)} fecha em {diaMes(dia)}. Desde {diaMes(desde)}, as que vêm depois descem um número.</Aviso>
-      <Cartao titulo="Antes e depois"><NumeracaoNova lista={form.numeracao} {celular} /></Cartao>
-      {#if passado.length}<Vai itens={passado} celular />{/if}
-      <Botao tipo="linha" icone="voltar" tam="grande" largo onclick={() => (vendoNumeros = false)}>Voltar</Botao>
-    {:else}
-      <Cabecalho titulo={`A numeração nova, depois de ${c.nome}`} sub={`vale desde ${dataBr(desde)} · ${congregacoes(form.totalDepois)} · ${dataBr(form.hoje)}`}>
-        {#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => (vendoNumeros = false)}>Voltar</Botao>{/snippet}
-      </Cabecalho>
-      <div class="dois iguais">
-        <Cartao titulo="Antes e depois">
-          {#snippet direita()}{#if form!.numeracao.length}<Etiq tom="ouro">{form!.numeracao.length === 1 ? "1 desce um número" : `${form!.numeracao.length} descem um número`}</Etiq>{/if}{/snippet}
-          <NumeracaoNova lista={form.numeracao} {celular} />
-        </Cartao>
-        <div class="col">
-          {#if passado.length}<Cartao titulo="E o passado"><Vai itens={passado} /></Cartao>{/if}
-          <Botao tipo="ouro" icone="check" largo onclick={() => (vendoNumeros = false)}>Está certo</Botao>
-        </div>
-      </div>
-    {/if}
-  </div>
 {:else}
   {@const c = form.congregacao}
   <div class="juntar" class:celular>
@@ -206,7 +155,6 @@
     {#if celular}
       {@render campos()}
       <Cartao titulo="O que vai acontecer"><Vai itens={vai} celular /></Cartao>
-      {#if c.numero !== null}<Mais onclick={() => (vendoNumeros = true)}>Ver a numeração nova ›</Mais>{/if}
       {@render confirmar("Fechar com a minha senha")}
     {:else}
       <Cabecalho titulo={`Fechar ou juntar: ${c.nome}`} sub={`só a Secretaria Geral · a Geral escolhe a que recebe · ${dataBr(form.hoje)}`}>
@@ -216,7 +164,6 @@
         <div class="col">
           <Cartao titulo="O que fecha e quem recebe"><div class="pilha">{@render campos()}</div></Cartao>
           <Cartao titulo={`${c.nome} hoje`}><Fatos linhas={fatos} /></Cartao>
-          {#if c.numero !== null}<div class="ver"><Mais onclick={() => (vendoNumeros = true)}>Ver a numeração nova ›</Mais></div>{/if}
         </div>
         <div class="col">
           <Cartao titulo="O que vai acontecer"><Vai itens={vai} /></Cartao>
@@ -231,12 +178,10 @@
   .juntar { display: flex; flex-direction: column; gap: 14px; }
   .celular { gap: 10px; }
   .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: start; }
-  .dois.iguais { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .col, .pilha { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .col { gap: 14px; }
   .pilha { padding-top: 4px; }
   .par { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  .ver { margin-top: -6px; }
   .falha { margin: 0; font-size: 13px; font-weight: 600; color: var(--sv-atr); }
-  @media (max-width: 1000px) { .dois, .dois.iguais { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) { .dois { grid-template-columns: minmax(0, 1fr); } }
 </style>

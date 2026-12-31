@@ -21,7 +21,7 @@
 // Mudar de área, fechar ou juntar (r35-mudar, F10b), só a Geral, com a senha de quem faz; com data (hoje: na hora; depois: a rotina das 7h):
 // GET  /api/estrutura-igrejas/mudar/{id}         -> o formulário de mudar de área: a congregação, as áreas e a mudança já marcada
 // POST /api/estrutura-igrejas/mudar/{id}         -> marca { areaId, desde, motivo?, senha } (marcar de novo vale por cima)
-// GET  /api/estrutura-igrejas/juntar/{id}        -> o formulário de fechar e juntar: as que podem receber e como a numeração desce
+// GET  /api/estrutura-igrejas/juntar/{id}        -> o formulário de fechar e juntar: as que podem receber e o número, que continua dela
 // POST /api/estrutura-igrejas/juntar/{id}        -> marca { recebeId, em, senha }: os membros, o dízimo e os pontos passam; os cargos acabam e as sessões caem
 // POST /api/estrutura-igrejas/desmarcar/{id}     -> desmarca a mudança ou o fechamento que ainda não valeu
 // Excluir a congregação desativada e vazia (#333, 30/12/2026), só a Geral, com a senha de quem faz:

@@ -1,10 +1,9 @@
-// #316: o que a TELA diz dos blocos que já estavam com as congregações (front/src/financeiro/jaEntregues.ts, blocos.ts e lotes.ts), carregada direto,
-// sem os tipos, como em finLotesTela.test.js. Os avisos de antes de salvar são os do servidor (shared/finBlocos.js).
+// #316: o que a TELA diz dos blocos que já estavam com as congregações (front/src/financeiro/blocos.ts e lotes.ts), carregada direto,
+// sem os tipos, como em finLotesTela.test.js. A tela que os registrava saiu (30/12/2026).
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const { stripTypeScriptTypes } = require("node:module");
-const regra = require("../finBlocos");
 
 const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro");
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
@@ -14,38 +13,7 @@ const dataBr = (d) => String(d || "").slice(0, 10).split("-").reverse().join("/"
 const carregar = (arq, nomes, usa) => vm.runInNewContext(`${semTipos(arq)}\n;({ ${nomes.join(", ")} })`, { pedir: () => { throw new Error("sem servidor no teste"); }, qs: () => "", numero, dataBr, ...usa });
 const B = carregar("blocos.ts", ["plural", "posicao", "tamanho", "textoFaixa", "linhaDoLivro", "recolhidasNoCelular", "caixaDaSaida", "USADA_ANTES"], {});
 const L = carregar("lotes.ts", ["blocoDe", "folhaDigitada", "situacaoDoLote", "textoDoQuadro", "blocosNovos", "travaDaChegada", "trechosDaRegua", "linhasDosBlocos"], {});
-const J = carregar("jaEntregues.ts", ["conferirRecibos", "linhasParaMandar", "comecoDoBloco"], { ...B, ...L });
 const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
-const linha = (recibo, proximo = "") => ({ recibo, proximo });
-
-describe("as linhas: a faixa achada a partir de qualquer recibo", () => {
-  test("o bloco inteiro, o começado e o último recibo", () => {
-    igual(J.conferirRecibos([linha("60.180"), linha("3.001", "3.030"), linha("70150", "70150")]), [
-      { faixa: { primeiraFolha: 60151, ultimaFolha: 60200 }, texto: "inteiro: os 50 em branco", erro: "" },
-      { faixa: { primeiraFolha: 3001, ultimaFolha: 3050 }, texto: "começa no 3.030: 21 em branco, 29 usados antes do sistema", erro: "" },
-      { faixa: { primeiraFolha: 70101, ultimaFolha: 70150 }, texto: "começa no 70.150: 1 em branco, 49 usados antes do sistema", erro: "" }
-    ]);
-    expect(J.comecoDoBloco({ primeiraFolha: 1, ultimaFolha: 50 }, 2)).toBe("começa no 2: 49 em branco, 1 usado antes do sistema");
-  });
-  test("a linha vazia não diz nada; o próximo pela metade espera a pessoa terminar de digitar", () => {
-    igual(J.conferirRecibos([linha("")]), [{ faixa: null, texto: "", erro: "" }]);
-    igual(J.conferirRecibos([linha("60.180", "601")])[0].erro, "");
-  });
-  test.each([
-    ["o repetido", [linha("60.151"), linha(""), linha("60.200")], [{ recibo: 60151 }, { recibo: 60200 }], 2, (t) => t.replace("linha 2", "linha 1")],
-    ["o próximo de outro bloco", [linha("60.151", "60.201")], [{ recibo: 60151, proximo: 60201 }], 0],
-    ["o próximo antes do bloco", [linha("60.151", "60.150")], [{ recibo: 60151, proximo: 60150 }], 0],
-    ["o recibo que não é número", [linha("abc")], [{ recibo: "abc" }], 0],
-    ["o próximo que não é número", [linha("60.151", "x")], [{ recibo: 60151, proximo: "x" }], 0]
-  ])("a recusa tem o texto do servidor: %s", (_n, tela, servidor, i) => {
-    const t = J.conferirRecibos(tela)[i];
-    expect(t.texto).toBe("");
-    expect(t.erro).toBe(regra.blocosJaEntregues(servidor).erro);
-  });
-  test("vão ao servidor só as linhas preenchidas, com a posição de cada uma na tela", () => {
-    igual(J.linhasParaMandar([linha(""), linha("60.151"), linha("3001", "3.030")]), { linhas: [{ recibo: 60151 }, { recibo: 3001, proximo: 3030 }], posicoes: [1, 2] });
-  });
-});
 
 describe("as folhas, o livro e a saída", () => {
   test("o livro diz os recibos, com quem e onde o sistema começa", () => {

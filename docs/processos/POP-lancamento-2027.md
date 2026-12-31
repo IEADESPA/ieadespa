@@ -414,24 +414,11 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 
 ### Os blocos
 
-**Os blocos que já estão com as congregações** (mesmo fora de sequência ou pela metade) se registram pelo número do recibo, uma congregação
-por vez. Não passam pelo lote da gráfica. Peça a cada tesoureiro, antes, um recibo de cada bloco e o próximo em branco.
-
-1. O Secretário Geral abre **Finanças › Tesouraria do dia a dia › Blocos de recibo** e toca em **Blocos que já estão na congregação**.
-2. Escolhe a congregação e quem está com os blocos. Em dezembro, o tesoureiro novo ainda não está na lista: escolha **Outra pessoa (escrever
-   o nome)** e escreva o nome dele.
-3. Para cada bloco, digita **um recibo** dele e, se já começou, **o próximo em branco**. Exemplo: 60.180 e 60.180. O sistema mostra "60.151 a
-   60.200 · começa no 60.180: 21 em branco, 29 usados antes do sistema". **+ outro bloco** abre mais uma linha.
-4. Confere a faixa com o papel e toca em **Registrar**. Se uma linha estiver errada, nada é gravado, e o motivo aparece nela.
-
-**Confira:** os blocos aparecem à direita, em **No sistema, com** a congregação. **Errou?** Toque em **Corrigir** no bloco e escreva o motivo: dá
-enquanto nenhum recibo dele foi lançado. O bloco sem nenhum recibo em branco não se registra.
-
-**O próximo em branco vale para 01/01.** Se a congregação ainda usar recibos em dezembro, depois do registro, toque em **Corrigir** e
-registre de novo com o número certo, antes do primeiro lançamento de janeiro. Senão, o sistema vai pedir em janeiro os recibos de dezembro.
-
 **Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
-Registrar saída**. O lote pode ser cadastrado depois: os blocos que já estavam com as congregações não se repetem.
+Registrar saída**.
+
+**Os blocos que já estão com as congregações:** não há tela própria para eles (decisão do responsável, 30/12/2026). No sistema, o caminho é o
+mesmo dos novos: o lote, a chegada e a saída. Antes de registrar um bloco já começado, chame o suporte.
 
 ## 31/12, quinta-feira: a virada
 

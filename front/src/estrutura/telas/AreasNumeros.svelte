@@ -13,6 +13,7 @@
   import Etiq from "../partes/Etiq.svelte";
   import Numeros from "../partes/Numeros.svelte";
   import Excluidas from "../partes/Excluidas.svelte";
+  import Fechadas from "../partes/Fechadas.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ir } from "../estado.svelte";
   import { dataBr } from "../agenda";
@@ -94,6 +95,7 @@
         {#if d.areas.length === 0}<p class="texto">Nenhuma área cadastrada.</p>{/if}
       </Cartao>
       {@render semArea(d.semArea)}
+      {#if d.fechadas.length}<Fechadas lista={d.fechadas} />{/if}
       {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
       {@render niveis(true)}
     {:else}
@@ -131,6 +133,7 @@
             </Cartao>
           {/if}
           {@render semArea(d.semArea)}
+          {#if d.fechadas.length}<Fechadas lista={d.fechadas} />{/if}
           {#if d.excluidas.length}<Excluidas lista={d.excluidas} proximo={d.numeros.proximo} {celular} onvoltou={() => (tentativa += 1)} />{/if}
           {@render niveis(false)}
         </div>

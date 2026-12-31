@@ -5,7 +5,8 @@
 //    desligado na exclusão e religado na volta;
 //  - a história já acabada (a transferência concluída, o cargo que venceu, o ponto que parou) também não segura a exclusão: continua no banco;
 //  - nada se apaga: a excluída fica com Ativa = 0, ExcluidaEm e ExcluidaPor (migração 512), e a Geral pode trazê-la de volta;
-//  - as outras DESCEM um número, na hora e sem buraco (resposta dele de 30/12/2026); a que volta entra no fim da lista, com o próximo número.
+//  - as outras DESCEM um número, na hora e sem buraco (resposta dele de 30/12/2026), também a FECHADA, que guarda o número dela ("Fechar ou juntar" não
+//    faz ninguém descer: só a exclusão faz); a que volta entra no fim da lista, com o próximo número.
 // O banco em shared/estruturaExclusaoDb.js; a rota em api/EstruturaIgrejas; a numeração em shared/estruturaIgrejas.js (renumeracao).
 const { sql } = require("./db");
 const { numeroDaCongregacao } = require("./estruturaIgrejas");

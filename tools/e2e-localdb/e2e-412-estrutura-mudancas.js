@@ -8,7 +8,7 @@
 //  - fechar e juntar na hora: todos os do rol passam, com o dízimo e o ponto de culto (quem saiu do rol fica); os cargos acabam (FECHAMENTO; o marcado
 //    para depois, no dia em que começaria), o acesso pelo cargo acaba e a sessão de quem tinha cargo CAI (a de quem fez fica); o que estava pendente é
 //    desfeito (a transferência, o pedido da agenda, o culto acrescentado) e o pedido de bairro passa para a que recebe; o nome do passado na trilha;
-//  - fechar NÃO MEXE na numeração (decisão de 30/12/2026): a fechada guarda o número dela e nenhuma outra desce (o que desce, só ao excluir: e2e-333);
+//  - fechar NÃO MEXE na numeração (decisão de 30/12/2026): a fechada guarda o número dela e nenhuma outra desce;
 //  - as travas: a que recebe também marcada para fechar e a que fecha marcada para receber, 409; "os que chegaram" para quem alcança a que recebeu (a de
 //    fora e a que não existe, o MESMO 404);
 //  - a rotina das 7h fecha a marcada (a sessão de quem tinha cargo cai também);
@@ -390,7 +390,9 @@ async function principal() {
   ok(await onde(M.pedro) === c[RC], "os membros dela passaram");
   av = await avisoDoFim(M.pedro);
   ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "pela rotina também: quem pediu o endereço é avisado", JSON.stringify(av));
-  ok(await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro }) === "FECHAMENTO" && await caiu("pedro") === 1,
+  // o mandato é de um ano só: rodando em 31/12, no dia seguinte o dele já acabou sozinho, sem motivo, e o fechamento não mexe nele
+  const motivo = await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro });
+  ok((motivo ?? null) === (amanha.slice(0, 4) === hoje.slice(0, 4) ? "FECHAMENTO" : null) && await caiu("pedro") === 1,
     "pela rotina também: o cargo acaba e a sessão de quem o tinha cai");
   ok(await caiu("joao") === 1, "a rotina não poupa ninguém (não há quem fez na hora)");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M1, "a Muda Depois ainda está na M1");

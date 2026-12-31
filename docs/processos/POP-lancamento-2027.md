@@ -437,8 +437,8 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 **Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
 Registrar saída**.
 
-**Os blocos que já estão com as congregações:** não há tela própria para eles (decisão do responsável, 30/12/2026). No sistema, o caminho é o
-mesmo dos novos: o lote, a chegada e a saída. Antes de registrar um bloco já começado, chame o suporte.
+**Os blocos que já estão com as congregações:** o caminho é o mesmo (o lote, a chegada e a saída). No bloco já começado, digite em **Registrar
+saída** o primeiro recibo em branco, por exemplo o 60.180: o sistema entrega o bloco pela metade e não cobra as folhas de antes.
 
 ## 31/12, quinta-feira: a virada
 

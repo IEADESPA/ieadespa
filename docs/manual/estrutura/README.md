@@ -179,37 +179,17 @@ acesso ao sistema. Um aceite só vale para as três.
 ## 7. A Geral
 
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
-Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar, excluir).
+Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
 
-**Excluir uma congregação** serve para a que foi desativada e não tem nada no sistema:
+**Congregação não se exclui: o registro das filiais fica.** A que deixou de funcionar se fecha, na ficha dela, em **Fechar ou
+juntar**: os membros passam para outra congregação, e ela sai das listas do dia a dia. A que fechou guarda o número dela, nenhuma
+outra usa esse número, e nenhuma outra congregação muda de número. Sai a 12, a 13 continua sendo a 13.
 
-1. Abra a **Ficha da congregação** e, no fim do **Resumo**, toque em **Excluir a congregação** (no celular, **Excluir**).
-2. Se ela ainda tiver alguma coisa (pessoas, cargos, ponto de culto, dinheiro, blocos de recibo), a tela diz o que é. Tire
-   o que falta ou, para passar os membros para outra congregação, use **Fechar ou juntar**.
-3. Se estiver vazia, a tela diz quantas congregações descem um número. Toque em **Ver a numeração nova** para conferir o
-   antes e o depois de cada uma.
-4. Escreva a sua senha e toque em **Excluir com a minha senha**.
+As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão é só para ver, e só
+aparece quando há alguma.
 
-Ela some das listas, do site, do mapa e das contagens. **As outras descem um número na hora**, para não ficar buraco: sai a
-12, a 13 vira 12, a 14 vira 13, e assim até o fim. O número escrito no nome muda junto ("13 - Peniel" vira "12 - Peniel").
-Para excluir várias, confira o nome a cada vez, porque os números já mudaram. Quem tem cargo ou acesso numa congregação que saiu
-ou mudou de número (ou na área dela) precisa entrar de novo; a Geral e os membros continuam sem perceber. A Sede não se exclui.
-
-**Fechar não é excluir.** Em **Fechar ou juntar**, nenhuma outra congregação muda de número: a que fechou guarda o número dela,
-e nenhuma outra o usa. Só **Excluir** faz as outras descerem, e aí a fechada que vem depois desce junto. Na lista do antes e
-depois, ela aparece com "(fechada)".
-
-**Para excluir uma que já está fechada**, abra **Áreas e números**, no cartão **Fechadas**, e toque em **Excluir** ao lado dela. O
-cartão só aparece quando há alguma.
-
-Congregação com gente numa planilha que ainda espera a importação não está vazia: a tela diz quantas pessoas são.
-
-**Para trazer de volta**, abra **Áreas e números**, no cartão **Excluídas**, toque em **Trazer de volta** e escreva a senha:
-ela volta no fim da lista, com o próximo número, e as outras não mudam.
-
-**A planilha da importação feita antes de excluir continua servindo:** o sistema acha a congregação pelo nome, e não pelo
-número. A linha que só traz o número fica de fora, com o aviso na prévia: escreva o nome da congregação. Enquanto a
-importação está em andamento, o sistema não deixa excluir nem trazer de volta: espere ela terminar.
+**Na planilha da importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, com o aviso
+na prévia: escreva o nome da congregação.
 
 Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
 

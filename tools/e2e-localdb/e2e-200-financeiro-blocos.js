@@ -179,8 +179,8 @@ async function disparar(chamadas) {
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70151, congregacaoId: BETA, pessoa: { nome: "Tesoureiro da Beta" } })).status === 200, "o bloco 70.151 a 70.200 entregue à Beta");
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: 999, pessoa: { nome: "x" } })).status === 422, "congregação que não existe é recusada");
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: CENTRAL, pessoa: { membroId: 987654 } })).status === 422, "pessoa que não existe é recusada");
-  r = await POST(H, "entregar", geral, { primeiraFolha: 70202, congregacaoId: CENTRAL, pessoa: { nome: "x" } });
-  ok(r.status === 422 && /Não há bloco que comece na folha 70\.202/.test(r.body.mensagem), "folha que não é a primeira de um bloco é recusada", r.body);
+  r = await POST(H, "entregar", geral, { primeiraFolha: 990202, congregacaoId: CENTRAL, pessoa: { nome: "x" } });
+  ok(r.status === 422 && /^O bloco 990\.201 a 990\.250 não está em nenhum lote: cadastre o lote/.test(r.body.mensagem), "a folha de um bloco sem lote é recusada, com o que cadastrar (#316)", r.body);
   // revisão de fora (S1): a matrícula tem de ser da lista que a tela oferece (a liderança da congregação), conferida depois de achar o bloco. A
   // de fora da lista e a que não existe têm a mesma recusa; o bloco que não existe responde igual, seja qual for a matrícula
   const DE_FORA = Number(await escalar(`SELECT TOP 1 m.MembroId FROM MembroReferencia m WHERE m.MembroId NOT IN (${TESOUREIRA_LOCAL}, ${TESOUREIRO_GERAL})
@@ -192,7 +192,7 @@ async function disparar(chamadas) {
     "entregar: a matrícula de fora da liderança e a que não existe têm a mesma recusa", { DE_FORA, foraDaLista: foraDaLista.body, semCadastro: semCadastro.body });
   const semBloco1 = await POST(H, "entregar", geral, { primeiraFolha: 999999999, congregacaoId: CENTRAL, pessoa: { membroId: DE_FORA } });
   const semBloco2 = await POST(H, "entregar", geral, { primeiraFolha: 999999999, congregacaoId: CENTRAL, pessoa: { membroId: 987654 } });
-  ok(semBloco1.status === 422 && /Não há bloco/.test(semBloco1.body.mensagem) && JSON.stringify(semBloco1.body) === JSON.stringify(semBloco2.body),
+  ok(semBloco1.status === 422 && /Nenhum bloco tem a folha|não está em nenhum lote/.test(semBloco1.body.mensagem) && JSON.stringify(semBloco1.body) === JSON.stringify(semBloco2.body),
     "entregar: o bloco que não existe responde igual, seja qual for a matrícula", { semBloco1: semBloco1.body, semBloco2: semBloco2.body });
   ok((await retratoFin()) === antesS1, "entregar: as recusas da matrícula não gravaram nada");
   // #91: a lista do "Entregue a" é a liderança ATIVA da congregação escolhida. Quem lidera outra congregação e quem já saiu da liderança desta têm a
@@ -287,7 +287,7 @@ async function disparar(chamadas) {
   const b = r.body.blocos.find((x) => x.numero === 1401);
   ok(b && b.situacao === "em-uso" && b.usadas === 1 && b.livres === 49 && b.congregacao.nome === "Vila Nova E2E" && b.primeiraFolha === 70051 && b.ultimaFolha === 70100, "o 1.401: em uso, 1 usada e 49 livres, de Vila Nova", b);
   ok(r.body.blocos.find((x) => x.numero === 1402).situacao === "esperando", "o 1.402: esperando (entregue, nenhuma folha usada)");
-  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000, pulados: 0, jaEstavam: 0 } }),
+  ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 70001, ultimaFolha: 80000, folhasPorBloco: 50, blocos: 200, folhas: 10000, folhasChegaram: 5000, blocosChegaram: 100, folhasFaltam: 5000, pulados: 0 } }),
     "o quadro do lote: 200 blocos, 10.000 folhas, chegaram 5.000 e faltam 5.000 (como no desenho)", r.body.resumo);
   ok((await GET(H, "", geral, { pagina: 5 })).body.blocos.length === 40 && (await GET(H, "", geral, { pagina: 6 })).body.blocos.length === 0, "a página 5 é a última");
   // revisão de fora (E2/L4): a página além do fim devolve a contagem certa (a tela volta para a última), na Geral e na congregação (o escopo

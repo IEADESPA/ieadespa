@@ -3,7 +3,8 @@
 Ramo `pacote-3112` → `main`. Marco: Lançamento (01/01/2027). Este é o texto do pull request.
 
 **Vai depois do #343** (a situação e o endereço na importação), depois da importação da planilha e **só com o OK do responsável**. O ramo
-nasce da ponta do #343 (`7838034c`) e não muda nada da importação.
+nasce da ponta do #343 (`7838034c`). Da importação, só muda o texto de dois avisos: a congregação excluída não manda mais **Trazer de volta**,
+que deixa de existir. A regra é a mesma.
 
 ## O que muda
 

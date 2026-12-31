@@ -7,13 +7,17 @@
 //   - Recertificação de acessos (Revisão Periódica de Acessos).
 //   - Parâmetro do Princípio dos Quatro Olhos (dual control).
 const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const { sql: sqlDb } = require("./db");
 const tesouraria = require("./tesouraria");
 const demonstracoes = require("./demonstracoes");
-const { diaBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+
+const PERIODICIDADE_PADRAO_MESES = 12;   // #352 (31/12/2026): a revisão é de 1 ano; antes, 3 meses
+const AVISO_MESES_ANTES = 2;             // o aviso começa aos 10 dos 12 meses
 
 async function parametrosCompliance(pool, sql) {
   const r = await pool.request().query(`SELECT * FROM ParametrosCompliance WHERE ParametroId = 1`);
-  return r.recordset[0] || { ValorCriticoQuatroOlhos: 10000, PeriodicidadeRecertificacaoMeses: 3 };
+  return r.recordset[0] || { ValorCriticoQuatroOlhos: 10000, PeriodicidadeRecertificacaoMeses: PERIODICIDADE_PADRAO_MESES };
 }
 
 async function valorCriticoQuatroOlhos(pool, sql) {
@@ -97,10 +101,10 @@ async function escanearAlertasCompliance(pool, sql) {
 // a v4.12). Gera 1 pendência por (membro, permissão) — nunca por membro só
 // (achado real: o `EXISTS` antigo checava só MembroId, então alguém com 2
 // permissões só nunca tinha uma segunda pendência gerada pra outra) — com
-// prazo a partir de hoje + periodicidade configurável.
+// prazo a partir de hoje + periodicidade configurável. O prazo só serve para o aviso (detectarRevisaoDeAcesso): passar dele não tira acesso nenhum (#352).
 async function gerarRecertificacoesTodasPermissoes(pool, sql) {
   const p = await parametrosCompliance(pool, sql);
-  const meses = Number(p.PeriodicidadeRecertificacaoMeses) || 3;
+  const meses = Number(p.PeriodicidadeRecertificacaoMeses) || PERIODICIDADE_PADRAO_MESES;
   const alvos = await pool.request().query(`
     SELECT DISTINCT l.MembroId AS membroId, l.PapelId AS papelId, pa.Permissoes AS permissoesStr
     FROM Lideranca l JOIN Papeis pa ON pa.PapelId = l.PapelId
@@ -113,14 +117,33 @@ async function gerarRecertificacoesTodasPermissoes(pool, sql) {
       const existe = await pool.request().input("membro", sql.Int, a.membroId).input("permissao", sql.NVarChar(50), permissao)
         .query(`SELECT 1 FROM RecertificacoesAcesso WHERE MembroId = @membro AND Permissao = @permissao AND Status = 'PENDENTE'`);
       if (existe.recordset.length > 0) continue;
-      const prazo = diaBrasilia(Date.now() + meses * 30 * 24 * 3600 * 1000);
       await pool.request().input("membro", sql.Int, a.membroId).input("papel", sql.Int, a.papelId)
-        .input("permissao", sql.NVarChar(50), permissao).input("prazo", sql.Date, prazo)
-        .query(`INSERT INTO RecertificacoesAcesso (MembroId, PapelId, Permissao, Prazo) VALUES (@membro, @papel, @permissao, @prazo)`);
+        .input("permissao", sql.NVarChar(50), permissao).input("meses", sql.Int, meses)
+        .query(`INSERT INTO RecertificacoesAcesso (MembroId, PapelId, Permissao, Prazo) VALUES (@membro, @papel, @permissao, DATEADD(MONTH, @meses, ${HOJE_BRASILIA_SQL}))`);
       criados++;
     }
   }
   return criados;
+}
+
+// O aviso da revisão (#352): vai para a própria pessoa, que pede a outra que confirme; um por mês, dos 10 meses em diante, até alguém confirmar. Só o acesso
+// avulso em vigor (Lideranca) tem revisão: quem recebe o acesso pelo cargo da Estrutura não tem linha aqui e não é avisado.
+async function detectarRevisaoDeAcesso(pool, hoje = hojeBrasilia()) {
+  const r = await pool.request().input("hoje", sqlDb.Date, hoje).query(`
+    SELECT r.MembroId AS membroId, m.Email AS email, COUNT(*) AS quantas, CONVERT(varchar(10), MIN(r.Prazo), 120) AS prazo
+    FROM RecertificacoesAcesso r
+    JOIN MembroReferencia m ON m.MembroId = r.MembroId
+    WHERE r.Status = 'PENDENTE' AND r.Prazo <= DATEADD(MONTH, ${AVISO_MESES_ANTES}, @hoje) AND m.Status = 'ATIVO'
+      AND EXISTS (SELECT 1 FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
+                  WHERE l.MembroId = r.MembroId AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje)
+                    AND CHARINDEX(',' + r.Permissao + ',', ',' + REPLACE(p.Permissoes, ' ', '') + ',') > 0)
+    GROUP BY r.MembroId, m.Email`);
+  return r.recordset.map((x) => ({
+    referenciaId: Number(hoje.slice(0, 7).replace("-", "")),
+    destinatarios: [{ membroId: x.membroId, email: x.email }],
+    fatoGerador: `O seu acesso avulso (${x.quantas === 1 ? "1 permissão" : `${x.quantas} permissões`}) tem revisão marcada para ${x.prazo.split("-").reverse().join("/")}. `
+      + "Peça a outra pessoa da Secretaria Geral que confirme em Conformidade & Auditoria, na parte Recertificação de Acessos. Passar da data não tira o acesso."
+  }));
 }
 
 // Indicadores Financeiros (calculados na leitura):
@@ -156,8 +179,8 @@ async function calcularIndicadoresFinanceiros(pool, sql) {
   };
 }
 
-// vB.9 — é isso que faz "acesso que ninguém reconfirma, expira" valer de
-// verdade: antes disso, `RecertificacoesAcesso.Status = 'EXPIRADA'` não
+// vB.9 — é isso que faz o "Expirar" de uma pessoa (GestaoCompliance) valer de
+// verdade (#352: o prazo vencido, sozinho, não expira nada): antes disso, `RecertificacoesAcesso.Status = 'EXPIRADA'` não
 // tinha NENHUM efeito em lugar nenhum — só ficava marcado num painel de
 // compliance, sem nunca bloquear nada. Chamado do login (não de todo
 // request — o token carrega as permissões já resolvidas, ver
@@ -180,6 +203,7 @@ module.exports = {
   valorCriticoQuatroOlhos,
   escanearAlertasCompliance,
   gerarRecertificacoesTodasPermissoes,
+  detectarRevisaoDeAcesso,
   permissoesComRecertificacaoExpirada,
   calcularIndicadoresFinanceiros
 };

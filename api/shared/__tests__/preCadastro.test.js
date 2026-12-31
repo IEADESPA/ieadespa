@@ -115,12 +115,23 @@ describe("o formulário do site (PreCadastroSite)", () => {
     expect(novo.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
     expect(JSON.stringify(novo.body)).not.toMatch(/700999|matr/i);
   });
+  // O relógio de mentira, 1 ms por passo, nos testes do tempo: com o de verdade, a máquina carregada atrasava a resposta e o teste caía sem defeito
+  // nenhum (31/12/2026, o contrário da #309, em que o temporizador vencia antes da hora).
+  const noRelogio = async (fazer) => {
+    jest.useFakeTimers();
+    try {
+      let fim = false; const p = Promise.resolve(fazer()).finally(() => { fim = true; }); p.catch(() => {});
+      for (let i = 0; !fim && i < 5000; i++) await jest.advanceTimersByTimeAsync(1);
+      if (!fim) throw new Error("não terminou em 5 s do relógio");
+      return await p;
+    } finally { jest.useRealTimers(); }
+  };
   // (a) revisão de 20/11/2026: o tempo da resposta revelava a ficha quando o aceite automático passava do mínimo. Agora o tempo é FIXO, o processamento
   // fica dentro da chamada (nada para depois da resposta) e, com o banco lento, o que não couber é desfeito (os testes "BANCO LENTO" abaixo).
   test("o TEMPO também não revela: a correção (rápida), o aceite com a ficha nova (demorado) e o reenvio saem no MESMO tempo fixo", async () => {
     const h = comChave();
     process.env.PRE_CADASTRO_SITE_MIN_MS = "400";
-    const medir = async () => { const t = Date.now(); await chamar(hSite, { corpo: valido(), headers: h }); return Date.now() - t; };
+    const medir = () => noRelogio(async () => { const t = Date.now(); await chamar(hSite, { corpo: valido(), headers: h }); return Date.now() - t; });
     try {
       preparar({ sucesso: true, situacao: "CORRECAO", pendencias: ["CPF_REPETIDO"] });
       const rapido = await medir();
@@ -129,8 +140,7 @@ describe("o formulário do site (PreCadastroSite)", () => {
       const demorado = await medir();
       preparar(null, { id: 501, repetido: true, avaliado: true });
       const reenvio = await medir();
-      for (const ms of [rapido, demorado, reenvio]) { expect(ms).toBeGreaterThanOrEqual(395); expect(ms).toBeLessThan(560); }
-      expect(Math.max(rapido, demorado, reenvio) - Math.min(rapido, demorado, reenvio)).toBeLessThan(120);
+      expect([rapido, demorado, reenvio]).toEqual([400, 400, 400]);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
   // BANCO LENTO (decisão do responsável de 22/11/2026: "a secretaria aceita depois"): a resposta NUNCA passa do tempo fixo. Acabou o "próximo múltiplo".
@@ -148,14 +158,12 @@ describe("o formulário do site (PreCadastroSite)", () => {
       preparar(null);
       let terminou = false;
       mockPdb.processar = async () => { await dormir(700); terminou = true; return { sucesso: true, situacao: "ACEITO", matricula: 1 }; };
-      const { ms, res, avisos } = await chamarMedindo(h);
+      const { ms, res, avisos } = await noRelogio(() => chamarMedindo(h));
       expect(terminou).toBe(false);   // a resposta não esperou o processamento lento
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
-      expect(ms).toBeGreaterThanOrEqual(295);
-      expect(ms).toBeLessThan(400);   // nunca 600 (o "próximo múltiplo" de antes), nem os 700 do processamento
+      expect(ms).toBe(300);   // nunca 600 (o "próximo múltiplo" de antes), nem os 700 do processamento
       expect(avisos.join(" ")).toMatch(/não terminou no tempo fixo de 300 ms: o que não confirmou é desfeito e ele fica na fila, sem avaliar/);
-      await dormir(450);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
   test("BANCO LENTO: o processamento que desistiu no prazo (PrazoEsgotado, já desfeito) — a resposta ESPERA o tempo fixo e é a mesma 'recebemos'", async () => {
@@ -164,11 +172,10 @@ describe("o formulário do site (PreCadastroSite)", () => {
     try {
       preparar(null);
       mockPdb.processar = async () => { await dormir(40); throw new (jest.requireActual("../preCadastroDb").PrazoEsgotado)(); };
-      const { ms, res, avisos } = await chamarMedindo(h);
+      const { ms, res, avisos } = await noRelogio(() => chamarMedindo(h));
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
-      expect(ms).toBeGreaterThanOrEqual(295);
-      expect(ms).toBeLessThan(400);
+      expect(ms).toBe(300);
       expect(avisos.join(" ")).toMatch(/não coube no tempo fixo: desfeito; fica na fila, sem avaliar, para a secretaria aceitar/);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
@@ -178,7 +185,7 @@ describe("o formulário do site (PreCadastroSite)", () => {
     try {
       preparar(null);
       mockPdb.processar = async () => { throw Object.assign(new Error("Timeout: Request failed to complete in 150ms"), { code: "ETIMEOUT" }); };
-      const { res, avisos } = await chamarMedindo(h);
+      const { res, avisos } = await noRelogio(() => chamarMedindo(h));
       expect(res.body).toEqual({ sucesso: true, mensagem: regras.MSG.RECEBIDO });
       expect(avisos.join(" ")).toMatch(/não coube no tempo fixo/);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
@@ -189,17 +196,15 @@ describe("o formulário do site (PreCadastroSite)", () => {
     try {
       const ch = preparar({ sucesso: true, situacao: "ACEITO" });
       mockPdb.inserirDoSite = async () => { await dormir(700); return { id: 501, repetido: false, avaliado: false }; };
-      const { ms, res, avisos } = await chamarMedindo(h);
+      const { ms, res, avisos } = await noRelogio(() => chamarMedindo(h));
       expect(res.status).toBe(503);
       expect(res.body.sucesso).toBe(false);
       expect(res.body.mensagem).toMatch(/Envie de novo/);
       expect(res.body.mensagem).not.toBe(regras.MSG.RECEBIDO);
       expect(res.headers["Retry-After"]).toBe("60");
-      expect(ms).toBeGreaterThanOrEqual(295);
-      expect(ms).toBeLessThan(400);
+      expect(ms).toBe(300);
       expect(avisos.join(" ")).toMatch(/a gravação do pré-cadastro não coube no tempo fixo de 300 ms/);
       expect(ch.processar).toBe(0);
-      await dormir(450);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
   test("BANCO LENTO: a gravação que desistiu no prazo (PrazoEsgotado, desfeita) — 503 no MESMO tempo fixo; a congregação lida devagar também", async () => {
@@ -208,16 +213,15 @@ describe("o formulário do site (PreCadastroSite)", () => {
     try {
       const ch = preparar({ sucesso: true, situacao: "ACEITO" });
       mockPdb.inserirDoSite = async () => { await dormir(30); throw new (jest.requireActual("../preCadastroDb").PrazoEsgotado)(); };
-      const a = await chamarMedindo(h);
+      const a = await noRelogio(() => chamarMedindo(h));
       expect(a.res.status).toBe(503);
-      expect(a.ms).toBeGreaterThanOrEqual(295);
-      expect(a.ms).toBeLessThan(400);
+      expect(a.ms).toBe(300);
       expect(ch.processar).toBe(0);
       preparar({ sucesso: true, situacao: "ACEITO" });
       mockPdb.lerCongregacao = async () => { throw Object.assign(new Error("Timeout: Request failed"), { code: "ETIMEOUT" }); };
-      const b = await chamarMedindo(h);
+      const b = await noRelogio(() => chamarMedindo(h));
       expect(b.res.status).toBe(503);
-      expect(b.ms).toBeGreaterThanOrEqual(295);
+      expect(b.ms).toBe(300);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
   test("o PRAZO do trabalho (chegada + tempo fixo − 300 ms de folga) vai à congregação, à gravação e ao processamento; o que cabe termina ANTES da resposta", async () => {

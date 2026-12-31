@@ -7,7 +7,7 @@
   import Estado from "../../comum/Estado.svelte";
   import Botao from "../../comum/Botao.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import BuscaPessoa from "../partes/BuscaPessoa.svelte";
   import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha, qs } from "../../comum/api";

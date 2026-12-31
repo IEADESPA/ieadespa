@@ -68,7 +68,7 @@ describe("lançar uma entrada (a Tesouraria Geral)", () => {
   });
   test("o tipo da entrada", () => {
     for (const categoria of [undefined, "DIZIMO", "oferta_culto", 3]) {
-      expect(v({ ...ok, categoria })).toEqual({ ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." });
+      expect(v({ ...ok, categoria })).toEqual({ ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades, outra ou saldo anterior." });
     }
   });
   test.each([[""], ["0,00"], ["-5,00"], ["2,455"], [null], [{}]])("o valor %p não vale", (valor) => {
@@ -154,6 +154,6 @@ describe("os textos da tela", () => {
     expect(z[2].sub).toBe("nenhuma saída");
   });
   test("as categorias da entrada, na ordem do formulário", () => {
-    expect(r.CATEGORIAS).toEqual([["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]]);
+    expect(r.CATEGORIAS).toEqual([["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"], ["ANTERIOR", "Saldo anterior"]]);
   });
 });

@@ -115,15 +115,16 @@ async function dadosDoPacote(pedir, ano, fechados) {
   // os movimentos da Geral: os do ano nos meses fechados e o saldo de abertura do ano, com o estorno dele (sempre no razão)
   const movs = (await pedir().input("m", sql.NVarChar(sql.MAX), JSON.stringify(meses)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-31`).query(`
     SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, o.Tipo AS EstornoDe,
-           COALESCE(d.Nome, cc.Nome) AS Centro, CASE WHEN cc.DepartamentoId IS NOT NULL THEN 'departamentos' WHEN cc.Codigo IN (${DO_TESOURO}) THEN 'tesouro' ELSE 'outro' END AS Grupo
+           CASE WHEN COALESCE(o.Categoria, m.Categoria) = 'ANTERIOR' THEN 1 ELSE 0 END AS Anterior,
+           COALESCE(d.Nome, g.Nome, cc.Nome) AS Centro, CASE WHEN cc.DepartamentoId IS NOT NULL THEN 'departamentos' WHEN cc.Codigo IN (${DO_TESOURO}) THEN 'tesouro' ELSE 'outro' END AS Grupo
     FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
-      LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
+      LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
     WHERE m.DataMovimento BETWEEN @i AND @f
       AND (m.Tipo = 'ABERTURA' OR o.Tipo = 'ABERTURA' OR CONVERT(char(7), m.DataMovimento, 126) IN (SELECT value FROM OPENJSON(@m)))`)).recordset;
   const movimentos = movs.map((x) => {
     const tipo = x.Tipo, cat = tipo === "ENTRADA" ? centrosRegra.linhaDoLivro({ tipo, categoria: x.Categoria, descricao: null }).titulo : null;
     return { id: Number(x.MovimentoId), centroId: Number(x.CentroCustoId), dia: iso(x.DataMovimento), tipo, valor: c(x.Valor), centro: x.Centro, grupo: x.Grupo,
-      estornoDe: x.EstornoDe || undefined, descricao: cat ? (x.Descricao ? `${cat}: ${x.Descricao}` : cat) : x.Descricao || null };
+      estornoDe: x.EstornoDe || undefined, anterior: Number(x.Anterior) === 1, descricao: cat ? (x.Descricao ? `${cat}: ${x.Descricao}` : cat) : x.Descricao || null };
   });
   const antes = (await pedir().input("i", sql.Date, `${ano}-01-01`).query(`
     SELECT CentroCustoId, SUM(Valor) AS Saldo FROM FinMovimentosCentro WHERE DataMovimento < @i GROUP BY CentroCustoId`)).recordset;
@@ -131,10 +132,11 @@ async function dadosDoPacote(pedir, ano, fechados) {
   // os centros com movimento no ano ou saldo antes dele: os da Geral primeiro, depois os departamentos e as secretarias, depois os outros
   const ids = [...new Set([...movimentos.map((x) => x.centroId), ...saldosAntes.keys()])];
   const centros = ids.length ? (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
-    SELECT cc.CentroCustoId, COALESCE(d.Nome, cc.Nome) AS Nome FROM FinCentrosCusto cc LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    SELECT cc.CentroCustoId, COALESCE(d.Nome, g.Nome, cc.Nome) AS Nome FROM FinCentrosCusto cc LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId
     WHERE cc.CentroCustoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))
     ORDER BY CASE WHEN cc.Codigo IN (${DO_TESOURO}) THEN 0 WHEN cc.DepartamentoId IS NOT NULL THEN 2 ELSE 1 END,
-             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, COALESCE(d.Nome, cc.Nome), cc.CentroCustoId`)).recordset
+             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, COALESCE(d.Nome, g.Nome, cc.Nome), cc.CentroCustoId`)).recordset
     .map((x) => ({ id: Number(x.CentroCustoId), nome: x.Nome })) : [];
   return { meses, repasses, despesas, movimentos, centros, saldosAntes, acertos: doAcerto.acertos, refeitos: doAcerto.refeitos };
 }

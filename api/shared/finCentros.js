@@ -11,8 +11,11 @@
 const L = require("./finLancamentos");
 
 /** as categorias da entrada, na ordem do formulário */
-const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]];
+const CATEGORIAS = [["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"], ["ANTERIOR", "Saldo anterior"]];
 const NOME_CATEGORIA = new Map(CATEGORIAS);
+/** #339: nos centros do tesouro e no caixa da congregação a entrada à mão é só a "outra" ou o saldo anterior (o que o centro tinha antes de o sistema
+ *  começar): o dízimo e a oferta da congregação passam pela folha, pelo repasse e pelo rateio */
+const CATEGORIAS_DA_GERAL = ["OUTRA", "ANTERIOR"];
 const TIPOS_DO_DEPARTAMENTO = ["DEPARTAMENTO", "SECRETARIA"];
 const MAX_DESCRICAO = 300;
 
@@ -49,11 +52,15 @@ function descricaoDe(v) {
 const MSG_CENTRO = "Escolha o departamento ou a secretaria.";
 const MSG_DESCRICAO_LONGA = `A descrição passa de ${MAX_DESCRICAO} letras.`;
 
-/** a entrada: o centro, o tipo (oferta de culto, mensalidades ou outra), o valor, o dia e a descrição (obrigatória em "outra") */
-function validarEntrada(d, { centros, hoje, homologacao = false }) {
-  const centro = centroDoMovimento(d, centros);
-  if (!centro) return { ok: false, mensagem: MSG_CENTRO };
-  if (!NOME_CATEGORIA.has(d.categoria)) return { ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." };
+const MSG_TIPO_DA_GERAL = "Escolha o tipo da entrada: outra entrada ou saldo anterior.";
+
+/** a entrada: o centro, o tipo (a oferta de culto, as mensalidades, outra ou o saldo anterior), o valor, o dia e a descrição (obrigatória em "outra").
+ *  O tesouro e a congregação (#339) usam a mesma regra: `tipos`, `mensagemCentro` e `categorias` */
+function validarEntrada(d, { centros, hoje, homologacao = false, tipos = TIPOS_DO_DEPARTAMENTO, mensagemCentro = MSG_CENTRO, categorias = null }) {
+  const centro = centroDoMovimento(d, centros, tipos);
+  if (!centro) return { ok: false, mensagem: mensagemCentro };
+  if (categorias && !categorias.includes(d.categoria)) return { ok: false, mensagem: MSG_TIPO_DA_GERAL };
+  if (!NOME_CATEGORIA.has(d.categoria)) return { ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades, outra ou saldo anterior." };
   const valor = L.lerValor(d.valor);
   if (valor === null) return { ok: false, mensagem: "Digite o valor da entrada, como 300,00." };
   const descricao = descricaoDe(d.descricao);
@@ -63,6 +70,10 @@ function validarEntrada(d, { centros, hoje, homologacao = false }) {
   if (!dia.ok) return dia;
   return { ok: true, centro, dia: dia.dia, categoria: d.categoria, valor, descricao };
 }
+
+/** a entrada no caixa da congregação (#339), lançada só pela Geral: fora da folha de recibo, do relatório do mês e da divisão 60/40 */
+const validarEntradaDaCongregacao = (d, { centros, hoje, homologacao = false }) =>
+  validarEntrada(d, { centros, hoje, homologacao, tipos: ["CONGREGACAO"], mensagemCentro: "Escolha a congregação.", categorias: CATEGORIAS_DA_GERAL });
 
 /** a saída: o centro, o valor (sai com o sinal de menos), o dia e o que foi pago (obrigatório). O comprovante a rota confere. A parte 9 (o tesouro)
  *  usa a mesma regra com os centros da Geral: `tipos` e `mensagemCentro` (shared/finTesouro.js) */
@@ -123,15 +134,16 @@ function siglaLegivel(sigla) {
 }
 
 const quantas = (n, um, varios, nenhum) => (n === 0 ? nenhum : `${n} ${n === 1 ? um : varios}`);
-/** os 3 números do alto do painel (o r21-tesouro, no mês): o que está nos centros, o que entrou e o que saiu */
-function numerosDoPainel({ saldo, entrou, saiu, nEntradas, nSaidas, mes }) {
+/** os 3 números do alto do painel (o r21-tesouro, no mês): o que está nos centros, o que entrou e o que saiu. O saldo anterior (#339) está no saldo e
+ *  não no "Entrou": `anteriores` diz se há algum no mês */
+function numerosDoPainel({ saldo, entrou, saiu, nEntradas, nSaidas, mes, anteriores = false }) {
   const nomeMes = L.nomeDoMes(mes);
   return [
     { valor: saldo, rotulo: "Nos departamentos e secretarias", sub: "na conta geral, agora", tom: saldo < 0 ? "verm" : "verde" },
-    { valor: entrou, rotulo: `Entrou em ${nomeMes}`, sub: quantas(nEntradas, "entrada", "entradas", "nenhuma entrada"), tom: "azul" },
+    { valor: entrou, rotulo: `Entrou em ${nomeMes}`, sub: quantas(nEntradas, "entrada", "entradas", "nenhuma entrada") + (anteriores ? ", fora o saldo anterior" : ""), tom: "azul" },
     { valor: saiu, rotulo: `Saiu em ${nomeMes}`, sub: quantas(nSaidas, "saída", "saídas", "nenhuma saída"), tom: "ouro" }
   ];
 }
 
-module.exports = { CATEGORIAS, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarSaida, motivoDoEstorno, validarEstorno,
+module.exports = { CATEGORIAS, CATEGORIAS_DA_GERAL, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarEntradaDaCongregacao, validarSaida, motivoDoEstorno, validarEstorno,
   linhaDoLivro, nomeDoCentro, numerosDoPainel };

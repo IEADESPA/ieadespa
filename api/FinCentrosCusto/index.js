@@ -23,6 +23,7 @@ const { getPool } = require("../shared/db");
 const { ehGeral } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const anexo = require("../shared/anexoSugestao");
+const { anexoDoLivro } = require("../shared/finCentrosAnexo");
 const storage = require("../shared/storage");
 const regra = require("../shared/finAbertura");
 const db = require("../shared/finAberturaDb");
@@ -108,16 +109,9 @@ module.exports = comConflito(async function (context, req) {
   if (metodo === "POST" && (acao === "entrada" || acao === "saida")) {
     if (!daGeral) return erro(context, 403, MSG_LANCAR_CENTROS);
     const corpo = corpoDe(req);
-    const temComprovante = corpo.comprovante !== undefined && corpo.comprovante !== null;
-    if (acao === "saida" && !temComprovante) return erro(context, 422, "Anexe a foto da nota ou do recibo.");
-    let v = null, arquivo = null;
-    if (temComprovante) {
-      v = anexo.validar(corpo.comprovante);
-      if (!v.ok) return erro(context, 422, v.mensagem);
-      arquivo = regra.nomeDoArquivo(corpo.comprovante.nome);
-      if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
-    }
-    return responder(context, await livros.lancar(await getPool(), acao === "entrada" ? "ENTRADA" : "SAIDA", { dados: corpo, por: eu, comprovante: v, arquivo,
+    const a = anexoDoLivro(corpo.comprovante, { obrigatorio: acao === "saida" });
+    if (!a.ok) return erro(context, 422, a.mensagem);
+    return responder(context, await livros.lancar(await getPool(), acao === "entrada" ? "ENTRADA" : "SAIDA", { dados: corpo, por: eu, comprovante: a.comprovante, arquivo: a.arquivo,
       guardar: storage.salvarComprovanteCentro, apagar: storage.excluirDocumento }), 201);
   }
   if (metodo === "POST" && acao === "estornar") {

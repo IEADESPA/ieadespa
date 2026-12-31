@@ -614,6 +614,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   excluída, sem os dados; a matrícula que não existe, dita na resposta; a matrícula reaproveitada, que não herda nada; quem fica ao juntar; a menor
   vaga antes, durante e depois da importação; as corridas; quem veio completo na planilha, com o endereço, sem o nome em nenhuma coluna de texto do
   banco depois de sair; a importação que parou no meio, sem dar a outra pessoa os números de quem falta; o lote de 50): **89/89**, e **90/90** com
-  `E2E_RCSI=1`. No código sem os dois acertos da importação, 76/81. O `rodar.sh` aplica a 514 em
+  `E2E_RCSI=1`. No código sem os dois acertos da importação, 76/81; sem a separação da
+  ficha excluída na Auditoria e sem a matrícula que não existe na resposta, 82/89. O `rodar.sh` aplica a 514 em
   qualquer base, porque a conferência das sessões lê `SessoesRevogadas`. O `lib.js` ganhou `vagas(k)`, os k menores números vagos, que os
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.

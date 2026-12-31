@@ -70,7 +70,8 @@ module.exports = comConflito(async function (context, req) {
   if (q.congregacao !== undefined && q.congregacao !== "") {
     const id = auth.idDeRota(q.congregacao);
     if (!id || !(await congregacaoNoEscopo(pool, usuario, id))) return erro(context, 404, NAO_ACHOU);
-    const r = await db.extrato(pool, id, { daGeral });
+    const agir = auth.visaoParaAgir(usuario, "financeiro");
+    const r = await db.extrato(pool, id, { daGeral, lanca: !!agir && ehGeral(agir) });
     if (r.naoExiste) return erro(context, 404, NAO_ACHOU);
     context.res = { status: 200, headers: SEM_CACHE, body: r };
     return;

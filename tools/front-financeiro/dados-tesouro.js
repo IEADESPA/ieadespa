@@ -97,7 +97,7 @@ function apiTesouro(perfil, opcoes = {}) {
     };
   }
   // #339: o saldo anterior que vale no centro (o servidor devolve para o aviso)
-  const anterior = (id) => { const m = doCentro(id).filter((x) => x.categoria === "ANTERIOR" && !estornado(x)).pop(); return m ? { dia: m.dia, valor: m.valor } : null; };
+  const anterior = (id) => { const m = doCentro(id).filter((x) => (x.tipo === "ABERTURA" || x.categoria === "ANTERIOR") && !estornado(x)).sort((a, b) => a.id - b.id).pop(); return m ? { dia: m.dia, valor: m.valor } : null; };
   function livro(id, paginaPedida) {
     const x = centros.get(id);
     if (!x) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };

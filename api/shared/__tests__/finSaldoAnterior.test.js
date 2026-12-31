@@ -49,6 +49,25 @@ describe("lançar o saldo anterior: a mesma entrada em todo centro", () => {
   });
 });
 
+describe("a \"Outra entrada\" escrita \"Saldo anterior\": o servidor grava como saldo anterior, em todo centro", () => {
+  const { E_SALDO_ANTERIOR, NAO_E_SALDO_ANTERIOR } = require("./_exemplosSaldoAnterior");
+  const CONJUNTOS = [["o departamento", C.validarEntrada, 21], ["o tesouro", T.validarEntrada, 2], ["a congregação", C.validarEntradaDaCongregacao, 40]];
+  const outra = (validar, centro, descricao) => validar({ ...SALDO, centro, categoria: "OUTRA", descricao }, contexto);
+  test.each(CONJUNTOS)("%s: sem ligar para acento, maiúscula nem espaço; o que foi escrito fica", (_, validar, centro) => {
+    for (const texto of E_SALDO_ANTERIOR) {
+      expect([texto, outra(validar, centro, texto)]).toEqual([texto, expect.objectContaining({ ok: true, categoria: "ANTERIOR", valor: c(850) })]);
+    }
+    expect(outra(validar, centro, "Saldo de dezembro da congregação").descricao).toBe("Saldo de dezembro da congregação");
+    expect(outra(validar, centro, " SALDO  ANTERIOR. ").descricao).toBeNull();   // só repetiria o título da linha
+  });
+  test.each(CONJUNTOS)("%s: a devolução de saldo e as parecidas continuam outra entrada", (_, validar, centro) => {
+    for (const texto of NAO_E_SALDO_ANTERIOR) expect([texto, outra(validar, centro, texto)]).toEqual([texto, expect.objectContaining({ ok: true, categoria: "OUTRA", descricao: texto })]);
+  });
+  test("só a \"Outra entrada\" muda: a oferta de culto e as mensalidades ficam como a pessoa escolheu", () => {
+    for (const categoria of ["OFERTA_CULTO", "MENSALIDADES"]) expect(C.validarEntrada({ ...SALDO, centro: 21, categoria, descricao: "Saldo anterior" }, contexto).categoria).toBe(categoria);
+  });
+});
+
 describe("o caixa da congregação: a entrada da Geral, fora da folha e da divisão", () => {
   const LIVRO = { abertura: null, pix: [{ dia: "2027-01-05", valor: c(100), n: 1 }], entregas: [], acertos: [], despesas: [],
     partes: [{ id: 1, dia: "2027-01-25", de: "2027-01-01", ate: "2027-01-20", recibo: "2027-0001", parteGeral: c(60), fixas: 0 }],

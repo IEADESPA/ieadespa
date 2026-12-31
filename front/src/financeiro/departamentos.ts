@@ -5,8 +5,8 @@
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
 import type { CategoriaEntrada, CentroDepartamento, LinhaLivroCentro, LivroCentro, MovimentoDoMes, PainelDepartamentos, SaldoAnterior, TipoDoCentro, TipoMovimentoCentro } from "./tipos";
-import { diaComSemana, emReais, reais } from "./lancamentos";
-import { dm } from "./saldos";
+import { diaComSemana, reais } from "./lancamentos";
+import { dm, saldoTexto } from "./saldos";
 
 const BASE = "/financeiro/centros-custo";
 export type TipoDoLancamento = "ENTRADA" | "SAIDA";
@@ -54,7 +54,15 @@ export const notaDoCartao = (conjunto: ConjuntoDoCartao, nome: string): string =
   : `Lança na conta geral, no livro de ${nome}. Um erro se corrige com estorno, com o motivo.`);
 /** o aviso de que o centro já tem um saldo anterior (não trava: pode haver outro de verdade) */
 export const avisoDoAnterior = (a: SaldoAnterior | null, categoria: CategoriaEntrada | null): string =>
-  (a && categoria === "ANTERIOR" ? `Já há um saldo anterior aqui: ${emReais(a.valor)}, em ${dm(a.dia)}. Confira antes de lançar outro.` : "");
+  (a && categoria === "ANTERIOR" ? `Já há um saldo anterior aqui: ${saldoTexto(a.valor)}, em ${dm(a.dia)}. Confira antes de lançar outro.` : "");
+/** "Outra entrada" escrita "Saldo anterior" entra como saldo anterior: a mesma regra do servidor (ehSaldoAnterior, api/shared/finCentros.js) */
+const RX_SALDO_ANTERIOR = /^[^a-z0-9]*saldo[^a-z0-9]*(anterior|inicial|de[^a-z0-9]*(dezembro|abertura))(?![a-z])/;
+export const tipoQueVale = (categoria: CategoriaEntrada | null, descricao: string): CategoriaEntrada | null =>
+  (categoria === "OUTRA" && RX_SALDO_ANTERIOR.test(descricao.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) ? "ANTERIOR" : categoria);
+export const VAI_COMO_ANTERIOR = "Vai entrar como saldo anterior: não conta como receita.";
+/** o estorno que deixa o centro no vermelho: avisa antes, não trava */
+export const avisoDoEstorno = (saldo: number, valor: number): string =>
+  (valor > 0 && saldo - valor < 0 ? `Com o estorno, o saldo fica negativo: ${saldoTexto(saldo - valor)}. Confira antes.` : "");
 
 /** o que a pessoa já digitou no cartão de lançar: fica com a tela, para não se perder ao abrir o estorno ou ao voltar ao livro */
 export interface RascunhoDoCartao { tipo: TipoDoLancamento; categoria: CategoriaEntrada | null; valor: string; dia: string; descricao: string; comprovante: Comprovante | null }

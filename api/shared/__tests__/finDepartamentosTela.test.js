@@ -13,7 +13,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
   "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro",
-  "avisoDaLista", "lerPainelDepartamentos", "lerLivroDoCentro", "lancarNoCentro", "estornarNoCentro", "lerComprovanteDoMovimento", "LIVROS", "CARTOES", "notaDoCartao", "avisoDoAnterior", "rascunhoNovo"];
+  "avisoDaLista", "lerPainelDepartamentos", "lerLivroDoCentro", "lancarNoCentro", "estornarNoCentro", "lerComprovanteDoMovimento", "LIVROS", "CARTOES", "notaDoCartao", "avisoDoAnterior", "tipoQueVale", "VAI_COMO_ANTERIOR", "avisoDoEstorno", "rascunhoNovo"];
 const chamadas = [];
 
 function carregar() {
@@ -116,6 +116,20 @@ describe("o livro (o extrato do r27)", () => {
     const a = { dia: "2027-01-25", valor: c(850) };
     expect(T.avisoDoAnterior(a, "ANTERIOR").replace(/\s/g, " ")).toBe("Já há um saldo anterior aqui: R$ 850,00, em 25/01. Confira antes de lançar outro.");
     expect([T.avisoDoAnterior(a, "OUTRA"), T.avisoDoAnterior(a, null), T.avisoDoAnterior(null, "ANTERIOR")]).toEqual(["", "", ""]);
+    // o saldo antigo pode ser negativo (a congregação que devia à Geral)
+    expect(T.avisoDoAnterior({ dia: "2027-01-01", valor: -c(380) }, "ANTERIOR").replace(/\s/g, " ")).toBe("Já há um saldo anterior aqui: − R$ 380,00, em 01/01. Confira antes de lançar outro.");
+  });
+  test("a \"Outra entrada\" escrita \"Saldo anterior\": a tela reconhece o mesmo que o servidor e diz como vai entrar", () => {
+    const C = require("../finCentros"), { E_SALDO_ANTERIOR, NAO_E_SALDO_ANTERIOR } = require("./_exemplosSaldoAnterior");
+    for (const texto of [...E_SALDO_ANTERIOR, ...NAO_E_SALDO_ANTERIOR, "", "   "]) {
+      expect([texto, T.tipoQueVale("OUTRA", texto)]).toEqual([texto, C.ehSaldoAnterior(texto) ? "ANTERIOR" : "OUTRA"]);
+    }
+    expect([T.tipoQueVale("OFERTA_CULTO", "saldo anterior"), T.tipoQueVale("ANTERIOR", ""), T.tipoQueVale(null, "saldo anterior")]).toEqual(["OFERTA_CULTO", "ANTERIOR", null]);
+    expect(T.VAI_COMO_ANTERIOR).toBe("Vai entrar como saldo anterior: não conta como receita.");
+  });
+  test("o estorno que deixa o saldo negativo avisa antes; o que não deixa, não", () => {
+    expect(T.avisoDoEstorno(c(120), c(500)).replace(/\s/g, " ")).toBe("Com o estorno, o saldo fica negativo: − R$ 380,00. Confira antes.");
+    expect([T.avisoDoEstorno(c(500), c(500)), T.avisoDoEstorno(c(900), c(500)), T.avisoDoEstorno(-c(100), -c(50))]).toEqual(["", "", ""]);
   });
   test("quantas linhas: o rodapé das páginas", () => {
     expect(T.quantasLinhas({ pagina: 2, paginas: 2, total: 46, porPagina: 40 })).toBe("41 a 46 de 46 linhas");

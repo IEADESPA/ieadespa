@@ -193,7 +193,7 @@
 {/snippet}
 {#snippet cartao(e: ExtratoCongregacao)}
   {#if estornando?.movimento}
-    <EstornarNoCentro {celular} conjunto="congregacoes" nome={e.nome} onestornar={gravou} onmudou={() => abrirExtrato(e.id)} oncancelar={fecharCartao}
+    <EstornarNoCentro {celular} conjunto="congregacoes" nome={e.nome} saldo={e.naGeral} onestornar={gravou} onmudou={() => abrirExtrato(e.id)} oncancelar={fecharCartao}
       linha={{ id: estornando.movimento.id, dia: estornando.de, tipo: "ENTRADA", titulo: estornando.titulo, sub: estornando.detalhe, valor: estornando.valor }} />
   {:else if e.centro}
     <LancarNoCentro {celular} conjunto="congregacoes" centro={{ id: e.centro.id, nome: e.nome }} {hoje} anterior={e.centro.anterior} bind:rascunho onlancar={gravou} oncancelar={fecharCartao} />

@@ -138,16 +138,18 @@ async function painel(pool, { todas = false } = {}) {
   };
 }
 
-/** o saldo anterior que vale no centro (#339): o último lançado e não estornado, { dia, valor }, ou null. Outro não é travado: a tela só avisa */
+/** o saldo anterior que vale no centro (#339): o último lançado e não estornado, { dia, valor }, ou null. O saldo antigo (o
+ *  movimento ABERTURA, que a tela também chama de saldo anterior) conta. Outro não é travado: a tela só avisa */
 async function saldoAnterior(pool, centroId) {
   const x = (await pool.request().input("cc", sql.Int, centroId).query(`
     SELECT TOP 1 m.DataMovimento, m.Valor FROM FinMovimentosCentro m
-    WHERE m.CentroCustoId = @cc AND m.Tipo = 'ENTRADA' AND m.Categoria = 'ANTERIOR' AND ${ESTORNADO("m.MovimentoId")} = 0 ORDER BY m.MovimentoId DESC`)).recordset[0];
+    WHERE m.CentroCustoId = @cc AND (m.Tipo = 'ABERTURA' OR (m.Tipo = 'ENTRADA' AND m.Categoria = 'ANTERIOR')) AND ${ESTORNADO("m.MovimentoId")} = 0 ORDER BY m.MovimentoId DESC`)).recordset[0];
   return x ? { dia: iso(x.DataMovimento), valor: c(x.Valor) } : null;
 }
 
-/** o livro de um centro (null: não é centro do conjunto): a página pedida (sem página: a última, a de agora) */
-async function livro(pool, centroId, paginaPedida, conjunto = "departamentos") {
+/** o livro de um centro (null: não é centro do conjunto): a página pedida (sem página: a última, a de agora). lanca: quem pediu
+ *  lança e estorna; quem só vê e o Conselho Fiscal não recebem a linha como estornável */
+async function livro(pool, centroId, paginaPedida, conjunto = "departamentos", { lanca = false } = {}) {
   const cj = conjuntoDe(conjunto);
   const cs = await cj.centros(() => pool.request());
   const centro = cs.get(centroId);
@@ -168,7 +170,7 @@ async function livro(pool, centroId, paginaPedida, conjunto = "departamentos") {
     linhas: r.recordset.map((x) => ({ id: Number(x.MovimentoId), dia: iso(x.DataMovimento), tipo: x.Tipo,
       ...regra.linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), valor: c(x.Valor), saldo: c(x.SaldoDepois),
       arquivo: x.ComprovanteArquivo || null, estornado: Number(x.Estornado) === 1, estornoDe: x.EstornoDeId ? Number(x.EstornoDeId) : null,
-      estornavel: (x.Tipo === "ENTRADA" || x.Tipo === "SAIDA") && Number(x.Estornado) !== 1 }))
+      estornavel: lanca && (x.Tipo === "ENTRADA" || x.Tipo === "SAIDA") && Number(x.Estornado) !== 1 }))
   };
 }
 

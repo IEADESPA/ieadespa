@@ -1,16 +1,18 @@
 <!-- O cartão do motivo: estornar uma entrada ou uma saída do livro de um centro de custo (os departamentos, o tesouro ou o caixa da congregação, #339).
-     Mostra a linha, o que o estorno faz no livro e pede o motivo. Só a tela que deixa lançar o abre; o servidor confere tudo de novo. -->
+     Mostra a linha, o que o estorno faz no livro, avisa se o saldo fica negativo (sem travar) e pede o motivo. Só a tela que deixa lançar o abre; o servidor confere tudo de novo. -->
 <script lang="ts">
   import { avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import type { LinhaLivroCentro } from "../tipos";
-  import { CARTOES, estornarNoCentro, linhaParaEstornar, tomDoValor, type ConjuntoDoCartao } from "../departamentos";
+  import { avisoDoEstorno, CARTOES, estornarNoCentro, linhaParaEstornar, tomDoValor, type ConjuntoDoCartao } from "../departamentos";
 
   interface Props { celular: boolean; conjunto: ConjuntoDoCartao; nome: string; linha: Pick<LinhaLivroCentro, "id" | "dia" | "tipo" | "titulo" | "sub" | "valor">;
+    /** o saldo do centro agora */ saldo: number;
     onestornar: () => void | Promise<void>; /** a linha mudou no servidor (já estornada, a nota travada): ler o livro de novo */ onmudou: () => void | Promise<void>; oncancelar: () => void }
-  let { celular, conjunto, nome, linha, onestornar, onmudou, oncancelar }: Props = $props();
+  let { celular, conjunto, nome, linha, saldo, onestornar, onmudou, oncancelar }: Props = $props();
 
   const l = $derived(linhaParaEstornar(linha));
+  const aviso = $derived(avisoDoEstorno(saldo, linha.valor));
   let motivo = $state("");
   let gravando = $state(false);
   let erro = $state("");
@@ -37,6 +39,7 @@
   <div class="ac-cab"><h2>Estornar</h2>{#if !celular}<span>{nome}</span>{/if}</div>
   <div class="esta"><span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span><strong class="val {tomDoValor(linha.valor, linha.tipo)}">{l.valor}</strong></div>
   <p class="volta">{l.volta}</p>
+  {#if aviso}<p class="aviso" role="status">{aviso}</p>{/if}
   <label class="campo"><span class="rotulo">O motivo<span class="obrig" aria-hidden="true">*</span></span>
     <textarea rows="3" maxlength="300" bind:value={motivo} placeholder={CARTOES[conjunto].exemploDoMotivo}></textarea></label>
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
@@ -70,6 +73,8 @@
   .botoes .contorno { flex: 1 1 auto; white-space: nowrap; }
   .esta { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--sv-fundo); }
   .volta { font-size: 13px; font-weight: 700; color: var(--sv-titulo); }
+  .aviso { font-size: 13px; line-height: 1.4; color: #8A5A00; background: #FFF4D1; border-radius: 10px; padding: 8px 12px; }
+  :global(html[data-tema="escuro"]) .aviso { background: #3A2E0B; color: #FFE08A; }
   .erro { font-size: 13px; color: #B91C1C; }
   :global(html[data-tema="escuro"]) .erro { color: #FCA5A5; }
   .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; }

@@ -52,7 +52,8 @@ module.exports = comConflito(async function (context, req) {
     const centro = auth.idDeRota(q.centro);
     if (!centro) return erro(context, 404, "Registro não encontrado.");
     const pagina = q.pagina === undefined || q.pagina === "" ? null : auth.idDeRota(q.pagina);
-    return responder(context, await livros.livro(await getPool(), centro, pagina, TESOURO));
+    const agir = auth.visaoParaAgir(usuario, "financeiro");
+    return responder(context, await livros.livro(await getPool(), centro, pagina, TESOURO, { lanca: !!agir && ehGeral(agir) }));
   }
   if (metodo === "GET" && acao === "comprovante-movimento") {
     if (!ve) return erro(context, 403, MSG_VER);

@@ -195,7 +195,7 @@
 <!-- à direita (no celular, a tela inteira): o cartão de lançar ou o do motivo do estorno -->
 {#snippet cartao(l: LivroCentro)}
   {#if estornando}
-    <EstornarNoCentro {celular} {conjunto} nome={l.centro.nome} linha={estornando} onestornar={lancou} onmudou={carregar} oncancelar={() => (estornando = null)} />
+    <EstornarNoCentro {celular} {conjunto} nome={l.centro.nome} linha={estornando} saldo={l.saldo} onestornar={lancou} onmudou={carregar} oncancelar={() => (estornando = null)} />
   {:else}
     <LancarNoCentro {celular} {conjunto} centro={l.centro} hoje={l.hoje} anterior={l.anterior} bind:rascunho onlancar={lancou} />
   {/if}

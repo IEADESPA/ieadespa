@@ -227,16 +227,16 @@ async function centroDaCongregacao(pool, congregacaoId) {
 }
 
 /** o extrato de uma congregação (já conferida no escopo pela rota): as linhas, o que é dela na Geral, a espécie com ela e o saldo de abertura; com
- *  comDespesas (a tela da própria congregação, a r38), também as despesas do mês no caixa. daGeral (#339): o centro para lançar; a área e a
- *  congregação veem a linha da entrada, sem o que é de quem lança (o estornar e o nome do arquivo) */
-async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = false } = {}) {
+ *  comDespesas (a tela da própria congregação, a r38), também as despesas do mês no caixa. daGeral (#339): o centro e o arquivo da
+ *  entrada, que a área e a congregação não recebem; lanca: quem lança e estorna (na Geral, quem só vê não recebe a linha como estornável) */
+async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = false, lanca = false } = {}) {
   const x = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
   if (!x) return { naoExiste: true };
   const livro = (await livros(pool, [congregacaoId])).get(congregacaoId);
   const e = regra.extrato(livro);
   return { sucesso: true, hoje: hojeBrasilia(), congregacao: { id: congregacaoId, nome: x.Nome, area: x.Area || null, naGeral: e.saldo, comEla: livro.comEla,
-    linhas: daGeral ? e.linhas : e.linhas.map((l) => (l.movimento ? { ...l, movimento: { ...l.movimento, estornavel: false, arquivo: null } } : l)),
+    linhas: e.linhas.map((l) => (l.movimento ? { ...l, movimento: { ...l.movimento, estornavel: daGeral && lanca && l.movimento.estornavel, arquivo: daGeral ? l.movimento.arquivo : null } } : l)),
     ...(daGeral ? { centro: await centroDaCongregacao(pool, congregacaoId) } : {}), abertura: await aberturaDaCongregacao(pool, congregacaoId),
     ...(comDespesas ? { despesas: await despesasDoMes(pool, congregacaoId, livro, e) } : {}) } };
 }

@@ -52,10 +52,20 @@ function descricaoDe(v) {
 const MSG_CENTRO = "Escolha o departamento ou a secretaria.";
 const MSG_DESCRICAO_LONGA = `A descrição passa de ${MAX_DESCRICAO} letras.`;
 
+/** "Outra entrada" escrita "Saldo anterior" é o saldo anterior (#339, como o responsável disse que faria): o texto que começa por saldo anterior, de
+ *  dezembro, de abertura ou inicial, sem ligar para acento, maiúscula nem espaço. "Devolução de saldo" não é. A tela tem a mesma regra
+ *  (front/src/financeiro/departamentos.ts) */
+const semAcento = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const RX_SALDO_ANTERIOR = /^[^a-z0-9]*saldo[^a-z0-9]*(anterior|inicial|de[^a-z0-9]*(dezembro|abertura))(?![a-z])/;
+const ehSaldoAnterior = (texto) => typeof texto === "string" && RX_SALDO_ANTERIOR.test(semAcento(texto));
+/** o texto que só repetiria o título da linha não fica na descrição */
+const soOTitulo = (texto) => semAcento(texto).replace(/[^a-z0-9]/g, "") === "saldoanterior";
+
 const MSG_TIPO_DA_GERAL = "Escolha o tipo da entrada: outra entrada ou saldo anterior.";
 
 /** a entrada: o centro, o tipo (a oferta de culto, as mensalidades, outra ou o saldo anterior), o valor, o dia e a descrição (obrigatória em "outra").
- *  O tesouro e a congregação (#339) usam a mesma regra: `tipos`, `mensagemCentro` e `categorias` */
+ *  A "outra" escrita "Saldo anterior" vira saldo anterior. O tesouro e a congregação (#339) usam a mesma regra: `tipos`, `mensagemCentro` e
+ *  `categorias` */
 function validarEntrada(d, { centros, hoje, homologacao = false, tipos = TIPOS_DO_DEPARTAMENTO, mensagemCentro = MSG_CENTRO, categorias = null }) {
   const centro = centroDoMovimento(d, centros, tipos);
   if (!centro) return { ok: false, mensagem: mensagemCentro };
@@ -68,6 +78,7 @@ function validarEntrada(d, { centros, hoje, homologacao = false, tipos = TIPOS_D
   if (d.categoria === "OUTRA" && !descricao) return { ok: false, mensagem: "Diga de onde veio a entrada." };
   const dia = diaDoMovimento(d.dia, hoje, { homologacao });
   if (!dia.ok) return dia;
+  if (d.categoria === "OUTRA" && ehSaldoAnterior(descricao)) return { ok: true, centro, dia: dia.dia, categoria: "ANTERIOR", valor, descricao: soOTitulo(descricao) ? null : descricao };
   return { ok: true, centro, dia: dia.dia, categoria: d.categoria, valor, descricao };
 }
 
@@ -145,5 +156,5 @@ function numerosDoPainel({ saldo, entrou, saiu, nEntradas, nSaidas, mes, anterio
   ];
 }
 
-module.exports = { CATEGORIAS, CATEGORIAS_DA_GERAL, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, validarEntrada, validarEntradaDaCongregacao, validarSaida, motivoDoEstorno, validarEstorno,
+module.exports = { CATEGORIAS, CATEGORIAS_DA_GERAL, TIPOS_DO_DEPARTAMENTO, MAX_DESCRICAO, ehDoDepartamento, diaDoMovimento, ehSaldoAnterior, validarEntrada, validarEntradaDaCongregacao, validarSaida, motivoDoEstorno, validarEstorno,
   linhaDoLivro, nomeDoCentro, numerosDoPainel };

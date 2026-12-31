@@ -1,6 +1,7 @@
 <!-- O cartão de lançar à mão no livro de um centro de custo (o do r21-caixa, passo 3): entrada ou saída, o tipo, o valor, o dia, a descrição e a foto
      (obrigatória só na saída). Serve aos departamentos, ao tesouro e ao caixa da congregação, que só recebe entrada (#339): CARTOES, em
-     ../departamentos.ts. O saldo anterior não pede de onde veio, e a tela avisa quando o centro já tem um. Só a tela que deixa lançar o abre
+     ../departamentos.ts. O saldo anterior não pede de onde veio, e a tela avisa quando o centro já tem um; escrito em
+     "Outra entrada", entra como saldo anterior, e a tela diz. Só a tela que deixa lançar o abre
      (soVeOFinanceiro), e o servidor confere tudo de novo. -->
 <script lang="ts">
   import { avisarFalha } from "../../comum/api";
@@ -9,7 +10,7 @@
   import type { SaldoAnterior } from "../tipos";
   import { lerArquivo } from "../caixa";
   import { soValor } from "../lancamentos";
-  import { avisoDoAnterior, botaoDoCartao, CARTOES, dicaDaFoto, lancarNoCentro, notaDoCartao, precisaDaFoto, rotuloDaDescricao, tituloDoCartao, type ConjuntoDoCartao,
+  import { avisoDoAnterior, botaoDoCartao, CARTOES, dicaDaFoto, lancarNoCentro, notaDoCartao, precisaDaFoto, rotuloDaDescricao, tipoQueVale, tituloDoCartao, VAI_COMO_ANTERIOR, type ConjuntoDoCartao,
     type RascunhoDoCartao, type TipoDoLancamento } from "../departamentos";
 
   interface Props { celular: boolean; conjunto: ConjuntoDoCartao; centro: { readonly id: number; readonly nome: string }; hoje: string; anterior: SaldoAnterior | null;
@@ -18,7 +19,9 @@
 
   const cfg = $derived(CARTOES[conjunto]);
   const descricao = $derived(rotuloDaDescricao(rascunho.tipo, rascunho.categoria));
-  const aviso = $derived(rascunho.tipo === "ENTRADA" ? avisoDoAnterior(anterior, rascunho.categoria) : "");
+  const vale = $derived(rascunho.tipo === "ENTRADA" ? tipoQueVale(rascunho.categoria, rascunho.descricao) : null);
+  const viraAnterior = $derived(vale !== rascunho.categoria && vale === "ANTERIOR");
+  const aviso = $derived(avisoDoAnterior(anterior, vale));
   let lendo = $state(false);
   let gravando = $state(false);
   let erro = $state("");
@@ -86,7 +89,7 @@
         {/each}
       </div>
     </div>
-    {#if aviso}<p class="aviso" role="status">{aviso}</p>{/if}
+    {#if aviso && !viraAnterior}<p class="aviso" role="status">{aviso}</p>{/if}
   {/if}
   <div class="duas">
     <label class="campo"><span class="rotulo">Valor<span class="obrig" aria-hidden="true">*</span></span>
@@ -99,6 +102,8 @@
     <label class="campo"><span class="rotulo">{descricao.rotulo}{#if descricao.obrig}<span class="obrig" aria-hidden="true">*</span>{/if}</span>
       <input class="texto" type="text" maxlength="300" autocomplete="off" bind:value={rascunho.descricao}
         placeholder={rascunho.tipo === "SAIDA" ? cfg.exemploDaSaida : cfg.exemploDaEntrada} /></label>
+    <!-- debaixo do campo, para nada pular acima enquanto a pessoa digita -->
+    {#if viraAnterior}<p class="aviso" role="status">{VAI_COMO_ANTERIOR}{aviso ? ` ${aviso}` : ""}</p>{/if}
   {/if}
   <div class="campo">
     <span class="rotulo">{rascunho.tipo === "SAIDA" ? "Foto da nota ou do recibo" : "O comprovante"}{#if precisaDaFoto(rascunho.tipo)}<span class="obrig" aria-hidden="true">*</span>{/if}</span>

@@ -83,6 +83,16 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(r.body).toMatchObject({ sucesso: true, mudou: true, cargo: { modulos: ["financeiro", "despesas"] } });
   });
 
+  test("só os totais do Financeiro (#330) entram no cargo da área; no da congregação: 400, nada se grava e nenhuma sessão cai", async () => {
+    const daCongregacao = await salvarPerfil(pool, visao, 7, ["membros", "fin_totais"], "2026-12-16");
+    expect(daCongregacao.erro && daCongregacao.erro.status).toBe(400);
+    expect(mockConsultas.some((c) => /DELETE FROM EstruturaPerfis|INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
+    expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
+    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 5, Nome: "Pastor de área", Nivel: "AREA", Posicoes: 1 }]];
+    const daArea = await salvarPerfil(pool, visao, 5, ["membros", "fin_totais"], "2026-12-16");
+    expect(daArea.body).toMatchObject({ sucesso: true, mudou: true, cargo: { modulos: ["membros", "fin_totais"] } });
+  });
+
   test("sem mudança no perfil, nada se grava e nenhuma sessão cai", async () => {
     const r = await salvarPerfil(pool, visao, 7, ["membros"], "2026-12-16");
     expect(r.body).toMatchObject({ sucesso: true, mudou: false, sessoesEncerradas: 0 });

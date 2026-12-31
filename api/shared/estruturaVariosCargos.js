@@ -175,7 +175,8 @@ function fontesDasLinhas(linhas) {
       lista.push(f);
       porMembro.set(Number(l.MembroId), lista);
     }
-    if (MODULOS.includes(l.Modulo) && !f.modulos.includes(l.Modulo)) f.modulos.push(l.Modulo);
+    const modulo = regras.moduloDaTela(l.Modulo);
+    if (MODULOS.includes(modulo) && !f.modulos.includes(modulo)) f.modulos.push(modulo);
   }
   for (const f of porMandato.values()) f.modulos = MODULOS.filter((m) => f.modulos.includes(m));
   return porMembro;
@@ -242,7 +243,7 @@ async function comoFicaDaPosse(pool, visao, alvo, membroId, hoje) {
       SELECT COUNT(*) AS n FROM Congregacoes WHERE AreaId = @area AND Ativa = 1`)).recordsets;
   const cong = (extra[1] && extra[1][0]) || {};
   const modulosDaNova = prep.lugar.tipo === "GLOBAL" ? (await modulosDosCargosDaGeral(pool, [prep.cargo.nome]))(prep.cargo.nome)
-    : MODULOS.filter((m) => (extra[0] || []).some((x) => x.Modulo === m));
+    : MODULOS.filter((m) => (extra[0] || []).some((x) => regras.moduloDaTela(x.Modulo) === m));
   // o lugar do cargo novo (r36: "Onde: Área 4 · 7 congregações"; na congregação, "Liberdade (nº 31)"; na Geral, a igreja toda)
   const nCongs = Number((extra[2] && extra[2][0] && extra[2][0].n) || 0);
   const onde = prep.lugar.tipo === "GLOBAL" ? "a igreja toda"

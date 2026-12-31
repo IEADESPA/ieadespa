@@ -5,7 +5,7 @@
   import { ponte } from "../comum/ponte";
   import { tela, sobreposta } from "../comum/tela.svelte";
   import EmConstrucao from "../comum/EmConstrucao.svelte";
-  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao, acessoDespesas } from "./estado.svelte";
+  import { nav, ir, itemDe, itemDoMenu, escopo, textoEscopoModulo, barra, inicioDoNivel, nivelDaSessao, acessoDespesas, acessoTotais } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   import Blocos from "./telas/Blocos.svelte";
   import Lancamentos from "./telas/Lancamentos.svelte";
@@ -16,6 +16,7 @@
   import Rateio from "./telas/Rateio.svelte";
   import Tesouro from "./telas/Tesouro.svelte";
   import RelatorioMes from "./telas/RelatorioMes.svelte";
+  import TotaisArea from "./telas/TotaisArea.svelte";
   import VisaoGeral from "./telas/VisaoGeral.svelte";
   import Fechamento from "./telas/Fechamento.svelte";
   import Contador from "./telas/Contador.svelte";
@@ -27,7 +28,7 @@
     const p = ponte();
     const rotulo = rotuloAgora;
     const passo = barra.passo;
-    const inicio = inicioDoNivel(acessoDespesas());
+    const inicio = inicioDoNivel(acessoDespesas(), acessoTotais());
     const partes = [{ rotulo: "Finanças", ir: () => ir(inicio), aqui: nav.rota.tela === inicio.tela }, passo ? { rotulo, ir: passo.voltar } : { rotulo }, ...(passo ? [{ rotulo: passo.rotulo }] : [])];
     p.trilha(partes, sobreposta.titulo ?? barra.tituloCelular ?? rotulo, sobreposta.fechar ?? passo?.voltar ?? null);
   });
@@ -56,6 +57,8 @@
       {#if nav.rota.centro}<Departamentos celular={tela.celular} centro={nav.rota.centro} conjunto="tesouro" />{:else}<Tesouro celular={tela.celular} />{/if}
     {:else if nav.rota.tela === "relatorio-mes"}
       <RelatorioMes celular={tela.celular} />
+    {:else if nav.rota.tela === "totais-area"}
+      <TotaisArea celular={tela.celular} />
     {:else if nav.rota.tela === "visao-geral"}
       <VisaoGeral celular={tela.celular} />
     {:else if nav.rota.tela === "fechamento"}

@@ -19,7 +19,8 @@ de trabalho; cada pessoa vê só os itens do nível dela. As telas construídas 
 - **Contas e bancos:** Saldo das congregações (a Geral e a área) ou Caixa da congregação (a congregação) e
   Deptos. e secretarias;
 - **Pessoas e repasses:** Caixa único (só a Tesouraria Geral), Repasses, Repasses da área e Rateio geral;
-- **Relatórios:** Visão geral, Situação do tesouro, Relatório do mês e Para o contador (só a Tesouraria Geral);
+- **Relatórios:** Visão geral, Situação do tesouro, Relatório do mês, Totais da área (só o pastor de área) e Para o
+  contador (só a Tesouraria Geral);
 - **Regras e cadastros:** Tipos de entrada e saída (só a Tesouraria Geral) e Parâmetros (a Tesouraria Geral vê; o
   Presidente muda).
 
@@ -35,11 +36,12 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 | Tela | Quem usa | Página |
 | --- | --- | --- |
-| O Painel de Finanças, a primeira tela | todos (menos quem só tem as despesas) | [painel.md](painel.md) |
+| O Painel de Finanças, a primeira tela | todos (menos quem só tem as despesas ou só os totais da área) | [painel.md](painel.md) |
 | Lançar dízimos e ofertas | a tesouraria da congregação; a Tesouraria Geral por ela; a área acompanha | [lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md) |
 | O dízimo por Pix | o membro informa; a tesouraria liga à folha do bloco | [dizimo-por-pix.md](dizimo-por-pix.md) |
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |
 | Os blocos e as folhas | a Tesouraria Geral cadastra o lote da gráfica, entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
+| Os totais da área, sem os detalhes | o pastor de área | [totais-da-area.md](totais-da-area.md) |
 | Quem só consulta | a Secretaria Geral | [quem-so-consulta.md](quem-so-consulta.md) |
 | As despesas da congregação (2ª leva) | a congregação e a área cadastram; a Tesouraria Geral aceita e paga; o Presidente autoriza as maiores | [despesas-da-congregacao.md](despesas-da-congregacao.md) |
 | O caixa único | a Tesouraria Geral | [caixa-unico.md](caixa-unico.md) |
@@ -57,7 +59,8 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 - **A tesouraria da congregação** lança as folhas do bloco de recibo, liga o Pix do membro à folha, marca a folha que não
   foi usada, manda o repasse para a Geral e cadastra as despesas.
-- **A área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
+- **O pastor de área** vê só quanto entrou e quanto saiu por mês em cada congregação da área dele.
+- **A tesouraria da área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
   manda. O dinheiro vai direto de cada congregação para a Geral; o bloco nunca fica com a área.
 - **A Tesouraria Geral** cadastra o lote da gráfica e marca a chegada, entrega e recebe os blocos, recebe o repasse e dá
   (e imprime) o recibo, cuida do caixa único e lança no livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por

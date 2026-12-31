@@ -41,6 +41,13 @@ virando código (há texto de ataque nos nomes e nas observações).
 - As outras provas não começam nele: o `abrir()` leva à tela em que o módulo abria antes (os blocos ou, no Conselho
   Fiscal, o resumo da tesouraria) e tira da lista os pedidos do Painel. Para ficar no Painel, `opcoes.painel`.
 
+## Os totais da área (issue #330, 31/12/2026)
+
+- **`SO=totais`** (`prova-totais-area.js`, dados em `dados-totais-area.js`, o perfil `areaTotais`): o pastor de área abre
+  Finanças direto nos totais, no notebook e no celular (360, 390 e 412 px): a ordem, o Entrou, o Saiu, o total, a troca do
+  mês, a falha e a lista vazia; o menu só com esse item, nenhum botão de gravar e nenhuma outra leitura do Financeiro (a API
+  de mentira responde 403 ao resto, como o servidor). Os outros perfis não têm o item. Resultado de referência: **118/118**.
+
 ## Quem só vê o Financeiro (issue #142, 09/12/2026)
 
 - **`SO=sover`** (`prova-so-ver.js`, o perfil `soVer`: a Geral com `financeiro_ver` e sem `financeiro`, o Secretário Geral):

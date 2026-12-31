@@ -14,6 +14,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   site**. A secretaria toca nos falsos, escolhe o motivo e confirma. Alguns cadastros chegam com a marca **conferir com atenção**: não quer dizer
   que são falsos, e sim que é bom falar com a pessoa antes de aceitar.
 
+- **O pastor de área vê os totais do Financeiro (#330):** em Finanças, ele vê quanto entrou e quanto saiu por mês em cada congregação da
+  área dele, e o total da área. Só isso: não aparece quem deu nem o valor de cada dízimo ou oferta, e ele não lança, não corrige nem
+  autoriza. A congregação que fechou continua nos meses em que funcionava. A Geral pode tirar ou dar em Perfis de acesso. Para o
+  dirigente e a secretaria, nada muda.
+
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 

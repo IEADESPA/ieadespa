@@ -4,6 +4,17 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 31/12/2026
+
+- **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
+  do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
+
+- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
+  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
+  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
+    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
+  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
+
 ## 30/12/2026
 
 - **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
@@ -51,12 +62,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
   congregação dela; quem cuida de várias escolhe em qual.
 
-- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
-  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
-  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
-    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
-  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
-
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
@@ -89,8 +94,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **O bloco pela faixa dos recibos (#316):** o bloco agora aparece por ela ("60.151 a 60.200"), que é o que está no papel, e não por um número
   calculado. Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**; vem aberto o usado por
   último.
-- **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
-  do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na

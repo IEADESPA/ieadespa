@@ -4,7 +4,7 @@
 //   1. os nomes postos em 30/12 para começar em 01/01: até as 23h59 de 31/12 não contam e a reunião não abre; à 00h00 contam;
 //   2. só na Estrutura, só em Órgãos, nos dois (uma vez), o que espera a confirmação e o que começa em 01/02 (não contam);
 //   3. o quórum, a presença, as faltas e a minuta da ata das duas reuniões de janeiro; o suplente do Conselho nos dois caminhos da regra;
-//   4. a votação do Conselho no Financeiro: os três titulares, dos dois lugares, e nunca o suplente;
+//   4. o voto do Conselho no fechamento do mês, no Financeiro: os três titulares, dos dois lugares, e nunca o suplente;
 //   5. quem sai do cargo sai da reunião na hora; o cargo que começa em 01/02; e, em 01/01/2028, com os mandatos vencidos, a reunião não abre.
 process.env.AUTH_SECRET = "segredo-do-roteiro-das-reunioes-227-" + "x".repeat(28);
 const RELOGIO = require("./relogio"); RELOGIO.fixar("2026-12-30T15:00:00Z");   // antes do lib.js: o relógio do Node e o do banco andam juntos
@@ -119,13 +119,14 @@ async function principal() {
   console.log("== 4. a votação do Conselho no Financeiro ==");
   const votam = quais((await A("shared/finAberturaDb.js").conselheiros(() => pool.request())).map((x) => x.id));
   ok(votam === "cf1,cf2,cf3", "votam os mesmos três titulares da reunião", votam);
-  const centro = await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'");
-  await q(`DELETE FROM FinSaldosAberturaVotos; DELETE FROM FinSaldosAbertura WHERE CentroCustoId = ${centro};
-    INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, Situacao, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES (${centro}, 100, N'CONSELHO', N'abr-1-x', N'application/pdf', N'x.pdf', ${M.adm})`);
-  const saldo = Number(await escalar(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE CentroCustoId = ${centro}`));
-  const votar = (k) => chamarRota("FinCentrosCusto/index.js", { metodo: "POST", token: L.GERAL(M[k], ["conselho_fiscal"]), binding: { acao: "votar" }, corpo: { id: saldo, voto: "CONFIRMA" } });
-  for (const [k, esperado] of [["suplE", 403], ["suplO", 403], ["pres", 403], ["cf1", 200], ["cf2", 200]]) { const r = await votar(k); ok(r.status === esperado, `voto de ${k}: ${esperado}`, res(r)); }
-  ok((await escalar(`SELECT Situacao FROM FinSaldosAbertura WHERE SaldoAberturaId = ${saldo}`)) === "VALE", "com o voto do titular da Estrutura e o do titular de Órgãos, o saldo vale");
+  for (const n of [215, 216, 217, 218, 219, 235, 236, 237, 238]) await L.aplicarMigracao(n);   // a base é anterior ao fechamento do mês
+  // o saldo de abertura vale sem voto desde a #313; o voto dos titulares é o do fechamento do mês, que só se dá com o mês acabado
+  RELOGIO.fixar("2027-02-01T15:00:00Z");
+  const votar = (k) => chamarRota("FinFechamento/index.js", { metodo: "POST", token: L.GERAL(M[k], ["conselho_fiscal"]), binding: { acao: "votar" }, corpo: { mes: "2027-01", voto: "AINDA_NAO", motivo: "Falta conferir, no roteiro" } });
+  for (const [k, esperado] of [["suplE", 403], ["suplO", 403], ["pres", 403], ["cf1", 201], ["cf2", 201]]) { const r = await votar(k); ok(r.status === esperado, `voto de ${k}: ${esperado}`, res(r)); }
+  const votos = quais((await q("SELECT MembroId FROM FinMesesFechamentoVotos")).map((x) => x.MembroId));
+  ok(votos === "cf1,cf2", "ficam gravados só o voto do titular da Estrutura e o do titular de Órgãos", votos);
+  RELOGIO.fixar("2027-01-04T22:30:00Z");
 
   console.log("== 5. quem sai, quem começa depois e o fim do mandato ==");
   const saida = await chamarRota("Estrutura/index.js", { metodo: "POST", token: ADM(), binding: { acao: "tirar", id: String(mandatoPres) }, corpo: { motivo: "Posto por engano, no roteiro" } });

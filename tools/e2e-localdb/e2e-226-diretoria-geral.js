@@ -170,14 +170,14 @@ async function principal() {
       await rota("Estrutura", "diretoria-do-ano", ADM(), "GET", undefined, {}, vn), await rota("Estrutura", "vagos", ADM()), await rota("Estrutura", "painel", ADM())];
     const doTes = (l) => l.cargoId === cedoCargo && l.posicao === 1;
     return { ficha: ficha.body.diretoria.linhas.find(doTes), acessos: acessos.body.linhas.find(doTes), ano: ano.body.linhas.find(doTes),
-      pres: vagos.body.linhas.find((l) => l.lugarTipo === "GLOBAL" && l.cargo === "Presidente"), painel: painel.body.precisa.find((a) => a.titulo === "Presidente vago") };
+      pres: vagos.body.linhas.find((l) => l.lugarTipo === "GLOBAL" && l.cargo === "Presidente"), painel: painel.body.precisa.find((a) => ["Presidente vago", "Presidente: já posto"].includes(a.titulo)) };
   };
   const cedoCargo = await cargo("CONGREGACAO", "Tesoureiro");
   const naVespera = async (dia) => {
     const t = await telas();
     ok(t.ficha.vago && t.acessos.situacao === "vago" && t.ano.estado === "VAGO" && [t.ficha, t.acessos, t.ano].every((l) => l.proximo && COMECA.test(l.proximo.texto) && l.proximo.inicio === "2027-01-01"),
       `em ${dia}, a ficha, os acessos e a diretoria do ano da congregação dizem quem começa em 01/01, com o cargo ainda vago`, t);
-    ok(t.pres && COMECA.test(t.pres.depois) && t.pres.acao.alvo.jaPosto === true && t.painel && COMECA.test(t.painel.depois), `em ${dia}, os cargos vagos e o painel dizem quem começa como Presidente`, { pres: t.pres, painel: t.painel });
+    ok(t.pres && COMECA.test(t.pres.depois) && t.pres.acao.alvo.jaPosto === true && t.painel && t.painel.titulo === "Presidente: já posto" && COMECA.test(t.painel.depois), `em ${dia}, os cargos vagos e o painel dizem quem começa como Presidente`, { pres: t.pres, painel: t.painel });
   };
   await naVespera("30/12");
   const quemEsta = (await rota("Estrutura", "vagos", ADM())).body.linhas.filter((l) => l.lugarTipo === "GLOBAL").map((l) => l.cargo);

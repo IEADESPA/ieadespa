@@ -13,7 +13,7 @@ contas separadas. [Voltar ao índice](README.md).
 
 No alto, os **4 passos do caixa** (Traz, Anota e recibo, A espécie vira Pix e O fim do dia) e as duas contas: **Espécie
 no caixa** (o ideal: zero) e **Pix na conta geral hoje**. Embaixo, **O livro do caixa** de hoje, com a espécie e o Pix
-em colunas separadas; a linha que acabou de acontecer fica destacada. No celular, o livro não aparece.
+em colunas separadas; a linha que acabou de acontecer fica destacada. No celular, o livro vem embaixo do cartão.
 
 **A espécie vira Pix** (quando há espécie no caixa):
 

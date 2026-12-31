@@ -46,7 +46,9 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
    desfaz.
 5. **Mande o repasse** em **Repasses**, quantas vezes quiser no mês. O sistema faz a conta do período; você digita
    quanto da espécie vai levar à Geral e toca em **Mandar para a Geral conferir**. No **último** repasse do mês,
-   responda **Sim: mandar o relatório junto**. ([repasse-e-recibo.md](financeiro/repasse-e-recibo.md))
+   responda **Sim: mandar o relatório de janeiro junto** (no celular, **Sim: o relatório vai junto**). ([repasse-e-recibo.md](financeiro/repasse-e-recibo.md))
+   Digite o valor inteiro que vai entregar, nunca 0,00. Se o dinheiro das folhas foi num Pix só, as folhas continuam em
+   Espécie, e o valor é o mesmo.
 6. **Leve a espécie à Tesouraria Geral.** Ela conta o dinheiro na hora, confere o Pix no extrato do banco e dá o
    **recibo**, numa via só, com o código e o QR. O recibo fica em Repasses › Os repasses do mês › **Ver**, com o botão
    **Imprimir**.
@@ -60,6 +62,7 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
    espécie que ainda está com a congregação. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
 10. **Cadastre as despesas** (a luz, a água, o aluguel) em **Saídas › Despesa nova**, até o dia 5 do mês seguinte, com a
     nota ou o boleto. A Tesouraria Geral aceita e paga, ou repõe o que vocês já pagaram.
+    A nota é obrigatória no gasto do saldo que está na Geral. O dinheiro que a congregação guarda em mãos não se lança.
     ([despesas-da-congregacao.md](financeiro/despesas-da-congregacao.md))
 
 ## 4. Errou?
@@ -79,7 +82,7 @@ Na congregação **Vila Exemplo**, a tesoureira **Ana Modelo**:
   Joana Exemplo informou;
 - na segunda, **11/01/2027**, manda o 1º repasse (de 01 a 10/01) e leva R$ 1.180,00 em espécie; o caixa da Geral conta,
   a tela diz "Bate", e Ana recebe o recibo;
-- no último domingo, **31/01/2027**, manda o 3º repasse com "Sim: mandar o relatório junto";
+- no último domingo, **31/01/2027**, manda o 3º repasse com "Sim: mandar o relatório de janeiro junto";
 - em **04/02/2027**, com o último repasse aceito, baixa o relatório de janeiro e imprime a folha do mural.
 
 ## 6. O que ainda não está no sistema

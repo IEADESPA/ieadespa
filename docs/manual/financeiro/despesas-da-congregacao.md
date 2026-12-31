@@ -13,7 +13,8 @@ produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a con
   ([a conta](#a-despesa-fixa-sai-antes-de-dividir)).
 - **Com saldo no caixa, a conta é paga inteira,** mesmo que o caixa não cubra tudo: ele fica negativo, **a recompor**, e
   se recompõe sozinho com o que entrar. Com o caixa **zerado ou negativo**, a comum espera entrar dinheiro.
-- **A nota pode vir depois,** até o fechamento do mês. Sem ela, aparece **falta a nota**.
+- **O gasto do saldo que está na Geral exige a nota.** A tela deixa mandar sem ela, e aparece **falta a nota** até alguém
+  guardar; a regra é mandar já com a nota.
 
 ## Quem cadastra
 
@@ -29,10 +30,10 @@ Quem tem a permissão **Despesas** no cargo. A Geral liga em cada cargo, nos Per
 1. Em **Saídas**, toque em **Despesa nova**.
 2. Escolha o **Tipo** na lista da Tesouraria Geral. Não achou? Use **Outras** e escreva o que foi no detalhe.
 3. Escreva o detalhe e o valor.
-4. Diga **quem paga**: a Geral paga, ou a congregação já pagou e a Geral repõe. O campo da data muda junto: **Vence em** ou
+4. Diga **quem paga**: **A Geral vai pagar**, ou a congregação **já pagou** e a Geral repõe. O campo da data muda junto: **Vence em** ou
    **Pago em**.
 5. Se for de todo mês (o aluguel, a luz, a internet), ligue **Repete todo mês**.
-6. Anexe a nota ou o boleto, se já tiver, e toque em **Mandar à Tesouraria Geral**.
+6. Anexe a nota ou o boleto e toque em **Mandar à Tesouraria Geral**.
 
 O quadro **Como fica** mostra, antes de mandar, quanto o caixa tem e em quanto ele fica.
 

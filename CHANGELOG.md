@@ -6,6 +6,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 31/12/2026
 
+- **Material do treinamento (#94):** um [roteiro](docs/manual/treinamento-roteiro.md) para quem treina e uma folha de uma página para cada papel:
+  secretaria e tesouraria da congregação, Secretaria Geral, Tesouraria Geral e pastor de área. Os manuais foram acertados com as telas de hoje.
+
 - **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
   ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
   o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso

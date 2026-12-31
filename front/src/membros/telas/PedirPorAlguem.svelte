@@ -14,7 +14,7 @@
   import CampoCidade from "../minha-vida/CampoCidade.svelte";
   import FilhosDaSaida from "../minha-vida/FilhosDaSaida.svelte";
   import { corDaIdade, tomDaSituacao, imprimirCarta } from "../minha-vida/saida";
-  import { corDoDepartamento, hojeIso } from "../arrolamento";
+  import { corDoDepartamento, hojeIso } from "../../comum/arrolamento";
   import { ir, voltar, nomeDaCongregacao, presoNaCongregacao } from "../estado.svelte";
   import { lerPreviaDe, pedirPorAlguem, oQueVaiAcontecer, type PreviaDaSecretaria } from "../saidas";
 

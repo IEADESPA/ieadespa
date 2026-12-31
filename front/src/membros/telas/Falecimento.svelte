@@ -16,7 +16,7 @@
   import Passo from "../partes/Passo.svelte";
   import CampoCertidao from "../partes/CampoCertidao.svelte";
   import { corDaIdade, tomDaSituacao } from "../minha-vida/saida";
-  import { corDoDepartamento, hojeIso } from "../arrolamento";
+  import { corDoDepartamento, hojeIso } from "../../comum/arrolamento";
   import { ir, voltar, nomeDaCongregacao, presoNaCongregacao } from "../estado.svelte";
   import { lerPreviaDoFalecimento, registrarFalecimento, anexarCertidao, oQueVaiAcontecer, perguntaDaViuvez, type Certidao, type Conjuge, type PreviaDoFalecimento } from "../falecimento";
 

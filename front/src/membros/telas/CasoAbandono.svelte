@@ -15,7 +15,7 @@
   import CartaoDoCaso from "../partes/CartaoDoCaso.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import OQueAcontece from "../partes/OQueAcontece.svelte";
-  import { corDoDepartamento } from "../arrolamento";
+  import { corDoDepartamento } from "../../comum/arrolamento";
   import { voltar } from "../estado.svelte";
   import { lerCaso, caminhoDoCaso, oQueAconteceu, PASSOS, passoDe, type Caso } from "../abandono";
 

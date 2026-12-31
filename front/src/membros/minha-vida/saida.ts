@@ -5,7 +5,7 @@
 import { ponte } from "../../comum/ponte";
 import { pedir, qs, type Resultado } from "../../comum/api";
 import type { TomChip } from "../../comum/tipos";
-import { corDoDepartamento } from "../arrolamento";
+import { corDoDepartamento } from "../../comum/arrolamento";
 
 export type Sexo = "M" | "F" | null;
 

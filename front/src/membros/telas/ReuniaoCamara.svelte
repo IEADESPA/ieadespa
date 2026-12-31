@@ -12,7 +12,7 @@
   import Campo from "../../comum/Campo.svelte";
   import Icone from "../../comum/Icone.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { corDoDepartamento } from "../arrolamento";
+  import { corDoDepartamento } from "../../comum/arrolamento";
   import { ir, voltar } from "../estado.svelte";
   import { diaCurto } from "../saidas";
   import { listaComE } from "../minha-vida/saida";

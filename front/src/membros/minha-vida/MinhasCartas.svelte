@@ -16,7 +16,7 @@
   import Estado from "../../comum/Estado.svelte";
   import PapelDaCarta from "./PapelDaCarta.svelte";
   import CartaNoCelular from "./CartaNoCelular.svelte";
-  import { hojeIso } from "../arrolamento";
+  import { hojeIso } from "../../comum/arrolamento";
   import { lerMinhasCartas, lerCarta, baixarCarta, imprimirCarta, type MinhasCartas, type Carta } from "./saida";
 
   let dados = $state<MinhasCartas | null>(null);

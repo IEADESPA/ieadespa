@@ -3,7 +3,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Avatar from "../../comum/Avatar.svelte";
-  import { corDoDepartamento } from "../arrolamento";
+  import { corDoDepartamento } from "../../comum/arrolamento";
 
   interface Props { nome: string; sub: string; departamento: string | null; escolhida?: boolean; onclick?: (() => void) | undefined; direita?: Snippet }
   let { nome, sub, departamento, escolhida = false, onclick, direita }: Props = $props();

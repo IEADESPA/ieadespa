@@ -162,6 +162,9 @@ acesso ao sistema. Um aceite só vale para as três.
   para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".
 - O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
   cargo: quem cadastra e corrige é a secretaria.
+- No **Financeiro**, o pastor de área começa em **"Só os totais"**: quanto entrou e quanto saiu por mês em cada
+  congregação da área, sem os nomes nem o valor de cada um. Nos cargos da área, ao ligar o Financeiro, a Geral escolhe
+  "Entra inteiro" ou "Só os totais".
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
   pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios

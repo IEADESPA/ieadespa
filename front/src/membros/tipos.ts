@@ -203,6 +203,8 @@ export interface PreCadastro {
   readonly matricula?: number | null;
   /** a ficha (ou o pré-cadastro) que parece a mesma pessoa: 3 formas (shared/preCadastroDb.js) — a ficha no escopo, fora do escopo (sem nome) ou outro pré-cadastro */
   readonly repetido?: Repetido | null;
+  /** #338: o site não conseguiu confirmar o envio; a secretaria olha melhor antes de aceitar */
+  readonly conferirAtencao?: boolean;
   readonly criadoEm: string;
   readonly decididoEm?: string | null;
   /** só no descartado: por que, e o nome de quem descartou */

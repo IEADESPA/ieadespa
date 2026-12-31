@@ -114,3 +114,4 @@
 | 31/12/2026 | #316, #333, #309 | O pacote de 31/12: a junção, as provas, o PR #345, a homologação e o ensaio da volta (pelas horas dos commits) | — | ~1,2 | — |
 | 31/12/2026 | #341 | Excluir a ficha de quem já tinha saído, com a convivência com a importação que traz a situação e o endereço (só a construção, sem a espera do banco de teste) | 6,0 | ~2,0 | −4,0 |
 | 31/12/2026 | #342 | A menor matrícula vaga, também com a importação que parou no meio (só a construção, sem a espera do banco de teste) | 4,0 | ~0,6 | −3,4 |
+| 31/12/2026 | #338 | O reforço contra cadastros falsos no "Quero me cadastrar", ainda fechado, e descartar vários na Fila (só a construção, com a espera pelo banco de teste; falta o portão) | 3,0 | ~1,2 | −1,8 |

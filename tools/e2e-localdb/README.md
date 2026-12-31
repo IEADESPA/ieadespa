@@ -618,3 +618,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   ficha excluída na Auditoria e sem a matrícula que não existe na resposta, 82/89. O `rodar.sh` aplica a 514 em
   qualquer base, porque a conferência das sessões lê `SessoesRevogadas`. O `lib.js` ganhou `vagas(k)`, os k menores números vagos, que os
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.
+- **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
+  da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
+  a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.

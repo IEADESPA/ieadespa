@@ -9,7 +9,7 @@ que deixa de existir. A regra é a mesma.
 ## O que muda
 
 - **O bloco de recibo já começado (#316):** entra na entrega de sempre, sem tela nova (decisão do responsável de 30/12/2026, 16h52). Em
-  **Finanças › Blocos de recibo › Livro › Registrar saída**, a Tesouraria Geral digita o **primeiro recibo em branco**. No começo do bloco,
+  **Finanças › Blocos de recibo › Livro de entrada e saída › Registrar saída**, a Tesouraria Geral digita o **primeiro recibo em branco**. No começo do bloco,
   ele sai inteiro. No meio, o sistema avisa ("pela metade: começa no 60.180; 29 folhas já usadas antes do sistema") e entrega assim: o
   lançamento começa ali, e as folhas de antes não pedem lançamento nem travam o fechamento do mês. O bloco sem lote, ou que ainda não chegou,
   é recusado, com o que falta cadastrar. A entrega errada se desfaz em **Desfazer**, no livro, enquanto nenhum recibo dela foi usado.
@@ -86,4 +86,20 @@ todos os módulos.
 
 ## Os testes rodados (31/12/2026)
 
-Em andamento.
+Só dados de mentira. No SQL Server de verdade quer dizer no LocalDB, num banco próprio do ramo.
+
+| O que | Resultado |
+| --- | --- |
+| jest inteiro da `api` | **10.571** testes em 381 conjuntos, todos certos |
+| Tipos do front (`npm run check`) e o gerado (`npm run conferir`) | **0 erros**; o gerado é igual à fonte |
+| Telas do Financeiro, os blocos (pela metade, folhas, desfazer, livro, saída, rastreio, vazias e lotes) | **723/723** |
+| Telas da Estrutura, inteiras | **2.537/2.537** |
+| SQL Server: o bloco pela metade (`e2e-316`) | **79/79** |
+| SQL Server: a importação com a situação e o endereço (`e2e-340`) | **56/56** |
+| SQL Server: as áreas e as igrejas (`e2e-412-estrutura-areas` e `-igrejas`), base `cenario-509` | **51/51** e **72/72** |
+| SQL Server: mudar de área, fechar e juntar (`e2e-412-estrutura-mudancas`), base `cenario-509` | **363/363** em 31/12 e **364/364** com o relógio em 15/12 |
+| SQL Server: o ensaio do lançamento (`e2e-079`) | **89/89** |
+| O teste da #309 com as esperas adiantadas 1 ms | falha sem a folga (282 ms para 280) e passa com ela; sem descontar as consultas, falha |
+
+**Não foi provado:** este pacote não passou pela homologação (hoje ela fica igual à versão da importação), e a volta do código foi só lida, não
+ensaiada.

@@ -604,7 +604,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
-  estorno, o comprovante e o mês fechado; o contador, separado): **@@N@@**.
+  estorno, o comprovante e o mês fechado; o contador, separado): **61/61**.
 - **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
   cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída); a inativa antiga;
   a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **224/224**.

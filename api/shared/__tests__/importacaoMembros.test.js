@@ -169,10 +169,10 @@ describe("cada linha", () => {
       { congregacaoId: 7, nome: "Monte Belo", ativa: false, excluida: true }, { congregacaoId: 8, nome: "Monte Belo", ativa: true }]);
     const prep = r.prepararArquivo([CAB, "1;Ana;IEADESPA - Beira Rio", "2;Bia;IEADESPA - Monte Belo", "3;Caio;IEADESPA - Vila Nova"].join("\r\n"), { congregacoes, hojeISO: HOJE });
     expect(prep.linhas.map((l) => [l.problemas, l.dados.congregacaoId])).toEqual([[["CONGREGACAO_EXCLUIDA"], null], [[], 8], [[], 1]]);
-    expect(r.linhaParaLista(prep.linhas[0]).motivos[0]).toContain("foi excluída do sistema");
+    expect(r.linhaParaLista(prep.linhas[0]).motivos[0]).toBe("A congregação foi excluída do sistema: corrija a congregação na planilha");   // sem mandar trazer de volta: isso não existe mais
     r.classificar(prep.linhas, { existentes: [], maiorMatriculaSistema: 0 });
     const aviso = r.resumir(prep, { maiorMatriculaSistema: 0 }).avisosGerais.find((a) => a.codigo === "CONGREGACAO_EXCLUIDA");
-    expect(aviso.texto).toMatch(/^1 pessoa está numa congregação que foi excluída do sistema e fica de fora/);
+    expect(aviso.texto).toBe("1 pessoa está numa congregação que foi excluída do sistema e fica de fora: corrija a congregação na planilha e faça a prévia de novo.");
   });
   test("o valor estragado não impede: a pessoa entra SEM ele, com o aviso (CPF inválido, data impossível, sexo, estado civil, e-mail, celular)", () => {
     const p = preparar(["9;Davi;IEADESPA - Monte Sião;X;31/02/1990;NOIVO;davi@;123;;;12345678900"]);

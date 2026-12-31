@@ -7,7 +7,7 @@
 // ficha inteira (quem saiu do rol fica onde estava), o dízimo deles também; o ponto de culto passa; os cargos dela acabam (Motivo FECHAMENTO) e o acesso
 // acaba junto; o que estava pendente dela (transferências, pedidos da agenda, cultos acrescentados) é desfeito, e o pedido de bairro passa para a que
 // recebe. Fechar NÃO MEXE NA NUMERAÇÃO (decisão dele de 30/12/2026; antes, as outras desciam no dia seguinte): a fechada guarda o número dela, ninguém mais
-// o usa e nenhuma outra muda. Só EXCLUIR faz as outras descerem, e aí a fechada desce junto (shared/estruturaNumeracaoDb.js).
+// o usa e nenhuma outra muda.
 // TÊM DATA (de hoje até um ano): ficam marcadas em dbo.EstruturaMudancas (uma por congregação; marcar de novo vale por cima) e valem no dia — na hora,
 // quando a data é hoje; senão, a rotina das 7h. Valendo, as sessões caem (menos a de quem fez, quando é na hora): o escopo vai no bilhete pelo NOME das
 // congregações, e quem tinha cargo na que fechou perde o acesso na hora (o bilhete levava a concessão; o fim antecipado do mandato derruba a sessão).

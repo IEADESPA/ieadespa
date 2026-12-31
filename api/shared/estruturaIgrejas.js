@@ -1,7 +1,7 @@
 // shared/estruturaIgrejas.js — as regras puras das áreas, dos números e das congregações (FASE 10, módulo 3, F10; desenho aprovado: r35-igrejas e
 // r35-mudar; respostas dele de 23/11/2026):
 //  - cada congregação tem o NÚMERO de abertura (a Sede é a 1; a ordem é pelo número); a nova recebe o próximo (o maior + 1);
-//  - quando uma congregação fecha, as que vêm depois DESCEM um número, e o histórico guarda o número de cada época;
+//  - quando uma congregação fecha, ela guarda o número dela, e nenhuma outra muda (decisão dele de 30/12/2026);
 //  - mudar de área e fechar têm DATA (de hoje até um ano): o passado fica com a área antiga e com o nome antigo — por isso nunca para trás;
 //  - o ponto de culto guarda o bairro (da lista), o dia e a hora, o responsável e o endereço da casa (só a liderança vê).
 // O banco em shared/estruturaIgrejasDb.js; a rota em api/EstruturaIgrejas.
@@ -30,19 +30,11 @@ function proximoNumero(numeros) {
 /** o número da congregação: o da coluna; sem ele (o catálogo antigo), o que o nome guarda ("11 - Nova Jerusalém"); sem nenhum, null */
 const numeroDaCongregacao = ({ numero, nome }) => numeroDe({ numero, nome });
 // ler o número do nome é a regra única da #332 (shared/ordemCongregacoes.js e front/src/comum/ordem.ts): até 4 algarismos no começo, seguidos de hífen.
-// Escrever aceita também o travessão: com a coluna 11, o nome "11 – Sinai" muda junto com ela
-const NUMERO_NO_NOME = /^(\s*)(\d{1,4})(?=\s*[-–—])/;
 const numeroDoNome = (nome) => numeroDe({ nome });
 /** o nome sem o número: "13 - Peniel" -> "Peniel" */
 const nomeSemNumero = (nome) => String(nome || "").replace(/^\s*\d{1,4}\s*[-–—]\s*/, "") || String(nome || "");
-/** o nome é único: a que saiu com o nome que uma aberta vai receber fica "12 - Peniel (desativada, código 7)" (shared/estruturaNumeracaoDb.js); sem a marca,
- *  o nome de antes */
+/** o nome é único: a que saiu com o nome que uma aberta vai receber fica "12 - Peniel (desativada, código 7)"; sem a marca, o nome de antes */
 const semMarcaDeSaida = (nome) => String(nome || "").replace(/ \(desativada, código \d+\)$/, "");
-/** o nome com outro número na frente, na mesma forma de escrever ("013 - Peniel" -> "012 - Peniel"); o nome sem número fica como está. `zeros`: as casas
- *  da lista escrita com zero na frente (01, 02, ... 10: a 10 vira 09) */
-function nomeComNumero(nome, numero, zeros = 0) {
-  return String(nome).replace(NUMERO_NO_NOME, (_, espaco, n) => espaco + String(numero).padStart(n.startsWith("0") ? n.length : n.length >= zeros ? zeros : 0, "0"));
-}
 
 /** o endereço da página da congregação no site (congregacao/<slug>): sem acento, minúsculas, hífen; o que já existe ganha -2, -3 */
 function slugDe(nome, usados) {
@@ -89,24 +81,6 @@ function validarPonto(corpo) {
   const endereco = texto(corpo.endereco);
   if (endereco.length > 300 || CONTROLE.test(String(corpo.endereco || ""))) return recusa("O endereço da casa vai em até 300 letras.");
   return { ok: true, dados: { bairroId, dia: corpo.dia, hora: corpo.hora, responsavelMembroId, endereco: endereco || null } };
-}
-
-/** A NUMERAÇÃO QUE DESCE quando uma congregação é excluída (#333): as que vêm depois descem um número, sem buraco; as de antes e as sem
- *  número ficam. O número mora em dois lugares, a coluna e o começo do nome ("13 - Peniel"), e cada um desce pelo seu valor (os dois podem não combinar).
- *  Se outra continua com o número de quem sai (número repetido), não há buraco: ninguém desce. `outras`: as abertas e as fechadas que guardam o
- *  número (shared/estruturaNumeracaoDb.js) -> [{ id, nome, nomeNovo, numero, numeroNovo, de, para }], só as que mudam, pela ordem */
-function renumeracao(outras, saiu) {
-  const escrito = (c) => numeroDoNome(c.nome) ?? (Number((NUMERO_NO_NOME.exec(c.nome) || [])[2]) === c.numero ? c.numero : null);
-  const noNome = (c) => escrito(c) ?? (Number.isInteger(c.numero) ? c.numero : null);
-  const vaga = (n, le) => (n !== null && !outras.some((c) => le(c) === n) ? n : Infinity);
-  const coluna = vaga(numeroDaCongregacao(saiu), numeroDaCongregacao), nome = vaga(noNome(saiu), noNome);
-  const zeros = Math.max(0, ...outras.map((c) => (/^\s*(0\d{1,3})\s*[-–—]/.exec(c.nome) || ["", ""])[1].length));
-  return outras.map((c) => {
-    const n = escrito(c);
-    const nomeNovo = n !== null && n > nome ? nomeComNumero(c.nome, n - 1, zeros) : c.nome;
-    const numero = c.numero ?? null, numeroNovo = numero !== null && numero > coluna ? numero - 1 : numero;
-    return { id: c.id, nome: c.nome, nomeNovo, numero, numeroNovo, de: numeroDaCongregacao(c), para: numeroDaCongregacao({ nome: nomeNovo, numero: numeroNovo }) };
-  }).filter((x) => x.nomeNovo !== x.nome || x.numeroNovo !== x.numero).sort((a, b) => a.de - b.de);
 }
 
 // a data da mudança: de hoje até um ano (para trás, o passado mudaria de área ou de nome — e o passado fica como estava)
@@ -194,4 +168,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { numeroDaCongregacao, numeroDoNome, nomeComNumero, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

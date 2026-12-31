@@ -743,13 +743,13 @@ async function carregarCredenciamento() {
     trilhaContainer.innerHTML = "<p class='subtitle'>Nenhum credenciamento operado pela mesa ainda.</p>";
   } else {
     trilhaContainer.innerHTML = `<table class="tabela-frequencia"><thead><tr><th>Nome</th><th>Resultado</th><th>Motivo</th><th>Quando</th></tr></thead><tbody>` +
-      data.credenciamentos.map(c => `<tr><td>${escaparHtmlEbd(c.nome)}</td><td>${c.resultado === "CREDENCIADO" ? "✅ Credenciado" : "🚫 Recusado"}</td><td>${c.motivoArtigo ? `${escaparHtmlEbd(c.motivoArtigo)}: ${escaparHtmlEbd(c.motivoDetalhe)}` : "-"}</td><td>${escaparHtmlEbd(c.criadoEm)}</td></tr>`).join("") +
+      data.credenciamentos.map(c => `<tr><td>${escaparHtmlEbd(c.nome)}</td><td>${c.resultado === "CREDENCIADO" ? "✅ Credenciado" : "🚫 Recusado"}</td><td>${c.motivoArtigo ? `${escaparHtmlEbd(c.motivoArtigo)}: ${escaparHtmlEbd(c.motivoDetalhe)}` : "-"}</td><td>${escaparHtmlEbd(calDataHora(String(c.criadoEm).replace(" ", "T")))}</td></tr>`).join("") +
       `</tbody></table>`;
   }
 
   const relatorioContainer = document.getElementById("relatorioCredenciamento");
   relatorioContainer.textContent = data.relatorio
-    ? `📋 Relatório congelado em ${data.relatorio.geradoEm}: ${data.relatorio.totalCredenciados} credenciados, ${data.relatorio.totalImpedidos} recusados na mesa.`
+    ? `📋 Relatório congelado em ${calDataHora(String(data.relatorio.geradoEm).replace(" ", "T"))}: ${data.relatorio.totalCredenciados} credenciados, ${data.relatorio.totalImpedidos} recusados na mesa.`
     : "Relatório de credenciamento ainda não foi gerado.";
 }
 

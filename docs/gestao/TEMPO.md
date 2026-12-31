@@ -117,3 +117,5 @@
 | 31/12/2026 | #338 | O reforço contra cadastros falsos no "Quero me cadastrar", ainda fechado, e descartar vários na Fila (só a construção, com a espera pelo banco de teste; falta o portão) | 3,0 | ~1,2 | −1,8 |
 | 31/12/2026 | #330 | O pastor de área vê só os totais do Financeiro: a rota de somas, a tela, a escolha em Perfis de acesso e a migração 517 (a construção e os acertos do portão, pelas horas dos arquivos) | 2,0 | ~1,2 | −0,8 |
 | 31/12/2026 | #335 | Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
+| 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |

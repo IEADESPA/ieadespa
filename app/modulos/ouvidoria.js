@@ -322,7 +322,7 @@ function htmlDecisaoParteMediacao(d) {
   if (!d) return "<em>aguardando a decisão da parte</em>";
   return `${ROTULO_DECISAO_MEDIACAO[d.decisao] || escaparHtmlEbd(d.decisao)} — ${escaparHtmlEbd(d.rotuloCanal || d.canal)}`
     + (d.registradoPorNome ? ` (registrado por ${escaparHtmlEbd(d.registradoPorNome)})` : "")
-    + (d.registradoEm ? ` em ${escaparHtmlEbd(new Date(d.registradoEm).toLocaleString("pt-BR"))}` : "")
+    + (d.registradoEm ? ` em ${escaparHtmlEbd(calDataHora(d.registradoEm))}` : "")
     + (d.dataAssinaturaPresencial ? `, assinado em ${escaparHtmlEbd(formatarDataEbd(d.dataAssinaturaPresencial))}` : "")
     + (d.anexoUrl ? ` · <a href="${urlSegura(d.anexoUrl)}" target="_blank" rel="noopener">📄 documento assinado</a>` : "");
 }

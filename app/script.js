@@ -1306,8 +1306,8 @@ async function carregarMinhasSessoes() {
   </tr></thead><tbody>` + sessoes.map(s => `
     <tr>
       <td style="max-width:320px; overflow-wrap:anywhere;">${escaparHtmlEbd(s.dispositivoInfo) || "—"}${s.atual ? " <strong>(este aparelho)</strong>" : ""}</td>
-      <td>${new Date(s.criadoEm).toLocaleString("pt-BR")}</td>
-      <td>${s.lembrarAte ? escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR")) : "—"}</td>
+      <td>${calDataHora(s.criadoEm)}</td>
+      <td>${s.lembrarAte ? calData(s.lembrarAte) : "—"}</td>
       <td>${s.encerrada ? "<span class='badge-status badge-desligado'>Encerrada</span>" : "<span class='badge-status badge-ativo'>Ativa</span>"}</td>
       <td class="acoes-inline">${!s.encerrada ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Encerrar</button>` : ""}</td>
     </tr>
@@ -1339,7 +1339,7 @@ async function carregarDelegacoes() {
     : `<table class="tabela-frequencia"><thead><tr><th>Papel</th><th>Pra quem</th><th>Até</th><th>Status</th><th></th></tr></thead><tbody>` +
       data.concedidas.map(d => `
         <tr>
-          <td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.delegadoNome)}</td><td>${new Date(d.dataFim).toLocaleDateString("pt-BR")}</td>
+          <td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.delegadoNome)}</td><td>${calData(d.dataFim)}</td>
           <td>${escaparHtmlEbd(d.status)}</td>
           <td class="acoes-inline">${d.status === "ATIVA" ? `<button class="btn-link btn-link-perigo" data-on-click="cancelarDelegacaoAcao" data-args-click="${argsAttr(d.delegacaoId)}">Cancelar</button>` : ""}</td>
         </tr>
@@ -1348,7 +1348,7 @@ async function carregarDelegacoes() {
   document.getElementById("resultadoDelegacoesRecebidas").innerHTML = data.recebidas.length === 0
     ? "<p class='subtitle'>Nenhuma.</p>"
     : `<table class="tabela-frequencia"><thead><tr><th>Papel</th><th>De quem</th><th>Até</th><th>Motivo</th></tr></thead><tbody>` +
-      data.recebidas.map(d => `<tr><td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.deleganteNome)}</td><td>${new Date(d.dataFim).toLocaleDateString("pt-BR")}</td><td>${escaparHtmlEbd(d.motivo) || "-"}</td></tr>`).join("") +
+      data.recebidas.map(d => `<tr><td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.deleganteNome)}</td><td>${calData(d.dataFim)}</td><td>${escaparHtmlEbd(d.motivo) || "-"}</td></tr>`).join("") +
       "</tbody></table>";
 }
 

@@ -30,20 +30,20 @@ function validarLancamento(d, { centros, comAbertura }) {
   const v = typeof d.valor === "string" && ZERO.test(d.valor) ? 0 : typeof d.valor === "string" ? L.lerValor(d.valor) : null;
   if (v === null) return { ok: false, mensagem: `Digite quanto tinha em ${SALDO_EM}, como 2.450,00.` };
   if (!SINAIS.includes(d.sinal)) return { ok: false, mensagem: "Diga se o saldo é positivo (tinha) ou negativo (devia)." };
-  if (comAbertura.has(id)) return { ok: false, conflito: true, mensagem: "Este centro de custo já tem o saldo de abertura lançado." };
+  if (comAbertura.has(id)) return { ok: false, conflito: true, mensagem: "Este centro de custo já tem o saldo anterior lançado." };
   return { ok: true, centro: id, valor: d.sinal === "NEGATIVO" && v ? -v : v };
 }
 
 /** o estorno do saldo que vale, uma vez só, com o motivo */
 function validarEstorno(d, { saldo }) {
   if (!saldo) return { naoExiste: true };
-  if (saldo.situacao !== "VALE") return { ok: false, conflito: true, mensagem: "Este saldo de abertura já não vale." };
+  if (saldo.situacao !== "VALE") return { ok: false, conflito: true, mensagem: "Este saldo anterior já não vale." };
   return motivoDoEstorno(d);
 }
 
 /** a etiqueta e a linha de baixo do saldo (null: o centro sem saldo, que já lança do mesmo jeito) */
 function situacaoTexto(x) {
-  if (!x || !x.situacao) return { etiqueta: "Sem saldo de abertura", tom: "cinza", detalhe: "" };
+  if (!x || !x.situacao) return { etiqueta: "Sem saldo anterior", tom: "cinza", detalhe: "" };
   const lancado = `lançado em ${dm(x.lancadoEm)}`;
   if (x.situacao === "VALE") return { etiqueta: "Vale", tom: "verde", detalhe: lancado };
   if (x.situacao === "ESTORNADO") return { etiqueta: "Estornado", tom: "verm", detalhe: `estornado em ${dm(x.estornadoEm)}: ${x.motivo}` };
@@ -56,8 +56,8 @@ function situacaoTexto(x) {
 function numerosDaArea(itens) {
   const com = itens.filter((x) => !semSaldo(x.situacao && x)).length;
   return [
-    { valor: `${com} de ${itens.length}`, rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
-    { valor: String(itens.length - com), rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }
+    { valor: `${com} de ${itens.length}`, rotulo: "Com saldo anterior", sub: "lançado pela Tesouraria Geral" },
+    { valor: String(itens.length - com), rotulo: "Sem saldo anterior", sub: "entra quando o valor chegar" }
   ];
 }
 

@@ -48,7 +48,7 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 | O saldo de cada congregação | a Geral, a área e a congregação | [saldos-das-congregacoes.md](saldos-das-congregacoes.md) |
 | Os departamentos e as secretarias | a Tesouraria Geral lança; o Conselho Fiscal vê | [departamentos-e-secretarias.md](departamentos-e-secretarias.md) |
 | O rateio geral (2ª leva) | a Tesouraria Geral rateia; a congregação e a área veem | [rateio.md](rateio.md) |
-| A situação do tesouro e as saídas da Geral (2ª leva) | a Tesouraria Geral lança; o Conselho Fiscal vê; a congregação e a área veem a parte delas | [situacao-do-tesouro.md](situacao-do-tesouro.md) |
+| A situação do tesouro, as entradas e as saídas da Geral (2ª leva) | a Tesouraria Geral lança; o Conselho Fiscal vê; a congregação e a área veem a parte delas | [situacao-do-tesouro.md](situacao-do-tesouro.md) |
 | O fechamento do mês (2ª leva) | o Conselho Fiscal confere e fecha; a tesouraria acompanha | [fechamento-do-mes.md](fechamento-do-mes.md) |
 | O relatório do mês e a folha do mural (2ª leva) | a congregação, a área, a Geral e o Conselho Fiscal; qualquer pessoa confere o papel pelo QR | [relatorio-do-mes.md](relatorio-do-mes.md) |
 | Monte o seu gráfico (2ª leva) | cada um, no nível dele | [graficos.md](graficos.md) |
@@ -72,7 +72,9 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 ## Duas regras que valem em todas as telas
 
-**Nada de 2026 entra no sistema.** Sem saldo lançado, cada caixa começa zerado, e isso não impede nada. O lançamento, o Pix que
+**Nada de 2026 entra no sistema.** Sem saldo lançado, cada caixa começa zerado, e isso não impede nada. O que já havia em
+dezembro entra como **Saldo anterior**, uma entrada comum que a Tesouraria Geral lança no departamento, no tesouro ou no caixa
+da congregação. O lançamento, o Pix que
 o membro informa, o repasse e o livro dos departamentos e das secretarias só aceitam dia a partir de **01/01/2027**. Com
 um dia de 2026, a tela responde: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027."
 
@@ -94,7 +96,7 @@ para os meses de 2026, que fecham no jeito antigo.
 área não têm caminho para essas telas: precisando de um dado de 2026, peçam à Tesouraria Geral.
 
 **Alguns atos pedem para confirmar que é você.** Estornar uma linha do livro
-dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
+dos departamentos ou do tesouro ou uma entrada do caixa da congregação, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
 fechamento do mês abrem a janela **Confirme que é você** quando a última confirmação passou de 10 minutos. Digite a
 sua senha de novo. Quem cadastrou uma chave de acesso também pode tocar em **Usar a chave de acesso**. Confirmado, o ato segue sozinho.
 

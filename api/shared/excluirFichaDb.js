@@ -49,7 +49,8 @@ async function consultaDoQueSegura(rq) {
   return consultaPronta;
 }
 
-/** as fichas do pedido que existem, cada uma com o que a segura (vazio = pode sair) */
+/** as fichas do pedido que existem, cada uma com o que a segura (vazio = pode sair) e se alguém já a cadastrou ou corrigiu à mão (`naTrilha`: essa mudança,
+ *  que pode ter o nome, continua na trilha, que não se apaga; a linha da importação não tem o nome) */
 async function conferir(rq, ids, quemFaz) {
   const lista = JSON.stringify(ids);
   const fichas = (await rq().input("ids", sql.NVarChar(sql.MAX), lista).query(`
@@ -57,10 +58,13 @@ async function conferir(rq, ids, quemFaz) {
     WHERE m.MembroId IN ${DAS_FICHAS} ORDER BY m.Nome, m.MembroId`)).recordset;
   if (!fichas.length) return [];
   const contas = (await rq().input("ids", sql.NVarChar(sql.MAX), lista).query(await consultaDoQueSegura(rq))).recordset;
-  return fichas.map((f) => ({ membroId: f.MembroId, nome: f.Nome, congregacao: f.Congregacao || null, foto: !!f.FotoUrl,
+  const mexidas = new Set((await rq().input("ids", sql.NVarChar(sql.MAX), lista).query(`SELECT DISTINCT a.RegistroId AS mexida FROM AuditLog a
+    WHERE a.Tabela = N'MembroReferencia' AND a.RegistroId IN ${DAS_FICHAS} AND a.Acao NOT LIKE N'Importou pessoa do sistema pago%' AND NOT (${X.DA_FICHA_EXCLUIDA})`)).recordset.map((l) => l.mexida));
+  return fichas.map((f) => ({ membroId: f.MembroId, nome: f.Nome, congregacao: f.Congregacao || null, foto: !!f.FotoUrl, naTrilha: mexidas.has(f.MembroId),
     impede: Number(f.MembroId) === Number(quemFaz) ? [SUA] : X.recusas(contas.filter((x) => x.id === f.MembroId), { status: f.Status }) }));
 }
 const paraTela = ({ foto, ...f }) => f;
+const queFaltam = (ids, fichas) => ids.filter((id) => !fichas.some((f) => f.membroId === id));   // a matrícula que não existe não some calada da resposta
 
 // ---------- a tela ----------
 async function formulario(pool, visao, idsPedidos, hoje) {
@@ -68,7 +72,8 @@ async function formulario(pool, visao, idsPedidos, hoje) {
   if (idsPedidos === undefined || !base.pode) return base;
   const ids = X.lerMatriculas(idsPedidos);
   if (!ids) return recusa(400, "Escolha as fichas de novo.");
-  return { ...base, fichas: (await conferir(() => pool.request(), ids, visao.membroId)).map(paraTela) };
+  const fichas = (await conferir(() => pool.request(), ids, visao.membroId)).map(paraTela);
+  return { ...base, fichas, naoAchadas: queFaltam(ids, fichas) };
 }
 
 // ---------- a exclusão ----------
@@ -122,7 +127,7 @@ async function excluir(pool, visao, corpo, hoje) {
         await registrarAuditoriaNaTransacao(transacao, { tabela: "FichasExcluidas", registroId: f.membroId, acao: "FICHA_EXCLUIDA", usuarioId: visao.membroId,
           dadosDepois: { motivo: corpo.motivo, via: conferida.via } });
       }
-      return { status: 200, saem, ficam, sessoes };
+      return { status: 200, saem, ficam, sessoes, naoAchadas: queFaltam(ids, fichas) };
     });
   } catch (e) {
     if (disputou(e)) return recusa(409, OCUPADA);
@@ -131,7 +136,7 @@ async function excluir(pool, visao, corpo, hoje) {
   if (feito.erro) return feito;
   auth.marcarRevogadas(feito.sessoes);
   for (const f of feito.saem) if (f.foto) await storage.excluirFoto(f.membroId);   // o arquivo tem o número no nome: não pode sobrar para a próxima pessoa
-  return { status: 200, body: { sucesso: true, excluidas: feito.saem.map((f) => f.membroId), ficam: feito.ficam } };
+  return { status: 200, body: { sucesso: true, excluidas: feito.saem.map((f) => f.membroId), ficam: feito.ficam, naoAchadas: feito.naoAchadas } };
 }
 
 module.exports = { formulario, excluir, conferir };

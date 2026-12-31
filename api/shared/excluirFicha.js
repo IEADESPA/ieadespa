@@ -46,6 +46,12 @@ const saiJunto = (tabela, coluna) => (DONO.get(tabela) || []).includes(coluna);
 // O que aponta para o número e não é da pessoa de hoje: o livro dos números e o registro da junção de onde ele saiu (a ficha que ficou responde por ele)
 const NAO_CONTA = new Set(["MatriculasLivres.MembroId", "JuncoesFichas.MatriculaSai", "FichasExcluidas.MembroId"]);
 
+// Na trilha (AuditLog a), a linha que é da ficha excluída, e não de quem recebeu o número depois: as tabelas em que o RegistroId é a matrícula (na chave de
+// acesso, menos a linha que leva o número da chave) e a data até a exclusão. A trilha não se apaga nem muda; quem a mostra é que separa.
+const DA_FICHA_EXCLUIDA = `(a.Tabela IN (N'MembroReferencia', N'SenhasPessoa', N'SessoesAtivas', N'Lideranca', N'Consagracoes')
+    OR (a.Tabela = N'ChavesAcesso' AND a.Acao <> N'CHAVE_ACESSO_REMOVIDA'))
+  AND EXISTS (SELECT 1 FROM FichasExcluidas x WHERE x.MembroId = a.RegistroId AND a.DataHora <= x.ExcluidaEm)`;
+
 const SAIU = "a saída do rol registrada: o nome e a matrícula ficam no registro";
 const FEZ = "algo que esta pessoa lançou ou registrou no sistema";
 const OUTRO = "outro registro no sistema";
@@ -74,4 +80,4 @@ function recusas(contagens, { status } = {}) {
   return [...textos].sort((a, b) => lugar(a) - lugar(b));
 }
 
-module.exports = { ATE, valeHoje, MAXIMO, MOTIVOS, motivoValido, lerMatriculas, SAI_JUNTO, DONO, NAO_CONTA, saiJunto, recusas };
+module.exports = { ATE, valeHoje, MAXIMO, MOTIVOS, motivoValido, lerMatriculas, SAI_JUNTO, DONO, NAO_CONTA, saiJunto, DA_FICHA_EXCLUIDA, recusas };

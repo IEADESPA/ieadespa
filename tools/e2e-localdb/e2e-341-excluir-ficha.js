@@ -1,8 +1,8 @@
 // e2e-341-excluir-ficha.js — EXCLUIR A FICHA QUE NÃO DEVIA TER ENTRADO (#341) e A MENOR MATRÍCULA VAGA (#342), migração 514 (30/12/2026), contra o SQL
 // Server de verdade: quem pode (só a Geral com "pessoas" de verdade, com a senha, até a data), uma e várias, o que segura a ficha (o dinheiro, o cargo, o
 // termo, a saída do rol, o que a pessoa fez e qualquer outro registro, varrendo TODAS as colunas do banco que apontam para a pessoa), o que sai junto, a trilha
-// sem nome, a matrícula reaproveitada sem herdar nada (a senha, a sessão, a chave, o bloqueio, o QR, a trilha, o link do e-mail, o bilhete da senha), o
-// número que o cadastro e a fila dão (a menor vaga, com as travas da importação) e as corridas com vários processos (quatro cadastros ao mesmo tempo, dois
+// (que não se apaga: na Auditoria, a linha de antes vem como ficha excluída, sem o nome), a matrícula reaproveitada sem herdar nada (a senha, a sessão, a
+// chave, o bloqueio, o QR, a trilha, o link do e-mail, o bilhete da senha), o número que o cadastro e a fila dão (a menor vaga, com as travas da importação) e as corridas com vários processos (quatro cadastros ao mesmo tempo, dois
 // pedidos iguais, a exclusão com o dízimo e com o cargo no mesmo instante).
 // Roda sobre a base cenario-509 (`bash rodar.sh preparar-509` e depois `BASE=cenario-509 bash rodar.sh roteiro e2e-341-excluir-ficha.js`). E2E_RCSI=1 liga
 // o READ_COMMITTED_SNAPSHOT (como no Azure SQL).
@@ -198,15 +198,25 @@ async function principal() {
     INSERT INTO CarteirinhasQr (Codigo, MembroId) VALUES (N'QR341DONOANTIGO', @s);
     INSERT INTO CpfLeituras (MembroId, LidoPor, Onde) VALUES (@s, @g, N'FICHA');
     INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DadosDepois) VALUES (N'MembroReferencia', @s, N'Mudou celular (campo a campo)', @g, N'{"telefone":"2"}');
+    INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId, DadosDepois) VALUES (N'MembroReferencia', @s, N'Atualizou pessoa', @g, N'{"nome":"Sai Com Tudo E2E341","nomeMae":"Mãe De Quem Saiu"}');
     INSERT INTO AuditLog (Tabela, RegistroId, Acao, UsuarioId) VALUES (N'SenhasPessoa', @s, N'SENHA_CRIADA', @s)`, { s: S, p: parente, g: GERAL });
+  const tela = (await ver("geral", { ids: `${S},${parente},939999` })).body;
+  ok(tela.fichas.length === 2 && tela.fichas.find((f) => f.membroId === S).naTrilha === true && tela.fichas.find((f) => f.membroId === parente).naTrilha === false,
+    "a tela sabe em qual ficha alguém já tinha mexido (a mudança antiga continua na trilha)", tela);
+  ok(JSON.stringify(tela.naoAchadas) === "[939999]", "e diz a matrícula que não existe", tela.naoAchadas);
+  const doDono = () => q("SELECT AuditId, Tabela, RegistroId, Acao, UsuarioId, DataHora, DadosAntes, DadosDepois, HashRegistro FROM AuditLog WHERE RegistroId = @s AND Tabela IN (N'MembroReferencia', N'SenhasPessoa') ORDER BY AuditId", { s: S });
+  const cadeia = async () => { const r = await chamarRota("GestaoAuditoria/index.js", { token: tok.geral(), binding: { recurso: "cadeia" } }); return JSON.stringify([r.body.integra, r.body.quebrados]); };
+  const trilhaAntes = JSON.stringify(await doDono()), cadeiaAntes = await cadeia();
   const antes = await excluir("geral", [S, 934112, 939999]);
   ok(antes.status === 200 && antes.body.excluidas.join() === String(S) && antes.body.ficam.length === 1 && antes.body.ficam[0].membroId === 934112 && await existe(934112), "em lote: sai a que pode, fica a que não pode (com o porquê)", antes.body);
+  ok(JSON.stringify(antes.body.naoAchadas) === "[939999]", "a matrícula que não existe, no meio do lote, é dita", antes.body);
   ok(!(await existe(S)) && await existe(parente), "a ficha saiu; a do parente continua");
+  ok(JSON.stringify(await doDono()) === trilhaAntes && await cadeia() === cadeiaAntes, "a trilha não muda uma vírgula, e a verificação da cadeia dá o mesmo de antes", cadeiaAntes);
   const sobrou = [];
   for (const [t, donos] of X.SAI_JUNTO) for (const d of donos) if (Number(await escalar(`SELECT COUNT(*) FROM ${t} WHERE ${d} = @s`, { s: S }))) sobrou.push(`${t}.${d}`);
   ok(!sobrou.length, "senha, PIN, bloqueio, códigos, chave, sessões, avisos, pendências, família e carteirinha saíram", sobrou);
   const tri = await q("SELECT * FROM AuditLog WHERE Tabela = N'FichasExcluidas' AND RegistroId = @s", { s: S });
-  ok(tri.length === 1 && tri[0].UsuarioId === GERAL && /SAIU_ANTES/.test(tri[0].DadosDepois) && !/Sai Com Tudo|exemplo\.org/.test(JSON.stringify(tri)), "a trilha: o número, quem, quando e o motivo, sem nome", tri);
+  ok(tri.length === 1 && tri[0].UsuarioId === GERAL && /SAIU_ANTES/.test(tri[0].DadosDepois) && !/Sai Com Tudo|exemplo\.org/.test(JSON.stringify(tri)), "o registro da exclusão na trilha: o número, quem, quando e o motivo, sem nome", tri);
   const reg = await q("SELECT * FROM FichasExcluidas WHERE MembroId = @s", { s: S });
   ok(reg.length === 1 && reg[0].Motivo === "SAIU_ANTES" && reg[0].ExcluidaPor === GERAL && !!reg[0].ExcluidaEm, "o registro do número", reg);
   ok(auth.getSessao(tokenVelho) === null, "a sessão aberta caiu na hora");
@@ -239,6 +249,12 @@ async function principal() {
   const aud = await chamarRota("ListarAuditoria/index.js", { token: tok.geral(), query: { usuarioId: String(S) } });
   const criada = (aud.body || []).filter((x) => x.acao === "SENHA_CRIADA");
   ok(criada.length === 2 && criada[0].usuarioNome === "Pessoa Nova E2E341" && criada[1].usuarioNome === null, "a auditoria geral não põe o nome novo no que o dono antigo fez", criada.map((x) => x.usuarioNome));
+  ok(criada[0].fichaExcluida === false && criada[1].fichaExcluida === true, "e marca como ficha excluída só a senha que o dono antigo criou", criada.map((x) => x.fichaExcluida));
+  const daMatricula = ((await chamarRota("ListarAuditoria/index.js", { token: tok.geral(), query: { tabela: "MembroReferencia" } })).body || []).filter((x) => x.registroId === S);
+  const velhas = daMatricula.filter((x) => x.fichaExcluida), novas = daMatricula.filter((x) => !x.fichaExcluida);
+  ok(velhas.length === 2 && velhas.every((x) => x.dadosAntes === null && x.dadosDepois === null && x.usuarioNome === "Secretário Geral E2E341") && !/Sai Com Tudo|Quem Saiu/.test(JSON.stringify(daMatricula)),
+    "na Auditoria, as mudanças do dono antigo vêm como ficha excluída, sem o nome e sem os dados", daMatricula);
+  ok(novas.length === 1 && /Cadastrou/.test(novas[0].acao) && /Pessoa Nova E2E341/.test(novas[0].dadosDepois), "e a linha da pessoa nova continua inteira", novas);
   const qr = await chamarRota("ConferirCarteirinha/index.js", { query: { c: "QR341DONOANTIGO" }, binding: { codigo: "QR341DONOANTIGO" } });
   ok(!JSON.stringify(qr.body || {}).includes("Pessoa Nova"), "a carteirinha antiga não mostra a pessoa nova", qr.body);
   const herdou = [];
@@ -341,9 +357,10 @@ async function principal() {
   const onde = async (texto) => (await q(textos.map(({ t, c }) => `SELECT N'${t}.${c}' AS o WHERE EXISTS (SELECT 1 FROM dbo.[${t}] WHERE [${c}] LIKE @x)`).join(" UNION ALL "), { x: `%${texto}%` })).map((l) => l.o).sort();
   const antesA = await onde("Amós Completo");
   ok(antesA.includes("MembroReferencia.Nome") && antesA.includes("ImportacoesMembrosLinhas.Nome"), `o nome dela está na ficha e na linha da importação (${textos.length} colunas olhadas)`, antesA);
+  ok((await ver("geral", { ids: String(A) })).body.fichas[0].naTrilha === false, "a ficha que só veio da planilha não diz que alguém mexeu nela");
   const saiA = await excluir("geral", [A]);
   ok(saiA.status === 200 && !(await existe(A)), "a ficha completa da importação sai", saiA.body);
-  ok((await onde("Amós Completo")).length === 0, "e o nome não fica em lugar nenhum do banco, nem na trilha, nem na lista da importação", await onde("Amós Completo"));
+  ok((await onde("Amós Completo")).length === 0, "ninguém tinha mexido nela: o nome não fica em lugar nenhum do banco, nem na trilha, nem na lista da importação", await onde("Amós Completo"));
   const oBento = await um("SELECT RepetidaLinha, RepetidaMembro FROM ImportacoesMembrosLinhas WHERE MatriculaFinal = @b", { b: nums[1] });
   ok(oBento.RepetidaLinha === null && oBento.RepetidaMembro === null, "quem era a possível repetida dela deixa de ser", oBento);
   const rel = await imp340.estado(pool), listaImp = await imp340.listar(pool, primeira.id);

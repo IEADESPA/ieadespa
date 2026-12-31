@@ -776,6 +776,7 @@ async function excluirFichas(largura) {
   await clicar(s.page, botao, "Excluir a ficha");
   let t = await textoTela(s.page);
   ok(/Bruno Teste Lima/.test(t) && /matrícula 4102 · Vila Nova/.test(t) && /Não dá para desfazer/.test(t) && /A matrícula 4102 fica livre/.test(t), `${rot}: a confirmação diz quem, o que apaga e o que fica livre`, t.slice(0, 500));
+  ok(/Fica guardado o número, com quem excluiu, quando e o motivo/.test(t.replace(/\s+/g, " ")) && !/Auditoria/.test(t) && !/não fica/.test(t), `${rot}: diz o que fica guardado, sem falar da Auditoria à toa`, t.slice(0, 700));
   const parado = () => s.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz button.perigo")].pop().disabled);
   ok(await parado(), `${rot}: sem o motivo e a senha, o botão não funciona`);
   await clicar(s.page, "#membrosRaiz [role=radio]", "Já tinha saído do ministério");
@@ -793,7 +794,7 @@ async function excluirFichas(largura) {
   ok(!/Bruno Teste/.test(t) && /Ana Paula Teste/.test(t), `${rot}: volta para a lista, já sem a pessoa`);
   await fim(s, `${rot}, uma`);
   // várias, da lista: escolher, ir, voltar com a escolha guardada, e quem não pode sair fica com o porquê
-  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { e.seguram = seguram; e.maximoExcluir = 2; });
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { e.seguram = seguram; e.maximoExcluir = 2; e.mexidas = [4102]; e.sumiram = [4999]; });
   const linha = "#membrosRaiz .cartoes button, #membrosRaiz button.nome";
   ok(await clicar(s.page, botao, "Excluir várias"), `${rot}: a lista tem o "Excluir várias"`);
   ok(/Toque em quem já tinha saído do ministério/.test((await textoTela(s.page)).replace(/\s+/g, " ")), `${rot}: a faixa diz o que fazer`);
@@ -807,6 +808,8 @@ async function excluirFichas(largura) {
   await clicar(s.page, botao, "Excluir 2 fichas");
   t = await textoTela(s.page);
   ok(/Esta não pode ser excluída/.test(t) && /Por quê: dízimo ou oferta lançado; termo aceito no sistema/.test(t), `${rot}: quem não pode sair, com o porquê`, t.slice(0, 500));
+  ok(/Alguém já tinha mexido nesta ficha\. A mudança antiga, que pode ter o nome, continua guardada na Auditoria/.test(t.replace(/\s+/g, " ")), `${rot}: a ficha em que alguém já mexeu: a mudança antiga continua na Auditoria`, t.slice(0, 900));
+  ok(/A matrícula 4999 não existe mais no sistema/.test(t), `${rot}: a matrícula que não existe mais é dita`, t.slice(0, 500));
   await foto(s, "excluir-5-confirma-varias", largura);
   await s.page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && (/^Cancelar$/.test(x.textContent.trim()) || /voltar/i.test(x.getAttribute("aria-label") || ""))); b.click(); });
   await calmo(s.page); await pausa(200);
@@ -820,6 +823,9 @@ async function excluirFichas(largura) {
   ok(!/Bruno Teste/.test(t) && /Carla Teste/.test(t) && !/escolhida/.test(t) && await visivel(s.page, botao, "Excluir várias"), `${rot}: a lista volta ao normal, sem quem saiu`);
   await clicar(s.page, linha, "~Carla Teste");
   ok(await visivel(s.page, "#membrosRaiz h1", "Carla Teste"), `${rot}: fora da escolha, o toque abre a ficha`);
+  // a aba Auditoria: a mudança de quem teve a matrícula antes não passa por ser da pessoa nova
+  const registros = await s.page.evaluate(async () => { await carregarAuditoria(); return [...document.querySelectorAll("#resultadoListaAuditoria tbody tr")].map((l) => l.children[2].textContent.trim()); });
+  ok(JSON.stringify(registros) === JSON.stringify(["4102", "4102 (ficha excluída)"]), `${rot}: na Auditoria, a linha antiga diz "ficha excluída"`, registros);
   await fim(s, `${rot}, várias`);
 }
 

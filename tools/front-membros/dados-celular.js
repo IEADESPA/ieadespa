@@ -115,12 +115,15 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/excluir-fichas") {
     registra();
     const base = { sucesso: true, pode: !estado.semExclusao, ate: regrasExcluir.ATE, maximo: estado.maximoExcluir || regrasExcluir.MAXIMO, motivos: regrasExcluir.MOTIVOS };
-    const nomes = (ids) => ids.map((id) => ({ membroId: id, nome: (PESSOAS.find((x) => x.membroId === id) || { nome: "Pessoa Teste " + id }).nome, congregacao: "Vila Nova", impede: (estado.seguram || {})[id] || [] }));
-    if (metodo === "GET") return json(q("ids") && base.pode ? { ...base, fichas: nomes(regrasExcluir.lerMatriculas(q("ids"))) } : base);
+    const nomes = (ids) => ids.map((id) => ({ membroId: id, nome: (PESSOAS.find((x) => x.membroId === id) || { nome: "Pessoa Teste " + id }).nome, congregacao: "Vila Nova", impede: (estado.seguram || {})[id] || [], naTrilha: (estado.mexidas || []).includes(id) }));
+    if (metodo === "GET") return json(q("ids") && base.pode ? { ...base, fichas: nomes(regrasExcluir.lerMatriculas(q("ids"))), naoAchadas: estado.sumiram || [] } : base);
     if (corpo.senha !== "senha-de-mentira") return json({ sucesso: false, mensagem: "Senha errada. Confira e tente de novo." }, 422);
     estado.excluidas = corpo.matriculas;
-    return json({ sucesso: true, excluidas: corpo.matriculas, ficam: [] });
+    return json({ sucesso: true, excluidas: corpo.matriculas, ficam: [], naoAchadas: [] });
   }
+  // a aba Auditoria: a linha de quem teve a matrícula antes (a ficha excluída) e a da pessoa nova
+  if (p === "/auditoria") return json([{ auditId: 2, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: false, acao: "Cadastrou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-05T12:00:00" },
+    { auditId: 1, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: true, acao: "Atualizou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-04T12:00:00" }]);
   let m = /^\/pessoas\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json({ cpf: q("ver") === "cpf" ? "123.456.789-09" : null }); }
   m = /^\/pessoas\/(\d+)\/linha-do-tempo$/.exec(p);

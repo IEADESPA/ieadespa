@@ -19,7 +19,7 @@
   interface Props { ids: readonly number[]; celular: boolean }
   let { ids, celular }: Props = $props();
 
-  type Formulario = ExclusaoRapida & { readonly fichas?: readonly FichaParaExcluir[] };
+  type Formulario = ExclusaoRapida & { readonly fichas?: readonly FichaParaExcluir[]; readonly naoAchadas?: readonly number[] };
   let form = $state<Formulario | null>(null);
   let erro = $state("");
   let tentativa = $state(0);
@@ -42,10 +42,14 @@
   const ficam = $derived(fichas.filter((f) => f.impede.length));
   const uma = $derived(saem.length === 1);
   const nFichas = (n: number) => `${n} ${n === 1 ? "ficha" : "fichas"}`;
+  const naoExistem = (ids: readonly number[]) => (ids.length === 1 ? `A matrícula ${ids[0]} não existe mais no sistema.` : `As matrículas ${ids.join(", ")} não existem mais no sistema.`);
+  const mexidas = $derived(saem.filter((f) => f.naTrilha).length);   // a mudança antiga, que pode ter o nome, continua na trilha: só se diz quando é o caso
   const vai = $derived([
     { icone: "pessoa", forte: uma ? "A ficha e os dados pessoais são apagados." : "As fichas e os dados pessoais são apagados.", texto: "Não dá para desfazer." },
     { icone: "cartao", forte: uma ? `A matrícula ${saem[0]?.membroId} fica livre` : "As matrículas ficam livres", texto: "para um cadastro novo, sem nada de quem saiu." },
-    { icone: "doc", forte: "Fica guardado só o número,", texto: "com quem excluiu, quando e o motivo. O nome não fica." }
+    { icone: "doc", forte: "Fica guardado o número,", texto: "com quem excluiu, quando e o motivo." },
+    ...(mexidas ? [{ icone: "olho", forte: uma ? "Alguém já tinha mexido nesta ficha." : mexidas === 1 ? "Alguém já tinha mexido em 1 destas fichas." : `Alguém já tinha mexido em ${mexidas} destas fichas.`,
+      texto: "A mudança antiga, que pode ter o nome, continua guardada na Auditoria, que só a Geral vê. Lá ela aparece como \"ficha excluída\"." }] : [])
   ]);
 
   let motivo = $state<string | null>(null);
@@ -57,7 +61,7 @@
     if (!saem.length || !motivo || !senha || enviando) return;
     falha = ""; erroSenha = "";
     enviando = true;
-    const r = await pedir<{ excluidas: readonly number[]; ficam: readonly FichaParaExcluir[] }>("/excluir-fichas", { metodo: "POST", corpo: { matriculas: saem.map((f) => f.membroId), motivo, senha } });
+    const r = await pedir<{ excluidas: readonly number[]; ficam: readonly FichaParaExcluir[]; naoAchadas: readonly number[] }>("/excluir-fichas", { metodo: "POST", corpo: { matriculas: saem.map((f) => f.membroId), motivo, senha } });
     enviando = false;
     if (!r.ok) {
       if (r.status === 422 || r.status === 429) erroSenha = r.mensagem;
@@ -66,8 +70,8 @@
       return;
     }
     senha = "";
-    const n = r.dados.excluidas.length, k = r.dados.ficam.length;
-    ponte().avisar(`Pronto: ${n === 1 ? "1 ficha excluída" : `${n} fichas excluídas`}.${k ? ` ${k === 1 ? "1 ficou, porque ganhou" : `${k} ficaram, porque ganharam`} registro agora mesmo.` : ""}`, "sucesso");
+    const n = r.dados.excluidas.length, k = r.dados.ficam.length, fora = r.dados.naoAchadas;
+    ponte().avisar(`Pronto: ${n === 1 ? "1 ficha excluída" : `${n} fichas excluídas`}.${k ? ` ${k === 1 ? "1 ficou, porque ganhou" : `${k} ficaram, porque ganharam`} registro agora mesmo.` : ""}${fora.length ? ` ${naoExistem(fora)}` : ""}`, "sucesso");
     largarEscolha();
     ir({ tela: "pessoas" }, true);
   }
@@ -97,6 +101,7 @@
       </Cabecalho>
     {/if}
     <Aviso tom="info">É só para quem entrou pela planilha e <strong>já tinha saído do ministério</strong>. Quem sai da igreja agora não se exclui: sai do rol, e o nome fica no registro.</Aviso>
+    {#if form.naoAchadas?.length}<Aviso tom="info">{naoExistem(form.naoAchadas)}</Aviso>{/if}
     {#if ficam.length}
       <Cartao titulo={ficam.length === 1 ? "Esta não pode ser excluída" : "Estas não podem ser excluídas"} nota={nFichas(ficam.length)}>{@render lista(ficam, true)}</Cartao>
     {/if}

@@ -45,7 +45,7 @@ export interface PessoaLista {
 }
 /** GET /api/excluir-fichas (#341): a função vale até `ate`; com ?ids=, as fichas pedidas, cada uma com o que a impede de sair (vazio = sai) */
 export interface ExclusaoRapida { readonly pode: boolean; readonly ate: string; readonly maximo: number; readonly motivos: readonly { readonly chave: string; readonly rotulo: string }[] }
-export interface FichaParaExcluir { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly impede: readonly string[] }
+export interface FichaParaExcluir { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly impede: readonly string[]; readonly naTrilha: boolean }
 export interface PaginaPessoas {
   readonly itens: readonly PessoaLista[];
   readonly total: number;

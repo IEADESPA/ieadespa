@@ -34,7 +34,13 @@ const tok = {
 };
 const ROTA = "ExcluirFichas/index.js";
 const { chamarRota } = require("./lib-afm");
-const excluir = (quem, matriculas, extra = {}) => chamarRota(ROTA, { metodo: "POST", token: tok[quem](), corpo: { matriculas, motivo: "SAIU_ANTES", senha: SENHA, ...extra } });
+// (o freio de 20 pedidos por minuto é da rota: o roteiro espera a vez, como a pessoa esperaria)
+async function excluir(quem, matriculas, extra = {}) {
+  const r = await chamarRota(ROTA, { metodo: "POST", token: tok[quem](), corpo: { matriculas, motivo: "SAIU_ANTES", senha: SENHA, ...extra } });
+  if (r.status !== 429 || r.body.motivo) return r;   // com motivo, é o bloqueio da senha
+  await new Promise((ok) => setTimeout(ok, 61000));
+  return excluir(quem, matriculas, extra);
+}
 const ver = (quem, query) => chamarRota(ROTA, { token: tok[quem](), query: query || {} });
 const cadastrar = (nome, cong) => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok.local(), corpo: { gerarMatricula: true, nome, congregacaoId: cong, status: "ATIVO",
   situacaoMembro: "CONGREGADO", dataNascimento: "2000-05-05" } });
@@ -157,8 +163,10 @@ async function principal() {
     if (faltam.some((x) => x.t === "PscParametros")) await rt().query("DELETE FROM dbo.PscParametros");
     for (const t of new Set(faltam.map((x) => x.t))) await rt().query(`ALTER TABLE dbo.[${t}] NOCHECK CONSTRAINT ALL; IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_id = OBJECT_ID('dbo.${t}')) DISABLE TRIGGER ALL ON dbo.[${t}];`);
     for (const x of faltam) {
-      try { await rt().query(`INSERT INTO dbo.[${x.t}] ([${x.c}]${x.cols.map((y) => `, [${y.n}]`).join("")}) VALUES (${x.id}${x.cols.map((y) => ", " + valor(y)).join("")})`); nesta.push(x); }
-      catch (e) { semLinha.push(`${x.t}.${x.c}: ${String(e.message).slice(0, 90)}`); }
+      // (a recusa de uma linha não desfaz as outras da rodada)
+      const [e] = (await rt().query(`SET XACT_ABORT OFF; BEGIN TRY INSERT INTO dbo.[${x.t}] ([${x.c}]${x.cols.map((y) => `, [${y.n}]`).join("")}) VALUES (${x.id}${x.cols.map((y) => ", " + valor(y)).join("")});
+        SELECT NULL AS erro END TRY BEGIN CATCH SELECT ERROR_MESSAGE() AS erro END CATCH`)).recordset;
+      if (e.erro === null) nesta.push(x); else semLinha.push(`${x.t}.${x.c}: ${e.erro.slice(0, 90)}`);
     }
     const fichas = nesta.length ? await camada.conferir(rt, nesta.map((x) => x.id), GERAL) : [];
     await tr.rollback().catch(() => { });
@@ -323,8 +331,8 @@ async function principal() {
   ok(resto.lote.concluida === true && await existe(nums[2]) && await existe(nums[3]), "quem faltou entrou com o número dele", resto);
   ok(await proxima() === await menorVaga(), "e daí em diante vale a menor vaga");
   const A = nums[0];
-  const veio = await um("SELECT SituacaoMembro, Endereco, Logradouro FROM MembroReferencia WHERE MembroId = @a", { a: A });
-  ok(veio.SituacaoMembro === "EM_COMUNHAO" && veio.Logradouro === RUA && Number(await escalar("SELECT COUNT(*) FROM FichasPendencias WHERE MembroId = @a AND Situacao = N'RESOLVIDA'", { a: A })) === 1,
+  const veio = await um("SELECT SituacaoMembro, Endereco, EnderecoLogradouro FROM MembroReferencia WHERE MembroId = @a", { a: A });
+  ok(veio.SituacaoMembro === "EM_COMUNHAO" && veio.EnderecoLogradouro === RUA && Number(await escalar("SELECT COUNT(*) FROM FichasPendencias WHERE MembroId = @a AND Situacao = N'RESOLVIDA'", { a: A })) === 1,
     "a ficha entrou completa, com o endereço", veio);
   const linhaA = Number(await escalar("SELECT Linha FROM ImportacoesMembrosLinhas WHERE MatriculaFinal = @a AND ImportacaoId = @i", { a: A, i: primeira.id }));
   await q("UPDATE ImportacoesMembrosLinhas SET RepetidaLinha = @l, RepetidaMembro = @a WHERE MatriculaFinal = @b", { l: linhaA, a: A, b: nums[1] });   // a outra, dada como possível repetida desta
@@ -343,7 +351,7 @@ async function principal() {
   hojeFalso = "2027-01-10";
   const herdeira = await cadastrar("Herdeira do Número E2E341", cong);
   const dela = await um("SELECT * FROM MembroReferencia WHERE MembroId = @a", { a: A });
-  ok(herdeira.body.membro && herdeira.body.membro.membroId === A && !JSON.stringify(dela).includes(RUA) && dela.Cep == null, "a pessoa nova recebe o número, sem o endereço da outra", [herdeira.body.mensagem, dela && dela.Endereco]);
+  ok(herdeira.body.membro && herdeira.body.membro.membroId === A && !JSON.stringify(dela).includes(RUA) && dela.EnderecoCep == null, "a pessoa nova recebe o número, sem o endereço da outra", [herdeira.body.mensagem, dela && dela.Endereco]);
   const depoisRel = await imp340.estado(pool);
   ok(JSON.stringify(depoisRel.retrato.porArea) === JSON.stringify(rel.retrato.porArea), "e não conta como pessoa que veio na importação", [rel.retrato.porArea, depoisRel.retrato.porArea]);
 

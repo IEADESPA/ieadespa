@@ -16,7 +16,8 @@ const puppeteer = require(process.env.PUPPETEER_CORE || path.join(EQUIP, "node_m
 const { criarServidor } = require(path.join(EQUIP, "servidor.js"));
 const { instrumento } = require(path.join(EQUIP, "instrumento.js"));
 const modelo = require(path.join(EQUIP, "modelo-respostas.json"));
-const { novoEstado, responder } = require("./dados-celular.js");
+const { novoEstado, responder, pessoa } = require("./dados-celular.js");
+const regrasAcesso = require("../../api/shared/acessoEmail.js");
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -37,6 +38,7 @@ const PERFIS = {
   area: { authNome: "Marta Teste Área", authPermissoes: modelo.permissoes, authMatricula: "700003", authNivel: "AREA", authGeral: "0" },
   local: { authNome: "Paulo Teste Local", authPermissoes: modelo.permissoes, authMatricula: "700004", authNivel: "CONGREGACAO", authGeral: "0" },
   sover: { authNome: "Silas Teste Só Vê", authPermissoes: [...semPessoas, "pessoas_ver"], authMatricula: "700005", authNivel: "GLOBAL", authGeral: "1" },
+  ninguem: { authPermissoes: [] },
   membro: { authNome: "Rute Teste Membro", authPermissoes: [], authMatricula: "4501", authNivel: "", authGeral: "0" }
 };
 
@@ -45,7 +47,7 @@ const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80))
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** abre a casca como `perfil`, no celular de `largura` px; `ir` = a rota de Membros (ou "minhavida") */
-async function abrir(perfil, largura, ir, mexer) {
+async function abrir(perfil, largura, ir, mexer, endereco = "/index.html") {
   const estado = novoEstado();
   if (mexer) mexer(estado);
   const ctx = await nav.createBrowserContext();
@@ -70,8 +72,9 @@ async function abrir(perfil, largura, ir, mexer) {
     try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
     if (!sessionStorage.getItem("__p")) { for (const k in x) if (x[k]) sessionStorage.setItem(k, x[k]); sessionStorage.setItem("__p", "1"); }
   }, sessao);
-  await page.goto(srv.url + "/index.html", { waitUntil: "load" });
+  await page.goto(srv.url + endereco, { waitUntil: "load" });
   await calmo(page);
+  if (perfil === "ninguem") { await pausa(400); return { page, ctx, erros, estado }; }   // a tela de entrar, sem sessão
   if (ir === "minhavida") await page.evaluate(() => mostrarSubAbaMeupainel("minhavida"));
   else {
     await page.evaluate(() => entrarModulo("membresia"));
@@ -830,6 +833,109 @@ async function excluirFichas(largura) {
   await fim(s, `${rot}, várias`);
 }
 
+/** #356: o acesso por e-mail: a ficha (com e-mail, sem e-mail, já com senha, o envio que falha), várias pela lista, o e-mail que chega e a "Crie a sua
+ *  senha" aberta pelo botão dele */
+async function acessoEmail(largura) {
+  const rot = `acesso por e-mail ${largura}`;
+  const botao = "#membrosRaiz button";
+  const posts = (s, c = "/acesso-email") => s.estado.pedidos.filter((p) => p.caminho === c && p.metodo === "POST");
+  const plano = async (s) => (await textoTela(s.page)).replace(/\s+/g, " ");
+  const GENTE = () => [pessoa(4104, "Sueli Teste Rocha", { email: "sueli.teste@exemplo.com", funcao: "Diaconisa" }), pessoa(4101, "Ana Paula Teste", { email: "ana.teste@exemplo.com" }),
+    pessoa(4102, "Bruno Teste Lima", { sexo: "M", email: "bruno.teste@exemplo.com" }), pessoa(4103, "Carla Teste Souza"), pessoa(4105, "Davi Teste Moura", { sexo: "M", email: "davi.teste@exemplo.com", funcao: "Presbítero" }),
+    pessoa(4106, "Elisa Teste Nunes", { email: "elisa.teste@exemplo.com" }), pessoa(4107, "Fábio Teste Reis", { sexo: "M", email: "fabio.teste@exemplo.com" }), pessoa(4108, "Gilda Teste Prado", { email: "gilda.teste@exemplo.com" })];
+  const comGente = (e) => { e.gente = GENTE(); e.acessos = { 4106: { estado: "CRIOU", em: null }, 4107: { estado: "ENVIADO", em: "2026-10-02" }, 4108: { estado: "NAO_SAIU", em: null }, 4105: { estado: "VENCEU", em: "2026-09-20" } }; };
+  // a ficha: com e-mail
+  let s = await abrir("geral", largura, { tela: "senha", id: 4104 }, comGente);
+  let t = await plano(s);
+  ok(/sue•••@exemplo\.com/.test(t) && !/sueli\.teste@/.test(t) && /sem acesso/.test(t), `${rot}: a ficha diz o e-mail encurtado e que ainda não tem acesso`, t.slice(0, 400));
+  await semCortes(s, `${rot}, a ficha`); await foto(s, "1-ficha-com-email", largura);
+  await clicar(s.page, botao, "Enviar o acesso por e-mail");
+  t = await plano(s);
+  ok(JSON.stringify(posts(s).map((p) => p.corpo)) === '[{"matriculas":[4104]}]' && /Enviado para sue•••@exemplo\.com/.test(t) && /Vale até 11\/10\/2026/.test(t) && /acesso enviado em 04\/10/.test(t), `${rot}: um toque envia, e a tela diz para onde e até quando`, t.slice(0, 500));
+  await foto(s, "2-ficha-enviado", largura); await fim(s, `${rot}, a ficha enviada`);
+  // sem e-mail: cadastra ali e envia; o repetido fica com o recado
+  s = await abrir("geral", largura, { tela: "senha", id: 4103 }, comGente);
+  await clicar(s.page, botao, "Cadastrar o e-mail e enviar o acesso");
+  ok(/Escreva o e-mail da Carla/.test(await plano(s)) && !posts(s).length, `${rot}: sem e-mail escrito, não manda nada`);
+  const campo = "#membrosRaiz input[type=email]";
+  await s.page.type(campo, "repetido@exemplo.com"); await clicar(s.page, botao, "Cadastrar o e-mail e enviar o acesso");
+  ok(/já está na ficha de Bruno/.test(await plano(s)) && !posts(s).length, `${rot}: o e-mail repetido não grava nem envia`);
+  await s.page.evaluate((c) => { const x = document.querySelector(c); x.value = ""; x.dispatchEvent(new Event("input", { bubbles: true })); }, campo);
+  await s.page.type(campo, "carla.teste@exemplo.com"); await foto(s, "3-ficha-sem-email", largura);
+  await clicar(s.page, botao, "Cadastrar o e-mail e enviar o acesso");
+  t = await plano(s);
+  const grava = posts(s, "/pessoas/4103/ficha/campo").pop();
+  ok(grava && JSON.stringify(grava.corpo) === '{"campo":"email","valor":"carla.teste@exemplo.com","valorLido":null}' && posts(s).length === 1 && /Enviado para car•••@exemplo\.com/.test(t), `${rot}: cadastra o e-mail na ficha e envia`, [grava, t.slice(0, 300)]);
+  await fim(s, `${rot}, sem e-mail`);
+  // já tem senha; o que não saiu, e tentar de novo; na fila; quem tem cargo de cima
+  s = await abrir("geral", largura, { tela: "senha", id: 4106 }, comGente);
+  ok(/A Elisa já tem senha\. Se esqueceu, usa o "Esqueci a senha"/.test(await plano(s)) && !(await visivel(s.page, botao, "Enviar")), `${rot}: quem já tem senha não recebe`);
+  await foto(s, "4-ficha-ja-tem-senha", largura); await fim(s, `${rot}, já tem senha`);
+  s = await abrir("geral", largura, { tela: "senha", id: 4102 }, (e) => { comGente(e); e.falham = [4102]; });
+  await clicar(s.page, botao, "Enviar o acesso por e-mail");
+  ok(/O e-mail não saiu agora/.test(await plano(s)), `${rot}: a falha aparece`); await foto(s, "5-ficha-nao-saiu", largura);
+  await clicar(s.page, botao, "Enviar o acesso por e-mail");
+  ok(/Enviado para bru•••/.test(await plano(s)) && posts(s).length === 2, `${rot}: e dá para tentar de novo`); await fim(s, `${rot}, a falha`);
+  s = await abrir("local", largura, { tela: "senha", id: 4105 }, (e) => { comGente(e); e.impedem = { 4105: "tem cargo: quem envia é a secretaria do nível de cima" }; });
+  ok(/Não dá para enviar: tem cargo/.test(await plano(s)) && !(await visivel(s.page, botao, "Enviar")), `${rot}: quem tem cargo de cima: a tela diz quem envia`); await fim(s, `${rot}, o cargo`);
+  // várias, pela lista
+  s = await abrir("sover", largura, { tela: "pessoas" }, comGente);
+  ok(!(await visivel(s.page, botao, "Enviar o acesso")) && !(await visivel(s.page, ".pessoas .esc button.botao", "Acesso")), `${rot}: quem só vê não tem o envio nem o filtro`); await fim(s, `${rot}, só ver`);
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { comGente(e); e.vagas = 2; e.falham = [4107]; });
+  await clicar(s.page, ".pessoas .esc button.botao", "Acesso"); await semCortes(s, `${rot}, o filtro aberto`);
+  await clicar(s.page, ".pessoas .esc li button, .pessoas .esc [role=option]", "Já criou a senha");
+  t = await plano(s);
+  ok(/Elisa Teste/.test(t) && !/Sueli Teste/.test(t) && /já criou a senha/.test(t), `${rot}: o filtro "Já criou a senha"`, t.slice(0, 400));
+  await clicar(s.page, botao, "Enviar o acesso");
+  t = await plano(s);
+  ok(/Toque em quem vai receber o acesso/.test(t) && !/Elisa Teste/.test(t) && /o acesso venceu/.test(t) && s.estado.pedidos.some((p) => /acesso=sem/.test(p.busca)), `${rot}: a escolha começa por quem não tem acesso`, t.slice(0, 500));
+  await clicar(s.page, botao, "Marcar as"); await semCortes(s, `${rot}, a escolha`); await foto(s, "6-lista-escolher", largura);
+  ok(/5 escolhidas/.test(await plano(s)) || /4 escolhidas/.test(await plano(s)), `${rot}: marca a página de uma vez`, (await plano(s)).slice(0, 300));
+  await clicar(s.page, botao, "Continuar");
+  t = await plano(s);
+  ok(/Quem recebe/.test(t) && /Quem fica de fora/.test(t) && /Carla Teste Souza.*Por quê: não tem e-mail na ficha/.test(t), `${rot}: quem recebe, quem fica de fora e por quê`, t.slice(0, 700));
+  await semCortes(s, `${rot}, a confirmação`); await foto(s, "7-varias-confirma", largura);
+  await rolarPara(s.page, "O que vai acontecer"); await foto(s, "7b-varias-o-que-acontece", largura);
+  await clicar(s.page, botao, "Enviar o acesso a");
+  t = await plano(s);
+  ok(/Enviado para 2 pessoas/.test(t) && /1 pessoa na fila/.test(t) && posts(s).length === 1 && !posts(s)[0].corpo.matriculas.includes(4103), `${rot}: diz quantos saíram e quantos esperam na fila`, t.slice(0, 500));
+  await foto(s, "8-varias-resultado", largura); await fim(s, `${rot}, várias`);
+  s = await abrir("geral", largura, { tela: "pessoas" }, comGente);
+  await clicar(s.page, botao, "Enviar o acesso"); await clicar(s.page, ".pessoas .esc button[aria-label]", ""); await pausa(200);
+  s.estado.gente = GENTE(); await clicar(s.page, botao, "Cancelar");
+  await clicar(s.page, ".pessoas .esc button.botao", "Acesso"); await clicar(s.page, ".pessoas .esc li button, .pessoas .esc [role=option]", "Enviado");
+  ok(/acesso enviado em 02\/10/.test(await plano(s)), `${rot}: o filtro "Enviado" diz o dia`); await foto(s, "9-lista-enviado", largura); await fim(s, `${rot}, o filtro`);
+  // o e-mail que chega (o texto de verdade: api/shared/acessoEmail.js) e o botão dele
+  const token = regrasAcesso.gerarToken();
+  const email = regrasAcesso.montarEmail({ nome: "Sueli Teste Rocha", matricula: 4104, token, ate: "2026-10-11T15:00:00Z" });
+  const ctx = await nav.createBrowserContext(); const page = await ctx.newPage();
+  await page.setViewport({ width: largura, height: 800, isMobile: largura < 700, hasTouch: largura < 700 }); await page.setContent(email.html); await pausa(150);
+  const lido = await page.evaluate(() => ({ texto: document.body.innerText.replace(/\s+/g, " "), href: document.querySelector("a").href, cabe: document.documentElement.scrollWidth <= window.innerWidth + 1, imagens: document.images.length }));
+  ok(/Graça e paz, Sueli!/.test(lido.texto) && /4104/.test(lido.texto) && /Vale até 11\/10\/2026 e uma vez só/.test(lido.texto) && lido.href.endsWith("/#acesso=" + token) && lido.cabe && !lido.imagens, `${rot}: o e-mail tem a matrícula, o botão e a validade`, lido);
+  if (FOTOS) await page.screenshot({ path: path.join(FOTOS, `10-email-${largura}.png`), fullPage: true });
+  await ctx.close();
+  // o botão abre "Crie a sua senha"; abrir não gasta; o endereço fica limpo
+  const visto = (p, id) => p.evaluate((x) => { const e = document.getElementById(x); return !!e && e.offsetParent !== null; }, id);
+  s = await abrir("ninguem", largura, null, (e) => { e.acessoBom = token; }, "/index.html#acesso=" + token);
+  let tela = await s.page.evaluate(() => ({ url: location.href, texto: document.body.innerText.replace(/\s+/g, " ") }));
+  ok(await visto(s.page, "cxCriarSenha") && !(await visto(s.page, "cxLoginPainel")) && /4104 · Sueli Teste Rocha/.test(tela.texto) && !tela.url.includes(token) && !posts(s, "/auth/criar-senha").length, `${rot}: o botão abre "Crie a sua senha", sem gastar e sem deixar o endereço`, tela.url);
+  await foto(s, "11-crie-a-sua-senha", largura);
+  await s.page.type("#novaSenhaInput", "uma frase de teste"); await s.page.type("#novaSenhaRepetir", "uma frase de teste");
+  await s.page.evaluate(() => document.querySelector("#formCriarSenha button[type=submit]").click()); await calmo(s.page); await pausa(400);
+  const criou = posts(s, "/auth/criar-senha");
+  ok(criou.length === 1 && criou[0].corpo.acesso === token && !("bilhete" in criou[0].corpo) && await visto(s.page, "cxPainelConteudo"), `${rot}: salvar cria a senha e já entra`);
+  ok(await semRolagemLado(s.page) && !s.erros.length, `${rot}: a entrada sem rolagem nem erro`, s.erros); await s.ctx.close();
+  // o botão que já foi usado: a tela de entrar, com o recado
+  s = await abrir("ninguem", largura, null, null, "/index.html#acesso=" + token);
+  ok(await visto(s.page, "cxLoginPainel") && !(await visto(s.page, "cxCriarSenha")) && /já foi usado ou venceu/.test(await s.page.evaluate(() => document.getElementById("resultadoLogin").innerText)), `${rot}: o botão usado ou vencido leva à entrada, com o recado`);
+  await rolarPara(s.page, "Entrar"); await foto(s, "12-botao-usado", largura); await s.ctx.close();
+  // com uma conta aberta na aba, o botão não troca de pessoa
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { e.acessoBom = token; });
+  await s.page.evaluate((x) => { location.hash = "#acesso=" + x; }, token); await pausa(400);
+  ok(!(await visto(s.page, "cxCriarSenha")) && !posts(s, "/auth/acesso").length && !(await s.page.evaluate(() => location.hash)), `${rot}: com uma conta aberta, pede para sair antes`);
+  await s.ctx.close();
+}
+
 /** o portão da #319: ao tocar no ☰ ou mudar a largura, a tela troca de desenho, e o campo em que a pessoa escrevia continua o MESMO, com o texto e o
  *  cursor. O campo é marcado na página: montado de novo, deixa de ser ele (vale também para a data escrita pela metade, que não se lê de fora) */
 async function digitado() {
@@ -884,13 +990,14 @@ async function digitado() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, acessoEmail };
   try {
     for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("excluirFichas")) for (const largura of [1366, 1280, 900]) { console.log(`excluirFichas (${largura} px)`); try { await excluirFichas(largura); } catch (e) { falhas++; total++; console.log(`  ✗ excluirFichas ${largura}: ERRO no roteiro: ${e && e.message}`); } }
+    if (!so || so.includes("acessoEmail")) for (const largura of [1366, 1100]) { console.log(`acessoEmail (${largura} px)`); try { await acessoEmail(largura); } catch (e) { falhas++; total++; console.log(`  ✗ acessoEmail ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("digitado")) { console.log("digitado (900 a 1400 px)"); try { await digitado(); } catch (e) { falhas++; total++; console.log(`  ✗ digitado: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {

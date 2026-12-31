@@ -24,14 +24,15 @@ tela parecer antiga, feche a aba e abra de novo.
    senha**. O botão "Usar a chave de acesso" só aparece para quem cadastrou uma, e ninguém precisa tocar nele.
 7. O sino avisa quando a conta entra num aparelho novo. É só um aviso: não impede nada.
 
-### 2º Os blocos que já estão nas congregações (#316)
+### 2º O bloco pela metade, na saída de sempre (#316)
 
-1. Com a 700003, vá em **Finanças › Blocos de recibo** e toque em **Blocos que já estão na congregação**.
-2. Escolha uma congregação e quem está com os blocos. Em **Um recibo do bloco**, digite 62.180. O sistema mostra "62.151 a
-   62.200".
-3. Faça de conta que o bloco está pela metade: em **o próximo em branco**, digite 62.180 e toque em **Registrar**.
-4. Em **Finanças › Lançamentos**, escolha essa congregação, toque em **Trocar de bloco** e escolha esse bloco.
-   **O certo:** o lançamento começa no recibo 62.180, e não no primeiro do bloco.
+1. Com a 700003, vá em **Finanças › Blocos de recibo › Livro de entrada e saída** e toque em **Registrar saída**.
+2. Em **Primeiro recibo em branco**, digite um número do meio de um bloco que já chegou (por exemplo, o 30º recibo dele).
+   **O certo:** o sistema avisa na hora "pela metade", o recibo em que ele começa e quantas folhas já foram usadas.
+3. Escolha a congregação e quem recebeu, e toque em **Registrar a saída**. A linha do livro diz "pela metade".
+4. Errou o número? Na linha do livro, toque em **Desfazer** e escreva o motivo. O bloco volta para a Tesouraria Geral.
+5. Em **Finanças › Lançamentos**, escolha essa congregação e esse bloco. **O certo:** o lançamento começa no recibo digitado
+   na entrega, e não no primeiro do bloco.
 
 ### 3º O saldo de 31/12, que vale na hora (#313)
 

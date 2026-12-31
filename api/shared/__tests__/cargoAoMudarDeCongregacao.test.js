@@ -57,7 +57,7 @@ describe("encerrarCargosDeQuemMudou (o ponto de culto que vira congregação e a
 describe("a transferência e o cargo antigo de nível congregação", () => {
   function banco(antigos) {
     quando(/FROM MembroReferencia m WITH \(UPDLOCK, ROWLOCK\)/, [{ MembroId: 31, Nome: "Joana Exemplo", Status: "ATIVO", CongregacaoId: 1, CongregacaoNome: "Vila Nova", AreaId: 5 }]);
-    quando(/FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 5 }]);
+    quando(/FROM Congregacoes WITH \(HOLDLOCK, ROWLOCK\) WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 5 }]);
     quando(/FROM TransferenciasCongregacao t/, [{ TransferenciaId: 8, MembroId: 31, PessoaNome: "Joana Exemplo", CongregacaoOrigemId: 1, OrigemNome: "Vila Nova", CongregacaoDestinoId: 2,
       DestinoNome: "Monte Sião", Regra: "ENTRE_AREAS", PedidoComo: "ORIGEM", PedidoPor: 9, PedidoEm: new Date("2027-01-20T12:00:00Z"), Situacao: "PENDENTE" }]);
     quando(/INSERT INTO TransferenciasCongregacao/, [{ TransferenciaId: 8 }]);
@@ -86,7 +86,7 @@ describe("a transferência e o cargo antigo de nível congregação", () => {
   });
   test("o pedido que espera o aceite não acaba com nada", async () => {
     banco([{ LiderancaId: 7, MembroId: 31 }]);
-    mockRegras[1] = [/FROM Congregacoes WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 6 }]];
+    mockRegras[1] = [/FROM Congregacoes WITH \(HOLDLOCK, ROWLOCK\) WHERE CongregacaoId = @id/, [{ CongregacaoId: 2, Nome: "Monte Sião", Ativa: true, AreaId: 6 }]];
     expect(await pedir()).toMatchObject({ sucesso: true, situacao: "PENDENTE" });
     expect(consulta(FIM_DO_ANTIGO)).toBeUndefined();
   });

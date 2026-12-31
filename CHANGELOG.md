@@ -9,6 +9,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **A hora certa em Minhas Sessões (#348):** a lista mostrava a entrada 3 horas adiantada: quem entrou às 9h lia 12h. Agora vale o horário de
   Belém, também em Meu perfil, na Auditoria (a lista e o filtro de datas), nos pedidos e consentimentos de dados pessoais, nas sugestões de ficha e
   em outras telas antigas com o mesmo defeito. Nenhum prazo mudou, nem a hora em que a sessão vence.
+- **O dia certo em mais telas (#167):** o último dia da **Delegação Temporária** e o prazo da recertificação de acessos apareciam um dia antes. O
+  histórico da ficha e as **Transferências**, das 21h à meia-noite, mostravam o dia seguinte. E o credenciamento da assembleia mostrava a hora 3 horas
+  adiantada. Só muda o que aparece na tela.
 
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.

@@ -111,4 +111,5 @@
 | 30/12/2026 | #333 | Nenhuma congregação se exclui: sai o "Excluir", com a rota e a numeração que descia (só a construção) | 1,0 | ~0,6 | −0,4 |
 | 30/12/2026 | #316 | O bloco pela metade na entrega de sempre, no lugar da tela reprovada (só a construção, pelas horas dos commits) | 2,0 | ~0,9 | −1,1 |
 | 31/12/2026 | #309 | O teste do pedido de código aceita a folga do temporizador do Node | 0,3 | ~0,1 | −0,2 |
-| 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,6 | +0,1 |
+| 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
+| 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |

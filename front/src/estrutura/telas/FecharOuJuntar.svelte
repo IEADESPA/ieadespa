@@ -1,6 +1,6 @@
 <!-- FECHAR OU JUNTAR (rodada 35, r35Juntar, aprovada; só a Geral): a congregação que fecha (fixa), quem recebe e em que dia; "{nome} hoje" (os membros, os
      pontos de culto, os cargos e o número); "O que vai acontecer" e "Fechar e juntar". Com data (hoje: vale na hora; depois: a rotina das 7h do dia).
-     A NUMERAÇÃO NÃO MUDA (decisão dele de 30/12/2026, no lugar da r35Numeros): a fechada guarda o número dela, e nenhuma outra desce. Só excluir desce.
+     A NUMERAÇÃO NÃO MUDA (decisão dele de 30/12/2026, no lugar da r35Numeros): a fechada guarda o número dela, e nenhuma outra desce.
      "Com o meu PIN" virou "com a minha senha" (03/12). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";

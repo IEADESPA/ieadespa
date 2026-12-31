@@ -9,7 +9,8 @@ Assim, no dia de abrir, tudo já está no ar e conferido, e fechar é desfazer s
 
 ## Antes de tudo
 
-- [ ] A importação (#340, PR #343) na `main`, com "DEPLOY OK". O ramo do reforço já traz a dela: antes disso, o PR mostra os dois trabalhos juntos.
+- [ ] O pacote de 31/12 (PR #345) e o de excluir a ficha (PR #346) na `main`, nesta ordem, cada um com "DEPLOY OK". O ramo do reforço já traz o #345:
+  antes disso, o PR dele mostra os dois trabalhos juntos. A importação com a situação e o endereço (PR #343) já está na `main`.
 - [ ] A importação de verdade **terminada e conferida**, sem prévia nem importação aberta (só leitura):
 
   ```sql

@@ -5,7 +5,7 @@
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
-  import { dataBr, mesAnoBr, anoDe, idade, telefoneMascarado, iniciais, numero, haQuanto } from "../../comum/formato";
+  import { dataBr, diaBrasilia, mesAnoBr, anoDe, idade, telefoneMascarado, iniciais, numero, haQuanto } from "../../comum/formato";
   import Botao from "../../comum/Botao.svelte";
   import Cartao from "../../comum/Cartao.svelte";
   import Chip from "../../comum/Chip.svelte";
@@ -148,7 +148,7 @@
   // ---- "mudou em ... por quem": a última mudança de cada campo, lida das alterações ----
   const ultimaMudanca = $derived.by(() => {
     const m = new Map<string, string>();
-    for (const a of alteracoes) for (const x of a.mudancas) if (!m.has(x.campo)) m.set(x.campo, `mudou em ${dataBr(a.quando)} · ${a.quem?.nome ?? "a secretaria"}`);
+    for (const a of alteracoes) for (const x of a.mudancas) if (!m.has(x.campo)) m.set(x.campo, `mudou em ${dataBr(diaBrasilia(a.quando))} · ${a.quem?.nome ?? "a secretaria"}`);
     return m;
   });
   const camposDo = (...grupos: string[]) => (campos?.campos ?? []).filter((c) => grupos.includes(c.grupo) && c.chave !== "departamentoId");
@@ -300,7 +300,7 @@
     {:else}
       <ol class="quem-mudou">
         {#each alteracoes.slice(0, 8) as a (a.id)}
-          <li><small>{haQuanto(a.quando) === "hoje" ? "hoje" : dataBr(a.quando)} · {a.quem?.matricula && String(a.quem.matricula) === sessao.matricula ? "Você" : a.quem?.nome ?? "a secretaria"}</small><strong>{resumoMudanca(a)}</strong></li>
+          <li><small>{haQuanto(a.quando) === "hoje" ? "hoje" : dataBr(diaBrasilia(a.quando))} · {a.quem?.matricula && String(a.quem.matricula) === sessao.matricula ? "Você" : a.quem?.nome ?? "a secretaria"}</small><strong>{resumoMudanca(a)}</strong></li>
         {/each}
       </ol>
       {#if altTotal > 8}<Botao tipo="texto" onclick={() => ir2("alteracoes")}>Ver todas ({numero(altTotal)})</Botao>{/if}
@@ -455,7 +455,7 @@
         <ol class="alteracoes">
           {#each alteracoes as a (a.id)}
             <li>
-              <div class="alt-topo"><strong>{a.acao}</strong><small class="sv-num">{dataBr(a.quando)} · {a.quem?.nome ?? "a secretaria"}</small></div>
+              <div class="alt-topo"><strong>{a.acao}</strong><small class="sv-num">{dataBr(diaBrasilia(a.quando))} · {a.quem?.nome ?? "a secretaria"}</small></div>
               {#each a.mudancas as m (m.campo)}
                 <div class="alt-m"><span>{m.campo === "congregacaoId" ? "Congregação" : m.rotulo}</span><s>{textoDoValor(m.campo, m.antes, pessoa?.sexo ?? null, deps) || "vazio"}</s><Icone nome="seta" tam={14} traco={2} /><strong>{textoDoValor(m.campo, m.depois, pessoa?.sexo ?? null, deps) || "vazio"}</strong></div>
               {/each}

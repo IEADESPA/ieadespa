@@ -455,7 +455,7 @@ async function carregarRecertificacoesAcao() {
       acoes = `<button class="btn-link" data-on-click="decidirRecertificacaoAcao" data-args-click="${argsAttr(r.recertificacaoId, "CONFIRMAR")}">Recertificar</button>
                <button class="btn-link btn-link-perigo" data-on-click="decidirRecertificacaoAcao" data-args-click="${argsAttr(r.recertificacaoId, "EXPIRAR")}">Expirar</button>`;
     }
-    html += `<tr><td>${escaparHtmlEbd(r.nome)}</td><td>${escaparHtmlEbd(r.papelNome)}</td><td>${escaparHtmlEbd(r.permissao)}</td><td>${new Date(r.prazo).toLocaleDateString("pt-BR")}</td><td>${escaparHtmlEbd(r.status)}</td><td class="acoes-inline">${acoes}</td></tr>`;
+    html += `<tr><td>${escaparHtmlEbd(r.nome)}</td><td>${escaparHtmlEbd(r.papelNome)}</td><td>${escaparHtmlEbd(r.permissao)}</td><td>${calData(r.prazo)}</td><td>${escaparHtmlEbd(r.status)}</td><td class="acoes-inline">${acoes}</td></tr>`;
   });
   html += "</tbody></table>";
   container.innerHTML = html;

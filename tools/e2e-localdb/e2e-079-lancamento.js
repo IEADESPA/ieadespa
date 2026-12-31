@@ -284,7 +284,7 @@ async function principal() {
   ok(lancados.every((x) => x.status === 200 || x.status === 201), "os saldos de 31/12 se lançam no próprio dia 31, com o comprovante", lancados.map(res));
   ok(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND CentroCustoId IN (${centros.join(",")})`) === 3, "e já valem, sem esperar o Conselho Fiscal (#313)");
   r = await rota("FinLancamentos", "salvar", exp.token, "POST", { congregacaoId: quatro[0].id, dia: "2026-12-31", linhas: [{ folha: 870001, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "10,00" }] });
-  ok(r.status === 422 && /saldo de abertura/.test(r.body.mensagem), "o culto de 31/12 não entra no sistema novo: está no saldo de abertura", res(r));
+  ok(r.status === 422 && /O que é de 2026 não se lança aqui/.test(r.body.mensagem), "o culto de 31/12 não entra no sistema novo", res(r));
 
   if (!peloNovo) {   // o caminho de hoje para a Tesouraria Geral e o Conselho (o estudo da #227)
     r = await rota("GestaoCatalogos", undefined, pres.token, "GET");

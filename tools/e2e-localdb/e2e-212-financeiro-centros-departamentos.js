@@ -288,7 +288,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && r.body.centros[1].nome === "União de Mocidade" && r.body.centros[1].sub === "UMADESPA · departamento" && r.body.centros[1].saldo === 340050
     && JSON.stringify(r.body.numeros) === JSON.stringify([{ valor: TOTAL2, rotulo: "Nos departamentos e secretarias", sub: "na conta geral, agora", tom: "verde" },
       { valor: 0, rotulo: `Entrou em ${nomeMes}`, sub: "nenhuma entrada", tom: "azul" }, { valor: 0, rotulo: `Saiu em ${nomeMes}`, sub: "nenhuma saída", tom: "ouro" }])
-    && JSON.stringify(r.body.categorias.map((x) => x.chave)) === JSON.stringify(["OFERTA_CULTO", "MENSALIDADES", "OUTRA"]),
+    && JSON.stringify(r.body.categorias.map((x) => x.chave)) === JSON.stringify(["OFERTA_CULTO", "MENSALIDADES", "OUTRA", "ANTERIOR"]),
   "o painel: os 8 (sem a inativa), os 3 números e as categorias", r.body);
   // I1 do portão (03/12/2026): o ambiente é o do NOME DO BANCO (shared/ambiente.js, como o semear-homologacao.js). O LocalDB do roteiro
   // ("ieadespa_fin") é a PRODUÇÃO: nada de 2026, nem em dezembro (o que é de 2026 está no saldo de abertura). Daqui em diante o roteiro roda como a

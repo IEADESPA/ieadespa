@@ -107,8 +107,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
     const antesVirada = await retratoFin();
     r = await salvar(local, VILA_NOVA, `${R.mesAnterior(R.mesDe(hojeBr())).slice(0, 8)}05`, [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
-    const MANDE = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
+    const MANDE = "O que é de 2026 não se lança aqui: mande o repasse a partir de 01/01/2027.";
     r = await mandar(local, { vaiLevar: "0,00", ultimo: true });
     ok(r.status === 422 && r.body.mensagem === MANDE, "na produção, o repasse de hoje (o relatório vazio) não vale: 422", r.body);
     r = await mandar(geral, { congregacaoId: CENTRAL, vaiLevar: "0,00", ultimo: true });

@@ -1,6 +1,7 @@
 const net = require("net");
 const { permitir, ipDoPedido } = require("../src/lib/rateLimit");
 const chave = require("../src/lib/cadastroPeloSite");
+const prova = require("../src/lib/provaDoEnvio");
 
 /*
  * FASE 10 (20/11/2026) — o "Quero me cadastrar" do site (desenho aprovado r10-site, "Formulário ao lado do convite").
@@ -9,10 +10,10 @@ const chave = require("../src/lib/cadastroPeloSite");
  * CHAVE_SITE_SISTEMA no cabeçalho x-site-key (o mesmo padrão do mural de oração):
  *   GET  /api/quero-me-cadastrar  -> as congregações ativas e o consentimento — o TEXTO que a página mostra e a VERSÃO que ela devolve, os dois vindos do
  *                                   sistema (21/11/2026: antes o texto morava na página) — guardados 10 minutos aqui, para não gastar o limite do sistema,
- *                                   que conta por servidor do site;
- *   POST /api/quero-me-cadastrar  -> o pré-cadastro, que cai na mesma esteira da secretaria (o sistema confere tudo; aqui só o formato). A página manda o
- *                                   identificador do envio (`envio`, 32 letras hexadecimais ao acaso, o mesmo enquanto os dados não mudam): o envio repetido
- *                                   depois de um prazo esgotado não grava dois pré-cadastros (o sistema devolve o mesmo resultado).
+ *                                   que conta por servidor do site; e, sempre novo, o bilhete do envio (src/lib/provaDoEnvio.js, #338);
+ *   POST /api/quero-me-cadastrar  -> o pré-cadastro, que cai na mesma esteira da secretaria (o sistema confere tudo; aqui só o formato). A página devolve o
+ *                                   bilhete, que traz o identificador do envio: o envio repetido depois de um prazo esgotado não grava dois pré-cadastros
+ *                                   (o sistema devolve o mesmo resultado). Bilhete que não vale: `refazer`, e a página pede outro sozinha.
  *
  * PARA ONDE VAI: o site de produção fala com o sistema de produção; a PRÉVIA do site (o preview de um pull request) fala com a
  * homologação do sistema. Se o endereço não for nenhum dos dois conhecidos, FALHA FECHADA (503): uma prévia nunca grava gente na
@@ -26,7 +27,6 @@ const SISTEMA = {
   homologacao: "https://white-grass-048208e0f-21.eastus2.6.azurestaticapps.net/api",
 };
 const CAMPOS = ["nome", "cpf", "email", "telefone", "dataNascimento", "sexo", "estadoCivil"];
-const ENVIO = /^[0-9a-f]{32}$/;
 // Nome de gente: letras do nosso alfabeto (com acento), espaço, hífen, apóstrofo (o reto, o curvo e os acentos usados no lugar dele) e ponto. Só o nome que
 // chega pelo site: a importação e a secretaria seguem a régua do sistema (shared/preCadastro.js, lerNome).
 // Fora: letra de largura cheia, algarismo romano de um caractere só, sinal sem letra e três sinais seguidos.
@@ -35,6 +35,8 @@ const MSG_NOME = "O nome só aceita letras, espaço, hífen, apóstrofo e ponto.
 // 120 por 5 minutos por conexão: 200 pessoas no mesmo Wi-Fi do templo, em 10 minutos, são 100 a cada 5, mais 20 de folga para quem corrige e reenvia.
 // O limite por hora, da conexão e do total, é contado no banco do sistema (api/PreCadastroSite)
 const ENVIOS_POR_CONEXAO = 120;
+// abrir o formulário: as mesmas 200 pessoas abrindo juntas, e mais 100 de folga para quem recarrega a página
+const ABERTURAS_POR_CONEXAO = 300;
 const TEXTO_MAX = 600;   // o texto do consentimento (hoje, ~100 letras)
 // a trava das matrículas (409) para o VISITANTE (revisão de 23/11/2026, M3): a mensagem do sistema fala de "importação do sistema pago", palavra de dentro
 const MSG_AINDA_FECHADO = "O cadastro pelo site abre em breve. Por enquanto, procure a secretaria da sua congregação.";
@@ -96,9 +98,11 @@ module.exports = async function (context, req) {
   const conexao = conexaoDe(ipDoPedido(req));
 
   if (req.method === "GET") {
-    // a cópia guardada não custa nada ao sistema: o limite só vale para quem faria o site perguntar de novo
-    if (guardado.dados && guardado.alvo === alvo && Date.now() - guardado.em < GUARDA_MS) return responder(200, { ...guardado.dados, ambiente: alvo });
-    if (!permitir(`cadastro-lista:${conexao}`, 30)) return responder(429, { sucesso: false, mensagem: "Muita gente abrindo por esta mesma internet agora. Espere 5 minutos." });
+    const muitos = () => responder(429, { sucesso: false, mensagem: "Muita gente abrindo por esta mesma internet agora. Espere 5 minutos." });
+    if (!permitir(`cadastro-abrir:${conexao}`, ABERTURAS_POR_CONEXAO)) return muitos();
+    // a cópia guardada não custa nada ao sistema: o limite menor só vale para quem faria o site perguntar de novo
+    if (guardado.dados && guardado.alvo === alvo && Date.now() - guardado.em < GUARDA_MS) return responder(200, { ...guardado.dados, ambiente: alvo, bilhete: prova.emitir(alvo) });
+    if (!permitir(`cadastro-lista:${conexao}`, 30)) return muitos();
     try {
       const s = await chamarSistema(alvo, "GET", null, 30000);
       const c = s.dados && s.dados.consentimento;
@@ -114,7 +118,7 @@ module.exports = async function (context, req) {
         congregacoes: s.dados.congregacoes.map((c) => ({ congregacaoId: Number(c.congregacaoId), nome: String(c.nome || ""), area: c.area ? String(c.area) : null })),
       };
       guardado = { em: Date.now(), alvo, dados };
-      return responder(200, { ...dados, ambiente: alvo });
+      return responder(200, { ...dados, ambiente: alvo, bilhete: prova.emitir(alvo) });
     } catch (e) {
       context.log.warn("[QueroMeCadastrar] lista:", e.message);
       return foraDoAr("O cadastro está acordando. Tente de novo em 1 minuto.");
@@ -146,9 +150,12 @@ module.exports = async function (context, req) {
   const cons = b.consentimento;
   if (!cons || cons.aceito !== true || typeof cons.versao !== "string") return responder(400, { sucesso: false, mensagem: "Para enviar, marque que você concorda com o uso dos seus dados pela Igreja." });
   corpo.consentimento = { aceito: true, versao: cons.versao.slice(0, 20) };
-  // o identificador do envio (a página antiga, sem ele, precisa ser recarregada)
-  if (typeof b.envio !== "string" || !ENVIO.test(b.envio)) return responder(400, { sucesso: false, mensagem: "A página está desatualizada: recarregue-a e envie de novo." });
-  corpo.envioId = b.envio;
+  // o bilhete do envio (a página antiga, sem ele, precisa ser recarregada)
+  if (typeof b.bilhete !== "string") return responder(400, { sucesso: false, mensagem: "A página está desatualizada: recarregue-a e envie de novo." });
+  const envio = prova.conferir({ bilhete: b.bilhete, conta: b.conta, alvo });
+  if (!envio.ok) return responder(400, { sucesso: false, refazer: true, mensagem: "Não conseguimos confirmar o envio. Envie de novo." });
+  corpo.envioId = envio.envioId;
+  corpo.conferirAtencao = envio.semConta;
 
   try {
     const s = await chamarSistema(alvo, "POST", corpo, 40000);

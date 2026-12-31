@@ -106,9 +106,11 @@ function marcarQuandoGravar(pedido, sids) {
   pendentes.push(...sids);
 }
 async function lerRevogadas(pool) {
+  // #341: as da ficha excluída estão à parte (a linha de SessoesAtivas saiu com a ficha; migração 514)
   const r = await pool.request().query(`
     SELECT SessaoId FROM SessoesAtivas
-    WHERE Encerrada = 1 AND EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())`);
+    WHERE Encerrada = 1 AND EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())
+    UNION SELECT SessaoId FROM SessoesRevogadas WHERE EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())`);
   return (r.recordset || []).map((l) => l.SessaoId);
 }
 function aplicarLeitura(lidas) {

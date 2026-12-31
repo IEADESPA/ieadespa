@@ -12,9 +12,9 @@
   import Avatar from "../../comum/Avatar.svelte";
   import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
+  import { ir, escopo, escolha, largarEscolha, exclusaoRapida, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
   import { SITUACOES, situacaoDe } from "../rotulos";
-  import type { Departamento, PaginaPessoas, PessoaLista, ResumoPainel } from "../tipos";
+  import type { Departamento, ExclusaoRapida, PaginaPessoas, PessoaLista, ResumoPainel } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -91,6 +91,17 @@
     ? [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "congregacao", rot: "Congregação" }, { chave: "area", rot: "Área" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]
     : [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "departamento", rot: "Departamento" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]);
   const abrir = (p: PessoaLista) => ir({ tela: "ficha", id: p.membroId, secao: "resumo" });
+  // #341: "Excluir várias" (só a Geral, até 31/01/2027): a lista vira de escolher, e o toque marca em vez de abrir a ficha
+  let exclusao = $state<ExclusaoRapida | null>(null);
+  void exclusaoRapida().then((x) => (exclusao = x));
+  const escolhendo = $derived(!!exclusao && escolha.ligada);
+  const marcada = (p: PessoaLista) => escolha.ids.includes(p.membroId);
+  function tocar(p: PessoaLista) {
+    if (!escolhendo) { abrir(p); return; }
+    if (marcada(p)) escolha.ids = escolha.ids.filter((x) => x !== p.membroId);
+    else if (escolha.ids.length >= (exclusao?.maximo ?? 0)) ponte().avisar(`Dá para excluir até ${exclusao?.maximo} fichas de cada vez.`, "erro");
+    else escolha.ids = [...escolha.ids, p.membroId];
+  }
   // no celular, o cartão mostra a coluna da ordem que ele não mostrava (a congregação, a área ou o cargo), para a pessoa ver por que a lista
   // está nessa ordem (portão de 15/12, M-1); a matrícula, o departamento e a situação o cartão já mostra
   const daOrdem = (p: PessoaLista): string => filtro.ordem === "congregacao" ? p.congregacao || "sem congregação"
@@ -131,6 +142,16 @@
   </div>
 {/snippet}
 
+{#snippet barraDaEscolha()}
+  <div class="escolhendo" role="region" aria-label="Excluir várias fichas">
+    <p aria-live="polite"><strong>{escolha.ids.length ? `${escolha.ids.length} ${escolha.ids.length === 1 ? "escolhida" : "escolhidas"}` : "Toque em quem já tinha saído"}</strong>{escolha.ids.length ? "" : " do ministério."}</p>
+    <Botao tipo="linha" tam="pequeno" onclick={largarEscolha}>Cancelar</Botao>
+    <Botao tipo="perigo" tam="pequeno" icone="fechar" desligado={!escolha.ids.length} onclick={() => ir({ tela: "excluir", ids: [...escolha.ids] })}>{escolha.ids.length > 1 ? `Excluir ${escolha.ids.length} fichas` : "Excluir a ficha"}</Botao>
+  </div>
+{/snippet}
+
+{#snippet caixinha(sim: boolean)}<span class="caixinha" class:sim aria-hidden="true">{#if sim}<Icone nome="check" tam={14} traco={3} />{/if}</span>{/snippet}
+
 {#snippet dica()}
   <p class="dica">Esta busca filtra só esta lista enquanto você digita. O <strong>Ctrl K</strong>, lá em cima, procura no sistema todo (pessoas, relatórios, eventos).</p>
 {/snippet}
@@ -138,11 +159,16 @@
 <div class="pessoas" class:celular>
   {#if !tela.celular}
     <Cabecalho titulo="Pessoas" {sub}>
-      {#snippet acoes()}{#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}{/snippet}
+      {#snippet acoes()}
+        {#if exclusao && !escolhendo}<Botao tipo="linha" icone="fechar" onclick={() => (escolha.ligada = true)}>Excluir várias</Botao>{/if}
+        {#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}
+      {/snippet}
     </Cabecalho>
   {/if}
   {@render filtros()}
-  {#if !celular}{@render dica()}{/if}
+  {#if escolhendo}{@render barraDaEscolha()}
+  {:else if !celular}{@render dica()}
+  {:else if exclusao && tela.celular}<div class="varias"><Botao tipo="linha" tam="pequeno" icone="fechar" onclick={() => (escolha.ligada = true)}>Excluir várias</Botao></div>{/if}
 
   {#if erro}
     <Estado tipo="erro" texto={erro} ontentar={carregar} />
@@ -155,7 +181,8 @@
       <ul class="cartoes" class:apagado={carregando}>
         {#each dados.itens as p (p.membroId)}
           {@const s = situacaoDe(p)}
-          <li><button type="button" onclick={() => abrir(p)}>
+          <li><button type="button" aria-pressed={escolhendo ? marcada(p) : undefined} onclick={() => tocar(p)}>
+            {#if escolhendo}{@render caixinha(marcada(p))}{/if}
             <Avatar nome={p.nome} foto={p.fotoUrl} tam={40} />
             <span class="cn"><strong>{@render nomeRealcado(p.nome)}</strong><small class="sv-num">{p.membroId}{nomeDep(p.departamentoId) ? " · " + nomeDep(p.departamentoId) : ""}{daOrdem(p) ? " · " + daOrdem(p) : ""}</small></span>
             <Chip tom={s.tom}>{s.rotulo}</Chip>
@@ -184,8 +211,8 @@
           <tbody>
             {#each dados.itens as p (p.membroId)}
               {@const s = situacaoDe(p)}
-              <tr onclick={() => abrir(p)}>
-                <td><button type="button" class="nome" onclick={(e) => { e.stopPropagation(); abrir(p); }}><Avatar nome={p.nome} foto={p.fotoUrl} tam={28} /><span>{@render nomeRealcado(p.nome)}</span></button></td>
+              <tr class:marcada={escolhendo && marcada(p)} onclick={() => tocar(p)}>
+                <td><button type="button" class="nome" aria-pressed={escolhendo ? marcada(p) : undefined} onclick={(e) => { e.stopPropagation(); tocar(p); }}>{#if escolhendo}{@render caixinha(marcada(p))}{/if}<Avatar nome={p.nome} foto={p.fotoUrl} tam={28} /><span>{@render nomeRealcado(p.nome)}</span></button></td>
                 <td class="sv-num">{p.membroId}</td>
                 {#if varias}<td>{p.congregacao ?? "—"}</td><td>{p.areaNome ?? "—"}</td>{:else}<td>{nomeDep(p.departamentoId) || "—"}</td>{/if}
                 <td><Chip tom={s.tom}>{s.rotulo}</Chip></td>
@@ -232,6 +259,14 @@
   .conta { font-size: 13px; color: var(--sv-suave); white-space: nowrap; }
   .dica { font-size: 13px; color: var(--sv-suave); }
   .dica strong { color: var(--sv-texto); }
+  /* #341: escolher várias para excluir */
+  .escolhendo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--sv-atr); border-radius: 12px; background: var(--sv-sup); font-size: 14px; color: var(--sv-texto); }
+  .escolhendo p { flex: 1; min-width: 180px; margin: 0; }
+  .escolhendo strong { color: var(--sv-titulo); }
+  .varias { display: flex; }
+  .caixinha { width: 22px; height: 22px; flex: none; border: 2px solid var(--sv-campo-borda); border-radius: 6px; background: var(--sv-sup); color: #fff; display: flex; align-items: center; justify-content: center; }
+  .caixinha.sim { background: var(--sv-atr); border-color: var(--sv-atr); }
+  tbody tr.marcada td { background: var(--sv-atr-fundo); }
   .caixa { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .pad { padding: 14px 18px; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; transition: opacity .15s ease; }

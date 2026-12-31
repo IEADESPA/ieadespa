@@ -113,7 +113,7 @@ async function carregarConsentimentoLGPD(matricula) {
   if (!data.sucesso) return;
   const atual = (data.consentimentos || []).find(c => c.tipo === "DADOS_CONTATO");
   chk.checked = !!(atual && atual.concedido);
-  msg.textContent = atual ? `Última atualização: ${new Date(atual.dataRegistro).toLocaleString("pt-BR")}` : "Ainda não registrado.";
+  msg.textContent = atual ? `Última atualização: ${calDataHora(atual.dataRegistro)}` : "Ainda não registrado.";
 }
 
 async function salvarConsentimentoLGPD() {
@@ -139,12 +139,10 @@ function formatarValorLgpd(valor, tipo) {
     // "AAAA-MM-DD" é um dia, não um instante: new Date() leria meia-noite UTC, que no Brasil ainda é o dia anterior (a data aparecia um dia antes)
     const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(valor));
     if (dia) return escaparHtmlEbd(`${dia[3]}/${dia[2]}/${dia[1]}`);
-    const d = new Date(valor);
-    return isNaN(d) ? "-" : d.toLocaleDateString("pt-BR");
+    return calData(valor);
   }
   if (tipo === "dataHora") {
-    const d = new Date(valor);
-    return isNaN(d) ? "-" : d.toLocaleString("pt-BR");
+    return calDataHora(valor);
   }
   if (tipo === "bit") return valor ? "Sim" : "Não";
   return escaparHtmlEbd(String(valor));        // vai direto para innerHTML: nome, endereço e demais textos digitados não podem virar marcação
@@ -317,7 +315,7 @@ async function carregarMinhasSolicitacoesLGPD(matricula) {
   data.solicitacoes.forEach(s => {
     html += `<tr>
       <td>${escaparHtmlEbd(s.tipo)}</td>
-      <td>${new Date(s.dataSolicitacao).toLocaleDateString("pt-BR")}</td>
+      <td>${calData(s.dataSolicitacao)}</td>
       <td>${badgeStatusLgpd(s.status)}</td>
       <td>${escaparHtmlEbd(s.respostaTexto) || "-"}</td>
     </tr>`;
@@ -335,8 +333,8 @@ async function carregarAuditoria() {
   const params = new URLSearchParams();
   if (tabela) params.set("tabela", tabela);
   if (usuarioId) params.set("usuarioId", usuarioId);
-  if (de) params.set("de", `${de}T00:00:00`);
-  if (ate) params.set("ate", `${ate}T23:59:59`);
+  if (de) params.set("de", `${de}T00:00:00-03:00`);
+  if (ate) params.set("ate", `${ate}T23:59:59.999-03:00`);
 
   const res = await fetchProtegido(`${API_BASE}/auditoria?${params.toString()}`);
   const container = document.getElementById("resultadoListaAuditoria");
@@ -349,7 +347,7 @@ async function carregarAuditoria() {
   let html = "<table class='tabela-frequencia'><thead><tr><th>Quando</th><th>Tabela</th><th>Registro</th><th>Ação</th><th>Quem</th></tr></thead><tbody>";
   registros.forEach(a => {
     html += `<tr>
-      <td>${new Date(a.dataHora).toLocaleString("pt-BR")}</td>
+      <td>${calParaInstante(a.dataHora).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
       <td>${escaparHtmlEbd(a.tabela)}</td>
       <td>${a.registroId ?? "-"}</td>
       <td>${escaparHtmlEbd(a.acao)}</td>
@@ -491,7 +489,7 @@ async function carregarAncoragensAcao() {
     return;
   }
   let html = `<table class="tabela-frequencia"><thead><tr><th>Quando</th><th>Método</th><th>Hash ancorado</th></tr></thead><tbody>`;
-  lista.forEach(a => html += `<tr><td>${new Date(a.criadoEm).toLocaleString("pt-BR")}</td><td>${escaparHtmlEbd(a.metodo)}</td><td style="font-family:monospace;font-size:0.85em;">${escaparHtmlEbd(a.hashAncorado)}</td></tr>`);
+  lista.forEach(a => html += `<tr><td>${calDataHora(a.criadoEm)}</td><td>${escaparHtmlEbd(a.metodo)}</td><td style="font-family:monospace;font-size:0.85em;">${escaparHtmlEbd(a.hashAncorado)}</td></tr>`);
   html += "</tbody></table>";
   container.innerHTML = html;
 }
@@ -611,7 +609,7 @@ async function carregarSinalizacoesNifAcao() {
     } else if (s.status === "CONFIRMADA") {
       acoes = `<button class="btn-link" data-on-click="registrarComunicacaoCoafAcao" data-args-click="${argsAttr(s.sinalizacaoId)}">Comunicar ao COAF</button>`;
     }
-    html += `<tr><td>${escaparHtmlEbd(s.tipo)}</td><td>${escaparHtmlEbd(s.descricao)}</td><td>${escaparHtmlEbd(s.fornecedorNome) || "-"}</td><td>${escaparHtmlEbd(s.status)}</td><td>${new Date(s.criadoEm).toLocaleString("pt-BR")}</td><td class="acoes-inline">${acoes}</td></tr>`;
+    html += `<tr><td>${escaparHtmlEbd(s.tipo)}</td><td>${escaparHtmlEbd(s.descricao)}</td><td>${escaparHtmlEbd(s.fornecedorNome) || "-"}</td><td>${escaparHtmlEbd(s.status)}</td><td>${calDataHora(s.criadoEm)}</td><td class="acoes-inline">${acoes}</td></tr>`;
   });
   html += "</tbody></table>";
   container.innerHTML = html;
@@ -668,7 +666,7 @@ async function carregarComunicacoesCoafAcao() {
     return;
   }
   let html = `<table class="tabela-frequencia"><thead><tr><th>Sinalização</th><th>Protocolo</th><th>Prazo 24h</th><th>Observação</th><th>Quando</th></tr></thead><tbody>`;
-  lista.forEach(c => html += `<tr><td>#${c.sinalizacaoId}</td><td>${escaparHtmlEbd(c.protocolo) || "-"}</td><td>${c.dentroPrazo24h ? "✅ Dentro do prazo" : "⚠️ Fora do prazo"}</td><td>${escaparHtmlEbd(c.observacao) || "-"}</td><td>${new Date(c.dataComunicacao).toLocaleString("pt-BR")}</td></tr>`);
+  lista.forEach(c => html += `<tr><td>#${c.sinalizacaoId}</td><td>${escaparHtmlEbd(c.protocolo) || "-"}</td><td>${c.dentroPrazo24h ? "✅ Dentro do prazo" : "⚠️ Fora do prazo"}</td><td>${escaparHtmlEbd(c.observacao) || "-"}</td><td>${calDataHora(c.dataComunicacao)}</td></tr>`);
   html += "</tbody></table>";
   container.innerHTML = html;
 }

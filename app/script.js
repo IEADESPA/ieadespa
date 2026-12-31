@@ -1306,8 +1306,8 @@ async function carregarMinhasSessoes() {
   </tr></thead><tbody>` + sessoes.map(s => `
     <tr>
       <td style="max-width:320px; overflow-wrap:anywhere;">${escaparHtmlEbd(s.dispositivoInfo) || "—"}${s.atual ? " <strong>(este aparelho)</strong>" : ""}</td>
-      <td>${new Date(s.criadoEm).toLocaleString("pt-BR")}</td>
-      <td>${s.lembrarAte ? escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR")) : "—"}</td>
+      <td>${calDataHora(s.criadoEm)}</td>
+      <td>${s.lembrarAte ? calData(s.lembrarAte) : "—"}</td>
       <td>${s.encerrada ? "<span class='badge-status badge-desligado'>Encerrada</span>" : "<span class='badge-status badge-ativo'>Ativa</span>"}</td>
       <td class="acoes-inline">${!s.encerrada ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Encerrar</button>` : ""}</td>
     </tr>

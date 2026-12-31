@@ -60,6 +60,22 @@ describe("a busca de \"Quem\"", () => {
     expect(daBusca().sql).toMatch(/m\.Nome COLLATE Latin1_General_CI_AI LIKE @busca/);
     expect(daBusca().inputs.busca).toBe("%joao%50\\%\\_x%");
   });
+  // #335: quem ordena é o banco, porque o TOP corta a lista antes de ela chegar à tela. A ordem de verdade está provada no e2e-335.
+  const NOME = "m.Nome COLLATE Latin1_General_CI_AI";
+  const ORDEM = (p) => `ORDER BY CASE WHEN ${NOME} LIKE STUFF(${p}, 1, 1, N'') ESCAPE '\\' THEN 0 WHEN ${NOME} LIKE N'% ' + STUFF(${p}, 1, 1, N'') ESCAPE '\\' THEN 1 ELSE 2 END, ${NOME}`;
+  const fimDe = (c) => c.sql.replace(/\s+/g, " ").trim().replace(/^.*(?=ORDER BY)/, "");
+  test("primeiro quem começa com o que foi digitado, depois quem tem uma palavra que começa assim, depois o resto (#335)", async () => {
+    await estruturaDb.candidatos(await getPool(), GERAL, { ...alvo, busca: "João" }, HOJE);
+    expect(fimDe(daBusca())).toBe(ORDEM("@busca"));
+    expect(daBusca().inputs.busca).toBe("%João%");
+    mockConsultas = [];
+    await semCargoDb.quem(await getPool(), "João", HOJE);
+    expect(fimDe(daBusca())).toBe(ORDEM("@busca"));
+  });
+  test("a busca do pastor de área (na área nova e na troca) tem a mesma ordem (#335)", async () => {
+    await require("../estruturaAreasDb").buscarPastor(await getPool(), "João", HOJE);
+    expect(fimDe(mockConsultas.find((c) => /SELECT TOP 30/.test(c.sql)))).toBe(ORDEM("@q"));
+  });
   test("o acesso sem cargo continua só com quem está em comunhão (lá não se completa ficha)", async () => {
     await semCargoDb.quem(await getPool(), "João", HOJE);
     expect(daBusca().sql).toMatch(/SituacaoMembro = N'EM_COMUNHAO'/);

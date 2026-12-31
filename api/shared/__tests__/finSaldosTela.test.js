@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto", "chaveDaLinha"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto", "chaveDaLinha", "contaDoCaixa", "comSinal"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -24,6 +24,23 @@ function carregar() {
 const T = carregar();
 
 const linha = (tipo, valor, o = {}) => ({ tipo, de: "2027-01-02", ate: "2027-01-08", dia: "02 a 08/01", titulo: "", detalhe: "9 Pix lançados", detalheLocal: "9 Pix lançados", valor, saldo: 0, ...o });
+
+describe("as despesas no caixa: a conta do cartão fecha sempre (#354)", () => {
+  const d = (dia, valor, fica, jeito = "COMUM") => ({ id: Number(dia.slice(8)), dia, valor, fica, jeito, tipo: "Luz", detalhe: "x", quemPaga: "GERAL" });
+  const conta = (inicio, linhas, saldo) => T.contaDoCaixa({ inicio, linhas, caixa: { saldo } }).map((l) => (l.despesa ? `despesa ${l.despesa.id}: ${l.fica}` : `entrou ${l.valor}: ${l.fica}`));
+  test("o que entrou entre o dia 1º e a despesa ganha a linha própria: 2.000 + 900 − 650 = 2.250", () => {
+    expect(conta(200000, [d("2027-03-04", 65000, 225000)], 225000)).toEqual(["entrou 90000: 290000", "despesa 4: 225000"]);
+  });
+  test("sem nada no meio, só as despesas; a fixa não mexe no caixa", () => {
+    expect(conta(714000, [d("2027-02-03", 694000, 20000), d("2027-02-05", 90000, 20000, "FIXA"), d("2027-02-10", 5000, 15000)], 15000)).toEqual(["despesa 3: 20000", "despesa 5: 20000", "despesa 10: 15000"]);
+  });
+  test("o que veio depois da última, a mais ou a menos, e o mês sem despesa também fecham no caixa de hoje", () => {
+    expect(conta(100000, [d("2027-03-04", 30000, 70000)], 50000)).toEqual(["despesa 4: 70000", "entrou -20000: 50000"]);
+    expect(conta(245000, [], 818000)).toEqual(["entrou 573000: 818000"]);
+    expect(conta(245000, [], 245000)).toEqual([]);
+  });
+  test("o sinal escrito", () => { expect([T.comSinal(90000), T.comSinal(-20000)]).toEqual(["+ R$ 900,00", "− R$ 200,00"]); });
+});
 
 describe("as linhas do extrato", () => {
   test("o que entrou ou saiu: o saldo de abertura sem sinal; o Pix e a espécie com +; a parte da Geral com −; o zero, um traço", () => {

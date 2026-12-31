@@ -1,12 +1,14 @@
 <!-- A tela "Caixa da congregação" com as despesas (rodada 38, "r38-depois", a tesoureira de Vila Nova): o que saiu do caixa no mês, com o caixa depois
      de cada despesa; a fixa diz que sai do repasse, antes de dividir (#217); ao lado, o aviso e o cartão do caixa. No celular: os dois números, a lista curta e o aviso. O
-     extrato inteiro e o saldo de abertura (r26 e r27) continuam embaixo: `esquerda` e `direita`, da tela Saldos.svelte. A conta é do servidor. -->
+     que mais mexeu no caixa ganha uma linha própria: a conta fecha sempre (#354). O extrato inteiro e o saldo de abertura (r26 e r27) continuam embaixo:
+     `esquerda` e `direita`, da tela Saldos.svelte. A conta é do
+     servidor. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icone from "../../../comum/Icone.svelte";
   import type { DespesasNoCaixa } from "../../tipos";
   import { emReais, nomeDoMes } from "../../lancamentos";
-  import { dm } from "../../saldos";
+  import { comSinal, contaDoCaixa, dm, ENTROU_NO_MEIO } from "../../saldos";
   import { negTexto, tituloNoMes } from "../../despesas";
   import CaixaCartao from "./CaixaCartao.svelte";
 
@@ -14,13 +16,23 @@
   let { celular, congregacao, despesas, esquerda, direita }: Props = $props();
   const mes = $derived(nomeDoMes(despesas.mes));
   const espera = $derived(despesas.esperando);
+  const conta = $derived(contaDoCaixa(despesas));
 </script>
 
 {#snippet lista()}
   <section class="car" aria-label={celular ? "As despesas no caixa" : `O caixa em ${mes}: as despesas`}>
     <div class="car-topo"><h2>{celular ? "As despesas no caixa" : `O caixa em ${mes}: as despesas`}</h2>{#if !celular}<span class="dica">sai · fica</span>{/if}</div>
     <div class="lin inicio"><span class="r">O caixa de {congregacao} em {dm(despesas.mes)}</span><span class="v" class:verm={despesas.inicio < 0}>{negTexto(despesas.inicio)}</span></div>
-    {#each despesas.linhas as l (l.id)}
+    {#each conta as c, i (c.despesa?.id ?? `entrou-${i}`)}
+      {@const l = c.despesa}
+      {#if !l}
+        <div class="mov">
+          <span class="dia"></span>
+          <span class="oq"><span class="t">{ENTROU_NO_MEIO}</span></span>
+          <span class="sai">{comSinal(c.valor)}</span>
+          {#if !celular}<span class="fica" class:verm={c.fica < 0}>{negTexto(c.fica)}</span>{/if}
+        </div>
+      {:else}
       <div class="mov">
         <span class="dia">{dm(l.dia)}</span>
         <span class="oq"><span class="t">{tituloNoMes(l, congregacao, celular)}</span>
@@ -29,7 +41,9 @@
         {#if l.jeito === "FIXA"}<span class="sai parado">no repasse</span>{:else}<span class="sai">− {emReais(l.valor)}</span>{/if}
         {#if !celular}<span class="fica" class:verm={l.fica < 0}>{negTexto(l.fica)}</span>{/if}
       </div>
-    {:else}<p class="nota">Nenhuma despesa paga em {mes}.</p>{/each}
+      {/if}
+    {/each}
+    {#if !despesas.linhas.length}<p class="nota">Nenhuma despesa paga em {mes}.</p>{/if}
   </section>
 {/snippet}
 

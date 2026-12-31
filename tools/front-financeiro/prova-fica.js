@@ -92,7 +92,17 @@ module.exports = async function provarFica(f) {
     await ir(s, "Contas e bancos", "Caixa da congregação");
     t = await textoTela(s.page);
     ok(/É nosso, na Geral R\$ 2\.250,00/.test(t) && /A entregar à Geral R\$ 1\.200,00/.test(t) && !ACUMULADO.test(t), `${nome}, caixa da congregação: os dois números`, t.slice(0, 1600));
+    ok((cel ? /em 01\/03 R\$ 2\.000,00 O que entrou, menos o que saiu no repasse \+ R\$ 900,00 04\/03 conserto do ventilador · comum − R\$ 650,00/
+      : /em 01\/03 R\$ 2\.000,00 O que entrou, menos o que saiu no repasse \+ R\$ 900,00 R\$ 2\.900,00 04\/03 .*? − R\$ 650,00 R\$ 2\.250,00/).test(t), `${nome}, caixa da congregação: a conta das despesas fecha`, t.slice(0, 700));
     await inteiro(s, "caixa"); await foto(s, `6-caixa-da-congregacao-${nome}`); await fechar(s, `caixa ${nome}`);
+    // o que entrou depois da última despesa também aparece: no cartão do caixa (notebook) e na lista
+    s = await abrir("local", disp, { agora: AGORA_FICA.hoje, respostas: respostasDaFica("local", "receber", "2027-02-10") });
+    await ir(s, "Contas e bancos", "Caixa da congregação");
+    t = await textoTela(s.page);
+    ok(/em 01\/03 R\$ 1\.350,00 O que entrou, menos o que saiu no repasse \+ R\$ 900,00 (R\$ 2\.250,00 )?Nenhuma despesa paga em março\./.test(t)
+      && (cel || /Tinha em 10\/02 R\$ 2\.000,00 A manutenção, paga pela Geral − R\$ 650,00 O que entrou, menos o que saiu no repasse \+ R\$ 900,00 O caixa hoje R\$ 2\.250,00/.test(t)),
+    `${nome}, caixa da congregação: a conta fecha com o que veio depois`, t.slice(0, 1800));
+    await inteiro(s, "caixa, a despesa antes"); await fechar(s, `caixa, a despesa antes ${nome}`);
 
     // 6. a despesa do que é dela na Geral: sem a nota, não se paga
     s = await abrir("geral", disp, { agora: AGORA_FICA.hoje, respostas: respostasDaFica("geral") });

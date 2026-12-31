@@ -34,7 +34,7 @@ function livroDe(x, ate = "9999") {
   const ms = x.meses.filter((m) => m.dia < ate);
   return { abertura: null, pix: [], entregas: ms.map((m) => ({ id: m.n, dia: m.dia, valor: m.entregou, recibo: m.recibo, quem: x.quem || "" })),
     partes: ms.map((m) => ({ id: m.n, dia: m.dia, de: `2027-0${m.n}-01`, ate: L.ultimoDia(`2027-0${m.n}-01`), recibo: m.recibo, fixas: 0, parteGeral: repasses.fechamentoDoMes(m.entrou).parteGeral })),
-    despesas: x.conserto && "2027-03-04" < ate ? [{ id: 1, dia: "2027-03-04", valor: c(x.conserto), tipo: "Manutenção", detalhe: "conserto do ventilador", quemPaga: "GERAL" }] : [] };
+    despesas: x.conserto && (x.diaDoConserto || "2027-03-04") < ate ? [{ id: 1, dia: x.diaDoConserto || "2027-03-04", valor: c(x.conserto), tipo: "Manutenção", detalhe: "conserto do ventilador", quemPaga: "GERAL" }] : [] };
 }
 /** MUDA_NO_SERVIDOR: a linha da espécie entregue diz quanto ficou com a congregação naquele repasse */
 function extratoDe(x) {
@@ -51,12 +51,12 @@ const congregacaoDe = (x, geral) => {
 };
 const seletor = CONGREGACOES.map((x) => ({ id: x.id, nome: x.nome, area: AREA.nome }));
 
-function respostaDosSaldos(nivel) {
+function respostaDosSaldos(nivel, diaDoConserto) {
   return (u) => {
     const pedida = CONGREGACOES.find((x) => String(x.id) === u.searchParams.get("congregacao"));
     if (pedida) return { corpo: { sucesso: true, hoje: HOJE, congregacao: congregacaoDe(pedida, nivel === "geral") } };
     if (nivel === "local") {
-      const x = CONGREGACOES[0], e = extratoDe(x);
+      const x = { ...CONGREGACOES[0], diaDoConserto }, e = extratoDe(x);
       return { corpo: { sucesso: true, nivel, hoje: HOJE, congregacao: { ...congregacaoDe(x), despesas: { mes: "2027-03-01", caixa: despesasRegra.caixaDoExtrato(e),
         ...saldos.despesasNoMes(livroDe(x), [], "2027-03-01"), esperando: { n: 1, valor: c(480), tipo: "Luz" } } } } };
     }
@@ -99,7 +99,8 @@ const filaDaGeral = { corpo: { sucesso: true, limite: c(5000), aceitar: [], pres
 const verDespesa = (u) => { const d = PAGAR.find((x) => String(x.id) === u.searchParams.get("id")); return d ? { corpo: { sucesso: true, despesa: inteira(d) } } : { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } }; };
 
 const F = "/api/financeiro";
-const respostasDaFica = (nivel, quando = "receber") => ({ [`${F}/saldo-congregacoes`]: respostaDosSaldos(nivel), [`${F}/repasses/area`]: areaDosRepasses, [`${F}/repasses`]: painelDoRepasse(quando),
+/** diaDoConserto: outro dia para o conserto (antes do repasse de fevereiro, para provar que a conta do caixa fecha) */
+const respostasDaFica = (nivel, quando = "receber", diaDoConserto) => ({ [`${F}/saldo-congregacoes`]: respostaDosSaldos(nivel, diaDoConserto), [`${F}/repasses/area`]: areaDosRepasses, [`${F}/repasses`]: painelDoRepasse(quando),
   ...(nivel === "geral" ? { [`${F}/despesas/fila`]: filaDaGeral, [`${F}/despesas/ver`]: verDespesa } : {}) });
 
 module.exports = { respostasDaFica, AGORA_FICA };

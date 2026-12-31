@@ -294,7 +294,7 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta A entregar à Geral R$ 260,00 espécie, sem recibo Vila Nova · o extrato Saldo anterior 01/01 · lançado pela Tesouraria Geral 2.450,00"),
+  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 O que entrou, menos o que saiu no repasse + R$ 5.730,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta A entregar à Geral R$ 260,00 espécie, sem recibo Vila Nova · o extrato Saldo anterior 01/01 · lançado pela Tesouraria Geral 2.450,00"),
     "local celular: as caixas curtas e o extrato, o saldo anterior primeiro", t.slice(0, 300));
   ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && !t.includes("Quem lança é a Tesouraria Geral"),
     "local celular: quem trouxe a espécie, sem mandar lançar o saldo anterior", t.slice(-300));

@@ -6,6 +6,7 @@
      e, no "e mais N", as outras funções do módulo.
      As despesas da congregação (#137, a resposta de 18/12/2026): nos cargos da congregação e da área, uma chave própria abaixo dos módulos, com
      "Cadastra e acompanha" ou "Só vê"; não abre o Financeiro.
+     O Financeiro ligado num cargo da área (#330, 30/12/2026) diz como: "Entra inteiro" ou "Só os totais" (o pastor de área: quanto entrou e saiu por mês).
      O cargo da Geral (#242) é só para ler: o acesso dele é o do papel, em Permissões › Papéis. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -22,9 +23,9 @@
   import { dataBr } from "../../comum/formato";
   import { ir } from "../estado.svelte";
   import Mais from "../partes/Mais.svelte";
-  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, ORDEM, despesasDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
+  import { MODULOS, FUNCOES, NO_NIVEL, ROTULO_DO_GRUPO, ALCANCE, DESPESAS, FINANCEIRO, ORDEM, despesasDe, financeiroDe, nomeDoModulo, oQueNaoVe, resumoDosModulos, nomeNaLista, pessoas }
     from "../perfis";
-  import type { DespesasDoPerfil } from "../perfis";
+  import type { DespesasDoPerfil, FinanceiroDoPerfil } from "../perfis";
   import type { ModuloDoPerfil, PerfilDoCargo, PerfisDosCargos, PerfilSalvo, QuemTemOCargo } from "../tipos";
 
   interface Props { celular: boolean }
@@ -58,7 +59,17 @@
   $effect(() => { ligados = escolhido ? [...escolhido.modulos] : []; });
   const naOrdem = (lista: readonly ModuloDoPerfil[]) => ORDEM.filter((k) => lista.includes(k));
   function alternar(m: ModuloDoPerfil) {
+    if (m === "financeiro") { alternarFinanceiro(); return; }
     ligados = ligados.includes(m) ? ligados.filter((x) => x !== m) : naOrdem([...ligados, m]);
+  }
+  // o Financeiro: ligar começa em "Entra inteiro" (no pastor de área, em "Só os totais"); a escolha troca um pelo outro (nunca os dois)
+  const semFinanceiro = (lista: readonly ModuloDoPerfil[]) => lista.filter((x) => x !== "financeiro" && x !== "fin_totais");
+  function escolherFinanceiro(v: FinanceiroDoPerfil) {
+    ligados = naOrdem([...semFinanceiro(ligados), v]);
+  }
+  function alternarFinanceiro() {
+    if (financeiroDe(ligados)) ligados = semFinanceiro(ligados);
+    else escolherFinanceiro(escolhido?.nivel === "AREA" && escolhido.nome === "Pastor de área" ? "fin_totais" : "financeiro");
   }
   // as despesas: ligar começa em "Cadastra e acompanha"; a escolha troca uma pela outra (nunca as duas)
   const semDespesas = (lista: readonly ModuloDoPerfil[]) => lista.filter((x) => x !== "despesas" && x !== "despesas_ver");
@@ -175,9 +186,14 @@
   {/if}
 {/snippet}
 
+{#snippet comoNoFinanceiro(valor: FinanceiroDoPerfil)}
+  <Opcoes rotulo="O Financeiro do cargo" opcoes={FINANCEIRO} {valor} onescolher={escolherFinanceiro} pequenas />
+{/snippet}
+
 {#snippet perfil(c: PerfilDoCargo)}
   {@const dois = c.posicoes > 1}
   {@const daGeral = c.nivel === "GERAL"}
+  {@const fin = c.nivel === "AREA" ? financeiroDe(ligados) : null}
   <Fatos {celular} linhas={[
     ["Alcance", `${ALCANCE[c.nivel]} (vem do nível, não se muda)`],
     dois ? ["O 1º e o 2º", "o mesmo perfil: os dois fazem as mesmas coisas"] : ["Vale", daGeral ? "desde a posse até o cargo acabar" : "desde o aceite do termo até o cargo acabar"],
@@ -186,20 +202,23 @@
   <div class="subtit">{celular || daGeral ? "Os módulos do cargo" : "Os módulos do cargo: ligue o módulo, e as funções do nível vêm junto"}</div>
   <div class="modulos" class:celular role="group" aria-label="Os módulos do cargo de {nomeNaLista(c.nome, c.posicoes)}">
     {#each MODULOS as m (m.chave)}
-      {@const on = ligados.includes(m.chave)}
+      {@const totais = m.chave === "financeiro" && fin === "fin_totais"}
+      {@const on = totais || ligados.includes(m.chave)}
       <!-- o que o cargo só vê (o Financeiro do Secretário Geral, 09/12/2026) não se liga: "só vê" -->
       {@const ve = c.soVe.includes(m.chave)}
       <button type="button" class="mod" class:on role="switch" aria-checked={on} disabled={ve || daGeral} onclick={() => alternar(m.chave)}>
         {#if celular}
-          <span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê" : on ? "entra" : "não entra"}</span>
+          <span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê" : totais ? "só os totais" : on ? "entra" : "não entra"}</span>
         {:else}
-          <span class="mod-txt"><span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê, sem mexer" : on ? "entra no cargo" : "não entra"}</span></span>
+          <span class="mod-txt"><span class="mod-nome">{m.nome}</span><span class="mod-sub">{ve ? "só vê, sem mexer" : totais ? "só os totais do mês" : on ? "entra no cargo" : "não entra"}</span></span>
         {/if}
         <Interruptor ligado={on} />
       </button>
+      {#if celular && fin && m.chave === "financeiro"}<div class="fin-cel">{@render comoNoFinanceiro(fin)}</div>{/if}
     {/each}
   </div>
   {#if c.nivel !== "GERAL"}
+    {#if fin && !celular}<div class="desp"><span class="fin-nome">Como entra no Financeiro</span>{@render comoNoFinanceiro(fin)}</div>{/if}
     {@const desp = despesasDe(ligados)}
     <div class="desp" class:celular>
       <button type="button" class="mod" class:on={!!desp} role="switch" aria-checked={!!desp} onclick={alternarDespesas}>
@@ -253,7 +272,7 @@
       </Cartao>
       {@render caixas(c)}
       {#if ligados.length <= 1}<p class="nota">As funções vêm do nível do cargo. Não se marca uma por uma.</p>{/if}
-      <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"), c.papel)}</p>
+      <p class="nota">{oQueNaoVe(c.nivel, financeiroDe(ligados), c.soVe.includes("financeiro"), c.papel)}</p>
       {@render salvarOuOnde(c)}
       <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
       {@render quemTem()}
@@ -281,7 +300,7 @@
             {#snippet direita()}<Chip tom="info">{pessoas(c.pessoas)}</Chip>{/snippet}
             {@render perfil(c)}
             {@render caixas(c)}
-            <p class="nota">{oQueNaoVe(c.nivel, ligados.includes("financeiro"), c.soVe.includes("financeiro"), c.papel)}</p>
+            <p class="nota">{oQueNaoVe(c.nivel, financeiroDe(ligados), c.soVe.includes("financeiro"), c.papel)}</p>
             <div class="botoes">
               <span class="principal">{@render salvarOuOnde(c)}</span>
               <Botao tipo="linha" icone="pessoas" largo onclick={verQuem}>Quem tem este cargo</Botao>
@@ -335,6 +354,8 @@
   .modulos.celular .mod-nome { flex: 1; font-weight: 600; }
   .mod:focus-visible { outline: 2px solid var(--sv-ouro); outline-offset: 2px; }
   .desp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; align-items: center; }
+  .fin-nome { font-size: 13px; font-weight: 600; color: var(--sv-titulo); padding-left: 10px; }
+  .fin-cel { padding-bottom: 8px; border-bottom: 1px solid var(--sv-linha); }
   .desp.celular { display: flex; flex-direction: column; align-items: stretch; gap: 6px; border-top: 1px solid var(--sv-linha); }
   .desp.celular .mod { border: 0; border-radius: 0; background: transparent; padding: 0; min-height: 35px; }
   .desp.celular .mod-nome { flex: 1; font-weight: 600; }

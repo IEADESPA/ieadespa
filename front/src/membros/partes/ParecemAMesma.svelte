@@ -30,7 +30,7 @@
   const resto = $derived(Math.max(0, caixa.total - caixa.itens.length));
   const pe = $derived(nivel === "GERAL" ? " · as de áreas diferentes primeiro" : nivel === "AREA" ? ` da ${escopo?.area ?? "área"}` : "");
   const regra = $derived(nivel === "GERAL"
-    ? ["Fica sempre a matrícula mais antiga; o número que sobra vai para o próximo cadastro novo.", "Fichas de áreas diferentes, só a Secretaria Geral junta."]
+    ? ["Fica sempre a matrícula mais antiga; o número que sobra fica livre para um cadastro novo.", "Fichas de áreas diferentes, só a Secretaria Geral junta."]
     : nivel === "AREA"
       ? ["Fica sempre a matrícula mais antiga.", `Fichas de duas congregações da ${escopo?.area ?? "área"}, a área junta; de áreas diferentes, vão para a Secretaria Geral.`]
       : ["Fica sempre a matrícula mais antiga.", `Aqui aparecem só as duplas ${escopo?.congregacao ? `de ${escopo.congregacao}` : "da sua congregação"}; as de outra congregação vão para a área.`]);

@@ -349,7 +349,7 @@ async function carregarAuditoria() {
     html += `<tr>
       <td>${calParaInstante(a.dataHora).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
       <td>${escaparHtmlEbd(a.tabela)}</td>
-      <td>${a.registroId ?? "-"}</td>
+      <td>${a.registroId ?? "-"}${a.fichaExcluida ? " (ficha excluída)" : ""}</td>
       <td>${escaparHtmlEbd(a.acao)}</td>
       <td>${a.usuarioNome ? `${escaparHtmlEbd(a.usuarioNome)} (${a.usuarioId})` : (a.usuarioId ?? "-")}</td>
     </tr>`;

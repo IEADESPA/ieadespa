@@ -99,7 +99,9 @@ const COLS_FICHA_SQL = R.COLUNAS_FICHA.map((c) => `m.${q(c)}`).join(", ");
 async function lerFicha(rq, id) {
   const r = await rq().input("id", sql.Int, id).query(`
     SELECT m.MembroId, m.Nome AS NomeAtual, m.CriadoEm, ${COLS_FICHA_SQL}, c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome,
-      CASE WHEN EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = m.MembroId AND j.Situacao = N'FEITA') THEN 1 ELSE 0 END AS Reaproveitada,
+      -- (#342: depois da importação, a pessoa nova recebe a menor matrícula vaga, e o número deixa de dizer quem é mais antigo)
+      CASE WHEN EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = m.MembroId AND j.Situacao = N'FEITA')
+        OR m.CriadoEm > (SELECT MIN(i.ConcluidaEm) FROM ImportacoesMembros i WHERE i.Situacao = N'CONCLUIDA') THEN 1 ELSE 0 END AS Reaproveitada,
       CASE WHEN EXISTS (SELECT 1 FROM Consagracoes cs LEFT JOIN TiposConsagracao tc ON tc.Nome = cs.Assunto
                         WHERE cs.MembroId = m.MembroId AND ISNULL(cs.CargoAlvo, tc.CargoMinisterialResultante) IS NOT NULL
                         AND cs.Status IN (N'PROTOCOLADO', N'EM_ANALISE_CONSELHO', N'AGUARDANDO_PLENARIO', N'HOMOLOGADO')) THEN 1 ELSE 0 END AS EmProcessoDeCargo,

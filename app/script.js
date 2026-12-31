@@ -1491,7 +1491,7 @@ const ABA_PERMISSOES_ALT = {
   membros: ["pessoas", "pessoas_ver"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte); #147 (10/12/2026): quem só vê o cadastro também abre
   // #137 (18/12/2026): a permissão própria das despesas ("despesas" ou "despesas_ver": o dirigente, a secretaria) abre o módulo só em "Saídas" (as despesas
   // da congregação), sem o lançar de dízimos; a Geral liga a permissão em cada cargo pela tela "Perfis de acesso"
-  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para ver os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
+  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver", "financeiro_totais"],   // #330 (31/12/2026): "financeiro_totais" (o pastor de área) abre só em "Totais da área". FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para ver os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
   // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
   estrutura: ["estrutura"],
   congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],

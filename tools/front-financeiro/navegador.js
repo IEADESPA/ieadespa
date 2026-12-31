@@ -27,6 +27,7 @@
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
 // Issue #332 (30/12/2026): o seletor das congregações na ordem do número (prova-ordem.js). SO=ordem; com FOTOS=<pasta>, as fotos.
+// Issue #330 (31/12/2026): "Totais da área", só o que entrou e o que saiu, para o pastor de área (prova-totais-area.js). SO=totais; com FOTOS=<pasta>, as fotos.
 // Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
 //
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook):
@@ -54,9 +55,11 @@ const { apiMural } = require("./dados-mural.js");
 const { apiGraficos } = require("./dados-graficos.js");
 const { apiFechamento } = require("./dados-fechamento.js");
 const { apiLotes } = require("./dados-lotes.js");
+const { apiTotaisArea } = require("./dados-totais-area.js");
 const { apiPelaMetade } = require("./dados-pela-metade.js");
 const regraBlocos = require(path.join(__dirname, "..", "..", "api", "shared", "finBlocos.js"));
 const { semCortes } = require("./cortes.js");
+const provarTotaisArea = require("./prova-totais-area.js");
 const provarPainel = require("./prova-painel.js");
 const provarLancamentos = require("./prova-lancamentos.js");
 const provarDizimos = require("./prova-dizimos.js");
@@ -217,6 +220,8 @@ const PERFIS = {
   membro: { authToken: "tok-membro-simulado", authNome: "Márcia Alves", authPermissoes: "[]", authMatricula: "700501", authNivel: "CONGREGACAO", authGeral: "0", authPermissoesGerais: "[]" },
   // quem é da área e do Conselho Fiscal (#323: as notas dele também no Painel)
   areaConselho: { authToken: "tok-local-simulado", authNome: "Marcos Paiva", authPermissoes: JSON.stringify(["financeiro", "conselho_fiscal"]), authMatricula: "700102", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
+  // o pastor de área com só os totais (#330, o módulo "fin_totais" do perfil do cargo)
+  areaTotais: { authToken: "tok-local-simulado", authNome: "Pr. Marcos Paiva", authPermissoes: JSON.stringify(["pessoas_ver", "estrutura", "financeiro_totais"]), authMatricula: "700112", authNivel: "AREA", authGeral: "0", authPermissoesGerais: "[]" },
   // quem só VÊ o Financeiro (#142: o Secretário Geral, o Davi Moreira de mentira): a Geral com "financeiro_ver", sem "financeiro"; a API simulada é a da Geral
   soVer: { authToken: "tok-geral-simulado", authNome: "Davi Moreira", authPermissoes: JSON.stringify(["financeiro_ver", "pessoas"]), authMatricula: "700003", authNivel: "GLOBAL", authGeral: "1" },
   // quem só vê a Geral e cadastra as despesas de uma congregação (#137, o I-1 do portão: o Davi é também o dirigente de Vila Nova); opcoes.minhas
@@ -233,7 +238,8 @@ const PERFIS = {
 function apiFinanceiro(perfilDaSessao, opcoes) {
   // quem só vê (#142) pede o mesmo que a Geral: o servidor de verdade responde a leitura a ele como à Geral (as telas é que escondem o gravar)
   const perfil = ["soVer", "soVerDesp", "pres"].includes(perfilDaSessao) ? "geral" : perfilDaSessao === "localDesp" || perfilDaSessao === "dirigente" ? "local"
-    : perfilDaSessao === "areaDesp" || perfilDaSessao === "areaConselho" ? "area" : perfilDaSessao;
+    : perfilDaSessao === "areaDesp" || perfilDaSessao === "areaConselho" || perfilDaSessao === "areaTotais" ? "area" : perfilDaSessao;
+  const totaisArea = apiTotaisArea(perfilDaSessao, opcoes);
   const despesas = apiDespesas(perfil === "conselho" || perfil === "localConselho" ? "local" : perfil, { ...opcoes, presidente: perfilDaSessao === "pres" });
   // as telas da tesouraria conhecem a Geral, a área e a congregação: o Conselho Fiscal entra nelas como a congregação
   const nivel = perfil === "conselho" || perfil === "localConselho" ? "local" : perfil;
@@ -259,6 +265,8 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
     // o Painel (#323): a prova dá a resposta inteira de cada leitura dele (dados-painel.js), ou a falha dela
     if (metodo === "GET" && opcoes.respostas && Object.hasOwn(opcoes.respostas, p)) return opcoes.respostas[p];
+    const rta = totaisArea(metodo, u);
+    if (rta) return rta;
     const rdp = despesas.responder(metodo, u, corpo);
     if (rdp) return rdp;
     const rf = fechamento.responder(metodo, u, corpo);
@@ -1586,6 +1594,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "painel") {
       console.log("O Painel de Finanças (#323)");
       await provarPainel({ abrir, fechar, ok, calmo, pedidos, textoTela, clicar });
+    }
+    if (!SO || SO === "totais") {
+      console.log("Totais da área (#330)");
+      await provarTotaisArea({ abrir, fechar, ok, calmo, pedidos, esperarPedido, textoTela, clicar });
     }
     if (!SO || SO === "folhas") { console.log("Folhas do bloco"); await provarFolhas(); }
     if (!SO || SO === "desfazer") { console.log("Desfazer e o histórico da folha"); await provarDesfazer(); }

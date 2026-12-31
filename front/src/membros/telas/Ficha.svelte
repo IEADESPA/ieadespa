@@ -20,7 +20,7 @@
   import LicencaCandidatura from "../partes/LicencaCandidatura.svelte";
   import LinhaTempo from "../../comum/LinhaTempo.svelte";
   import CampoEditavel from "../partes/CampoEditavel.svelte";
-  import { ir, departamentos, cuidaDoCadastro, type SecaoFicha } from "../estado.svelte";
+  import { ir, departamentos, cuidaDoCadastro, exclusaoRapida, type SecaoFicha } from "../estado.svelte";
   import { situacaoDe, estadoCivil, ESCOLARIDADE, textoDoValor } from "../rotulos";
   import type { Alteracao, CampoFicha, CamposFicha, Departamento, Endereco, EventoVida, LinhaDoTempo, PaginaAlteracoes, PaginaPessoas, PessoaLista } from "../tipos";
 
@@ -54,6 +54,9 @@
   let outraFicha = $state<number | null>(null);
 
   void departamentos().then((d) => (deps = d));
+  // #341: excluir a ficha que não devia ter entrado (só a Geral, até 31/01/2027; ninguém exclui a própria)
+  let podeExcluir = $state(false);
+  void exclusaoRapida().then((x) => (podeExcluir = !!x));
 
   async function carregarPessoa() {
     erro = "";
@@ -136,6 +139,7 @@
   const anos = $derived(idade(pessoa?.dataNascimento));
   const sit = $derived(pessoa ? situacaoDe(pessoa) : null);
   const saiu = $derived(pessoa?.status === "DESLIGADO" || pessoa?.status === "FALECIDO");
+  const excluivel = $derived(podeExcluir && !saiu && String(id) !== sessao.matricula);
   const nomeDep = $derived(pessoa?.departamentoId != null ? deps.find((d) => d.departamentoId === pessoa!.departamentoId)?.nome ?? "" : "");
   const vota = $derived(pessoa?.capacidade?.capacidadeAtiva === true);
   const ve = $derived(linha?.vidaEspiritual ?? null);
@@ -219,6 +223,7 @@
   {#if !saiu && cuidaDoCadastro() && String(id) !== sessao.matricula}<Botao tipo="linha" icone="chave" onclick={() => ir({ tela: "senha", id })}>Senha para entrar</Botao>{/if}
   {#if !tela.celular}<Botao tipo="linha" icone="cartao" onclick={() => ir2("documentos")}>Carteirinha</Botao>{/if}
   {#if !celular && cuidaDoCadastro()}<Botao tipo="ouro" icone="lapis" onclick={() => ir2("dados")}>Editar</Botao>{/if}
+  {#if celular && excluivel}<Botao tipo="perigo" icone="fechar" onclick={() => ir({ tela: "excluir", ids: [id] })}>Excluir a ficha</Botao>{/if}
 {/snippet}
 
 {#snippet cabecalho()}
@@ -486,6 +491,7 @@
         {#each SECOES as s (s.chave)}
           <button type="button" class:ativo={s.chave === secao} aria-current={s.chave === secao ? "page" : undefined} onclick={() => ir2(s.chave)}><Icone nome={s.icone} tam={17} traco={2} />{s.rotulo}</button>
         {/each}
+        {#if excluivel}<button type="button" class="excluir" onclick={() => ir({ tela: "excluir", ids: [id] })}><Icone nome="fechar" tam={17} traco={2} />Excluir a ficha</button>{/if}
       </nav>
     {/if}
   </div>
@@ -559,6 +565,7 @@
   }
   .sub button :global(svg) { color: var(--sv-icone); }
   @media (hover: hover) { .sub button:hover { background: var(--sv-linha); } }
+  .sub button.excluir, .sub button.excluir :global(svg) { color: var(--sv-atr); }
   .sub button.ativo { font-weight: 700; background: var(--sv-info-fundo); box-shadow: inset 3px 0 0 var(--sv-ouro); }
   .ficha-cel { display: flex; flex-direction: column; margin: -16px -16px 0; }
   .corpo-cel { padding: 16px; display: flex; flex-direction: column; gap: 14px; }

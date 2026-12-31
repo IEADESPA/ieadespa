@@ -87,7 +87,7 @@ describe("o link de saída", () => {
   const S = "segredo-de-teste";
   test("assina e lê de volta; outra assinatura, outro segredo ou vencido: nada", () => {
     const t = cm.assinarSaida(S, { membroId: 7, categoria: "EVENTOS", envioId: 3 });
-    expect(cm.lerSaida(S, t)).toEqual({ membroId: 7, categoria: "EVENTOS", envioId: 3 });
+    expect(cm.lerSaida(S, t)).toEqual({ membroId: 7, categoria: "EVENTOS", envioId: 3, emitidoEm: expect.any(Date) });
     expect(cm.lerSaida("outro", t)).toBeNull();
     const [corpo, ass] = t.split(".");
     const outroCorpo = Buffer.from(JSON.stringify({ m: 8, c: "EVENTOS", e: 3, x: Date.now() + 1e9 })).toString("base64url");

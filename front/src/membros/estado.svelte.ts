@@ -2,7 +2,7 @@
 // e os catálogos lidos uma vez (departamentos e congregações).
 import { pedir, qs, type Resultado } from "../comum/api";
 import { ponte } from "../comum/ponte";
-import type { Congregacao, Departamento, PaginaPreCadastros, PaginaTransferencias, ResumoPainel, Sugestao } from "./tipos";
+import type { Congregacao, Departamento, ExclusaoRapida, PaginaPreCadastros, PaginaTransferencias, ResumoPainel, Sugestao } from "./tipos";
 
 export type SecaoFicha = "resumo" | "dados" | "familia" | "vida" | "cargos" | "ministerios" | "assembleia" | "documentos" | "alteracoes";
 // as caixas do servidor (GestaoTransferencias): "andamento" = todas as pendentes do escopo; "paradas" só a Geral
@@ -35,7 +35,9 @@ export type Rota =
   // o endereço do membro com o bairro da lista e o alfinete da casa (rodada 33, r33Ficha; a Estrutura, F9): o lápis do endereço na ficha e o mapa da Estrutura
   | { readonly tela: "endereco"; readonly id: number }
   // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
-  | { readonly tela: "senha"; readonly id: number };
+  | { readonly tela: "senha"; readonly id: number }
+  // #341: excluir a ficha que não devia ter entrado, uma (da ficha) ou várias (escolhidas na lista de Pessoas)
+  | { readonly tela: "excluir"; readonly ids: readonly number[] };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
@@ -67,7 +69,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": case "endereco": case "senha": return "pessoas";
+    case "ficha": case "completar": case "endereco": case "senha": case "excluir": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";
@@ -195,12 +197,28 @@ export function cuidaDoCadastro(): boolean {
   return ponte().sessao().permissoes.includes("pessoas");
 }
 
+// ---- #341: a exclusão rápida (só a Geral, até a data que o servidor diz): perguntada uma vez; a falha não fica guardada e só esconde os botões ----
+let exclusaoPromessa: Promise<ExclusaoRapida | null> | null = null;
+export function exclusaoRapida(): Promise<ExclusaoRapida | null> {
+  if (!ponte().sessao().geral || !cuidaDoCadastro()) return Promise.resolve(null);
+  exclusaoPromessa ??= pedir<ExclusaoRapida>("/excluir-fichas").then((r) => {
+    if (!r.ok) { exclusaoPromessa = null; return null; }
+    return r.dados.pode ? r.dados : null;
+  });
+  return exclusaoPromessa;
+}
+/** as escolhidas na lista: ficam ao ir para a confirmação e voltar, e ao trocar de página ou de filtro */
+export const escolha = $state<{ ligada: boolean; ids: number[] }>({ ligada: false, ids: [] });
+export function largarEscolha(): void { escolha.ligada = false; escolha.ids = []; }
+
 export function zerarModulo(): void {
   nav.rota = { tela: "painel" };
   nav.pilha = [];
   depsPromessa = null;
   congsPromessa = null;
   congsCadastroPromessa = null;
+  exclusaoPromessa = null;
+  largarEscolha();
   escopo.resumo = null;
   contadores.lidos = false;
   falhasCatalogo.departamentos = "";

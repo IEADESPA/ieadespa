@@ -1060,3 +1060,18 @@ export interface BalanceteDoMes { readonly mes: string; readonly resultado: Resu
 export interface PacoteDoContador extends ResumoDoContador {
   readonly diario: readonly LinhaDoDiario[]; readonly razao: readonly RazaoDoCentro[]; readonly balancetes: readonly BalanceteDoMes[];
 }
+
+// ---- os totais da área (issue #330, 30/12/2026): o que a rota financeiro/totais-area devolve ao pastor de área, só somas (centavos) ----
+export interface EntrouESaiu { readonly entrou: number; readonly saiu: number }
+export interface TotaisDaArea {
+  /** o dia de hoje; antes da abertura do Financeiro, 01/01/2027 */
+  readonly hoje: string;
+  /** "2027-01-01" */
+  readonly mes: string;
+  /** o primeiro mês com movimento */
+  readonly desde: string;
+  /** null quando o alcance tem mais de uma área */
+  readonly area: string | null;
+  readonly congregacoes: readonly ({ readonly nome: string; readonly numero: number | null } & EntrouESaiu)[];
+  readonly total: EntrouESaiu;
+}

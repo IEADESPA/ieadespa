@@ -500,9 +500,10 @@ export interface ModeloSalvo {
   readonly chave: string; readonly nome: string; readonly quemUsa: string; readonly cargos: readonly string[]; readonly aceitos: number; readonly ano: number;
 }
 
-/** os módulos que um cargo pode ter no perfil (os três do lançamento) e as despesas da congregação (#137: "despesas" cadastra, "despesas_ver" só vê;
+/** #330: "fin_totais" são só os totais do Financeiro (quanto entrou e saiu por mês), no lugar do "financeiro", só nos cargos da área.
+ *  os módulos que um cargo pode ter no perfil (os três do lançamento) e as despesas da congregação (#137: "despesas" cadastra, "despesas_ver" só vê;
  *  um ou outro, só nos cargos da congregação e da área) */
-export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura" | "despesas" | "despesas_ver";
+export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura" | "fin_totais" | "despesas" | "despesas_ver";
 export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 /** o perfil de acesso de um cargo (r36-perfis; só a Geral): GET /api/estrutura/perfis. `pessoas`: quantas estão no cargo hoje. */
 export interface PerfilDoCargo {

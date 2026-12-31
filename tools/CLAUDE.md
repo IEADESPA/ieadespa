@@ -19,7 +19,8 @@ Nada aqui vai para o ar: são equipamentos para provar o sistema antes de public
   dos outros navegadores vem daqui (`npm ci` nesta pasta).
 - `raio-x/`: medições de velocidade (front, rotas, tesouraria) e varredura de padrões.
 - `modularizar/`: os scripts que tiraram o `script.js` gigante em módulos (vD.2).
-- `vd4/`: a prova da chave de acesso (passkey) com autenticador virtual.
+- `vd4/`: a entrada no navegador: a senha basta em qualquer aparelho, e a chave de acesso (passkey) é opcional; o sistema
+  inteiro no computador (`servidor-local.js`: `app/`, as rotas reais e o LocalDB).
 - `site-cabecalho/`: o cabeçalho do site de 768 a 1.920 px e no celular, no modo normal e no de leitura fácil
   (logotipo, menu numa linha, o "Quero me cadastrar", nada fora da tela), com as fotos de conferência (#101, #140).
 

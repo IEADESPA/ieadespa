@@ -19,5 +19,5 @@ O botão **Informar um dízimo dado por Pix** abre a página do Pix (**Minhas co
 
 ## Exemplo
 
-Em 20/02/2027, um membro abre Minhas contribuições: vê em janeiro o dízimo em espécie (recibo 70.161, bloco 1.404) e o
+Em 20/02/2027, um membro abre Minhas contribuições: vê em janeiro o dízimo em espécie (recibo 70.161) e o
 dízimo por Pix de 05/02 ainda esperando. Em março, a tesouraria liga o Pix à folha, e ele passa a aparecer com o recibo.

@@ -72,7 +72,12 @@ function podeAplicarSugestao(visao, congregacaoNome) {
 
 const vazio = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
-// A secretaria pode mudar este campo desta pessoa? ctx: { papel, ehProprio, valorAtual, emProcessoDeCargo, temExclusao }. Devolve { pode, motivo }.
+// A data de entrada que já está na ficha: fora da Geral, ninguém a apaga nem põe uma anterior (28/12/2026). Preencher a vazia e pôr uma mais tarde, sim.
+const MSG_DATA_DE_ENTRADA = "Membro desde: a data de entrada já está na ficha, e só a Secretaria Geral apaga ou põe uma data anterior.";
+const dataDeEntradaSoDaGeral = (atual, nova) => !vazio(atual) && (vazio(nova) || String(nova).slice(0, 10) < String(atual).slice(0, 10));
+
+// A secretaria pode mudar este campo desta pessoa? ctx: { papel, ehProprio, valorAtual, valorNovo, emProcessoDeCargo, temExclusao }. Sem o `valorNovo`, a
+// resposta é se o campo abre. Devolve { pode, motivo }.
 function podeSecretariaMudar(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: OUTRO_CAMINHO[chave] || "Este campo não muda por aqui." };
   const c = CAMPOS[chave];
@@ -82,6 +87,7 @@ function podeSecretariaMudar(chave, ctx) {
   if (c.soGeral && !geral) return { pode: false, motivo: `${c.rotulo}: só a Secretaria Geral muda.` };
   if (c.soGeralSePreenchido && !geral && !vazio(ctx.valorAtual)) return { pode: false, motivo: `${c.rotulo} já gravado: só a Secretaria Geral troca.` };
   if (c.escada && ctx.emProcessoDeCargo && !geral) return { pode: false, motivo: `Esta pessoa tem um processo de cargo em andamento: ${c.rotulo.toLowerCase()} só a Secretaria Geral altera.` };
+  if (chave === "dataAdmissao" && !geral && ctx.valorNovo !== undefined && dataDeEntradaSoDaGeral(ctx.valorAtual, ctx.valorNovo)) return { pode: false, motivo: MSG_DATA_DE_ENTRADA };
   // (a mensagem não diz "exclusão": quem vê a ficha sem a permissão "disciplina" não fica sabendo do processo por aqui)
   if (c.readmissao && ctx.temExclusao && !geral) return { pode: false, motivo: `${c.rotulo}: nesta ficha, só a Secretaria Geral altera.` };
   return { pode: true, motivo: null };
@@ -103,6 +109,7 @@ function tabelaDePapeis() {
     const travas = [];
     if (c.proprioNao) travas.push("Ninguém muda no próprio cadastro.");
     if (c.escada) travas.push("Com processo de cargo em andamento, só a Secretaria Geral.");
+    if (chave === "dataAdmissao") travas.push("A data que já está na ficha: só a Secretaria Geral apaga ou põe uma anterior.");
     if (c.readmissao) travas.push("Com exclusão julgada, a admissão nova é a readmissão: só a Secretaria Geral.");
     return {
       chave, rotulo: c.rotulo, grupo: c.grupo,
@@ -176,5 +183,5 @@ function mascarar(chave, v) {
   return v;
 }
 
-module.exports = { CAMPOS, OUTRO_CAMINHO, ESTADOS_CIVIS, FORMAS_ADMISSAO, ehCampo, papelNaFicha, podeAplicarSugestao, podeSecretariaMudar, modoDoMembro, tabelaDePapeis,
+module.exports = { CAMPOS, OUTRO_CAMINHO, MSG_DATA_DE_ENTRADA, dataDeEntradaSoDaGeral, ESTADOS_CIVIS, FORMAS_ADMISSAO, ehCampo, papelNaFicha, podeAplicarSugestao, podeSecretariaMudar, modoDoMembro, tabelaDePapeis,
   validar, valorParaTexto, mascarar, vazio, dataISOValida };

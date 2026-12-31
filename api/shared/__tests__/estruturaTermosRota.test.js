@@ -27,7 +27,6 @@ jest.mock("../pdfTermoPosse", () => ({ gerarPdfTermo: jest.fn(async () => Buffer
 // F5: o aceite que liga o acesso do cargo reassina a MESMA sessão pela entrada (a mesma de auth/renovar)
 jest.mock("../entradaPessoa", () => ({
   cargoDaPessoa: jest.fn(async (pool, membroId) => (membroId === 52 ? { suspenso: true } : membroId === 53 ? { cargo: { papelId: 1, geral: true } } : { cargo: null })),
-  pedeChave: jest.fn(async (pool, membroId, cargo) => !!(cargo && cargo.geral)),
   concluir: jest.fn(async (pool, req, pessoa, cargo, opcoes) => ({ body: { sucesso: true, token: "token-novo", nome: pessoa.nome, tipo: "1º secretário · Vila Nova",
     permissoes: ["pessoas", "estrutura"], matricula: pessoa.membroId, sid: opcoes.sid } }))
 }));
@@ -120,22 +119,12 @@ describe("F5: o aceite que liga o acesso do cargo", () => {
     expect(c.res.body.entrada).toBeUndefined();
     expect(entrada.concluir).not.toHaveBeenCalled();
   });
-  test("quem pede a chave do aparelho (a Geral, o Conselho Fiscal) numa sessão sem a chave: sem sessão nova (o acesso chega na entrada com a chave)", async () => {
+  test("quem é da Geral ou do Conselho Fiscal ganha a sessão nova na hora, como os outros: a senha do aceite é a confirmação (#320)", async () => {
     aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
-    const semChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
-    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: semChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
-    expect(c.res.status).toBe(200);
-    expect(c.res.body.entrada).toBeUndefined();
-    expect(entrada.concluir).not.toHaveBeenCalled();
-  });
-  test("quem entrou com a chave: a sessão nova guarda a chave (a senha do aceite não rebaixa o fator)", async () => {
-    aceitou({ vale: true, rotulo: "Dirigente", aPartirDe: null });
-    const em = Date.now() - 60000;
-    const comChave = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "SENHA", sid: SID, fator: { via: "CHAVE", em }, nivel: "GLOBAL",
-      escopoCongregacoes: "TODAS", permissoes: ["permissoes"], termosPendentes: [] });
-    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: comChave, corpo: { frase: true, senha: "Senha-Samuel-1" } });
+    const daSamuel = auth.reassinarSessao({ membroId: 53, nome: "Samuel", via: "MEMBRO", sid: SID, nivel: null, escopoCongregacoes: [], permissoes: [], termosPendentes: [] });
+    const c = await chamar({ metodo: "POST", acao: "meu", id: "7", token: daSamuel, corpo: { frase: true, senha: "Senha-Samuel-1" } });
     expect(c.res.body.entrada).toMatchObject({ token: "token-novo" });
-    expect(entrada.concluir.mock.calls[0][4]).toMatchObject({ sid: SID, fator: { via: "CHAVE", em } });
+    expect(entrada.concluir.mock.calls[0][4]).toMatchObject({ sid: SID, fator: { via: "SENHA" } });
   });
   test("o aceite no balcão não mexe na sessão de ninguém (a secretaria está na dela)", async () => {
     db.aceitarNoBalcao.mockImplementationOnce(async () => ({ aceitoEm: "07/01/2027, às 9h00", codigo: "AAA-BBB-CCC", acesso: { vale: true, rotulo: "2º tesoureiro", aPartirDe: null } }));

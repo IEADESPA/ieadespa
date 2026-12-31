@@ -27,7 +27,7 @@ jest.mock("../db", () => {
   const sql = new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : (typeof prop === "string" && /^[A-Z]/.test(prop) ? () => undefined : undefined)) });
   return { getPool: async () => ({ request: (o) => novaRequisicao(null, o) }), sql };
 });
-jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), sha256: () => "" }));
+jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), registrarAuditoriaNaTransacao: jest.fn(async () => true), registrarAuditoriaEmLoteNaTransacao: jest.fn(async () => {}), sha256: () => "" }));
 
 const pdb = require("../preCadastroDb");
 const regras = require("../preCadastro");
@@ -35,24 +35,24 @@ const pool = { request: (o) => new (require("../db").sql.Request)(null, o) };
 
 const ENVIO = "0123456789abcdef0123456789abcdef";
 const dados = { nome: "Maria Nova Teste", cpf: "52998224725", email: "maria@example.org", telefone: null, dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 };
-const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porVisitanteHora: 3, totalHora: 200, ...extra });
+const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, porConexaoDia: 400, totalHora: 200, tetoDia: 1500, ...extra });
 // o banco simulado: a trava concedida; o envio não existe; a contagem; a gravação devolve o id 501
-const banco = ({ envio = null, total = 0, daOrigem = 0, trava = 0 } = {}) => (texto) => {
+const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, daOrigemNoDia = 0, trava = 0 } = {}) => (texto) => {
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
   if (/WHERE EnvioId = @e/.test(texto)) return envio ? [envio] : [];
-  if (/COUNT\(\*\) AS total/.test(texto)) return [{ total, daOrigem }];
+  if (/AS total/.test(texto)) return [{ total, daOrigem, doDia, daOrigemNoDia }];
   if (/INSERT INTO PreCadastros/.test(texto)) return [{ PreCadastroId: 501 }];
   return [];
 };
 const passos = () => mockLog.map((l) => (l.sql === "BEGIN" || l.sql === "COMMIT" || l.sql === "ROLLBACK" ? l.sql
-  : /sp_getapplock/.test(l.sql) ? "TRAVA" : /WHERE EnvioId = @e/.test(l.sql) ? "ENVIO?" : /COUNT\(\*\) AS total/.test(l.sql) ? "CONTA" : /INSERT INTO PreCadastros/.test(l.sql) ? "GRAVA" : "OUTRO"));
+  : /sp_getapplock/.test(l.sql) ? "TRAVA" : /WHERE EnvioId = @e/.test(l.sql) ? "ENVIO?" : /AS total/.test(l.sql) ? "CONTA" : /INSERT INTO PreCadastros/.test(l.sql) ? "GRAVA" : "OUTRO"));
 
 beforeEach(() => { mockLog = []; mockResponder = banco(); mockFalhar = null; mockDemora = () => 0; });
 
 describe("(b) a contagem e a gravação na mesma transação, depois da trava do formulário", () => {
   test("a ordem: trava → o envio já existe? → conta → grava → confirma, tudo na MESMA transação", async () => {
     const r = await pdb.inserirDoSite(pool, dados, opcoes());
-    expect(r).toEqual({ id: 501, repetido: false, avaliado: false });
+    expect(r).toEqual({ id: 501, repetido: false, avaliado: false, doDia: 1 });
     expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "COMMIT"]);
     expect(new Set(mockLog.map((l) => l.tx)).size).toBe(1);
     const trava = mockLog.find((l) => /sp_getapplock/.test(l.sql));
@@ -64,15 +64,58 @@ describe("(b) a contagem e a gravação na mesma transação, depois da trava do
     expect(grava.inputs).toMatchObject({ e: ENVIO, h: "abcdef0123456789", cv: "2026-11", cb: "CONSENTIMENTO", cpf: "52998224725" });
     expect(grava.sql).toMatch(/VALUES \(N'SITE'/);
   });
-  test("passou do limite (3 por visitante, 200 no total): nada é gravado", async () => {
+  test("passou do limite (da conexão ou do total): nada é gravado", async () => {
     mockResponder = banco({ total: 10, daOrigem: 3 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     mockResponder = banco({ total: 200, daOrigem: 0 });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true });
     expect(passos().filter((p) => p === "GRAVA")).toHaveLength(0);
-    // sem identificador de visitante, só o total conta
+    // sem a conexão, só o total conta
     mockResponder = banco({ total: 10, daOrigem: 9 });
     expect((await pdb.inserirDoSite(pool, dados, opcoes({ origemHash: null }))).id).toBe(501);
+  });
+  test("o teto do dia (#338): o 1.500º entra, o seguinte não; o dia começa à meia-noite de Belém", async () => {
+    mockResponder = banco({ doDia: 1499 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes())).toMatchObject({ id: 501, doDia: 1500 });
+    expect(mockLog.find((l) => /AS total/.test(l.sql)).inputs.dia).toEqual(regras.janelaDosSozinhos().hoje);
+    mockLog = []; mockResponder = banco({ doDia: 1500 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true, doDia: true });
+    expect(passos()).not.toContain("GRAVA");
+    mockLog = []; mockResponder = banco({ doDia: 1500, envio: { PreCadastroId: 77, Situacao: "PENDENTE", Pendencias: "VEIO_DO_SITE" } });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ id: 77, repetido: true, avaliado: true });   // quem reenvia o que já chegou recebe o "recebemos"
+  });
+  test("o limite do dia por conexão (#338): só ela espera, e é conferido antes do total do dia; sem a conexão, só o total conta", async () => {
+    mockResponder = banco({ doDia: 399, daOrigemNoDia: 399 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes())).toMatchObject({ id: 501 });
+    for (const doDia of [400, 1500]) {
+      mockLog = []; mockResponder = banco({ doDia, daOrigemNoDia: 400 });
+      expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true, daConexaoNoDia: true });
+      expect(passos()).not.toContain("GRAVA");
+    }
+    mockResponder = banco({ doDia: 400, daOrigemNoDia: 400 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes({ origemHash: null }))).toMatchObject({ id: 501 });
+  });
+  test("o descartado como cadastro falso sai só da conta do total do dia (#338)", async () => {
+    await pdb.inserirDoSite(pool, dados, opcoes());
+    const conta = mockLog.find((l) => /AS total/.test(l.sql));
+    expect(conta.inputs.falso).toBe(regras.MOTIVO_FALSO);
+    // o "É cadastro falso" da Fila escreve o mesmo motivo
+    const fila = require("fs").readFileSync(require("path").join(__dirname, "../../../front/src/membros/telas/Fila.svelte"), "utf8");
+    expect(/const FALSO = "([^"]+)"/.exec(fila)[1]).toBe(regras.MOTIVO_FALSO);
+    const coluna = (nome) => new RegExp("COUNT\\(CASE WHEN ((?:(?!COUNT).)*?) THEN 1 END\\) AS " + nome + "\\b").exec(conta.sql.replace(/\s+/g, " "))[1];
+    expect(coluna("doDia")).toBe("CriadoEm >= @dia AND NOT (Situacao = N'DESCARTADO' AND ISNULL(MotivoDescarte, N'') = @falso)");
+    expect(coluna("daOrigemNoDia")).toBe("CriadoEm >= @dia AND OrigemHash = @h");
+    for (const c of ["total", "daOrigem"]) expect(coluna(c)).not.toMatch(/DESCARTADO/);
+  });
+  test("a marca \"conferir com atenção\" (#338) é gravada, e vai à fila", async () => {
+    for (const conferirAtencao of [true, false]) {
+      mockLog = [];
+      await pdb.inserirDoSite(pool, dados, opcoes({ conferirAtencao }));
+      const grava = mockLog.find((l) => /INSERT INTO PreCadastros/.test(l.sql));
+      expect(grava.inputs.at).toBe(conferirAtencao);
+      expect(grava.sql).toMatch(/EnvioId, ConferirAtencao\)[\s\S]*@e, @at\)/);
+      expect(pdb.mapear({ PreCadastroId: 1, Origem: "SITE", Situacao: "PENDENTE", ConferirAtencao: conferirAtencao }, null).conferirAtencao).toBe(conferirAtencao);
+    }
   });
   test("a trava não veio a tempo: erro (a rota responde 500 e nada foi gravado)", async () => {
     mockResponder = banco({ trava: -1 });
@@ -98,7 +141,7 @@ describe("(c) o mesmo envio repetido não grava de novo", () => {
     mockResponder = (texto) => {
       if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
       if (/WHERE EnvioId = @e/.test(texto)) return gravou ? [{ PreCadastroId: 90, Situacao: "ACEITO", Pendencias: null }] : [];
-      if (/COUNT\(\*\) AS total/.test(texto)) return [{ total: 0, daOrigem: 0 }];
+      if (/AS total/.test(texto)) return [{ total: 0, daOrigem: 0, doDia: 0 }];
       return [];
     };
     mockFalhar = Object.assign((t) => /INSERT INTO PreCadastros/.test(t) && (gravou = true), {
@@ -115,6 +158,119 @@ describe("(c) o mesmo envio repetido não grava de novo", () => {
       await expect(pdb.inserirDoSite(pool, dados, opcoes({ envioId: e }))).rejects.toThrow(/envioId/);
     }
     expect(mockLog).toHaveLength(0);
+  });
+});
+
+describe("descartar vários de uma vez (#338)", () => {
+  const GERAL = { membroId: 7, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] };
+  const LOCAL = { membroId: 5, nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], permissoes: ["pessoas"] };
+  const linha = (id, extra = {}) => ({ PreCadastroId: id, Origem: "SITE", Situacao: "PENDENTE", VersaoTexto: "10", CongregacaoNome: "Vila Nova", ...extra });
+  const pedido = (ids, extra = {}) => ({ itens: ids.map((id) => ({ id, versao: "10" })), por: 7, motivo: "Cadastro falso", ...extra });
+  const { registrarAuditoriaEmLoteNaTransacao: trilha } = require("../auditoria");
+  const noBanco = (...linhas) => { mockLog = []; trilha.mockClear(); mockResponder = (t) => (/SELECT p\.PreCadastroId/.test(t) ? linhas : []); };
+  const descartados = () => mockLog.filter((l) => /^UPDATE PreCadastros/.test(l.sql)).map((l) => JSON.parse(l.inputs.ids)).flat();
+  test("numa transação só, com uma linha na trilha para cada um", async () => {
+    noBanco(linha(1), linha(2, { Situacao: "CORRECAO" }));
+    expect(await pdb.descartarVarios(pool, GERAL, pedido([1, 2]))).toEqual({ sucesso: true, descartados: 2, ficaram: 0 });
+    expect(mockLog.map((l) => l.sql).filter((s) => /^(BEGIN|COMMIT|ROLLBACK)$/.test(s))).toEqual(["BEGIN", "COMMIT"]);
+    expect(mockLog.find((l) => /^UPDATE/.test(l.sql)).inputs).toMatchObject({ por: 7, como: "GERAL", m: "Cadastro falso" });
+    expect(trilha.mock.calls[0].slice(1)).toEqual(["PreCadastros", [1, 2].map((registroId) => ({ registroId, acao: "Descartou pré-cadastro", usuarioId: 7, dadosDepois: { motivo: "Cadastro falso", juntoCom: 2 } }))]);
+  });
+  test("só os do site, abertos, na versão que a pessoa viu e que ela pode resolver; os outros ficam, e a resposta conta", async () => {
+    noBanco(linha(1), linha(2, { Origem: "LIDER" }), linha(3, { Situacao: "ACEITO" }), linha(4, { VersaoTexto: "11" }), linha(5, { CongregacaoNome: "Jardim Real" }));
+    expect(await pdb.descartarVarios(pool, LOCAL, pedido([1, 2, 3, 4, 5, 6]))).toEqual({ sucesso: true, descartados: 1, ficaram: 5 });
+    expect(descartados()).toEqual([1]);
+    expect(mockLog.find((l) => /^UPDATE/.test(l.sql)).inputs.como).toBe("LOCAL");
+  });
+  test("nenhum serve: nada gravado; o de outra congregação e o que não existe têm a mesma resposta", async () => {
+    noBanco(linha(5, { CongregacaoNome: "Jardim Real" }));
+    const fora = await pdb.descartarVarios(pool, LOCAL, pedido([5]));
+    noBanco();
+    expect(await pdb.descartarVarios(pool, LOCAL, pedido([999]))).toEqual(fora);
+    expect(fora).toEqual({ sucesso: false, conflito: true, mensagem: regras.MSG.MUDOU });
+    expect(mockLog.some((l) => /^UPDATE|^COMMIT/.test(l.sql))).toBe(false);
+  });
+  test("a área acompanha, mas não descarta", async () => {
+    noBanco(linha(1));
+    expect(await pdb.descartarVarios(pool, { ...LOCAL, nivel: "AREA" }, pedido([1]))).toEqual({ sucesso: false, proibido: true, mensagem: regras.MSG.QUEM_RESOLVE });
+  });
+  test("pedido estranho, mais de 200 ou sem motivo: recusado sem tocar no banco", async () => {
+    noBanco(linha(1));
+    const it = (id, versao = "10") => [{ id, versao }];
+    for (const itens of [undefined, null, [], {}, "1", [1], [null], it("1"), it(0), it(-1), it(1.5), it(2147483648), it(1, 10), it(1, ""), it(1, "1;x"), Array.from({ length: 201 }, (_, i) => it(i + 1)[0])]) {
+      expect(await pdb.descartarVarios(pool, GERAL, { itens, por: 7, motivo: "x" })).toEqual({ sucesso: false, mensagem: regras.MSG.VARIOS_INVALIDO });
+    }
+    for (const motivo of [undefined, "", "  ", 5]) expect((await pdb.descartarVarios(pool, GERAL, pedido([1], { motivo }))).mensagem).toBe(regras.MSG.MOTIVO_DESCARTE);
+    expect(mockLog).toHaveLength(0);
+  });
+});
+
+describe("o aviso no sino perto do limite do dia (#338)", () => {
+  const { avisarPertoDoLimite } = require("../avisoCadastrosDoSite");
+  const notificacoes = require("../notificacoes");
+  const log = { error: jest.fn() };
+  let quem, criar;
+  beforeEach(() => {
+    log.error.mockClear();
+    quem = jest.spyOn(notificacoes, "resolverDestinatariosPorPermissao").mockResolvedValue([{ membroId: 7 }, { membroId: 8 }]);
+    criar = jest.spyOn(notificacoes, "criarNotificacao").mockResolvedValue({ criada: true });
+  });
+  afterEach(() => { quem.mockRestore(); criar.mockRestore(); });
+  const avisar = (doDia, hojeISO) => avisarPertoDoLimite(pool, { doDia, teto: 1500, hojeISO, log });
+  test("a partir de 80% (1.200), uma vez por dia para cada pessoa da Secretaria Geral", async () => {
+    for (const n of [undefined, 1, 1199]) await avisar(n, "2027-01-05");
+    expect(criar).not.toHaveBeenCalled();
+    await avisar(1200, "2027-01-05"); await avisar(1201, "2027-01-05");
+    expect(criar.mock.calls.map((c) => c[1].destinatarioMembroId)).toEqual([7, 8]);
+    expect(quem).toHaveBeenCalledWith(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true });
+    expect(criar.mock.calls[0][1]).toMatchObject({ regraChave: "CADASTROS_DO_SITE_NO_LIMITE", referenciaTabela: "PreCadastrosDoDia", referenciaId: 20270105 });
+    expect(criar.mock.calls[0][1].mensagem).toMatch(/1\.200 cadastros.*sem contar os descartados como falsos.*1\.500 por dia/);
+    await avisar(1300, "2027-01-06");
+    expect(criar).toHaveBeenCalledTimes(4);
+  });
+  test("o aviso que falha não derruba o cadastro, fica no log, e o próximo tenta de novo", async () => {
+    criar.mockRejectedValueOnce(new Error("banco"));
+    await avisar(1200, "2027-01-07");
+    expect(log.error).toHaveBeenCalledTimes(1);
+    await avisar(1201, "2027-01-07");
+    expect(criar).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("quem vem pelo site fica na fila até a secretaria aceitar (28/12/2026)", () => {
+  const linha = (extra = {}) => ({ PreCadastroId: 501, Origem: "SITE", Nome: "Maria Nova Teste", Cpf: "52998224725", Email: "maria@example.org", Telefone: null, DataNascimento: "1990-05-10",
+    Sexo: "F", EstadoCivil: "SOLTEIRO", CongregacaoId: 2, Situacao: "PENDENTE", Pendencias: null, VersaoTexto: "1", ...extra });
+  const semRepetido = (l) => (texto) => {
+    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: l.Cpf }];
+    if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
+    if (/SELECT p\.\*/.test(texto)) return [l];
+    if (/INSERT INTO MembroReferencia/.test(texto)) throw new Error("ficha nova");   // chegou a criar a ficha
+    return [];
+  };
+  const criouFicha = async (l, opcoesDe) => {
+    mockLog = []; mockResponder = semRepetido(linha(l));
+    const matriculas = require("../matriculaNova");
+    const espia = jest.spyOn(matriculas, "matriculasLiberadas").mockResolvedValue(true), numero = jest.spyOn(matriculas, "proximaMatricula").mockResolvedValue(700001);
+    try { return await pdb.processar(pool, 501, opcoesDe); } catch (e) { if (e.message === "ficha nova") return "ficha nova"; throw e; } finally { espia.mockRestore(); numero.mockRestore(); }
+  };
+  test("completo e sem repetição, pelo site: PENDENTE com 'Veio pelo site', sem ficha", async () => {
+    expect(await criouFicha({})).toEqual({ sucesso: true, situacao: "PENDENTE", pendencias: ["VEIO_DO_SITE"] });
+    expect(mockLog.find((l) => /UPDATE PreCadastros SET Situacao = @s/.test(l.sql)).inputs).toMatchObject({ s: "PENDENTE", p: "VEIO_DO_SITE" });
+  });
+  test("a pessoa que completou pelo e-mail também espera a secretaria", async () => {
+    expect((await criouFicha({ Pendencias: "FALTA_CPF" })).pendencias).toEqual(["VEIO_DO_SITE"]);
+  });
+  test("a secretaria local ou a Geral aceita: a ficha nasce", async () => {
+    for (const como of ["LOCAL", "GERAL"]) expect(await criouFicha({ Pendencias: "VEIO_DO_SITE" }, { porQuem: 9002, como })).toBe("ficha nova");
+  });
+  test("as outras entradas continuam como estão: o líder e a secretaria, completo, entra sozinho", async () => {
+    for (const Origem of ["LIDER", "SECRETARIA"]) expect(await criouFicha({ Origem })).toBe("ficha nova");
+  });
+  test("com outra pendência, é ela que aparece (o menor de idade)", async () => {
+    expect((await criouFicha({ DataNascimento: "2015-05-10" })).pendencias).toEqual(["MENOR_DE_IDADE"]);
+  });
+  test("a fila mostra o que fazer", () => {
+    expect(regras.pendenciasComRotulo(regras.lerPendencias("VEIO_DO_SITE"))).toEqual([{ codigo: "VEIO_DO_SITE", rotulo: "Veio pelo site: confira os dados e aceite", quem: "a secretaria local" }]);
   });
 });
 
@@ -195,7 +351,7 @@ describe("a GRAVAÇÃO do site com PRAZO (banco lento): o que não couber é des
   test("dentro do prazo: grava, e cada pedido leva o que sobra do prazo como limite; a trava espera no máximo o prazo", async () => {
     const t0 = Date.now();
     const r = await pdb.inserirDoSite(pool, dados, opcoes({ ate: t0 + 2000 }));
-    expect(r).toEqual({ id: 501, repetido: false, avaliado: false });
+    expect(r).toEqual({ id: 501, repetido: false, avaliado: false, doDia: 1 });
     expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "COMMIT"]);
     for (const l of mockLog.filter((x) => x.inputs)) { expect(l.limite).toBeGreaterThan(0); expect(l.limite).toBeLessThanOrEqual(2000); }
     expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBeLessThanOrEqual(1950);

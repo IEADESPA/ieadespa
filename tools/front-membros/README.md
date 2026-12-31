@@ -25,6 +25,23 @@ e o cadeado da local de uma congregação só.
 
 Resultado de referência (15/12/2026): **528/528**. No build de antes das correções do portão, 481/528: as 47 falhas são os achados.
 
+**`SO=menu`** (issue #312, 29/12/2026): no notebook, a 1366 e a 1280 px, o menu da esquerda fica como a pessoa deixou pelo ☰ em todas as
+telas do Membros, na Minha vida, nos outros módulos e depois de recarregar; e, com ele aberto, nada fica cortado, apertado nem rolando para
+o lado. Referência: **192/192**; no build de antes, caem os casos do menu em cada tela.
+
+**`SO=tablet`** (issue #319, 29/12/2026): com o menu aberto, em oito larguras de 641 a 1536 px (`LARGURAS=641,1280` escolhe outras), todas as
+telas do Membros e a Minha vida: nada quebra no meio da palavra, corta, passa do cartão nem rola para o lado, a barra do alto cabe e nenhum
+botão do notebook some. Até 900 px, prova também a seta ← no lugar do caminho e o foco que volta à lupa depois do Esc. Referência a 800 px
+(`LARGURAS=800`): **174/174**; no build de antes, 168/174.
+
+**`SO=digitado`** (issue #319, 30/12/2026): em seis formulários (a ficha, o casamento, Completar, Endereço, a fila e o modelo novo da
+carteirinha), a pessoa digita, toca no ☰ e muda a largura: a tela troca de desenho, e o campo continua o mesmo, com o texto e o cursor.
+Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova outra versão.
+
+**`SO=excluirFichas`** (issue #341, 30/12/2026): excluir a ficha que não devia ter entrado, uma (da ficha) e várias (da lista), a 1366, 1280, 900,
+412, 390 e 360 px. Só a Geral vê os botões, e só até a data do servidor; a escolha guardada ao ir e voltar; o limite; quem não pode sair, com o
+porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

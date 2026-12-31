@@ -15,6 +15,8 @@ export type TomSituacao = "ok" | "pend" | "atraso";
 export interface CongregacaoDoSeletor {
   readonly id: number;
   readonly nome: string;
+  /** o número da ordem (#332), quando o servidor manda; sem ele, vale o do começo do nome (comum/ordem.ts) */
+  readonly numero?: number | null;
   readonly area: string | null;
   readonly situacao?: { readonly texto: string; readonly tom: TomSituacao };
 }

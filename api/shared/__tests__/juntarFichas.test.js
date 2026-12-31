@@ -52,6 +52,19 @@ describe("quem escolhe o quê (as travas da edição campo a campo)", () => {
       expect(R.podeEscolher(c, ctx({ papel: "GERAL" })).pode).toBe(true);
     }
   });
+  test("a situação, quando a ficha que fica ainda espera completar e a outra já foi completada (28/12/2026): sugere a completada, e quem junta escolhe", () => {
+    const fica = { SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" };
+    const sugere = (sai, f = fica) => R.situacaoDaCompletada(f, sai);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "CONGREGADO", Status: "ATIVO" })).toBe(true);
+    expect(sugere({ SituacaoMembro: "ARROLAMENTO", Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: null, Status: "ATIVO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "SEM_COMUNHAO", Status: "DESLIGADO" })).toBe(false);
+    expect(sugere({ SituacaoMembro: "EM_COMUNHAO", Status: "ATIVO" }, { SituacaoMembro: "SEM_COMUNHAO", Status: "ATIVO" })).toBe(false);
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true }))).toEqual({ pode: true, motivo: null });
+    expect(R.podeEscolher("situacaoMembro", ctx({ situacaoDaCompletada: true, ehProprio: true })).pode).toBe(false);
+    expect(R.podeEscolher("status", ctx({ situacaoDaCompletada: true })).pode).toBe(false);
+  });
   test("contato, endereço, foto e congregação: a secretaria escolhe", () => {
     for (const c of ["telefone", "email", "endereco", "fotoUrl", "congregacao", "nomeMae"]) expect(R.podeEscolher(c, ctx()).pode).toBe(true);
   });
@@ -281,4 +294,17 @@ describe("sem a permissão de ALTER (o erro 1088): a mensagem clara e a transaç
     expect(daJuncao.every((t) => t.commits === 0)).toBe(true);
     expect(daJuncao.length).toBeGreaterThanOrEqual(1);
   });
+});
+
+describe("a congregação sugerida acompanha o cargo que é só dela (28/12/2026)", () => {
+  const { congregacaoDoCargoDaQueSai: sugere } = require("../juntarFichas");
+  const cargo = (congregacaoId) => ({ congregacaoId, congregacaoNome: "Vila Nova", rotulo: "1º tesoureiro (2027)" });
+  const fica = { CongregacaoId: 1 }, sai = { CongregacaoId: 2 };
+  test("o cargo só na ficha que sai: a sugerida é a dela", () => expect(sugere(fica, sai, [], [cargo(2)])).toBe(true));
+  test("sem cargo, com cargo na que fica ou nas duas: a da que fica continua sugerida", () => {
+    expect(sugere(fica, sai, [], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [])).toBe(false);
+    expect(sugere(fica, sai, [cargo(1)], [cargo(2)])).toBe(false);
+  });
+  test("o cargo que não é da congregação da ficha não muda a sugestão", () => expect(sugere(fica, sai, [], [cargo(3)])).toBe(false));
 });

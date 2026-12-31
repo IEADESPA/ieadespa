@@ -8,6 +8,7 @@
 // nascimento/sexo/estado civil/admissão, processo de cargo... Os atos da Igreja (situação, cargo, dízimo, saída) só a Secretaria Geral escolhe ao juntar.
 const regras = require("./edicaoFicha");
 const { mascararCpf } = require("./fichaMembro");
+const { porNumero } = require("./ordemCongregacoes");
 
 // Os campos que a junção compara. Os 20 da edição campo a campo (com as mesmas travas) e os que só existem aqui: a congregação (com a Extensão), o endereço
 // inteiro (a linha e as 8 partes), a foto e os atos da Igreja. `colunas` = as colunas de MembroReferencia que andam juntas; `rotulo`, `grupo` para a tela.
@@ -60,9 +61,9 @@ function valorDoCampo(chave, linha) {
 }
 const iguais = (chave, a, b) => valorDoCampo(chave, a) === valorDoCampo(chave, b);
 
-// Qual das duas fica: a MAIS ANTIGA. Se nenhum dos dois números foi reaproveitado de uma junção, a de número menor (a matrícula do sistema antigo e as
-// geradas crescem com o tempo: "juntando a 15 e a 500, fica a 15"); se algum foi reaproveitado (um número velho dado a uma pessoa nova), a que entrou primeiro
-// no sistema (CriadoEm), e no empate o número menor. `a`, `b` = { membroId, criadoEm, reaproveitada }.
+// Qual das duas fica: a MAIS ANTIGA. As duas do sistema antigo: a de número menor ("juntando a 15 e a 500, fica a 15"). Se alguma foi cadastrada depois da
+// importação ou tem um número reaproveitado (a pessoa nova recebe a menor matrícula vaga, #342), a que entrou primeiro no sistema (CriadoEm), e no empate o
+// número menor. `a`, `b` = { membroId, criadoEm, reaproveitada }.
 function quemFica(a, b) {
   const menor = Number(a.membroId) < Number(b.membroId) ? a : b;
   const maior = menor === a ? b : a;
@@ -78,6 +79,13 @@ const semValor = (v) => v === null || v === undefined || String(v).trim() === ""
 // O campo da data de admissão com as duas datas diferentes, fora da Geral: a dupla é da Geral (o bloqueio, antes do clique). Só por essa razão (`soDaGeral`,
 // de podeEscolher): a própria ficha, que trava o campo por outra razão, não manda a dupla à Geral (a reconferência 2 do #141, R2-2).
 const admissaoSoDaGeral = (campo) => !!(campo && campo.soDaGeral);
+// A ficha que fica ainda espera completar e a que sai já foi completada (28/12/2026): a situação sugerida é a da completada, e quem junta pode escolher (as
+// duas foram gravadas por atos já feitos). A ficha que saiu do rol não conta como completada.
+const situacaoDaCompletada = (fica, sai) => fica.SituacaoMembro === "ARROLAMENTO" && !semValor(sai.SituacaoMembro) && sai.SituacaoMembro !== "ARROLAMENTO"
+  && !["DESLIGADO", "FALECIDO"].includes(sai.Status);
+// O cargo que é só da congregação está na ficha que sai, e a que fica não tem nenhum: a congregação sugerida é a do cargo (a outra seria recusada ao juntar).
+const congregacaoDoCargoDaQueSai = (fica, sai, cargosFica, cargosSai) => cargosFica.length === 0 && cargosSai.length > 0
+  && cargosSai.every((c) => Number(c.congregacaoId) === Number(sai.CongregacaoId)) && Number(fica.CongregacaoId) !== Number(sai.CongregacaoId);
 function podeEscolher(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: "Campo desconhecido." };
   const c = CAMPOS[chave];
@@ -91,6 +99,7 @@ function podeEscolher(chave, ctx) {
     return { pode: false, soDaGeral: true, motivo: `${c.rotulo}: as duas fichas têm datas diferentes; só a Secretaria Geral escolhe.` };
   }
   if (c.quem === "EDICAO") return regras.podeSecretariaMudar(chave, { papel: ctx.papel, ehProprio: false, valorAtual: ctx.valorFica, emProcessoDeCargo: ctx.emProcessoDeCargo, temExclusao: ctx.temExclusao });
+  if (chave === "situacaoMembro" && ctx.situacaoDaCompletada) return { pode: true, motivo: null };
   if (c.quem === "GERAL" && !geral) return { pode: false, motivo: `${c.rotulo}: muda por um ato da Igreja — ao juntar, só a Secretaria Geral escolhe.` };
   return { pode: true, motivo: null };
 }
@@ -336,12 +345,12 @@ function ondeEstaoOsNumeros(grupos, { geral = false } = {}) {
     lugar.congs.set(cong, (lugar.congs.get(cong) || 0) + n);
     porLugar.set(rotulo, lugar);
   }
-  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || x.rotulo.localeCompare(y.rotulo, "pt-BR"));
+  const ordem = [...porLugar.values()].sort((x, y) => y.n - x.n || porNumero({ nome: x.rotulo }, { nome: y.rotulo }));
   const linhas = ordem.length <= 4 ? ordem : ordem.slice(0, 3);
   const fatos = linhas.map((l, i) => {
     let valor = milhar(l.n);
     if (geral && i === 0 && l.congs.size > 1) {
-      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0], "pt-BR"))[0];
+      const [nome, n] = [...l.congs.entries()].sort((x, y) => y[1] - x[1] || porNumero({ nome: x[0] }, { nome: y[0] }))[0];
       valor += ` · ${nome} tem ${milhar(n)}`;
     }
     return { rotulo: l.rotulo, valor };
@@ -397,4 +406,4 @@ function comoFicaAoDesfazer(voltam, antes, perdidas) {
 module.exports = { CAMPOS, COLUNAS_FICHA, ENDERECO_COLUNAS, ehCampo, textoDaColuna, valorDoCampo, iguais, quemFica, podeEscolher, valorParaTela, lerEscolhas,
   DESCARTAR, APAGAR_DA_QUE_SAI, ARQUIVAR, LIGACAO_ARQUIVAR, ESPECIAIS, COLUNAS_SEM_FK, PARES_PROIBIDOS, politicaDoConflito, rotuloDaTabela, motivoDoBloqueio, previaParaTela, chaveDoNome, SAIDAS_DISCIPLINARES, textoDaPendencia,
   dataCurta, ondeEstaDupla, QUEM_JUNTA, motivoDaDupla, ordenarDuplas, notaDoNumero, fatosDoNumero, ondeEstaoOsNumeros, estadoDaJuncao, RESERVADAS, soComNome,
-  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral };
+  avisoDaJuncaoParaConferir, camposDasColunas, rotulosDasColunas, comoFicaAoDesfazer, admissaoSoDaGeral, situacaoDaCompletada, congregacaoDoCargoDaQueSai };

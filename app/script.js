@@ -407,6 +407,8 @@ let authRestrita = sessionStorage.getItem("authRestrita") || null;
 let authGeral = sessionStorage.getItem("authGeral") === "1";
 // v8.2 — em QUAIS permissões a sessão é do nível geral (o login diz). Sem a lista (sessão de antes da v8.2, servidor antigo), vale o authGeral de sempre.
 let authPermissoesGerais = (() => { try { const l = JSON.parse(sessionStorage.getItem("authPermissoesGerais") || "null"); return Array.isArray(l) ? l : null; } catch (_) { return null; } })();
+// #327 — o nível do cargo que dá o Financeiro (o authNivel é o mais alto de todos os cargos)
+let authNivelFinanceiro = sessionStorage.getItem("authNivelFinanceiro") || null;
 function geralPara(permissao) { return Array.isArray(authPermissoesGerais) ? authPermissoesGerais.includes(permissao) : authGeral; }
 // Elementos com a classe "so-geral" (index.html) só aparecem para o nível geral: a regra de visibilidade fica no CSS, ligada por esta classe no <body>.
 function marcarSessaoGeralNaPagina() { if (typeof document !== "undefined" && document.body) document.body.classList.toggle("sessao-geral", authGeral); }
@@ -415,7 +417,7 @@ document.addEventListener("DOMContentLoaded", marcarSessaoGeralNaPagina);
 // professor da aba EBD) — recarregada a cada abrirPainelConteudo.
 let ebdTurmasProfessor = [];
 
-function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, restrita) {
+function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, permissoesGerais, nivelFinanceiro, restrita) {
   authToken = token;
   authRestrita = restrita === "CARTAS" ? "CARTAS" : null;
   if (authRestrita) sessionStorage.setItem("authRestrita", authRestrita); else sessionStorage.removeItem("authRestrita");
@@ -429,6 +431,8 @@ function salvarSessao(token, nome, permissoes, matricula, nivel, escopo, geral, 
   sessionStorage.setItem("authGeral", authGeral ? "1" : "0");
   authPermissoesGerais = Array.isArray(permissoesGerais) ? permissoesGerais : null;
   if (authPermissoesGerais) sessionStorage.setItem("authPermissoesGerais", JSON.stringify(authPermissoesGerais)); else sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = nivelFinanceiro || null;
+  if (authNivelFinanceiro) sessionStorage.setItem("authNivelFinanceiro", authNivelFinanceiro); else sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.setItem("authToken", token);
   sessionStorage.setItem("authNome", nome || "");
@@ -480,6 +484,8 @@ function limparSessao() {
   sessionStorage.removeItem("authGeral");
   authPermissoesGerais = null;
   sessionStorage.removeItem("authPermissoesGerais");
+  authNivelFinanceiro = null;
+  sessionStorage.removeItem("authNivelFinanceiro");
   marcarSessaoGeralNaPagina();
   sessionStorage.removeItem("authToken");
   sessionStorage.removeItem("authNome");
@@ -501,8 +507,7 @@ async function fetchProtegido(url, opts = {}) {
   if (!opts.semFator) {
     const primeira = await fetchProtegido(url, Object.assign({}, opts, { semFator: true }));
     if (primeira.status !== 428) return primeira;
-    const corpo428 = await primeira.clone().json().catch(() => null);
-    const ok = await confirmarFatorAgora(corpo428 && corpo428.confirmarCom);
+    const ok = await confirmarFatorAgora();
     if (!ok) return primeira;
     return fetchProtegido(url, Object.assign({}, opts, { semFator: true }));
   }
@@ -638,12 +643,21 @@ async function postJsonSemSessao(url, corpo) {
 }
 
 // ---- A ENTRADA (login novo, issue #120, 03/12/2026): a matrícula e a senha da pessoa, numa porta só (auth/entrar), para o membro e para a liderança ----
-// A resposta diz o passo seguinte: a sessão; "crie a sua senha" (o PIN antigo, a senha provisória da secretaria, a senha antiga fraca); ou, na Geral, a chave
-// do aparelho (ou o cadastro da primeira). "Lembrar este aparelho": o servidor põe um cookie só dele (HttpOnly), e a entrada se renova sozinha (renovarEntrada).
+// A resposta diz o passo seguinte: a sessão, ou "crie a sua senha" (o PIN antigo, a senha provisória da secretaria, a senha antiga fraca). A senha certa
+// sempre entra, para qualquer cargo e em qualquer aparelho (29/12/2026, #320): nada aqui chama a chave de acesso.
+// "Lembrar este aparelho": o servidor põe um cookie só dele (HttpOnly), e a entrada se renova sozinha (renovarEntrada).
 const CHAVE_LEMBRADO = "ieadespaAparelhoLembrado";   // só um "sim" para saber se vale tentar renovar: o segredo do aparelho mora no cookie, que a página não lê
 let entradaPendente = null;   // { matricula, senha, lembrar } — até a entrada terminar (no fim, o navegador guarda a senha certa: a nova, se foi criada)
 let criarSenhaPendente = null;   // { bilhete, matricula }
-let segundoFatorPendente = null;   // { bilhete, opcoes, cadastrar }
+// Um número sorteado que só diz "é o mesmo navegador de antes": sem ele nas entradas passadas da pessoa, o servidor avisa no sino que a conta entrou num
+// aparelho novo (api/shared/aparelhoNovo.js). Não leva dado da pessoa nem abre nada.
+const CHAVE_ID_APARELHO = "ieadespaAparelhoId";
+function idDoAparelho() {
+  try {
+    if (!localStorage.getItem(CHAVE_ID_APARELHO)) localStorage.setItem(CHAVE_ID_APARELHO, crypto.randomUUID());
+    return localStorage.getItem(CHAVE_ID_APARELHO);
+  } catch (_) { return null; }   // sem armazenamento: o servidor trata como aparelho novo
+}
 let entrandoAgora = false;   // o pedido de entrar em curso
 
 async function acessarPainel() {
@@ -657,7 +671,7 @@ async function acessarPainel() {
   entrandoAgora = true;
   msg.textContent = "Entrando…";
   await repetirSairPendente();   // o "Sair" de antes que não chegou ao servidor vai primeiro (com o cookie antigo), para não encerrar a entrada nova
-  const data = await postJsonSemSessao(`${API_BASE}/auth/entrar`, { matricula: Number(matricula), senha, lembrar });
+  const data = await postJsonSemSessao(`${API_BASE}/auth/entrar`, { matricula: Number(matricula), senha, lembrar, aparelho: idDoAparelho() });
   entrandoAgora = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível entrar."; return; }
   msg.textContent = "";
@@ -676,11 +690,11 @@ function renovarEntrada() {
   if (!renovandoEntrada) {
     renovandoEntrada = (async () => {
       try {
-        const res = await fetch(`${API_BASE}/auth/renovar`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
+        const res = await fetch(`${API_BASE}/auth/renovar`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aparelho: idDoAparelho() }) });
         const data = await res.json().catch(() => null);
         if (res.status === 401) { try { localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento */ } }
         if (!res.ok || !data || !data.sucesso || !data.token) return null;
-        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.restrita);
+        salvarSessao(data.token, data.nome, data.permissoes, data.matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro, data.restrita);
         return data;
       } catch (_) { return null; }
     })().finally(() => { renovandoEntrada = null; });
@@ -701,10 +715,11 @@ async function entrarPeloAparelhoLembrado() {
 }
 document.addEventListener("DOMContentLoaded", entrarPeloAparelhoLembrado);
 
-// O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão, "crie a sua senha" ou a chave da Geral.
+// O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão ou "crie a sua senha".
 async function seguirEntrada(data) {
   if (data.criarSenha) { mostrarCriarSenha(data, entradaPendente && entradaPendente.matricula); return; }
-  if (data.segundoFator) { mostrarSegundoFator(data); return; }
+  // durante a publicação, o servidor ainda antigo pode pedir a etapa da chave, que esta tela não tem mais: a pessoa espera um pouco e repete
+  if (!data.token) { document.getElementById("cxLoginPainel").style.display = "block"; document.getElementById("resultadoLogin").textContent = "O sistema está sendo atualizado agora. Espere um minuto e toque em Entrar de novo."; return; }
   await concluirEntrada(data);
 }
 
@@ -712,14 +727,11 @@ async function concluirEntrada(data) {
   const p = entradaPendente || {};
   entradaPendente = null;
   criarSenhaPendente = null;
-  segundoFatorPendente = null;
   const matricula = data.matricula != null ? String(data.matricula) : p.matricula;
-  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.restrita);
-  // (a sessão restrita às cartas, de quem saiu do rol, não lembra o aparelho: o servidor não manda o cookie)
-  try { if (p.lembrar && !data.restrita) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
+  salvarSessao(data.token, data.nome, data.permissoes, matricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro, data.restrita);
+  try { if (p.lembrar) localStorage.setItem(CHAVE_LEMBRADO, "1"); else localStorage.removeItem(CHAVE_LEMBRADO); } catch (_) { /* sem armazenamento: só não renova sozinho */ }
   guardarSenhaNoNavegador(matricula, p.senha, data.nome);
   ["senhaPainel", "novaSenhaInput", "novaSenhaRepetir"].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ""; });
-  document.getElementById("cxSegundoFator").style.display = "none";
   document.getElementById("cxCriarSenha").style.display = "none";
   document.getElementById("resultadoLogin").textContent = "";
   if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
@@ -734,97 +746,7 @@ function guardarSenhaNoNavegador(matricula, senha, nome) {
   } catch (_) { /* navegador sem a API */ }
 }
 
-// ---- a GERAL, depois da senha: a chave do aparelho (vD.4), sem código por e-mail ----
-// "chave": a pessoa já tem; a tela pede a digital ou o rosto na hora (o botão fica para repetir). "cadastrar": ainda não tem; cadastra a deste aparelho, uma vez.
 const temChaveDeAcessoNoNavegador = () => !!(window.SimpleWebAuthnBrowser && SimpleWebAuthnBrowser.browserSupportsWebAuthn());
-const MENSAGEM_SEM_CHAVE_NO_NAVEGADOR = "Este navegador não oferece a chave do aparelho. Entre pelo celular ou por um navegador atualizado (Chrome, Edge ou Safari).";
-
-function mostrarSegundoFator(data) {
-  const cadastrar = data.segundoFator === "cadastrar";
-  segundoFatorPendente = { bilhete: data.bilhete, opcoes: data.opcoes || null, cadastrar };
-  document.getElementById("cxLoginPainel").style.display = "block";
-  document.getElementById("cxSegundoFator").style.display = "block";
-  document.getElementById("btnUsarChaveAcesso").style.display = cadastrar ? "none" : "";
-  document.getElementById("btnCadastrarPrimeiraChave").style.display = cadastrar ? "" : "none";
-  document.getElementById("segundoFatorTexto").textContent = cadastrar
-    ? "Senha certa. Na Geral, a entrada também pede a digital, o rosto ou o bloqueio de tela deste aparelho. Cadastre agora (uma vez só) e entre."
-    : "Senha certa. Agora confirme com a digital, o rosto ou o bloqueio de tela deste aparelho.";
-  const msg = document.getElementById("resultadoLogin");
-  msg.textContent = "";
-  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
-  if (!cadastrar) usarChaveAcessoAcao();
-}
-
-async function usarChaveAcessoAcao() {
-  const p = segundoFatorPendente;
-  if (!p) return;
-  const msg = document.getElementById("resultadoLogin");
-  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
-  try {
-    let opcoes = p.opcoes;
-    if (!opcoes) {
-      const o = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/chave/opcoes`, { bilhete: p.bilhete });
-      if (!o.sucesso) { msg.textContent = o.mensagem; return; }
-      opcoes = o.opcoes;
-    }
-    p.opcoes = null;   // cada desafio vale uma vez
-    const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: opcoes });
-    const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/chave`, { bilhete: p.bilhete, resposta });
-    if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-    await concluirEntrada(data);
-  } catch (e) {
-    msg.textContent = /NotAllowed|Abort/i.test(String(e && e.name))
-      ? "A confirmação foi cancelada no aparelho. Toque em \"Confirmar\" para tentar de novo."
-      : "Não foi possível usar a chave deste aparelho. Se trocou de aparelho, peça à Secretaria Geral para tirar a chave antiga.";
-  }
-}
-
-async function cadastrarPrimeiraChaveAcao() {
-  const p = segundoFatorPendente;
-  if (!p || !p.cadastrar) return;
-  const msg = document.getElementById("resultadoLogin");
-  if (!temChaveDeAcessoNoNavegador()) { msg.textContent = MENSAGEM_SEM_CHAVE_NO_NAVEGADOR; return; }
-  try {
-    let opcoes = p.opcoes;
-    if (!opcoes) {
-      const o = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/cadastro/opcoes`, { bilhete: p.bilhete });
-      if (!o.sucesso) { msg.textContent = o.mensagem; return; }
-      opcoes = o.opcoes;
-    }
-    p.opcoes = null;   // cada desafio vale uma vez
-    const resposta = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: opcoes });
-    const data = await postJsonSemSessao(`${API_BASE}/auth/segundo-fator/cadastro`, { bilhete: p.bilhete, resposta, apelido: nomeDoAparelho() });
-    if (!data.sucesso) { msg.textContent = data.mensagem; return; }
-    mostrarToast("A chave deste aparelho foi cadastrada.", "sucesso");
-    await concluirEntrada(data);
-  } catch (e) {
-    const nome = String(e && e.name);
-    msg.textContent = /InvalidState/i.test(nome)
-      ? "Este aparelho já tem uma chave para a sua matrícula. Cancele e entre de novo com a senha."
-      : /NotAllowed|Abort/i.test(nome)
-        ? "O cadastro foi cancelado no aparelho. Toque em \"Cadastrar\" para tentar de novo."
-        : "O aparelho não conseguiu cadastrar a chave. Tente de novo ou use outro aparelho.";
-  }
-}
-
-// O nome que aparece em "Chaves de acesso" (para saber de qual aparelho é cada chave).
-function nomeDoAparelho() {
-  const ua = String(navigator.userAgent || "");
-  if (/iPhone/i.test(ua)) return "iPhone";
-  if (/iPad/i.test(ua)) return "iPad";
-  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? "Celular Android" : "Tablet Android";
-  if (/Mac OS X/i.test(ua)) return "Mac";
-  if (/Windows/i.test(ua)) return "Computador Windows";
-  return "Este aparelho";
-}
-
-function cancelarSegundoFatorAcao() {
-  segundoFatorPendente = null;
-  entradaPendente = null;
-  document.getElementById("cxSegundoFator").style.display = "none";
-  document.getElementById("resultadoLogin").textContent = "";
-  document.getElementById("senhaPainel").value = "";
-}
 
 // ---- "CRIE A SUA SENHA": uma vez, com o bilhete de 5 minutos que a credencial certa abriu (auth/entrar ou o código do "esqueci") ----
 // A tela é a da r37-senha "provisoria" (aprovada em 08/12/2026): a matrícula fixa com o nome, o olho na nova senha, as duas conferências enquanto a pessoa
@@ -898,7 +820,7 @@ async function criarSenhaAcao() {
   p.enviando = true;
   msg.textContent = "Salvando…";
   const lembrar = document.getElementById("criarLembrar").checked;
-  const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar });
+  const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar, aparelho: idDoAparelho() });
   p.enviando = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar a senha."; return; }
   msg.textContent = "";
@@ -921,34 +843,24 @@ function cancelarCriarSenhaAcao() {
   frasesDaEntrada("entrar");
 }
 
-// Confirmação reforçada (os atos de dinheiro grande, cargo, delegação, exclusão LGPD): a rota responde 428 quando a última confirmação passou de 10 minutos e
-// diz como confirmar (`confirmarCom`): na Geral, a chave do aparelho; nos outros cargos, a senha de novo (login novo, 03/12/2026: sem código por e-mail).
+// Confirmação reforçada (os atos de dinheiro grande, cargo, delegação, exclusão LGPD): a rota responde 428 quando a última confirmação passou de 10 minutos.
+// Vale a senha de novo ou, para quem cadastrou, a chave de acesso (29/12/2026, #320: também na Geral). A janela abre no campo da senha; a chave só é chamada
+// quando a pessoa toca no botão dela (chamar sozinha mostrava o QR Code a quem fez a chave em outro aparelho, sem saída).
 // Confirmada, a sessão é reassinada com o carimbo novo e a chamada se repete uma vez (fetchProtegido).
-async function confirmarFatorAgora(com) {
-  const cabecalhos = { "Content-Type": "application/json" };
-  const chamar = (caminho, corpo) => fetchProtegido(`${API_BASE}/chaves-acesso/${caminho}`, { method: "POST", headers: cabecalhos, body: JSON.stringify(corpo || {}), semFator: true }).then((r) => r.json());
-  let data = null;
-  if (com === "CHAVE") {
-    if (!temChaveDeAcessoNoNavegador()) { mostrarToast("Este ato pede a chave do aparelho, e este navegador não a oferece. Use o celular ou o computador em que ela está cadastrada.", "erro"); return false; }
-    const o = await chamar("confirmar/opcoes");
-    if (!o.sucesso) { mostrarToast(o.mensagem || "Não foi possível pedir a confirmação.", "erro"); return false; }
-    try {
-      const resposta = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o.opcoes });
-      data = await chamar("confirmar", { resposta });
-    } catch (_) { mostrarToast("A confirmação foi cancelada no aparelho.", "erro"); return false; }
-  } else {
-    const senha = await pedirSenhaDeNovo();
-    if (!senha) return false;
-    data = await chamar("confirmar/senha", { senha });
-  }
+async function confirmarFatorAgora() {
+  const chamar = (caminho, corpo) => fetchProtegido(`${API_BASE}/chaves-acesso/${caminho}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}), semFator: true }).then((r) => r.json());
+  const dado = await pedirConfirmacao(chamar);
+  if (!dado) return false;
+  const data = await chamar(dado.senha ? "confirmar/senha" : "confirmar", dado);
   if (!data || !data.sucesso) { mostrarToast((data && data.mensagem) || "Não foi possível confirmar.", "erro"); return false; }
   authToken = data.token;
   sessionStorage.setItem("authToken", data.token);
   return true;
 }
 
-// Promise<string|null> — a senha digitada num campo de senha de verdade (o gerenciador do navegador preenche), ou null se cancelou.
-function pedirSenhaDeNovo() {
+// Promise<{ senha } | { resposta } | null> — a senha digitada num campo de senha de verdade (o gerenciador do navegador preenche), a resposta da chave de
+// acesso, ou null se cancelou. O botão da chave só aparece a quem tem uma; se ela não responder, a janela continua aberta no campo da senha.
+function pedirConfirmacao(chamar) {
   return new Promise((resolve) => {
     const caixa = document.getElementById("modalCaixa");
     caixa.innerHTML = `
@@ -957,6 +869,8 @@ function pedirSenhaDeNovo() {
       <form id="formConfirmarSenha" method="post" action="#">
         <input type="text" name="username" class="campo-so-gerenciador" autocomplete="username" readonly tabindex="-1" aria-hidden="true" value="${escaparHtmlEbd(authMatricula || "")}" />
         <div class="input-group"><label for="modalSenha">Senha</label><input type="password" id="modalSenha" maxlength="200" autocomplete="current-password" /></div>
+        <p id="modalChaveAviso" role="status"></p>
+        <button type="button" class="btn-link" id="modalUsarChave" hidden>Usar a chave de acesso</button>
         <div class="modal-acoes">
           <button type="button" class="btn-confirmar btn-secundario" id="modalCancelar">Cancelar</button>
           <button type="submit" class="btn-confirmar" id="modalConfirmar">Confirmar</button>
@@ -964,9 +878,25 @@ function pedirSenhaDeNovo() {
       </form>`;
     document.getElementById("modalOverlay").classList.remove("escondido");
     const campo = document.getElementById("modalSenha");
+    const aviso = document.getElementById("modalChaveAviso");
+    const botaoChave = document.getElementById("modalUsarChave");
+    let aberta = true;
+    const terminar = (dado) => { if (!aberta) return; aberta = false; fecharModal(); resolve(dado); };
     campo.focus();
-    document.getElementById("formConfirmarSenha").onsubmit = (ev) => { ev.preventDefault(); const v = campo.value; fecharModal(); resolve(v || null); };
-    document.getElementById("modalCancelar").onclick = () => { fecharModal(); resolve(null); };
+    document.getElementById("formConfirmarSenha").onsubmit = (ev) => { ev.preventDefault(); terminar(campo.value ? { senha: campo.value } : null); };
+    document.getElementById("modalCancelar").onclick = () => terminar(null);
+    if (temChaveDeAcessoNoNavegador()) {
+      fetchProtegido(`${API_BASE}/chaves-acesso`, { semFator: true }).then((r) => r.json())
+        .then((d) => { botaoChave.hidden = !(d && Array.isArray(d.chaves) && d.chaves.length); }).catch(() => { /* fica só a senha */ });
+    }
+    botaoChave.onclick = async () => {
+      aviso.textContent = "";
+      try {
+        const o = await chamar("confirmar/opcoes");
+        if (!o.sucesso) { aviso.textContent = `${o.mensagem || "A chave não respondeu."} Digite a sua senha.`; return; }
+        terminar({ resposta: await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: o.opcoes }) });
+      } catch (_) { aviso.textContent = "A chave não foi usada neste aparelho. Digite a sua senha."; campo.focus(); }
+    };
   });
 }
 
@@ -977,9 +907,8 @@ async function carregarChavesAcesso() {
   if (!authToken) { c.innerHTML = "<p class='subtitle'>Entre no sistema para ver as suas chaves.</p>"; return; }
   const res = await fetchProtegido(`${API_BASE}/chaves-acesso`, { semFator: true });
   if (res.status === 403) { c.innerHTML = "<p class='subtitle'>As chaves de acesso são da liderança. Para entrar, a sua senha basta.</p>"; return; }
-  const data = await jsonDaTela(res, c, "lista");
+  const data = await jsonDaTela(res, c, "objeto");   // { sucesso, chaves }: com "lista", a tela recusava a resposta certa e a chave não se cadastrava nem saía
   if (data === null) return;
-  if (data.sucesso === false) { c.innerHTML = `<p class='subtitle'>${escaparHtmlEbd(data.mensagem || "")}</p>`; return; }
   const chaves = Array.isArray(data.chaves) ? data.chaves : [];
   const linhas = chaves.map((k) => `<tr>
       <td>${escaparHtmlEbd(k.apelido || "(sem nome)")}</td>
@@ -989,7 +918,7 @@ async function carregarChavesAcesso() {
     </tr>`).join("");
   const tabela = linhas
     ? `<table class="tabela-frequencia"><thead><tr><th>Aparelho</th><th>Cadastrada em</th><th>Último uso</th><th></th></tr></thead><tbody>${linhas}</tbody></table>`
-    : `<p class='subtitle'>Nenhuma chave cadastrada ainda. ${data.confirmarCom === "CHAVE" ? "Na Geral, a próxima entrada pede o cadastro da chave deste aparelho." : "Nos outros cargos, a confirmação é a sua senha; a chave é opcional."}</p>`;
+    : `<p class='subtitle'>Nenhuma chave cadastrada. Ela é opcional: a sua senha sempre basta.</p>`;
   const botao = temChaveDeAcessoNoNavegador()
     ? `<button class="btn-confirmar" type="button" data-on-click="cadastrarChaveAcessoAcao">🔑 Cadastrar este aparelho</button>`
     : "<span class='subtitle'>Este navegador não oferece chave de acesso; tente no celular ou num navegador atual.</span>";
@@ -1014,7 +943,7 @@ async function cadastrarChaveAcessoAcao() {
 }
 
 async function removerChaveAcessoAcao(chaveId) {
-  if (!(await confirmarAcao("Remover esta chave de acesso? Este aparelho deixa de confirmar a sua entrada.", "Remover"))) return;
+  if (!(await confirmarAcao("Remover esta chave de acesso? Você continua entrando e confirmando com a sua senha.", "Remover"))) return;
   const r = await (await fetchProtegido(`${API_BASE}/chaves-acesso/remover`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaveId: Number(chaveId) }) })).json();
   mostrarToast(r.mensagem || "", r.sucesso ? "sucesso" : "erro");
   if (r.sucesso) carregarChavesAcesso();
@@ -1198,19 +1127,24 @@ function desenharResultadosBusca() {
     return;
   }
   caixa.innerHTML = `<p class="painel-lado-rotulo">${lista.length} resultado(s)</p>` + lista.map((r) => `
-      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
+      <div class="item-notificacao" data-on-click="irParaResultadoBusca" data-args-click="${argsAttr(String(r.aba || ""), r.membroId ? Number(r.membroId) : null, r.tela ? String(r.tela) : null)}" tabindex="0" role="button" data-on-keydown="ativarComTeclado" data-args-keydown="${argsAttr(ARG.evento, ARG.elemento)}">
         <span class="titulo-notificacao">${escaparHtmlEbd(r.titulo)}</span>
         <span>${escaparHtmlEbd(r.tipo)} — ${escaparHtmlEbd(r.subtitulo || "")}</span>
       </div>
     `).join("");
 }
 
-function irParaResultadoBusca(aba, membroId) {
+function irParaResultadoBusca(aba, membroId, tela) {
   fecharPaineisLado();
   document.getElementById("campoBuscaGlobal").value = "";
   document.getElementById("campoBuscaLado").value = "";
   // FASE 10 (19/11/2026) — a pessoa achada abre direto na ficha 360 das telas novas de Membros (app/svelte, por modulos/casca.js)
   if (aba === "pessoas" && typeof abrirMembrosCasca === "function") { abrirMembrosCasca(membroId ? { tela: "ficha", id: Number(membroId), secao: "resumo" } : { tela: "pessoas" }); return; }
+  // #317: o que tem tela nova em Finanças abre nela; o fornecedor (e o documento dele), que não tem, na lista de fornecedores da antiga
+  if (aba === "financeiro") {
+    if (tela && typeof abrirFinancasCasca === "function") { abrirFinancasCasca({ tela }); return; }
+    subAbaFinanceiroAtual = "saidas";
+  }
   if (aba) mostrarAbaSecretaria(aba);
 }
 
@@ -1381,8 +1315,8 @@ async function carregarMinhasSessoes() {
   </tr></thead><tbody>` + sessoes.map(s => `
     <tr>
       <td style="max-width:320px; overflow-wrap:anywhere;">${escaparHtmlEbd(s.dispositivoInfo) || "—"}${s.atual ? " <strong>(este aparelho)</strong>" : ""}</td>
-      <td>${new Date(s.criadoEm).toLocaleString("pt-BR")}</td>
-      <td>${s.lembrarAte ? escaparHtmlEbd(new Date(s.lembrarAte + "Z").toLocaleDateString("pt-BR")) : "—"}</td>
+      <td>${calDataHora(s.criadoEm)}</td>
+      <td>${s.lembrarAte ? calData(s.lembrarAte) : "—"}</td>
       <td>${s.encerrada ? "<span class='badge-status badge-desligado'>Encerrada</span>" : "<span class='badge-status badge-ativo'>Ativa</span>"}</td>
       <td class="acoes-inline">${!s.encerrada ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarSessaoAcao" data-args-click="${argsAttr(String(s.sessaoId))}">Encerrar</button>` : ""}</td>
     </tr>
@@ -1414,7 +1348,7 @@ async function carregarDelegacoes() {
     : `<table class="tabela-frequencia"><thead><tr><th>Papel</th><th>Pra quem</th><th>Até</th><th>Status</th><th></th></tr></thead><tbody>` +
       data.concedidas.map(d => `
         <tr>
-          <td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.delegadoNome)}</td><td>${new Date(d.dataFim).toLocaleDateString("pt-BR")}</td>
+          <td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.delegadoNome)}</td><td>${calData(d.dataFim)}</td>
           <td>${escaparHtmlEbd(d.status)}</td>
           <td class="acoes-inline">${d.status === "ATIVA" ? `<button class="btn-link btn-link-perigo" data-on-click="cancelarDelegacaoAcao" data-args-click="${argsAttr(d.delegacaoId)}">Cancelar</button>` : ""}</td>
         </tr>
@@ -1423,7 +1357,7 @@ async function carregarDelegacoes() {
   document.getElementById("resultadoDelegacoesRecebidas").innerHTML = data.recebidas.length === 0
     ? "<p class='subtitle'>Nenhuma.</p>"
     : `<table class="tabela-frequencia"><thead><tr><th>Papel</th><th>De quem</th><th>Até</th><th>Motivo</th></tr></thead><tbody>` +
-      data.recebidas.map(d => `<tr><td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.deleganteNome)}</td><td>${new Date(d.dataFim).toLocaleDateString("pt-BR")}</td><td>${escaparHtmlEbd(d.motivo) || "-"}</td></tr>`).join("") +
+      data.recebidas.map(d => `<tr><td>${escaparHtmlEbd(d.papelNome)}</td><td>${escaparHtmlEbd(d.deleganteNome)}</td><td>${calData(d.dataFim)}</td><td>${escaparHtmlEbd(d.motivo) || "-"}</td></tr>`).join("") +
       "</tbody></table>";
 }
 
@@ -1567,7 +1501,9 @@ const NOMES_ABAS = ["meupainel", "financeiro", "reunioes", "pessoas", "cartas", 
 const ABA_PERMISSOES_ALT = {
   reunioes: ["reunioes", "assembleia", "cli"],
   membros: ["pessoas", "pessoas_ver"],   // FASE 10 (19/11/2026): as telas novas de Membros (Svelte); #147 (10/12/2026): quem só vê o cadastro também abre
-  financas: ["financeiro", "conselho_fiscal", "financeiro_ver"],   // FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para conferir os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
+  // #137 (18/12/2026): a permissão própria das despesas ("despesas" ou "despesas_ver": o dirigente, a secretaria) abre o módulo só em "Saídas" (as despesas
+  // da congregação), sem o lançar de dízimos; a Geral liga a permissão em cada cargo pela tela "Perfis de acesso"
+  financas: ["financeiro", "conselho_fiscal", "financeiro_ver", "despesas", "despesas_ver", "financeiro_totais"],   // #330 (31/12/2026): "financeiro_totais" (o pastor de área) abre só em "Totais da área". FASE 10 (22/11/2026): o Financeiro novo (Svelte); a tesouraria de departamento fica na aba antiga "financeiro" (Saídas). Parte 7 (03/12/2026): o Conselho Fiscal entra para ver os saldos de abertura. #142 (09/12/2026): quem só vê ("financeiro_ver", o Secretário Geral) abre para ver; as telas escondem lançar, fechar e pagar
   // #264 (23/12/2026): a Estrutura nova pede a permissão que o servidor confere ("estrutura"), a mesma que o cargo dá (o pastor de área só VÊ o cadastro: "pessoas_ver")
   estrutura: ["estrutura"],
   congregacoes: ["pessoas"], orgaos: ["pessoas"], catalogos: ["pessoas"], cartas: ["pessoas"],
@@ -1717,7 +1653,7 @@ function aplicarPermissoesNoMenu() {
 // entrada); a página troca o crachá, o cartão e o menu SEM sair da tela (o termo assinado continua aberto). Termo do sistema pendente: o aviso dele.
 function aplicarEntradaRenovada(data) {
   if (!authToken || !data || !data.sucesso || typeof data.token !== "string" || !data.token) return;
-  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais);
+  salvarSessao(data.token, data.nome, data.permissoes, data.matricula != null ? data.matricula : authMatricula, data.nivel, data.escopo, data.geral, data.permissoesGerais, data.nivelFinanceiro);
   mostrarBotoesDasPermissoes();
   if (typeof atualizarCartaoUsuarioCasca === "function") atualizarCartaoUsuarioCasca();
   if (Array.isArray(data.termosPendentes) && data.termosPendentes.length > 0) mostrarModalTermos(data.termosPendentes);
@@ -1830,10 +1766,13 @@ function entrarModulo(chave) {
   document.querySelectorAll(".grupo-modulo").forEach(g => g.style.display = "none");
   document.getElementById(`grupoModulo${capitalize(chave)}`).style.display = "block";
   document.getElementById("btnVoltarModulo").style.display = "flex";
+  mostrarAbaSecretaria(primeiraAbaDoModulo(chave));
+}
+// a aba em que a pessoa entra no módulo
+function primeiraAbaDoModulo(chave) {
   // (Trava 7-C) quem só chega à aba dos menores pela Proteção geral entra pela aba da Proteção (a do trabalho dela), não pela das funções
   const soPelaProtecao = (a) => a === "menores" && !permissoesDaAba(a).some(k => authPermissoes.includes(k));
-  const primeiraAbaPermitida = MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
-  mostrarAbaSecretaria(primeiraAbaPermitida);
+  return MODULOS[chave].abas.find(a => podeAcessarAba(a) && !soPelaProtecao(a)) || MODULOS[chave].abas.find(podeAcessarAba) || MODULOS[chave].abaEntrada;
 }
 
 function sairDoModulo() {
@@ -2145,7 +2084,7 @@ function formatarMoedaEbd(valor) {
 // e acrescente minhaAcao abaixo (referência direta à função, nunca texto: o despachante não procura nada em window).
 registrarAcoes({
   abrirPainelBusca,   // FASE 10 (conformidade): a lupa da barra do topo no celular
-  usarChaveAcessoAcao, cadastrarPrimeiraChaveAcao, cancelarSegundoFatorAcao, cadastrarChaveAcessoAcao, removerChaveAcessoAcao,
+  cadastrarChaveAcessoAcao, removerChaveAcessoAcao,
   abrirModalAnexos, abrirNotificacao,
   acaoMinhaTarefa, acessarPainel,
   alternarAjudaContextual,

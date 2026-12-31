@@ -10,6 +10,7 @@
   import Icone from "../../../comum/Icone.svelte";
   import Quadro from "../../partes/Quadro.svelte";
   import type { FormaLancamento, HistoricoLancamento, LinhaPlanilha, TipoLancamento } from "../../tipos";
+  import { faixaDoBloco } from "../../blocos";
   import { NOME_FORMA, NOME_TIPO, corrigirLinha, folhaTxt, horaCurta, mudouNaCorrecao, nomeDoMes, quemDeu, reais, soValor, type Pessoa } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
 
@@ -19,9 +20,11 @@
     historico: HistoricoLancamento | null;
     /** quem lança, no mês que ainda se lança: corrige */
     pode: boolean;
+    /** o pedido da correção começou, ou falhou: a tela trava até a planilha nova chegar (#326) */
+    ongravar: (gravando: boolean) => void;
     oncorrigido: () => void;
   }
-  let { celular, linha: l, historico, pode, oncorrigido }: Props = $props();
+  let { celular, linha: l, historico, pode, ongravar, oncorrigido }: Props = $props();
 
   let corrigindo = $state(false);
   let tipo = $state<TipoLancamento | null>(null);
@@ -46,6 +49,7 @@
     if (!motivo.trim()) { falta = "Escreva o motivo da correção."; return; }
     falta = "";
     gravando = true;
+    ongravar(true);
     const p = pessoa;
     const r = await corrigirLinha({
       folha: l.folha, motivo: motivo.trim(),
@@ -54,7 +58,7 @@
       ...(p ? { pessoa: "membroId" in p ? { membroId: p.membroId } : { nome: p.digitado } } : {})
     });
     gravando = false;
-    if (!r.ok) { if (r.status === 422) falta = r.mensagem; else avisarFalha(r); return; }
+    if (!r.ok) { ongravar(false); if (r.status === 422) falta = r.mensagem; else avisarFalha(r); return; }
     ponte().avisar(r.dados.mensagem, "sucesso");
     corrigindo = false;
     oncorrigido();
@@ -64,7 +68,7 @@
 <Quadro titulo={celular ? `Folha ${folhaTxt(l.folha)}` : "A folha que você clicou"} nota={pode ? "corrigir pede o motivo" : "só consulta"} {celular}>
   <div class="topo" class:cel={celular}>
     {#if !celular}
-      <div class="campo"><span class="rot">Folha (bloco {folhaTxt(l.bloco)})</span><span class="auto"><Icone nome="livro" tam={15} traco={2} />{folhaTxt(l.folha)}</span></div>
+      <div class="campo"><span class="rot">Folha (bloco {faixaDoBloco(l.bloco)})</span><span class="auto"><Icone nome="livro" tam={15} traco={2} />{folhaTxt(l.folha)}</span></div>
     {/if}
     <div class="campo largo"><span class="rot">Lançada</span><span class="resumo">{resumo}</span></div>
     {#if pode && !corrigindo}

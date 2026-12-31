@@ -59,7 +59,7 @@ export type Rota =
   | { readonly tela: "nova" }
   | { readonly tela: "areaNova" }
   | { readonly tela: "trocarPastor"; readonly areaId: number }
-  /** só por dentro (a Geral, da ficha da congregação): mudar de área (r35Mudar) e fechar ou juntar (r35Juntar, com a numeração nova, r35Numeros) */
+  /** só por dentro (a Geral, da ficha da congregação): mudar de área (r35Mudar) e fechar ou juntar (r35Juntar) */
   | { readonly tela: "mudar"; readonly congregacaoId: number }
   | { readonly tela: "juntar"; readonly congregacaoId: number }
   /** só por dentro (a ficha da congregação que recebeu os membros de outra que fechou): os que chegaram (r35MuLocal) */

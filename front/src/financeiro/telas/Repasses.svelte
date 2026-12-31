@@ -23,8 +23,9 @@
   import AreaRepasses from "./repasses/AreaRepasses.svelte";
   import VerRecibo from "./repasses/VerRecibo.svelte";
 
-  interface Props { celular: boolean; vista: "repasses" | "repasses-area" }
-  let { celular, vista }: Props = $props();
+  /** congregacao: a que o Painel abre direto (#323); sem ela, a tela de sempre */
+  interface Props { celular: boolean; vista: "repasses" | "repasses-area"; congregacao: number | null }
+  let { celular, vista, congregacao }: Props = $props();
 
   const nivel = nivelDaTesouraria();
   const sessao = ponte().sessao();
@@ -98,7 +99,7 @@
     });
   }
   // ao abrir e ao trocar de item no menu: lê de novo
-  $effect(() => { void vista; untrack(() => { atual = null; erro = ""; void carregar(); }); });
+  $effect(() => { void vista; const pedida = congregacao; untrack(() => { atual = pedida; erro = ""; void carregar(); }); });
 
   function escolher(id: number | null): void {
     seletorAberto = false;

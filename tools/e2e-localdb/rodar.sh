@@ -404,6 +404,16 @@ case "$1" in
     migrar 504 2
     base salvar cenario-500
     ;;
+  preparar-509)
+    # A SENHA SEMPRE BASTA (issue #320, 29/12/2026): a "cenario-prod" passada pelo executor deste ramo (todas as migrações), com a 509 mais duas vezes (o número
+    # do aparelho na sessão e a regra do aviso; prova a idempotência); salva "cenario-509" (e2e-500b).
+    cd "$AQUI"
+    base restaurar cenario-prod
+    saida="$(cd "$API" && SQL_CONNECTION_STRING=x node -r "$AQUI/shim-mssql.js" scripts/executar-migracoes.js 2>&1)"
+    if ! echo "$saida" | grep -qE "^✅ .*executada\(s\) com sucesso"; then echo "$saida" | tail -5; echo "O EXECUTOR DE MIGRAÇÕES FALHOU — o preparo parou aqui."; exit 1; fi
+    migrar 509 2
+    base salvar cenario-509
+    ;;
   preparar-400)
     # FASE 10, a Estrutura (módulo 3, 02/12/2026): a partir da base "cenario-500" (o login novo vai à produção antes da Estrutura: rode preparar-500 antes),
     # aplica a 400 duas vezes (os cargos, os mandatos e a ficha; prova a idempotência); salva "cenario-400" (e2e-400). Depois, a 401 duas vezes (o motivo
@@ -534,6 +544,11 @@ case "$1" in
     base restaurar "${BASE:-cenario}"
     # as bases guardadas são de antes da 230 (#224): a entrada, a crise e a comunicação leem MedidasCautelares.RepostaEm em qualquer base
     migrar 230
+    migrar 514   # e de antes da 514 (#341): toda sessão confere SessoesRevogadas
+    node -r ./shim-mssql.js colunas-512.js || exit 1   # e de antes da 512 (#333): as listas leem Congregacoes.ExcluidaEm
+    node -r ./shim-mssql.js colunas-515.js || exit 1   # e de antes da 515 (#338): a fila de cadastros lê PreCadastros.ConferirAtencao
+    # e as que têm o Financeiro são de antes da 238 (#316): a API dos blocos lê FinLivroBlocos.JaEstava
+    case "${BASE:-cenario}" in cenario-200*|cenario-242|cenario-prod*) migrar 238;; esac
     # o código de saída é o do roteiro (o `tail` não engole a falha: o portão de 03/12/2026, M7); qualquer roteiro com falha → sai com 1
     falhou=0
     for s in "$@"; do echo "################ $s"; node -r ./shim-mssql.js "$s" 2>&1 | tail -${LINHAS:-60}; [ "${PIPESTATUS[0]}" -eq 0 ] || falhou=1; done

@@ -103,10 +103,10 @@ export function quantasLinhas(x: { readonly pagina: number; readonly paginas: nu
   return `${ini} a ${Math.min(x.total, x.pagina * x.porPagina)} de ${x.total} linhas`;
 }
 
-/** a nota debaixo do livro: o negativo, o centro fechado e o livro ainda vazio (o saldo de abertura zero não entra no livro: a 1ª linha é o 1º lançamento) */
+/** a nota debaixo do livro: o negativo, o centro fechado e o livro ainda vazio (a 1ª linha é o 1º lançamento) */
 export function notaDoCentro(x: { readonly saldo: number; readonly ativo: boolean; readonly total: number }): string {
   if (!x.ativo) return "Este centro está fechado: o livro fica, e não recebe lançamento.";
-  if (!x.total) return "Nada no livro ainda: o saldo de abertura entra quando o Conselho Fiscal confirmar (se era zero, o livro começa no 1º lançamento).";
+  if (!x.total) return "Nada no livro ainda: ele começa no primeiro lançamento.";
   return x.saldo < 0 ? "O livro está negativo: o departamento gastou mais do que tinha na conta geral." : "";
 }
 

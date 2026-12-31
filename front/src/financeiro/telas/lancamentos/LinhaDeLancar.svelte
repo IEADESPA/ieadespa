@@ -12,9 +12,11 @@
   import type { Snippet } from "svelte";
   import Icone from "../../../comum/Icone.svelte";
   import type { FormaLancamento, LinhaPlanilha, PlanilhaMes, TipoLancamento } from "../../tipos";
+  import { textoFaixa } from "../../blocos";
   import { MARCAS_DA_PLANILHA, NOME_FORMA, NOME_MARCA, NOME_TIPO, ehMarca, emReais, folhaTxt, nomeDoMes, NomeDoMes, reais, soValor, type MarcaDaPlanilha, type Rascunho } from "../../lancamentos";
   import QuemDeu from "./QuemDeu.svelte";
   import PixLigado from "./PixLigado.svelte";
+  import TrocarBloco from "./TrocarBloco.svelte";
 
   interface Props {
     celular: boolean;
@@ -29,12 +31,14 @@
     mesSeguinte: string;
     onmudar: (patch: Partial<Rascunho>) => void;
     onlancar: () => void;
+    /** no notebook, a troca do bloco (#316), que nesta vista não tem a tira */
+    ontrocarbloco?: (primeiraFolha: number) => void;
     /** no celular (#163): a folha clicada na lista (a lançada e a marcada se tocam, como na planilha do notebook) e o cartão dela */
     clicada?: number | null;
     onclicar?: (l: LinhaPlanilha) => void;
     folha?: Snippet;
   }
-  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar, clicada = null, onclicar, folha }: Props = $props();
+  let { celular, planilha, r, lancavel, travado = false, gravando, erro, mesSeguinte, onmudar, onlancar, ontrocarbloco, clicada = null, onclicar, folha }: Props = $props();
 
   const TIPOS: readonly { readonly chave: TipoLancamento; readonly tecla: string }[] = [
     { chave: "DIZIMO", tecla: "D" }, { chave: "OFERTA_CULTO", tecla: "C" }, { chave: "OFERTA_VOLUNTARIA", tecla: "V" }
@@ -57,6 +61,7 @@
   const resumo = $derived(r ? [r.tipo && !ehMarca(r.tipo) ? NOME_TIPO[r.tipo as TipoLancamento] : "", r.forma ? NOME_FORMA[r.forma] : ""].filter(Boolean).join(" · ") : "");
   const primeira = $derived(planilha.linhas?.[0]?.folha ?? r?.folha ?? null);
 
+  export function campo(): HTMLInputElement | null { return campoValor; }
   export function focar(): void { campoValor?.focus(); }
   $effect(() => { if (r && ehMarca(r.tipo)) naoUsada = true; });
 
@@ -136,7 +141,7 @@
 
 {#snippet botaoLancar(largo: boolean, rotulo: string)}
   {#if travado}<button type="button" class="ouro desl" class:largo disabled><Icone nome="cadeado" tam={15} traco={2.2} />Lançar: ligue antes</button>
-  {:else}<button type="button" class="ouro" class:largo disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={largo ? 17 : 18} traco={largo ? 2.4 : 2.2} />{rotulo}</button>{/if}
+  {:else}<button type="button" class="ouro" class:largo disabled={gravando} aria-busy={gravando} onclick={onlancar}><Icone nome="check" tam={largo ? 17 : 18} traco={largo ? 2.4 : 2.2} />{gravando ? "Salvando…" : rotulo}</button>{/if}
 {/snippet}
 
 {#snippet folhaDoPix(grande: boolean)}
@@ -253,7 +258,7 @@
     </div>
   {/if}
   <section class="seq">
-    <div class="topo-seq"><h2>{NomeDoMes(planilha.mes)}{primeira ? `, a partir da ${folhaTxt(primeira)}` : ""}</h2>{#if planilha.tira}<span class="nota">a sequência contínua do bloco {folhaTxt(planilha.tira.numero)}</span>{/if}</div>
+    <div class="topo-seq"><h2>{NomeDoMes(planilha.mes)}{primeira ? `, a partir da ${folhaTxt(primeira)}` : ""}</h2>{#if planilha.tira}<span class="nota">a sequência contínua do bloco {textoFaixa(planilha.tira)}</span>{#if ontrocarbloco}<TrocarBloco blocos={planilha.blocos ?? []} atual={planilha.tira.primeiraFolha} ontrocar={ontrocarbloco} />{/if}{/if}</div>
     <div class="grade cab"><span>Folha</span><span>Quem deu</span><span>Tipo e forma</span><span>Referente a</span><span class="dir">Valor</span></div>
     <div class="itens">
     {#each outras as l (l.folha)}

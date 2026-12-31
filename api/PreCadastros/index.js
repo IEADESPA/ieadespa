@@ -4,6 +4,8 @@
 //        — lançar: a secretaria (permissão "pessoas" na congregação), um professor ativo da EBD da congregação ou a liderança da congregação.
 //          Com o mínimo obrigatório e sem pendência, ENTRA SOZINHO (a ficha nova, como congregado, com a matrícula gerada); senão fica na fila.
 //   GET  /api/pre-cadastros?caixa=fila|aceitos|descartados&pagina=   — a fila, no escopo da permissão "pessoas" (a área e a Geral acompanham)
+//        "descartados": só os dos últimos 7 dias, com o motivo e quem descartou (#100)
+//   GET  /api/pre-cadastros?caixa=sozinhos                           — quem entrou sozinho (#281) ou veio pelo site e foi aceito (#100) nos últimos 7 dias
 //   GET  /api/pre-cadastros?caixa=meus                               — os que EU lancei (só o nome e a situação)
 //   GET  /api/pre-cadastros/{id}                                     — um pré-cadastro (no escopo)
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra
@@ -11,6 +13,7 @@
 //   POST /api/pre-cadastros/{id}/descartar  { motivo, versao }
 //   GET  /api/pre-cadastros/{id}/volta                               — a ficha repetida é de quem saiu do rol: como a pessoa volta (shared/voltaRol.js)
 //   POST /api/pre-cadastros/{id}/volta      { versao, filhos?: [matrícula] }  — confirma a volta, com a mesma matrícula; a ficha tem de estar ao alcance
+//   POST /api/pre-cadastros/varios/descartar { itens: [{ id, versao }], motivo }  — até 200 dos que vieram pelo site, de uma vez (#338)
 // Fora do escopo = a mesma resposta de "não existe". O professor/líder que lançou NÃO fica sabendo por que um pré-cadastro parou (um CPF repetido revelaria que a
 // pessoa já é da Igreja): ele vê só "na fila da secretaria" e os campos que faltam.
 const auth = require("../shared/auth");
@@ -52,7 +55,7 @@ module.exports = async function (context, req) {
     if (!idBruto && req.query && req.query.caixa === "meus") return responder(context, 200, { sucesso: true, itens: await pdb.meus(pool, eu) });
     if (!visao) return responder(context, 403, { sucesso: false, mensagem: "A fila de cadastros é da secretaria." });
     if (!idBruto) {
-      const caixa = req.query && ["fila", "aceitos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
+      const caixa = req.query && ["fila", "aceitos", "sozinhos", "descartados"].includes(req.query.caixa) ? req.query.caixa : "fila";
       const r = await pdb.listar(pool, visao, { caixa, pagina: req.query && req.query.pagina, porPagina: req.query && req.query.porPagina });
       return responder(context, 200, { sucesso: true, ...r });
     }
@@ -86,6 +89,13 @@ module.exports = async function (context, req) {
     if (origem === "LIDER") return responder(context, 200, { preCadastroId: id, ...resultadoParaQuemLancou(r) });
     const l = await pdb.lerPreCadastro(() => pool.request(), id);
     return responder(context, 200, { sucesso: true, preCadastroId: id, situacao: r.situacao, matricula: r.matricula || null, preCadastro: pdb.mapear(l, visao) });
+  }
+
+  // ---- descartar vários de uma vez, os que vieram pelo site (#338): POST /api/pre-cadastros/varios/descartar { itens: [{ id, versao }], motivo } ----
+  if (idBruto === "varios" && acao === "descartar" && visao) {
+    const r = await pdb.descartarVarios(pool, visao, { itens: corpo.itens, por: eu, motivo: corpo.motivo });
+    if (!r.sucesso) return responder(context, r.conflito ? 409 : r.proibido ? 403 : 200, { sucesso: false, mensagem: r.mensagem });
+    return responder(context, 200, { sucesso: true, descartados: r.descartados, ficaram: r.ficaram });
   }
 
   // ---- completar, aceitar, descartar (a secretaria local da congregação do pré-cadastro, ou a Geral) ----

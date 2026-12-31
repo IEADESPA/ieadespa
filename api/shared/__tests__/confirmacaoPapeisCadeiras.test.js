@@ -54,15 +54,15 @@ const ATOS = [
   ["encerrar uma cadeira", hAssentos, { metodo: "POST", ligado: { id: "8", acao: "encerrar" }, corpo: { motivoEncerramento: "Fim do mandato" } }]
 ];
 describe.each(ATOS)("%s pede a confirmação recente", (_nome, handler, pedido) => {
-  test.each([["sem nenhuma", () => geral()], ["com a de 11 minutos atrás", () => geral({ via: "CHAVE", em: Date.now() - 11 * MINUTO })], ["com a senha, na Geral (vale a chave)", () => geral({ via: "SENHA", em: Date.now() })]])(
+  test.each([["sem nenhuma", () => geral()], ["com a de 11 minutos atrás", () => geral({ via: "CHAVE", em: Date.now() - 11 * MINUTO })]])(
     "%s: 428, com o jeito de confirmar, e nada gravado", async (_q, token) => {
       const r = await chamar(handler, { ...pedido, token: token() });
       expect(r.status).toBe(428);
-      expect(r.body).toMatchObject({ sucesso: false, precisaFator: true, confirmarCom: "CHAVE" });
+      expect(r.body).toMatchObject({ sucesso: false, precisaFator: true, confirmarCom: "SENHA" });
       expect(gravou()).toHaveLength(0);
     });
-  test("com a confirmação recente, grava", async () => {
-    const r = await chamar(handler, { ...pedido, token: recente() });
+  test.each(["SENHA", "CHAVE"])("com a confirmação recente (%s), grava, também na Geral", async (via) => {
+    const r = await chamar(handler, { ...pedido, token: geral({ via, em: Date.now() }) });
     expect([200, 201]).toContain(r.status);
     expect(r.body.sucesso).toBe(true);
     expect(gravou().length).toBeGreaterThan(0);
@@ -100,11 +100,11 @@ describe("a tela pede a confirmação e repete o pedido", () => {
   function casca(confirma) {
     const idas = [];
     const ctx = vm.createContext({ authToken: "antigo", ultimaRecusa: null, mostrarToast() {}, mensagemPadraoDaRecusa: () => "", Date,
-      confirmarFatorAgora: async (com) => { idas.push(`confirmar:${com}`); if (confirma) ctx.authToken = "novo"; return confirma; },
+      confirmarFatorAgora: async () => { idas.push("confirmar"); if (confirma) ctx.authToken = "novo"; return confirma; },
       fetch: async (url, o) => {
         idas.push(`${o.method} ${url} ${o.headers["x-auth-token"]} ${o.body}`);
         const ok = o.headers["x-auth-token"] === "novo";
-        const corpo = ok ? { sucesso: true } : { sucesso: false, precisaFator: true, confirmarCom: "CHAVE" };
+        const corpo = ok ? { sucesso: true } : { sucesso: false, precisaFator: true, confirmarCom: "SENHA" };
         const res = { ok, status: ok ? 200 : 428, json: async () => corpo, clone: () => ({ json: async () => corpo }) };
         return res;
       } });
@@ -115,7 +115,7 @@ describe("a tela pede a confirmação e repete o pedido", () => {
     const c = casca(true);
     const r = await c.pedir("/api/catalogos/papeis", { method: "POST", body: "{\"id\":9}" });
     expect(r.status).toBe(200);
-    expect(c.idas).toEqual(["POST /api/catalogos/papeis antigo {\"id\":9}", "confirmar:CHAVE", "POST /api/catalogos/papeis novo {\"id\":9}"]);
+    expect(c.idas).toEqual(["POST /api/catalogos/papeis antigo {\"id\":9}", "confirmar", "POST /api/catalogos/papeis novo {\"id\":9}"]);
   });
   test("desistiu: nada se repete, e a tela recebe a recusa", async () => {
     const c = casca(false);

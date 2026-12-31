@@ -1,10 +1,10 @@
 // AuthEntrar (login novo, issue #120, 03/12/2026) — a PORTA ÚNICA de entrada: o membro e a liderança, pela matrícula e a senha própria.
 // Substitui o MembroEntrar (matrícula + PIN) e o LoginSecretaria (senha do cargo + código por e-mail). Decisão do responsável (03/12/2026): uma senha própria,
-// que o navegador guarda; o aparelho fica lembrado; nada de código por e-mail; na Geral, a chave do aparelho depois da senha.
+// que o navegador guarda; o aparelho fica lembrado; nada de código por e-mail. Desde 29/12/2026 (#320) a senha certa abre a sessão
+// para qualquer cargo, em qualquer aparelho.
 //
-// POST /api/auth/entrar -> { matricula, senha, lembrar }
+// POST /api/auth/entrar -> { matricula, senha, lembrar, aparelho }   (`aparelho`: o id deste navegador, para o aviso de aparelho novo: shared/aparelhoNovo.js)
 //   { sucesso, token, ... }                         a sessão (membro ou liderança); com `lembrar`, o cookie do aparelho (shared/aparelhoLembrado.js)
-//   { sucesso, segundoFator: "chave"|"cadastrar", bilhete, opcoes }   a Geral: a chave do aparelho (ou o cadastro da 1ª), em auth/segundo-fator
 //   { sucesso, criarSenha: "PIN"|"PROVISORIA"|"FRACA", bilhete }     a passagem: a senha certa, mas só para criar a própria (auth/criar-senha)
 //   { sucesso: false, mensagem }                     UMA resposta só para matrícula inexistente, fora do rol, sem senha, senha errada e pessoa bloqueada
 //

@@ -43,6 +43,7 @@ function conferir(texto, nomesCongregacoes, hojeISO) {
   }
   return {
     total: resumo.total, novas: resumo.novas, problemas: resumo.problemas, numeroNovo: resumo.numeroNovo, possivelRepetida: resumo.possivelRepetida,
+    ...(resumo.situacoes ? { situacoes: resumo.situacoes } : {}),
     colunas: resumo.colunas, avisosGerais: resumo.avisosGerais, porCodigo, linhasDoCodigo, congregacoesSemPar: [...semPar.entries()].sort((a, b) => b[1] - a[1])
   };
 }
@@ -52,6 +53,10 @@ function linhasDaTela({ arquivo, codificacao, bytes }, r) {
   const linhas = [`arquivo: ${path.basename(arquivo)} (${codificacao}${bytes == null ? "" : `, ${bytes.toLocaleString("pt-BR")} bytes`})`];
   if (r.erro) return [...linhas, `A PRÉVIA RECUSARIA O ARQUIVO: ${r.erro}`];
   linhas.push(`pessoas: ${r.total} · entram: ${r.novas} · ficam de fora: ${r.problemas} · com a próxima matrícula: ${r.numeroNovo} · possíveis repetidas: ${r.possivelRepetida}`);
+  if (r.situacoes) {
+    const s = r.situacoes;
+    linhas.push(`já completas: ${s.emComunhao} em comunhão, ${s.semComunhao} sem comunhão, ${s.congregados} congregados · a completar: ${s.aCompletar}`);
+  }
   for (const a of r.avisosGerais || []) linhas.push(`aviso geral: ${typeof a === "string" ? a : JSON.stringify(a)}`);
   linhas.push("por motivo (linhas do arquivo, até 15):");
   for (const [c, n] of Object.entries(r.porCodigo).sort((a, b) => b[1] - a[1])) linhas.push(`  ${String(n).padStart(6)}  ${c} — ${regras.PROBLEMAS[c] || regras.AVISOS[c] || ""} [${r.linhasDoCodigo[c].join(", ")}]`);

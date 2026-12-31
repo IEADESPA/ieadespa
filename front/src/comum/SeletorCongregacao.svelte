@@ -1,5 +1,6 @@
 <!-- O seletor "Trocar de congregação", a peça comum (rodada 20, "r20-seletor", versão final; a resposta 7 de 26/11/2026). Área primeiro, depois a
-     congregação: procurar uma área mostra as congregações dela; pode-se procurar a congregação direto; as que precisam aparecem primeiro.
+     congregação: procurar uma área mostra as congregações dela; pode-se procurar a congregação direto; a ordem é a do número (a #332, 30/12/2026), e as que precisam ficam
+     com a marca, no lugar delas.
      - A Tesouraria Geral: as áreas à esquerda, o resultado à direita. A área: procura só nas suas (com as recentes). A congregação: o cadeado
        "A sua congregação", sem trocar (o painel só explica).
      - O painel abre por cima da tela, embaixo do botão; no celular, cobre a tela ("Trocar de congregação" na barra do alto).
@@ -10,6 +11,7 @@
   import Icone from "./Icone.svelte";
   import { sobreposta } from "./tela.svelte";
   import { partesRealce, semAcento } from "./formato";
+  import { porNumero } from "./ordem";
   import type { CongregacaoDoSeletor, TomSituacao } from "./tipos";
 
   interface Props {
@@ -29,7 +31,6 @@
   let { nivel, rotulo, congregacoes, atual, semEscolha, celular, aberto = $bindable(false), onescolher }: Props = $props();
 
   const VISIVEIS = 6;
-  const ORDEM: Record<TomSituacao, number> = { atraso: 0, pend: 1, ok: 2 };
   const CHAVE_RECENTES = "ieadespa.seletor.recentes";
   const SEM_AREA = "Sem área";
 
@@ -42,9 +43,8 @@
 
   const tom = (c: CongregacaoDoSeletor): TomSituacao => c.situacao?.tom ?? "ok";
   const precisa = (c: CongregacaoDoSeletor): boolean => tom(c) !== "ok";
-  /** a de agora primeiro (o desenho), depois as que precisam, depois pelo nome */
-  const porPrecisa = (a: CongregacaoDoSeletor, b: CongregacaoDoSeletor): number =>
-    Number(b.id === atual) - Number(a.id === atual) || ORDEM[tom(a)] - ORDEM[tom(b)] || a.nome.localeCompare(b.nome, "pt-BR");
+  /** a de agora no alto (o desenho); as outras, só pelo número */
+  const naOrdem = (a: CongregacaoDoSeletor, b: CongregacaoDoSeletor): number => Number(b.id === atual) - Number(a.id === atual) || porNumero(a, b);
   const areaDe = (c: CongregacaoDoSeletor): string => c.area ?? SEM_AREA;
 
   const atualC = $derived(congregacoes.find((c) => c.id === atual) ?? null);
@@ -53,7 +53,7 @@
   const areas = $derived.by(() => {
     const m = new Map<string, CongregacaoDoSeletor[]>();
     for (const c of congregacoes) { const a = areaDe(c); m.set(a, [...(m.get(a) ?? []), c]); }
-    return [...m.entries()].map(([nome, lista]) => ({ nome, lista })).sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR", { numeric: true }));
+    return [...m.entries()].map(([nome, lista]) => ({ nome, lista })).sort(porNumero);
   });
   const minhaArea = $derived(nivel === "area" ? (congregacoes[0]?.area ?? SEM_AREA) : null);
 
@@ -63,11 +63,12 @@
   const procurandoCongregacao = $derived(!!t && !areaProcurada);
   const areaAgora = $derived(areaProcurada?.nome ?? areaEscolhida);
 
-  const encontradas = $derived(procurandoCongregacao ? congregacoes.filter((c) => semAcento(c.nome).includes(t)).sort(porPrecisa) : []);
-  const daArea = $derived((areaAgora ? congregacoes.filter((c) => areaDe(c) === areaAgora) : [...congregacoes]).sort(porPrecisa));
+  const encontradas = $derived(procurandoCongregacao ? congregacoes.filter((c) => semAcento(c.nome).includes(t)).sort(naOrdem) : []);
+  const daArea = $derived((areaAgora ? congregacoes.filter((c) => areaDe(c) === areaAgora) : [...congregacoes]).sort(naOrdem));
   const lista = $derived(procurandoCongregacao ? encontradas : daArea);
   const mostradas = $derived(procurandoCongregacao || todas ? lista : lista.slice(0, VISIVEIS));
   const resto = $derived(lista.slice(mostradas.length));
+  const pendentes = $derived(resto.filter(precisa).length);
   const listaRecentes = $derived(nivel === "area" && procurandoCongregacao
     ? recentes.map((id) => congregacoes.find((c) => c.id === id)).filter((c): c is CongregacaoDoSeletor => !!c && !encontradas.includes(c)).slice(0, 3) : []);
   const escolhiveis = $derived([...mostradas, ...listaRecentes]);
@@ -81,7 +82,7 @@
       return `${quantas} com “${termo.trim()}”${encontradas.length ? `, em ${n(emAreas, "área", "áreas")}` : ""}`;
     }
     const onde = nivel === "area" ? minhaArea : areaAgora ?? "A Igreja toda";
-    return `${onde} · ${n(daArea.length, "congregação", "congregações")} · as que precisam primeiro`;
+    return `${onde} · ${n(daArea.length, "congregação", "congregações")} · pelo número`;
   });
   const trilha = $derived.by((): { rotulo: string; ir?: () => void }[] => {
     const raiz = nivel === "area" ? { rotulo: minhaArea ?? "", ir: limpar } : { rotulo: "Igreja toda", ir: () => { termo = ""; areaEscolhida = null; } };
@@ -233,7 +234,7 @@
         <span class="cab">{cabecalho}</span>
         {#each mostradas as c, i (c.id)}{@render linhaCongregacao(c, i, procurandoCongregacao && nivel === "geral")}{/each}
         {#if resto.length}
-          <button type="button" class="mais" onclick={() => (todas = true)}>e mais {resto.length}{resto.every((c) => !precisa(c)) ? " em dia" : ""} ›</button>
+          <button type="button" class="mais" onclick={() => (todas = true)}>e mais {resto.length}{pendentes ? ` · ${n(pendentes, "precisa", "precisam")} de atenção` : " em dia"} ›</button>
         {/if}
         {#if listaRecentes.length}
           <span class="cab recentes">Recentes</span>

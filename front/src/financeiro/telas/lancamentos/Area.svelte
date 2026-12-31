@@ -6,6 +6,7 @@
 <script lang="ts">
   import Icone from "../../../comum/Icone.svelte";
   import type { AreaLancamentos, CongregacaoDaArea } from "../../tipos";
+  import { faixaDoBloco } from "../../blocos";
   import { emReais, folhaTxt, nomeDoMes, quandoCurto } from "../../lancamentos";
 
   interface Props { celular: boolean; area: AreaLancamentos; onver: (id: number) => void }
@@ -18,7 +19,7 @@
   const lista = $derived(agora === "meu" ? precisam : area.congregacoes);
   let todasEmDia = $state(false);
 
-  const blocoAgora = (c: CongregacaoDaArea): string => (c.agora ? `${folhaTxt(c.agora.bloco)} · na ${folhaTxt(c.agora.folha)}` : "—");
+  const blocoAgora = (c: CongregacaoDaArea): string => (c.agora ? `${faixaDoBloco(c.agora.bloco)} · na ${folhaTxt(c.agora.folha)}` : "—");
 </script>
 
 {#snippet filtros()}

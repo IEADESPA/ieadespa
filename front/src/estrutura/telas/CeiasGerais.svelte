@@ -12,7 +12,7 @@
   import Etiq from "../partes/Etiq.svelte";
   import Linha from "../partes/Linha.svelte";
   import Lapis from "../partes/Lapis.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";

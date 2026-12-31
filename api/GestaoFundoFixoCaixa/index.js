@@ -15,6 +15,7 @@ const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const tesouraria = require("../shared/tesouraria");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 const STATUS = ["ATIVO", "ENCERRADO"];
 
@@ -43,7 +44,7 @@ module.exports = async function (context, req) {
   `;
 
   if (req.method === "GET" && !id) {
-    const result = await pool.request().query(`${SELECT_BASE} ORDER BY c.Nome`);
+    const result = await pool.request().query(`${SELECT_BASE} ORDER BY ${ordemPorNumero("c")}`);
     const fundos = result.recordset.filter(f => auth.estaNoEscopo(usuario, f.congregacaoNome));
     for (const fundo of fundos) fundo.saldoAtual = await tesouraria.saldoFundoFixo(pool, sql, fundo.fundoId);
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: fundos };

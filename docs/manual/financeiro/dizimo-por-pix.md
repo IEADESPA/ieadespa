@@ -15,11 +15,10 @@ Em **Minha vida na igreja › Meus dízimos**.
    para onde vai o Pix.
 2. Toque em **Informar à tesouraria**.
 
-Vale o Pix deste mês ou do anterior, nunca depois de hoje e nunca de 2026 (o de 2026 já está no saldo de abertura).
+Vale o Pix deste mês ou do anterior, nunca depois de hoje e nunca de 2026 (o sistema novo começa em 01/01/2027).
 
 Em **Os meus dízimos por Pix**, cada Pix mostra os 3 passos: **Informado**, **Recibo de papel** e **Conferido no
-extrato**. Quando a tesouraria liga o Pix à folha, aparece o número do recibo e do bloco (por exemplo, "recibo nº 70.097
-· bloco 1.401"). O 3º passo, "Conferido no extrato", ainda não anda: ele vem quando o extrato da conta geral entrar no
+extrato**. Quando a tesouraria liga o Pix à folha, aparece o número do recibo (por exemplo, "recibo nº 70.097"). O 3º passo, "Conferido no extrato", ainda não anda: ele vem quando o extrato da conta geral entrar no
 sistema.
 
 Se a tesouraria não confirmar o Pix, ele aparece como **Não confirmado pela tesouraria**, com o motivo, e o membro recebe
@@ -34,7 +33,7 @@ congregação não fez e trouxe o bloco.
 1. Toque em **Ligar agora** (no celular, **Ligar**). Abre **Dízimos por Pix dos membros**.
 2. Escolha o Pix na lista.
 3. Escreva o recibo na **próxima folha em branco do bloco de papel** e digite o número dela em **O número da folha do
-   recibo de papel**. O sistema confere na hora e mostra, por exemplo, "livre · bloco 1.401".
+   recibo de papel**. O sistema confere na hora e mostra, por exemplo, "livre · bloco 70.051 a 70.100".
 4. Toque em **Ligar à folha** (com o número). A folha fica reservada para o Pix.
 5. Ligados todos, toque em **Ver a planilha**. A folha reservada vem preenchida (o nome com o chip **Pix ligado**,
    Dízimo, Pix e o valor); só o "Referente a" se escolhe. Salve a planilha como sempre.
@@ -56,7 +55,7 @@ de papel. A área só acompanha.
 
 - **A irmã Joana Exemplo fez um Pix de R$ 350,00 no domingo, 03/01/2027, às 19h40:** em Meus dízimos, ela informa o valor
   e "03/01, 19h40". Na segunda, a tesoureira Ana Modelo vê o aviso, escreve o recibo na folha 70.097 do bloco, digita
-  70.097 e liga. Joana passa a ver "recibo nº 70.097 · bloco 1.401".
+  70.097 e liga. Joana passa a ver "recibo nº 70.097".
 - **O irmão Pedro Teste fez o Pix e, no culto, entregou o mesmo dízimo em dinheiro:** a tesouraria exclui o Pix com o
   motivo "entregou também em espécie, folha 70.102". Pedro recebe o aviso.
 - **A tesouraria ligou o Pix de Joana na folha 70.098, mas o recibo foi escrito na 70.097:** desliga com o motivo "folha

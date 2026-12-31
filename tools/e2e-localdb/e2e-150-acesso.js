@@ -1,8 +1,8 @@
 // e2e-150-acesso.js — as regras de entrada no sistema contra o SQL Server de verdade (ramo v10-acesso-ajustes, 24/11/2026). Monta o próprio cenário sobre
 // a base cenario-500 (`BASE=cenario-500 bash rodar.sh roteiro e2e-150-acesso.js`). Desde a #205 (18/12/2026), no login novo da #120 (03/12/2026): a porta
 // única auth/entrar (matrícula e a senha própria, de membro e de liderança) no lugar do LoginSecretaria e do MembroEntrar, que respondem 410; a senha
-// provisória da Secretaria no lugar do PIN provisório; na Geral, a etapa da chave do aparelho no lugar do código por e-mail. Cobre:
-//   1. a entrada (a senha e a etapa da chave da Geral) só para quem está ATIVO no rol de membros;
+// provisória da Secretaria no lugar do PIN provisório; na Geral, a senha basta (#320), no lugar do código por e-mail. Cobre:
+//   1. a entrada só para quem está ATIVO no rol de membros;
 //   2. a senha provisória gerada pela Secretaria segue a regra de PESSOA (congregação e Extensão da Tenda);
 //   3. o fim do acesso (medida cautelar e vacância) gravado com o dia de Brasília (shared/dataBrasilia.js), a mesma régua do login;
 //   4. o freio de tentativas sem acerto por conexão na entrada (IPv4 e rede /64 do IPv6), com a trilha;
@@ -24,7 +24,7 @@ const SENHA_ERRADA = "Senha-Errada#2026";
 let ipSeq = 1;
 const novoIp = () => `177.150.${Math.floor(ipSeq / 250)}.${(ipSeq++ % 250) + 1}`;
 const cab = (ip) => ({ "x-forwarded-for": `${ip}:5000, 40.70.146.136:6000`, "user-agent": "roteiro-e2e" });
-const ORIGEM_APP = { origin: "http://localhost:4280" };   // a origem do aplicativo no ambiente de teste (a chave do aparelho confere a origem)
+const ORIGEM_APP = { origin: "http://localhost:4280" };   // a origem do aplicativo no ambiente de teste
 const entrar = (matricula, senha, headers) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula, senha }, headers });
 const login = (matricula, senha, ip = novoIp()) => entrar(matricula, senha, cab(ip));
 const gerarPin = (token, membroId) => chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token, corpo: { membroId }, headers: cab(novoIp()) });
@@ -109,19 +109,12 @@ async function principal() {
   const deVolta = await login(ID.inativado, SENHA);
   ok(deVolta.body && deVolta.body.sucesso === true, "de volta a ATIVO: entra de novo");
 
-  console.log("   a etapa da chave da Geral relê a situação (o código por e-mail acabou: 410, no e2e-500)");
-  const segundaEtapa = (acao, bilhete) => chamarRota("SegundoFator/index.js", { metodo: "POST", binding: { acao }, corpo: { bilhete, resposta: { id: "x" }, apelido: "Roteiro" },
-    headers: { ...cab(novoIp()), ...ORIGEM_APP } });
-  const etapa1 = await entrar(ID.geral, SENHA, { ...cab(novoIp()), ...ORIGEM_APP });
-  ok(etapa1.body && etapa1.body.sucesso === true && etapa1.body.segundoFator === "cadastrar" && typeof etapa1.body.bilhete === "string" && !etapa1.body.token,
-    "a Geral: a senha certa abre só a etapa da chave (bilhete; a 1ª chave se cadastra ali)", JSON.stringify(etapa1.body).slice(0, 160));
-  const valeAntes = await segundaEtapa("cadastro/opcoes", etapa1.body && etapa1.body.bilhete);
-  ok(valeAntes.status === 200 && valeAntes.body.sucesso === true && valeAntes.body.opcoes, "com a pessoa ATIVA, o bilhete vale (as opções do cadastro da chave)", `${valeAntes.status}`);
+  console.log("   a Geral segue a mesma regra: a senha basta, e só para quem está ATIVO (#320)");
+  const eGeral = await entrar(ID.geral, SENHA, { ...cab(novoIp()), ...ORIGEM_APP });
+  ok(eGeral.body && eGeral.body.sucesso === true && typeof eGeral.body.token === "string" && !eGeral.body.segundoFator, "a Geral ATIVA entra com a senha", JSON.stringify(eGeral.body).slice(0, 160));
   await q("UPDATE MembroReferencia SET Status = 'INATIVO' WHERE MembroId = @m", { m: ID.geral });
-  for (const acao of ["chave/opcoes", "chave", "cadastro/opcoes", "cadastro"]) {
-    const r = await segundaEtapa(acao, etapa1.body && etapa1.body.bilhete);
-    ok(r.status === 401 && !(r.body && r.body.token), `etapa da chave (${acao}) de quem saiu do rol ativo: 401, sem sessão`, `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
-  }
+  const eForaDoRol = await entrar(ID.geral, SENHA, { ...cab(novoIp()), ...ORIGEM_APP });
+  ok(!eForaDoRol.body.token && JSON.stringify(eForaDoRol.body) === JSON.stringify(naoExiste.body), "a Geral que saiu do rol ativo: a mesma recusa de quem não existe, sem sessão", JSON.stringify(eForaDoRol.body).slice(0, 160));
   await q("UPDATE MembroReferencia SET Status = 'ATIVO' WHERE MembroId = @m", { m: ID.geral });
 
   // ------------------------------------------------------------------------------------------------------------------

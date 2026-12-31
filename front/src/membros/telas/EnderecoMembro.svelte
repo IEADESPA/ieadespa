@@ -199,27 +199,25 @@
   <Estado tipo="carregando" linhas={5} />
 {:else if !pode}
   <Estado tipo="vazio" texto={motivo || "Você não muda o endereço desta ficha."} />
-{:else if celular}
-  <div class="endereco celular">
-    {@render campos()}
-    {@render mapa(362, 150)}
-    {@render aviso()}
-    <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={gravando} desligado={!mudouEndereco && !arrastou} onclick={() => void salvar()}>Salvar o endereço</Botao>
-  </div>
 {:else}
-  <div class="endereco">
-    <Cabecalho titulo={`${nomeCurto} · endereço`} sub={`ficha do membro · o bairro conta para o mapa da área e da Geral · ${hoje}`}>
+  <div class="endereco" class:celular>
+    {#if !celular}<Cabecalho titulo={`${nomeCurto} · endereço`} sub={`ficha do membro · o bairro conta para o mapa da área e da Geral · ${hoje}`}>
       {#snippet acoes()}
         <Botao tipo="linha" icone="voltar" desligado={gravando} onclick={() => voltar({ tela: "ficha", id, secao: "dados" })}>Cancelar</Botao>
         <Botao tipo="ouro" icone="check" ocupado={gravando} desligado={!mudouEndereco && !arrastou} onclick={() => void salvar()}>Salvar o endereço</Botao>
       {/snippet}
-    </Cabecalho>
-    <div class="dois" class:so-um={!alfinete}>
-      <Cartao titulo="Endereço">
+    </Cabecalho>{/if}
+    <!-- os campos ficam num lugar só, nos dois desenhos: trocar de desenho não os monta de novo (#319) -->
+    <div class={celular ? "solto" : "dois"} class:so-um={!alfinete}>
+      <Cartao titulo="Endereço" solto={celular}>
         {#snippet direita()}<span class="etiq ouro">editando</span>{/snippet}
-        <div class="pilha">{@render campos()}</div>
+        <div class={celular ? "solto" : "pilha"}>{@render campos()}</div>
       </Cartao>
-      {#if alfinete}
+      {#if celular}
+        {@render mapa(362, 150)}
+        {@render aviso()}
+        <Botao tipo="ouro" icone="check" tam="grande" largo ocupado={gravando} desligado={!mudouEndereco && !arrastou} onclick={() => void salvar()}>Salvar o endereço</Botao>
+      {:else if alfinete}
         <Cartao titulo="O alfinete da casa">
           {#snippet direita()}<span class="etiq azul">só a congregação vê</span>{/snippet}
           {@render mapa(432, 330)}
@@ -233,6 +231,7 @@
 <style>
   .endereco { display: flex; flex-direction: column; gap: 14px; }
   .celular { gap: 10px; }
+  .solto { display: contents; }
   .dois { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 14px; align-items: start; }
   .dois.so-um { grid-template-columns: minmax(0, 560px); }
   @media (max-width: 900px) { .dois { grid-template-columns: minmax(0, 1fr); } }

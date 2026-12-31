@@ -15,6 +15,7 @@ const regras = require("./estruturaTermo");
 const G = require("./estruturaTermosGuardados");
 const { lugaresDoNivel, papeisDaGeral } = require("./estruturaDb");
 const { registrarAuditoriaEmLoteNaTransacao } = require("./auditoria");
+const { porNumero } = require("./ordemCongregacoes");
 
 const POR_PAGINA = 50;
 const LIMITE = 20000;   // a guarda é de 5 anos: uns 330 termos por ano na igreja toda
@@ -115,7 +116,7 @@ function daArea({ congs, areas }, linhas, hoje) {
     const doLugar = linhas.filter((l) => l._cong === c.id);
     const { areaHoje, ...resto } = c;
     return { ...resto, porAno: conta(doLugar), obs: obs(doLugar, c.fechadaEm, c.id, areaHoje) };
-  }).sort((a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || porNome(a.nome, b.nome));
+  }).sort(porNumero);
   const diretorias = areas.map((a) => { const doLugar = linhas.filter((l) => l._area === a.id); return { areaId: a.id, nome: a.nome, porAno: conta(doLugar), obs: obs(doLugar, null) }; });
   return {
     vista: "area", nome: areas.length === 1 ? areas[0].nome : `${areas.length} áreas`, anos,
@@ -128,7 +129,7 @@ function daArea({ congs, areas }, linhas, hoje) {
 function daGeral(linhas, hoje, pedido) {
   const anoAtual = Number(hoje.slice(0, 4));
   const passado = linhas.filter((l) => l.ano === anoAtual - 1);
-  const filtradas = G.filtrar(linhas, pedido).sort((a, b) => b.ano - a.ano || porNome(a.onde, b.onde) || porCargo(a, b));
+  const filtradas = G.filtrar(linhas, pedido).sort((a, b) => b.ano - a.ano || porNumero({ numero: a._congNumero, nome: a.onde }, { numero: b._congNumero, nome: b.onde }) || porCargo(a, b));
   const inicio = (pedido.pagina - 1) * POR_PAGINA;
   return {
     vista: "geral", anos: [...new Set(linhas.map((l) => l.ano))].sort((a, b) => b - a), anoAtual,

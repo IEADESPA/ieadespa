@@ -22,7 +22,7 @@ const alvoDe = (l, lug, caso) => {
   const subiu = caso.tipo === "novo2" && caso.subiu ? caso.subiu : null;
   const quem = subiu ? `${vago.ehEla(subiu.sexo, subiu.nome) ? "a" : "o"} ${String(subiu.nome || "").trim().split(/\s+/)[0]}` : null;
   return { cargoId: l.cargoId, posicao: l.posicao, lugarTipo: lug.tipo, lugarId: lug.id, rotulo: l.rotulo, lugarNome: lug.nome, vagoDesde: l.vagoDesde ?? null,
-    ...(quem ? { subiu: quem } : {}), ...(l.proximo ? { jaPosto: true } : {}) };
+    ...(quem ? { subiu: quem } : {}), ...regras.jaPostoNoAlvo(l, lug.tipo) };
 };
 
 // GET estrutura/vagos: { nivel, onde, numeros, linhas, lugares } — o local (as congregações dele), a área (as áreas que alcança inteiras, a diretoria delas e as

@@ -19,6 +19,7 @@ const { areaNoEscopo } = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { ehGeral } = require("./escopoRotas");
 const avisos = require("./estruturaPedidosAvisos");
+const { porNumero } = require("./ordemCongregacoes");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quando = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -388,7 +389,7 @@ async function cultosDaArea(pool, visao, areaIdRota) {
     const l = porCong.get(c.CongregacaoId) || { pendentes: 0, aceito: null };
     return { id: c.CongregacaoId, nome: c.Nome, numero: c.Numero === null || c.Numero === undefined ? null : Number(c.Numero), acrescentados: nAcresc.get(c.CongregacaoId) || 0,
       pendentes: l.pendentes, aceito: l.aceito };
-  }).sort((x, y) => (x.numero ?? 99999) - (y.numero ?? 99999) || String(x.nome).localeCompare(String(y.nome), "pt-BR"));
+  }).sort(porNumero);
   return { area: { id: a.AreaId, nome: a.Nome }, congregacoes: lista };
 }
 

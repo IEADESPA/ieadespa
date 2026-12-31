@@ -1,6 +1,6 @@
 // FASE 10, módulo 3 (Estrutura), F10 — as regras puras das áreas e dos números (desenho aprovado: r35-igrejas, r35-mudar; respostas dele de 23/11):
 // o próximo número (o de abertura: a Sede é a 1, a ordem é pelo número), o endereço da página no site, o "CEP e número" do formulário, o ponto de culto
-// novo, a numeração que desce quando uma congregação fecha (o histórico guarda o número de cada época) e o nome que o passado guarda.
+// novo, o número da congregação (a coluna ou o nome) e o nome que o passado guarda.
 const R = require("../estruturaIgrejas");
 
 describe("o próximo número de abertura", () => {
@@ -89,15 +89,15 @@ describe("o ponto de culto (r35Ponto)", () => {
   });
 });
 
-describe("a numeração que desce (r35Numeros)", () => {
-  const congs = [{ id: 1, nome: "Sede", numero: 1 }, { id: 7, nome: "Vila Nova", numero: 7 }, { id: 13, nome: "São Jorge", numero: 13 },
-    { id: 15, nome: "Bela Vista", numero: 15 }, { id: 46, nome: "Nova Carajás", numero: 46 }, { id: 99, nome: "Sem número", numero: null }];
-  test("fecha a 12: as que vêm depois descem um número, em ordem; as de antes e as sem número não mudam", () => {
-    expect(R.renumeracao(congs, 12)).toEqual([{ id: 13, nome: "São Jorge", de: 13, para: 12 }, { id: 15, nome: "Bela Vista", de: 15, para: 14 },
-      { id: 46, nome: "Nova Carajás", de: 46, para: 45 }]);
+describe("o número da congregação (#332)", () => {
+  test("a regra única: a coluna; sem ela, até 4 algarismos e hífen no começo do nome; sem nenhum, sem número", () => {
+    const de = (nome, numero) => R.numeroDaCongregacao({ nome, numero });
+    expect([de("11 - Sinai", 7), de("11 - Nova Jerusalém", null), de(" 3-Monte Sião"), de("0011-Sinai"), de("11 - Sinai", undefined)]).toEqual([7, 11, 3, 11, 11]);
+    for (const nome of ["11111 - Sinai", "3ª Igreja", "11 – Sinai", "12 de Outubro", "0 - Zero", "Monte Sião", "", null, undefined]) expect(de(nome, null)).toBeNull();
   });
-  test("fecha a que não tem número: ninguém desce", () => {
-    expect(R.renumeracao(congs, null)).toEqual([]);
+  test("o nome sem o número", () => {
+    expect(R.nomeSemNumero("12 - Monte Belo")).toBe("Monte Belo");
+    expect(R.nomeSemNumero("12 de Outubro")).toBe("12 de Outubro");
   });
 });
 
@@ -126,12 +126,6 @@ describe("mudar de área (r35Mudar) e fechar ou juntar (r35Juntar)", () => {
       .toEqual({ status: 409, mensagem: "Vila Nova também está marcada para fechar em 10/03/2027. Escolha outra." });
     expect(R.conferirFechamento({ id: 12, recebe, vaiReceber: { nome: "Sião II", em: "2027-03-10" } }))
       .toEqual({ status: 409, mensagem: "Esta congregação vai receber Sião II em 10/03/2027. Desmarque aquele fechamento antes." });
-  });
-  test("a numeração desce na ordem certa: o dia do fechamento primeiro; no mesmo dia, o número maior antes", () => {
-    const fechamentos = [{ mudancaId: 1, em: "2027-03-05", numero: 12 }, { mudancaId: 2, em: "2027-02-28", numero: 12 },
-      { mudancaId: 3, em: "2027-02-28", numero: 20 }, { mudancaId: 4, em: "2027-02-28", numero: null }];
-    expect(R.ordemDosFechamentos(fechamentos).map((f) => f.mudancaId)).toEqual([3, 2, 4, 1]);
-    expect(fechamentos.map((f) => f.mudancaId)).toEqual([1, 2, 3, 4]);
   });
   test("o nome que o passado guarda: 'Monte Sião (nº 12, fechada em 28/02/2027)'", () => {
     expect(R.nomeDoPassado({ nome: "Monte Sião", numero: 12, fechadaEm: "2027-02-28" })).toBe("Monte Sião (nº 12, fechada em 28/02/2027)");

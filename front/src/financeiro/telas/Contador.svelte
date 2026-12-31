@@ -5,8 +5,8 @@
        ECD, da ECF e das demonstrações) e o botão de mandar, que abre o resumo: a prévia do resultado do período, o que vai no pacote e "Mandar ao
        contador", que baixa a planilha e anota "mandado em dd/mm por fulano" (sem e-mail: ela mesma manda ao escritório). "Baixar o que já está
        pronto" baixa a planilha sem anotar nada.
-     - A área: o que falta de cada congregação no ano (o seletor e a linha abrem uma); a congregação: o que falta dela. Só o que o sistema guarda
-       (os relatórios e os repasses); as notas das despesas, a conta e os bens dizem "ainda não no sistema" (a #137).
+     - Só a Tesouraria Geral vê esta tela (a observação dele na r38, 18/12/2026, #137): a área e a congregação não têm mais "o que falta para o
+       contador"; a congregação vê o que é dela em "Saídas" e no caixa. O servidor recusa os outros níveis.
      No celular, o que o notebook tem, empilhado (a regra dele de 11/12, #163: toda função do notebook vai ao celular): o ano no alto; na Geral,
      depois de mandar, o baixar, o escritório e o ano passado; o resumo com as abas em pílulas. Os textos e a planilha estão em
      ../contador.ts; o servidor monta os números. -->
@@ -17,30 +17,23 @@
   import Escolha from "../../comum/Escolha.svelte";
   import Estado from "../../comum/Estado.svelte";
   import Icone from "../../comum/Icone.svelte";
-  import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
-  import type { CongregacaoDoSeletor } from "../../comum/tipos";
-  import { barra, soVeOFinanceiro } from "../estado.svelte";
-  import { ABA_DO_RESULTADO, ABAS_DO_RESUMO, AVISO_DO_RESUMO, abaAindaNao, anotarEntrega, anotarMandado, avisoDasCongregacoes, baixarPlanilha, barraDoMes, botaoMandar,
-    ehDaGeral, etiquetaDoPacote, guardarEscritorio, ITENS_DO_PACOTE, lerContador, lerPacote, lerResumo, linhaDaArea, linhasDaCongregacao, linhasDoAnoPassado, mandadoTexto,
-    marcosDoAno, notaDaArea, notaDosRefeitos, ordemDaArea, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDaFalta, tituloDoAno, tituloDoResultadoCelular,
+  import { soVeOFinanceiro } from "../estado.svelte";
+  import { ABA_DO_RESULTADO, ABAS_DO_RESUMO, AVISO_DO_RESUMO, abaAindaNao, anotarEntrega, anotarMandado, baixarPlanilha, barraDoMes, botaoMandar,
+    etiquetaDoPacote, guardarEscritorio, ITENS_DO_PACOTE, lerContador, lerPacote, lerResumo, linhasDoAnoPassado, mandadoTexto,
+    marcosDoAno, notaDosRefeitos, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDoAno, tituloDoResultadoCelular,
     totalDoResultado, type TomDoContador } from "../contador";
   import { emReais } from "../lancamentos";
-  import type { AnoDoContador, ContadorDaGeral, ContadorDasCongregacoes, ItemEntregue, ResultadoDoPeriodo, ResumoDoContador, SituacaoDoPacote } from "../tipos";
+  import type { AnoDoContador, ContadorDaGeral, ItemEntregue, ResultadoDoPeriodo, ResumoDoContador, SituacaoDoPacote } from "../tipos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
-  const VISIVEIS = 6;
-
-  let dados = $state.raw<ContadorDaGeral | ContadorDasCongregacoes | null>(null);
+  let dados = $state.raw<ContadorDaGeral | null>(null);
   let resumo = $state.raw<ResumoDoContador | null>(null);
   let carregando = $state(true);
   let falha = $state("");
   let aviso = $state<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   let ano = $state<number | null>(null);
-  let congregacao = $state<number | null>(null);
-  let seletorAberto = $state(false);
-  let todas = $state(false);
   let aba = $state(ABA_DO_RESULTADO);
   /** quem só vê o Financeiro (#142) acompanha o ano e baixa o que está pronto: não manda ao contador nem anota */
   const soVe = soVeOFinanceiro();
@@ -52,22 +45,17 @@
   let anotando = $state<ItemEntregue | null>(null);
   let diaAnotado = $state("");
   let erroAnotar = $state("");
-  /** a situação de cada congregação no seletor da área (da última lista inteira) */
-  let situacoes = $state.raw<ReadonlyMap<number, CongregacaoDoSeletor["situacao"]>>(new Map());
   let pedido = 0;
 
   async function carregar(): Promise<void> {
     const n = ++pedido;
     carregando = true;
     falha = "";
-    const r = await lerContador({ ano, congregacao });
+    const r = await lerContador(ano);
     if (n !== pedido) return;
     carregando = false;
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     dados = r.dados;
-    if (!ehDaGeral(r.dados) && r.dados.nivel === "area" && !r.dados.umaSo) {
-      situacoes = new Map(r.dados.congregacoes.map((x) => [x.id, x.pendentes.length ? { texto: `${x.pendentes.length} sem fechar`, tom: "pend" as const } : { texto: "em dia", tom: "ok" as const }]));
-    }
   }
   $effect(() => { untrack(() => void carregar()); });
 
@@ -77,21 +65,6 @@
     resumo = null;
     void carregar();
   }
-  function escolherCongregacao(id: number | null): void {
-    seletorAberto = false;
-    congregacao = id;
-    todas = false;
-    void carregar();
-  }
-
-  $effect(() => {
-    const r = resumo, d = dados;
-    // o resumo não muda o caminho do alto (o desenho): volta-se pelo "Voltar"
-    if (r) barra.passo = null;
-    else if (d && !ehDaGeral(d) && d.nivel === "area" && d.umaSo) barra.passo = { rotulo: d.congregacoes[0]?.nome ?? "", voltar: () => escolherCongregacao(null) };
-    else barra.passo = null;
-  });
-  $effect(() => () => { barra.passo = null; });
 
   // ---- a Geral: o resumo, a planilha e mandar ----
   async function abrirResumo(): Promise<void> {
@@ -126,7 +99,7 @@
 
   // ---- a Geral: o escritório e o ano passado ----
   function editarEscritorio(): void {
-    const e = dados && ehDaGeral(dados) ? dados.escritorio : null;
+    const e = dados?.escritorio;
     campoEscritorio = e?.escritorio ?? "";
     campoContador = e?.contador ?? "";
     erroEscritorio = "";
@@ -151,7 +124,7 @@
   }
   async function salvarAnotacao(ev: SubmitEvent): Promise<void> {
     ev.preventDefault();
-    if (!dados || !ehDaGeral(dados) || !anotando || ocupado) return;
+    if (!dados || !anotando || ocupado) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(diaAnotado)) { erroAnotar = "Escolha o dia."; return; }
     ocupado = "anotar";
     const r = await anotarEntrega({ ano: dados.anoPassado.ano, item: anotando, dia: diaAnotado });
@@ -354,59 +327,6 @@
   {/if}
 {/snippet}
 
-{#snippet seletor(d: ContadorDasCongregacoes)}
-  {#if d.nivel === "local"}
-    {@const c = d.congregacoes[0]}
-    {#if c}<SeletorCongregacao nivel="local" rotulo="A sua congregação" congregacoes={[{ id: c.id, nome: c.nome, area: c.area }]} atual={c.id} semEscolha={c.nome} {celular} bind:aberto={seletorAberto} onescolher={() => (seletorAberto = false)} />{/if}
-  {:else}
-    <SeletorCongregacao nivel="area" rotulo="Vendo" congregacoes={d.todas.map((x) => ({ ...x, situacao: situacoes.get(x.id) }))} atual={d.umaSo ? (d.congregacoes[0]?.id ?? null) : null}
-      semEscolha={`As ${d.total} da ${d.area ?? "área"}`} {celular} bind:aberto={seletorAberto} onescolher={escolherCongregacao} />
-  {/if}
-{/snippet}
-
-{#snippet congregacoesVista(d: ContadorDasCongregacoes)}
-  {@const uma = d.nivel === "local" || d.umaSo ? (d.congregacoes[0] ?? null) : null}
-  {@const av = avisoDasCongregacoes(uma ? "local" : "area", uma?.nome ?? null)}
-  {#if !celular}
-    <header class="cab-pag">
-      <div class="textos"><h1>O que o contador precisa</h1><p>{subDoAno(d, uma ? uma.nome : d.area)}</p></div>
-      <div class="acoes">{@render escolhaAno(d)}{@render seletor(d)}</div>
-    </header>
-  {:else}
-    {@render escolhaAno(d)}
-    {#if d.nivel === "area"}{@render seletor(d)}{/if}
-  {/if}
-  {#if !(celular && seletorAberto)}
-    <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>{av.forte}</strong> {av.texto}</p></div>
-    {#if uma}
-      <section class="cartao faltas" aria-label={tituloDaFalta(d.ano, "local", uma.nome)}>
-        <div class="c-cab"><h2>{tituloDaFalta(d.ano, "local", uma.nome)}</h2></div>
-        {#each linhasDaCongregacao(uma, d.ano) as l (l.titulo)}
-          <div class="falta"><span class="ic {l.icone}"><Icone nome={l.icone} tam={18} traco={l.icone === "check" ? 2.6 : 2.2} /></span><span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span></div>
-        {/each}
-      </section>
-    {:else}
-      {@const ordem = ordemDaArea(d.congregacoes)}
-      {@const vistas = todas ? ordem : ordem.slice(0, VISIVEIS)}
-      <section class="cartao faltas" aria-label={tituloDaFalta(d.ano, "area", d.area)}>
-        <div class="c-cab"><h2>{tituloDaFalta(d.ano, "area", d.area)}</h2></div>
-        {#each vistas as c (c.id)}
-          {@const l = linhaDaArea(c)}
-          <button type="button" class="falta botao-falta" onclick={() => escolherCongregacao(c.id)}>
-            <span class="ic {l.pend ? 'alerta' : 'check'}"><Icone nome={l.pend ? "alerta" : "check"} tam={18} traco={l.pend ? 2.2 : 2.6} /></span>
-            <span class="oq"><span class="t">{l.titulo}</span><span class="s">{l.sub}</span></span>
-            {#if l.pend}<span class="ver">Ver ›</span>{/if}
-          </button>
-        {:else}<p class="vazio">Nenhuma congregação no seu alcance.</p>{/each}
-      </section>
-      {#if !todas && ordem.length > VISIVEIS}
-        <button type="button" class="ver-mais" onclick={() => (todas = true)}>+ {ordem.length - VISIVEIS} {ordem.length - VISIVEIS === 1 ? "congregação" : "congregações"} da {d.area ?? "área"}</button>
-      {/if}
-      <p class="nota">{notaDaArea}</p>
-    {/if}
-  {/if}
-{/snippet}
-
 <div class="contador" class:cel={celular}>
   {#if aviso}
     <div class={aviso.tipo === "ok" ? "aviso-ok" : "aviso-erro"} role={aviso.tipo === "ok" ? "status" : "alert"}>
@@ -417,7 +337,7 @@
   {#if resumo}
     {@render resumoVista(resumo)}
   {:else if dados}
-    {#if ehDaGeral(dados)}{@render anoGeral(dados)}{:else}{@render congregacoesVista(dados)}{/if}
+    {@render anoGeral(dados)}
   {:else if falha}
     <Estado tipo="erro" texto={falha} ontentar={() => void carregar()} />
   {:else if !carregando}
@@ -548,26 +468,6 @@
   .botoes-res .voltar { flex: 1; height: 42px; }
   .botoes-res .mandar-ja { flex: 1.6; height: 42px; }
   .cel .botoes-res .voltar, .cel .botoes-res .mandar-ja { height: 44px; }
-  /* o que falta (a congregação e a área) */
-  /* o cartão do desenho (m9Cartao): 10 px entre o título e cada linha */
-  .faltas { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-  .falta { display: flex; align-items: center; gap: 10px; min-height: 50px; border-top: 1px solid var(--sv-linha); }
-  .cel .falta { min-height: 48px; }
-  .c-cab + .falta { border-top: 0; }
-  .botao-falta { border: 0; border-top: 1px solid var(--sv-linha); background: transparent; width: 100%; text-align: left; padding: 0; }
-  .c-cab + .botao-falta { border-top: 0; }
-  .botao-falta:hover .t { color: var(--sv-link); }
-  .falta .oq .t { font-weight: 600; }
-  .ic { display: flex; flex: none; }
-  .ic.check { color: #166534; }
-  .ic.alerta { color: #B45309; }
-  .ic.calendario { color: #1D4ED8; }
-  :global(html[data-tema="escuro"]) .ic.check { color: #86EFAC; }
-  :global(html[data-tema="escuro"]) .ic.alerta { color: #FCD34D; }
-  :global(html[data-tema="escuro"]) .ic.calendario { color: #93C5FD; }
-  .ver { font-size: 12.5px; font-weight: 700; color: var(--sv-link); white-space: nowrap; }
-  .ver-mais { border: 0; background: transparent; padding: 0 4px; text-align: left; font-size: 12.5px; color: var(--sv-suave); align-self: flex-start; }
-  .ver-mais:hover { color: var(--sv-link); }
   /* os botões */
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 14px;
     font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
@@ -579,9 +479,8 @@
   button.ouro[disabled] { opacity: .6; cursor: default; }
   /* os avisos */
   .aviso-info, .aviso-erro, .aviso-ok { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--sv-texto); }
-  .aviso-info { background: var(--sv-info-fundo); border: 1px solid var(--sv-info-borda); }
-  .aviso-info :global(svg) { color: var(--sv-link); flex: none; margin-top: 1px; }
-  .aviso-info.alerta { background: #FFF8E1; border-color: #F2D27A; }
+  .aviso-info.alerta { background: #FFF8E1; border: 1px solid #F2D27A; }
+  .aviso-info.alerta :global(svg) { flex: none; margin-top: 1px; }
   .aviso-info.alerta :global(svg) { color: #7A5800; }
   :global(html[data-tema="escuro"]) .aviso-info.alerta { background: #2A2410; border-color: #5C4A12; }
   :global(html[data-tema="escuro"]) .aviso-info.alerta :global(svg) { color: #FFC933; }
@@ -594,6 +493,6 @@
   .aviso-erro :global(svg) { color: #B91C1C; flex: none; margin-top: 1px; }
   :global(html[data-tema="escuro"]) .aviso-erro { background: #3B1212; border-color: #7F1D1D; color: #FECACA; }
   .fechar-aviso { border: 0; background: transparent; padding: 2px; color: inherit; display: flex; }
-  .contorno:focus-visible, button.ouro:focus-visible, .escritorio:focus-visible, .link:focus-visible, .botao-falta:focus-visible, .abas button:focus-visible,
-  .abas-cel button:focus-visible, .ver-mais:focus-visible, .fechar-aviso:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .contorno:focus-visible, button.ouro:focus-visible, .escritorio:focus-visible, .link:focus-visible, .abas button:focus-visible,
+  .abas-cel button:focus-visible, .fechar-aviso:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
 </style>

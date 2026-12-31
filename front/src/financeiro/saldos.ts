@@ -35,8 +35,8 @@ export function tomDaLinha(l: LinhaExtrato): "" | "entra" | "sai" {
   return l.valor > 0 && l.tipo !== "abertura" ? "entra" : "";
 }
 /** a linha em destaque: a parte da Geral de cada repasse (no lugar do relatório que fechou do r26: a decisão de 11/12/2026), o acerto dela na
- *  reabertura (#159) e o saldo de abertura (o r27) */
-export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "parte" || l.tipo === "acerto" ? "rel" : l.tipo === "abertura" ? "abr" : "");
+ *  reabertura (#159), a despesa fixa que saiu antes de dividir (#217) e o saldo de abertura (o r27) */
+export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "parte" || l.tipo === "acerto" || l.tipo === "fixa" ? "rel" : l.tipo === "abertura" ? "abr" : "");
 
 /** a linha de baixo de cada linha do extrato: a Geral ("02 a 08/01 · 9 Pix lançados"), a congregação no celular (o dia e quem trouxe) e a
  *  congregação na tabela do notebook (o dia tem a coluna dele) */
@@ -85,10 +85,10 @@ export function subDoTitulo(x: { readonly nivel: "geral" | "area" | "local"; rea
 }
 
 /** as linhas do cartão do saldo de abertura (o r27, a tela da congregação); sem saldo lançado, nenhuma */
-export function linhasDoCartao(a: Pick<SaldoAbertura, "situacao" | "valor" | "arquivo" | "confirmacoes" | "lancadoEm" | "valeEm" | "devolvidoEm"> | null): [string, string][] {
+export function linhasDoCartao(a: Pick<SaldoAbertura, "valor" | "arquivo" | "lancadoEm" | "devolvidoEm" | "estornadoEm"> | null): [string, string][] {
   if (!a) return [];
-  const conferido = a.situacao === "VALE" ? `${dm(a.valeEm)} · ${a.confirmacoes} de 3`
-    : a.situacao === "DEVOLVIDO" ? `devolvido em ${dm(a.devolvidoEm)}` : `${a.confirmacoes} de 3 até agora`;
-  return [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo],
-    ["Conferido pelo Conselho Fiscal", conferido]];
+  const linhas: [string, string][] = [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo]];
+  if (a.estornadoEm) linhas.push(["Estornado pela Tesouraria Geral", dm(a.estornadoEm)]);
+  else if (a.devolvidoEm) linhas.push(["Devolvido à Tesouraria Geral", dm(a.devolvidoEm)]);
+  return linhas;
 }

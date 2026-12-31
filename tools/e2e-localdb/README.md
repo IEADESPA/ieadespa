@@ -223,7 +223,7 @@ Cada versão parte da base da anterior (`BASE=...`):
 - **FASE 10, a trava das matrículas** (23/11/2026, sem migração), base `cenario-185`: sem uma importação do sistema pago CONCLUÍDA, nenhum caminho cria ficha
   nova. `e2e-97` (travada: o "Cadastrar" com a matrícula gerada e a digitada, o importador antigo, o lançar e o aceite da fila e o site recusados com a
   mesma mensagem, nada gravado, editar continua livre, o 401/403 de sempre antes da trava; a importação de zero pessoas não se confirma; a parada no meio
-  continua travada; a concluída solta sozinha e a matrícula nova vem depois das importadas). Os roteiros que cadastram gente (`e2e-85`, `e2e-90`, `e2e-93` e
+  continua travada; a concluída solta sozinha e a matrícula nova é a menor vaga, #342). Os roteiros que cadastram gente (`e2e-85`, `e2e-90`, `e2e-93` e
   `e2e-95`) semeiam uma importação concluída no começo (`lib.js` `importacaoConcluida()`) e rodam sobre a `cenario-185`. O `e2e-51` (escada) também
   roda sobre a `cenario-185`: a ficha nova recusada pela trava (409) e, depois da importação semeada, a regra do cargo (403).
 - **FASE 10, completar o arrolamento** (rodada 28, sem migração), base `cenario-185`: `e2e-98` (o 4º grupo do painel e o andamento de cada nível; a
@@ -311,6 +311,11 @@ Cada versão parte da base da anterior (`BASE=...`):
   quem marcou e quem desfez, no escopo de cada nível, a saída da r30 (as congregações ativas com a área, a liderança da escolhida, o rastreio
   do bloco que nunca saiu e a linha do livro com a primeira folha do bloco), a devolução da r30 (quem trouxe, a primeira em branco que já
   tem destino, as usadas da entrega na linha do livro e as inexistentes da entrega no rastreio) e a 203 rodada de novo sobre dados). Os roteiros seguintes (`e2e-204` a `e2e-209`, o `e2e-207b`, os meses do lançamento e do repasse, e o `e2e-212`, os centros de custo dos departamentos e das secretarias) dizem no alto o que cobrem; rode cada um numa chamada própria do `roteiro`, que restaura a base uma vez só por chamada.
+  O `e2e-137-financeiro-despesas.js` (issue #137, as despesas da congregação; base `cenario-200`, com a 207 a 218 e a 219 três vezes
+  aplicadas pelo roteiro) faz o caminho inteiro da despesa, do cadastro ao pagamento do caixa, com as corridas (o RCSI ligado) e a bateria de
+  segurança; diz no alto o que cobre. Desde 18/12/2026, também a 507 (a permissão própria das despesas, três vezes e a volta) e a espécie que sai do
+  caixa único da Geral. Os roteiros do Financeiro de antes (159, 200j, 207, 207b, 208, 209, 212, 213, 214, 217 e 303b) aplicam a 219, porque o caixa
+  único e o das congregações leem as despesas pagas.
   O `e2e-155-financeiro-lote.js` (issue #155, base `cenario-200m`) faz o caminho inteiro do lote da gráfica: o cadastro, a chegada com
   números pulados e uma faixa fora do pedido (com a bateria de quem pode, lixo, injeção e a corrida de duas chegadas), a lista dos lotes,
   a entrega a uma congregação, a recusa do bloco pulado e da folha pulada no lançamento. Desde o portão de 11/12/2026 (a decisão dele,
@@ -322,6 +327,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
+  O `e2e-316-bloco-pela-metade.js` (issue #316, 30/12/2026; base `cenario-200`, com a 238 três vezes) prova o bloco pela metade na entrega de
+  sempre: o lote, a chegada, a entrega inteira, no meio, no último recibo e fora de sequência, o bloco sem lote, o desfazer, a segurança e as corridas,
+  o lançamento e o repasse a partir do recibo do meio, a devolução e o fechamento de janeiro. Resultado de referência: **79/79**.
   O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
   congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
@@ -384,23 +392,22 @@ Cada versão parte da base da anterior (`BASE=...`):
   302, e da 500 à 504 aplicadas duas vezes). O `e2e-500-login.js` monta o próprio cenário e prova: o PIN antigo e a senha antiga do cargo (a boa vira a
   própria; a fraca e o PIN só abrem "crie a sua senha"), a mesma resposta para quem não tem credencial, o aparelho lembrado (o cookie, os 30 dias, o
   segredo novo a cada uso, o anterior por 1 minuto, o cookie copiado que derruba a sessão, quem sai do rol), sair, encerrar e trocar a senha esquecendo o
-  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (a etapa
-  da chave, sem código por e-mail), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
-  A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado sem a chave não abre a Geral,
+  aparelho (até o lembrado de dias atrás), o bloqueio e a senha provisória da secretaria (o escopo), o "esqueci" que nunca abre sessão, a Geral (só
+  com a senha, desde a #320), o cargo dado sem senha, a trava do último administrador com a senha própria, lixo e injeção, e corridas de verdade.
+  A seção 12 traz os ajustes do portão (03/12): o PIN não abre cargo, o 1º cargo derruba as sessões, o aparelho lembrado de antes abre já com o cargo,
   a chave só se cadastra com a confirmação recente, a provisória do nível de cima (e o aviso ao Presidente), a Geral que não se delega, a junção de
   fichas e a origem do aplicativo no renovar e no sair. O renovar e o sair do roteiro vão com a origem do aplicativo.
   A seção 13 traz a reconferência (03/12): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (com o aviso na Geral, que
   vai ao 1º vice quando o alvo é o Presidente), a junção de quem tem cargo pelo nível de cima (as sessões da ficha que fica caem quando o cargo vem da
   que sai, a senha dela fica; a senha e o PIN da que sai nunca passam), três abas no mesmo minuto sem "cookie copiado" e a 504 cancelando as delegações da Geral.
-  A seção 15 traz a decisão do Presidente de 04/12: quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em
-  qualquer nível (o cargo comum continua só com a senha).
+  A seção 15 traz o Conselho Fiscal fora da Geral, que desde a #320 também entra só com a senha.
   A decisão final do Presidente de 08/12 (a senha nunca cai por causa de cargo) está nas seções 9 e 13: o 1º cargo, o que sobe para a Geral, o cargo
   tirado e a junção que traz o cargo deixam a MESMA senha (as sessões caem quando o cargo muda, para o crachá novo).
-  Resultado de referência (08/12/2026): **116/116**; cada correção da seção 13 desligada derruba a verificação dela.
+  Resultado de referência (29/12/2026): **111/111**; cada correção da seção 13 desligada derruba a verificação dela.
   A ponte do LocalDB passou a levar `VarBinary` (o hash do segredo do aparelho): o parâmetro vai em base64 e a coluna volta como `Buffer`.
 - **As regras de acesso de 24/11 no login novo** (#205, 18/12/2026), mesma base `cenario-500`: o `e2e-150-acesso.js` e o `e2e-151-acesso.js` entram
-  pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a etapa da chave da Geral, a
-  senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **58/58**.
+  pela porta única (`AuthEntrar`) com a senha própria de cada pessoa. O `e2e-150` prova a entrada só de quem está ATIVO, a Geral, a
+  senha provisória pela regra de PESSOA, o fim do acesso pelo dia de Brasília, o freio por conexão e o lixo nos campos. Resultado de referência: **54/54**.
   O `e2e-151` prova as delegações que caem com o cargo e a gestão do PSC só no escopo dela. A homologação recebida vem de um cargo de área, porque a Geral
   não se delega. Resultado de referência: **68/68**. Quem perdeu o cargo e continua ATIVO entra só como membro (a #207).
 - **Juntar fichas antes da importação** (issues #107 e #108, 04/12/2026), mesma base `cenario-500`. O `e2e-107-juntar-guarda.js` monta o próprio
@@ -420,18 +427,25 @@ Cada versão parte da base da anterior (`BASE=...`):
   para a ficha que sai ao desfazer (a que ficou sem o CPF de antes, que não se guarda, fica sem e o sistema diz): **129/129**; no código de antes,
   93/105, 103/110, 112/120 e 122/129. Desde a #201 (22/12/2026), o CPF que a ficha que ficou não tinha antes "fica sem, como era", e não "volta ao de
   antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
-- **Todo perfil da Geral pede a chave** (issue #92, S9, 09/12/2026), na mesma base `cenario-500`: o `e2e-500b-geral-chave.js` passa por **cada papel de
-  nível GLOBAL do catálogo** (o Presidente, o Secretário Geral, o Tesoureiro...) e por 2 papéis novos da Geral, como a tela de Permissões os cria: a senha
-  certa abre só a etapa da chave, sem token, cookie nem sessão. Prova também a chave já cadastrada (o desafio dela; o código por e-mail é 410), o Conselho
-  Fiscal fora da Geral (no cargo da congregação, no da área e por delegação; o dirigente e o Tesoureiro Local, sem ele, entram só com a senha), a
-  provisória que leva à chave, o aparelho lembrado sem a chave, a `LoginSecretaria` aposentada (410) e a confirmação reforçada pela senha recusada.
-  Resultado de referência (09/12/2026): **29/29**. Desligar a regra da Geral (`ehDaGeral` sempre falso) dá 4/17; tirar o Conselho Fiscal da lista
-  (`PERMISSOES_COM_CHAVE` vazia, como antes do dab1e668) dá 24/29; o renovar sem conferir a chave dá 27/29.
+- **O pastor de área vê só os totais do Financeiro** (issue #330, 31/12/2026; migração 517), base `cenario-509`: o `e2e-330-pastor-area-totais.js` roda a
+  517 duas vezes, tira e devolve o perfil pela tela, compara as somas com a planilha e com as despesas pagas e varre, com a sessão que o cargo dá, as 228
+  rotas de leitura da API (14.000 pedidos: nenhum valor, recibo, despesa ou pessoa de outra área) e as gravações do Financeiro (562 pedidos, todos
+  recusados); a contraprova, com a Geral, acha o detalhe em mais de 30 lugares. No fim, fecha duas congregações pela rotina: a da área continua nos
+  meses em que funcionava, com o mesmo total. Demora uns 9 minutos. Resultado de referência: **59/59**.
+- **O alcance das leituras do Financeiro** (issue #334, 30/12/2026; sem migração), base `cenario-509`: o `e2e-334-alcance-leituras.js` pede a
+  conciliação por congregação e o relatório de origem e destino como a tesouraria da congregação, a da área, a Geral, o Secretário Geral (o papel
+  lido do banco) e quem não tem o Financeiro, e registra a receita acessória e liga a saída dela, cada um nas suas. Resultado de referência: **33/33**.
+- **A senha certa sempre entra; a chave de acesso é um atalho** (issue #320, 29/12/2026; migração 509), base `cenario-509` (`bash rodar.sh
+  preparar-509`: a `cenario-prod` passada pelo executor deste ramo). O `e2e-500b-geral-chave.js` (até 28/12 provava o contrário, a #92) passa por **cada
+  papel da Geral**, sem chave e com a chave feita noutro aparelho, pelo Conselho Fiscal (congregação, área e delegação), pelo cargo posto na Estrutura,
+  pelo dirigente e pelo membro: a senha abre a sessão. Prova também a provisória, o aparelho lembrado de antes do cargo, a etapa antiga aposentada (410),
+  a confirmação dos atos (continua, com a senha ou a chave; 5 erros trancam a pessoa ali e na porta) e o aviso do aparelho novo (quando sai, quando não
+  sai, e a entrada que segue se ele falha ou se a migração ainda não rodou). Desde 30/12/2026, também o sino em vários aparelhos (quem tira o aviso de
+  vez), as duas entradas juntas e a sessão aberta na versão de antes. Resultado de referência: **58/58**; antes da mudança de 30/12, 55/58.
 - **O cargo que acabou não derruba a entrada** (issue #207, 18/12/2026; sem migração), na mesma base `cenario-500`: o
   `e2e-500c-cargo-que-acabou.js` prova que quem teve um cargo que acabou (o mandato, o da Geral, o aparelho lembrado depois do fim) entra como membro,
   com a resposta igual à de quem nunca teve cargo; que a Lideranca que acabou não derruba o cargo da Estrutura que vale; que a medida cautelar com o
-  acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a 2ª etapa da Geral com o cargo que acaba
-  no meio; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
+  acesso suspenso (pela rota de verdade) continua barrando com "Acesso suspenso", até a Geral repor o cargo; a Geral que perde o cargo; e a senha errada igual para todos, com lixo e injeção. Resultado de referência: **32/32**; no código de antes, 25/32 (as 7 do defeito).
   Desde a #212 (22/12/2026), também o cargo reposto pela Geral depois da medida e já vencido (entra como membro), a medida nova que volta a barrar e a
   medida que não suspende o acesso: **36/36**; sem a #212, 34/36. Desde a #224 (22/12/2026, migração 230, que o `rodar.sh` aplica sobre a base), também
   a reposição pela Estrutura (a posse e o acesso sem cargo), os três atos no mesmo dia, a gravação que cai no meio, o lote que deixa de fora quem tem a
@@ -440,6 +454,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   mede 100 recusas de cada caso (a matrícula que não existe, a senha errada, a pessoa sem senha e a bloqueada), sem e com o tempo mínimo da resposta
   (cerca de 2,5 minutos). Resultado de referência: **5/5**; sem o mínimo, medianas de 63,2 ms (não existe) e 72,4 a 77,2 ms (existe); com o mínimo de
   300 ms, 307,5 a 308,0 ms. Nos outros roteiros o `lib.js` desliga a espera (`ENTRAR_FALHA_MIN_MS=0`).
+- **O total de códigos por e-mail** (28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-500e-codigo-por-email.js`): 10 por minuto e 50 por hora ao todo, 30 por conexão, os números em Catálogos → Prazos, a mesma resposta no mesmo
+  tempo, o e-mail que o serviço recusa e as corridas com o READ_COMMITTED_SNAPSHOT ligado. Resultado de referência: **20/20** (cerca de 2 minutos).
 - **A trava que não vem é 409, nunca 500** (#153 e #154, 10/12/2026, ramo `travas-153-154`; sem migração), base `cenario-prod-membros`
   (`BASE=cenario-prod-membros bash rodar.sh roteiro e2e-153-154-trava-nao-vem.js`). Outro processo, com uma conexão própria, segura a trava e o roteiro
   chama a rota de verdade. O Rateio Geral com a trava dele presa responde 409 antes dos 15 s do corte do driver (a espera é de 12 s), sem gravar. Na
@@ -513,8 +530,8 @@ Cada versão parte da base da anterior (`BASE=...`):
   **72/72**; na versão anterior à função, 25 de 69 (parte delas em cadeia: o bloco que não saiu).
 
 - **A diretoria da Geral e o Conselho Fiscal pela Estrutura** (#242, 22/12/2026; migração 226). O `e2e-226-diretoria-geral.js` roda na `cenario-prod`
-  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a senha e a chave do
-  aparelho (a `lib-chave.js` assina o desafio como um aparelho). Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes, a chave e o cargo nos dois anos), o quadro do dia 1º com todos os
+  passada pelo executor deste ramo (`cenario-242`): anda com o relógio de 30/12/2026 a 01/01/2028 e entra pela porta de verdade, com a
+  senha. Prova o 403 pela rota nos 16 cargos, os dias 30 e 31/12 (o termo aceito antes e o cargo nos dois anos), o quadro do dia 1º com todos os
   cargos postos só pela Estrutura (os 2 votos do saldo de abertura, o voto do fechamento, os repasses, os termos de posse assinados), o acúmulo e o
   parente, três corridas de duas posses, o fim do cargo, os avisos do sino e a trava do último administrador; e, em 30 e 31/12, quem começa em 01/01 nas telas (#255) e os termos do ano que vem nas listas (#256).
   Resultado de referência (22/12/2026): **104/104**. O `e2e-226b-diretoria-confirmar.js` (23/12/2026, mesma base) prova o papel de cada cargo da Geral quando o nome
@@ -534,12 +551,18 @@ Cada versão parte da base da anterior (`BASE=...`):
 rodar roteiro (`until mkdir C:/tmp/localdb-trava 2>/dev/null; do sleep 20; done && ...`) e solte no fim (`rmdir C:/tmp/localdb-trava`). Encadeie com `&&`, nunca com `;`: se a
 trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração passar por cima do banco de outro trabalho).
 
+- **O último lote da importação** (issue #79, 28/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
+  e2e-079b-ultimo-lote.js`). Com 1.000 pessoas inventadas, mede o que o comando que conclui a importação grava no registro (log) do banco e prova
+  a queda nesse último passo, pelo tempo esgotado e com o processo morto no meio: tudo se desfaz, a importação continua "em andamento", e o
+  "Continuar" termina sem ninguém entrar duas vezes. Resultado de referência: **22/22**. No código de antes, 20/22: o comando final regravava
+  todas as linhas (411.748 bytes de registro, para um teto de 34.000).
+
 - **O ensaio do lançamento** (issue #79, 22/12/2026; sem migração), base `cenario-prod` (`BASE=cenario-prod bash rodar.sh roteiro
   e2e-079-lancamento.js`, cerca de 2 minutos). A sequência inteira do [POP do lançamento](../../docs/processos/POP-lancamento-2027.md), num banco só e com o
   relógio de cada dia, de 28/12/2026 a 05/01/2027: a importação da massa realista de 300 pessoas, as fichas, os cargos, a primeira senha, o termo, os
   saldos de abertura, a meia-noite, a primeira tarefa de cada perfil e o primeiro repasse. O passo que não dá certo e já tem issue sai na lista "AS
   TRAVAS CONHECIDAS" do fim, sem derrubar o roteiro, que segue pelo contorno; consertado, vira "resolvida". Na prova final, `E2E79_FINAL=1` faz de cada
-  trava uma falha. O `lib-chave.js` é a chave do aparelho de mentira. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
+  trava uma falha. Resultado de referência, na main de 22/12/2026: **81/81**, com 7 linhas de
   trava (#238, #242, #251, #255, #256 e #257). A #251 se confere no código da tela: numa cópia sem a pasta `front/src`, o roteiro segue e avisa que
   ela não foi conferida; com `E2E79_FINAL=1`, a falta da pasta é falha.
 
@@ -584,3 +607,33 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **Completar a ficha na hora de pôr no cargo (#325, sem migração)**, sobre a base com a importação do ensaio (`e1900-importada`, 5.987 pessoas):
+  `e2e-325-completar-no-cargo` (a busca por parte do nome, sem acento, com quem falta completar, e o tempo dela; a ficha para completar; completar e pôr no
+  cargo; a posse recusada depois, com a ficha guardada; quem põe e não completa; o alcance de cada nível; os cargos da Geral para o ano que vem): **37/37**.
+- **A ordem da pesquisa ao pôr no cargo (#335, 31/12/2026; sem migração)**, em qualquer base em dia: `e2e-335-ordem-da-pesquisa` (primeiro o nome que
+  começa com o texto, depois a palavra que começa, depois o resto, com mais gente do que cabe na lista; o que se acha e o alcance não mudaram; o acesso
+  sem cargo e o pastor de área): **9/9**.
+- **A ordem das congregações pelo número (#332, 30/12/2026; sem migração)**: `e2e-332-ordem-congregacoes`, em qualquer base com o esquema de hoje (a
+  `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
+  não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
+  no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
+- **As colunas da 512 (#333):** congregação não se exclui (decisão de 30/12/2026), e o roteiro da exclusão saiu; as colunas ficaram no banco, sem uso.
+  O `rodar.sh` as põe em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`. E as duas da 513, onde há
+  a tabela da importação.
+- **A importação com a situação e o endereço (#340, migração 513)**, sobre a `cenario-509`: `e2e-340-importar-situacao` (a 513 duas vezes e a volta; os quatro
+  números da prévia; quem entra completo e quem não; o CPF e a matrícula tomados depois da prévia; a pendência, a trilha e o andamento; o voto e o "pôr no
+  cargo"; o bairro do catálogo e o escrito; quem vê o endereço; os dados pessoais apagados no fim): **56/56**.
+- **Excluir a ficha que não devia ter entrado e a menor matrícula vaga (#341 e #342, migração 514)**, sobre a `cenario-509`:
+  `e2e-341-excluir-ficha` (a 514 duas vezes; quem pode; a data; o que segura a ficha, com uma linha de mentira em cada coluna do banco que
+  aponta para a pessoa; o que sai junto; a trilha, que não muda, e a Auditoria, que mostra a linha antiga como ficha
+  excluída, sem os dados; a matrícula que não existe, dita na resposta; a matrícula reaproveitada, que não herda nada; quem fica ao juntar; a menor
+  vaga antes, durante e depois da importação; as corridas; quem veio completo na planilha, com o endereço, sem o nome em nenhuma coluna de texto do
+  banco depois de sair; a importação que parou no meio, sem dar a outra pessoa os números de quem falta; o lote de 50): **89/89**, e **90/90** com
+  `E2E_RCSI=1`. No código sem os dois acertos da importação, 76/81; sem a separação da
+  ficha excluída na Auditoria e sem a matrícula que não existe na resposta, 82/89. O `rodar.sh` aplica a 514 em
+  qualquer base, porque a conferência das sessões lê `SessoesRevogadas`. O `lib.js` ganhou `vagas(k)`, os k menores números vagos, que os
+  roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.
+- **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
+  da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
+  a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.

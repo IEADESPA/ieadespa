@@ -48,11 +48,11 @@ virando código (há texto de ataque nos nomes e nas observações).
   de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
   servidor de verdade, que só recusa a gravação.
 
-## Os blocos que já estavam com a congregação (issue #316)
+## O bloco entregue pela metade (issue #316, 30/12/2026)
 
-- **`SO=jaentregues`** (`prova-ja-entregues.js`, dados em `dados-ja-entregues.js`): a tela que os registrava foi reprovada em
-  30/12/2026, e a prova confere que nada leva a ela, no notebook e no celular (360, 390 e 412 px). O bloco registrado antes
-  continua certo nas folhas, no livro e no lote que o cerca.
+- **`SO=pelametade`** (`prova-pela-metade.js`, dados em `dados-pela-metade.js`): no "Registrar saída", o primeiro recibo em
+  branco no meio do bloco. O aviso na hora, o bloco sem lote, o que vai ao servidor, a linha do livro e o "Desfazer" com o
+  motivo, no notebook e no celular (360, 390 e 412 px); e o bloco na lista e nas folhas.
 
 ## Quem é da área e também é o tesoureiro da congregação (issue #265, 23/12/2026)
 

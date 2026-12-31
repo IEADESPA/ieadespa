@@ -351,7 +351,7 @@ const definicao = (restricao) => escalar(`SELECT definition FROM sys.check_const
     ok(r.status === 422 && r.body.mensagem === "A folha digitada não confere.", `a folha digitada que não é número (${JSON.stringify(folha)}): 422`, r.body);
   }
   ok((await retratoFin()) === antesDigitada, "as recusas da folha digitada não mexeram no banco");
-  r = await POST(H, "entregar", geral, { primeiraFolha: 70501, folha: 70520, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: "2026-11-20" });
+  r = await POST(H, "entregar", geral, { primeiraFolha: 70501, folha: 70501, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL }, data: "2026-11-20" });
   ok(r.status === 200 && r.body.mensagem === `Bloco 70.501 a 70.550 entregue a ${vn.Nome}. Está no livro.`, "o 1.410 sai para Vila Nova, com a folha digitada do bloco (a confirmação da r30)", r.body);
   // o livro inteiro, de 5 em 5 (a saída do 1.410, de 20/11, vem depois das reentregas de 21/11)
   const todas = [];

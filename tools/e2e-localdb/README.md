@@ -320,9 +320,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
-  O `e2e-316-blocos-ja-entregues.js` (issue #316, 29/12/2026; base `cenario-200`, com a 238 três vezes) prova os blocos que já estavam com as
-  congregações: fora de sequência, pela metade, no último recibo, repetido e de outra congregação, a segurança e as corridas, a correção, o lote novo
-  que os cerca, o lançamento e o repasse a partir do recibo do meio e a devolução.
+  O `e2e-316-bloco-pela-metade.js` (issue #316, 30/12/2026; base `cenario-200`, com a 238 três vezes) prova o bloco pela metade na entrega de
+  sempre: o lote, a chegada, a entrega inteira, no meio, no último recibo e fora de sequência, o bloco sem lote, o desfazer, a segurança e as corridas,
+  o lançamento e o repasse a partir do recibo do meio, a devolução e o fechamento de janeiro. Resultado de referência: **79/79**.
   O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
   congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima

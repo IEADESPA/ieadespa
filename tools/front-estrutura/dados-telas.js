@@ -316,19 +316,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura/sem-cargo" && metodo === "GET") { registra(); return json(SEM_CARGO); }
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
-  if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas && !estado.excluida ? [{ id: 12, nome: "Cidade Jardim", numero: 12, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: HOJE }] : [], excluidas: estado.excluida ? [{ id: 12, nome: "Cidade Jardim", numero: 12, excluidaEm: HOJE }] : [],
-    semArea: estado.excluida ? [] : AREAS.semArea }); }
-  // excluir a congregação (#333): a 12 está vazia (com `comGente`, não); a senha de mentira é "certa"
-  m = /^\/estrutura-igrejas\/(excluir|trazer)\/12$/.exec(p);
-  if (m) {
-    registra();
-    const tem = estado.comGente ? [{ chave: "pessoas", texto: "12 pessoas no cadastro" }, { chave: "blocos", texto: "3 blocos de recibo entregues" }] : [];
-    if (metodo === "GET") return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null, fechada: !!estado.comFechadas }, sede: false, tem,
-      numeracao: Array.from({ length: 9 }, (_, i) => ({ id: 200 + i, nome: ["Peniel", "Ebenézer", "Betânia", "Moriá", "Sinai", "Canaã", "Betel", "Hebrom", "Nova Vida"][i], de: 13 + i, para: 12 + i, fechada: i === 2 })) });
-    if (corpo.senha !== "certa") return json({ sucesso: false, mensagem: "Senha errada." }, 422);
-    estado.excluida = m[1] === "excluir";
-    return json({ sucesso: true, congregacaoId: 12, congregacao: "Cidade Jardim", ...(estado.excluida ? { desceram: 9 } : { numero: 46 }) });
-  }
+  if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: HOJE }] : [] }); }
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();
     return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, numero: 12, marcada: null, vaiReceber: null,

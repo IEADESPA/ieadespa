@@ -2,7 +2,7 @@
      abas (Resumo, Diretoria, Cultos e pontos de culto, Endereço e site, Histórico); no Resumo, a diretoria do ano com o
      vago, os cultos, os pontos de culto, o endereço e o contato, e as pessoas. No celular: a diretoria e a lista curta (cultos, pontos, pessoas).
      A congregação vem da rota; sem ela, a da pessoa (local) ou a primeira do alcance (a Geral escolhe no seletor).
-     F10b (r32-ficha e r35-mudar): a Geral tem os botões só dela, "Mudar de área", "Fechar ou juntar" e "Excluir" (#333); a congregação que recebeu os membros de outra
+     F10b (r32-ficha e r35-mudar): a Geral tem os botões só dela, "Mudar de área" e "Fechar ou juntar"; a congregação que recebeu os membros de outra
      que fechou vê o aviso "chegaram de …" no resumo, com "Ver quem chegou" (r35MuLocal). -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -163,7 +163,6 @@
             <ul class="lista-cel">
               <li><button type="button" onclick={() => ir({ tela: "mudar", congregacaoId: c.id })}><span><strong>Mudar de área</strong><small>o passado fica com a área antiga</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
               <li><button type="button" onclick={() => ir({ tela: "juntar", congregacaoId: c.id })}><span><strong>Fechar ou juntar</strong><small>os membros passam para outra congregação</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
-              <li><button type="button" onclick={() => ir({ tela: "excluir", congregacaoId: c.id })}><span><strong>Excluir</strong><small>só a congregação desativada e vazia</small></span><Icone nome="seta" tam={16} traco={2} /></button></li>
             </ul>
           </Cartao>
         {/if}
@@ -220,10 +219,6 @@
                 {/if}
               </dl>
             </Cartao></div>
-            <!-- #333: no fim do resumo, para o nome da congregação não se espremer no alto a 1280 px -->
-            {#if geral}
-              <Botao tipo="linha" icone="fechar" tam="pequeno" largo onclick={() => ir({ tela: "excluir", congregacaoId: c.id })}>Excluir a congregação</Botao>
-            {/if}
             {#if !geral}
               <p class="info"><Icone nome="ajudaQ" tam={17} traco={2} /><span>O dinheiro e o patrimônio de {c.nome} ficam no Financeiro, para a tesouraria e a Geral.</span></p>
             {/if}

@@ -10,6 +10,15 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   área dele, e o total da área. Só isso: não aparece quem deu nem o valor de cada dízimo ou oferta, e ele não lança, não corrige nem
   autoriza. A Geral pode tirar ou dar em Perfis de acesso. Para o dirigente e a secretaria, nada muda.
 
+- **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
+  do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
+
+- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
+  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
+  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
+    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
+  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
+
 ## 30/12/2026
 
 - **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
@@ -56,18 +65,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
   Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
   congregação dela; quem cuida de várias escolhe em qual.
-
-- **Excluir a congregação desativada (#333):** a Secretaria Geral tira do sistema a congregação que foi desativada e não tem nada nele, na
-  ficha dela, em **Excluir a congregação**, com a senha. Ela some das listas, do site, do mapa e das contagens. Se ainda tiver pessoas, cargos,
-  ponto de culto, dinheiro ou blocos de recibo, a tela diz o que falta tirar. Nada se apaga: em **Estrutura › Áreas e números**, a Geral vê as
-  excluídas e pode **Trazer de volta**.
-  - **As outras descem um número, na hora:** sai a 12, a 13 vira 12, e assim até o fim, também no número escrito no nome. Antes da senha, a
-    tela diz quantas descem e mostra o antes e o depois. A que volta entra no fim da lista, com o próximo número.
-  - **"Fechar ou juntar" não mexe mais na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras
-    desciam no dia seguinte). Se depois outra for excluída, a fechada desce junto. As fechadas aparecem em **Áreas e números**, no cartão
-    **Fechadas**, de onde também se excluem.
-  - **Na importação, vale o nome da congregação**, e não o número: a planilha feita antes de excluir continua servindo. A linha que só traz o
-    número, ou que está numa congregação excluída, fica de fora, e a prévia avisa.
 
 ## 29/12/2026
 

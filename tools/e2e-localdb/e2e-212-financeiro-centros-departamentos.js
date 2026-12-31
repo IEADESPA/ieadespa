@@ -299,9 +299,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     antes = await retrato();
     const n0 = guardadas.length;
     r = await entrada(geral, { centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00" });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
     r = await saida(geral, { centro: UMA, valor: "120,00", descricao: "lanche", comprovante: arq(PNG, "nota.png") });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
     ok((await retrato()) === antes && guardadas.length === n0, "na produção, nada gravado e nenhuma foto guardada");
   }
   AMB.ehHomologacao = async () => true;
@@ -344,7 +344,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const diaAnterior = `${anterior.slice(0, 8)}15`;
   r = await entrada(geral, { centro: EBD, categoria: "OUTRA", valor: "80,00", dia: diaAnterior, descricao: "venda de revistas" });
   const anteriorVale = !(hoje >= ABERTURA && diaAnterior < ABERTURA);
-  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.",
+  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.",
     `o mês anterior (${diaAnterior}): ${anteriorVale ? "vale" : "o de 2026 não vale"}`, r.body);
   const E3 = anteriorVale ? Number(r.body.id) : null;
   r = await saida(geral, { centro: UMA, valor: "4.000,00", descricao: " aluguel do ônibus do congresso ", comprovante: arq(PNG, "recibo ônibus.png") });

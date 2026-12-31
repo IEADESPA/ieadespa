@@ -34,7 +34,7 @@ const ANA = 7900201, BRUNO = 7900202, CF_ANA = 7900911, CF_PAULO = 7900912, CF_S
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const FOTO = { tipo: "image/png", base64: PNG };
 const PDF = { tipo: "application/pdf", base64: Buffer.from("%PDF-1.4\n% planilha de mentira do fechamento de 2026\n%%EOF").toString("base64"), nome: "planilha-2026.pdf" };
-const DE_2026 = "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.";
+const DE_2026 = "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.";
 
 // as sessões vencem em horas, e o relógio pula dias: uma sessão nova a cada data
 let geral, local, area;

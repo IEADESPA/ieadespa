@@ -229,7 +229,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   // m1 do portão: o quadro do lote na lista dos blocos conta o pedido, o que chegou, o que espera e os pulados
   r = await GET(HB, undefined, geral, {});
   ok(JSON.stringify(r.body.resumo) === JSON.stringify({ tipo: "lote", lote: { id: loteId, serie: 2026, primeiraFolha: 60001, ultimaFolha: 70000, folhasPorBloco: 50, blocos: 200, folhas: 10000,
-    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100, jaEstavam: 0 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
+    folhasChegaram: 10000, blocosChegaram: 200, folhasFaltam: 0, pulados: 100 } }), "o quadro do lote: 200 blocos pedidos, 10.000 folhas chegaram, nenhuma falta, 100 pulados", r.body.resumo);
   r = await GET(HB, "lotes", geral, { id: loteId });
   ok(r.status === 200 && JSON.stringify(r.body.ilhas) === JSON.stringify([{ primeiraFolha: 60001, ultimaFolha: 65000, chegou: true }, { primeiraFolha: 70001, ultimaFolha: 75000, chegou: true }])
     && r.body.trilha.map((x) => x.tipo).join(",") === "cadastro,chegada" && r.body.trilha[1].faixas === "60.001 a 65.000 e 70.001 a 75.000", "um lote: os trechos que existem e a trilha", r.body);
@@ -338,7 +338,7 @@ const USADO = "a chegada só se desfaz enquanto nenhum bloco do lote saiu da Tes
   const m27 = await um(`SELECT SUM(CASE WHEN ChegouEm IS NULL THEN 1 ELSE 0 END) AS esperando, SUM(CASE WHEN Situacao <> 'NA_GERAL' THEN 1 ELSE 0 END) AS saiu FROM FinBlocos WHERE LoteId = ${lote2027}`);
   ok(rcsi === 0 && /@@PRESA@@ 1/.test(presa27) && /@@SOLTA@@/.test(solta27)
     && md.status === 200 && md.mensagem === "Chegada desfeita: os 200 blocos do lote 2027 voltaram a esperar a gráfica."
-    && me.status === 422 && me.mensagem === "O bloco 80.001 a 80.050 ainda não chegou da gráfica." && Number(m27.esperando) === 200 && Number(m27.saiu) === 0,
+    && me.status === 422 && me.mensagem === "O bloco 80.001 a 80.050 ainda não chegou da gráfica: marque a chegada dele no lote." && Number(m27.esperando) === 200 && Number(m27.saiu) === 0,
   "a entrega que chega no meio do desfazer espera e é recusada (o bloco voltou a esperar a gráfica); nenhum 500", { rcsi, presa27, solta27, md, me, m27 });
   r = await POST(HB, "chegada", geral, { loteId: lote2027, faixas: [{ primeiraFolha: 80001, ultimaFolha: 90000 }], data: hoje });
   ok(r.status === 200 && r.body.blocos === 200, "o lote 2027 chega inteiro de novo, para a corrida", r.body);

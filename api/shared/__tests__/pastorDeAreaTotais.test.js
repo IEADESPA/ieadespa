@@ -77,14 +77,15 @@ describe("a rota dos totais (financeiro/totais-area)", () => {
   const CONGS = [/FROM Congregacoes c LEFT JOIN Areas a/, () => ({ recordset: [{ CongregacaoId: 2, Nome: "Vila Nova", Numero: 2, Area: "Área 2" }, { CongregacaoId: 31, Nome: "Liberdade", Numero: 31, Area: "Área 2" }] })];
   const IDS = [/^\s*SELECT CongregacaoId, Nome FROM Congregacoes\s*$/, () => ({ recordset: [{ CongregacaoId: 2, Nome: "Vila Nova" }, { CongregacaoId: 31, Nome: "Liberdade" }, { CongregacaoId: 7, Nome: "Outra Área" }] })];
   const SOMAS = [/FinLancamentos/, () => ({ recordsets: [[{ CongregacaoId: 2, Valor: 1500 }], [{ CongregacaoId: 2, Valor: 400.1 }, { CongregacaoId: 31, Valor: 0.2 }], [{ Desde: new Date("2027-01-01T00:00:00Z") }]] })];
+  const FECHADAS = (linhas) => [/c\.Ativa = 0/, () => ({ recordset: linhas })];
   beforeEach(() => { respostas = [IDS, CONGS, SOMAS]; });
 
   test("cada congregação da área com o que entrou e o que saiu, na ordem do número, e o total da área; nada mais na resposta", async () => {
-    const r = await chamar("FinTotaisArea", pedido(PASTOR, "GET", { query: { mes: "2026-12" } }));
+    const r = await chamar("FinTotaisArea", pedido(PASTOR, "GET", { query: { mes: "2027-01" } }));
     expect(r.status).toBe(200);
     expect(r.headers["Cache-Control"]).toBe("no-store");
     expect(Object.keys(r.body).sort()).toEqual(["area", "congregacoes", "desde", "hoje", "mes", "sucesso", "total"]);
-    expect(r.body).toMatchObject({ sucesso: true, mes: "2026-12-01", area: "Área 2", total: { entrou: 150000, saiu: 40030 } });
+    expect(r.body).toMatchObject({ sucesso: true, mes: "2027-01-01", desde: "2027-01-01", area: "Área 2", total: { entrou: 150000, saiu: 40030 } });
     expect(r.body.congregacoes).toEqual([{ nome: "Vila Nova", numero: 2, entrou: 150000, saiu: 40010 }, { nome: "Liberdade", numero: 31, entrou: 0, saiu: 20 }]);
     const somas = consultas.find((c) => /FinLancamentos/.test(c.q));
     expect(JSON.parse(somas.valores.ids)).toEqual([2, 31]);
@@ -107,11 +108,48 @@ describe("a rota dos totais (financeiro/totais-area)", () => {
     expect(JSON.parse(consultas.find((c) => /FROM Congregacoes c LEFT JOIN Areas a/.test(c.q)).valores.escopoCongIds)).toEqual([2]);
   });
   test("o mês que não vale (lixo, futuro, injeção, lista): 422 sem ir ao banco", async () => {
-    for (const mes of ["2026-13", "x", "2099-01", "2026-12' OR 1=1", ["2026-12"], "2019-12"]) {
+    for (const mes of ["2026-13", "x", "2099-01", "2026-12' OR 1=1", ["2027-01"], "2026-12", "2026-01", "2019-12"]) {
       const r = await chamar("FinTotaisArea", pedido(PASTOR, "GET", { query: { mes } }));
       expect([mes, r.status]).toEqual([mes, 422]);
     }
     expect(consultas).toEqual([]);
+  });
+  test("antes de 01/01/2027, abre em janeiro (nada de 2026 entra no sistema)", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-31T15:00:00Z"), doNotFake: ["nextTick", "setImmediate", "setTimeout", "setInterval"] });
+    try {
+      const r = await chamar("FinTotaisArea", pedido(PASTOR));
+      expect(r.body).toMatchObject({ mes: "2027-01-01", desde: "2027-01-01", hoje: "2027-01-01" });
+    } finally { jest.useRealTimers(); }
+  });
+  describe("a congregação que fechou", () => {
+    const DO_CARGO = { ...PASTOR, concessoes: [{ origem: "CARGO", mandatoId: 901, permissoes: ["financeiro_totais"], nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Liberdade"], escopoExtensaoNome: null, departamentoId: null },
+      { origem: "CARGO", mandatoId: 902, permissoes: ["pessoas"], nivel: "AREA", escopoCongregacoes: ["Outra Área"], escopoExtensaoNome: null, departamentoId: null }] };
+    const linha = (id, nome, numero, funcionava) => ({ CongregacaoId: id, Nome: nome, Numero: numero, Area: "Área 2", Funcionava: funcionava });
+    const comSomas = (entradas) => { SOMAS_DELA[1] = () => ({ recordsets: [entradas, [], [{ Desde: null }]] }); };
+    const SOMAS_DELA = [/FinLancamentos/, null];
+    const nomes = (r) => r.body.congregacoes.map((c) => c.nome);
+    test("no mês em que ainda funcionava aparece, na ordem do número e no total, mesmo sem movimento", async () => {
+      comSomas([{ CongregacaoId: 2, Valor: 1000 }, { CongregacaoId: 9, Valor: 200 }]);
+      respostas = [FECHADAS([linha(9, "Monte Sião", 12, 1), linha(10, "Betel", 40, 1)]), IDS, CONGS, SOMAS_DELA];
+      const r = await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
+      expect(nomes(r)).toEqual(["Vila Nova", "Monte Sião", "Liberdade", "Betel"]);
+      expect(r.body.total).toEqual({ entrou: 120000, saiu: 0 });
+      expect(Object.keys(r.body.congregacoes[1]).sort()).toEqual(["entrou", "nome", "numero", "saiu"]);
+    });
+    test("no mês depois do fechamento, só se ainda teve movimento nele (o total nunca perde dinheiro)", async () => {
+      comSomas([{ CongregacaoId: 9, Valor: 50 }]);
+      respostas = [FECHADAS([linha(9, "Monte Sião", 12, 0), linha(10, "Betel", 40, 0)]), IDS, CONGS, SOMAS_DELA];
+      const r = await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
+      expect(nomes(r)).toEqual(["Vila Nova", "Monte Sião", "Liberdade"]);
+    });
+    test("só as da área do cargo que dá os totais, pela área em que estava", async () => {
+      respostas = [IDS, CONGS, SOMAS];
+      await chamar("FinTotaisArea", pedido(DO_CARGO));
+      const c = consultas.find((x) => /c\.Ativa = 0/.test(x.q));
+      expect(JSON.parse(c.valores.mandatos)).toEqual([901]);
+      expect(c.q).toContain("VinculoCongregacaoArea");
+      expect(c.q).toContain("EscopoTipo = N'AREA'");
+    });
   });
   test("quem não tem os totais não abre, nem com o Financeiro da congregação; sem sessão é 401; gravar não existe", async () => {
     for (const permissoes of [["pessoas_ver", "estrutura"], ["financeiro"], ["despesas"], []]) expect((await chamar("FinTotaisArea", pedido({ ...PASTOR, permissoes }))).status).toBe(403);

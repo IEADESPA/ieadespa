@@ -13,10 +13,13 @@ quem deu, nem o valor de cada dízimo ou oferta, e não lança, não corrige nem
 ## O que é cada número
 
 - **Entrou:** os dízimos e as ofertas que a congregação lançou no mês. É o mesmo total da planilha dela.
-- **Saiu:** as despesas da congregação que já foram pagas. A despesa que ainda espera o aceite ou o pagamento não conta, e
+- **Saiu:** as despesas da congregação que já foram pagas, também as que a Geral pagou por ela. A despesa que ainda espera o aceite ou o pagamento não conta, e
   a parte que vai para a Geral também não.
 
 O número é o de agora: se a congregação lançar mais uma folha, o total muda.
+
+A congregação que **fechou** continua a aparecer nos meses em que funcionava, na área em que estava: o total da área de um
+mês passado não cai. Os meses começam em janeiro de 2027.
 
 ## Quem vê
 

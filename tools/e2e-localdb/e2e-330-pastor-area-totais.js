@@ -6,6 +6,7 @@
 //   3. a VARREDURA das leituras: TODAS as rotas da API, em cada ação, com os números das congregações: nenhum valor, recibo nem despesa sai; as do Financeiro recusam;
 //   4. a varredura das gravações: cada rota do Financeiro, cada ação, na congregação da área: recusa, e nada muda no banco;
 //   5. quem é também tesoureiro de uma congregação lança só nela; o dirigente e a secretária continuam como antes, sem os totais.
+//   6. a congregação que fecha (pela rotina de sempre) continua nos meses em que funcionava, na área em que estava, e o total deles não cai.
 // Base: um banco com todas as migrações até a 509:  BASE=cenario-509 bash rodar.sh roteiro e2e-330-pastor-area-totais.js
 const RELOGIO = require("./relogio"); RELOGIO.fixar("2027-02-16T15:00:00Z");
 const fs = require("fs");
@@ -95,10 +96,16 @@ async function principal() {
 
   const tipoId = await escalar("SELECT TOP 1 TipoId FROM FinDespesaTipos WHERE Ativo = 1 ORDER BY TipoId");
   const blocoDe = {};
+  // o lote, a chegada e a entrega de sempre
+  r = await POST(H.FinBlocos, "lote", geral, { serie: 2027, primeiraFolha: 730001, totalFolhas: 2000 });
+  ok(r.status === 201, "o lote da gráfica", res(r));
+  r = await POST(H.FinBlocos, "chegada", geral, { loteId: r.body.loteId, ateFolha: 732000, data: "2027-02-01" });
+  ok(r.status === 200, "a chegada dos blocos", res(r));
+  const entregar = (c, folha, nome) => POST(H.FinBlocos, "entregar", geral, { primeiraFolha: folha, congregacaoId: c, pessoa: { nome }, data: "2027-02-02" });
   for (const [c, folha] of [[c1, 730001], [c2, 731001]]) {
-    r = await POST(H.FinBlocos, "ja-entregues", geral, { congregacaoId: c, pessoa: { membroId: c === c1 ? M.tesDentro : M.tesFora }, linhas: [{ recibo: folha }] });
+    r = await entregar(c, folha, c === c1 ? NOMES.tesDentro : NOMES.tesFora);
     blocoDe[c] = await escalar("SELECT TOP 1 BlocoId FROM FinBlocos WHERE CongregacaoId = @c", { c });
-    ok(!!blocoDe[c], `um bloco na congregação ${c}`, res(r));
+    ok(!!blocoDe[c], `um bloco entregue à congregação ${c}`, res(r));
   }
   const tesDentro = await pelosCargos(M.tesDentro), tesFora = await pelosCargos(M.tesFora);
   for (const [token, c, folha, quem, valor] of [[tesDentro, c1, 730001, M.dentro, "4321,09"], [tesFora, c2, 731001, M.fora, "7531,09"]]) {
@@ -142,8 +149,8 @@ async function principal() {
   r = await totais(pastor, { mes: "2027-02", congregacaoId: c2, congregacao: c2, area: a2, areaId: a2 });
   ok(r.status === 200 && r.body.total.entrou === 555565 && !JSON.stringify(r.body).includes("Fora"), "pedir a outra área não muda nada: a rota não recebe congregação", res(r));
   r = await totais(pastor, { mes: "2027-01" });
-  ok(r.status === 200 && r.body.total.entrou === 0 && r.body.total.saiu === 0 && r.body.desde <= "2027-01-01", "um mês sem movimento: zero", res(r));
-  for (const mes of ["2027-13", "abc", "' OR 1=1 --", "2027-02-01'; DROP TABLE x"]) { r = await totais(pastor, { mes }); ok(r.status === 422, `mês ${JSON.stringify(mes)}: 422`, res(r)); }
+  ok(r.status === 200 && r.body.total.entrou === 0 && r.body.total.saiu === 0 && r.body.desde === "2027-01-01", "um mês sem movimento: zero", res(r));
+  for (const mes of ["2027-13", "abc", "' OR 1=1 --", "2027-02-01'; DROP TABLE x", "2026-12", "2027-03"]) { r = await totais(pastor, { mes }); ok(r.status === 422, `mês ${JSON.stringify(mes)}: 422`, res(r)); }
   for (const [quem, token] of [["a tesoureira da congregação", await pelosCargos(M.tesDentro)], ["o dirigente", await pelosCargos(M.dirigente)], ["a secretária", await pelosCargos(M.secretaria)], ["o membro comum", await pelosCargos(M.dentro)]]) {
     r = await totais(token); ok(r.status === 403, `${quem}: sem os totais (403)`, res(r));
   }
@@ -244,6 +251,28 @@ async function principal() {
     const t = await pelosCargos(M[k]);
     ok((await GET(H.FinLancamentos, "", t, { congregacaoId: c1 })).status === 403 && (await GET(H.FinDespesas, "", t, { congregacaoId: c1 })).status === 200, `${k}: continua só com as Saídas`);
   }
+
+  console.log("== 6. a congregação que fecha ==");
+  r = await entregar(c3, 730051, "Tesoureira da Segunda E2E330");
+  ok(r.status === 200, "um bloco para a segunda congregação da área", res(r));
+  r = await POST(H.FinLancamentos, "salvar", geral, { congregacaoId: c3, dia: "2027-02-14", linhas: [{ ...linhas(730051)[0], valor: "300,00" }] });
+  ok(r.status === 200, "um dízimo nela", res(r));
+  const so = async (query) => { const x = await totais(await pelosCargos(M.pastor), query); return { nomes: (x.body.congregacoes || []).map((c) => c.nome).join(), total: x.body.total, status: x.status }; };
+  const aberta = await so({ mes: "2027-02" });
+  ok(aberta.nomes === [DENTRO, SEGUNDA].join() && aberta.total.entrou === 586565, "antes de fechar: as duas, com o dízimo novo", aberta);
+  // fecham hoje, pela rotina: a segunda da área (junta-se à primeira) e a da OUTRA área (também se junta à primeira daqui)
+  for (const c of [c3, c2]) await q("INSERT INTO EstruturaMudancas (Tipo, CongregacaoId, RecebeId, Em, PorMembroId) VALUES (N'FECHAR', @c, @r, '2027-02-16', @m)", { c, r: c1, m: M.tes });
+  const feito = await A("shared/estruturaMudancasDb.js").aplicarMudancas(await L.obterPool(), "2027-02-16");
+  ok(feito.fechadas === 2 && feito.falhas === 0, "a rotina fecha as duas", feito);
+  RELOGIO.fixar("2027-03-10T15:00:00Z");
+  const fev = await so({ mes: "2027-02" }), jan = await so({ mes: "2027-01" }), mar = await so({ mes: "2027-03" });
+  ok(JSON.stringify(fev) === JSON.stringify(aberta), "fevereiro continua igual: a que fechou aparece, o total não cai, e a da outra área não entra", fev);
+  ok(jan.nomes === [DENTRO, SEGUNDA].join() && jan.total.entrou === 0, "janeiro, em que ela funcionava sem movimento: aparece com zero", jan);
+  ok(mar.nomes === DENTRO, "março, depois de fechar: só a que está aberta", mar);
+  // a desativada de antes da tela de fechar, sem a data: só no mês em que teve movimento
+  await q("UPDATE Congregacoes SET FechadaEm = NULL, JuntadaAId = NULL WHERE CongregacaoId = @c", { c: c3 });
+  ok((await so({ mes: "2027-02" })).nomes === fev.nomes && (await so({ mes: "2027-01" })).nomes === DENTRO, "sem a data do fechamento: só no mês com movimento");
+
   fim("O pastor de área vê só os totais do Financeiro (#330)");
 }
 principal().catch((e) => { console.error("ERRO NO ROTEIRO:", e); process.exit(2); });

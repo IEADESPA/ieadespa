@@ -37,13 +37,14 @@ module.exports = async function provarTotaisArea({ abrir, fechar, ok, calmo, ped
     ok(t.includes("Entrou em fevereiro") && t.includes("Saiu em fevereiro"), `${n}: Finanças abre nos totais do mês de hoje`, t.slice(0, 400));
     ok(JSON.stringify(await menu(s.page)) === JSON.stringify(["Totais da área"]), `${n}: o menu só tem "Totais da área"`, await menu(s.page));
     const { opcoes, p } = await escolherMes(s, "Janeiro de 2027");
-    ok(JSON.stringify(opcoes) === JSON.stringify(["Fevereiro de 2027", "Janeiro de 2027", "Dezembro de 2026"]), `${n}: os meses, do de hoje ao primeiro com movimento`, opcoes);
+    ok(JSON.stringify(opcoes) === JSON.stringify(["Fevereiro de 2027", "Janeiro de 2027"]), `${n}: os meses, do de hoje ao primeiro com movimento`, opcoes);
     ok(p && JSON.stringify(p.busca) === JSON.stringify({ mes: "2027-01" }), `${n}: pede só o mês, sem congregação`, p && p.busca);
     t = await textoTela(s.page);
     ok(t.includes("Entrou em janeiro") && t.includes("R$ 151.413,68") && t.includes("Saiu em janeiro") && t.includes("R$ 103.695,33"), `${n}: o total da área`, t.slice(0, 500));
     const l = await linhas(s.page);
     ok(l.length === NOMES.length && l.every((x, i) => x.startsWith(NOMES[i][0])), `${n}: as congregações na ordem do número`, l);
     ok(/R\$ 123\.456,78.*R\$ 98\.765,43/.test(l[2]) && /R\$ 0,00.*R\$ 0,00/.test(l[6]), `${n}: Entrou e Saiu de cada uma`, l);
+    ok(t.includes("também as que a Geral pagou"), `${n}: o texto diz o que é o "Saiu"`, t.slice(-300));
     ok(!/undefined|NaN|null|dizimista|recibo/i.test(t), `${n}: nenhum texto quebrado, nem recibo ou dizimista`, t);
     const botoes = await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button, #financeiroRaiz input, #financeiroRaiz a")].map((b) => b.textContent.trim()));
     ok(botoes.length === 1, `${n}: o único botão é o do mês (nada para lançar, corrigir ou autorizar)`, botoes);

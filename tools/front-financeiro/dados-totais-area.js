@@ -5,8 +5,7 @@ const AGORA_TOTAIS = "2027-02-09T12:00:00Z";
 const NOMES = [["Vila Nova", 7], ["Cidade Jardim", 12], ["Monte Sião", 23], ["Betel", 31], ["Filadélfia", 38], ["Jardim das Oliveiras do Norte", 44], ["Ponto <img src=x onerror=__xss()>", 52]];
 const MESES = {
   "2027-02": [[318000, 0], [96050, 0], [0, 0], [12000, 0], [45500, 0], [7000, 0], [0, 0]],
-  "2027-01": [[1187040, 245000], [843100, 96000], [12345678, 9876543], [212050, 0], [455500, 118990], [98000, 33000], [0, 0]],
-  "2026-12": [[1009800, 210000], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+  "2027-01": [[1187040, 245000], [843100, 96000], [12345678, 9876543], [212050, 0], [455500, 118990], [98000, 33000], [0, 0]]
 };
 
 function apiTotaisArea(perfil, opcoes = {}) {
@@ -16,7 +15,7 @@ function apiTotaisArea(perfil, opcoes = {}) {
     const mes = u.searchParams.get("mes") || "2027-02";
     const congregacoes = opcoes.semCongregacao ? [] : NOMES.map(([nome, numero], i) => ({ nome: opcoes.paraAprovar ? nome.replace(/ <.*/, " do Lago") : nome, numero, entrou: MESES[mes][i][0], saiu: MESES[mes][i][1] }));
     const soma = (campo) => congregacoes.reduce((a, c) => a + c[campo], 0);
-    return { corpo: { sucesso: true, hoje: "2027-02-09", mes: `${mes}-01`, area: congregacoes.length ? "Área 2" : null, desde: "2026-12-01", congregacoes, total: { entrou: soma("entrou"), saiu: soma("saiu") } } };
+    return { corpo: { sucesso: true, hoje: "2027-02-09", mes: `${mes}-01`, area: congregacoes.length ? "Área 2" : null, desde: "2027-01-01", congregacoes, total: { entrou: soma("entrou"), saiu: soma("saiu") } } };
   };
 }
 module.exports = { apiTotaisArea, AGORA_TOTAIS, NOMES };

@@ -80,7 +80,7 @@
       </table>
     {/if}
     <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} />
-      <p>Entrou: os dízimos e as ofertas lançados no mês. Saiu: as despesas da congregação já pagas.</p></div>
+      <p>Entrou: os dízimos e as ofertas lançados no mês. Saiu: as despesas da congregação já pagas, também as que a Geral pagou.</p></div>
   {/if}
 </div>
 

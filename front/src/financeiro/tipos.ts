@@ -35,8 +35,6 @@ export interface LoteGrafica {
   readonly folhasFaltam: number;
   /** os blocos do pedido que a gráfica pulou (a chegada por faixas, #155) */
   readonly pulados: number;
-  /** os blocos do pedido que já estavam com as congregações, registrados antes do lote (#316) */
-  readonly jaEstavam: number;
 }
 
 /** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
@@ -50,8 +48,6 @@ export interface LoteDaGrafica {
   readonly criados: number;
   readonly esperando: number;
   readonly pulados: number;
-  /** os do pedido que já estavam com as congregações, registrados antes do lote (#316): não esperam a gráfica nem são pulados */
-  readonly jaEstavam: number;
   readonly entregues: number;
   readonly menorFolha: number;
   readonly maiorFolha: number;
@@ -77,8 +73,6 @@ export interface DetalheLote {
   readonly proximaFolha: number;
   readonly ilhas: readonly IlhaDoLote[];
   readonly borda: readonly BlocoDaBorda[];
-  /** os blocos que já estavam com as congregações (#316), no pedido e logo depois dele */
-  readonly jaEstavam: readonly BlocoDaBorda[];
   readonly trilha: readonly ItemTrilhaLote[];
 }
 
@@ -147,7 +141,7 @@ export interface BlocoDasFolhas {
   readonly faixa?: Faixa;
   /** na Geral, o bloco que voltou em parte e está com ela: de onde voltou */
   readonly volta?: VoltaBloco | null;
-  /** os recibos usados antes do sistema, no bloco que já estava com a congregação (#316); null = nenhum */
+  /** os recibos usados antes do sistema, no bloco entregue pela metade (#316); null = nenhum */
   readonly usadosAntes?: Faixa | null;
 }
 
@@ -223,8 +217,10 @@ export interface RegistroBloco {
   /** só na saída: as folhas que saíram e a primeira folha do bloco (a saída do bloco que voltou em parte diz as folhas e as posições) */
   readonly folhas?: Faixa;
   readonly blocoPrimeiraFolha?: number;
-  /** só na saída: o registro do bloco que já estava com a congregação (#316) */
-  readonly jaEstava?: boolean;
+  /** só na saída: o bloco entregue pela metade, com os recibos de antes usados antes do sistema (#316) */
+  readonly pelaMetade?: boolean;
+  /** só na saída e só para a Geral: a entrega ainda se desfaz (é a de agora, e nenhum recibo do bloco foi usado) */
+  readonly desfaz?: boolean;
   /** só na entrada (r30): a devolução parcial, as usadas da entrega, as folhas sem destino que ficaram com a congregação e a faixa que voltou livre */
   readonly parcial?: boolean;
   readonly usadas?: number;
@@ -1068,6 +1064,7 @@ export interface PacoteDoContador extends ResumoDoContador {
 // ---- os totais da área (issue #330, 30/12/2026): o que a rota financeiro/totais-area devolve ao pastor de área, só somas (centavos) ----
 export interface EntrouESaiu { readonly entrou: number; readonly saiu: number }
 export interface TotaisDaArea {
+  /** o dia de hoje; antes da abertura do Financeiro, 01/01/2027 */
   readonly hoje: string;
   /** "2027-01-01" */
   readonly mes: string;

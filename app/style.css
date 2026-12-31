@@ -1691,6 +1691,7 @@ html[data-tema="escuro"] .cal-pilula.ativo { background: var(--cor-ouro); border
   background: var(--cor-superficie); font-size: 0.9rem; font-variant-numeric: tabular-nums;
 }
 .rolagem-tabela, .cpa-rolagem { border-radius: 12px; }
+.tabela-rolavel { overflow-x: auto; }   /* #305: as tabelas do Território (Expansão) passavam da tela no celular e no tablet */
 .tabela-frequencia th, .tabela-simples th {
   background: var(--cor-tabela-cabecalho); color: var(--cor-texto-suave); font-size: 0.8rem; font-weight: 700; text-transform: none; letter-spacing: .01em;
   padding: 11px 12px; border-bottom: 1px solid var(--cor-borda); text-align: left; vertical-align: bottom;
@@ -1832,6 +1833,7 @@ html[data-tema="escuro"] .conteudo [style*="solid #e0e0e0"], html[data-tema="esc
   .aba-secretaria:not(:has(> .sub-aba-secretaria)),
   .aba-secretaria > .sub-aba-secretaria:not(#subMeupainelPerfil):not(#subMeupainelMinhavida):not(#subMeupainelMeuperfil) { padding: 16px 14px; border-radius: 12px; }
   .tabela-frequencia, .tabela-simples { border-radius: 10px; }
+  .tabela-frequencia { overflow-x: auto; }   /* #305: o overflow: hidden do cartão, acima, travava a rolagem da vD.6 */
   .cal-pilula, .btn-tab-perfil { padding: 7px 13px; font-size: 0.84rem; }
 }
 
@@ -2340,6 +2342,27 @@ body { font-family: var(--fonte-sistema); }
   .painel-layout.sv-minhavida .cabecalho-secretaria .btn-tema { color: #FFFFFF; background: transparent; border-color: transparent; }
   .painel-layout.com-voltar .btn-voltar-celular:not([hidden]) { display: inline-flex; }
   .painel-layout.com-voltar #btnMenuCelular { display: none; }
+}
+/* #319 (29/12/2026): com o menu da esquerda aberto no tablet e no notebook com zoom, a busca do alto vira a lupa (abre o mesmo painel) para o caminho e
+   os botões caberem; abaixo de 900 px, menos margem, e a barra mostra só o nome da tela. No celular e com o menu encolhido nada muda. */
+@media (min-width: 641px) and (max-width: 1279px) {
+  body:has(.sidebar:not(.recolhido)) .caixa-busca-global { display: none !important; }
+  body:has(.sidebar:not(.recolhido)) .cabecalho-secretaria .btn-busca-celular {
+    width: 40px; min-width: 40px; height: 40px; padding: 0; border: 1px solid var(--cor-campo-borda); border-radius: 10px; background: var(--cor-campo);
+    display: inline-flex; align-items: center; justify-content: center; color: var(--cor-icone-topo);
+  }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  body:has(.sidebar:not(.recolhido)) .cabecalho-secretaria { padding: 0 16px; gap: 6px; }
+  body:has(.sidebar:not(.recolhido)) #subMeupainelMinhavida > .vida-grade { grid-template-columns: minmax(0, 1fr); }
+  /* os links do caminho não cabem: a seta ← volta no lugar deles (casca.js, voltarDoAltoCasca) */
+  body:has(.sidebar:not(.recolhido)) .trilha-casca > :not(.trilha-atual) { display: none; }
+  body:has(.sidebar:not(.recolhido)) .btn-voltar-celular:not([hidden]) {
+    width: 36px; min-width: 36px; height: 40px; margin-left: -12px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--cor-icone-topo);
+  }
+  body:has(.sidebar:not(.recolhido)) .trilha-atual { white-space: normal; line-height: 1.2; }
+  body:has(.sidebar:not(.recolhido)) .conteudo > #abaMembros,
+  body:has(.sidebar:not(.recolhido)) .conteudo > #abaMeupainel:has(#mvFicha .sv) { margin: 16px 16px 0; }
 }
 /* FASE 10 (22/11/2026): as telas do Financeiro novo no notebook com o recuo do desenho aprovado (r16bAperta das rodadas 16 e 17: 18 px em cima e
    28 dos lados, no lugar de 24 e 32) */

@@ -66,6 +66,18 @@ describe("as outras telas dizem o mesmo", () => {
     const dir = p.precisa.find((x) => x.chave === "vago:C:7:1:1");
     expect(dir).not.toHaveProperty("depois");
   });
+  // #325 (o ensaio de 30/12): na Geral o cargo dá o acesso sem termo. Quem já foi posto aparece no aviso, e a tela recebe quem é e quando começa
+  test("o painel da Geral: o cargo já posto não é \"vago\" em vermelho, e o \"Preencher\" leva quem começa", () => {
+    const TG = { cargoId: 9, nome: "Tesoureiro Geral", posicoes: 1, ordem: 1, cobrado: true }, SG = { cargoId: 8, nome: "Secretário Geral", posicoes: 1, ordem: 2, cobrado: true };
+    const p = painel.montarPainel({ hoje: "2026-12-30", nivel: "geral", concessoes: [{ nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }],
+      cargos: { CONGREGACAO: [], AREA: [], GERAL: [TG, SG] }, mandatos: [mandato({ cargoId: 9, escopoTipo: "GLOBAL", escopoId: null })], congregacoes: [], areas: [] });
+    const a = p.precisa.find((x) => x.chave === "vago:G:9:1");
+    expect(a).toMatchObject({ titulo: "Tesoureiro Geral: já posto", tom: "ouro", sub: "vago até lá", depois: "Pr. Abel Teste começa em 01/01/2027" });
+    expect(a.acao.alvo).toMatchObject({ jaPosto: true, proximo: { texto: "Pr. Abel Teste começa em 01/01/2027", inicio: "2027-01-01" } });
+    const outro = p.precisa.find((x) => x.chave === "vago:G:8:1");
+    expect(outro).toMatchObject({ titulo: "Secretário Geral vago", tom: "verm" });
+    expect(outro.acao.alvo).not.toHaveProperty("proximo");
+  });
   test("a diretoria do ano", () => {
     const diretoria = e.montarDiretoria([DIRIGENTE], [mandato()], "2026-12-30");
     const d = montarDiretoriaDoAno({ hoje: "2026-12-30", lugar: { tipo: "CONGREGACAO", id: 7, nome: "Vila Teste", numero: 7 }, diretoria });

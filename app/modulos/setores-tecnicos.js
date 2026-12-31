@@ -125,8 +125,8 @@ async function stcRequisitar(rota, caminho, opcoes) {
     try { corpo = await res.json(); } catch { /* sem JSON */ }
     if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) return { sucesso: false, mensagem: `Resposta inesperada do servidor (${res.status}).`, httpStatus: res.status };
     if (res.status >= 400) corpo.sucesso = false;
-    // 428: a confirmação reforçada (a senha de novo ou, na Geral, a chave do aparelho) não foi concluída; o fetchProtegido já tentou uma vez
-    if (res.status === 428 || corpo.precisaFator) corpo.mensagem = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou, na Geral, a chave do aparelho). Tente de novo e confirme quando a tela pedir.";
+    // 428: a confirmação reforçada (a senha de novo ou a chave de acesso) não foi concluída; o fetchProtegido já tentou uma vez
+    if (res.status === 428 || corpo.precisaFator) corpo.mensagem = "Este ato precisa de uma confirmação recente de quem você é (a senha de novo ou a chave de acesso). Tente de novo e confirme quando a tela pedir.";
     corpo.httpStatus = res.status;
     // 403 e erro de servidor (5xx) o fetchProtegido já avisou com um toast; repetir o toast deixaria dois iguais na tela
     if (res.status === 403 || res.status >= 500) corpo.jaAvisado = true;

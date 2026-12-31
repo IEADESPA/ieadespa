@@ -56,7 +56,12 @@ const tokenDe = (membroId, extra = {}) => auth.reassinarSessao({ membroId, permi
 const geral = () => tokenDe(5, { nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["financeiro"] });
 const local = (nomes) => tokenDe(6, { nivel: "CONGREGACAO", escopoCongregacoes: nomes, permissoes: ["financeiro"] });
 
+// o dia parado em dezembro de 2026: desde 01/01/2027 a Saída da congregação e a da Geral não se pagam mais por aqui (#317; os casos de janeiro mudam o dia)
+beforeAll(() => { jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "setTimeout", "queueMicrotask"] }); });
+afterAll(() => { jest.useRealTimers(); });
+const JANEIRO = new Date("2027-01-05T15:00:00Z");
 beforeEach(() => {
+  jest.setSystemTime(new Date("2026-12-28T15:00:00Z"));
   mockRegras = [];
   mockConsultas = [];
   registrarAuditoria.mockClear();
@@ -180,6 +185,38 @@ describe("GestaoSaidas — PAGAR repete as conferências pelo código compartilh
     const r = await pagar();
     expect(r.body.mensagem).toBe("Saldo insuficiente no Centro de Custo Local (disponível: R$ 50.00, já descontados R$ 950.00 reservados para pagamentos em remessa bancária).");
     expect(rodou(/FROM RemessaItens ri\s+JOIN SaidasTesouraria sr/)[0].sql).toMatch(/ri\.Status = 'PENDENTE' AND sr\.Status = 'APROVADA'/);
+  });
+  // #317 — depois da virada
+  test.each([["LOCAL", /Finanças › Saídas/], ["GERAL", /Finanças › Situação do tesouro/], ["CONVENCAO", /Finanças › Situação do tesouro/]])(
+    "em janeiro de 2027, a do centro %s não se paga mais: diz onde cadastrar e manda cancelar; nada sobe nem é gravado", async (centroCusto, onde) => {
+      jest.setSystemTime(JANEIRO);
+      regras({ registro: { centroCusto }, travada: { centroCusto, tipoFundo: "LIVRE" } });
+      const r = await pagar();
+      expect(r.body.sucesso).toBe(false);
+      expect(r.body.mensagem).toMatch(onde);
+      expect(r.body.mensagem).toMatch(/cancele a daqui/);
+      expect(escritas()).toHaveLength(0);
+      expect(storage.salvarDocumento).not.toHaveBeenCalled();
+    });
+  test.each([
+    ["a prebenda", { tipo: "PREBENDA_PASTORAL", centroCusto: "PREBENDA_PASTORAL", tipoFundo: "LIVRE" }],
+    ["o sustento missionário", { tipo: "SUSTENTO_MISSIONARIO", centroCusto: "GERAL", tipoFundo: "LIVRE" }],
+    ["o sustento pela congregação", { tipo: "SUSTENTO_MISSIONARIO_LOCAL", centroCusto: "LOCAL", tipoFundo: "LIVRE" }],
+    ["o combustível", { tipo: "COMBUSTIVEL", centroCusto: "GERAL", tipoFundo: "LIVRE" }],
+    ["a de campanha", { centroCusto: "LOCAL", tipoFundo: "RESTRITO" }]
+  ])("em janeiro de 2027, %s não tem tela nova: continua sendo paga", async (_nome, travada) => {
+    jest.setSystemTime(JANEIRO);
+    regras({ registro: { centroCusto: travada.centroCusto }, travada });
+    quando(/FROM RateioGeralValores|FROM PrebendaGeracoes/, [{ total: 100000 }]);
+    const r = await pagar();
+    expect((r.body.motivos || []).map(m => m.codigo)).not.toContain("TEM_TELA_NOVA");
+    if (travada.centroCusto !== "PREBENDA_PASTORAL") expect(r.body.sucesso).toBe(true);
+  });
+  test("em janeiro de 2027, a que já está numa remessa não pede para cancelar: o motivo é a remessa (o banco pode pagar)", async () => {
+    jest.setSystemTime(JANEIRO);
+    regras({ travada: { tipoFundo: "LIVRE" } });
+    quando(/SELECT TOP 1 ri\.RemessaItemId/, [{ remessaItemId: 3 }]);
+    expect((await pagar()).body.motivos.map(m => m.codigo)).toEqual(["EM_REMESSA_PENDENTE"]);
   });
   test("a própria Saída numa remessa aguardando retorno NÃO pode ser paga na mão (o banco pagaria e a Tesouraria pagaria de novo)", async () => {
     regras();
@@ -333,6 +370,16 @@ describe("GestaoRemessasBancarias — a remessa repete as conferências do pagam
     expect(idsNoArquivo()).toEqual([900, 901]); // LOCAL: cada congregação tem o seu saldo
     expect(local2.body.barrados).toEqual([]);
   });
+  test("em janeiro de 2027 (#317), a da congregação e a da Geral ficam de fora, dizendo onde cadastrar; o sustento missionário vai", async () => {
+    jest.setSystemTime(JANEIRO);
+    regras({ candidatas: [cand(900, { tipo: "MANUTENCAO", tipoFundo: "LIVRE" }), cand(901, { tipo: "ADMINISTRATIVA", centroCusto: "GERAL", tipoFundo: "LIVRE" }),
+      cand(902, { tipo: "SUSTENTO_MISSIONARIO", centroCusto: "GERAL", tipoFundo: "LIVRE" })] });
+    const r = await gerar();
+    expect(idsNoArquivo()).toEqual([902]);
+    expect(r.body.barrados.map(b => [b.saidaId, b.motivos.map(m => m.codigo)])).toEqual([[900, ["TEM_TELA_NOVA"]], [901, ["TEM_TELA_NOVA"]]]);
+    expect(r.body.barrados[0].motivos[0].mensagem).toMatch(/Finanças › Saídas/);
+    expect(rodou(/s\.Status = 'APROVADA'/)[0].sql).toMatch(/s\.Tipo AS tipo[^]*cs\.TipoFundo AS tipoFundo/);
+  });
   test("Fundo PDQ suspenso: só as Saídas do PDQ ficam de fora", async () => {
     regras({ candidatas: [cand(900, { centroCusto: "PDQ" }), cand(901)], mundoExtra: { pdqSuspenso: true } });
     const r = await gerar();
@@ -459,6 +506,13 @@ describe("ProcessarRetornoRemessa — ocorrência '00' repete as conferências; 
     expect(mockConsultas.slice(ordem[0] + 1, ordem[6]).every(c => c.emTransacao)).toBe(true);
     expect(rodou(/sp_getapplock/)[0].inputs.recurso).toBe("PagamentoSaida");
     expect(divergentes()).toHaveLength(0);
+  });
+  test("em janeiro de 2027 (#317), o retorno da remessa já enviada continua sendo registrado: o dinheiro já saiu", async () => {
+    jest.setSystemTime(JANEIRO);
+    regras({ saidas: { 900: { tipoFundo: "LIVRE" } } });
+    const r = await processar([linhaRetorno(900, "00")]);
+    expect(r.body).toMatchObject({ sucesso: true, confirmados: 1, divergentes: [] });
+    expect(pagas()).toEqual([900]);
   });
   test("tutela aplicada DEPOIS do envio: o banco pagou, mas o item vira DIVERGENTE com o motivo — a Saída NÃO é marcada paga, a prebenda não muda", async () => {
     regras({ mundoExtra: { tuteladas: [1] } });

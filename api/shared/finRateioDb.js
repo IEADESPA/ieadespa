@@ -20,6 +20,7 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const L = require("./finLancamentos");
 const RP = require("./finRepasses");
 const regra = require("./finRateio");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const TRAVA = "fin-rateio";
 const c = (v) => L.centavosDoBanco(v) || 0;
@@ -35,10 +36,11 @@ const MSG_TRAVA = "Outro rateio está saindo agora. Tente de novo.";
 const numeroDe = (x) => regra.numeroDoRateio(Number(x.Ano), Number(x.Numero));
 
 // o repasse conferido que trouxe dinheiro e ainda não está num rateio que vale (r: FinRepasses); TROUXE e ANTES: o que ele e os anteriores do mesmo
-// mês trouxeram (os dízimos e as ofertas lançados), de onde sai os 60% dele (regra.parteDoRepasse)
-const TROUXE = `(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria)`;
+// mês trouxeram (os dízimos e as ofertas lançados), já sem a despesa fixa que saiu antes de dividir (Fixas, #217), de onde sai os 60% dele
+// (regra.parteDoRepasse). O repasse que a fixa consumiu inteiro não tem o que ratear: não aparece
+const TROUXE = `(r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria - r.Fixas)`;
 const CONFERIDO = `r.Situacao = N'ACEITO' AND ${TROUXE} > 0`;
-const ANTES = `ISNULL((SELECT SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria) FROM FinRepasses a
+const ANTES = `ISNULL((SELECT SUM(a.Dizimos + a.OfertaCulto + a.OfertaVoluntaria - a.Fixas) FROM FinRepasses a
       WHERE a.CongregacaoId = r.CongregacaoId AND a.Mes = r.Mes AND a.Numero < r.Numero), 0)`;
 const sessentaDoRepasse = (x) => regra.parteDoRepasse({ antes: c(x.Antes), trouxe: c(x.Trouxe) });
 const SEM_RATEIO = `NOT EXISTS (SELECT 1 FROM FinRateioRepasses x WHERE x.RepasseId = r.RepasseId AND x.EstornadoEm IS NULL)`;
@@ -59,8 +61,8 @@ async function paginaUm(pool, { de, ate }) {
       WHERE ${CONFERIDO} AND r.AceitoEm >= @ini AND r.AceitoEm < @fim AND ${SEM_RATEIO}
       ORDER BY r.AceitoEm, r.RepasseId;
     SELECT COUNT(*) AS N FROM FinRepasses r WHERE ${CONFERIDO} AND r.AceitoEm >= @ini AND r.AceitoEm < @fim AND ${SEM_RATEIO};
-    SELECT DISTINCT cg.Nome FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
-      WHERE r.Situacao = N'MANDADO' ORDER BY cg.Nome;
+    SELECT cg.Nome FROM FinRepasses r JOIN Congregacoes cg ON cg.CongregacaoId = r.CongregacaoId
+      WHERE r.Situacao = N'MANDADO' GROUP BY cg.Nome, cg.Numero ORDER BY ${ordemPorNumero("cg")};
     SELECT COUNT(*) AS N FROM Congregacoes cg
       WHERE cg.Ativa = 1
         AND EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = cg.CongregacaoId AND l.MesSoma = @mes AND l.Valor IS NOT NULL)
@@ -221,7 +223,7 @@ async function daCongregacoes(pool, usuario, { congregacaoId = null, hoje: soHoj
       FROM FinRateioRepasses x JOIN Congregacoes cg ON cg.CongregacaoId = x.CongregacaoId JOIN FinRepasses r ON r.RepasseId = x.RepasseId
       JOIN FinRateios ra ON ra.RateioId = x.RateioId
      WHERE ${soHoje ? "ra.Dia = @hoje" : "ra.Dia >= @agora AND ra.Dia < DATEADD(MONTH, 1, @agora)"} AND ${onde}
-     ORDER BY ${soHoje ? "r.AceitoEm, x.RateioRepasseId" : "cg.Nome, r.De DESC, x.RateioRepasseId DESC"};`);
+     ORDER BY ${soHoje ? "r.AceitoEm, x.RateioRepasseId" : `${ordemPorNumero("cg")}, r.De DESC, x.RateioRepasseId DESC`};`);
   const linhas = r.recordset.map((x) => {
     const d = { parteGeral: c(x.ParteGeral), presidente: c(x.Presidente), dizimoPastor: c(x.DizimoPastor), tesouro: c(x.Tesouro), fundo: c(x.Fundo) };
     return { id: Number(x.RateioRepasseId), congregacao: x.Congregacao, periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),

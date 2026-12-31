@@ -12,6 +12,7 @@ const { rotuloDoCargo, nomeComTitulo, CARGO_DIRIGENTE } = require("./estrutura")
 const { cargosVigentes, ordemDoCargo } = require("./nivelDoCargo");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { revogarSessoesDoMembro } = require("./auth");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
 const violouPendenteUnico = (e) => [2601, 2627].includes(erroNumero(e)) && /UX_Transferencias_PendentePorMembro/.test(String(e && e.message));
@@ -44,7 +45,8 @@ async function lerPessoa(rq, membroId, { travar = false } = {}) {
 }
 
 async function lerCongregacao(rq, congregacaoId) {
-  const r = await rq().input("id", sql.Int, congregacaoId).query(`SELECT CongregacaoId, Nome, Ativa, AreaId FROM Congregacoes WHERE CongregacaoId = @id`);
+  // a linha travada até o fim: quem fecha a congregação no mesmo instante espera e vê a transferência
+  const r = await rq().input("id", sql.Int, congregacaoId).query(`SELECT CongregacaoId, Nome, Ativa, AreaId FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @id`);
   const l = r.recordset[0];
   return l ? { congregacaoId: l.CongregacaoId, nome: l.Nome, ativa: !!l.Ativa, areaId: l.AreaId } : null;
 }
@@ -320,7 +322,7 @@ async function daPessoa(pool, membroId) {
 
 // As congregações ativas para escolher o destino (nome e área; nada da pessoa).
 async function congregacoesAtivas(pool) {
-  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS AreaNome FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome`);
+  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS AreaNome FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
   return r.recordset.map((l) => ({ congregacaoId: l.CongregacaoId, nome: l.Nome, areaNome: l.AreaNome || null }));
 }
 

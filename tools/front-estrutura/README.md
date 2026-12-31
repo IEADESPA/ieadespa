@@ -10,6 +10,9 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `prova-celular.js` e `dados-celular.js`: a 1ª passada (PR #177).
 - `prova-telas.js` e `dados-telas.js`: a 2ª passada (os dados de mentira das telas que a 1ª não abria; o resto vem de
   `dados-celular.js`).
+- `prova-tabelas-celular.js`: as tabelas das telas antigas no celular (#305). Lê do código todas as `.tabela-frequencia`, desenha cada
+  uma e confere que ela rola de lado, que a última coluna aparece e que a página não rola; nas cadeiras dos Órgãos e nas 6 tabelas
+  do Território (as telas de verdade), com o toque do dedo. A 1280 px, `SALVAR=<arquivo>` grava as medidas de uma versão e `COMPARAR=<arquivo>` confere as da outra.
 
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
 
@@ -37,7 +40,8 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   (o Presidente); os números e a situação dos guardados da Geral; o 3º número e a "Diretoria da área" dos guardados da área; o
   "Ver como fica no PDF" do modelo novo.
 - `acessos`: os números, "Lembrar", "Escolher", o "+1 na área" e "Diretoria e cargos" dos acessos; os dois níveis da área; "Quem
-  tem este cargo" e as funções inteiras dos perfis; a lista de hoje e o "Tirar" do acesso sem cargo.
+  tem este cargo" e as funções inteiras dos perfis; as despesas no perfil (#137: ligar, "Cadastra e acompanha" ou "Só vê", salvar; nunca no
+  cargo da Geral; também a 1280 px, no grupo `notebook`); a lista de hoje e o "Tirar" do acesso sem cargo.
 - `outras`: o "Sem área"; o 4º número e a causa dos cargos vagos; a legenda, os atalhos, a camada "Pontos de culto" e os 5
   bairros do mapa; os cultos acrescentados nos pedidos da agenda.
 - `endereco` (#222): a congregação e a área pedem a mudança do endereço (o porquê, a prévia com o de hoje, a última recusa, nunca a gravação
@@ -48,9 +52,11 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `fimDoAno` (#251, também a 1280 px): o "Começa em" e o aviso de quando o cargo acaba, com o "hoje" do servidor em 19/12, 20/12, 31/12 e 01/01, na
   congregação, na área e na Geral.
 - `anoSeguinte` (#255 e #256, também a 1280 px): o cargo posto para 01/01 com quem começa e quando, nas fichas, nos acessos, nos cargos vagos e no
-  painel, e o "Começa em" de hoje; e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
+  painel, e o "Começa em" de hoje (na Geral, #325, o dia de quem já foi posto, com o botão desligado, e o "Pôr o nome de 2027"); e os termos dos dois anos nas três listas, com o ano em cada linha (com um ano só, a tela de sempre).
 - `cargosDaGeral` (#242, também a 1280 px): os 16 cargos da Geral vagos, o "Preencher o cargo" com "Começa em 01/01", o pedido que sai, a recusa de quem não
   tem as Permissões da Geral e os perfis só para ler, com o papel de onde vem o acesso.
+- `completar` (#325, também a 1366 px): a busca de pôr no cargo com quem falta completar a ficha, os campos no mesmo quadro, o botão que completa e põe no
+  cargo, a posse recusada com a ficha já completa, a quem pedir e os 90 dias.
 - `confirmar` (#242, também a 1280 px): o cargo da Geral que já existia, no painel: o "Confirmar" em dois toques (o 1º só pergunta), o pedido que sai uma vez
   só, quem não dá os acessos (só o aviso, sem o botão) e o "espera a confirmação" em Perfis de acesso.
 - `tirar` (#271, também a 1280 px): o "Tirar ›" da diretoria (quem está e quem vai começar), de "Quem tem este cargo" e do aviso do painel; o motivo, a

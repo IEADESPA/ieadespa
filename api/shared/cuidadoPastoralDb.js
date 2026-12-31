@@ -32,6 +32,7 @@ const { notificarAgora, lerPrazoDias } = require("./canaisDb");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 const { ancestraisTerritoriais } = require("./escopo");
 const { obterTrava } = require("./financeiroSeguro");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const PERMISSAO = "cuidado_pastoral";
 const PAPEL_DIRIGENTE = "Dirigente de Congregação";
@@ -1104,7 +1105,7 @@ async function boletim(pool, { ver = null, congregacaoId = null, membroId = null
     cond.push(filtroDeIds(rq, "p.CongregacaoId", await idsDoTerritorio(pool, ver)));
   }
   const r = await rq.query(`SELECT p.PedidoId, p.TextoBoletim, p.ModeradoEm, p.BoletimAte, p.Categoria, c.Nome AS CongregacaoNome FROM PedidosOracao p JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId
-    WHERE ${cond.join(" AND ")} ORDER BY c.Nome, p.ModeradoEm DESC`);
+    WHERE ${cond.join(" AND ")} ORDER BY ${ordemPorNumero("c")}, p.ModeradoEm DESC`);
   return r.recordset.filter((p) => membroId || alcanca(ver, p.CongregacaoNome))
     .map((p) => ({ linha: p.TextoBoletim, congregacaoNome: p.CongregacaoNome, categoriaRotulo: cp.CATEGORIAS_ORACAO[p.Categoria].rotulo, desde: iso(p.ModeradoEm), ate: dia(p.BoletimAte) }));
 }
@@ -1183,7 +1184,7 @@ async function regioesSemSuperintendente(pool) {
 
 // As congregações do território (para os seletores da tela).
 async function congregacoesDoTerritorio(pool, { ver }) {
-  const r = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE Ativa = 1 ORDER BY Nome`);
+  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome FROM Congregacoes c WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
   return r.recordset.filter((c) => alcanca(ver, c.Nome)).map((c) => ({ congregacaoId: c.CongregacaoId, nome: c.Nome }));
 }
 

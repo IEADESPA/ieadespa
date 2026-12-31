@@ -8,7 +8,7 @@
 //  - fechar e juntar na hora: todos os do rol passam, com o dízimo e o ponto de culto (quem saiu do rol fica); os cargos acabam (FECHAMENTO; o marcado
 //    para depois, no dia em que começaria), o acesso pelo cargo acaba e a sessão de quem tinha cargo CAI (a de quem fez fica); o que estava pendente é
 //    desfeito (a transferência, o pedido da agenda, o culto acrescentado) e o pedido de bairro passa para a que recebe; o nome do passado na trilha;
-//  - a numeração desce no DIA SEGUINTE (a rotina), com o número de cada época; a que fecha depois sai com o número do dia em que fecha;
+//  - fechar NÃO MEXE na numeração (decisão de 30/12/2026): a fechada guarda o número dela e nenhuma outra desce;
 //  - as travas: a que recebe também marcada para fechar e a que fecha marcada para receber, 409; "os que chegaram" para quem alcança a que recebeu (a de
 //    fora e a que não existe, o MESMO 404);
 //  - a rotina das 7h fecha a marcada (a sessão de quem tinha cargo cai também);
@@ -190,8 +190,7 @@ async function principal() {
     "os fatos: 3 membros, 1 congregado (quem saiu do rol não conta), 1 cargo de hoje, com dirigente", JSON.stringify(f.fatos));
   ok(f.fatos.pontos.length === 1 && f.fatos.pontos[0].id === ponto, "o ponto de culto que passa junto");
   ok(!f.recebem.some((x) => x.id === c[FH]) && f.recebem.some((x) => x.id === c[RC]), "as que podem receber: todas as abertas, menos ela");
-  ok(f.numeracao.length === 8 && f.numeracao[0].id === c[RC] && f.numeracao[0].de === n[RC] && f.numeracao[0].para === n[FH],
-    "a numeração que desce: as 8 depois dela, um número cada", JSON.stringify(f.numeracao.slice(0, 2)));
+  ok(f.numero === n[FH] && f.numeracao === undefined, "o número, que continua dela; ninguém desce", JSON.stringify([f.numero, f.numeracao]));
   ok(f.marcada === null && f.vaiReceber === null, "nada marcado");
   const foraJ = await I("geral", "GET", "juntar", 99999999);
   ok(foraJ.status === 404, "a que não existe: 404");
@@ -348,7 +347,7 @@ async function principal() {
   ok(await escalar("SELECT CongregacaoId FROM EstruturaBairroPedidos WHERE Nome = N'Bairro Novo E2E412M'") === c[RC], "o pedido de bairro passou para a que recebe");
   ok(await escalar("SELECT CONVERT(char(10), DataFim, 23) FROM VinculoCongregacaoArea WHERE CongregacaoId = @c", { c: c[FH] }) === hoje, "a área dela acaba no dia");
   ok(await escalar("SELECT CONVERT(char(10), Ate, 23) FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c", { c: c[FH] }) === hoje, "o número dela vale até o dia");
-  ok(await escalar("SELECT Numero FROM Congregacoes WHERE CongregacaoId = @c", { c: c[RC] }) === n[RC], "a numeração ainda NÃO desceu (desce amanhã)");
+  ok(await escalar("SELECT Numero FROM Congregacoes WHERE CongregacaoId = @c", { c: c[RC] }) === n[RC], "a numeração das outras não muda");
   ok(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @c AND Acao = N'CONGREGACAO_FECHADA'
     AND JSON_VALUE(DadosDepois, '$.nomeDoPassado') = @nome`, { c: c[FH], nome: `${FH} (nº ${n[FH]}, fechada em ${br(hoje)})` }) === 1,
   "a trilha guarda o nome do passado: \"Fecha Hoje (nº …, fechada em …)\"");
@@ -377,34 +376,36 @@ async function principal() {
   await q(`INSERT INTO EstruturaEnderecoPedidos (CongregacaoId, Endereco, BairroId, Bairro, Motivo, PedidoPor)
     SELECT @fa, N'Rua Nova, 2 E2E412M', BairroId, Nome, N'Mudamos E2E412M', @m FROM Bairros WHERE Nome = N'Bairro do Pedido E2E412M'`, { fa: c[FA], m: M.pedro });
   let resumo = await aplicarMudancas(pool, hoje);
-  ok(resumo.areas === 0 && resumo.fechadas === 0 && resumo.desceram === 0 && resumo.falhas === 0, "a rotina de hoje: nada (o de amanhã espera; a numeração também)", JSON.stringify(resumo));
+  ok(resumo.areas === 0 && resumo.fechadas === 0 && resumo.falhas === 0, "a rotina de hoje: nada (o de amanhã espera)", JSON.stringify(resumo));
   resumo = await aplicarMudancas(pool, amanha);
-  ok(resumo.areas === 0 && resumo.fechadas === 1 && resumo.naoAplicadas === 0 && resumo.desceram === 8 && resumo.falhas === 0,
-    "a rotina de amanhã: o fechamento marcado e as 8 que descem um número (a mudança de área é depois de amanhã)", JSON.stringify(resumo));
+  ok(resumo.areas === 0 && resumo.fechadas === 1 && resumo.naoAplicadas === 0 && resumo.falhas === 0,
+    "a rotina de amanhã: o fechamento marcado (a mudança de área é depois de amanhã)", JSON.stringify(resumo));
   await semTransacaoAberta("a rotina fecha a marcada");
-  ok(await numero(RC) === n[FH] && await numero(DP) === n[DP] - 1 && await numero(FO) === n[FO] - 1, "a numeração desceu no dia seguinte ao fechamento");
+  ok(await numero(RC) === n[RC] && await numero(DP) === n[DP] && await numero(FO) === n[FO] && await numero(FH) === n[FH], "no dia seguinte ao fechamento, ninguém desceu, e a fechada guarda o número dela");
   const per = await q("SELECT Numero, CONVERT(char(10), Desde, 23) AS Desde, CONVERT(char(10), Ate, 23) AS Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c ORDER BY Desde", { c: c[RC] });
-  ok(per.length === 2 && per[0].Numero === n[RC] && per[0].Ate === hoje && per[1].Numero === n[FH] && per[1].Desde === amanha && per[1].Ate === null,
-    "o número de cada época: o de antes até o dia do fechamento, o novo desde o dia seguinte", JSON.stringify(per));
+  ok(per.length === 1 && per[0].Numero === n[RC] && per[0].Ate === null,
+    "o número de cada época: um só, sem mudança", JSON.stringify(per));
   const fa = await um("SELECT CAST(Ativa AS INT) AS Ativa, CONVERT(char(10), FechadaEm, 23) AS Fechada, Numero FROM Congregacoes WHERE CongregacaoId = @c", { c: c[FA] });
-  ok(fa.Ativa === 0 && fa.Fechada === amanha && fa.Numero === n[FA] - 1, "a Fecha Amanhã fechou no dia, com o número daquele dia (já descido)", JSON.stringify(fa));
+  ok(fa.Ativa === 0 && fa.Fechada === amanha && fa.Numero === n[FA], "a Fecha Amanhã (marcada antes) fechou no dia, com o número dela", JSON.stringify(fa));
   ok(await onde(M.pedro) === c[RC], "os membros dela passaram");
   av = await avisoDoFim(M.pedro);
   ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "pela rotina também: quem pediu o endereço é avisado", JSON.stringify(av));
-  ok(await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro }) === "FECHAMENTO" && await caiu("pedro") === 1,
+  // o mandato é de um ano só: rodando em 31/12, no dia seguinte o dele já acabou sozinho, sem motivo, e o fechamento não mexe nele
+  const motivo = await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro });
+  ok((motivo ?? null) === (amanha.slice(0, 4) === hoje.slice(0, 4) ? "FECHAMENTO" : null) && await caiu("pedro") === 1,
     "pela rotina também: o cargo acaba e a sessão de quem o tinha cai");
   ok(await caiu("joao") === 1, "a rotina não poupa ninguém (não há quem fez na hora)");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M1, "a Muda Depois ainda está na M1");
   ok(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @c AND Acao = N'CONGREGACAO_FECHADA'
-    AND JSON_VALUE(DadosDepois, '$.nomeDoPassado') = @nome`, { c: c[FA], nome: `${FA} (nº ${n[FA] - 1}, fechada em ${br(amanha)})` }) === 1, "com o nome do passado (o número daquele dia)");
+    AND JSON_VALUE(DadosDepois, '$.nomeDoPassado') = @nome`, { c: c[FA], nome: `${FA} (nº ${n[FA]}, fechada em ${br(amanha)})` }) === 1, "com o nome do passado (o número dela)");
   resumo = await aplicarMudancas(pool, dia(2));
-  ok(resumo.areas === 1 && resumo.desceram === 6 && resumo.fechadas === 0 && resumo.falhas === 0, "depois de amanhã: a mudança de área e as 6 depois da Fecha Amanhã descem",
+  ok(resumo.areas === 1 && resumo.fechadas === 0 && resumo.falhas === 0, "depois de amanhã: a mudança de área",
     JSON.stringify(resumo));
   await semTransacaoAberta("a rotina muda a marcada de área");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M2, "a Muda Depois está na M2");
-  ok(await numero(MU) === n[MU] - 2 && await numero(FO) === n[FO] - 2 && await numero(RC) === n[FH], "duas descidas para quem vinha depois das duas; uma para a Recebe");
+  ok(await numero(MU) === n[MU] && await numero(FO) === n[FO] && await numero(RC) === n[RC] && await numero(FA) === n[FA], "depois dos dois fechamentos, os números continuam os mesmos");
   resumo = await aplicarMudancas(pool, dia(2));
-  ok(resumo.desceram === 0 && resumo.areas === 0 && resumo.fechadas === 0, "de novo: nada (a numeração desce uma vez só)", JSON.stringify(resumo));
+  ok(resumo.areas === 0 && resumo.fechadas === 0, "de novo: nada", JSON.stringify(resumo));
   ok(await escalar("SELECT COUNT(*) FROM (SELECT Numero FROM Congregacoes WHERE Ativa = 1 AND Numero IS NOT NULL GROUP BY Numero HAVING COUNT(*) > 1) x") === 0,
     "nenhum número repetido entre as abertas");
   r = await chamarRota("EstruturaRotina/index.js", { metodo: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } });

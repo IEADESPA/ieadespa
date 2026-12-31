@@ -16,11 +16,12 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
 const ambiente = require("./ambiente");
 const { criarNotificacao } = require("./notificacoes");
-const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
+const { abrirTransacao, pedidoNaTransacao, fecharTransacao, recusaUsadaAntes } = require("./finBlocosDb");
 const { FAIXAS } = require("./finLancamentosDb");
 const regraBlocos = require("./finBlocos");
 const L = require("./finLancamentos");
 const regra = require("./finDizimoDigital");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const milhar = (n) => Number(n).toLocaleString("pt-BR");
@@ -92,7 +93,7 @@ async function conferirFolha(pedirSql, { congregacaoId, congregacao, folha }) {
   const fx = (await pedirSql().input("c", sql.Int, congregacaoId).input("f", sql.Int, folha).query(`
     WITH faixas AS (${FAIXAS("s.CongregacaoId = @c")})
     SELECT TOP 1 fx.SaidaId, fx.BlocoId, fx.Numero FROM faixas fx WHERE fx.Aberta = 1 AND @f BETWEEN fx.De AND fx.Ate`)).recordset[0];
-  if (!fx) return { ok: false, mensagem: `A folha ${n} não é de um bloco em uso por ${congregacao}.` };
+  if (!fx) return { ok: false, mensagem: (await recusaUsadaAntes(pedirSql(), { folha, congregacaoId })) || `A folha ${n} não é de um bloco em uso por ${congregacao}.` };
   const x = (await pedirSql().input("f", sql.Int, folha).query(`
     SELECT (SELECT Destino FROM FinFolhas WHERE Folha = @f) AS Destino,
            (SELECT COUNT(*) FROM FinDizimosDigitais WHERE Folha = @f) AS Ligadas`)).recordset[0];
@@ -281,7 +282,7 @@ async function area(pool, usuario) {
                         SUM(CASE WHEN d.Situacao = 'INFORMADO' THEN 1 ELSE 0 END) AS ParaLigar
                  FROM FinDizimosDigitais d WHERE d.CongregacaoId = c.CongregacaoId) x
     WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""}
-    ORDER BY c.Nome;
+    ORDER BY ${ordemPorNumero("c")};
     SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE PixEm >= @agora AND PixEm < @seg AND Situacao <> 'EXCLUIDO';`);
   const [linhas, igreja] = r.recordsets;
   const congregacoes = linhas.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, noMes: Number(c.NoMes), paraLigar: Number(c.ParaLigar) }));

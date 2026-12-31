@@ -17,6 +17,7 @@
   import PassosPix from "../../../comum/PassosPix.svelte";
   import { soVeOFinanceiro, type Nivel } from "../../estado.svelte";
   import type { AreaDigitais, DizimoDigital, FolhaParaLigar, ListaDigitais } from "../../tipos";
+  import { faixaDoBloco } from "../../blocos";
   import { diaComSemana, emReais, folhaTxt, nomeDoMes } from "../../lancamentos";
   import { conferirFolha, desligarPix, dicaDaFolha, excluirPix, haParaLigar, lerAreaDigitais, lerDigitais, lerFolha, ligarOs, ligarPix, ordemDaArea, quandoPix } from "../../dizimoDigital";
 
@@ -74,8 +75,8 @@
   const blocosTxt = $derived.by(() => {
     const b = lista?.blocos ?? [];
     if (!b.length) return "A planilha";
-    if (b.length === 1) return `A planilha do bloco ${folhaTxt(b[0] ?? 0)}`;
-    return `A planilha dos blocos ${b.slice(0, -1).map(folhaTxt).join(", ")} e ${folhaTxt(b[b.length - 1] ?? 0)}`;
+    if (b.length === 1) return `A planilha do bloco ${faixaDoBloco(b[0] ?? 0)}`;
+    return `A planilha dos blocos ${b.slice(0, -1).map(faixaDoBloco).join(", ")} e ${faixaDoBloco(b[b.length - 1] ?? 0)}`;
   });
   const primeiroNome = $derived(pix ? pix.membro.split(" ")[0] : "");
   const raro = $derived.by(() => {
@@ -216,7 +217,7 @@
       <Icone nome="livro" tam={17} traco={2} />
       <input bind:this={campo} value={digitada} inputmode="numeric" autocomplete="off" placeholder="o número da folha" aria-label="O número da folha do recibo de papel"
         oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)} onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); void ligar(); } }} />
-      {#if conferencia?.livre}<span class="ok"><Icone nome="check" tam={14} traco={2.6} />{celular ? "livre" : `livre · bloco ${folhaTxt(conferencia.bloco ?? 0)}`}</span>
+      {#if conferencia?.livre}<span class="ok"><Icone nome="check" tam={14} traco={2.6} />{celular ? "livre" : `livre · bloco ${faixaDoBloco(conferencia.bloco ?? 0)}`}</span>
       {:else if conferindo}<span class="conf">conferindo…</span>{/if}
     </span>
     {#if conferencia && !conferencia.livre}<span class="msg-recusa" role="alert">{conferencia.mensagem}</span>{/if}
@@ -274,7 +275,7 @@
       <p class="nota">Nada se apaga: o Pix fica ligado à folha digitada. Se a folha já estiver lançada ou for de outro bloco, o sistema avisa na hora.{geral ? " Fica registrado que a Geral ligou." : ""}</p>
       {@render excluirSnip()}
     {:else if d.situacao === "LIGADO"}
-      <p class="lig"><Icone nome="recibo" tam={15} traco={2} />Recibo de papel nº {folhaTxt(d.folha ?? 0)}{d.bloco ? ` · bloco ${folhaTxt(d.bloco)}` : ""}</p>
+      <p class="lig"><Icone nome="recibo" tam={15} traco={2} />Recibo de papel nº {folhaTxt(d.folha ?? 0)}{d.bloco ? ` · bloco ${faixaDoBloco(d.bloco)}` : ""}</p>
       <p class="nota">{d.lancada ? "Já lançada na planilha." : "Ao lançar, a folha vem preenchida com o Pix."}{d.pelaGeral ? " A Tesouraria Geral ligou." : ""}</p>
       {#if podeLigar}{@render desligarSnip()}{/if}
     {:else if d.situacao === "EXCLUIDO"}

@@ -50,12 +50,8 @@ async function sessaoComOCargo(pool, req, usuario) {
   if (!usuario.sid) return null;
   const { cargo, suspenso } = await entrada.cargoDaPessoa(pool, usuario.membroId);
   if (suspenso) return null;
-  // a chave do aparelho nunca se ganha nem se perde aqui: quem entrou com ela fica com ela; quem precisa dela (a Geral, o Conselho Fiscal) e está numa sessão
-  // sem ela não ganha a sessão nova (o acesso chega na próxima entrada, com a chave)
-  const comChave = !!(usuario.fator && usuario.fator.via === "CHAVE");
-  if (!comChave && (await entrada.pedeChave(pool, usuario.membroId, cargo || null))) return null;
   const { body } = await entrada.concluir(pool, req, { membroId: usuario.membroId, nome: usuario.nome }, cargo || null,
-    { fator: comChave ? usuario.fator : { via: "SENHA", em: Date.now() }, sid: usuario.sid });
+    { fator: { via: "SENHA", em: Date.now() }, sid: usuario.sid });
   return body && body.sucesso ? body : null;
 }
 

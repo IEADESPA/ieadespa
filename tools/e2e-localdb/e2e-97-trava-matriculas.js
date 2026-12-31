@@ -132,18 +132,19 @@ async function principal() {
   const b2 = await imp(tok.geral(), "lote", { importacaoId: id });
   ok(b2.status === 200 && b2.body.concluida === true, "o lote pela rota termina a importação", b2.body);
   ok(await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @id", { id }) === "CONCLUIDA", "no banco: CONCLUIDA");
-  const maiorImportada = await escalar("SELECT MAX(MatriculaFinal) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id", { id });
-  const g2 = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada Depois", congregacaoId: cong.VN, status: "ATIVO", gerarMatricula: true, dataAdmissao: "2020-01-01" });
+  const [vaga1] = await L.vagas(1);
+  const g2 = await pessoas(tok.local(), { nome: "Pessoa Nova Gerada Depois", congregacaoId: cong.VN, status: "ATIVO", dataAdmissao: "2020-01-01", gerarMatricula: true });
   const nova = g2.body && g2.body.membro && g2.body.membro.membroId;
   ok(g2.status === 200 && g2.body.sucesso === true && nova > 0, "o Cadastrar com a matrícula gerada: grava", g2.body);
-  ok(nova > maiorImportada, "a matrícula nova vem depois das importadas", { nova, maiorImportada });
+  ok(nova === vaga1, "a matrícula nova é a menor vaga (#342), nunca a de quem foi importado", { nova, vaga1 });
   const d2 = await pessoas(tok.local(), { membroId: 970200, nome: "Pessoa Nova Digitada Depois", congregacaoId: cong.VN, status: "ATIVO", dataAdmissao: "2020-01-01" });
   ok(d2.status === 200 && d2.body.sucesso === true, "o Cadastrar com a matrícula digitada: grava", d2.body);
   const ia3 = await importarAntigo(tok.geral(), [{ membroId: 970050, nome: "Nova Pela Planilha" }]);
   ok(ia3.status === 200 && ia3.body.resumo && ia3.body.resumo.criados === 1, "o importador antigo cria a linha nova", ia3.body);
+  const [vaga2] = await L.vagas(1);
   const la2 = await lancar(tok.local(), { nome: "Pessoa Lancada Depois", cpf: cpfDe(970000003), email: "lancada.e2e97@example.org", dataNascimento: "1993-04-05", sexo: "F",
     estadoCivil: "CASADO", congregacaoId: cong.VN, consentimentoDaPessoa: true });
-  ok(la2.status === 200 && la2.body.sucesso === true && la2.body.situacao === "ACEITO" && la2.body.matricula > maiorImportada, "lançar na fila: entra sozinho, com a matrícula", la2.body);
+  ok(la2.status === 200 && la2.body.sucesso === true && la2.body.situacao === "ACEITO" && la2.body.matricula === vaga2, "lançar na fila: entra sozinho, com a matrícula", la2.body);
   const s2 = await site(corpoSite({ envioId: "98".repeat(16) }));
   ok(s2.status === 200 && s2.body.sucesso === true, "o site: recebemos", s2.body);
   const ac2 = await aceitar(tok.local(), preAntigo, await versaoDe(preAntigo));

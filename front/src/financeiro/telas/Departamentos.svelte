@@ -243,7 +243,7 @@
 <!-- o livro (o extrato do r27): dia, o que aconteceu, entrou ou saiu e o saldo depois -->
 {#snippet tabela(l: LivroCentro)}
   <section class="cartao livro" aria-label={`O livro de ${l.centro.nome}`}>
-    <div class="l-cab"><h2>O livro</h2><span>começa no saldo de abertura</span></div>
+    <div class="l-cab"><h2>O livro</h2><span>desde o primeiro lançamento</span></div>
     <!-- a caixa do saldo, como a "É dela, na Geral" do extrato do r27 -->
     <div class="caixas"><section class="cx" aria-label={rotuloDoSaldoDoCentro(l.centro.tipo)}><span class="rot"><Icone nome="banco" tam={15} traco={2} />{rotuloDoSaldoDoCentro(l.centro.tipo)}</span>
       <strong class:verm={l.saldo < 0}>{saldoTexto(l.saldo)}</strong><span class="sub">{subDoSaldoDoCentro(celular, l.centro.tipo)}</span></section></div>

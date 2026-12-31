@@ -11,6 +11,7 @@
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const { montarDigest } = require("../shared/notificacaoMotor");
+const aparelhoNovo = require("../shared/aparelhoNovo");   // o aviso do aparelho novo tem regra própria para sair do sino
 
 module.exports = async function (context, req) {
   const recurso = context.bindingData.recurso;
@@ -32,13 +33,18 @@ module.exports = async function (context, req) {
       WHERE DestinatarioMembroId = @membroId ${filtro}
       ORDER BY Lida ASC, CriadaEm DESC
     `);
-    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset };
+    const { marcas } = await aparelhoNovo.doAparelho(pool, usuario);
+    const lista = result.recordset.filter((n) => status !== "abertas" || !marcas.has(`A${n.notificacaoId}`))
+      .map((n) => (marcas.has(`L${n.notificacaoId}`) || marcas.has(`A${n.notificacaoId}`) ? { ...n, lida: true } : n));
+    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: lista };
     return;
   }
 
   if (req.method === "GET" && recurso === "contagem") {
-    const result = await pool.request().input("membroId", sql.Int, usuario.membroId).query(`
+    const { vistos } = await aparelhoNovo.doAparelho(pool, usuario);
+    const result = await pool.request().input("membroId", sql.Int, usuario.membroId).input("vistos", sql.NVarChar(sql.MAX), JSON.stringify(vistos)).query(`
       SELECT COUNT(*) AS naoLidas FROM Notificacoes WHERE DestinatarioMembroId = @membroId AND Lida = 0 AND Arquivada = 0
+        AND NotificacaoId NOT IN (SELECT CAST(value AS INT) FROM OPENJSON(@vistos))
     `);
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { naoLidas: result.recordset[0].naoLidas } };
     return;
@@ -51,10 +57,18 @@ module.exports = async function (context, req) {
   }
 
   if (req.method === "PUT" && recurso === "marcar-todas-lidas") {
-    await pool.request().input("membroId", sql.Int, usuario.membroId).query(`
+    const aparelho = await aparelhoNovo.doAparelho(pool, usuario);
+    const deAparelho = (await pool.request().input("membroId", sql.Int, usuario.membroId).input("regra", sql.NVarChar(60), aparelhoNovo.REGRA).query(`
+      SELECT NotificacaoId, CriadaEm FROM Notificacoes WHERE DestinatarioMembroId = @membroId AND RegraChave = @regra AND Lida = 0
+    `)).recordset;
+    const ids = (deVez) => deAparelho.filter((n) => aparelho.tiraDeVez(n) === deVez).map((n) => n.NotificacaoId);
+    await pool.request().input("membroId", sql.Int, usuario.membroId).input("regra", sql.NVarChar(60), aparelhoNovo.REGRA)
+      .input("podem", sql.NVarChar(sql.MAX), JSON.stringify(ids(true))).query(`
       UPDATE Notificacoes SET Lida = 1, LidaEm = SYSUTCDATETIME()
       WHERE DestinatarioMembroId = @membroId AND Lida = 0
+        AND (RegraChave <> @regra OR NotificacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@podem)))
     `);
+    await aparelhoNovo.verSoAqui(pool, usuario, aparelho, "L", ids(false));
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Todas as notificações foram marcadas como lidas." } };
     return;
   }
@@ -92,10 +106,18 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Ação inválida. Use LER, ARQUIVAR ou DESARQUIVAR." } };
       return;
     }
-    const dona = await pool.request().input("id", sql.Int, idNumerico).query(`SELECT DestinatarioMembroId FROM Notificacoes WHERE NotificacaoId = @id`);
+    const dona = await pool.request().input("id", sql.Int, idNumerico).query(`SELECT DestinatarioMembroId, RegraChave, CriadaEm FROM Notificacoes WHERE NotificacaoId = @id`);
     if (dona.recordset.length === 0 || dona.recordset[0].DestinatarioMembroId !== usuario.membroId) {
       context.res = { status: 404, body: { sucesso: false, mensagem: "Notificação não encontrada." } };
       return;
+    }
+    if (acao !== "DESARQUIVAR" && dona.recordset[0].RegraChave === aparelhoNovo.REGRA) {
+      const aparelho = await aparelhoNovo.doAparelho(pool, usuario);
+      if (!aparelho.tiraDeVez(dona.recordset[0])) {
+        await aparelhoNovo.verSoAqui(pool, usuario, aparelho, acao === "LER" ? "L" : "A", [idNumerico]);
+        context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Visto neste aparelho. Nos outros em que você entra, o aviso continua no sino." } };
+        return;
+      }
     }
     const query = acao === "LER" ? "UPDATE Notificacoes SET Lida = 1, LidaEm = SYSUTCDATETIME() WHERE NotificacaoId = @id"
       : acao === "ARQUIVAR" ? "UPDATE Notificacoes SET Arquivada = 1, ArquivadaEm = SYSUTCDATETIME() WHERE NotificacaoId = @id"

@@ -26,7 +26,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
   test("o saldo de abertura é a 1ª linha; os Pix seguidos viram uma linha; a espécie entregue entra com o recibo", () => {
     const e = s.extrato(VILA_NOVA);
     expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
-      ["01/01", "Saldo de abertura", "conferido pelo Conselho Fiscal", c(2450), c(2450)],
+      ["01/01", "Saldo de abertura", "lançado pela Tesouraria Geral", c(2450), c(2450)],
       ["02 a 08/01", "Pix na conta geral", "9 Pix lançados", c(2140), c(4590)],
       ["10/01", "Espécie entregue", "recibo 2027-0007", c(2980), c(7570)],
       ["11 e 12/01", "Pix na conta geral", "3 Pix lançados", c(610), c(8180)]
@@ -113,10 +113,10 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 7, nome: "Peniel", extrato: ext({}), comEla: 0, atrasado: false }))
       .toMatchObject({ naGeral: 0, sub: "nenhum movimento", ultimo: "—", obs: "", ultimoDia: "" });
   });
-  test("a lista: o movimento mais novo primeiro; sem movimento, no fim, por nome", () => {
+  test("a lista: o movimento mais novo primeiro; sem movimento, no fim; no empate, a ordem do servidor (o número, #332)", () => {
     const it = (nome, ultimoDia) => ({ nome, ultimoDia });
     expect(s.ordenarLista([it("Peniel", ""), it("Canaã", "2026-11-10"), it("Betel", ""), it("Vila Nova", "2026-12-03"), it("Bela Vista", "2026-12-03")])
-      .map((x) => x.nome)).toEqual(["Bela Vista", "Vila Nova", "Canaã", "Betel", "Peniel"]);
+      .map((x) => x.nome)).toEqual(["Vila Nova", "Bela Vista", "Canaã", "Peniel", "Betel"]);
   });
 });
 
@@ -192,5 +192,31 @@ describe("#159: a linha de acerto da reabertura no extrato", () => {
       acertos: [{ id: 4, dia: "2027-02-20", mes: "2027-01", valor: -c(30) }, { id: 5, dia: "2027-02-20", mes: "2027-01", valor: 0 }] });
     expect(e.linhas.map((l) => [l.tipo, l.valor])).toEqual([["acerto", -c(30)]]);
     expect(e.saldo).toBe(-c(30));
+  });
+});
+
+describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação", () => {
+  // a luz de Vila Nova (r38): R$ 180,00 com R$ 150,00 no caixa; a Geral paga a conta inteira e o caixa fica em −R$ 30,00, a recompor
+  const LUZ = { id: 21, dia: "2027-02-12", valor: c(180), tipo: "Luz", detalhe: "conta de janeiro", quemPaga: "GERAL" };
+  test("a luz paga pela Geral: uma linha no dia do pagamento, depois das outras do dia; o caixa fica negativo", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [], despesas: [LUZ] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "despesa"]);
+    expect(e.linhas[1]).toMatchObject({ titulo: "Luz · conta de janeiro", detalhe: "a Geral pagou", detalheLocal: "a Geral pagou", valor: -c(180),
+      saldo: -c(30), dia: "12/02" });
+    // a despesa da linha (a tela das despesas diz "paga inteira" e "A luz, paga inteira pela Geral" a partir dela)
+    expect(e.linhas[1].despesa).toEqual({ id: 21, tipo: "Luz", quemPaga: "GERAL" });
+    expect(e.saldo).toBe(-c(30));
+    expect(e.ultimo).toEqual({ tipo: "despesa", dia: "2027-02-12", valor: -c(180) });
+    expect(s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: e, comEla: 0, atrasado: false })).toMatchObject({ naGeral: -c(30), falta: true,
+      ultimo: "12/02 · despesa: − R$ 180,00" });
+  });
+  test("a que a congregação já pagou: reposta a ela", () => {
+    const e = s.extrato({ abertura: { valor: c(200), dia: "2027-01-01" }, pix: [], entregas: [], partes: [],
+      despesas: [{ id: 22, dia: "2027-02-10", valor: c(50), tipo: "Limpeza", detalhe: "produtos de limpeza", quemPaga: "CONGREGACAO" }] });
+    expect(e.linhas[1]).toMatchObject({ tipo: "despesa", titulo: "Limpeza · produtos de limpeza", detalhe: "reposta à congregação", valor: -c(50), saldo: c(150) });
+  });
+  test("sem despesa (a chamada de antes, sem a lista): o extrato não muda", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [] });
+    expect(e.saldo).toBe(c(150));
   });
 });

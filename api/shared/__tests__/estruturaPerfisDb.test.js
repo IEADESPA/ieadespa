@@ -67,6 +67,32 @@ describe("salvarPerfil sem consulta em laço (M-1)", () => {
     expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
   });
 
+  // o cargo sem papel não existe hoje: ele prova que a recusa é a do nível, e não a de ter um papel (o m-1 do portão de 28/12)
+  test.each(["Tesoureiro Geral", "Cargo da Geral sem papel"])("as despesas (#137) não entram em cargo nenhum da Geral, com papel ou sem (%s): 409, nada se grava e nenhuma sessão cai", async (nome) => {
+    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 9, Nome: nome, Nivel: "GERAL", Posicoes: 1 }]];
+    for (const m of ["despesas", "despesas_ver"]) {
+      const r = await salvarPerfil(pool, visao, 9, ["financeiro", m], "2026-12-16");
+      expect(r.erro && r.erro.status).toBe(409);
+    }
+    expect(mockConsultas.some((c) => /DELETE FROM EstruturaPerfis|INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
+    expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
+  });
+
+  test("as despesas no cargo da congregação: gravam com os outros módulos", async () => {
+    const r = await salvarPerfil(pool, visao, 7, ["financeiro", "despesas"], "2026-12-16");
+    expect(r.body).toMatchObject({ sucesso: true, mudou: true, cargo: { modulos: ["financeiro", "despesas"] } });
+  });
+
+  test("só os totais do Financeiro (#330) entram no cargo da área; no da congregação: 400, nada se grava e nenhuma sessão cai", async () => {
+    const daCongregacao = await salvarPerfil(pool, visao, 7, ["membros", "fin_totais"], "2026-12-16");
+    expect(daCongregacao.erro && daCongregacao.erro.status).toBe(400);
+    expect(mockConsultas.some((c) => /DELETE FROM EstruturaPerfis|INSERT INTO EstruturaPerfis/.test(c))).toBe(false);
+    expect(auth.revogarSessoesDosMembros).not.toHaveBeenCalled();
+    mockRegras[0] = [/FROM EstruturaCargos WITH \(UPDLOCK, HOLDLOCK\)/, [{ CargoId: 5, Nome: "Pastor de área", Nivel: "AREA", Posicoes: 1 }]];
+    const daArea = await salvarPerfil(pool, visao, 5, ["membros", "fin_totais"], "2026-12-16");
+    expect(daArea.body).toMatchObject({ sucesso: true, mudou: true, cargo: { modulos: ["membros", "fin_totais"] } });
+  });
+
   test("sem mudança no perfil, nada se grava e nenhuma sessão cai", async () => {
     const r = await salvarPerfil(pool, visao, 7, ["membros"], "2026-12-16");
     expect(r.body).toMatchObject({ sucesso: true, mudou: false, sessoesEncerradas: 0 });
@@ -116,6 +142,20 @@ describe("os cargos da Geral na tela dos perfis (#242): o que a tela mostra é o
     const ve = async (visao) => (await quemTem(pool, visao, 9, "2027-01-04")).pessoas.map((x) => [x.comeca, x.podeTirar]);
     expect(await ve(VE)).toEqual([[undefined, true], [undefined, undefined], ["2027-03-01", true]]);
     expect(await ve({ ...VE, permissoes: ["estrutura"] })).toEqual([[undefined, undefined], [undefined, undefined], ["2027-03-01", undefined]]);
+  });
+  // #325 (o ensaio de 30/12): a rota já aceita o nome do ano que vem no cargo ocupado até 31/12; faltava a tela oferecer
+  test("em dezembro, o cargo da Geral que acaba em 31/12 oferece pôr o do ano que vem; com alguém já posto, sem poder pôr ou fora de dezembro, não", async () => {
+    mockRegras[0][1] = [geral(9, "2º Tesoureiro Geral", 31)];
+    const gente = (...l) => { mockRegras[4] = [/FROM EstruturaMandatos m\s+JOIN MembroReferencia/, l.map(([MandatoId, Inicio, Fim]) => (
+      { MandatoId, MembroId: 30 + MandatoId, Inicio, Fim, Posicao: 1, EscopoTipo: "GLOBAL", Nome: "Pessoa Exemplo", AceitoEm: null }))]; };
+    const ve = async (visao, hoje) => (await quemTem(pool, visao, 9, hoje)).pessoas.map((x) => x.porONovo);
+    const ATE = [1, "2026-02-01", "2026-12-31"];
+    gente(ATE);
+    expect(await ve(VE, "2026-12-30")).toEqual([{ cargoId: 9, posicao: 1, lugarTipo: "GLOBAL", lugarId: null, rotulo: "2º Tesoureiro Geral", lugarNome: "a Geral", vagoDesde: null, inicio: "2027-01-01" }]);
+    expect(await ve({ ...VE, permissoes: ["estrutura"] }, "2026-12-30")).toEqual([undefined]);
+    expect(await ve(VE, "2026-11-30")).toEqual([undefined]);
+    gente(ATE, [2, "2027-01-01", "2027-12-31"]);
+    expect(await ve(VE, "2026-12-30")).toEqual([undefined, undefined]);
   });
   test("modulosDoPapel: o de agir ganha do só ver", () => {
     expect(modulosDoPapel(["financeiro", "financeiro_ver", "pessoas_ver", "relatorios"])).toEqual({ modulos: ["financeiro"], soVe: ["membros"] });

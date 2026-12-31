@@ -152,7 +152,7 @@ async function principal() {
   const lote = await db.importarLote(pool, { membroId: 9920 }, idB, { tamanho: 2 });
   ok(lote.sucesso === true && lote.importadas === 2 && lote.restantes === 4 && lote.concluida === false, "um lote de 2 entrou e a importação parou (faltam 4)", lote);
   const ndB = await R(tok.geral(), { metodo: "POST", acao: "descartar-parada", corpo: { importacaoId: idB } });
-  ok(ndB.status === 409 && ndB.body.mensagem === MSG.JA_ENTROU_ALGUEM && await pessoais(idB) === 6, "a parada com gente importada não se descarta (409; nada sai)", ndB.body);
+  ok(ndB.status === 409 && ndB.body.mensagem === MSG.JA_ENTROU_ALGUEM && await pessoais(idB) === 4, "a parada com gente importada não se descarta (409; nada sai)", ndB.body);
   await voltarConfirmacao(idB, 20);
   await db.aplicarRetencao(pool);
   const eB = (await R(tok.geral())).body;
@@ -161,8 +161,8 @@ async function principal() {
   await voltar(idB, 6);
   await db.aplicarRetencao(pool);
   const sB6 = await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @i", { i: idB }), pB6 = await pessoais(idB);
-  // as 6 linhas ainda com os dados: as 4 pendentes e as 2 importadas (as importadas só se limpam na conclusão, como sempre)
-  ok(sB6 === "IMPORTANDO" && pB6 === 6, "com 6 dias do último lote: nada muda (em andamento, as 6 linhas ainda com os dados)", { situacao: sB6, comDados: pB6 });
+  // só as 4 pendentes ainda com os dados: a importada se limpa quando a pessoa entra (#79, 28/12/2026)
+  ok(sB6 === "IMPORTANDO" && pB6 === 4, "com 6 dias do último lote: nada muda (em andamento, as 4 que faltam ainda com os dados)", { situacao: sB6, comDados: pB6 });
   ok((await R(tok.geral())).body.prazo.faltam === 1, "e a tela diz que falta 1 dia");
   await voltar(idB, 2);
   await db.aplicarRetencao(pool);

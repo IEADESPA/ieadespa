@@ -133,13 +133,13 @@ async function conferirRodada(rotulo, specs, rr, { filaPodeFicar = false } = {})
 async function bateria(modo) {
   let recusadas = 0;
   for (let rodada = 0; rodada < 2; rodada++) {
-    const maior = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia"));
-    const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Pdois R${ORDINAL[rodada]}`, i), maior + 1 + (i >> 1)) : gerada(nomeDe(`${modo} Pdois R${ORDINAL[rodada]} Gerada`, i))));
+    const vagas = await L.vagas(4);   // os números que o sistema dá a seguir (#342): a disputa é por eles
+    const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Pdois R${ORDINAL[rodada]}`, i), vagas[i >> 1]) : gerada(nomeDe(`${modo} Pdois R${ORDINAL[rodada]} Gerada`, i))));
     recusadas += await conferirRodada(`[${modo}] 2. digitadas × geradas, rodada ${rodada + 1}`, specs, await disparar(specs));
   }
   for (let rodada = 0; rodada < 2; rodada++) {
-    const maior = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia"));
-    const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Ptres R${ORDINAL[rodada]}`, i), maior + 1 + (i >> 1)) : lancamento(nomeDe(`${modo} Ptres R${ORDINAL[rodada]} Fila`, i))));
+    const vagas = await L.vagas(4);   // os números que o sistema dá a seguir (#342): a disputa é por eles
+    const specs = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? digitada(nomeDe(`${modo} Ptres R${ORDINAL[rodada]}`, i), vagas[i >> 1]) : lancamento(nomeDe(`${modo} Ptres R${ORDINAL[rodada]} Fila`, i))));
     recusadas += await conferirRodada(`[${modo}] 3. digitadas × fila, rodada ${rodada + 1}`, specs, await disparar(specs), { filaPodeFicar: true });
   }
   console.log(`  [${modo}] digitadas recusadas com 409 nas 4 rodadas: ${recusadas} de 16`);

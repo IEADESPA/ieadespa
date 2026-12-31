@@ -63,8 +63,8 @@ export function quemDeu(l: LinhaPlanilha): string {
 // ---- os pedidos ao servidor (financeiro/lancamentos) ----
 
 const BASE = "/financeiro/lancamentos";
-export const lerPlanilha = (congregacaoId: number | null, mes: string | null) =>
-  pedir<PlanilhaMes & { sucesso: true }>(`${BASE}${qs({ congregacaoId: congregacaoId ?? undefined, mes: mes ?? undefined })}`);
+export const lerPlanilha = (congregacaoId: number | null, mes: string | null, bloco: number | null) =>
+  pedir<PlanilhaMes & { sucesso: true }>(`${BASE}${qs({ congregacaoId: congregacaoId ?? undefined, mes: mes ?? undefined, bloco: bloco ?? undefined })}`);
 export const lerCongregacoes = () => pedir<{ sucesso: true; congregacoes: readonly CongregacaoDoSeletor[] }>(`${BASE}/congregacoes`);
 export const procurarDizimista = (procura: string, sinal?: AbortSignal) =>
   pedir<{ sucesso: true; membros: readonly DizimistaAchado[] }>(`${BASE}/membros${qs({ procura })}`, sinal ? { sinal } : {});

@@ -11,7 +11,7 @@ const { stripTypeScriptTypes } = require("node:module");
 const ARQ = path.join(__dirname, "..", "..", "..", "front", "src", "membros", "importar", "importar.ts");
 const NOMES = ["descartar", "GUARDA_PADRAO", "guardaDe", "notaDaPrevia", "PERGUNTA_DESCARTAR", "fraseForaApagada", "notaForaAte", "importarLote", "podeDeixarDeFora",
   "perguntaDeixarDeFora", "linhasRecusadas", "fraseDoPrazo", "descartarParada", "PERGUNTA_DESCARTAR_PARADA", "fraseDescartadaPeloPrazo", "fazerPrevia", "fraseDoResto",
-  "fraseDaPreviaDoResto", "AVISO_ARQUIVO_RESTO"];
+  "fraseDaPreviaDoResto", "AVISO_ARQUIVO_RESTO", "fraseDoArrolamento", "notaDaSituacao"];
 
 function carregar(pedir) {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -25,6 +25,20 @@ function carregar(pedir) {
 const igual = (a, b) => expect(JSON.parse(JSON.stringify(a))).toEqual(b);
 const feita = (resumo, concluidaEm = "2026-12-10T18:42:00Z") => ({ importacaoId: 7, situacao: "CONCLUIDA", nomeArquivo: "membros.csv", criadaEm: null, confirmadaEm: null,
   concluidaEm, resumo });
+
+// #340 (30/12/2026): a prévia diz quantos entram já completos e quantos a completar
+test("o aviso do arrolamento: sem a coluna da situação, o de sempre; com ela, os quatro números", () => {
+  const T = carregar(jest.fn());
+  const SEMPRE = "Todos entram com a pendência “completar o arrolamento” e sem voto até completar.";
+  expect([T.fraseDoArrolamento({}), T.notaDaSituacao({}), T.notaDaSituacao(null)]).toEqual([SEMPRE, undefined, undefined]);
+  const frase = (emComunhao, semComunhao, congregados, aCompletar) => T.fraseDoArrolamento({ situacoes: { emComunhao, semComunhao, congregados, aCompletar } });
+  expect(frase(0, 0, 0, 9)).toBe(SEMPRE);
+  expect(frase(3200, 210, 600, 1540)).toBe("4.010 fichas entram já completas: 3.200 em comunhão, 210 sem comunhão e 600 congregados. "
+    + "1.540 entram com a pendência “completar o arrolamento” e sem voto até completar.");
+  expect(frase(0, 0, 1, 1)).toBe("1 ficha entra já completa: 0 em comunhão, 0 sem comunhão e 1 congregado. 1 entra com a pendência “completar o arrolamento” e sem voto até completar.");
+  expect(frase(2, 0, 0, 0)).toMatch(/0 congregados\. Nenhuma fica a completar\.$/);
+  expect(T.notaDaSituacao({ situacoes: {} })).toMatch(/18 anos e os 90 dias/);
+});
 
 // A6 (revisão de 24/11/2026): 5 linhas seguidas que o sistema não conseguiu gravar param a importação; a tela ganha "deixar essas linhas de fora e continuar"
 describe("a saída quando o sistema não consegue gravar 5 linhas seguidas", () => {

@@ -32,7 +32,7 @@ const PUBLICAS = {
   AuthCriarSenha: "login novo (#120): criar a senha própria, só com o bilhete assinado (5 min, fase \"senha\") que a credencial certa abriu; limitador",
   AuthRenovar: "login novo (#120): o aparelho lembrado, só com o cookie HttpOnly/SameSite=Strict de segredo rotativo (shared/aparelhoLembrado.js); limitador",
   LoginSecretaria: "aposentada pelo login novo (#120): responde 410 \"o jeito de entrar mudou\" a qualquer pedido, sem tocar o banco (shared/rotaAposentada.js)",
-  SegundoFator: "segunda etapa do login da liderança (vD.4): só com o bilhete assinado que a senha certa abriu; limitador + bloqueio por pessoa",
+  SegundoFator: "aposentada (#320, 29/12/2026: a senha basta): responde 410, sem tocar o banco (shared/rotaAposentada.js)",
   LogoutSecretaria: "encerrar a própria sessão",
   MembroEntrar: "aposentada pelo login novo (#120): responde 410, sem tocar o banco (shared/rotaAposentada.js)",
   MembroPin: "aposentada pelo login novo (#120): responde 410, sem tocar o banco (shared/rotaAposentada.js)",

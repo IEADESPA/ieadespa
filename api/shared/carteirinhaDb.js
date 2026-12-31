@@ -18,6 +18,7 @@ const { ROTULO_CARGO } = require("./escada");
 const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
+const { porNumero } = require("./ordemCongregacoes");
 
 const NO_ROL = `ISNULL(m.Status, N'ATIVO') IN (N'ATIVO', N'LICENÇA', N'LICENCA_CANDIDATURA')`;
 const LISTA_CARGOS = CARGOS_OFICIAIS.map((c) => `N'${c}'`).join(", ");   // constantes do código, não entrada de ninguém
@@ -212,7 +213,7 @@ async function codigoQr(conexao, membroId) {
 // ---------------------------------------------------------------- a pessoa (para o cartão, a digital e a conferência)
 const SELECT_PESSOA = `
   SELECT m.MembroId, m.Nome, m.Status, m.SituacaoMembro, m.CargoMinisterial, m.Funcao, m.FotoUrl, m.DataNascimento, m.DataAdmissao, m.NomeMae, m.NomePai,
-         m.CongregacaoId, cg.Nome AS Congregacao, ar.Nome AS Area, ex.Nome AS Extensao, ${TIPO_SQL} AS Tipo, ${PENDENCIAS_SQL} AS Pendencias,
+         m.CongregacaoId, cg.Nome AS Congregacao, cg.Numero AS CongregacaoNumero, ar.Nome AS Area, ex.Nome AS Extensao, ${TIPO_SQL} AS Tipo, ${PENDENCIAS_SQL} AS Pendencias,
          ${STATUS_MATRICULA},
          ${MARCAS_DISCIPLINA}
   FROM MembroReferencia m
@@ -223,7 +224,7 @@ function mapearPessoa(l) {
   return {
     membroId: Number(l.MembroId), nome: l.Nome, status: l.Status || "ATIVO", situacaoMembro: l.SituacaoMembro, cargo: l.CargoMinisterial || null, funcao: l.Funcao || null,
     fotoUrl: l.FotoUrl || null, dataNascimento: dia(l.DataNascimento), dataAdmissao: dia(l.DataAdmissao), mae: l.NomeMae || null, pai: l.NomePai || null,
-    congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId), congregacao: l.Congregacao || null, area: l.Area || null, extensao: l.Extensao || null,
+    congregacaoId: l.CongregacaoId == null ? null : Number(l.CongregacaoId), congregacao: l.Congregacao || null, congregacaoNumero: l.CongregacaoNumero ?? null, area: l.Area || null, extensao: l.Extensao || null,
     tipo: l.Tipo, pendencias: lerPendencias(l.Pendencias), statusMatricula: l.StatusMatricula || null,
     sobDisciplina: !!l.Afastado, excluido: !!l.Excluido, foraDaComunhao: !!l.ForaDaComunhao
   };
@@ -291,16 +292,16 @@ async function filaParaImprimir(pool, { congregacaoId, condEscopo, pedido, podeO
 // `podeObreiro`: o mesmo da lista — para quem não é da Geral, a de obreiro não conta como "pronta" (ela não pode imprimir). Toda congregação do escopo com gente
 // no rol aparece, mesmo com zero (a secretaria local cuja congregação está em dia vê a dela, não "nenhuma congregação").
 async function resumoPorCongregacao(pool, { condEscopo, pedido, podeObreiro }) {
-  const porCong = new Map();
+  const porCong = new Map(), numeros = new Map();
   for (const x of await pessoasDaFila(pool, { condEscopo, pedido })) {
     let l = porCong.get(x.p.congregacaoId);
-    if (!l) { l = { congregacaoId: x.p.congregacaoId, congregacao: x.p.congregacao, area: x.p.area, prontas: 0, bloqueadas: 0, repetidas: 0, numeros: 0 }; porCong.set(x.p.congregacaoId, l); }
+    if (!l) { l = { congregacaoId: x.p.congregacaoId, congregacao: x.p.congregacao, area: x.p.area, prontas: 0, bloqueadas: 0, repetidas: 0, numeros: 0 }; porCong.set(x.p.congregacaoId, l); numeros.set(l, x.p.congregacaoNumero); }
     const it = itemDaFila(x, podeObreiro);
     if (!it) continue;
     if (!it.bloqueada) { if (!it.soGeral) l.prontas++; }
     else { l.bloqueadas++; if (it.repetida) l.repetidas++; else l.numeros++; }
   }
-  const linhas = [...porCong.values()].sort((a, b) => b.bloqueadas - a.bloqueadas || String(a.congregacao).localeCompare(String(b.congregacao), "pt-BR"));
+  const linhas = [...porCong.values()].sort((a, b) => b.bloqueadas - a.bloqueadas || porNumero({ numero: numeros.get(a), nome: a.congregacao }, { numero: numeros.get(b), nome: b.congregacao }));
   const soma = (k) => linhas.reduce((s, x) => s + x[k], 0);
   return { congregacoes: linhas, prontas: soma("prontas"), bloqueadas: soma("bloqueadas"), repetidas: soma("repetidas"), numeros: soma("numeros") };
 }

@@ -18,13 +18,13 @@ describe("o dia do movimento", () => {
     expect(r.diaDoMovimento("2027-01-02", HOJE)).toEqual({ ok: true, dia: "2027-01-02" });
     expect(r.diaDoMovimento("2027-01-28", "2027-02-03")).toEqual({ ok: true, dia: "2027-01-28" });
   });
-  test("o que é de 2026 já está no saldo de abertura: a partir de 01/01/2027, nada antes dele", () => {
-    expect(r.diaDoMovimento("2026-12-28", HOJE)).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
-    expect(r.diaDoMovimento("2026-12-31", "2027-01-01")).toEqual({ ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." });
+  test("o que é de 2026 não se lança: a partir de 01/01/2027, nada antes dele", () => {
+    expect(r.diaDoMovimento("2026-12-28", HOJE)).toEqual({ ok: false, mensagem: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027." });
+    expect(r.diaDoMovimento("2026-12-31", "2027-01-01")).toEqual({ ok: false, mensagem: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027." });
   });
   // I1 do portão (03/12/2026): na PRODUÇÃO, nada antes de 01/01/2027, nem em dezembro (o código chega antes da virada e o de 2026 entraria duas
   // vezes: no livro e no saldo de abertura); na HOMOLOGAÇÃO, antes da virada, o de 2026 vale (para ele testar em dezembro)
-  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027." };
+  const NAO_2026 = { ok: false, mensagem: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027." };
   test("na produção (o padrão), o que é de 2026 não vale nem em dezembro de 2026", () => {
     expect(r.diaDoMovimento("2026-12-03", "2026-12-03")).toEqual(NAO_2026);
     expect(r.diaDoMovimento(undefined, "2026-12-28")).toEqual(NAO_2026);
@@ -125,7 +125,7 @@ describe("estornar (o erro se corrige com o movimento contrário, com o motivo)"
 
 describe("os textos da tela", () => {
   test("cada linha do livro", () => {
-    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo de abertura", sub: "conferido pelo Conselho Fiscal" });   // como o extrato do r27
+    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo de abertura", sub: "lançado pela Tesouraria Geral" });   // como o extrato do r27
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "OFERTA_CULTO", descricao: "culto de jovens" })).toEqual({ titulo: "Oferta de culto", sub: "culto de jovens" });
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "MENSALIDADES", descricao: null })).toEqual({ titulo: "Mensalidades", sub: "" });
     expect(r.linhaDoLivro({ tipo: "SAIDA", descricao: "passagem do missionário" })).toEqual({ titulo: "passagem do missionário", sub: "saída · com o comprovante" });

@@ -4,7 +4,7 @@
 //      o mesmo com o cargo já posto para 01/01; o dado à parte em Permissões, a senha e o cadastro ficam;
 //   2. o cargo que espera a confirmação de quem não pode ser confirmado: tira-se, e outro entra no lugar no mesmo dia;
 //   3. a congregação e a área: quem põe, tira; o termo aceito e o histórico ficam; a sessão aberta de quem saiu é recusada;
-//   4. quem não tira: só a Estrutura, a própria pessoa, outra congregação, sem a chave recente, o lixo; o que não se alcança responde igual ao que não existe;
+//   4. quem não tira: só a Estrutura, a própria pessoa, outra congregação, sem a confirmação recente, o lixo; o que não se alcança responde igual ao que não existe;
 //   5. ao mesmo tempo (processos separados): dois tirando a mesma pessoa, e os dois últimos que administram os acessos tirando um ao outro.
 // Base cenario-prod passada pelo executor deste ramo: `BASE=cenario-242 bash rodar.sh roteiro e2e-271-tirar-do-cargo.js`.
 process.env.AUTH_SECRET = "segredo-do-roteiro-do-tirar-271-" + "x".repeat(30);
@@ -155,11 +155,11 @@ async function negados() {
   const sc = semCargo.body.mandatoId || await escalar("SELECT MAX(MandatoId) FROM EstruturaMandatos WHERE MembroId = @m", { m: M.serve });
   const antes = await abertos();
   const casos = [["só a Estrutura na Geral", g, SO_ESTRUTURA(), 403], ["a própria pessoa", g, L.GERAL(M.errado, ["estrutura", "permissoes"]), 403], ["o membro", g, L.PIN(M.outro), 403],
-    ["sem a chave recente", g, L.sessao(M.adm, { via: "SENHA", fator: null, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }), 428],
+    ["sem a confirmação recente", g, L.sessao(M.adm, { via: "SENHA", fator: null, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }), 428],
     ["o próprio secretário", c, L.LIDER(M.secr, ["estrutura"], [VN]), 403]];
   const erros = [];
   for (const [nome, id, t, status] of casos) { const r = await tirar(id, t); if (r.status !== status) erros.push([nome, res(r)]); }
-  ok(!erros.length, "só a Estrutura, a própria pessoa, o membro e a sessão sem a chave recente: recusados", erros);
+  ok(!erros.length, "só a Estrutura, a própria pessoa, o membro e a sessão sem a confirmação recente: recusados", erros);
   const iguais = [];
   for (const [id, t] of [[99999999, DIRIGENTE()], [g, DIRIGENTE()], [c, DIRIGENTE(MS)], [sc, DIRIGENTE()], [99999999, ADM()], [sc, ADM()]]) iguais.push(res(await tirar(id, t)), res(await ver(id, t)));
   ok(new Set(iguais).size === 1 && iguais[0].startsWith("404"), "o da Geral, o de outra congregação e o acesso sem cargo respondem igual ao que não existe, nas duas rotas", iguais);

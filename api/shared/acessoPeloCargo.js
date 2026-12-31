@@ -3,7 +3,7 @@
 // O cargo da congregação ou da área carrega o acesso: o mandato que vale hoje (o início já chegou, o fim não passou, não foi encerrado), com o termo de posse
 // ACEITO pela pessoa e 90 dias de membro (contados da admissão, seja qual for a forma; sem a data no cadastro, não trava — a mesma regra da posse, em
 // shared/estrutura.tempoDeMembro), dá UMA concessão por mandato, no nível do lugar do cargo e com o escopo dele, com os módulos do PERFIL do cargo
-// (EstruturaPerfis, migração 430; r36: membros, financeiro, estrutura). Várias por pessoa (o 2º tesoureiro de Vila Nova e o secretário da Área 2), sem
+// (EstruturaPerfis, migração 430; r36: membros, financeiro, estrutura; e as despesas, migração 507). Várias por pessoa (o 2º tesoureiro de Vila Nova e o secretário da Área 2), sem
 // uma alargar a outra: a visão por permissão do auth (auth.visaoDaPermissao) só junta as concessões que têm aquela permissão.
 //
 // O ACESSO SEM CARGO (F6c, migração 432; shared/estruturaSemCargoDb.js) é um mandato do cargo "Outras funções com acesso", fora da lista: vale do mesmo
@@ -11,16 +11,18 @@
 //
 // Os cargos da GERAL (#242, 22/12/2026: a diretoria e o Conselho Fiscal) também dão o acesso, na igreja toda, com as permissões do PAPEL do cargo em Catálogos
 // (shared/cargosDaGeral.js), e não com o perfil da Estrutura: o perfil muda com a permissão "estrutura", e o acesso da Geral só muda quem tem "permissoes". Não
-// têm termo de posse: pedem a chave do aparelho e o termo de confidencialidade na entrada, como todo cargo da Geral. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
+// têm termo de posse: pedem o termo de confidencialidade na entrada, como todo cargo da Geral. A concessão vence sozinha no fim do mandato (`ate`); o fim antes da hora (a vacância: saída do rol, disciplina, licença) derruba as sessões.
 // Quem lê: shared/sessaoLideranca.js (a entrada) e shared/estruturaTermoDb.js (o aceite liga o acesso na hora).
 const { sql } = require("./db");
 const { resolverEscopoCongregacoes } = require("./escopo");
 const cargosDaGeral = require("./cargosDaGeral");
 const regras = require("./estrutura");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
+// as despesas da congregação (#137, migração 507): uma permissão própria no perfil, "despesas" (cadastra) ou "despesas_ver" (só vê), que não abre o Financeiro
+// #330 (30/12/2026): "fin_totais" são só os totais do Financeiro (quanto entrou e saiu por mês: o pastor de área); o "financeiro" é o módulo inteiro
+const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "despesas", "despesas_ver"];
 // o módulo da tela (r36) e a chave de acesso de hoje que as rotas conferem
-const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura" };
+const PERMISSAO_DO_MODULO = { membros: "pessoas", financeiro: "financeiro", estrutura: "estrutura", fin_totais: "financeiro_totais", despesas: "despesas", despesas_ver: "despesas_ver" };
 const NIVEIS_COM_ACESSO = new Set(["CONGREGACAO", "AREA"]);
 const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 
@@ -29,6 +31,9 @@ const ORDEM_DO_NIVEL = { CONGREGACAO: 1, AREA: 2 };
 const soVeOCadastro = (cargo, nivel) => nivel === "AREA" && cargo === regras.CARGO_PASTOR_DE_AREA;
 function permissoesDosModulos(modulos, soVe = false) {
   const lista = new Set((Array.isArray(modulos) ? modulos : []).filter((m) => Object.prototype.hasOwnProperty.call(PERMISSAO_DO_MODULO, m)));
+  // o "despesas" já vê: com os dois (a tela não deixa), fica ele
+  if (lista.has("despesas")) lista.delete("despesas_ver");
+  if (lista.has("financeiro")) lista.delete("fin_totais");
   return MODULOS.filter((m) => lista.has(m)).map((m) => (soVe && m === "membros" ? "pessoas_ver" : PERMISSAO_DO_MODULO[m]));
 }
 

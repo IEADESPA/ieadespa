@@ -1,5 +1,5 @@
 // FASE 10, módulo 3 (Estrutura), F6c — O ACESSO SEM CARGO, a exceção (r36-varios "dar"): a rota (api/Estrutura, "sem-cargo"). Só a Secretaria Geral dá,
-// vê e tira; dar pede a confirmação reforçada (428: a casca pede a chave do aparelho na Geral). O pedido: quem, o perfil de que cargo, onde (a congregação
+// vê e tira; dar pede a confirmação reforçada (428: a casca pede a senha de novo ou a chave). O pedido: quem, o perfil de que cargo, onde (a congregação
 // ou a área), até quando (de hoje a 31/12) e o motivo, que fica guardado. A camada do banco é simulada aqui; o caminho no banco de verdade está no roteiro
 // e2e-433 (tools/e2e-localdb).
 jest.mock("../db", () => ({ getPool: jest.fn(async () => ({ fake: true })), sql: {} }));
@@ -85,9 +85,9 @@ describe("dar o acesso", () => {
     expect(semCargoDb.dar.mock.calls[0][2]).toEqual({ membroId: 7, perfilCargoId: 3, lugarTipo: "CONGREGACAO", lugarId: 12, fim: `${ANO}-12-31`,
       motivo: "Ajuda na importação de Vila Nova." });
   });
-  test("a confirmação passou de 10 minutos: 428 (a casca pede a chave do aparelho), sem ir ao banco", async () => {
+  test("a confirmação passou de 10 minutos: 428 (a casca pede a confirmação), sem ir ao banco", async () => {
     const r = await chamar({ metodo: "POST", token: tok.geral(velho()), corpo: bom() });
-    expect([r.status, r.body.confirmarCom]).toEqual([428, "CHAVE"]);
+    expect([r.status, r.body.confirmarCom]).toEqual([428, "SENHA"]);
     expect(semCargoDb.dar).not.toHaveBeenCalled();
   });
   test("lixo: 400 sem ir ao banco (quem, o perfil, o lugar, a data e o motivo)", async () => {

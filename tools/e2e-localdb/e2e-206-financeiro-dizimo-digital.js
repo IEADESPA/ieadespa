@@ -123,9 +123,9 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
   await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
     const antesVirada = await retratoFin(), hojeAntes = hojeBr();
     r = await informar(HELENA, "350,00", `${hojeAntes}T09:15`);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: informe o Pix feito a partir de 01/01/2027.", "na produção, o Pix de hoje não vale: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: informe o Pix feito a partir de 01/01/2027.", "na produção, o Pix de hoje não vale: 422", r.body);
     r = await salvar(local, VILA_NOVA, R.ultimoDia(R.mesAnterior(R.mesDe(hojeAntes))), [dizimo(70051, LUCAS, "50,00")]);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem o lançamento: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "nem o lançamento: 422", r.body);
     ok((await retratoFin()) === antesVirada && Number(await escalar(`SELECT COUNT(*) FROM FinDizimosDigitais`)) === 0, "na produção, nada gravado");
   });
   r = await salvar(local, VILA_NOVA, ultimoAnterior, [dizimo(70051, LUCAS, "50,00"), dizimo(70052, LUCAS, "60,00")]);
@@ -208,7 +208,7 @@ const ligarEm = (token, id, folha) => ({ handler: "finDizimoDigital", acao: "lig
 
   console.log("== a conferência da folha ==");
   r = await GET(H, "folha", local, { folha: 70053 });
-  ok(r.status === 200 && r.body.livre === true && r.body.bloco === 1401 && r.body.folha === 70053, "a 70.053: livre, bloco 1.401", r.body);
+  ok(r.status === 200 && r.body.livre === true && r.body.bloco === 1401 && r.body.folha === 70053, "a 70.053: livre, bloco 70.051 a 70.100", r.body);
   r = await GET(H, "folha", local, { folha: 70051 });
   ok(r.body.livre === false && r.body.mensagem === "A folha 70.051 já está lançada: confira no papel a próxima folha em branco.", "a 70.051 já está lançada", r.body);
   r = await GET(H, "folha", local, { folha: 70120 });

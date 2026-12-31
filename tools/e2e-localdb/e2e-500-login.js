@@ -8,11 +8,11 @@
 //   5. sair, encerrar pela lista e trocar a senha esquecem o aparelho; a troca mantém só a sessão de quem trocou;
 //   6. o bloqueio (5 erros) e a senha provisória da secretaria (o escopo, o desbloqueio, "crie a sua senha");
 //   7. "esqueci a senha": o código abre "crie a sua senha", nunca a sessão;
-//   8. a Geral: a senha abre a etapa da chave (o cadastro da 1ª), sem sessão; o código por e-mail acabou (410); a confirmação pela senha é dos outros;
+//   8. a Geral entra com a senha (#320); a etapa da chave e o código por e-mail acabaram (410); a confirmação pela senha vale para todos;
 //   9. dar o cargo não cria nem troca senha; a trava do último administrador conta a senha própria (e não a provisória);
 //  10. lixo e injeção em cada campo das rotas novas (nunca 500, nunca sessão, o banco igual);
 //  11. corridas de verdade (um processo por pedido): a mesma senha gravada por quatro, o mesmo bilhete por quatro, oito erros ao mesmo tempo;
-//  12. os ajustes do portão (03/12): quem tem cargo não entra pelo PIN; o 1º cargo derruba as sessões; o aparelho lembrado sem a chave não abre a Geral;
+//  12. os ajustes do portão (03/12): quem tem cargo não entra pelo PIN; o 1º cargo derruba as sessões; o aparelho lembrado de antes abre com o cargo;
 //      cadastrar a chave pede a confirmação recente; a provisória do nível de cima (e o aviso ao Presidente); Minhas sessões com muitas entradas; a Geral
 //      não se delega; a junção de fichas apaga a senha da ficha que sai; o renovar e o sair só com a origem do aplicativo;
 //  13. a reconferência (03/12, migração 504): o e-mail e o celular de quem tem cargo só pela própria pessoa ou pelo nível de cima (o aviso na Geral, ao 1º
@@ -23,6 +23,8 @@ process.env.AUTH_SECRET = "segredo-do-roteiro-do-login-novo-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool } = L;
 const { chamarRota } = require("./lib-afm");
+// o serviço de e-mail de mentira aceita tudo (o código que não sai não vale): nenhum e-mail sai daqui
+require.cache[require.resolve(L.path.join(L.API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { hojeBrasilia } = require(L.path.join(L.API, "shared/dataBrasilia.js"));
 
 const BASE_ID = 5000000;
@@ -277,26 +279,16 @@ async function principal() {
   ok(k7b.body.sucesso === false, "o mesmo código não serve duas vezes", resumo(k7b));
 
   // ------------------------------------------------------------------------------------------------------------------
-  console.log("== 8. a Geral: a senha abre a etapa da chave ==");
-  const antes8 = Number(await contarSessoes(ID.geral));
-  const g8 = await entrar(ID.geral, SENHA.geralDoCargo, { lembrar: true }, ORIGEM_APP);
-  ok(g8.status === 200 && g8.body.segundoFator === "cadastrar" && typeof g8.body.bilhete === "string" && g8.body.opcoes && typeof g8.body.opcoes.challenge === "string"
-    && !g8.body.token && !(g8.headers || {})["Set-Cookie"], "a senha certa da Geral, sem chave ainda: o cadastro da chave deste aparelho, sem token nem cookie", resumo(g8));
-  ok(Number(await contarSessoes(ID.geral)) === antes8, "nenhuma sessão aberta antes da chave");
-  const semOrigem = await entrar(ID.geral, SENHA.geralDoCargo);
-  ok(semOrigem.status === 400 && !semOrigem.body.token, "sem a origem do aplicativo, a etapa da chave é recusada (a chave é presa ao endereço)", resumo(semOrigem));
+  console.log("== 8. a Geral entra com a senha ==");
+  const g8 = await entrar(ID.geral, SENHA.geralDoCargo, { lembrar: true });
+  ok(g8.status === 200 && typeof g8.body.token === "string" && !g8.body.segundoFator && !g8.body.bilhete && !!cookieDe(g8) && L.auth.getSessao(g8.body.token).nivel === "GLOBAL",
+    "a senha certa da Geral abre a sessão e lembra o aparelho, sem chave nenhuma", resumo(g8));
   const sf = (acao, corpo) => chamarRota("SegundoFator/index.js", { metodo: "POST", binding: { acao }, corpo, headers: { ...ORIGEM_APP, ...ip() } });
-  const cod8 = await sf("codigo", { bilhete: g8.body.bilhete });
-  const env8 = await sf("codigo/enviar", { bilhete: g8.body.bilhete });
-  ok(cod8.status === 410 && env8.status === 410, "o código por e-mail da Geral acabou (410)", `${resumo(cod8)} | ${resumo(env8)}`);
-  const lixo8 = await sf("cadastro", { bilhete: g8.body.bilhete, resposta: { id: "x", rawId: "x", type: "public-key", response: {} } });
-  const forjado8 = await sf("cadastro", { bilhete: g8.body.bilhete.slice(0, -4) + "AAAA", resposta: {} });
-  ok(lixo8.body.sucesso === false && !lixo8.body.token && forjado8.status === 401 && Number(await contarSessoes(ID.geral)) === antes8,
-    "a resposta torta do aparelho e o bilhete forjado não abrem sessão", `${resumo(lixo8)} | ${resumo(forjado8)}`);
-  const usar8 = await sf("chave/opcoes", { bilhete: g8.body.bilhete });
-  ok(usar8.status >= 400 && !usar8.body.opcoes, "o bilhete do cadastro não serve para \"usar a chave\" (a pessoa não tem chave)", resumo(usar8));
+  const velhas8 = [];
+  for (const acao of ["codigo", "codigo/enviar", "chave", "chave/opcoes", "cadastro", "cadastro/opcoes"]) velhas8.push(await sf(acao, { bilhete: "x", resposta: {} }));
+  ok(velhas8.every((r) => r.status === 410 && !r.body.token), "a etapa da chave e o código por e-mail acabaram (410)", velhas8.map((r) => r.status));
   const confGeral = await chamarRota("ChavesAcesso/index.js", { metodo: "POST", binding: { acao: "confirmar/senha" }, token: L.GERAL(ID.geral, ["pessoas", "permissoes"]), corpo: { senha: SENHA.geralDoCargo } });
-  ok(confGeral.status === 403 && !confGeral.body.token, "na Geral, a confirmação reforçada é só a chave: a senha é recusada", resumo(confGeral));
+  ok(confGeral.status === 200 && L.auth.getSessao(confGeral.body.token).fator.via === "SENHA", "na Geral, a senha também confirma os atos sensíveis", resumo(confGeral));
   const tokLocal = (await entrar(ID.liderFraca, SENHA.outraNova)).body.token;
   const confErrada = await chamarRota("ChavesAcesso/index.js", { metodo: "POST", binding: { acao: "confirmar/senha" }, token: tokLocal, corpo: { senha: "nao-e-esta-senha" } });
   const confCerta = await chamarRota("ChavesAcesso/index.js", { metodo: "POST", binding: { acao: "confirmar/senha" }, token: tokLocal, corpo: { senha: SENHA.outraNova } });
@@ -324,8 +316,8 @@ async function principal() {
   const sobe9 = await chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]),
     corpo: { membroId: ID.novoLider, papelId: pGeral, escopoTipo: "GLOBAL" } });
   const e9g = await entrar(ID.novoLider, SENHA.nova, {}, ORIGEM_APP);
-  ok(sobe9.body.sucesso === true && ((await senhaLinha(ID.novoLider)) || {}).SenhaHash === hash9 && e9g.status === 200 && e9g.body.segundoFator === "cadastrar",
-    "o cargo que sobe para a Geral: a MESMA senha abre a etapa da chave", `${resumo(sobe9)} | ${resumo(e9g)}`);
+  ok(sobe9.body.sucesso === true && ((await senhaLinha(ID.novoLider)) || {}).SenhaHash === hash9 && e9g.status === 200 && L.auth.getSessao(e9g.body.token).nivel === "GLOBAL",
+    "o cargo que sobe para a Geral: a MESMA senha entra, já com o cargo", `${resumo(sobe9)} | ${resumo(e9g)}`);
   const tira9 = await chamarRota("GestaoLideranca/index.js", { metodo: "DELETE", token: L.GERAL(ID.geral, ["pessoas", "permissoes"]), binding: { membroId: String(ID.novoLider) } });
   const e9m = await entrar(ID.novoLider, SENHA.nova);
   ok(tira9.body.sucesso === true && e9m.body.sucesso === true && (e9m.body.permissoes || []).length === 0, "tirado o cargo, ela entra como membro com a MESMA senha",
@@ -427,21 +419,18 @@ async function principal() {
     corpo: { membroId: ID.viraLider, papelId: pDir, escopoTipo: "CONGREGACAO", escopoId: sede } });
   ok(da12.status === 200 && da12.body.sucesso === true && (await sessaoLinha(sidI2)).Encerrada === 1 && L.auth.getSessao(i2.body.token) === null
     && (await renovar(cookieDe(i2))).status === 401, "o 1º cargo derruba as sessões da pessoa, até o aparelho lembrado (ela entra de novo, já com o cargo)", resumo(da12));
-  // o cargo da Geral que chega por outro caminho (a posse, a suspensão que acaba): o aparelho lembrado sem a chave não o abre
+  // o cargo da Geral que chega por outro caminho (a posse, a suspensão que acaba): o aparelho lembrado abre já com ele (#320)
   await senhaPessoa.gravarSenha(pool, ID.viraGeral, SENHA.nova);
   const i2b = await entrar(ID.viraGeral, SENHA.nova, { lembrar: true });
-  const i2d = await entrar(ID.viraGeral, SENHA.nova, { lembrar: true });
   const sidI2b = sidDe(i2b.body.token);
-  await q("UPDATE SessoesAtivas SET LembradoComChave = 1 WHERE SessaoId = @sid", { sid: sidDe(i2d.body.token) });   // (como se a entrada tivesse passado pela chave)
   const r2b = await renovar(cookieDe(i2b));
   await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId, SenhaHash) VALUES (@m, @p, 'GLOBAL', NULL, NULL)", { m: ID.viraGeral, p: pGeral });
   const r2c = await renovar(cookieDe(r2b));
-  const r2d = await renovar(cookieDe(i2d));
-  ok(r2b.status === 200 && r2c.status === 401 && !r2c.body.token && (await sessaoLinha(sidI2b)).Encerrada === 1,
-    "o cargo da Geral com o aparelho lembrado sem a chave: a sessão acaba (entra pela senha e pela chave)", `${resumo(r2b)} | ${resumo(r2c)}`);
-  ok(r2d.status === 200 && typeof r2d.body.token === "string" && L.auth.getSessao(r2d.body.token).nivel === "GLOBAL", "o aparelho lembrado que passou pela chave renova a Geral", resumo(r2d));
+  const s2c = L.auth.getSessao(r2c.body.token) || {};
+  ok(r2b.status === 200 && r2c.status === 200 && s2c.nivel === "GLOBAL" && s2c.fator.via === "NENHUM" && (await sessaoLinha(sidI2b)).Encerrada === 0,
+    "o cargo da Geral com o aparelho lembrado de antes: a mesma sessão, já com o cargo, sem valer como confirmação", `${resumo(r2b)} | ${resumo(r2c)}`);
 
-  // cadastrar a chave do aparelho pede a confirmação recente (na Geral, só a chave)
+  // cadastrar a chave do aparelho pede a confirmação recente (a senha ou uma chave, em todo cargo)
   const ch = (token, acao, corpo = {}) => chamarRota("ChavesAcesso/index.js", { metodo: "POST", binding: { acao }, token, corpo, headers: { ...ORIGEM_APP, ...ip() } });
   const conf3 = await entrar(ID.liderForte, SENHA.trocada, { lembrar: true });   // a senha agora: vale como confirmação recente
   const ren3 = await renovar(cookieDe(conf3));                                   // o aparelho lembrado: sem confirmação
@@ -452,7 +441,7 @@ async function principal() {
     "cadastrar ou remover a chave sem a confirmação recente: 428 (com a senha de agora, segue)", `${resumo(semConf)} | ${resumo(comConf).slice(0, 60)}`);
   const geralSoSenha = L.sessao(ID.geral, { via: "SENHA", fator: { via: "SENHA", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas", "permissoes"] });
   const g3 = await ch(geralSoSenha, "registrar/opcoes");
-  ok(g3.status === 428 && g3.body.confirmarCom === "CHAVE", "na Geral, a senha não confirma o cadastro de uma chave: só a chave", resumo(g3));
+  ok(g3.status === 200 && !!g3.body.opcoes, "na Geral, a senha de agora confirma o cadastro de uma chave", resumo(g3).slice(0, 60));
 
   // a senha provisória de quem tem cargo: a secretaria do nível de cima; a da Geral, outra pessoa da Secretaria Geral, com o aviso ao Presidente
   const pSecArea = await papel("Secretaria da Área E2E500", "AREA", "pessoas");
@@ -638,18 +627,15 @@ async function principal() {
   "a migração 504 cancela a delegação da Geral de antes; a dos outros níveis continua ATIVA", `${JSON.stringify(antes13)} -> ${JSON.stringify(depois13)}`);
 
   // ------------------------------------------------------------------------------------------------------------------
-  // Decisão do Presidente (04/12/2026): quem tem a permissão do Conselho Fiscal entra com a senha e a chave do aparelho, como a Geral, em qualquer nível.
-  console.log("== 15. o Conselho Fiscal fora da Geral: a senha abre a etapa da chave ==");
+  // Decisão de 29/12/2026 (#320, no lugar da de 04/12): o Conselho Fiscal também entra só com a senha, em qualquer nível.
+  console.log("== 15. o Conselho Fiscal fora da Geral entra com a senha ==");
   const pConselho = await papel("Conselho Fiscal da Área E2E500", "AREA", "conselho_fiscal");
   await cargo(ID.conselho, pConselho, "AREA", area, null);
   await senhaPessoa.gravarSenha(pool, ID.conselho, SENHA.nova);
-  const antes15 = Number(await contarSessoes(ID.conselho));
   const c15 = await entrar(ID.conselho, SENHA.nova, { lembrar: true }, ORIGEM_APP);
-  ok(c15.status === 200 && c15.body.segundoFator === "cadastrar" && typeof c15.body.bilhete === "string" && !c15.body.token && !(c15.headers || {})["Set-Cookie"]
-    && Number(await contarSessoes(ID.conselho)) === antes15,
-  "o Conselho Fiscal da área, com a senha certa: o cadastro da chave deste aparelho, sem token, sem cookie e sem sessão", resumo(c15));
+  ok(c15.status === 200 && typeof c15.body.token === "string" && !c15.body.segundoFator && !!cookieDe(c15), "o Conselho Fiscal da área, com a senha certa: entra e lembra o aparelho", resumo(c15));
   const d15 = await entrar(ID.secLocal, SENHA.nova);
-  ok(d15.status === 200 && typeof d15.body.token === "string" && !d15.body.segundoFator, "o cargo comum (a secretaria local) continua entrando só com a senha", resumo(d15));
+  ok(d15.status === 200 && typeof d15.body.token === "string" && !d15.body.segundoFator, "o cargo comum (a secretaria local) entra do mesmo jeito", resumo(d15));
 }
 
 principal().then(() => fim("e2e-500 (o login novo)")).catch((e) => { console.error("ERRO NO ROTEIRO:", e); ok(false, "o roteiro chegou ao fim sem erro", String(e && e.stack)); fim("e2e-500 (o login novo)"); });

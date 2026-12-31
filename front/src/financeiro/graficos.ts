@@ -3,6 +3,7 @@
 // (a regra pura em api/shared/finGraficos.js); aqui a tela soma pelo período (o mês, 6 meses, o ano), pelo agrupamento do alto (mês, trimestre, ano)
 // e por quem (a Igreja toda, por área, por congregação), e calcula o desenho (as barras, as linhas, as faixas) e a tabela. Valores em centavos.
 import { pedir } from "../comum/api";
+import { porNumero } from "../comum/ordem";
 import type { ChaveDoNumero, GraficoGuardado, JeitoDoGrafico, MontagemDoGrafico, NivelDoGrafico, PeriodoDoGrafico, PorDoGrafico, RespostaDosGraficos } from "./tipos";
 import { emReais, NomeDoMes, nomeDoMes } from "./lancamentos";
 
@@ -158,7 +159,7 @@ export function montarGrafico(r: RespostaDosGraficos, m: MontagemDoGrafico, agru
       porGrupo.get(g)![indice.get(l.mes)!]! += l[chave] ?? 0;
     }
     const soma = (v: readonly number[]): number => v.reduce((a, x) => a + x, 0);
-    const ordem = [...porGrupo.entries()].sort((a, b) => soma(b[1]) - soma(a[1]) || a[0].localeCompare(b[0], "pt-BR", { numeric: true }));
+    const ordem = [...porGrupo.entries()].sort((a, b) => soma(b[1]) - soma(a[1]) || porNumero({ nome: a[0] }, { nome: b[0] }));
     const mostrados = ordem.length <= MAX_GRUPOS ? ordem : [...ordem.slice(0, MAX_GRUPOS - 1), ["As outras", ordem.slice(MAX_GRUPOS - 1).reduce((acc, [, v]) => acc.map((x, i) => x + (v[i] ?? 0)), zeros())] as [string, number[]]];
     series = mostrados.map(([nome, v]) => ({ nome, valores: v, ultimo: v[v.length - 1] ?? 0 }));
     titulo = `${rotulo.get(chave)} por ${m.por === "area" ? "área" : "congregação"}`;

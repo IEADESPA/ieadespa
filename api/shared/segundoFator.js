@@ -1,11 +1,10 @@
-// shared/segundoFator.js (vD.4, 07/10/2026; login novo, issue #120, 03/12/2026) — o segundo fator da GERAL: a CHAVE DE ACESSO
-// (passkey, WebAuthn: a digital, o rosto ou o bloqueio de tela do aparelho). Nada de código por e-mail (decisão de 03/12/2026).
+// shared/segundoFator.js (vD.4, 07/10/2026; login novo, issue #120, 03/12/2026) — a CHAVE DE ACESSO (passkey, WebAuthn: a digital, o rosto ou o
+// bloqueio de tela do aparelho) e os BILHETES da entrada. Nada de código por e-mail (decisão de 03/12/2026).
 //
-// Fluxo (AuthEntrar → SegundoFator): na Geral, matrícula + senha certas NÃO abrem a sessão; abrem um BILHETE (5 minutos,
-// assinado com uma chave derivada do segredo das sessões — não serve como token de sessão) que só a segunda etapa aceita:
-// a chave do aparelho (navigator.credentials.get) ou, para quem ainda não tem nenhuma, o cadastro da primeira ali mesmo.
+// Desde 29/12/2026 (#320) a chave é opcional e nunca é pedida na entrada: quem quiser a cadastra em Meu Perfil e, na confirmação reforçada (ChavesAcesso),
+// usa a chave no lugar da senha.
 //
-// Cada cadastro/entrada/confirmação parte de um desafio aleatório de uso único guardado em DesafiosWebAuthn (5 min).
+// Cada cadastro/confirmação parte de um desafio aleatório de uso único guardado em DesafiosWebAuthn (5 min).
 // A origem (rpID) vem do cabeçalho Origin da própria requisição, conferido contra a lista do que é nosso: produção
 // (app.ieadespa.org.br), os endereços do Static Web App (homologação) e localhost — uma chave cadastrada em um
 // endereço só vale naquele endereço (regra do padrão).
@@ -23,7 +22,7 @@ const ORIGENS_NOSSAS = [/^https:\/\/app\.ieadespa\.org\.br$/, /^https:\/\/([a-z0
 // chave própria do bilhete: derivada do segredo das sessões, mas distinta dele — um bilhete nunca passa por token de sessão nem o contrário
 const CHAVE_BILHETE = crypto.hkdfSync("sha256", resolverSegredo(), "ieadespa-segundo-fator", "bilhete-v1", 32);
 
-// `fase`: para que serve o bilhete — "fator" (a 2ª etapa da Geral: a chave do aparelho, ou o cadastro da 1ª) ou "senha" (login novo, #120: criar a senha
+// `fase`: para que serve o bilhete — "senha" (login novo, #120: criar a senha
 // própria depois do PIN antigo, da provisória ou do "esqueci"). Um bilhete de uma fase nunca vale na outra.
 function emitirBilhete(dados, fase = "fator") {
   const corpo = Buffer.from(JSON.stringify({ ...dados, fase, exp: Date.now() + VALIDADE_BILHETE_MS, n: crypto.randomBytes(8).toString("base64url") })).toString("base64url");
@@ -81,7 +80,7 @@ async function chavesAtivas(pool, membroId) {
 const paraCredencial = (c) => ({ id: c.credencialId, publicKey: new Uint8Array(Buffer.from(c.chavePublica, "base64url")), counter: Number(c.contador || 0), transports: c.transportes ? c.transportes.split(",") : undefined });
 const semSegredos = (c) => ({ chaveId: c.chaveId, apelido: c.apelido, dispositivoInfo: c.dispositivoInfo, criadoEm: c.criadoEm, ultimoUsoEm: c.ultimoUsoEm });
 
-// A pessoa tem chave? tem e-mail? (decide a etapa do login)
+// A pessoa tem chave? tem e-mail? (a lista em Meu Perfil)
 async function situacaoDaPessoa(pool, membroId) {
   const [chaves, membro] = await Promise.all([
     chavesAtivas(pool, membroId),
@@ -120,11 +119,12 @@ async function concluirCadastro(pool, req, { membroId, resposta, apelido, dispos
   await pool.request().input("m", sql.Int, membroId).input("id", sql.NVarChar(512), c.id).input("pk", sql.NVarChar(sql.MAX), Buffer.from(c.publicKey).toString("base64url"))
     .input("ct", sql.BigInt, Number(c.counter || 0)).input("tr", sql.NVarChar(100), Array.isArray(c.transports) ? c.transports.join(",").slice(0, 100) : null)
     .input("ap", sql.NVarChar(80), apelido ? String(apelido).slice(0, 80) : null).input("di", sql.NVarChar(300), dispositivoInfo ? String(dispositivoInfo).slice(0, 300) : null)
-    .query("INSERT INTO dbo.ChavesAcesso (MembroId, CredencialId, ChavePublica, Contador, Transportes, Apelido, DispositivoInfo) VALUES (@m, @id, @pk, @ct, @tr, @ap, @di)");
+    .query(`INSERT INTO dbo.ChavesAcesso (MembroId, CredencialId, ChavePublica, Contador, Transportes, Apelido, DispositivoInfo)
+      SELECT @m, @id, @pk, @ct, @tr, @ap, @di FROM dbo.MembroReferencia WITH (HOLDLOCK, ROWLOCK) WHERE MembroId = @m`);   // sem ficha (excluída agora), sem chave: a tabela não tem a chave estrangeira
   return { sucesso: true };
 }
 
-// opções para ENTRAR/CONFIRMAR com uma chave já cadastrada (tipo: LOGIN | CONFIRMAR)
+// opções para CONFIRMAR com uma chave já cadastrada (tipo: CONFIRMAR)
 async function opcoesDeUso(pool, req, membroId, tipo) {
   const origem = origemDaRequisicao(req);
   if (!origem) return { erro: "Origem da chamada não reconhecida." };

@@ -138,7 +138,7 @@
 {#snippet quandoAceitar()}
   <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>
     {#if E}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR.
-    {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. Como é o último de {mes}, o relatório fecha: a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; do saldo de {C} na Geral sai só a parte da Geral deste repasse. O resto já é de {C}.
+    {:else if P && ultimo}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. Como é o último de {mes}, o relatório fecha: a parte da Geral do mês é {emReais(P.seUltimo.parteGeral)}; {#if P.seUltimo.despesas}{emReais(P.seUltimo.despesas)} de despesas congregacionais saem antes de dividir;{" "}{/if}do saldo de {C} na Geral sai {P.seUltimo.despesas ? "também" : "só"} a parte da Geral deste repasse. O resto já é de {C}.
     {:else}<strong>Quando a Geral aceitar,</strong> o recibo aparece aqui, numa via só, com o QR. O relatório de {mes} fecha no último repasse do mês; do saldo de {C} na Geral sai só a parte da Geral deste repasse (60% do que ele traz).{/if}
   </p></div>
 {/snippet}

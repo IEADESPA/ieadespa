@@ -112,7 +112,7 @@ async function disparar(chamadas) {
   ok(r.status === 201 && r.body.blocos === 200, "a Tesouraria Geral cadastra o lote de 10.000 folhas: 200 blocos", r);
   const loteId = r.body.loteId;
   const blocos = await q(`SELECT Numero, PrimeiraFolha, UltimaFolha, Situacao, ChegouEm FROM FinBlocos WHERE LoteId = ${loteId} ORDER BY Numero`);
-  ok(blocos.length === 200 && blocos[0].Numero === 1400 && blocos[1].Numero === 1401 && blocos[1].PrimeiraFolha === 70051 && blocos[199].UltimaFolha === 80000, "os blocos numerados pela primeira folha (70.051 = bloco 1.401) até a 80.000");
+  ok(blocos.length === 200 && blocos[0].Numero === 1400 && blocos[1].Numero === 1401 && blocos[1].PrimeiraFolha === 70051 && blocos[199].UltimaFolha === 80000, "os blocos numerados pela primeira folha (70.051 = bloco 70.051 a 70.100) até a 80.000");
   ok(blocos.every((b) => b.Situacao === "NA_GERAL" && !b.ChegouEm), "todos na Geral, ainda na gráfica");
   // revisão M7: a Quantidade do livro conta BLOCOS no cadastro e na chegada (antes o cadastro gravava as folhas)
   ok(Number(await escalar(`SELECT COUNT(*) FROM FinLivroBlocos WHERE Tipo = 'CADASTRO' AND LoteId = ${loteId} AND Quantidade = 200`)) === 1, "o livro registra o cadastro do lote (200 blocos)");
@@ -135,7 +135,7 @@ async function disparar(chamadas) {
   ok((await retratoFin()) === antesL3, "o lote recusado não gravou nada");
 
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { nome: "Tesoureira de Vila Nova" } });
-  ok(r.status === 422 && /O bloco 1\.401 ainda não chegou/.test(r.body.mensagem), "o bloco que não chegou da gráfica não se entrega", r.body);
+  ok(r.status === 422 && /O bloco 70\.051 a 70\.100 ainda não chegou/.test(r.body.mensagem), "o bloco que não chegou da gráfica não se entrega", r.body);
   r = await POST(H, "chegada", geral, { loteId, ateFolha: 75000 });
   ok(r.status === 200 && r.body.blocos === 100, "a chegada até a folha 75.000: 100 blocos", r.body);
   r = await POST(H, "chegada", geral, { loteId, ateFolha: 75000 });
@@ -165,7 +165,7 @@ async function disparar(chamadas) {
   // a tesoureira é da liderança de Vila Nova (a lista do "Entregue a" que a tela oferece; o servidor só aceita a matrícula de quem está nela)
   await L.naLiderancaDe(TESOUREIRA_LOCAL, VILA_NOVA);
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: VILA_NOVA, pessoa: { membroId: TESOUREIRA_LOCAL } });
-  ok(r.status === 200 && r.body.mensagem === "Bloco 1.401 entregue a Vila Nova E2E. Está no livro.", "o bloco 1.401 entregue a Vila Nova (a confirmação da r30)", r.body);
+  ok(r.status === 200 && r.body.mensagem === "Bloco 70.051 a 70.100 entregue a Vila Nova E2E. Está no livro.", "o bloco 70.051 a 70.100 entregue a Vila Nova (a confirmação da r30)", r.body);
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: BETA, pessoa: { nome: "Outra pessoa" } });
   ok(r.status === 409 && r.body.mensagem === "Este bloco acabou de sair por outra pessoa. Confira o livro.", "o mesmo bloco não sai duas vezes (409, o texto da r30)", r.body);
   // a saída de semanas atrás não é a corrida (portão da parte 2, M3): a recusa diz com quem o bloco está e desde quando (a data da entrega)
@@ -173,14 +173,14 @@ async function disparar(chamadas) {
   await q(`UPDATE FinLivroBlocos SET RegistradoEm = DATEADD(DAY, -21, RegistradoEm) WHERE RegistroId = ${registrouEm}`);
   const entregue1401 = await escalar(`SELECT CONVERT(char(10), EntregueEm, 103) FROM FinBlocos WHERE Numero = 1401`);
   r = await POST(H, "entregar", geral, { primeiraFolha: 70051, congregacaoId: BETA, pessoa: { nome: "Outra pessoa" } });
-  ok(r.status === 422 && r.body.mensagem === `O bloco 1.401 já saiu: está com Vila Nova E2E desde ${entregue1401}.`, "o bloco entregue há semanas: com quem está e desde quando (422, não a corrida)", r.body);
+  ok(r.status === 422 && r.body.mensagem === `O bloco 70.051 a 70.100 já saiu: está com Vila Nova E2E desde ${entregue1401}.`, "o bloco entregue há semanas: com quem está e desde quando (422, não a corrida)", r.body);
   await q(`UPDATE FinLivroBlocos SET RegistradoEm = DATEADD(DAY, 21, RegistradoEm) WHERE RegistroId = ${registrouEm}`);
-  ok((await POST(H, "entregar", geral, { primeiraFolha: 70101, congregacaoId: VILA_NOVA, pessoa: { nome: "Rute (tesoureira)" }, levadoPelaArea: true })).status === 200, "o bloco 1.402 entregue a Vila Nova, levado pela área");
-  ok((await POST(H, "entregar", geral, { primeiraFolha: 70151, congregacaoId: BETA, pessoa: { nome: "Tesoureiro da Beta" } })).status === 200, "o bloco 1.403 entregue à Beta");
+  ok((await POST(H, "entregar", geral, { primeiraFolha: 70101, congregacaoId: VILA_NOVA, pessoa: { nome: "Rute (tesoureira)" }, levadoPelaArea: true })).status === 200, "o bloco 70.101 a 70.150 entregue a Vila Nova, levado pela área");
+  ok((await POST(H, "entregar", geral, { primeiraFolha: 70151, congregacaoId: BETA, pessoa: { nome: "Tesoureiro da Beta" } })).status === 200, "o bloco 70.151 a 70.200 entregue à Beta");
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: 999, pessoa: { nome: "x" } })).status === 422, "congregação que não existe é recusada");
   ok((await POST(H, "entregar", geral, { primeiraFolha: 70201, congregacaoId: CENTRAL, pessoa: { membroId: 987654 } })).status === 422, "pessoa que não existe é recusada");
-  r = await POST(H, "entregar", geral, { primeiraFolha: 70202, congregacaoId: CENTRAL, pessoa: { nome: "x" } });
-  ok(r.status === 422 && /Não há bloco que comece na folha 70\.202/.test(r.body.mensagem), "folha que não é a primeira de um bloco é recusada", r.body);
+  r = await POST(H, "entregar", geral, { primeiraFolha: 990202, congregacaoId: CENTRAL, pessoa: { nome: "x" } });
+  ok(r.status === 422 && /^O bloco 990\.201 a 990\.250 não está em nenhum lote: cadastre o lote/.test(r.body.mensagem), "a folha de um bloco sem lote é recusada, com o que cadastrar (#316)", r.body);
   // revisão de fora (S1): a matrícula tem de ser da lista que a tela oferece (a liderança da congregação), conferida depois de achar o bloco. A
   // de fora da lista e a que não existe têm a mesma recusa; o bloco que não existe responde igual, seja qual for a matrícula
   const DE_FORA = Number(await escalar(`SELECT TOP 1 m.MembroId FROM MembroReferencia m WHERE m.MembroId NOT IN (${TESOUREIRA_LOCAL}, ${TESOUREIRO_GERAL})
@@ -192,7 +192,7 @@ async function disparar(chamadas) {
     "entregar: a matrícula de fora da liderança e a que não existe têm a mesma recusa", { DE_FORA, foraDaLista: foraDaLista.body, semCadastro: semCadastro.body });
   const semBloco1 = await POST(H, "entregar", geral, { primeiraFolha: 999999999, congregacaoId: CENTRAL, pessoa: { membroId: DE_FORA } });
   const semBloco2 = await POST(H, "entregar", geral, { primeiraFolha: 999999999, congregacaoId: CENTRAL, pessoa: { membroId: 987654 } });
-  ok(semBloco1.status === 422 && /Não há bloco/.test(semBloco1.body.mensagem) && JSON.stringify(semBloco1.body) === JSON.stringify(semBloco2.body),
+  ok(semBloco1.status === 422 && /Nenhum bloco tem a folha|não está em nenhum lote/.test(semBloco1.body.mensagem) && JSON.stringify(semBloco1.body) === JSON.stringify(semBloco2.body),
     "entregar: o bloco que não existe responde igual, seja qual for a matrícula", { semBloco1: semBloco1.body, semBloco2: semBloco2.body });
   ok((await retratoFin()) === antesS1, "entregar: as recusas da matrícula não gravaram nada");
   // #91: a lista do "Entregue a" é a liderança ATIVA da congregação escolhida. Quem lidera outra congregação e quem já saiu da liderança desta têm a
@@ -303,8 +303,8 @@ async function disparar(chamadas) {
   ok((await GET(H, "", geral, { situacao: "esperando" })).body.blocos.map((x) => x.numero).sort().join() === "1402,1403", "filtro esperando: o 1.402 e o 1.403");
   ok((await GET(H, "", geral, { situacao: "fechado" })).body.total === 0, "filtro fechado: nenhum ainda");
   ok((await GET(H, "", geral, { situacao: "na-geral" })).body.total === 197, "na Geral: os outros 197");
-  ok((await GET(H, "", geral, { procura: "70.090" })).body.blocos.map((x) => x.numero).join() === "1401", "procurar a folha 70.090 acha o bloco 1.401");
-  ok((await GET(H, "", geral, { procura: "1402" })).body.blocos.map((x) => x.numero).join() === "1402", "procurar o número 1.402 acha o bloco");
+  ok((await GET(H, "", geral, { procura: "70.090" })).body.blocos.map((x) => x.numero).join() === "1401", "procurar a folha 70.090 acha o bloco 70.051 a 70.100");
+  ok((await GET(H, "", geral, { procura: "1402" })).body.total === 0, "a procura é pelo recibo: o número calculado do bloco (1.402) não acha nada (#316)");
   ok((await GET(H, "", geral, { procura: "abc" })).body.total === 0, "procura que não é número não acha nada");
   r = await GET(H, "", geral, { congregacaoId: VILA_NOVA });
   ok(r.body.total === 2 && r.body.resumo.tipo === "seus" && r.body.resumo.emUsoOuEsperando === 2 && r.body.resumo.folhasLivres === 99, "a Geral escolhendo Vila Nova vê os 2 blocos dela e o quadro dela", r.body.resumo);

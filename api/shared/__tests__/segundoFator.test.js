@@ -110,79 +110,15 @@ describe("desafios e opções", () => {
   });
 });
 
-describe("a segunda etapa (SegundoFator)", () => {
-  const auth = require("../auth");
-  const linha = { membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, departamentoId: null, ativoAte: null, papelNome: "Pastor de Área", papelNivel: "AREA", permissoesStr: "reunioes", nome: "Gabriela", ativo: 1 };
-  let segunda;
-  beforeAll(() => {
-    jest.doMock("../pinMembro", () => ({ reservarTentativa: jest.fn(async () => ({ bloqueado: false })), limparTentativas: jest.fn(async () => {}), LIMITE_FALHAS_SENHA: 10 }));
-    jest.doMock("../escopo", () => ({ resolverEscopoCongregacoes: jest.fn(async () => [1, 2]), resolverNomeExtensao: jest.fn(async () => null) }));
-    jest.doMock("../termos", () => ({ termosPendentes: jest.fn(async () => []) }));
-    jest.doMock("../delegacoes", () => ({ concessoesDelegadas: jest.fn(async () => ({ delegacoesAtivas: [], concessoes: [] })) }));
-    jest.doMock("../compliance", () => ({ permissoesComRecertificacaoExpirada: jest.fn(async () => []) }));
-    segunda = require("../../SegundoFator/index.js");
-  });
-  beforeEach(() => { poolFalso.liderancas = [linha]; poolFalso.chaves = []; poolFalso.desafios.length = 0; poolFalso.membro = { Nome: "Gabriela", Email: "gabriela@exemplo.org" }; });
-  const contexto = () => ({ bindingData: {}, log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }) });
-
-  // A 1ª etapa (a senha) é a porta única AuthEntrar desde o login novo (03/12/2026): os testes dela estão em authEntrar.test.js (a Geral com e sem chave,
-  // a senha errada). O código por e-mail e o "entra com aviso" (via NENHUM) acabaram por decisão do responsável.
-  test("segunda etapa: bilhete inválido = 401 (a chave e o cadastro; o código por e-mail acabou: segundaEtapaGeral.test.js)", async () => {
-    for (const acao of ["chave/opcoes", "chave", "cadastro/opcoes", "cadastro"]) {
-      const ctx = contexto(); ctx.bindingData.acao = acao;
-      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete: "F.lixo.lixo" } }));
-      expect(ctx.res.status).toBe(401);
-    }
-  });
-  test("segunda etapa: bilhete de cargo que não existe mais = 401 (a linha é relida do banco)", async () => {
-    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 99, escopoTipo: "AREA", escopoId: 1 });
-    const ctx = contexto(); ctx.bindingData.acao = "chave/opcoes";
-    await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete } }));
-    expect(ctx.res.status).toBe(401);
-  });
-  // #207: o cargo do bilhete acabou entre a senha e a chave (o fim do mandato ou a medida cautelar): a etapa não abre sessão nenhuma e manda entrar de
-  // novo; na senha, a regra única decide (sem a medida, a sessão de membro; com ela, "Acesso suspenso": authEntrar.test.js).
-  test("segunda etapa: o cargo do bilhete acabou depois da senha = 401 'entre de novo', sem sessão e sem conferir a chave", async () => {
-    const conferir = jest.spyOn(segundoFator, "conferirUso").mockResolvedValue({ sucesso: true });
-    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, cadastrar: true });
-    poolFalso.liderancas = [{ ...linha, ativoAte: "2025-06-30" }];
-    for (const acao of ["chave", "chave/opcoes", "cadastro/opcoes", "cadastro"]) {
-      const ctx = contexto(); ctx.bindingData.acao = acao;
-      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete, resposta: { id: "cred-abc" } } }));
-      expect(ctx.res.status).toBe(401);
-      expect(ctx.res.body).toEqual({ sucesso: false, mensagem: "A confirmação venceu. Entre de novo com a matrícula e a senha." });
-    }
-    expect(conferir).not.toHaveBeenCalled();
-    conferir.mockRestore();
-  });
-  test("segunda etapa: a pessoa saiu do rol ATIVO depois da senha = 401, sem sessão (a situação é relida com a linha)", async () => {
-    const conferir = jest.spyOn(segundoFator, "conferirUso").mockResolvedValue({ sucesso: true });
-    const bilhete = segundoFator.emitirBilhete({ membroId: 12, papelId: 3, escopoTipo: "AREA", escopoId: 1, cadastrar: true });
-    poolFalso.liderancas = [{ ...linha, ativo: 0 }];
-    for (const acao of ["chave", "chave/opcoes", "cadastro/opcoes", "cadastro"]) {
-      const ctx = contexto(); ctx.bindingData.acao = acao;
-      await segunda(ctx, reqCom("https://app.ieadespa.org.br", { body: { bilhete, resposta: { id: "cred-abc" } } }));
-      expect(ctx.res.status).toBe(401);
-      expect(ctx.res.body.token).toBeUndefined();
-    }
-    expect(conferir).not.toHaveBeenCalled();
-    conferir.mockRestore();
-  });
-});
-
 describe("confirmação reforçada (auth.exigirFatorRecente) — os quatro atos", () => {
   const auth = require("../auth");
   const tokenCom = (fator) => auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", permissoes: ["permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", ...(fator === undefined ? {} : { fator }) });
   const pedir = (token) => { const ctx = {}; const ok = auth.exigirFatorRecente({ headers: { "x-auth-token": token } }, ctx); return { ok, status: ctx.res && ctx.res.status, corpo: ctx.res && ctx.res.body }; };
-  test("fator recente (< 10 min): na Geral, só a chave passa; a senha e o código de antes pedem a chave (login novo, 03/12/2026)", () => {
-    expect(pedir(tokenCom({ via: "CHAVE", em: Date.now() - 60000 })).ok).toBe(true);
-    for (const via of ["CODIGO", "SENHA"]) {
-      const r = pedir(tokenCom({ via, em: Date.now() - 60000 }));
-      expect([via, r.ok, r.status, r.corpo.confirmarCom]).toEqual([via, false, 428, "CHAVE"]);
-    }
+  test("fator recente (< 10 min): na Geral vale a chave ou a senha (29/12/2026, #320)", () => {
+    for (const via of ["CHAVE", "SENHA"]) expect([via, pedir(tokenCom({ via, em: Date.now() - 60000 })).ok]).toEqual([via, true]);
   });
   test("fator velho, ausente ou NENHUM: 428 com precisaFator (a tela confirma e repete)", () => {
-    for (const f of [{ via: "CHAVE", em: Date.now() - 11 * 60000 }, undefined, { via: "NENHUM", em: Date.now() }]) {
+    for (const f of [{ via: "CHAVE", em: Date.now() - 11 * 60000 }, { via: "SENHA", em: Date.now() - 11 * 60000 }, undefined, { via: "NENHUM", em: Date.now() }]) {
       const r = pedir(tokenCom(f));
       expect(r.ok).toBe(false);
       expect(r.status).toBe(428);

@@ -15,6 +15,7 @@ const { membroEmComunhao } = require("./estatuto");
 const { reunioesEncerradas, lerReuniao } = require("./entidadesVinculadasDb");
 const { criarDaCongregacao } = require("./finCentrosDb");
 const { quemDeixaOCargoPorPonto, encerrarCargosDeQuemMudou } = require("./transferenciasDb");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -429,7 +430,7 @@ async function listarExtensoes(pool, { alcance, todas = false }) {
     LEFT JOIN ExtensaoEncarregados enc ON enc.ExtensaoId = e.ExtensaoId AND enc.Ate IS NULL
     LEFT JOIN MembroReferencia me ON me.MembroId = enc.MembroId
     ${todas ? "" : "WHERE e.Ativa = 1"}
-    ORDER BY c.Nome, e.Nome`);
+    ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   const sobDisciplina = await membrosSobDisciplina(pool);
   return r.recordset.filter((l) => alcanceVeTudo(alcance) || alcanceCobre(alcance, l.MaeNome)).map((l) => {
     const encarregado = l.EncarregadoId ? { membroId: l.EncMembroId, nome: l.EncNome, desde: l.EncDesde } : null;
@@ -492,8 +493,8 @@ async function trocarEncarregado(pool, { extensaoId, dados, por, hoje = hojeBras
 
 // ================================================================ catálogos e painel ================================================================
 async function catalogos(pool, { alcance }) {
-  const cong = await pool.request().query(`SELECT CongregacaoId, Nome, AreaId, ISNULL(Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes WHERE Ativa = 1 ORDER BY Nome`);
-  const areas = await pool.request().query(`SELECT AreaId, Nome FROM Areas WHERE Ativa = 1 ORDER BY Nome`);
+  const cong = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, c.AreaId, ISNULL(c.Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes c WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
+  const areas = await pool.request().query(`SELECT a.AreaId, a.Nome FROM Areas a WHERE a.Ativa = 1 ORDER BY ${ordemPorNumero("a")}`);
   const extensoes = await listarExtensoes(pool, { alcance });
   const lista = (o) => Object.entries(o).map(([codigo, rotulo]) => ({ codigo, rotulo }));
   return {

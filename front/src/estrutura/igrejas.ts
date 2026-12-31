@@ -21,6 +21,8 @@ export interface AreasDaGeral {
   readonly areas: readonly AreaComNumero[];
   readonly semArea: readonly CongregacaoDaArea[];
   readonly niveisAcima: { readonly ligados: number };
+  /** as fechadas, que guardam o número delas; sem a data, a que já estava inativa antes da tela de fechar */
+  readonly fechadas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly fechadaEm: string | null }[];
 }
 
 export interface QuemEoCargo { readonly nome: string; readonly cargo: string }
@@ -193,8 +195,8 @@ export interface FormJuntar {
   readonly fatos: { readonly membros: number; readonly congregados: number; readonly pessoas: number; readonly pontos: readonly LugarCurto[];
     readonly cargos: number; readonly semDirigente: boolean };
   readonly recebem: readonly (CongregacaoDaMudanca & { readonly fecha: string | null })[];
-  readonly numeracao: readonly (LugarCurto & { readonly de: number; readonly para: number })[];
-  readonly totalDepois: number;
+  /** o número que ela continua guardando (da coluna ou do nome) */
+  readonly numero: number | null;
   readonly marcada: MudancaMarcada | null;
   readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
 }

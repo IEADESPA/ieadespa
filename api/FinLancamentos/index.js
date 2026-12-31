@@ -1,7 +1,8 @@
 // FinLancamentos (FASE 10, Financeiro, incremento 3, 26/11/2026) — LANÇAR DÍZIMOS E OFERTAS (migração 204; regra em shared/finLancamentos.js,
 // consultas em shared/finLancamentosDb.js). Tela aprovada: rodada 24, "r24-lancamento", opção 1, sem "marcada em novembro".
-//  GET  financeiro/lancamentos?congregacaoId=&mes=AAAA-MM   (financeiro, no escopo) a planilha do mês: as linhas, a próxima folha, os totais e a
-//                                                           tira do bloco; a congregação de quem tem uma só vem sozinha
+//  GET  financeiro/lancamentos?congregacaoId=&mes=AAAA-MM&bloco=   (financeiro, no escopo) a planilha do mês: as linhas, a próxima folha, os totais, a
+//                                                           tira do bloco e os blocos com recibo em branco (`bloco`: o primeiro recibo do escolhido, #316);
+//                                                           a congregação de quem tem uma só vem sozinha
 //  GET  financeiro/lancamentos/congregacoes                 (financeiro) as congregações do escopo, com a área e a situação de agora (o
 //                                                           seletor "Lançando por / Trocar", r20-seletor)
 //  GET  financeiro/lancamentos/area?mes=AAAA-MM             (financeiro, no escopo) a área acompanha: cada congregação, o último lançamento, o
@@ -62,7 +63,7 @@ module.exports = comConflito(async function (context, req) {
     // #159 (o M8 do portão): só a Geral com o financeiro de verdade corrige a folha do mês reaberto; o "financeiro_ver" não conta
     const agir = auth.visaoParaAgir(usuario, "financeiro");
     const podeLancar = await ageNaCongregacao(pool, usuario, quemLanca, congregacaoId);
-    return responder(context, await db.planilha(pool, { congregacaoId, mes, podeLancar, geral, corrige: !!agir && ehGeral(agir) }));
+    return responder(context, await db.planilha(pool, { congregacaoId, mes, bloco: auth.idDeRota(q.bloco), podeLancar, geral, corrige: !!agir && ehGeral(agir) }));
   }
   if (metodo === "GET" && acao === "congregacoes") {
     const pool = await getPool();

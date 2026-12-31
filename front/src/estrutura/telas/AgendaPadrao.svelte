@@ -13,7 +13,7 @@
   import Linha from "../partes/Linha.svelte";
   import Mais from "../partes/Mais.svelte";
   import Lapis from "../partes/Lapis.svelte";
-  import Vai from "../partes/Vai.svelte";
+  import Vai from "../../comum/Vai.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import Escolhas from "../partes/Escolhas.svelte";
   import { pedir, avisarFalha } from "../../comum/api";

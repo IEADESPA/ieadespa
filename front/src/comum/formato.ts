@@ -62,13 +62,19 @@ export function telefoneMascarado(t: string | null | undefined): string {
   return `(${d.slice(0, 2)}) ${d.length > 10 ? d.slice(2, 3) : ""}****-${d.slice(-4)}`;
 }
 
-/** "hoje", "ontem", "há 3 dias" a partir de uma data ISO */
-export function haQuanto(iso: string | null | undefined, hoje: Date = new Date()): string {
+/** "2027-02-09": o dia de Brasília de um instante do servidor, gravado em UTC (com ou sem o "Z"); o dia sem hora volta igual; vazio ou inválido -> "" */
+export function diaBrasilia(iso: string | null | undefined): string {
   if (!iso) return "";
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "";
-  const d = new Date(t);
-  const dias = Math.floor((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const t = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`);
+  return Number.isFinite(t) ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)) : "";
+}
+
+/** "hoje", "ontem", "há 3 dias" a partir de uma data ISO, pelo dia de Brasília */
+export function haQuanto(iso: string | null | undefined, hoje: Date = new Date()): string {
+  const dia = diaBrasilia(iso);
+  if (!dia) return "";
+  const dias = Math.round((Date.parse(diaBrasilia(hoje.toISOString())) - Date.parse(dia)) / 86400000);
   if (dias <= 0) return "hoje";
   if (dias === 1) return "ontem";
   return `há ${dias} dias`;

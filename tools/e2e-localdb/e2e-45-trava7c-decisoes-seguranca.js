@@ -1,6 +1,7 @@
 // e2e-45-trava7c-decisoes-seguranca.js — Trava de Revisão 7-C, as duas decisões de 23/10/2026 sob ataque: quem pode o quê (matriz de atores), o 403 igual para "não existe" e
 // "não é seu", o território na ligação do fornecedor à matrícula, a busca que não vira sonda nem injeção, e lixo em cada campo (nunca 500, nunca vazamento, e a chamada
 // recusada não mexe no banco). Handlers e banco REAIS, sobre a base "cenario-trava7c".
+require("./relogio").fixar("2026-12-28T15:00:00Z");   // antes da virada: desde 01/01/2027 estas rotas antigas recusam dinheiro novo (#317)
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool, API, path, GERAL, LIDER, PIN, sessao, LIXO, GET, POST } = L;
 const st = require(path.join(API, "shared/storage.js"));

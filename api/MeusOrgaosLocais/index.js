@@ -13,6 +13,7 @@
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const { congregacoesPorOrgaoLocal } = require("../shared/orgaosLocaisEscopo");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirLogin(req, context);
@@ -30,8 +31,12 @@ module.exports = async function (context, req) {
 
   const pool = await getPool();
   const result = await pool.request().query(`
-    SELECT OrgaoLocalId AS orgaoLocalId, Sigla AS sigla, Nome AS nome, Nivel AS nivel, ReferenciaId AS referenciaId
-    FROM OrgaosLocais WHERE Ativo = 1
+    SELECT o.OrgaoLocalId AS orgaoLocalId, o.Sigla AS sigla, o.Nome AS nome, o.Nivel AS nivel, o.ReferenciaId AS referenciaId
+    FROM OrgaosLocais o
+    LEFT JOIN Congregacoes c ON o.Nivel = 1 AND c.CongregacaoId = o.ReferenciaId
+    LEFT JOIN Areas a ON o.Nivel = 2 AND a.AreaId = o.ReferenciaId
+    WHERE o.Ativo = 1
+    ORDER BY o.Nivel, ${ordemPorNumero("c")}, ${ordemPorNumero("a")}, o.Sigla, o.OrgaoLocalId
   `);
 
   if (todas) {

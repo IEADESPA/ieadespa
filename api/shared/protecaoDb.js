@@ -21,6 +21,7 @@ const { gerarProtocolo } = require("./ouvidoria");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
 const { obterTrava } = require("./financeiroSeguro");
 const pendencia = require("./protecaoPendencia");
+const { porNumero } = require("./ordemCongregacoes");
 
 const PERMISSAO = "protecao_menores";
 const PAPEL_COMITE = "Comitê de Proteção";
@@ -634,7 +635,7 @@ async function padroes(pool, { hoje = hojeBrasilia(), verMembroId = null } = {})
 async function relatorioAnual(pool, { ano, agora = new Date() } = {}) {
   const a = Number.isInteger(ano) && ano >= 2024 && ano <= 2100 ? ano : Number(hojeBrasilia(agora).slice(0, 4));
   const r = await pool.request().input("ano", sql.Int, a).query(`
-    SELECT i.IncidenteId, i.Nivel, i.Status, i.ExigeComunicacao, i.ConhecidoEm, c.Nome AS CongregacaoNome,
+    SELECT i.IncidenteId, i.Nivel, i.Status, i.ExigeComunicacao, i.ConhecidoEm, c.Nome AS CongregacaoNome, c.Numero AS CongregacaoNumero,
       (SELECT MIN(k.ComunicadoEm) FROM IncidenteComunicacoes k WHERE k.IncidenteId = i.IncidenteId) AS PrimeiraComunicacao,
       (SELECT COUNT(*) FROM IncidenteComunicacoes k WHERE k.IncidenteId = i.IncidenteId AND k.ForaDoPrazo = 0) AS NNoPrazo
     FROM IncidentesProtecao i LEFT JOIN Congregacoes c ON c.CongregacaoId = i.CongregacaoId WHERE YEAR(i.RegistradoEm) = @ano`);
@@ -642,6 +643,7 @@ async function relatorioAnual(pool, { ano, agora = new Date() } = {}) {
     SELECT COUNT(DISTINCT e.MembroId) AS n FROM IncidenteEnvolvidos e JOIN IncidentesProtecao i ON i.IncidenteId = e.IncidenteId
     WHERE e.MembroId IS NOT NULL AND i.Nivel = 'ALEGACAO' AND ISNULL((SELECT TOP 1 d.Decisao FROM IncidenteDecisoesCautelares d WHERE d.EnvolvidoId = e.EnvolvidoId ORDER BY d.DecisaoId DESC), 'MANTIDO_AFASTADO') <> 'LIBERADO'`)).recordset[0].n);
   const por = new Map();
+  const numeros = new Map(r.recordset.map((x) => [x.CongregacaoNome, x.CongregacaoNumero]));
   const linha = (nome) => { if (!por.has(nome)) por.set(nome, { congregacaoNome: nome, quaseAcidentes: 0, quebrasDePolitica: 0, suspeitasDeViolencia: 0, abertos: 0, suspeitasComunicadasNoPrazo: 0, suspeitasForaDoPrazoOuSemComunicacao: 0, horasAteComunicar: [] }); return por.get(nome); };
   for (const x of r.recordset) {
     const l = linha(x.CongregacaoNome || "Sem congregação definida (canal de ajuda)");
@@ -656,7 +658,7 @@ async function relatorioAnual(pool, { ano, agora = new Date() } = {}) {
     const h = l.horasAteComunicar;
     const { horasAteComunicar, ...resto } = l;
     return { ...resto, horasMediasAteComunicar: h.length ? Math.round((h.reduce((s, n) => s + Math.max(0, n), 0) / h.length) * 10) / 10 : null };
-  }).sort((x, y) => String(x.congregacaoNome).localeCompare(String(y.congregacaoNome), "pt-BR"));
+  }).sort((x, y) => porNumero({ numero: numeros.get(x.congregacaoNome), nome: x.congregacaoNome }, { numero: numeros.get(y.congregacaoNome), nome: y.congregacaoNome }));
   const total = porCongregacao.reduce((t, l) => ({
     quaseAcidentes: t.quaseAcidentes + l.quaseAcidentes, quebrasDePolitica: t.quebrasDePolitica + l.quebrasDePolitica, suspeitasDeViolencia: t.suspeitasDeViolencia + l.suspeitasDeViolencia, abertos: t.abertos + l.abertos,
     suspeitasComunicadasNoPrazo: t.suspeitasComunicadasNoPrazo + l.suspeitasComunicadasNoPrazo, suspeitasForaDoPrazoOuSemComunicacao: t.suspeitasForaDoPrazoOuSemComunicacao + l.suspeitasForaDoPrazoOuSemComunicacao

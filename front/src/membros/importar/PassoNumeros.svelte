@@ -8,7 +8,7 @@
   import { numero, plural } from "../../comum/formato";
   import Quadros from "./Quadros.svelte";
   import Arrolamento from "./Arrolamento.svelte";
-  import { baixarLista, lerLista, notaDaPrevia, porQue, repetidaDe, type FiltroLista, type Guarda, type ItemLista, type Previa, type Quadro } from "./importar";
+  import { baixarLista, fraseDoArrolamento, lerLista, notaDaPrevia, notaDaSituacao, porQue, repetidaDe, type FiltroLista, type Guarda, type ItemLista, type Previa, type Quadro } from "./importar";
 
   interface Props {
     celular: boolean;
@@ -109,7 +109,7 @@
 {/snippet}
 
 <Quadros {quadros} sel={2} {celular} />
-<Arrolamento {celular} forte="Todos entram com a pendência “completar o arrolamento” e sem voto até completar." />
+<Arrolamento {celular} forte={fraseDoArrolamento(r)} nota={notaDaSituacao(r)} />
 {@render fora()}
 
 <div class="dois" class:cel={celular}>

@@ -1,7 +1,7 @@
 // e2e-226b-diretoria-confirmar.js — a issue #242, a segunda parte: o papel de cada cargo da Geral, a confirmação do cargo que já estava no banco e quem conta como
 // ocupante da cadeira, contra o SQL Server de verdade e pelas rotas de verdade. Dados de mentira ("... E2E226B", matrículas 997600 a 997699). Prova:
 //   1. a migração 226 com cada um dos 6 papéis já existindo noutro nível, ou renomeado: roda duas vezes, não mexe no papel que existe, e o cargo tem o seu;
-//   2. o mandato que já estava no banco: sem acesso, sem cadeira, sem chave na entrada e sem sino até a confirmação; quem confirma, quem não confirma, e o depois;
+//   2. o mandato que já estava no banco: sem acesso, sem cadeira, a entrada de membro e sem sino até a confirmação; quem confirma, quem não confirma, e o depois;
 //      e o que não se confirma: as permissões em concessões separadas, o vencido, o encerrado, o de congregação, e duas confirmações no mesmo instante;
 //   3. a cadeira só conta quem teria o acesso: ativo no rol e com 90 dias de membro;
 //   4. a posse na Estrutura e a cadeira em Órgãos no mesmo instante (processos separados): a mesma pessoa nunca fica nas duas;
@@ -39,8 +39,9 @@ const permissoesDe = async (k) => (await A("shared/acessoPeloCargo.js").lerAcess
 const ehPresidente = async (k) => A("shared/diretoria.js").ehPresidenteAtual(await pool(), L.sql, M[k]);
 const conselho = async () => { const p = await pool(); return (await A("shared/finAberturaDb.js").conselheiros(() => p.request())).map((x) => Number(x.id)); };
 const avisados = async (permissao) => (await A("shared/notificacoes.js").resolverDestinatariosPorPermissao(await pool(), { permissao, nivel: "GLOBAL", soEscopoGeral: true })).map((d) => NOMES.find((k) => M[k] === Number(d.membroId))).filter(Boolean);
-// o que a entrada responde à senha certa: "membro" (a sessão) ou o que pede ("cadastrar", "chave")
-const entrada = async (k) => { const b = (await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M[k], senha: SENHA }, headers: H() })).body; return b.segundoFator || (b.token ? "membro" : b.mensagem || "nada"); };
+// a que a senha certa dá entrada: "cargo" (com o acesso dele) ou "membro"
+const entrada = async (k) => { const b = (await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M[k], senha: SENHA }, headers: H() })).body; if (!b.token) return b.mensagem || "nada";
+  return (L.auth.getSessao(b.token).concessoes || []).some((c) => c.origem === "CARGO") ? "cargo" : "membro"; };
 const encerrarTudo = () => q("UPDATE EstruturaMandatos SET EncerradoEm = CASE WHEN Inicio > '2027-02-03' THEN Inicio ELSE '2027-02-03' END, Motivo = N'SAIDA_DO_ROL' WHERE EscopoTipo = N'GLOBAL' AND EncerradoEm IS NULL; UPDATE Assentos SET DataFim = '2027-02-02' WHERE DataFim IS NULL");
 const org = (s) => escalar("SELECT OrgaoId FROM Orgaos WHERE Sigla = @s", { s });
 const avisosDoPainel = async (token) => ((await rota("Estrutura", "painel", token)).body.precisa || []).filter((a) => /^confirmar:/.test(a.chave || ""));
@@ -111,11 +112,11 @@ async function confirmacao() {
 
   const negados = [];
   for (const [rotulo, t, status] of [["só a Estrutura", SO_ESTRUTURA(), 403], ["só as Permissões", L.GERAL(M.adm2, ["permissoes"]), 403], ["o membro", L.PIN(M.outro), 403], ["a própria pessoa", L.GERAL(M.pres, ["estrutura", "permissoes"]), 403],
-    ["sem a chave recente", L.sessao(M.adm, { via: "SENHA", fator: null, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }), 428]]) {
+    ["sem a confirmação recente", L.sessao(M.adm, { via: "SENHA", fator: null, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura", "permissoes"] }), 428]]) {
     const r = await confirmar(idP, t); if (r.status !== status) negados.push([rotulo, res(r)]);
   }
   const iguais = [res(await confirmar(idP, SO_ESTRUTURA())), res(await confirmar(99999999, SO_ESTRUTURA()))];
-  ok(!negados.length && iguais[0] === iguais[1], "quem não dá os acessos, a própria pessoa e a sessão sem a chave recente: recusados, iguais para o que existe e o que não existe", [negados, iguais]);
+  ok(!negados.length && iguais[0] === iguais[1], "quem não dá os acessos, a própria pessoa e a sessão sem a confirmação recente: recusados, iguais para o que existe e o que não existe", [negados, iguais]);
   const lixo = [];
   for (const id of ["0", "-1", "abc", "1;DROP TABLE Papeis", "9999999999999", "1.5"]) lixo.push((await confirmar(id)).status);
   ok(lixo.every((s) => s >= 400 && s < 500) && (await confirmar(99999999)).status === 404, "o lixo no endereço: 4xx, nunca 500", lixo);
@@ -123,7 +124,7 @@ async function confirmacao() {
 
   const rP = await confirmar(idP), rT = await confirmar(idT), rC = await confirmar(idC), rD = await confirmar(idD);
   const depois = await estado();
-  ok([rP, rT, rC, rD].every((r) => r.status === 200) && depois.pres > 0 && depois.tes > 0 && depois.cons > 0 && depois.presidente && depois.conselho && depois.sino && depois.entrada === "cadastrar", "confirmados: o acesso, a cadeira, o sino e a chave do aparelho na entrada", [[rP, rT, rC, rD].map(res), depois]);
+  ok([rP, rT, rC, rD].every((r) => r.status === 200) && depois.pres > 0 && depois.tes > 0 && depois.cons > 0 && depois.presidente && depois.conselho && depois.sino && depois.entrada === "cargo", "confirmados: o acesso, a cadeira, o sino e a entrada já com o cargo", [[rP, rT, rC, rD].map(res), depois]);
   ok((await permissoesDe("depois")).length === 0, "o que começa em junho, confirmado, ainda não dá acesso");
   const deNovo = await confirmar(idP);
   ok(deNovo.status === 409, "confirmar de novo: 409", res(deNovo));

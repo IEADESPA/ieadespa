@@ -4,6 +4,7 @@
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
+  import Valor from "../../comum/Valor.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Etapas from "../../comum/Etapas.svelte";
   import Avatar from "../../comum/Avatar.svelte";
@@ -81,7 +82,7 @@
             <Avatar nome={l.s.nome} tam={34} /><span><strong>{l.s.nome}</strong><small>{l.c.rotulo}</small></span>
           </button>
           <div class="mud">
-            <div class="ad"><s>{val(l, l.c.valorAnterior) || "—"}</s><Icone nome="seta" tam={14} traco={2} /><strong>{val(l, l.c.valorProposto) || "—"}</strong></div>
+            <div class="ad"><s><Valor texto={val(l, l.c.valorAnterior) || "—"} /></s><Icone nome="seta" tam={14} traco={2} /><strong><Valor texto={val(l, l.c.valorProposto) || "—"} /></strong></div>
             {#if l.s.temAnexo}<button type="button" class="doc" disabled={abrindo === l.s.solicitacaoId} onclick={() => void verAnexo(l.s.solicitacaoId)}><Icone nome="doc" tam={15} traco={2} />{abrindo === l.s.solicitacaoId ? "Abrindo…" : "Ver o documento"}</button>{/if}
           </div>
           <div class="acoes">
@@ -128,4 +129,6 @@
   .recusa-geral { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
   .celular .linha { grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; }
   .celular .acoes { justify-content: flex-start; }
+  /* no tablet com o menu aberto (#319), o e-mail comprido quebra dentro do cartão */
+  @media (min-width: 641px) { .celular .linha { grid-template-columns: minmax(0, 1fr); } .ad s, .ad strong { min-width: 0; overflow-wrap: anywhere; } }
 </style>

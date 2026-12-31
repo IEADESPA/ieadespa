@@ -385,6 +385,19 @@ async function importarPrevia(largura) {
   ok(await visivel(s.page, ".imp button", "Confirmar e trazer"), `${rot}: o "Confirmar" continua lá`);
   await fim(s, rot);
 }
+// a planilha que traz a situação (#340): o aviso diz quantos entram já completos e quantos a completar; no notebook, também a segunda frase
+async function importarSituacao(largura) {
+  const rot = `importar com a situação ${largura} (Geral)`;
+  const s = await abrir("geral", largura, { tela: "importar" }, (e) => { e.situacoes = { emComunhao: 150, semComunhao: 20, congregados: 1, aCompletar: 34 }; });
+  const t = await textoTela(s.page);
+  ok(t.includes("171 fichas entram já completas: 150 em comunhão, 20 sem comunhão e 1 congregado. 34 entram com a pendência “completar o arrolamento” e sem voto até completar."),
+    `${rot}: os quatro números`);
+  ok(t.includes("os 18 anos e os 90 dias de entrada") === largura > 700 && !t.includes("não vêm do sistema pago"), `${rot}: a segunda frase, só no notebook`);
+  await semCortes(s, rot);
+  await rolarPara(s.page, "fichas entram já completas");
+  await foto(s, "importar-situacao", largura);
+  await fim(s, rot);
+}
 async function importarFeita(largura) {
   const rot = `importar, o resultado ${largura} (Geral)`;
   const s = await abrir("geral", largura, { tela: "importar" }, (e) => { e.importacaoFeita = true; });
@@ -864,9 +877,9 @@ async function digitado() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarMapa, importarFeita, minhaVida, acesso, excluirFichas };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }

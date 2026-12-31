@@ -605,7 +605,11 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
   cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída); a inativa antiga;
   a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **224/224**.
-  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`.
+  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`. E as duas da 513, onde há
+  a tabela da importação.
+- **A importação com a situação e o endereço (#340, migração 513)**, sobre a `cenario-509`: `e2e-340-importar-situacao` (a 513 duas vezes e a volta; os quatro
+  números da prévia; quem entra completo e quem não; o CPF e a matrícula tomados depois da prévia; a pendência, a trilha e o andamento; o voto e o "pôr no
+  cargo"; o bairro do catálogo e o escrito; quem vê o endereço; os dados pessoais apagados no fim): **56/56**.
 - **Excluir a ficha que não devia ter entrado e a menor matrícula vaga (#341 e #342, migração 514)**, sobre a `cenario-509`:
   `e2e-341-excluir-ficha` (a 514 duas vezes; quem pode; a data; o que segura a ficha, com uma linha de mentira em cada coluna do banco que
   aponta para a pessoa; o que sai junto; a trilha sem nome; a matrícula reaproveitada, que não herda nada; quem fica ao juntar; a menor

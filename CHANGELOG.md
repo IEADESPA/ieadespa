@@ -12,6 +12,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Quem sai da igreja daqui em diante não se exclui: sai do rol, com o nome no registro.
 - **A matrícula nova é a menor vaga (#342):** depois da importação, a pessoa cadastrada recebe o menor número que ninguém usa. A matrícula de
   quem saiu do rol não vai para outra pessoa.
+- **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
+  e, para o membro, como e quando ela entrou, a ficha entra **já completa**, e a secretaria não precisa completar de novo. A tela da
+  importação diz, antes de gravar, quantas entram assim e quantas ficam a completar. A rua, o número, o complemento, o bairro, a cidade, a UF e o CEP
+  também entram, para quem tem. Para votar, continuam valendo os 18 anos e os 90 dias de entrada. A planilha sem essas colunas funciona como antes.
 - **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
   janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
   "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.
@@ -94,12 +98,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Centro de custo na hora (#313):** o departamento ou a secretaria que a Geral criar ou reativar já aparece no Financeiro na mesma hora,
   pronto para receber os lançamentos.
 
-- **Os blocos de recibo que já estão nas congregações (#316):** a Tesouraria Geral registra os blocos que cada congregação já tem, na ordem
-  que quiser, só com o número de um recibo de cada um. No bloco já começado, ela diz o próximo recibo em branco, e o lançamento começa nele: os
-  de antes ficam "usados antes do sistema", sem precisar preencher. Se errar, dá para corrigir enquanto nenhum
-  recibo foi lançado. O lote novo da gráfica continua sendo cadastrado depois. Com mais de um bloco com recibo em branco, a tesouraria escolhe em
-  qual lança, em **Trocar de bloco**; vem aberto o usado por último. E o bloco agora aparece pela faixa dos recibos ("60.151 a 60.200"), que é o
-  que está no papel, e não por um número calculado.
+- **O bloco pela faixa dos recibos (#316):** o bloco agora aparece por ela ("60.151 a 60.200"), que é o que está no papel, e não por um número
+  calculado. Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**; vem aberto o usado por
+  último.
 
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na

@@ -106,6 +106,22 @@ async function prepararEnderecoMembro(rq, dados, { membroId = null } = {}) {
   }
   return { sucesso: true, partes, endereco: tr.montarLinhaEndereco(partes, nomeBairro) };
 }
+// #340: o mesmo para muitas fichas de uma vez (a importação), numa ida só: `enderecos` são as linhas já validadas, ou null; devolve { partes, endereco } de cada
+// uma, na mesma ordem. O bairro lido fica travado contra mudança até o fim da transação de quem chama, sem barrar a ficha que também o grava.
+async function casarBairros(rq, enderecos) {
+  const chave = (t, c, u) => JSON.stringify([t, c, u]);
+  const escritos = new Map(enderecos.filter((p) => p && p.bairroTexto).map((p) => [chave(p.bairroTexto, p.cidade, p.uf), { t: p.bairroTexto, c: p.cidade, u: p.uf }]));
+  const achados = !escritos.size ? [] : (await rq().input("bairros", sql.NVarChar(sql.MAX), JSON.stringify([...escritos.values()]))
+    .query(`SELECT j.t, j.c, j.u, b.BairroId, b.Nome, b.Cidade, b.UF FROM OPENJSON(@bairros) WITH (t NVARCHAR(150), c NVARCHAR(150), u NCHAR(2)) j
+            JOIN Bairros b WITH (REPEATABLEREAD, ROWLOCK) ON b.Ativo = 1 AND b.Nome = j.t COLLATE Latin1_General_CI_AI
+              AND b.Cidade = LTRIM(RTRIM(j.c)) COLLATE Latin1_General_CI_AI AND b.UF = j.u`)).recordset;
+  const doCatalogo = new Map(achados.map((l) => [chave(l.t, l.c, l.u), l]));
+  return enderecos.map((p) => {
+    const l = p && doCatalogo.get(chave(p.bairroTexto, p.cidade, p.uf));
+    const partes = l ? { ...p, bairroId: l.BairroId, bairroTexto: null, cidade: l.Cidade, uf: String(l.UF).trim() } : p;
+    return { partes, endereco: tr.montarLinhaEndereco(partes, l && l.Nome) };
+  });
+}
 // Revisão de 06/11/2026 — a ficha que grava um bairro da lista o trava antes de gravar a pessoa (Bairros, depois MembroReferencia: a mesma ordem do editar e do
 // juntar, então os dois não se travam um ao outro) e relê o nome, a cidade e a UF sob a trava (a linha única nunca sai com o nome de antes de uma renomeação).
 // `fazer(rq)` grava a pessoa com as Requests da transação; devolve o que ele devolver (`{ desfazer: true }` desfaz).
@@ -668,7 +684,7 @@ module.exports = {
   SELECT_PARTES_MEUS: SELECT_PARTES, bairrosParaEscolher, gravarComBairroTravado, travarBairroDaFicha, SO_MEMBROS, MINIMO_DIZIMISTAS_PARA_MOSTRAR,
   SO_GERAL, catalogos, mapa, listarBairros, criarBairro, editarBairro, ativarBairro, juntarBairros, marcarPontoExtensao, extensoesDoMapa, mudarRaio,
   listarCriterios, criarCriterio, editarCriterio, apagarCriterio, simulacao, medidasDasExtensoes, dadosDoTitular, atosDoTitular,
-  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
+  prepararEnderecoMembro, casarBairros, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
   // o mapa da Estrutura (F9, shared/estruturaMapaDb.js) liga os escritos à mão e refaz a linha única com a mesma regra
   recomporMembrosDoBairro
 };

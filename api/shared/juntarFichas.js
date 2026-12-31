@@ -61,9 +61,9 @@ function valorDoCampo(chave, linha) {
 }
 const iguais = (chave, a, b) => valorDoCampo(chave, a) === valorDoCampo(chave, b);
 
-// Qual das duas fica: a MAIS ANTIGA. Se nenhum dos dois números foi reaproveitado de uma junção, a de número menor (a matrícula do sistema antigo e as
-// geradas crescem com o tempo: "juntando a 15 e a 500, fica a 15"); se algum foi reaproveitado (um número velho dado a uma pessoa nova), a que entrou primeiro
-// no sistema (CriadoEm), e no empate o número menor. `a`, `b` = { membroId, criadoEm, reaproveitada }.
+// Qual das duas fica: a MAIS ANTIGA. As duas do sistema antigo: a de número menor ("juntando a 15 e a 500, fica a 15"). Se alguma foi cadastrada depois da
+// importação ou tem um número reaproveitado (a pessoa nova recebe a menor matrícula vaga, #342), a que entrou primeiro no sistema (CriadoEm), e no empate o
+// número menor. `a`, `b` = { membroId, criadoEm, reaproveitada }.
 function quemFica(a, b) {
   const menor = Number(a.membroId) < Number(b.membroId) ? a : b;
   const maior = menor === a ? b : a;

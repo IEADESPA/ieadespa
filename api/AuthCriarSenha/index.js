@@ -29,7 +29,7 @@ module.exports = async function (context, req) {
   const pool = await getPool();
   const membro = await entrada.lerMembroAtivo(pool, membroId);
   const registro = membro ? await senhas.lerSenha(pool, membroId) : null;
-  if (!membro || entrada.estadoDaSenha(registro) !== bilhete.estado) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
+  if (!membro || !entrada.bilheteDestaFicha(bilhete, membro) || entrada.estadoDaSenha(registro) !== bilhete.estado) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
   // o PIN é de membro: quem ganhou um cargo depois de entrar com ele não cria a senha por aqui (shared/senhaPessoa.js, a passagem)
   if (bilhete.motivo === "PIN" && await senhas.temCargo(pool, membroId)) { context.res = { status: 401, body: { sucesso: false, mensagem: MENSAGEM_BILHETE } }; return; }
 

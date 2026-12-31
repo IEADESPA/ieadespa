@@ -119,7 +119,8 @@ async function concluirCadastro(pool, req, { membroId, resposta, apelido, dispos
   await pool.request().input("m", sql.Int, membroId).input("id", sql.NVarChar(512), c.id).input("pk", sql.NVarChar(sql.MAX), Buffer.from(c.publicKey).toString("base64url"))
     .input("ct", sql.BigInt, Number(c.counter || 0)).input("tr", sql.NVarChar(100), Array.isArray(c.transports) ? c.transports.join(",").slice(0, 100) : null)
     .input("ap", sql.NVarChar(80), apelido ? String(apelido).slice(0, 80) : null).input("di", sql.NVarChar(300), dispositivoInfo ? String(dispositivoInfo).slice(0, 300) : null)
-    .query("INSERT INTO dbo.ChavesAcesso (MembroId, CredencialId, ChavePublica, Contador, Transportes, Apelido, DispositivoInfo) VALUES (@m, @id, @pk, @ct, @tr, @ap, @di)");
+    .query(`INSERT INTO dbo.ChavesAcesso (MembroId, CredencialId, ChavePublica, Contador, Transportes, Apelido, DispositivoInfo)
+      SELECT @m, @id, @pk, @ct, @tr, @ap, @di FROM dbo.MembroReferencia WITH (HOLDLOCK, ROWLOCK) WHERE MembroId = @m`);   // sem ficha (excluída agora), sem chave: a tabela não tem a chave estrangeira
   return { sucesso: true };
 }
 

@@ -66,7 +66,7 @@ async function abrir(perfil, largura, ir, mexer, endereco = "/index.html") {
     req.respond({ status: r.status || 200, contentType: r.tipo || "application/json; charset=utf-8", headers: { "Cache-Control": "no-store" }, body: r.texto !== undefined ? r.texto : JSON.stringify(r.corpo) });
   });
   const s = PERFIS[perfil];
-  const sessao = { authToken: `tok-${perfil}-simulado`, authNome: s.authNome, authPermissoes: JSON.stringify(s.authPermissoes), authMatricula: s.authMatricula, authNivel: s.authNivel, authGeral: s.authGeral };
+  const sessao = perfil === "ninguem" ? {} : { authToken: `tok-${perfil}-simulado`, authNome: s.authNome, authPermissoes: JSON.stringify(s.authPermissoes), authMatricula: s.authMatricula, authNivel: s.authNivel, authGeral: s.authGeral };
   await page.evaluateOnNewDocument(instrumento, { modelo });
   await page.evaluateOnNewDocument((x) => {
     try { localStorage.setItem("ieadespaTema", "claro"); localStorage.setItem("primeiroAcessoVisto", "1"); } catch (e) { }
@@ -881,7 +881,7 @@ async function acessoEmail(largura) {
   // várias, pela lista
   s = await abrir("sover", largura, { tela: "pessoas" }, comGente);
   ok(!(await visivel(s.page, botao, "Enviar o acesso")) && !(await visivel(s.page, ".pessoas .esc button.botao", "Acesso")), `${rot}: quem só vê não tem o envio nem o filtro`); await fim(s, `${rot}, só ver`);
-  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { comGente(e); e.vagas = 2; e.falham = [4107]; });
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { comGente(e); e.vagas = 2; e.falham = [4105]; });
   await clicar(s.page, ".pessoas .esc button.botao", "Acesso"); await semCortes(s, `${rot}, o filtro aberto`);
   await clicar(s.page, ".pessoas .esc li button, .pessoas .esc [role=option]", "Já criou a senha");
   t = await plano(s);
@@ -898,13 +898,13 @@ async function acessoEmail(largura) {
   await rolarPara(s.page, "O que vai acontecer"); await foto(s, "7b-varias-o-que-acontece", largura);
   await clicar(s.page, botao, "Enviar o acesso a");
   t = await plano(s);
-  ok(/Enviado para 2 pessoas/.test(t) && /1 pessoa na fila/.test(t) && posts(s).length === 1 && !posts(s)[0].corpo.matriculas.includes(4103), `${rot}: diz quantos saíram e quantos esperam na fila`, t.slice(0, 500));
+  ok(/Enviado para 2 pessoas/.test(t) && /1 pessoa na fila/.test(t) && /Não saiu 1 pessoa Davi/.test(t) && await visivel(s.page, botao, "Tentar de novo") && await s.page.evaluate(() => document.querySelector(".conteudo").scrollTop) === 0 && posts(s).length === 1 && !posts(s)[0].corpo.matriculas.includes(4103), `${rot}: diz quantos saíram e quantos esperam na fila`, t.slice(0, 500));
   await foto(s, "8-varias-resultado", largura); await fim(s, `${rot}, várias`);
   s = await abrir("geral", largura, { tela: "pessoas" }, comGente);
   await clicar(s.page, botao, "Enviar o acesso"); await clicar(s.page, ".pessoas .esc button[aria-label]", ""); await pausa(200);
   s.estado.gente = GENTE(); await clicar(s.page, botao, "Cancelar");
   await clicar(s.page, ".pessoas .esc button.botao", "Acesso"); await clicar(s.page, ".pessoas .esc li button, .pessoas .esc [role=option]", "Enviado");
-  ok(/acesso enviado em 02\/10/.test(await plano(s)), `${rot}: o filtro "Enviado" diz o dia`); await foto(s, "9-lista-enviado", largura); await fim(s, `${rot}, o filtro`);
+  ok(/enviado em 02\/10/.test(await plano(s)), `${rot}: o filtro "Enviado" diz o dia`); await foto(s, "9-lista-enviado", largura); await fim(s, `${rot}, o filtro`);
   // o e-mail que chega (o texto de verdade: api/shared/acessoEmail.js) e o botão dele
   const token = regrasAcesso.gerarToken();
   const email = regrasAcesso.montarEmail({ nome: "Sueli Teste Rocha", matricula: 4104, token, ate: "2026-10-11T15:00:00Z" });

@@ -52,6 +52,7 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     feito = r.dados;
     largarEscolha();
+    document.querySelector(".conteudo")?.scrollTo?.({ top: 0 });
   }
   const titulo = $derived(feito ? "Acesso por e-mail" : recebem.length ? `Enviar o acesso a ${nPessoas(recebem.length)}` : "Enviar o acesso");
 </script>

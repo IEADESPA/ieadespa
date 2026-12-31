@@ -218,7 +218,7 @@
             {#if escolhendo}{@render caixinha(marcada(p))}{/if}
             <Avatar nome={p.nome} foto={p.fotoUrl} tam={40} />
             <span class="cn"><strong>{@render nomeRealcado(p.nome)}</strong><small class="sv-num">{p.membroId}{nomeDep(p.departamentoId) ? " · " + nomeDep(p.departamentoId) : ""}{daOrdem(p) ? " · " + daOrdem(p) : ""}</small></span>
-            {#if mostraAcesso && p.acesso}{@const a = acessoDe(p.acesso)}<Chip tom={a.tom}>{a.rotulo}</Chip>{:else}<Chip tom={s.tom}>{s.rotulo}</Chip>{/if}
+            {#if mostraAcesso && p.acesso}{@const a = acessoDe(p.acesso)}<Chip tom={a.tom}>{a.rotulo.replace("acesso enviado", "enviado")}</Chip>{:else}<Chip tom={s.tom}>{s.rotulo}</Chip>{/if}
           </button></li>
         {/each}
       </ul>
@@ -235,7 +235,7 @@
       <div class="caixa">
         <table class:apagado={carregando}>
           <thead><tr>
-            {#each colunas as c (c.chave)}
+            {#each colunas.filter((c) => !mostraAcesso || c.chave !== "situacao") as c (c.chave)}
               <th aria-sort={filtro.ordem === c.chave ? (filtro.desc ? "descending" : "ascending") : "none"}>
                 <button type="button" onclick={() => ordenar(c.chave)}>{c.rot}{#if filtro.ordem === c.chave}<span class="seta" class:desc={filtro.desc} aria-hidden="true">↑</span>{/if}</button>
               </th>
@@ -249,7 +249,7 @@
                 <td><button type="button" class="nome" aria-pressed={escolhendo ? marcada(p) : undefined} onclick={(e) => { e.stopPropagation(); tocar(p); }}>{#if escolhendo}{@render caixinha(marcada(p))}{/if}<Avatar nome={p.nome} foto={p.fotoUrl} tam={28} /><span>{@render nomeRealcado(p.nome)}</span></button></td>
                 <td class="sv-num">{p.membroId}</td>
                 {#if varias}<td>{p.congregacao ?? "—"}</td><td>{p.areaNome ?? "—"}</td>{:else}<td>{nomeDep(p.departamentoId) || "—"}</td>{/if}
-                <td><Chip tom={s.tom}>{s.rotulo}</Chip></td>
+                {#if !mostraAcesso}<td><Chip tom={s.tom}>{s.rotulo}</Chip></td>{/if}
                 <td>{p.funcao || "—"}</td>
                 {#if mostraAcesso}<td>{#if p.acesso}{@const a = acessoDe(p.acesso)}<Chip tom={a.tom}>{a.rotulo}</Chip>{/if}</td>{/if}
               </tr>

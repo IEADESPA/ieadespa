@@ -177,7 +177,7 @@ function responder(estado, metodo, u, corpo) {
     estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
     return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
   }
-  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita, !!estado.passo1)); }
+  if (p === "/importacao-membros") { registra(); const e = estadoImp(!!estado.importacaoFeita, !!estado.passo1); if (estado.situacoes) e.importacao.resumo.situacoes = estado.situacoes; return json(e); }
   if (p === "/importacao-membros/previa" && metodo === "POST") {
     registra();
     return json({ importacaoId: 9, resumo: resumoImp({ totalColunas: 8, colunas: { lista: lista8(corpo && corpo.colunas), escolhidas: true } }) });

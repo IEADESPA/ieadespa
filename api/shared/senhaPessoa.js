@@ -119,7 +119,7 @@ async function lerSenha(pool, membroId) {
 
 // Grava (ou troca) a senha. `provisoriaPor`: a matrícula de quem gerou a provisória (a secretaria); nulo = a própria pessoa escolheu.
 // Numa consulta só (serve dentro de uma transação, `executor`): a linha travada (UPDLOCK, SERIALIZABLE) e a inserção só se ela não existe. O PIN de 4 números
-// deixa de existir junto (a senha própria o substitui), e os erros da senha e do PIN zeram: quem acabou de criar a senha não nasce bloqueado.
+// deixa de existir junto (a senha própria o substitui), o botão do acesso por e-mail que ainda valia também (#356), e os erros da senha e do PIN zeram: quem acabou de criar a senha não nasce bloqueado.
 async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } = {}) {
   const prov = provisoriaPor != null;
   await executor.request().input("m", sql.Int, membroId).input("h", sql.NVarChar(200), hashSenha(senha, membroId)).input("prov", sql.Bit, prov)
@@ -135,6 +135,7 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
               INSERT INTO SenhasPessoa (MembroId, SenhaHash, Provisoria, ProvisoriaExpiraEm, DefinidaPorMembroId)
               VALUES (@m, @h, @prov, CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, @por);
             DELETE FROM MembroPins WHERE MembroId = @m;
+            UPDATE AcessosPorEmail SET Situacao = N'CANCELADO', TokenHash = NULL WHERE MembroId = @m AND Situacao NOT IN (N'USADO', N'CANCELADO');
             COMMIT;`);
   await pinMembro.limparTentativas(executor, membroId, CANAL);
   await pinMembro.limparTentativas(executor, membroId, "PIN");

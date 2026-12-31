@@ -6,11 +6,15 @@
 //  - quem já tem senha própria não recebe: usa o "Esqueci a senha".
 const crypto = require("crypto");
 const { escaparHtml } = require("./comunicacao");
+const { diaBrasiliaSql } = require("./dataBrasilia");
 
 const VALIDADE_DIAS = 7;
 const MAXIMO = 50;                 // pessoas por pedido, como no "Excluir várias"
 const POR_MINUTO = 10;             // e-mails de acesso por minuto e por rodada da fila (o serviço aceita 30 por minuto para tudo)
 const POR_HORA = 40;               // e por hora, dentro da parte dos comunicados: a do "Esqueci a senha" fica reservada (shared/codigoAcesso.js, lerTetos)
+
+// a mesma frase para o botão usado, vencido, cancelado ou inventado: a resposta não diz se uma pessoa existe
+const MENSAGEM_BOTAO = "Este botão já foi usado ou venceu. Se você já criou a sua senha, entre aqui com a matrícula e a senha. Se não, peça um novo à secretaria.";
 
 const gerarToken = () => crypto.randomBytes(32).toString("base64url");
 const tokenBemFeito = (t) => typeof t === "string" && /^[A-Za-z0-9_-]{43}$/.test(t);
@@ -73,6 +77,8 @@ Não é você? Apague este e-mail e avise a secretaria.`;
 // Tem senha: a que ela criou ou, para quem ainda não passou pela entrada nova, a senha antiga do cargo (shared/senhaPessoa.js, a passagem). A provisória não é.
 const TEM_SENHA = (m = "m") => `(EXISTS (SELECT 1 FROM SenhasPessoa sp WHERE sp.MembroId = ${m}.MembroId AND sp.Provisoria = 0)
   OR (NOT EXISTS (SELECT 1 FROM SenhasPessoa sp WHERE sp.MembroId = ${m}.MembroId) AND EXISTS (SELECT 1 FROM Lideranca ls WHERE ls.MembroId = ${m}.MembroId AND ls.SenhaHash IS NOT NULL)))`;
+// tem e-mail na ficha (a coluna calculada da migração 190 nunca é nula: a ficha sem e-mail leva "#matrícula")
+const TEM_EMAIL = (m = "m") => `${m}.EmailChave LIKE N'%_@_%'`;
 // o e-mail da ficha de agora, em hash: o acesso mandado para outro endereço não vale mais
 const HASH_DO_EMAIL = (m = "m") => `HASHBYTES('SHA2_256', CAST(${m}.EmailChave AS NVARCHAR(160)))`;
 const ULTIMO_ACESSO = (m = "m") => `OUTER APPLY (SELECT TOP 1 x.Situacao, x.CriadoEm, x.EnviadoEm, x.ExpiraEm, x.EmailHash FROM AcessosPorEmail x
@@ -80,8 +86,9 @@ const ULTIMO_ACESSO = (m = "m") => `OUTER APPLY (SELECT TOP 1 x.Situacao, x.Cria
 // CRIOU | NA_FILA | NAO_SAIU | ENVIADO | VENCEU | SEM_ACESSO (pede o ULTIMO_ACESSO na mesma consulta)
 const ESTADO = (m = "m") => `CASE WHEN ${TEM_SENHA(m)} THEN 'CRIOU' WHEN ac.Situacao IN ('PENDENTE', 'ENVIANDO') THEN 'NA_FILA' WHEN ac.Situacao = 'FALHOU' THEN 'NAO_SAIU'
   WHEN ac.Situacao = 'ENVIADO' AND ac.EmailHash = ${HASH_DO_EMAIL(m)} THEN CASE WHEN ac.ExpiraEm > SYSUTCDATETIME() THEN 'ENVIADO' ELSE 'VENCEU' END ELSE 'SEM_ACESSO' END`;
+const DIA_DO_ENVIO = diaBrasiliaSql("ac.EnviadoEm");
 // o filtro da lista de Pessoas -> os estados
 const FILTROS = Object.freeze({ sem: ["SEM_ACESSO", "VENCEU"], enviado: ["ENVIADO", "NA_FILA"], falhou: ["NAO_SAIU"], criou: ["CRIOU"] });
 
 module.exports = { VALIDADE_DIAS, MAXIMO, POR_MINUTO, POR_HORA, gerarToken, tokenBemFeito, hashDoToken, enderecoDoAcesso, diaBr, emailCurto, montarEmail,
-  TEM_SENHA, HASH_DO_EMAIL, ULTIMO_ACESSO, ESTADO, FILTROS };
+  TEM_SENHA, TEM_EMAIL, HASH_DO_EMAIL, ULTIMO_ACESSO, ESTADO, DIA_DO_ENVIO, FILTROS, MENSAGEM_BOTAO };

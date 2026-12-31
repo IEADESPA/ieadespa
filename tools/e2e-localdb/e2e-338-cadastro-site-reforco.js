@@ -150,8 +150,12 @@ async function principal() {
   const muitos = await linhas(`Nome = N'Carga ${T}' AND Situacao = N'PENDENTE'`, 200), t0 = Date.now();
   const r200 = await lote(tok.geral(), muitos), ms200 = Date.now() - t0;
   ok(r200.body.descartados === 200 && r200.body.ficaram === 0 && ms200 < 5000, `200 de uma vez (${ms200} ms)`, r200);
-  const descart = (await chamarRota("PreCadastros/index.js", { token: tok.geral(), query: { caixa: "descartados", porPagina: "50" } })).body;
-  ok(descart.total >= 201 && descart.itens[0].motivoDescarte === "Cadastro falso" && descart.itens[0].descartadoPor === `Rute Geral ${T}`, "ficam nos Descartados, com o motivo e quem descartou", descart.itens[0]);
+  const descart = (await chamarRota("PreCadastros/index.js", { token: tok.geral(), query: { caixa: "descartados", porPagina: "300" } })).body;
+  // DecididoEm guarda só até o segundo: quem foi descartado no mesmo segundo sai pelo número, o maior primeiro (por isso o primeiro da lista não é, sempre, o último descartado)
+  const dela = descart.itens.find((p) => p.preCadastroId === daVn.id), doLote = descart.itens.find((p) => muitos.some((m) => m.id === p.preCadastroId));
+  ok(descart.total >= 201 && [[dela, "Lia Local"], [doLote, "Rute Geral"]].every(([p, quem]) => p && p.motivoDescarte === "Cadastro falso" && p.descartadoPor === `${quem} ${T}`), "ficam nos Descartados, com o motivo e quem descartou", [dela, doLote]);
+  const ordem = (p) => [new Date(p.decididoEm).getTime(), p.preCadastroId];
+  ok(descart.itens.every((p, i) => { if (!i) return true; const [a, b] = [ordem(descart.itens[i - 1]), ordem(p)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }), "os mais novos primeiro; no mesmo segundo, o número maior", descart.itens.slice(0, 3).map(ordem));
   const trilha = await q("SELECT RegistroId, Acao, UsuarioId, DadosAntes, DadosDepois, HashRegistro FROM AuditLog WHERE Tabela = N'PreCadastros' ORDER BY AuditId");
   const { sha256 } = require("../../api/shared/auditoria");
   let anterior = "", cadeia = true;

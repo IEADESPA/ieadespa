@@ -84,6 +84,25 @@ describe("a hora gravada em UTC aparece no horário de Belém (#348)", () => {
     expect(t.elementos.resultadoDelegacoesRecebidas.innerHTML).toContain("<td>28/02/2027</td>");
   });
 
+  // Da rota à tela, com a coluna DATE como o mssql a entrega (um Date à meia-noite em UTC) e o corpo em JSON: "2027-02-28T00:00:00.000Z" viraria 27/02.
+  test("Delegação recebida: a rota manda o dia como texto, e a tela mostra o mesmo dia", async () => {
+    const linha = { DelegacaoId: 1, LiderancaId: 2, DataFim: new Date("2027-02-28T00:00:00.000Z"), DataFimTexto: "2027-02-28", Motivo: "Viagem", deleganteNome: "Beto de Mentira", papelNome: "Papel de teste", papelNivel: "CONGREGACAO" };
+    const pedido = { input: () => pedido, query: async (sql) => ({ recordset: /AS DataFimTexto/.test(sql) ? [linha] : [] }) };
+    let rota;
+    jest.isolateModules(() => {
+      jest.doMock("../db", () => ({ getPool: async () => ({ request: () => pedido }), sql: {} }));
+      jest.doMock("../auth", () => ({ exigirSessaoDeLideranca: () => ({ membroId: 7 }) }));
+      rota = require("../../GestaoDelegacoes/index.js");
+    });
+    const context = { bindingData: {} };
+    await rota(context, { method: "GET", headers: {} });
+    const corpo = JSON.parse(JSON.stringify(context.res.body));
+    expect(corpo.recebidas.map((d) => d.dataFim)).toEqual(["2027-02-28"]);
+    const t = tela([["script.js", "carregarDelegacoes"]], { sucesso: true, ...corpo });
+    await t.ctx.carregarDelegacoes();
+    expect(t.elementos.resultadoDelegacoesRecebidas.innerHTML).toContain("<td>28/02/2027</td>");
+  });
+
   test("Compliance: o prazo da recertificação aparece no dia certo", async () => {
     const t = tela([["modulos/meu-painel.js", "carregarRecertificacoesAcao"]],
       [{ recertificacaoId: 1, nome: "Ana de Mentira", papelNome: "Papel de teste", permissao: "pessoas", status: "VENCIDA", prazo: "2027-01-31" }]);

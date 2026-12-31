@@ -84,6 +84,13 @@ describe("salvar o perfil de um cargo", () => {
     expect(r.status).toBe(400);
     expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
   });
+  test("os totais do Financeiro (#330) entram depois dos três; com o Financeiro inteiro junto: 400 sem ir ao banco", async () => {
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas_ver", "fin_totais", "estrutura"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[0][3]).toEqual(["estrutura", "fin_totais", "despesas_ver"]);
+    perfisDb.salvarPerfil.mockClear();
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["financeiro", "fin_totais"] } })).status).toBe(400);
+    expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
+  });
   test("a confirmação passou de 10 minutos: 428 (a casca pede a confirmação), sem ir ao banco", async () => {
     const r = await chamar({ metodo: "POST", id: "4", token: tok.geral(velho()), corpo: { modulos: ["financeiro"] } });
     expect(r.status).toBe(428);

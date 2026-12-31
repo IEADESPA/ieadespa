@@ -13,6 +13,8 @@
 //     "Ver mais" de 50 em 50 pelo teclado, com o foco no primeiro que chegou, sem repetir nem pular quando alguém é atendido no meio.
 //  6. quem vem pelo site (#100) espera o aceite, na Geral, na área e na local, em 1280 e 360 px: o cartão abre à vista com os dados para conferir (o CPF
 //     mascarado), o "Aceitar" sem campo para completar, o cadastro falso recusado em três toques e o foco no próximo da lista.
+//  7. descartar vários do site de uma vez (#338): escolher tocando ou pelos botões, escolher o motivo e confirmar, quem ficou, o 409, e a área sem o botão; e
+//     a marca "conferir com atenção" no cartão e no cadastro aberto.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos; APP=<pasta app/ de outra versão>)
 "use strict";
@@ -66,6 +68,7 @@ function apiFila(estado) {
       if (estado.lider) return { corpo: { sucesso: true, preCadastroId: 903, situacao: "NA_FILA", pendencias, mensagem: "O pré-cadastro foi para a fila da secretaria da congregação." } };
       return { corpo: { sucesso: true, preCadastroId: 903, situacao: pendencias.length ? "PENDENTE" : "ACEITO", matricula: pendencias.length ? null : 4321, preCadastro: { pendencias } } };
     }
+    if (metodo === "POST" && u.pathname === "/api/pre-cadastros/varios/descartar") return estado.varios(corpo);
     const m = /^\/api\/pre-cadastros\/(\d+)\/(completar|aceitar|descartar)$/.exec(u.pathname);
     if (metodo === "POST" && m) return estado.completar(Number(m[1]), corpo, m[2]);
     return { status: 404, corpo: { sucesso: false, mensagem: "Ação inválida." } };
@@ -429,6 +432,87 @@ async function provarDoSite(disp, perfil) {
   await s.ctx.close();
 }
 
+async function provarVarios(disp, perfil) {
+  const rot = `vários do site, ${perfil}, ${disp}`, daArea = perfil === "area";
+  const doSite = (i) => ({ ...cartao(800 + i, `Pessoa Teste ${String(i).padStart(3, "0")}`, String(i)), origem: "SITE", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", estadoCivil: "SOLTEIRO",
+    pendencias: regras.pendenciasComRotulo(["VEIO_DO_SITE"]), podeResolver: !daArea, conferirAtencao: i % 7 === 0 });
+  const estado = { pedidos: [], perfil, fila: [{ ...cartao(705, "Eva Teste da Secretaria", "1"), podeResolver: !daArea }, ...Array.from({ length: 260 }, (_, i) => doSite(i + 1))] };
+  let resposta = null;
+  estado.varios = (corpo) => {
+    if (resposta) { const r = resposta; resposta = null; return r; }
+    const ids = new Set(corpo.itens.map((i) => i.id));
+    ids.delete(807);   // outra pessoa mexeu nele no meio
+    estado.fila = estado.fila.filter((p) => !ids.has(p.preCadastroId));
+    return { corpo: { sucesso: true, descartados: ids.size, ficaram: corpo.itens.length - ids.size } };
+  };
+  const s = await abrir(disp, estado);
+  const foto = async (nome) => { if (process.env.FOTOS && !daArea) await s.page.screenshot({ path: path.join(process.env.FOTOS, `varios-${nome}-${perfil}-${disp.replace(/ /g, "-")}.png`) }); };
+  const ver = () => s.page.evaluate(() => {
+    const limpo = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : ""), b = document.querySelector("section.varios"), c = b && b.getBoundingClientRect();
+    const topo = c && document.elementFromPoint(c.left + 20, c.top + 20);
+    return { barra: limpo(b), aVista: !!c && c.top >= 0 && c.bottom <= innerHeight && !!topo && b.contains(topo), foco: !!b && b.contains(document.activeElement), cartoes: document.querySelectorAll(".card").length,
+      marcados: document.querySelectorAll('.card[role="checkbox"][aria-checked="true"]').length, travados: [...document.querySelectorAll(".card:disabled strong")].map(limpo), atencao: [...document.querySelectorAll(".card")].filter((e) => /conferir com atenção/.test(e.innerText)).length,
+      abre: [...document.querySelectorAll("[data-varios] button")].map(limpo), largura: document.documentElement.scrollWidth <= innerWidth };
+  });
+  const enviado = () => estado.pedidos.filter((p) => p.metodo === "POST").pop();
+  const v = await ver();
+  ok(v.atencao === 7, `${rot}: a marca "conferir com atenção" está nos cartões certos`, v.atencao);
+  await clicarTexto(s.page, "Pessoa Teste 007", ".fila");
+  const aberto = await s.page.evaluate(() => (document.querySelector("section.resolver") || { innerText: "" }).innerText);
+  ok(aberto.includes("Confira com atenção.") && aberto.includes("fale com a pessoa"), `${rot}: o cadastro aberto diz o que fazer`, aberto.slice(0, 200));
+  await foto("atencao-aberto");
+  await clicarTexto(s.page, "Pessoa Teste 001", ".fila");
+  ok(!(await s.page.evaluate(() => document.querySelector("section.resolver").innerText)).includes("Confira com atenção"), `${rot}: sem a marca, sem o recado`);
+  await s.page.evaluate(() => document.querySelector("section.resolver .fechar").click()); await calmo(s.page);
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  await foto("fila");
+  if (daArea) { ok(!v.abre.length, `${rot}: a área não descarta`, v.abre); ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros); await s.ctx.close(); return; }
+  ok(v.abre[0] === "Descartar vários do site", `${rot}: o botão`, v.abre);
+  await clicarTexto(s.page, "Descartar vários do site");
+  const a = await ver();
+  ok(a.cartoes === 200 && a.marcados === 0 && a.barra.startsWith("Toque nos cadastros falsos") && a.aVista && a.foco, `${rot}: abre com os 200 primeiros na tela, nada escolhido, à vista e com o foco`, a);
+  ok(a.travados.join() === "Eva Teste da Secretaria", `${rot}: o da secretaria não se escolhe`, a.travados);
+  await foto("escolher");
+  await clicarTexto(s.page, "Pessoa Teste 001", ".fila"); await clicarTexto(s.page, "Pessoa Teste 002", ".fila"); await clicarTexto(s.page, "Pessoa Teste 001", ".fila");
+  const um = await ver();
+  ok(um.marcados === 1 && um.barra.startsWith("1 escolhido"), `${rot}: tocar marca e desmarca`, um.barra);
+  await clicarTexto(s.page, "Só", "section.varios");
+  const so = await ver();
+  ok(so.marcados === 28, `${rot}: só os de conferir com atenção`, so.marcados);
+  await clicarTexto(s.page, "Todos do site", "section.varios");
+  await clicarTexto(s.page, "Pessoa Teste 010", ".fila");
+  const rolou = await s.page.evaluate(async () => { const c = document.querySelector('.card[data-id="850"]'); c.scrollIntoView({ block: "center" }); await new Promise((r) => setTimeout(r, 300)); const b = c.getBoundingClientRect(); return b.top > 0 && b.bottom < innerHeight; });
+  const t = await ver();
+  ok(rolou && t.marcados === 198 && t.barra.startsWith("198 escolhidos") && t.aVista, `${rot}: todos do site menos o que a pessoa tirou, com a barra à vista no meio da lista`, t);
+  ok(t.largura, `${rot}: a página não rola para o lado`);
+  await foto("escolhidos");
+  await clicarTexto(s.page, "Descartar 198", "section.varios");
+  ok(!enviado(), `${rot}: ainda não descartou: pede para confirmar`, enviado());
+  const c = await ver();
+  ok(c.barra.includes("Descartar 198 cadastros do site?") && c.barra.includes("não voltam") && c.foco && c.aVista, `${rot}: a confirmação`, c);
+  const motivo = () => s.page.evaluate(() => { const b = document.querySelector("section.varios"); return [b.querySelector("input").value, [...b.querySelectorAll("button")].find((x) => /Sim, descartar/.test(x.innerText)).disabled]; });
+  ok(JSON.stringify(await motivo()) === '["",true]', `${rot}: o motivo vem em branco, e sem ele não descarta`, await motivo());
+  await foto("confirmar");
+  await clicarTexto(s.page, "São cadastros falsos", "section.varios");
+  ok(JSON.stringify(await motivo()) === JSON.stringify([regras.MOTIVO_FALSO, false]), `${rot}: a pessoa escolhe o motivo num toque`, await motivo());
+  await foto("motivo-escolhido");
+  resposta = { status: 409, corpo: { sucesso: false, mensagem: MSG.MUDOU } };
+  await clicarTexto(s.page, "Sim, descartar", "section.varios");
+  const r = await ver();
+  ok(r.barra.includes(MSG.MUDOU) && r.barra.includes("Descartar 198"), `${rot}: recusado, o recado fica à vista e dá para tentar de novo`, r.barra);
+  await clicarTexto(s.page, "Sim, descartar", "section.varios");
+  const e = enviado(), aviso = await s.page.evaluate(() => document.getElementById("toastContainer").innerText);
+  ok(e.caminho.endsWith("/varios/descartar") && e.corpo.itens.length === 198 && e.corpo.motivo === "Cadastro falso" && JSON.stringify(e.corpo.itens[0]) === '{"id":801,"versao":"1"}' && !e.corpo.itens.some((i) => i.id === 705 || i.id === 810), `${rot}: vai cada um com a versão que a pessoa viu`, [e.caminho, e.corpo.itens.length, e.corpo.itens[0]]);
+  ok(aviso.includes("197 cadastros descartados. 1 ficou na fila: mudou enquanto você olhava."), `${rot}: diz quantos saíram e quantos ficaram`, aviso);
+  const d = await ver();
+  ok(d.cartoes === 64 && d.marcados === 0 && d.foco, `${rot}: a lista nova, para continuar`, d);
+  await s.page.evaluate(() => { const f = document.querySelector("section.varios .fechar"); if (f) f.click(); }); await calmo(s.page);
+  await clicarTexto(s.page, "Eva Teste da Secretaria", ".fila");
+  ok(await painelAberto(s.page), `${rot}: depois de fechar, tocar no cartão volta a abrir o cadastro`);
+  ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -464,12 +548,16 @@ async function provarDoSite(disp, perfil) {
       console.log(`Quem vem pelo site espera o aceite (${perfil}, ${disp})`);
       await provarDoSite(disp, perfil);
     }
+    for (const perfil of ["geral", "local", "area"]) for (const disp of ["notebook", "celular", "celular de 360"]) {
+      console.log(`Descartar vários do site (${perfil}, ${disp})`);
+      await provarVarios(disp, perfil);
+    }
   } catch (e) {
     falhas++; console.log("ERRO no roteiro:", e && e.stack ? e.stack : e);
   } finally {
     await nav.close();
     await srv.fechar();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, os descartados, a fila com mais de 50 e quem vem pelo site): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, os descartados, a fila com mais de 50, quem vem pelo site e o descarte de vários): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
   process.exitCode = falhas ? 1 : 0;
 })();

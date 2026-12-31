@@ -15,7 +15,7 @@
   import { dataBr, primeiroNome, semAcento } from "../../comum/formato";
   import { voltar, inicio } from "../estado.svelte";
   import FraseAceite from "../partes/FraseAceite.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import CaixaFeito from "../partes/CaixaFeito.svelte";
   import { anoNaLinha, tituloDaParte, depoisDoAceite } from "../termos";

@@ -218,15 +218,22 @@ async function registrarFicha(pool, { ver, dados, hoje = hojeBrasilia() }) {
 }
 
 // O link "não quero mais receber" do e-mail. Sem login: o link assinado é a prova. Ler não grava; só o botão da página grava.
-async function consultarSaida(pool, { token, segredo }) {
+// O link vale para quem recebeu o e-mail: a ficha criada depois dele é de outra pessoa, com a matrícula de uma ficha excluída (#341).
+async function lerSaidaDaFicha(pool, segredo, token) {
   const s = cm.lerSaida(segredo, token);
+  if (!s) return null;
+  const f = (await pool.request().input("id", sql.Int, s.membroId).query("SELECT CriadoEm FROM MembroReferencia WHERE MembroId = @id")).recordset[0];
+  return f && f.CriadoEm && new Date(f.CriadoEm) > s.emitidoEm ? null : s;
+}
+async function consultarSaida(pool, { token, segredo }) {
+  const s = await lerSaidaDaFicha(pool, segredo, token);
   if (!s) return { valido: false };
   const v = await vigentes(pool, s.membroId);
   const l = v[`EMAIL|${s.categoria}`];
   return { valido: true, categoria: s.categoria, rotulo: cm.CATEGORIAS[s.categoria].rotulo, texto: cm.TEXTO_SAIDA, jaSaiu: !(l && l.Concedido) };
 }
 async function confirmarSaida(pool, { token, segredo, ip, hoje = hojeBrasilia() }) {
-  const s = cm.lerSaida(segredo, token);
+  const s = await lerSaidaDaFicha(pool, segredo, token);
   if (!s) return { sucesso: false, invalido: true };
   const p = await situacaoDoTitular(pool.request(), s.membroId, hoje);
   if (!p) return { sucesso: false, invalido: true };

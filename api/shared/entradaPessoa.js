@@ -28,7 +28,7 @@ const MENSAGEM_SUSPENSO = "Acesso suspenso — procure a Secretaria Geral.";
 
 async function lerMembroAtivo(pool, membroId) {
   return (await pool.request().input("id", sql.Int, membroId)
-    .query(`SELECT MembroId, Nome, DataNascimento FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)).recordset[0] || null;
+    .query(`SELECT MembroId, Nome, DataNascimento, CriadoEm FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)).recordset[0] || null;
 }
 
 // O cargo da sessão: o de maior alcance entre os que valem hoje. { cargo: null } = nenhum vale (o membro, ou o cargo da Estrutura: `concluir`);
@@ -87,10 +87,12 @@ async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
 }
 
 // O bilhete de "crie a sua senha" (5 minutos, fase "senha"): preso ao estado da senha de agora (o fim do hash, ou "-" sem senha) — criada a senha, ele
-// morre. `motivo`: PIN | PROVISORIA | FRACA | ESQUECI.
+// morre. `motivo`: PIN | PROVISORIA | FRACA | ESQUECI. E só vale para a ficha que existia quando ele saiu: a matrícula de uma ficha excluída vai para outra
+// pessoa, que também começa sem senha (#341).
 const estadoDaSenha = (registro) => (registro && registro.hash ? String(registro.hash).slice(-16) : "-");
 const bilheteDeCriarSenha = (membroId, registro, motivo) => segundoFator.emitirBilhete({ membroId, estado: estadoDaSenha(registro), motivo }, "senha");
 const lerBilheteDeCriarSenha = (bilhete) => segundoFator.lerBilhete(bilhete, "senha");
+const bilheteDestaFicha = (bilhete, membro) => !membro.CriadoEm || new Date(membro.CriadoEm).getTime() <= bilhete.exp - segundoFator.VALIDADE_BILHETE_MS;
 
 // A resposta HTTP, com o Set-Cookie quando houver.
 function responder(context, { status = 200, body, cookie = null }) {
@@ -100,4 +102,4 @@ function responder(context, { status = 200, body, cookie = null }) {
 }
 
 module.exports = { TIPO_MEMBRO, MENSAGEM_SUSPENSO, lerMembroAtivo, escolherCargo, cargoDaPessoa, concluir, aposSenha, responder,
-  estadoDaSenha, bilheteDeCriarSenha, lerBilheteDeCriarSenha };
+  estadoDaSenha, bilheteDeCriarSenha, lerBilheteDeCriarSenha, bilheteDestaFicha };

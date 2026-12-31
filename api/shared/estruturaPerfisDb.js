@@ -15,7 +15,8 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
-const MODULOS = ["membros", "financeiro", "estrutura", "despesas", "despesas_ver"];
+// e "fin_totais" (#330, migração 517): só os totais do Financeiro, só nos cargos da área
+const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const SEM_ACESSO = { permissoes: [], modulos: [], soVe: [] };
 const papelDoCargo = (c) => (c.Nivel === "GERAL" ? (cargosDaGeral.doCargo(c.Nome) || {}).papel || null : null);
@@ -101,6 +102,10 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     if (cargo.Nivel === "GERAL") {
       fechou = true; await desfazerTransacao(t);
       return { erro: { status: 409, body: { sucesso: false, mensagem: `O acesso de ${cargo.Nome} vem do papel “${papelDoCargo(cargo)}”, em Permissões, Papéis: lá só muda quem dá os acessos.` } } };
+    }
+    if (cargo.Nivel !== "AREA" && modulos.includes("fin_totais")) {
+      fechou = true; await desfazerTransacao(t);
+      return { erro: { status: 400, body: { sucesso: false, mensagem: "Os totais do Financeiro são só dos cargos da área." } } };
     }
     const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));
     const mudou = antes.join(",") !== modulos.join(",");

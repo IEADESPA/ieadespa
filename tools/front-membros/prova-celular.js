@@ -225,9 +225,9 @@ async function pessoas(largura) {
 async function ficha(largura) {
   const rot = `ficha ${largura} (Geral)`;
   const s = await abrir("geral", largura, { tela: "ficha", id: 4101, secao: "resumo" });
-  // os botões do alto (Editar, Transferência, Senha para entrar) cabem na tela: nenhum cortado na borda
+  // os botões do alto (Editar, Transferência, Senha para entrar e, até 31/01/2027, Excluir a ficha, #341) cabem na tela: nenhum cortado na borda
   const botoes = await s.page.evaluate(() => [...document.querySelectorAll(".botoes-cel button")].map((b) => ({ t: b.innerText.trim(), dir: Math.round(b.getBoundingClientRect().right) })));
-  ok(botoes.length === 3 && botoes.every((b) => b.dir <= largura), `${rot}: Editar, Transferência e Senha para entrar cabem na tela`, botoes);
+  ok(botoes.length === 4 && botoes.every((b) => b.dir <= largura), `${rot}: Editar, Transferência, Senha para entrar e Excluir a ficha cabem na tela`, botoes);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Dados pessoais"), `${rot}: o cartão "Dados pessoais" aparece no resumo`);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Vida espiritual"), `${rot}: o cartão "Vida espiritual" aparece no resumo`);
   // antes do "Mostrar" (M-2 do portão): o CPF mascarado não quebra no meio, e o "Mostrar" se toca numa faixa de 44 px de altura

@@ -133,31 +133,40 @@ async function principal() {
   await seg(934116, { sql: `INSERT INTO TransferenciasCongregacao (MembroId, CongregacaoOrigemId, CongregacaoDestinoId, Regra, PedidoComo, PedidoPor) SELECT TOP 1 @id, @c, CongregacaoId, N'MESMA_AREA', N'ORIGEM', @g FROM Congregacoes WHERE CongregacaoId <> @c` }, /^transferências$/, "a transferência segura, pelo nome");
   // a varredura: TODA coluna de gente do banco, com uma linha de mentira apontando para a ficha, segura (ou sai junto, se está na lista). Sem as chaves e
   // sem os gatilhos (só nesta base): o que se prova é a conferência, coluna por coluna.
-  const V = 934199;
-  await ficha(V, "Varredura E2E341");
-  const colunas = await q(`SELECT OBJECT_NAME(k.parent_object_id) AS t, c.name AS c FROM sys.foreign_key_columns k JOIN sys.columns c ON c.object_id = k.parent_object_id AND c.column_id = k.parent_column_id
-    WHERE k.referenced_object_id = OBJECT_ID('dbo.MembroReferencia') ORDER BY 1, 2`);
-  const naoSegurou = []; let provadas = 0; const semLinha = [];
-  for (const { t, c } of colunas) {
-    if (X.saiJunto(t, c)) continue;
-    // o conteúdo das outras colunas obrigatórias: qualquer valor do tipo dela
-    const cols = await q(`SELECT c.name AS n, ty.name AS ty, c.max_length AS tam FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
-      WHERE c.object_id = OBJECT_ID(@t) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.is_computed = 0 AND c.default_object_id = 0 AND ty.name <> 'timestamp' AND c.name <> @c`, { t: "dbo." + t, c });
-    const valor = ({ ty, tam }) => (/char|text/.test(ty) ? `N'${"x".repeat(Math.min(3, Math.max(1, /^n/.test(ty) ? tam / 2 : tam === -1 ? 3 : tam)))}'` : /date|time/.test(ty) ? "'2027-01-02'" : ty === "uniqueidentifier" ? "NEWID()" : /binary/.test(ty) ? "0x01" : "1");
-    // (cada tabela na sua transação, desfeita no fim: as chaves, os CHECK e os gatilhos voltam como estavam)
-    const tr = new sql.Transaction(pool); await tr.begin();
-    try {
-      const rt = () => new sql.Request(tr);
-      // (a tabela de uma linha só, que a base já tem, prova com a linha dela)
-      if (t === "PscParametros") await rt().query("DELETE FROM dbo.PscParametros");
-      await rt().query(`ALTER TABLE dbo.[${t}] NOCHECK CONSTRAINT ALL; IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_id = OBJECT_ID('dbo.${t}')) DISABLE TRIGGER ALL ON dbo.[${t}];
-        INSERT INTO dbo.[${t}] ([${c}]${cols.map((x) => `, [${x.n}]`).join("")}) VALUES (${V}${cols.map((x) => ", " + valor(x)).join("")})`);
-      const f = (await camada.conferir(rt, [V], GERAL))[0];
-      provadas++;
-      if (!f.impede.length) naoSegurou.push(`${t}.${c}`);
-    } catch (e) { semLinha.push(`${t}.${c}: ${String(e.message).slice(0, 90)}`); }
-    await tr.rollback().catch(() => { });
+  // Uma ficha para cada coluna, todas conferidas de uma vez (a consulta é grande: uma vez por coluna, o banco a montava 300 vezes, em 15 minutos). A linha
+  // que esbarra na de outra coluna da mesma tabela (um índice único) fica para a rodada seguinte.
+  const V = 936000;
+  const colunas = (await q(`SELECT OBJECT_NAME(k.parent_object_id) AS t, c.name AS c FROM sys.foreign_key_columns k JOIN sys.columns c ON c.object_id = k.parent_object_id AND c.column_id = k.parent_column_id
+    WHERE k.referenced_object_id = OBJECT_ID('dbo.MembroReferencia') ORDER BY 1, 2`)).filter(({ t, c }) => !X.saiJunto(t, c)).map((x, i) => ({ ...x, id: V + i }));
+  await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro) SELECT value, CONCAT(N'Varredura E2E341 ', value), ${cong}, N'ATIVO', N'ARROLAMENTO'
+    FROM OPENJSON(@ids) WITH (value INT '$')`, { ids: JSON.stringify(colunas.map((x) => x.id)) });
+  // o conteúdo das outras colunas obrigatórias: qualquer valor do tipo dela
+  const valor = ({ ty, tam }) => (/char|text/.test(ty) ? `N'${"x".repeat(Math.min(3, Math.max(1, /^n/.test(ty) ? tam / 2 : tam === -1 ? 3 : tam)))}'` : /date|time/.test(ty) ? "'2027-01-02'" : ty === "uniqueidentifier" ? "NEWID()" : /binary/.test(ty) ? "0x01" : "1");
+  for (const x of colunas) {
+    x.cols = await q(`SELECT c.name AS n, ty.name AS ty, c.max_length AS tam FROM sys.columns c JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+      WHERE c.object_id = OBJECT_ID(@t) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.is_computed = 0 AND c.default_object_id = 0 AND ty.name <> 'timestamp' AND c.name <> @c`, { t: "dbo." + x.t, c: x.c });
   }
+  const naoSegurou = []; let provadas = 0, semLinha = [], faltam = colunas, rodadas = 0;
+  while (faltam.length) {
+    rodadas++;
+    // (cada rodada na sua transação, desfeita no fim: as chaves, os CHECK e os gatilhos voltam como estavam)
+    const tr = new sql.Transaction(pool); await tr.begin();
+    const rt = () => new sql.Request(tr), nesta = [];
+    semLinha = [];
+    // (a tabela de uma linha só, que a base já tem, prova com a linha dela)
+    if (faltam.some((x) => x.t === "PscParametros")) await rt().query("DELETE FROM dbo.PscParametros");
+    for (const t of new Set(faltam.map((x) => x.t))) await rt().query(`ALTER TABLE dbo.[${t}] NOCHECK CONSTRAINT ALL; IF EXISTS (SELECT 1 FROM sys.triggers WHERE parent_id = OBJECT_ID('dbo.${t}')) DISABLE TRIGGER ALL ON dbo.[${t}];`);
+    for (const x of faltam) {
+      try { await rt().query(`INSERT INTO dbo.[${x.t}] ([${x.c}]${x.cols.map((y) => `, [${y.n}]`).join("")}) VALUES (${x.id}${x.cols.map((y) => ", " + valor(y)).join("")})`); nesta.push(x); }
+      catch (e) { semLinha.push(`${x.t}.${x.c}: ${String(e.message).slice(0, 90)}`); }
+    }
+    const fichas = nesta.length ? await camada.conferir(rt, nesta.map((x) => x.id), GERAL) : [];
+    await tr.rollback().catch(() => { });
+    for (const x of nesta) { provadas++; const f = fichas.find((y) => y.membroId === x.id); if (!f || !f.impede.length) naoSegurou.push(`${x.t}.${x.c}`); }
+    if (!nesta.length) break;
+    faltam = faltam.filter((x) => !nesta.includes(x));
+  }
+  console.log(`   (${rodadas} rodadas)`);
   ok(naoSegurou.length === 0, `${provadas} colunas do banco que apontam para a pessoa, uma por uma: todas seguram a ficha`, naoSegurou);
   ok(semLinha.length === 0, "nenhuma coluna ficou sem prova", semLinha.slice(0, 8));
 

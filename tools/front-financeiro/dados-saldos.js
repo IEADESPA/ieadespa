@@ -103,7 +103,7 @@ function apiSaldos(nivel, opcoes = {}) {
   function extrato(x) {
     const y = daCongregacao(x);
     const e = regra.extrato(livroDe(x));
-    const ab = caso !== "r26" && x.id === 12 ? { ...ABERTURA_VILA, ...abertura.situacaoTexto(ABERTURA_VILA) } : null;
+    const ab = !["r26", "r339"].includes(caso) && x.id === 12 ? { ...ABERTURA_VILA, ...abertura.situacaoTexto(ABERTURA_VILA) } : null;
     return { id: x.id, nome: nomeDe(x), area: x.area, naGeral: e.saldo, comEla: y.comEla, abertura: ab,
       linhas: nivel === "geral" ? e.linhas : e.linhas.map((l) => (l.movimento ? { ...l, movimento: { ...l.movimento, estornavel: false, arquivo: null } } : l)),
       ...(nivel === "geral" ? { centro: centroDe(x) } : {}) };

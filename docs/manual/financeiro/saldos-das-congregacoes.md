@@ -12,6 +12,8 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
   do recibo. Se faltar, a congregação cobre com a espécie.
 - **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
   repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
+- **O saldo anterior:** o que a congregação já tinha em dezembro entra por uma linha **"Saldo anterior"**, que a Tesouraria Geral
+  lança. É dela inteiro: não vai para a folha de recibo, para o relatório do mês nem para a divisão 60/40.
 - **O extrato começa zerado** em janeiro de 2027. A congregação lança, manda o repasse e fecha o mês do mesmo jeito; só a
   despesa comum espera entrar o primeiro dinheiro.
 
@@ -41,6 +43,16 @@ mais (o dinheiro volta), com **−** se tirou a menos ([fechamento-do-mes.md](fe
   congregação, abre o extrato dela.
 - **A Geral** vê os números da Igreja toda, troca a área em **Vendo · Trocar**, e a lista das congregações; tocar numa
   abre o extrato dela ao lado (no celular, numa tela própria).
+
+## Lançar o saldo anterior (só a Tesouraria Geral)
+
+1. Abra o extrato da congregação e toque em **Lançar uma entrada**.
+2. Escolha **Saldo anterior**. Para outro dinheiro que não passou pela folha, escolha **Outra entrada** e diga de onde veio.
+3. Digite o valor e o dia, a partir de 01/01/2027 e num mês que o Conselho Fiscal ainda não fechou. O comprovante é opcional.
+4. Toque em **Lançar a entrada**. A linha entra no extrato, e o saldo se refaz. A congregação e a área veem a linha.
+
+Se a congregação já tem um saldo anterior, a tela avisa o valor e o dia; não trava. **Errou?** Na linha, toque em **estornar**
+e escreva o motivo: a linha fica, riscada, e o caixa volta ao que era. A que o Conselho Fiscal já conferiu não se estorna.
 
 ## Exemplo
 

@@ -4,6 +4,13 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 31/12/2026
+
+- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
+  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
+  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
+  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
+
 ## 30/12/2026
 
 - **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em

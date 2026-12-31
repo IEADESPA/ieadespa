@@ -224,7 +224,7 @@ async function principal() {
   ok(rOk.body && rOk.body.sucesso && rOk.body.fica === 930100 && rOk.body.sai === 930500, "juntou", rOk.body && rOk.body.mensagem);
   const juncaoId = rOk.body && rOk.body.juncaoId;
   ok(!(await existe(930500)), "a ficha que saiu não existe mais");
-  ok(Number(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 930500 AND JuntadaCom = 930100")) === 1, "o número que saiu está livre para o próximo cadastro");
+  ok(Number(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = 930500 AND JuntadaCom = 930100")) === 1, "o número que saiu está livre para um cadastro novo");
   const f = (await q("SELECT Telefone, Email, Cpf, Nome FROM MembroReferencia WHERE MembroId = 930100"))[0];
   ok(f.Telefone === "(91) 97777-1212" && f.Email === "ana.antiga@exemplo.org" && f.Cpf === CPF_ANA && f.Nome === "Ana Beatriz Moreira", "a ficha que fica com o que foi escolhido (celular e CPF da outra; e-mail e nome dela)", f);
   ok(Number(await escalar("SELECT COUNT(*) FROM Presencas WHERE MembroId = 930100")) === 2, "as presenças: a repetida ficou uma só e a outra andou");
@@ -254,10 +254,10 @@ async function principal() {
   // a lista: a dupla sumiu
   ok(!pares(await lista("vn")).includes("930100-930500"), "a dupla saiu da lista");
 
-  console.log("== o número que saiu vai para o próximo cadastro, e o histórico antigo não vaza para a pessoa nova ==");
-  const novo = await chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok.vn(), corpo: { gerarMatricula: true, nome: "Pessoa Nova E2E93", congregacaoId: cong.VN, status: "ATIVO",
+  console.log("== o número que saiu serve a um cadastro novo, e o histórico antigo não vaza para a pessoa nova ==");
+  const novo = await chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok.vn(), corpo: { novaPessoa: true, membroId: 930500, nome: "Pessoa Nova E2E93", congregacaoId: cong.VN, status: "ATIVO",
     situacaoMembro: "CONGREGADO", dataNascimento: "2000-05-05" } });
-  ok(novo.body && novo.body.sucesso && novo.body.membro && novo.body.membro.membroId === 930500, "o próximo cadastro recebeu o 930500", novo.body && novo.body.mensagem);
+  ok(novo.body && novo.body.sucesso && novo.body.membro && novo.body.membro.membroId === 930500, "o cadastro novo recebeu o 930500", novo.body && novo.body.mensagem);
   const altNovo = await chamarRota("EdicaoFicha/index.js", { metodo: "GET", token: tok.vn(), binding: { membroId: "930500", acao: "alteracoes" } });
   ok(altNovo.body && altNovo.body.itens.every((i) => !/celular/.test(i.acao)), "a pessoa nova NÃO vê a trilha da ficha antiga com o mesmo número", altNovo.body && altNovo.body.itens.map((i) => i.acao));
   // desfazer agora não dá (o número foi dado a outra pessoa)

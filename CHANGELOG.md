@@ -13,6 +13,19 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
   estorno que deixaria o caixa negativo avisa antes de confirmar.
   O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
+- **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
+  ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
+  o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso
+  que a secretaria descarta abre lugar para outro.
+- **Fila de cadastros: descartar vários de uma vez (#338):** quando houver mais de um cadastro do site, aparece o botão **Descartar vários do
+  site**. A secretaria toca nos falsos, escolhe o motivo e confirma. Alguns cadastros chegam com a marca **conferir com atenção**: não quer dizer
+  que são falsos, e sim que é bom falar com a pessoa antes de aceitar.
+
+- **O pastor de área vê os totais do Financeiro (#330):** em Finanças, ele vê quanto entrou e quanto saiu por mês em cada congregação da
+  área dele, e o total da área. Só isso: não aparece quem deu nem o valor de cada dízimo ou oferta, e ele não lança, não corrige nem
+  autoriza. A congregação que fechou continua nos meses em que funcionava. A Geral pode tirar ou dar em Perfis de acesso. Para o
+  dirigente e a secretaria, nada muda.
+
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 
@@ -24,6 +37,15 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 30/12/2026
 
+- **Excluir a ficha de quem já tinha saído (#341):** quem veio na planilha e já não era do ministério sai do sistema em poucos toques, na ficha
+  da pessoa ("Excluir a ficha") ou de uma vez só para várias, em Pessoas ("Excluir várias"). Só a Secretaria Geral e o Presidente, com a senha e o motivo, e
+  só até 31/01/2027. Os dados são apagados, também o nome na lista da importação, e a matrícula fica livre.
+  Fica guardado o número, com quem excluiu, quando e o motivo. Se alguém já tinha mexido na ficha à mão, a mudança antiga continua na Auditoria, que só a
+  Geral vê, e lá aparece como "ficha excluída", para não se confundir com a pessoa que receber o número. Quem tem dízimo, cargo ou termo no sistema não
+  sai: a tela diz o porquê.
+  Quem sai da igreja daqui em diante não se exclui: sai do rol, com o nome no registro.
+- **A matrícula nova é a menor vaga (#342):** depois da importação, a pessoa cadastrada recebe o menor número que ninguém usa. A matrícula de
+  quem saiu do rol não vai para outra pessoa.
 - **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
   e, para o membro, como e quando ela entrou, a ficha entra **já completa**, e a secretaria não precisa completar de novo. A tela da
   importação diz, antes de gravar, quantas entram assim e quantas ficam a completar. A rua, o número, o complemento, o bairro, a cidade, a UF e o CEP

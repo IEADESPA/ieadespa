@@ -9,7 +9,7 @@
   import Botao from "../../comum/Botao.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import Vai from "../../comum/Vai.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import MudancaMarcada from "../partes/MudancaMarcada.svelte";

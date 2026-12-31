@@ -1,7 +1,7 @@
 // Testes de UNIDADE da página "Quero me cadastrar" (21/11/2026, as pendências da revisão de 20/11), sem navegador e sem rede: extrai da página as funções
-// `mostrarTermo` (o texto do consentimento, que agora vem do sistema junto com a versão) e `idDoEnvio` (o identificador de um envio) e roda com um DOM de mentira.
+// `mostrarTermo` (o texto do consentimento, que agora vem do sistema junto com a versão) e `mandar` (o envio com o bilhete, #338) e roda com um DOM de mentira.
 // Garante: o texto aparece EXATAMENTE como o sistema mandou (só texto, nunca HTML), com "política de privacidade" virando o link da página de privacidade;
-// o mesmo envio (os mesmos dados) leva o mesmo identificador e dados novos levam outro; a página não tem mais o texto escrito nela.
+// o mesmo envio (os mesmos dados) leva o mesmo bilhete, e ninguém fica sem enviar por causa da conta; a página não tem mais o texto escrito nela.
 // Como rodar (de dentro de site/):  node scripts/testes/quero-me-cadastrar-unidade.cjs
 const fs = require("fs");
 const path = require("path");
@@ -22,8 +22,7 @@ function trecho(inicio, fimMarca) {
 }
 // as funções terminam na primeira linha "      }" (6 espaços) depois do início
 const codigoTermo = trecho("function mostrarTermo(alvo, texto) {", "\n      }");
-const codigoNovoId = trecho("const novoId = (bytes = 12) =>", ";\n");
-const codigoEnvio = trecho("let envio = { assinatura: \"\", id: \"\" };", "\n      }");
+const codigoEnvio = trecho("let bilhete = null;", "async function mandar(dados) {") + trecho("async function mandar(dados) {", "\n      }").slice("async function mandar(dados) {".length);
 
 // um DOM de mentira: só o que mostrarTermo usa
 const documento = { createElement: (tag) => ({ tag, href: "", target: "", textContent: "" }) };
@@ -31,8 +30,39 @@ const alvoNovo = () => ({ filhos: null, replaceChildren(...n) { this.filhos = n;
 const textoDe = (alvo) => alvo.filhos.map((n) => (typeof n === "string" ? n : n.textContent)).join("");
 // eslint-disable-next-line no-new-func
 const mostrarTermo = new Function("document", `${codigoTermo}; return mostrarTermo;`)(documento);
-// eslint-disable-next-line no-new-func
-const novaPagina = () => new Function("crypto", `${codigoNovoId}\n${codigoEnvio}; return idDoEnvio;`)(globalThis.crypto);
+// a página com um site de mentira: `respostas` são as dos envios, na ordem (a última se repete); `Conta` é o Worker (undefined: o aparelho não tem)
+function novaPagina(respostas, Conta, relogio = { agora: 0 }) {
+  const enviados = [], esperas = [];
+  let bilhetes = 0;
+  const buscar = async (_url, op) => {
+    if (!op.method) { bilhetes += 1; return { ok: true, status: 200, json: async () => ({ bilhete: { texto: `bilhete-${bilhetes}`, selo: "selo", partes: 2, bits: 1, esperaMs: 6000 } }) }; }
+    const corpo = JSON.parse(op.body), resposta = respostas[Math.min(enviados.length, respostas.length - 1)];
+    enviados.push({ bilhete: corpo.bilhete, conta: corpo.conta, nome: corpo.nome });
+    if (resposta === "caiu") throw new TypeError("Failed to fetch");
+    return { ok: resposta.status === 200, status: resposta.status, json: async () => resposta.corpo };
+  };
+  // o relógio de mentira anda na hora; o limite da conta (20 s) só estoura com a conta que nunca responde
+  const esperar = (f, ms) => {
+    if (ms >= 20000) { if (Conta === ContaQueNaoAcaba) queueMicrotask(f); return 0; }
+    if (ms > 0) esperas.push(ms);
+    relogio.agora += ms;
+    f();
+    return 0;
+  };
+  // eslint-disable-next-line no-new-func
+  const mandar = new Function("fetch", "Worker", "performance", "setTimeout", "clearTimeout", `${codigoEnvio}; return mandar;`)(buscar, Conta, { now: () => relogio.agora }, esperar, () => {});
+  return { mandar, enviados, esperas };
+}
+class ContaBoa { postMessage() { queueMicrotask(() => this.onmessage({ data: [7, 8] })); } terminate() {} }
+class ContaQueQuebra { postMessage() { queueMicrotask(() => this.onerror()); } terminate() {} }
+class ContaQueNaoAcaba { postMessage() {} terminate() {} }
+class ContaBloqueada { constructor() { throw new Error("bloqueado"); } }
+const RECEBIDO = { status: 200, corpo: { sucesso: true, mensagem: "Recebemos o seu cadastro." } };
+const REFAZER = { status: 400, corpo: { sucesso: false, refazer: true, mensagem: "Não conseguimos confirmar o envio. Envie de novo." } };
+const CPF_ERRADO = { status: 400, corpo: { sucesso: false, mensagem: "CPF inválido." } };
+const TALVEZ = { status: 503, corpo: { sucesso: false, mensagem: "Pode ser que tenha chegado." } };
+
+(async () => {
 
 console.log("== (d) o texto do consentimento, como o sistema mandou ==");
 {
@@ -57,17 +87,45 @@ console.log("== (d) o texto do consentimento, como o sistema mandou ==");
   eq(alvo.filhos.filter((n) => typeof n !== "string").map((n) => n.tag), ["a"], "o único elemento criado é o link da privacidade");
 }
 
-console.log("== (c) o identificador do envio ==");
+console.log("== (c) o envio com o bilhete (#338) ==");
 {
-  const idDoEnvio = novaPagina();
-  const dados = { nome: "Lucas", cpf: "12345678909", consentimento: { aceito: true, versao: "2026-11" } };
-  const a = idDoEnvio(dados);
-  eq(/^[0-9a-f]{32}$/.test(a), true, "32 letras hexadecimais (o formato que o site e o sistema aceitam)");
-  eq(idDoEnvio({ ...dados }), a, "os mesmos dados (enviar de novo depois de 'pode ser que tenha chegado'): o MESMO identificador");
-  const b = idDoEnvio({ ...dados, nome: "Lucas Ferreira" });
-  eq(b !== a && /^[0-9a-f]{32}$/.test(b), true, "mudou um dado: outro envio, outro identificador");
-  eq(idDoEnvio({ ...dados, nome: "Lucas Ferreira" }), b, "…e ele se repete enquanto os dados não mudam de novo");
-  eq(novaPagina()(dados) !== a, true, "outra página (outra pessoa, ou a página recarregada): outro identificador, ao acaso");
+  const dados = { nome: "Lucas", cpf: "12345678909" };
+  let p = novaPagina([RECEBIDO], ContaBoa);
+  let r = await p.mandar(dados);
+  eq([r.ok, p.enviados], [true, [{ bilhete: "bilhete-1", conta: [7, 8], nome: "Lucas" }]], "vai uma vez, com o bilhete e a conta");
+  eq(p.esperas, [6000], "a página espera sozinha o tempo que o site pede");
+  for (const [Conta, d] of [[undefined, "sem o Worker (celular antigo)"], [ContaQueQuebra, "a conta deu erro"], [ContaQueNaoAcaba, "a conta passou de 20 segundos"], [ContaBloqueada, "o navegador bloqueou a conta"]]) {
+    p = novaPagina([RECEBIDO], Conta);
+    r = await p.mandar(dados);
+    eq([r.ok, p.enviados.map((e) => e.conta)], [true, [null]], `${d}: envia assim mesmo, sem a conta`);
+  }
+  p = novaPagina([TALVEZ, RECEBIDO], ContaBoa);
+  eq((await p.mandar(dados)).ok, false, "o site respondeu 'pode ser que tenha chegado'");
+  await p.mandar({ ...dados });
+  eq(p.enviados.map((e) => e.bilhete), ["bilhete-1", "bilhete-1"], "…enviar de novo os mesmos dados leva o MESMO bilhete (não grava dois)");
+  p = novaPagina([TALVEZ, RECEBIDO], ContaBoa);
+  await p.mandar(dados); await p.mandar({ ...dados, nome: "Lucas Ferreira" });
+  eq(p.enviados.map((e) => e.bilhete), ["bilhete-1", "bilhete-2"], "…com um dado mudado, leva outro (é outro cadastro)");
+  p = novaPagina([TALVEZ, CPF_ERRADO, RECEBIDO], ContaBoa);
+  await p.mandar(dados); await p.mandar(dados); await p.mandar({ ...dados, nome: "Lucas Ferreira" });
+  eq(p.enviados.map((e) => e.bilhete), ["bilhete-1", "bilhete-1", "bilhete-2"], "…mesmo com uma recusa no meio (o primeiro pode ter chegado)");
+  p = novaPagina(["caiu", RECEBIDO], ContaBoa);
+  await p.mandar(dados).catch(() => {}); await p.mandar({ ...dados, nome: "Lucas Ferreira" });
+  eq(p.enviados.map((e) => e.bilhete), ["bilhete-1", "bilhete-2"], "a internet caiu no meio e um dado mudou: outro bilhete");
+  p = novaPagina([CPF_ERRADO, RECEBIDO], ContaBoa);
+  r = await p.mandar(dados);
+  eq([r.ok, r.j.mensagem], [false, "CPF inválido."], "um campo errado: a mensagem do servidor, sem insistir");
+  await p.mandar({ ...dados, cpf: "52998224725" });
+  eq([p.enviados.map((e) => e.bilhete), p.esperas], [["bilhete-1", "bilhete-1"], [6000]], "…corrigido o campo, vai na hora com o mesmo bilhete (nada tinha sido gravado)");
+  p = novaPagina([REFAZER, RECEBIDO], ContaBoa);
+  r = await p.mandar(dados);
+  eq([r.ok, p.enviados.map((e) => e.bilhete)], [true, ["bilhete-1", "bilhete-2"]], "o bilhete venceu com a página aberta: pede outro sozinha, e a pessoa nem percebe");
+  p = novaPagina([REFAZER, REFAZER, RECEBIDO], ContaBoa);
+  r = await p.mandar(dados);
+  eq([r.ok, p.enviados.map((e) => e.conta)], [true, [[7, 8], [7, 8], null]], "a conta recusada duas vezes: a terceira vai sem ela");
+  p = novaPagina([REFAZER], ContaBoa);
+  r = await p.mandar(dados);
+  eq([r.ok, r.j.mensagem, p.enviados.length], [false, REFAZER.corpo.mensagem, 3], "recusado sempre: para na terceira, com o recado");
 }
 
 console.log("== a lista das congregações (#100, 28/12/2026) ==");
@@ -82,7 +140,7 @@ console.log("== a página ==");
 eq(pagina.includes("Autorizo a Igreja a guardar"), false, "a página não tem mais o texto do consentimento escrito nela");
 eq(/<input type="checkbox" name="aceito" required disabled \/>/.test(pagina), true, "a caixa de concordar começa desligada (só se marca depois que o texto chega)");
 eq(pagina.includes("form.aceito.disabled = false;"), true, "…e liga quando o texto e a versão chegam");
-eq(pagina.includes("corpo.envio = idDoEnvio(corpo);"), true, "o envio vai com o identificador");
+eq(pagina.includes("await mandar(corpo)"), true, "o envio vai com o bilhete");
 eq(pagina.includes("recusar(j.mensagem ||"), true, "a recusa do servidor (o cadastro fechado com o formulário já aberto, o limite, um campo errado) chega com a mensagem dele");
 eq(/visitante|localStorage/.test(pagina.slice(pagina.indexOf("<script is:inline>"), pagina.indexOf("</script>"))), false, "a página não guarda nem manda identificador do navegador");
 {
@@ -98,3 +156,4 @@ eq(/visitante|localStorage/.test(pagina.slice(pagina.indexOf("<script is:inline>
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntudo ok");
 process.exitCode = falhas ? 1 : 0;
+})();

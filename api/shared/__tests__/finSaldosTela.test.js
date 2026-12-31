@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto", "chaveDaLinha"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -54,7 +54,12 @@ describe("as linhas do extrato", () => {
     expect(tela).toContain("quando a Geral confere um repasse, sai só a parte da Geral.");
     expect(tela).toContain("Repasse conferido: sai só a parte da Geral; o resto é da congregação.");
     // dois repasses aceitos no mesmo dia têm duas linhas "Espécie entregue" no mesmo dia: a chave leva o recibo (o detalhe)
-    expect(tela.split("{#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}").length - 1).toBe(3);
+    expect(tela.split("{#each e.linhas as l (chaveDaLinha(l))}").length - 1).toBe(3);
+    const especie = (recibo) => T.chaveDaLinha(linha("especie", 1, { titulo: "Espécie entregue", detalhe: `recibo ${recibo}` }));
+    expect(especie("2027-0001")).not.toBe(especie("2027-0002"));
+    // #339: duas entradas iguais no mesmo dia (o segundo saldo anterior não é travado) têm o número do movimento
+    const entrada = (id) => T.chaveDaLinha(linha("entrada", 85000, { titulo: "Saldo anterior", movimento: { id, estornado: false, estornavel: true, arquivo: null } }));
+    expect([entrada(70), entrada(71)]).toEqual(["m70", "m71"]);
   });
   test("a linha de baixo: o dia e o que foi (a Geral e o celular); a congregação no notebook só o que foi (o dia tem coluna)", () => {
     expect(T.linhaDeBaixo(linha("pix", 1), "geral")).toBe("02 a 08/01 · 9 Pix lançados");

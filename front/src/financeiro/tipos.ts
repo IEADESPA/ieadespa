@@ -597,7 +597,7 @@ export interface PainelCaixa {
 /** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
 /** "fixa" (#217): a despesa fixa que saiu do repasse antes de dividir (−) ou a sobra que o mês refeito na reabertura devolveu (+) */
 /** "despesa" (#137): a despesa comum paga pela Geral ou reposta à congregação, no dia do pagamento, sai do caixa dela */
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "fixa" | "parte" | "acerto" | "despesa";
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "entrada" | "fixa" | "parte" | "acerto" | "despesa";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -611,6 +611,8 @@ export interface LinhaExtrato {
   readonly detalheLocal: string;
   readonly valor: number;
   readonly saldo: number;
+  /** a entrada que a Geral lançou à mão (#339) ou o estorno dela: a área e a congregação não recebem o arquivo nem o estornar */
+  readonly movimento?: { readonly id: number; readonly estornado: boolean; readonly estornavel: boolean; readonly arquivo: string | null };
 }
 /** uma congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo, o último movimento e a observação */
 export interface ItemSaldo {
@@ -650,6 +652,8 @@ export interface ExtratoCongregacao {
   readonly comEla: number;
   readonly linhas: readonly LinhaExtrato[];
   readonly abertura: SaldoAbertura | null;
+  /** só para a Geral (#339): o centro de custo da congregação, para lançar a entrada */
+  readonly centro?: { readonly id: number; readonly ativo: boolean; readonly anterior: SaldoAnterior | null } | null;
   /** só na tela da própria congregação (a rodada 38) */
   readonly despesas?: DespesasNoCaixa;
 }
@@ -702,7 +706,10 @@ export type PainelSaldos = SaldosGeral | SaldosArea | SaldosLocal;
 
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
-export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA";
+/** "ANTERIOR" (#339): o saldo anterior, o que o centro tinha antes de o sistema começar */
+export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA" | "ANTERIOR";
+/** o saldo anterior que já vale num centro: a tela avisa antes de lançar outro */
+export interface SaldoAnterior { readonly dia: string; readonly valor: number }
 /** "GERAL": um dos 3 centros do tesouro (parte 9), que só aparecem no livro (o painel deles é o PainelTesouro) */
 export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA" | "GERAL";
 /** uma linha de "Cada centro de custo" (partes/CentrosDoPainel.svelte): os departamentos e o tesouro */
@@ -773,6 +780,7 @@ export interface LivroCentro {
   readonly pagina: number;
   readonly paginas: number;
   readonly total: number;
+  readonly anterior: SaldoAnterior | null;
   readonly linhas: readonly LinhaLivroCentro[];
 }
 
@@ -1045,6 +1053,8 @@ export interface LinhaDoResultado { readonly rotulo: string; readonly valor: num
 /** o resultado do período no regime de caixa (os centavos) */
 export interface ResultadoDoPeriodo {
   readonly receitas: readonly LinhaDoResultado[]; readonly despesas: readonly LinhaDoResultado[]; readonly totalReceitas: number; readonly totalDespesas: number; readonly superavit: number;
+  /** #339: o que os centros tinham antes do ano e entrou como "Saldo anterior"; não é receita */
+  readonly saldoAnterior: number;
 }
 /** o resumo que abre ao mandar (a Geral) */
 export interface ResumoDoContador extends AnoDoContador {

@@ -4,8 +4,8 @@
 // a Geral lança. Os pedidos ao servidor e os textos como a tela escreve; o servidor confere tudo de novo (a regra pura em api/shared/finCentros.js).
 import { pedir, qs } from "../comum/api";
 import type { Comprovante } from "./caixa";
-import type { CategoriaEntrada, CentroDepartamento, LinhaLivroCentro, LivroCentro, MovimentoDoMes, PainelDepartamentos, TipoDoCentro, TipoMovimentoCentro } from "./tipos";
-import { diaComSemana, reais } from "./lancamentos";
+import type { CategoriaEntrada, CentroDepartamento, LinhaLivroCentro, LivroCentro, MovimentoDoMes, PainelDepartamentos, SaldoAnterior, TipoDoCentro, TipoMovimentoCentro } from "./tipos";
+import { diaComSemana, emReais, reais } from "./lancamentos";
 import { dm } from "./saldos";
 
 const BASE = "/financeiro/centros-custo";
@@ -13,7 +13,10 @@ export type TipoDoLancamento = "ENTRADA" | "SAIDA";
 export const POR_PAGINA = 40;
 /** os tipos da entrada, para o livro aberto sem passar pelo painel (o painel traz os mesmos do servidor, api/shared/finCentros.js) */
 export const CATEGORIAS_DA_ENTRADA: readonly { readonly chave: CategoriaEntrada; readonly nome: string }[] = [
-  { chave: "OFERTA_CULTO", nome: "Oferta de culto" }, { chave: "MENSALIDADES", nome: "Mensalidades" }, { chave: "OUTRA", nome: "Outra entrada" }];
+  { chave: "OFERTA_CULTO", nome: "Oferta de culto" }, { chave: "MENSALIDADES", nome: "Mensalidades" }, { chave: "OUTRA", nome: "Outra entrada" },
+  { chave: "ANTERIOR", nome: "Saldo anterior" }];
+/** no tesouro e no caixa da congregação (#339), só a "outra" e o saldo anterior: o resto passa pela folha, pelo repasse e pelo rateio */
+const CATEGORIAS_DA_GERAL = CATEGORIAS_DA_ENTRADA.filter((x) => x.chave === "OUTRA" || x.chave === "ANTERIOR");
 
 /** o painel do mês: as 20 entradas e as 20 saídas mais novas; com "todas", todas as do mês (M5 do portão: o "Ver todas") */
 export const lerPainelDepartamentos = (todas = false) => pedir<PainelDepartamentos & { sucesso: true }>(`${BASE}/departamentos${todas ? "?todas=1" : ""}`);
@@ -30,19 +33,40 @@ export const estornarNoCentro = (movimento: number, motivo: string, base = BASE)
 export const lerComprovanteDoMovimento = (id: number, base = BASE) =>
   pedir<{ sucesso: true; url: string; tipo: string }>(`${base}/comprovante-movimento${qs({ id })}`);
 
-/** o mesmo livro serve a dois conjuntos de centros: os departamentos e as secretarias (#86) e os 3 centros do tesouro (parte 9, #126; o que entra
- *  neles é o rateio, por isso só a saída). O endereço no servidor, o título no celular, o botão de voltar ao painel, o que se lança e os textos. */
-export type ConjuntoDoLivro = "departamentos" | "tesouro";
-export interface LivroDoConjunto {
-  readonly base: string; readonly tituloCelular: string; readonly voltar: string; readonly tipos: readonly TipoDoLancamento[];
-  readonly botaoCelular: string; readonly exemploDaSaida: string; readonly exemploDoMotivo: string; readonly naoLanca: string;
+/** o cartão de lançar e o de estornar (partes/LancarNoCentro.svelte e partes/EstornarNoCentro.svelte) servem aos departamentos e às secretarias (#86),
+ *  aos 3 centros do tesouro (parte 9, #126) e ao caixa das congregações (#339): o endereço no servidor, o que se lança e os textos */
+export type ConjuntoDoCartao = "departamentos" | "tesouro" | "congregacoes";
+export interface CartaoDoConjunto {
+  readonly base: string; readonly tipos: readonly TipoDoLancamento[]; readonly categorias: typeof CATEGORIAS_DA_ENTRADA;
+  readonly exemploDaEntrada: string; readonly exemploDaSaida: string; readonly exemploDoMotivo: string;
 }
+export const CARTOES: Readonly<Record<ConjuntoDoCartao, CartaoDoConjunto>> = {
+  departamentos: { base: BASE, tipos: ["ENTRADA", "SAIDA"], categorias: CATEGORIAS_DA_ENTRADA, exemploDaEntrada: "o culto de sábado, as mensalidades de janeiro",
+    exemploDaSaida: "o aluguel do ônibus do congresso", exemploDoMotivo: "lançada em dobro; a nota era de outro departamento" },
+  tesouro: { base: "/financeiro/tesouro", tipos: ["ENTRADA", "SAIDA"], categorias: CATEGORIAS_DA_GERAL, exemploDaEntrada: "uma doação, a venda de um bem",
+    exemploDaSaida: "a energia da Sede administrativa", exemploDoMotivo: "lançada em dobro; a nota era de outro centro de custo" },
+  congregacoes: { base: "/financeiro/saldo-congregacoes", tipos: ["ENTRADA"], categorias: CATEGORIAS_DA_GERAL, exemploDaEntrada: "uma doação, a venda de um bem",
+    exemploDaSaida: "", exemploDoMotivo: "lançada em dobro; era de outra congregação" }
+};
+/** a nota debaixo do botão de lançar; a da congregação diz o que a entrada não mexe */
+export const notaDoCartao = (conjunto: ConjuntoDoCartao, nome: string): string => (conjunto === "congregacoes"
+  ? `Entra inteira no caixa de ${nome}, na conta geral. Não vai para a folha de recibo, para o relatório do mês nem para a divisão 60/40. Um erro se corrige com estorno, com o motivo.`
+  : `Lança na conta geral, no livro de ${nome}. Um erro se corrige com estorno, com o motivo.`);
+/** o aviso de que o centro já tem um saldo anterior (não trava: pode haver outro de verdade) */
+export const avisoDoAnterior = (a: SaldoAnterior | null, categoria: CategoriaEntrada | null): string =>
+  (a && categoria === "ANTERIOR" ? `Já há um saldo anterior aqui: ${emReais(a.valor)}, em ${dm(a.dia)}. Confira antes de lançar outro.` : "");
+
+/** o que a pessoa já digitou no cartão de lançar: fica com a tela, para não se perder ao abrir o estorno ou ao voltar ao livro */
+export interface RascunhoDoCartao { tipo: TipoDoLancamento; categoria: CategoriaEntrada | null; valor: string; dia: string; descricao: string; comprovante: Comprovante | null }
+export const rascunhoNovo = (dia = ""): RascunhoDoCartao => ({ tipo: "ENTRADA", categoria: null, valor: "", dia, descricao: "", comprovante: null });
+
+/** a tela do livro (telas/Departamentos.svelte), com os departamentos ou com o tesouro: o título no celular, o botão de voltar ao painel e os textos */
+export type ConjuntoDoLivro = Exclude<ConjuntoDoCartao, "congregacoes">;
+export interface LivroDoConjunto { readonly base: string; readonly tituloCelular: string; readonly voltar: string; readonly botaoCelular: string; readonly naoLanca: string }
 export const LIVROS: Readonly<Record<ConjuntoDoLivro, LivroDoConjunto>> = {
-  departamentos: { base: BASE, tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", tipos: ["ENTRADA", "SAIDA"],
-    botaoCelular: "Lançar uma entrada ou uma saída", exemploDaSaida: "o aluguel do ônibus do congresso", exemploDoMotivo: "lançada em dobro; a nota era de outro departamento",
+  departamentos: { base: BASE, tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", botaoCelular: "Lançar uma entrada ou uma saída",
     naoLanca: "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral. O Conselho Fiscal confere." },
-  tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", tipos: ["SAIDA"],
-    botaoCelular: "Lançar uma saída", exemploDaSaida: "a energia da Sede administrativa", exemploDoMotivo: "lançada em dobro; a nota era de outro centro de custo",
+  tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", botaoCelular: "Lançar uma entrada ou uma saída",
     naoLanca: "Quem lança no tesouro é a Tesouraria Geral. O Conselho Fiscal confere." }
 };
 
@@ -113,8 +137,9 @@ export function notaDoCentro(x: { readonly saldo: number; readonly ativo: boolea
 /** o cartão de lançar: o título, o botão, a descrição e a foto (obrigatória só na saída) */
 export const tituloDoCartao = (tipo: TipoDoLancamento, nome: string): string => `${tipo === "ENTRADA" ? "Lançar uma entrada" : "Lançar uma saída"}: ${nome}`;
 export const botaoDoCartao = (tipo: TipoDoLancamento): string => (tipo === "ENTRADA" ? "Lançar a entrada" : "Lançar a saída");
-export const rotuloDaDescricao = (tipo: TipoDoLancamento, categoria: CategoriaEntrada | null): { rotulo: string; obrig: boolean } =>
-  tipo === "SAIDA" ? { rotulo: "O que foi pago", obrig: true } : { rotulo: "De onde veio", obrig: categoria === "OUTRA" };
+/** null: o saldo anterior já diz o que é, e a tela não pergunta de onde veio (#339) */
+export const rotuloDaDescricao = (tipo: TipoDoLancamento, categoria: CategoriaEntrada | null): { rotulo: string; obrig: boolean } | null =>
+  tipo === "SAIDA" ? { rotulo: "O que foi pago", obrig: true } : categoria === "ANTERIOR" ? null : { rotulo: "De onde veio", obrig: categoria === "OUTRA" };
 export const precisaDaFoto = (tipo: TipoDoLancamento): boolean => tipo === "SAIDA";
 export const dicaDaFoto = (tipo: TipoDoLancamento): string =>
   tipo === "SAIDA" ? "Tirar ou escolher a foto da nota ou do recibo" : "Anexar o comprovante, se tiver (foto ou PDF)";

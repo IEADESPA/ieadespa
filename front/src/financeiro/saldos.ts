@@ -38,6 +38,9 @@ export function tomDaLinha(l: LinhaExtrato): "" | "entra" | "sai" {
  *  reabertura (#159), a despesa fixa que saiu antes de dividir (#217) e o saldo de abertura (o r27) */
 export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "parte" || l.tipo === "acerto" || l.tipo === "fixa" ? "rel" : l.tipo === "abertura" ? "abr" : "");
 
+/** a chave da linha na lista: a entrada e o estorno (#339) pelo número deles, porque dois podem ter o mesmo dia e o mesmo título */
+export const chaveDaLinha = (l: LinhaExtrato): string => (l.movimento ? `m${l.movimento.id}` : `${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`);
+
 /** a linha de baixo de cada linha do extrato: a Geral ("02 a 08/01 · 9 Pix lançados"), a congregação no celular (o dia e quem trouxe) e a
  *  congregação na tabela do notebook (o dia tem a coluna dele) */
 export function linhaDeBaixo(l: LinhaExtrato, onde: "geral" | "local" | "tabela"): string {

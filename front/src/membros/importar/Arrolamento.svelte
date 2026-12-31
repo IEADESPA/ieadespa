@@ -1,15 +1,15 @@
 <!-- O aviso amarelo do arrolamento (r27): todo importado entra com a pendência "completar o arrolamento" e sem voto até completar.
-     No notebook vem a segunda frase (o que não vem do sistema pago). -->
+     No notebook vem a segunda frase (o que não vem do sistema pago; ou outra, quando a planilha trouxe a situação, #340). -->
 <script lang="ts">
   import Icone from "../../comum/Icone.svelte";
 
-  interface Props { celular: boolean; forte: string }
-  let { celular, forte }: Props = $props();
+  interface Props { celular: boolean; forte: string; nota?: string }
+  let { celular, forte, nota = "A situação, o cargo e como a pessoa entrou não vêm do sistema pago: cada secretaria completa no dia a dia." }: Props = $props();
 </script>
 
 <div class="arrol" class:celular role="note">
   <Icone nome="alerta" tam={18} traco={2} />
-  <p><strong>{forte}</strong>{#if !celular}{" "}A situação, o cargo e como a pessoa entrou não vêm do sistema pago: cada secretaria completa no dia a dia.{/if}</p>
+  <p><strong>{forte}</strong>{#if !celular}{" "}{nota}{/if}</p>
 </div>
 
 <style>

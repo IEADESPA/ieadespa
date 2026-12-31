@@ -96,7 +96,7 @@ completa.
 
 ## 4. Completar o arrolamento (depois da importação)
 
-As fichas que vierem do sistema pago chegam sem a situação, a data e a forma de entrada. No **Painel**, o cartão
+Algumas fichas do sistema pago já chegam completas, com a situação, a data e a forma de entrada. As outras chegam sem isso. No **Painel**, o cartão
 **Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
 
 1. Toque na primeira ficha da lista.

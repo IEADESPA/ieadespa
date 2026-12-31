@@ -8,8 +8,13 @@ texto do pull request.
 - **Excluir a ficha (#341):** a planilha do sistema pago traz gente que já tinha saído do ministério. Até **31/01/2027**, a Secretaria Geral e o
   Presidente tiram essas fichas, uma (na ficha, **Excluir a ficha**) ou até 50 de uma vez (em **Membros › Pessoas**, **Excluir várias**), com a senha
   e o motivo. Saem a ficha, o endereço, a senha, as entradas abertas, a chave de acesso, os avisos, as pendências, os laços de família, a
-  carteirinha e a linha da importação. Fica guardado só o número, quem excluiu, quando e o motivo, sem o nome. **Não dá para desfazer.**
-- **Quem não sai:** quem tem dízimo ou oferta lançado, cargo, termo aceito, saída do rol ou qualquer outro registro. A tela diz o porquê.
+  carteirinha e a linha da importação. Fica guardado o número, com quem excluiu, quando e o motivo. **Não dá para desfazer.**
+- **O que continua na trilha da Auditoria:** ela não se apaga nem muda. Se alguém já tinha cadastrado ou corrigido a ficha à mão, essa mudança antiga, que
+  pode ter o nome da pessoa e o dos pais, continua guardada, e a tela avisa quando é o caso. A ficha que só veio da planilha tem na trilha a linha da
+  importação, sem o nome (a congregação e parte do CPF). Só a Geral vê a Auditoria, e a lista passa a mostrar essas linhas como "ficha excluída", sem o
+  nome e sem os dados, para não parecerem da pessoa que recebeu o número depois.
+- **Quem não sai:** quem tem dízimo ou oferta lançado, cargo, termo aceito, saída do rol ou qualquer outro registro. A tela diz o porquê, e também
+  qual matrícula do pedido não existe mais.
 - **Depois de 31/01/2027** os botões somem e o servidor recusa. Quem sai da igreja não passa por aqui: sai do rol, com o nome no registro.
 - **A menor matrícula vaga (#342):** depois da importação concluída, a pessoa nova recebe o menor número que ninguém usa, e não mais o maior mais 1.
   Quem recebe o número de uma ficha excluída não herda nada dela. A matrícula de quem saiu do rol não fica vaga.
@@ -59,7 +64,7 @@ código.
   Se alguma ficha foi excluída, espere **12 horas** depois da última exclusão: é o tempo que uma entrada aberta dura, e o código de antes não lê a
   lista das que caíram.
 - **Com o código de antes:** a matrícula nova volta a ser a menor das liberadas ou a maior mais 1, e quem recebeu um número reaproveitado passa a
-  ver, nas alterações da ficha, as de antes, com o número e sem o nome.
+  ver, nas alterações da ficha, as de quem saiu, que podem ter o nome. Na Auditoria, o mesmo.
 - **As tabelas:** se precisar tirá-las, o bloco `VOLTA-514` do arquivo da migração, só depois do código de antes no ar.
 - **A ficha excluída por engano:** cadastre a pessoa de novo; ela recebe a menor matrícula vaga, que pode não ser a dela. Nos 7 dias da cópia, os
   dados podem ser lidos lá.

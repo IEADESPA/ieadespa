@@ -26,7 +26,10 @@ nome fica no registro.
   troca de página ou de congregação) e toque em **Excluir**.
 - Confira os nomes, escolha o motivo, digite a sua senha e confirme. **Não dá para desfazer.**
 - Quem tem dízimo ou oferta lançado, cargo, termo aceito ou outro registro no sistema não sai; a tela diz o porquê.
-- A matrícula fica livre para um cadastro novo. Fica guardado só o número, quem excluiu, quando e o motivo.
+- A matrícula fica livre para um cadastro novo. Fica guardado o número, com quem excluiu, quando e o motivo.
+- Se alguém já tinha cadastrado ou corrigido a ficha à mão, essa mudança antiga, que pode ter o nome, continua guardada na Auditoria, que só a
+  Geral vê e que não se apaga. A tela avisa quando é o caso. Na lista da Auditoria ela aparece como "ficha excluída", sem o nome e sem os dados.
+- Se uma das matrículas escolhidas não existe mais, a tela diz qual.
 
 Exemplo: a planilha trouxe a irmã Maria, que mudou de ministério há três anos. Abra a ficha dela, **Excluir a ficha**, motivo "Já tinha saído do
 ministério", a sua senha, e pronto.

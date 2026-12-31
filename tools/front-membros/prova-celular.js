@@ -811,6 +811,7 @@ async function excluirFichas(largura) {
   ok(/Alguém já tinha mexido nesta ficha\. A mudança antiga, que pode ter o nome, continua guardada na Auditoria/.test(t.replace(/\s+/g, " ")), `${rot}: a ficha em que alguém já mexeu: a mudança antiga continua na Auditoria`, t.slice(0, 900));
   ok(/A matrícula 4999 não existe mais no sistema/.test(t), `${rot}: a matrícula que não existe mais é dita`, t.slice(0, 500));
   await foto(s, "excluir-5-confirma-varias", largura);
+  await rolarPara(s.page, "O que vai acontecer"); await foto(s, "excluir-6-o-que-fica", largura);
   await s.page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && (/^Cancelar$/.test(x.textContent.trim()) || /voltar/i.test(x.getAttribute("aria-label") || ""))); b.click(); });
   await calmo(s.page); await pausa(200);
   ok(/2 escolhidas/.test(await textoTela(s.page)), `${rot}: ao voltar, a escolha continua`);

@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (29/12/2026)
+## Status atual (30/12/2026)
 
 - Fase: Execução
 - % concluído: cerca de 80% (estimativa)
-- Próximo marco: Lançamento — 01/01/2027 (o ensaio da importação foi feito em 28/12; a importação de verdade é em 30/12)
-- Atrasos / alertas: em 29/12, com o OK do responsável, foram à produção #276, #283, #254, #270, #273, #285, #301 (com o #293), #290 (com o #286), as despesas da congregação (#223, #237 e #239) e #296 (com o #303). Tudo o que a importação precisa está no ar. Em 30/12 ninguém publica nada. Falta o preparo da importação (a planilha conferida e a prévia), que se faz em 29/12, e a "Minha Conta" do site (#300), que só entra com o responsável presente.
+- Próximo marco: Lançamento — 01/01/2027 (a planilha dos membros está pronta e conferida; a importação de verdade fica para 31/12)
+- Atrasos / alertas: em 30/12 foram à produção #324 (a entrada só com a senha) e o pacote #337 (a página inicial de Finanças, a ordem pelo número, os lançamentos, o cargo pela pesquisa do nome e outros). A importação de verdade, prevista para 30/12, passou para 31/12: falta publicar o PR #343 (a situação e o endereço na planilha), aprovado na revisão e provado na homologação, com o OK do responsável. Também para 31/12: o bloco pela metade na saída (#316) e a retirada da função de excluir congregação (#333).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas do lançamento terminou na rodada 36, de 27/11. Desde 18/12, os 3 módulos do lançamento (Membros, Financeiro e

@@ -35,12 +35,12 @@ const pool = { request: (o) => new (require("../db").sql.Request)(null, o) };
 
 const ENVIO = "0123456789abcdef0123456789abcdef";
 const dados = { nome: "Maria Nova Teste", cpf: "52998224725", email: "maria@example.org", telefone: null, dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 };
-const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, totalHora: 200, tetoDia: 1500, ...extra });
+const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, porConexaoDia: 400, totalHora: 200, tetoDia: 1500, ...extra });
 // o banco simulado: a trava concedida; o envio não existe; a contagem; a gravação devolve o id 501
-const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, trava = 0 } = {}) => (texto) => {
+const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, daOrigemNoDia = 0, trava = 0 } = {}) => (texto) => {
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
   if (/WHERE EnvioId = @e/.test(texto)) return envio ? [envio] : [];
-  if (/AS total/.test(texto)) return [{ total, daOrigem, doDia }];
+  if (/AS total/.test(texto)) return [{ total, daOrigem, doDia, daOrigemNoDia }];
   if (/INSERT INTO PreCadastros/.test(texto)) return [{ PreCadastroId: 501 }];
   return [];
 };
@@ -83,6 +83,29 @@ describe("(b) a contagem e a gravação na mesma transação, depois da trava do
     expect(passos()).not.toContain("GRAVA");
     mockLog = []; mockResponder = banco({ doDia: 1500, envio: { PreCadastroId: 77, Situacao: "PENDENTE", Pendencias: "VEIO_DO_SITE" } });
     expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ id: 77, repetido: true, avaliado: true });   // quem reenvia o que já chegou recebe o "recebemos"
+  });
+  test("o limite do dia por conexão (#338): só ela espera, e é conferido antes do total do dia; sem a conexão, só o total conta", async () => {
+    mockResponder = banco({ doDia: 399, daOrigemNoDia: 399 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes())).toMatchObject({ id: 501 });
+    for (const doDia of [400, 1500]) {
+      mockLog = []; mockResponder = banco({ doDia, daOrigemNoDia: 400 });
+      expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ limite: true, daConexaoNoDia: true });
+      expect(passos()).not.toContain("GRAVA");
+    }
+    mockResponder = banco({ doDia: 400, daOrigemNoDia: 400 });
+    expect(await pdb.inserirDoSite(pool, dados, opcoes({ origemHash: null }))).toMatchObject({ id: 501 });
+  });
+  test("o descartado como cadastro falso sai só da conta do total do dia (#338)", async () => {
+    await pdb.inserirDoSite(pool, dados, opcoes());
+    const conta = mockLog.find((l) => /AS total/.test(l.sql));
+    expect(conta.inputs.falso).toBe(regras.MOTIVO_FALSO);
+    // o "É cadastro falso" da Fila escreve o mesmo motivo
+    const fila = require("fs").readFileSync(require("path").join(__dirname, "../../../front/src/membros/telas/Fila.svelte"), "utf8");
+    expect(/const FALSO = "([^"]+)"/.exec(fila)[1]).toBe(regras.MOTIVO_FALSO);
+    const coluna = (nome) => new RegExp("COUNT\\(CASE WHEN ((?:(?!COUNT).)*?) THEN 1 END\\) AS " + nome + "\\b").exec(conta.sql.replace(/\s+/g, " "))[1];
+    expect(coluna("doDia")).toBe("CriadoEm >= @dia AND NOT (Situacao = N'DESCARTADO' AND ISNULL(MotivoDescarte, N'') = @falso)");
+    expect(coluna("daOrigemNoDia")).toBe("CriadoEm >= @dia AND OrigemHash = @h");
+    for (const c of ["total", "daOrigem"]) expect(coluna(c)).not.toMatch(/DESCARTADO/);
   });
   test("a marca \"conferir com atenção\" (#338) é gravada, e vai à fila", async () => {
     for (const conferirAtencao of [true, false]) {
@@ -201,7 +224,7 @@ describe("o aviso no sino perto do limite do dia (#338)", () => {
     expect(criar.mock.calls.map((c) => c[1].destinatarioMembroId)).toEqual([7, 8]);
     expect(quem).toHaveBeenCalledWith(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true });
     expect(criar.mock.calls[0][1]).toMatchObject({ regraChave: "CADASTROS_DO_SITE_NO_LIMITE", referenciaTabela: "PreCadastrosDoDia", referenciaId: 20270105 });
-    expect(criar.mock.calls[0][1].mensagem).toMatch(/1\.200 cadastros.*1\.500 por dia/);
+    expect(criar.mock.calls[0][1].mensagem).toMatch(/1\.200 cadastros.*sem contar os descartados como falsos.*1\.500 por dia/);
     await avisar(1300, "2027-01-06");
     expect(criar).toHaveBeenCalledTimes(4);
   });

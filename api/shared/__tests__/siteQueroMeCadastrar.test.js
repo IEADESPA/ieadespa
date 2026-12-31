@@ -169,6 +169,15 @@ describe("o limite é pela conexão, medida no servidor (28/12/2026)", () => {
     expect(st[120]).toBe(429);
     expect(new Set(chamadas.map((c) => JSON.parse(c.op.body).origemVisitante))).toEqual(new Set(["177.2.2.2"]));
   });
+  test("abrir o formulário: 300 em 5 minutos pela mesma internet passam (um culto inteiro abrindo junto); o 301º espera, e outra internet não (#338)", async () => {
+    const abrir = async (ip) => (await chamar({ ...pedido("GET", PREVIA), headers: { host: PREVIA, "x-forwarded-for": `${ip}:2000, 40.0.0.1:2` } })).status;
+    const st = [];
+    for (let i = 0; i < 301; i++) st.push(await abrir("177.2.2.9"));
+    expect(st.slice(0, 300).every((s) => s === 200)).toBe(true);
+    expect(st[300]).toBe(429);
+    expect(await abrir("177.2.2.10")).toBe(200);
+    expect(chamadas.length).toBe(1);
+  });
   test("IPv6: a mesma casa (os quatro primeiros grupos) é uma conexão só; outra casa é outra", async () => {
     for (const ip of ["[2804:14d:1:2::a]:5000", "[2804:14D:0001:2:9:8:7:6]:5001", "2804:14d:1:2::b", "[2804:14d:1:3::a]:5000"]) await chamar(daConexao(`${ip}, 40.0.0.1:2`));
     expect(chamadas.map((c) => JSON.parse(c.op.body).origemVisitante)).toEqual(["2804:14d:1:2", "2804:14d:1:2", "2804:14d:1:2", "2804:14d:1:3"]);

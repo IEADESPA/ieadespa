@@ -205,6 +205,7 @@
 
   // descartar vários de uma vez (#338): só os que vieram pelo site e que a pessoa pode resolver, até 200 (o máximo do servidor)
   const VARIOS = 200;
+  const FALSO = "Cadastro falso";   // o mesmo do servidor (MOTIVO_FALSO, em api/shared/preCadastro.js): com ele, o descarte devolve a vaga no limite do dia
   let varios = $state<"" | "escolher" | "confirmar">("");
   let barra = $state<HTMLElement>();
   const marcados = new SvelteSet<number>();
@@ -213,7 +214,7 @@
   const escolhidos = $derived(doSite.filter((p) => marcados.has(p.preCadastroId)));
   async function irParaBarra() { await tick(); barra?.focus({ preventScroll: true }); barra?.scrollIntoView({ block: "nearest" }); }
   async function abrirVarios() {
-    aberto = null; avisoFora = ""; erroResolver = ""; marcados.clear(); comp.motivo = "Cadastro falso";
+    aberto = null; avisoFora = ""; erroResolver = ""; marcados.clear(); comp.motivo = "";
     varios = "escolher";
     // a tela mostra 50 por vez: aqui, os 200 que cabem num descarte
     if (limite < VARIOS && filaTotal > limite) { limite = VARIOS; await carregar(true); }
@@ -239,7 +240,7 @@
     if (!x.ok) { erroResolver = x.mensagem; if (x.status === 409) void carregar(); return; }
     const { descartados: n, ficaram } = x.dados;
     ponte().avisar(`${numero(n)} ${plural(n, "cadastro descartado", "cadastros descartados")}.${ficaram ? ` ${numero(ficaram)} ${plural(ficaram, "ficou na fila: mudou", "ficaram na fila: mudaram")} enquanto você olhava.` : ""}`, "sucesso");
-    marcados.clear();
+    marcados.clear(); comp.motivo = "";
     varios = "escolher";
     void lerContadores();
     if (verDescartados) void lerDescartados();
@@ -303,7 +304,7 @@
         {#if erroResolver}<p class="erro" role="alert">{erroResolver}</p>{/if}
         {#if comAPessoa(aberto)}<Aviso tom="info">A pessoa recebeu o e-mail para completar (o link vale até {dataBr(aberto.pedidoPessoa?.expiraEm ?? "")}). Você pode completar aqui mesmo assim.</Aviso>
         {:else if podePedirAPessoa(aberto)}<div class="r-pessoa"><Botao tipo="linha" icone="envelope" ocupado={pedindo} onclick={() => void pedirAPessoa()}>Pedir à pessoa pelo e-mail</Botao><small>Ela completa o que é dela num link que vale 7 dias.</small></div>{/if}
-        {#if aberto.origem === "SITE"}<div class="r-pessoa"><Botao tipo="linha" onclick={() => (comp.motivo = "Cadastro falso")}>É cadastro falso</Botao><small>Escreve o motivo; depois, toque em Descartar.</small></div>{/if}
+        {#if aberto.origem === "SITE"}<div class="r-pessoa"><Botao tipo="linha" onclick={() => (comp.motivo = FALSO)}>É cadastro falso</Botao><small>Escreve o motivo; depois, toque em Descartar.</small></div>{/if}
         <div class="r-acoes">
           <Campo rotulo="Motivo para descartar" opcional valor={comp.motivo} oninput={(v) => (comp.motivo = v)} />
           <div class="r-botoes">
@@ -346,6 +347,7 @@
       {:else}
         <strong>Descartar {numero(escolhidos.length)} {plural(escolhidos.length, "cadastro", "cadastros")} do site?</strong>
         <p class="nota">{plural(escolhidos.length, "Ele sai", "Eles saem")} da fila e {plural(escolhidos.length, "não volta", "não voltam")}. Por 7 dias, {plural(escolhidos.length, "aparece", "aparecem")} em "Descartados".</p>
+        <div class="r-pessoa"><Botao tipo="linha" desligado={resolvendo} onclick={() => (comp.motivo = FALSO)}>{plural(escolhidos.length, "É cadastro falso", "São cadastros falsos")}</Botao><small>Escreve o motivo; depois, toque em Sim, descartar.</small></div>
         <Campo rotulo="Motivo" valor={comp.motivo} oninput={(v) => (comp.motivo = v)} />
         <div class="v-botoes">
           <Botao tipo="perigo" desligado={!comp.motivo.trim() || !escolhidos.length} ocupado={resolvendo} onclick={() => void descartarVarios()}>Sim, descartar</Botao>

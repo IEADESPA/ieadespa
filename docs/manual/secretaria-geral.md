@@ -42,8 +42,8 @@ Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **
 ## Muitos cadastros pelo site: o aviso no sino
 
 O site tem um limite de cadastros por dia. Quando o dia chega perto dele, a Secretaria Geral recebe no sino **"Muitos cadastros pelo site hoje"**,
-uma vez por dia, com quantos chegaram e qual é o limite. Abra **Membros › Fila de cadastros** e olhe:
+uma vez por dia, com quantos chegaram, sem os descartados como falsos, e qual é o limite. Abra **Membros › Fila de cadastros** e olhe:
 
 - **São de verdade** (um dia de muita visita, por exemplo)? Não precisa fazer nada. Se o limite acabar, o site pede às pessoas para tentar no dia
   seguinte ou procurar a secretaria.
-- **Parecem falsos?** Use **Descartar vários do site** e chame o suporte, que fecha o cadastro do site em poucos minutos.
+- **Parecem falsos?** Use **Descartar vários do site**, com o motivo **São cadastros falsos**: cada um descartado assim abre lugar para outro. E chame o suporte, que fecha o cadastro do site em poucos minutos.

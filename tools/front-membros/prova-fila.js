@@ -13,7 +13,7 @@
 //     "Ver mais" de 50 em 50 pelo teclado, com o foco no primeiro que chegou, sem repetir nem pular quando alguém é atendido no meio.
 //  6. quem vem pelo site (#100) espera o aceite, na Geral, na área e na local, em 1280 e 360 px: o cartão abre à vista com os dados para conferir (o CPF
 //     mascarado), o "Aceitar" sem campo para completar, o cadastro falso recusado em três toques e o foco no próximo da lista.
-//  7. descartar vários do site de uma vez (#338): escolher tocando ou pelos botões, confirmar com o motivo, quem ficou, o 409, e a área sem o botão; e
+//  7. descartar vários do site de uma vez (#338): escolher tocando ou pelos botões, escolher o motivo e confirmar, quem ficou, o 409, e a área sem o botão; e
 //     a marca "conferir com atenção" no cartão e no cadastro aberto.
 // Rodar (pelo PowerShell; pelo Bash o Edge sem tela não abre neste notebook), depois do `npm run build` do front:
 //   node tools/front-membros/prova-fila.js        (PUPPETEER_CORE = a pasta do puppeteer-core; sem ela, tools/csp-e2e/node_modules; LISTA=1 mostra cada caso; FOTOS=<pasta> guarda as fotos; APP=<pasta app/ de outra versão>)
@@ -490,7 +490,12 @@ async function provarVarios(disp, perfil) {
   ok(!enviado(), `${rot}: ainda não descartou: pede para confirmar`, enviado());
   const c = await ver();
   ok(c.barra.includes("Descartar 198 cadastros do site?") && c.barra.includes("não voltam") && c.foco && c.aVista, `${rot}: a confirmação`, c);
+  const motivo = () => s.page.evaluate(() => { const b = document.querySelector("section.varios"); return [b.querySelector("input").value, [...b.querySelectorAll("button")].find((x) => /Sim, descartar/.test(x.innerText)).disabled]; });
+  ok(JSON.stringify(await motivo()) === '["",true]', `${rot}: o motivo vem em branco, e sem ele não descarta`, await motivo());
   await foto("confirmar");
+  await clicarTexto(s.page, "São cadastros falsos", "section.varios");
+  ok(JSON.stringify(await motivo()) === JSON.stringify([regras.MOTIVO_FALSO, false]), `${rot}: a pessoa escolhe o motivo num toque`, await motivo());
+  await foto("motivo-escolhido");
   resposta = { status: 409, corpo: { sucesso: false, mensagem: MSG.MUDOU } };
   await clicarTexto(s.page, "Sim, descartar", "section.varios");
   const r = await ver();

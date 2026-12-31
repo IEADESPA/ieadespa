@@ -5,6 +5,9 @@ Escrito em 31/12/2026. São **duas publicações, nesta ordem, nunca juntas**:
 1. **O reforço** (#338, ramo `cadastro-site-reforco`): o sistema e o site, com o cadastro ainda **fechado**.
 2. **A abertura** (#100, PR #298, ramo `cadastro-site-ligar`): só as duas chaves, a política de privacidade e os testes delas.
 
+O reforço marca e atrasa o envio automático; o que segura são os limites e o descarte pela secretaria. Por isso, nas primeiras
+semanas, a Fila se olha todos os dias.
+
 Assim, no dia de abrir, tudo já está no ar e conferido, e fechar é desfazer só as chaves.
 
 ## Antes de tudo

@@ -2,7 +2,8 @@
 // SITE de verdade (site/api/QueroMeCadastrar) falando com a do sistema, com o bilhete e a conta (site/public/cadastro-conta.js). Só dados de mentira. Prova:
 //   1. a migração 515 roda duas vezes, volta (o bloco VOLTA-515) e roda de novo;
 //   2. o envio com a conta entra sem a marca; sem a conta, com ela; um bilhete é um cadastro só; o que não vale não grava nada;
-//   3. o teto do dia de Belém: ontem não conta; rajada em vários processos para no número certo; o recado; e o reenvio do que já chegou continua "recebemos";
+//   3. o teto do dia de Belém: ontem não conta; rajada em vários processos para no número certo; o recado; o reenvio do que já chegou continua "recebemos";
+//      o de cada internet no dia; e o falso descartado, que abre lugar no total e continua contando para a internet dele;
 //   4. o aviso no sino da Secretaria Geral, um só por dia, e só para quem é dela;
 //   5. descartar vários: quem pode, o que fica, 200 de uma vez, a trilha com a cadeia certa, e a corrida com quem aceita.
 // `BASE=cenario-509 bash rodar.sh roteiro e2e-338-cadastro-site-reforco.js`
@@ -38,9 +39,9 @@ const mundo = { self: { postMessage: (v) => { mundo.saida = Array.from(v); } }, 
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../site/public/cadastro-conta.js"), "utf8"), mundo);
 const contar = (b) => { mundo.self.onmessage({ data: b }); return mundo.saida; };
 let seq = 0;
-async function noSite(metodo, body) {
+async function noSite(metodo, body, ip) {
   const c = { log: Object.assign(() => {}, { warn() {}, error() {} }) };
-  await rotaDoSite(c, { method: metodo, body, headers: { host: PREVIA, "x-forwarded-for": `177.33.${Math.floor(++seq / 200)}.${seq % 200}:1000, 40.0.0.1:2` } });
+  await rotaDoSite(c, { method: metodo, body, headers: { host: PREVIA, "x-forwarded-for": `${ip || `177.33.${Math.floor(++seq / 200)}.${seq % 200}`}:1000, 40.0.0.1:2` } });
   return c.res;
 }
 const bilhete = (haMs = 60000) => prova.emitir("homologacao", Date.now() - haMs);
@@ -108,11 +109,11 @@ async function principal() {
   const doDia = () => escalar(`SELECT COUNT(*) FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= ${HOJE_CEDO.replace("DATEADD(SECOND, 1, ", "DATEADD(SECOND, 0, ")}`);
   await carga(1198 - await doDia(), HOJE_CEDO);
   const avisos = () => q("SELECT DestinatarioMembroId AS m, Mensagem, EnviadaEmail FROM Notificacoes WHERE RegraChave = 'CADASTROS_DO_SITE_NO_LIMITE'");
-  const manda = (n) => { const b = bilhete(); return noSite("POST", { ...pessoa(n), bilhete: b.texto, conta: contar(b) }); };
+  const manda = (n, ip) => { const b = bilhete(); return noSite("POST", { ...pessoa(n), bilhete: b.texto, conta: contar(b) }, ip); };
   ok((await manda(10)).status === 200 && await doDia() === 1199 && (await avisos()).length === 0, "1.199 hoje, e 900 de ontem às 23h59 que não contam: entra, sem aviso", await doDia());
   await manda(11);
   const av = await avisos();
-  ok(av.some((a) => a.m === GERAL) && av.every((a) => ![LOCAL, COMUM, AREA].includes(a.m)) && /1\.200 cadastros.*1\.500 por dia/.test(av[0].Mensagem), "== 4. no 1.200º, o sino da Secretaria Geral toca, e só o dela", av);
+  ok(av.some((a) => a.m === GERAL) && av.every((a) => ![LOCAL, COMUM, AREA].includes(a.m)) && /1\.200 cadastros.*sem contar os descartados.*1\.500 por dia/.test(av[0].Mensagem), "== 4. no 1.200º, o sino da Secretaria Geral toca, e só o dela", av);
   await manda(12);
   ok((await avisos()).length === av.length, "o seguinte não avisa de novo");
   const [outro] = await disparar([{ n: 13 }]);
@@ -123,7 +124,20 @@ async function principal() {
   const cheio = await manda(30);
   ok(cheio.status === 429 && /Tente de novo amanhã ou procure a secretaria/.test(cheio.body.mensagem) && !(await doCpf(30)), "cheio: a pessoa recebe o recado do que fazer", cheio);
   ok((await noSite("POST", envio1)).status === 200, "quem reenvia o que já chegou hoje continua recebendo o \"recebemos\"");
+  const TEMPLO = "177.40.0.1", daCarga = `Nome = N'Carga ${T}' AND CriadoEm >= ${HOJE_CEDO}`;
+  await q(`UPDATE TOP (400) PreCadastros SET OrigemHash = @h WHERE ${daCarga}`, { h: require("../../api/shared/preCadastroDb").hashOrigem(TEMPLO) });
+  const templo = await manda(40, TEMPLO);
+  ok(templo.status === 429 && /por esta mesma internet/.test(templo.body.mensagem), "a internet que já mandou 400 hoje lê o recado dela, antes do total do dia", templo);
+  const descarta = async (motivo, n) => (await chamarRota("PreCadastros/index.js", { metodo: "POST", token: tok.geral(), binding: { id: "varios", acao: "descartar" }, corpo: { motivo,
+    itens: (await q(`SELECT TOP (${n}) PreCadastroId AS id, CONVERT(varchar(20), CONVERT(bigint, Versao)) AS versao FROM PreCadastros WHERE ${daCarga} AND OrigemHash IS NOT NULL AND Situacao = N'PENDENTE'`)).map((l) => ({ id: Number(l.id), versao: l.versao })) } })).body;
+  ok((await descarta("Mudou de cidade", 1)).descartados === 1 && (await manda(41)).status === 429, "descartado por outro motivo: o dia continua cheio");
+  ok((await descarta("Cadastro falso", 2)).descartados === 2, "a secretaria descarta 2 falsos");
+  const depois = [await manda(42), await manda(43), await manda(44)].map((r) => r.status);
+  ok(depois.join() === "200,200,429", "cada falso descartado abre lugar para um, e para no total", depois);
+  const deNovo = await manda(45, TEMPLO);
+  ok(deNovo.status === 429 && /por esta mesma internet/.test(deNovo.body.mensagem), "para a internet de onde vieram, os descartados continuam contando", deNovo);
   await q(`UPDATE PreCadastros SET CriadoEm = ${ONTEM_TARDE} WHERE Nome = N'Carga ${T}'`);
+  ok((await manda(46, TEMPLO)).status === 200, "no dia seguinte, essa internet volta a enviar");
   ok((await manda(31)).status === 200, "no dia seguinte, volta a entrar");
 
   console.log("== 5. descartar vários de uma vez ==");
@@ -163,7 +177,7 @@ async function principal() {
     if (sha256(JSON.stringify({ tabela: "PreCadastros", registroId: a.RegistroId, acao: a.Acao, usuarioId: a.UsuarioId, dadosAntes: a.DadosAntes, dadosDepois: a.DadosDepois }) + anterior) !== a.HashRegistro) cadeia = false;
     anterior = a.HashRegistro || "";
   }
-  ok(cadeia && trilha.filter((a) => a.Acao === "Descartou pré-cadastro" && a.UsuarioId === GERAL).length === 200, "uma linha na trilha para cada um, e a cadeia confere", trilha.length);
+  ok(cadeia && trilha.filter((a) => a.Acao === "Descartou pré-cadastro" && a.UsuarioId === GERAL && muitos.some((m) => m.id === Number(a.RegistroId))).length === 200, "uma linha na trilha para cada um, e a cadeia confere", trilha.length);
   const disputa = await linhas(`Cpf = '${cpfDe(338000010)}'`);
   const corrida = await disparar([{ aceitar: disputa[0] }, { descartar: disputa }]);
   const fim = await um("SELECT Situacao AS s, MembroIdResultado AS m FROM PreCadastros WHERE PreCadastroId = @id", { id: disputa[0].id });

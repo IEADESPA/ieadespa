@@ -14,7 +14,7 @@ async function avisarPertoDoLimite(pool, { doDia, teto, hojeISO, log }) {
     const quem = await notificacoes.resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true });
     for (const { membroId } of quem) {
       await notificacoes.criarNotificacao(pool, { regraChave: REGRA, destinatarioMembroId: membroId, categoria: "ADMINISTRACAO", titulo: "Muitos cadastros pelo site hoje",
-        mensagem: `Hoje já chegaram ${numero(doDia)} cadastros pelo site. O limite é de ${numero(teto)} por dia: depois dele, o site pede para tentar amanhã. Veja a Fila de cadastros, em Membros.`,
+        mensagem: `Hoje já chegaram ${numero(doDia)} cadastros pelo site, sem contar os descartados como falsos. O limite é de ${numero(teto)} por dia: depois dele, o site pede para tentar amanhã. Veja a Fila de cadastros, em Membros: cada cadastro falso descartado abre lugar para outro.`,
         referenciaTabela: "PreCadastrosDoDia", referenciaId: Number(hojeISO.replace(/-/g, "")) });
     }
     if (quem.length) avisadoEm = hojeISO;

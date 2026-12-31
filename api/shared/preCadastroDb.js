@@ -330,16 +330,17 @@ const TRAVA_DO_SITE = "precad-site:limites";
 
 // Grava o pré-cadastro do site NUMA transação, debaixo de uma trava só do formulário público (sp_getapplock, dona a transação), na ordem:
 //  1. o mesmo envio já gravado (EnvioId)? devolve ele, sem contar nem gravar de novo (o reenvio depois de um prazo esgotado não duplica);
-//  2. a contagem da última hora (da conexão, e no total) e a do dia de Belém (#338) — o limite mora no banco e vale para todas as instâncias;
+//  2. a contagem da última hora e a do dia de Belém (#338), da conexão e no total — o limite mora no banco e vale para todas as instâncias. A da conexão no
+//     dia vem antes: quem passa dela espera sozinho. O descartado como cadastro falso sai do total do dia, e continua contando para a conexão;
 //  3. a gravação.
 // Revisão de 20/11/2026: a contagem e a gravação andavam separadas e uma rajada passava dos limites. A trava serializa só os envios do site (alguns
 // milissegundos cada; o limite é de 600 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
 // UX_PreCadastros_Envio (migração 184) é a última trava do envio repetido.
 // ate: o PRAZO (o fim do tempo fixo da resposta menos a folga). A gravação que não couber nele é desfeita e sai PrazoEsgotado: nada gravado, e a rota
 // responde "envie de novo" no mesmo tempo fixo (o reenvio do mesmo envio não duplica, se a confirmação tiver chegado ao banco no último instante).
-// Devolve { id, repetido, avaliado, doDia } (avaliado: o processamento já passou por ele — não está PENDENTE sem pendência; doDia: quantos chegaram hoje,
-// com este; não vem no repetido) ou { limite: true, doDia: true se foi o do dia }.
-async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, conferirAtencao = false, porConexaoHora, totalHora, tetoDia, esperaMs = 10000, ate = null }) {
+// Devolve { id, repetido, avaliado, doDia } (avaliado: o processamento já passou por ele — não está PENDENTE sem pendência; doDia: quantos contam hoje,
+// com este; não vem no repetido) ou { limite: true, e daConexaoNoDia ou doDia: true se foi um dos do dia }.
+async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, conferirAtencao = false, porConexaoHora, porConexaoDia, totalHora, tetoDia, esperaMs = 10000, ate = null }) {
   if (typeof envioId !== "string" || !ENVIO_ID.test(envioId)) throw new Error("inserirDoSite: envioId inválido");
   const lerRepetido = async (rq) => {
     const l = (await rq().input("e", sql.Char(32), envioId).query("SELECT PreCadastroId, Situacao, Pendencias FROM PreCadastros WHERE EnvioId = @e")).recordset[0];
@@ -350,11 +351,14 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
       await travar(rq, TRAVA_DO_SITE, esperaDaTrava(ate, esperaMs), { comPrazo: ate != null });
       const repetido = await lerRepetido(rq);
       if (repetido) return repetido;
-      const c = (await rq().input("h", sql.Char(16), origemHash).input("dia", sql.DateTime2, regras.janelaDosSozinhos().hoje).query(`
+      const c = (await rq().input("h", sql.Char(16), origemHash).input("dia", sql.DateTime2, regras.janelaDosSozinhos().hoje)
+        .input("falso", sql.NVarChar(300), regras.MOTIVO_FALSO).query(`
         DECLARE @hora DATETIME2 = DATEADD(HOUR, -1, SYSUTCDATETIME());
         SELECT COUNT(CASE WHEN CriadoEm >= @hora THEN 1 END) AS total, COUNT(CASE WHEN CriadoEm >= @hora AND OrigemHash = @h THEN 1 END) AS daOrigem,
-               COUNT(CASE WHEN CriadoEm >= @dia THEN 1 END) AS doDia
+               COUNT(CASE WHEN CriadoEm >= @dia AND OrigemHash = @h THEN 1 END) AS daOrigemNoDia,
+               COUNT(CASE WHEN CriadoEm >= @dia AND NOT (Situacao = N'DESCARTADO' AND ISNULL(MotivoDescarte, N'') = @falso) THEN 1 END) AS doDia
         FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= CASE WHEN @dia < @hora THEN @dia ELSE @hora END`)).recordset[0];
+      if (origemHash && Number(c.daOrigemNoDia || 0) >= porConexaoDia) return { limite: true, daConexaoNoDia: true };
       if (Number(c.doDia || 0) >= tetoDia) return { limite: true, doDia: true };
       if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porConexaoHora)) return { limite: true };
       const r = await rq().input("c", sql.Int, dados.congregacaoId)

@@ -11,8 +11,8 @@
 //    VERSÃO saem do mesmo lugar (shared/preCadastro.js): a página mostra o texto que este GET serve e devolve a versão; só a versão atual é aceita;
 //  - a resposta é SEMPRE a mesma para um envio válido ("recebemos…"), quer o CPF já exista numa ficha, quer não: o formulário público nunca revela se alguém já é da
 //    Igreja (filiação religiosa é dado sensível). A repetição é tratada na fila: o pré-cadastro não entra e vai para CORREÇÃO com o cadastro mais antigo;
-//  - limites: por servidor do site (memória, por instância), por conexão (o site manda o endereço medido por ele; aqui fica só o hash — 300 por hora)
-//    e no total (600 por hora), contados no banco: valem para todas as instâncias. A contagem e a gravação andam na MESMA transação, debaixo da trava do formulário
+//  - limites: por servidor do site (memória, por instância), por conexão (o site manda o endereço medido por ele; aqui fica só o hash — 300 por hora
+//    e 400 por dia) e no total (600 por hora e 1.500 por dia), contados no banco: valem para todas as instâncias. A contagem e a gravação andam na MESMA transação, debaixo da trava do formulário
 //    (revisão de 20/11/2026: separadas, uma rajada passava do limite). O erro de formato (campo que falta ou inválido) é só de forma, nunca do banco;
 //  - o MESMO envio (envioId, gerado pela página) repetido devolve o mesmo resultado sem gravar de novo (revisão de 20/11/2026: o reenvio depois de um prazo
 //    esgotado gravava dois pré-cadastros). Se o primeiro ficou sem avaliar, o reenvio avalia;
@@ -40,8 +40,10 @@ const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
 // metade do total = 600. No banco: 600 envios x 21 pedidos = 12.600 por hora, uns 3,5 por segundo
 const POR_CONEXAO_HORA = 300;
 const TOTAL_HORA = 600;
-// O teto do dia de Belém, das 0h às 24h (#338, decisão de 30/12/2026): muito acima do que a Igreja espera num dia. Para mudar, é só este número
+// Os do dia de Belém, das 0h às 24h (#338, 30 e 31/12/2026): o total, muito acima do que a Igreja espera num dia, e o de cada conexão, dois cultos de 200 pessoas
+// no mesmo Wi-Fi do templo. Quem passa do da conexão espera sozinho. Para mudar, são só estes números
 const TETO_DIA = 1500;
+const POR_CONEXAO_DIA = 400;
 const FOLGA_MS = 300;   // entre o fim do prazo do trabalho e a resposta: o banco confirma (ou desfaz) o último passo e a resposta sai no tempo fixo
 const tempoFixo = () => { const v = Number(process.env.PRE_CADASTRO_SITE_MIN_MS); return Number.isFinite(v) && v >= 0 ? Math.min(v, 20000) : 3000; };
 const dormirAte = (instante) => new Promise((r) => setTimeout(r, Math.max(0, instante - Date.now())));
@@ -60,7 +62,8 @@ async function receber(context, dados, corpo, ate, estado) {
     const cong = await pdb.lerCongregacao(() => pdb.pedidoNoPrazo(pool, ate), dados.congregacaoId);
     if (!cong || !cong.ativa) return { status: 400, body: { sucesso: false, mensagem: "Escolha uma congregação da lista." } };
     const gravado = await pdb.inserirDoSite(pool, dados, { envioId: corpo.envioId, consentimento: regras.CONSENTIMENTO, origemHash: pdb.hashOrigem(corpo.origemVisitante),
-      conferirAtencao: corpo.conferirAtencao === true, porConexaoHora: POR_CONEXAO_HORA, totalHora: TOTAL_HORA, tetoDia: TETO_DIA, ate });
+      conferirAtencao: corpo.conferirAtencao === true, porConexaoHora: POR_CONEXAO_HORA, porConexaoDia: POR_CONEXAO_DIA, totalHora: TOTAL_HORA, tetoDia: TETO_DIA, ate });
+    if (gravado.limite && gravado.daConexaoNoDia) return { status: 429, body: { sucesso: false, mensagem: regras.MSG.LIMITE_DO_DIA_CONEXAO }, extra: { "Retry-After": "3600" } };
     if (gravado.limite && gravado.doDia) return { status: 429, body: { sucesso: false, mensagem: regras.MSG.LIMITE_DO_DIA }, extra: { "Retry-After": "3600" } };
     if (gravado.limite) return { status: 429, body: { sucesso: false, mensagem: "Recebemos muitos cadastros agora. Tente de novo daqui a pouco." }, extra: { "Retry-After": "600" } };
     estado.gravado = gravado.id;

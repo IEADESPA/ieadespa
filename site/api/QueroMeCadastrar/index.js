@@ -35,6 +35,8 @@ const MSG_NOME = "O nome só aceita letras, espaço, hífen, apóstrofo e ponto.
 // 120 por 5 minutos por conexão: 200 pessoas no mesmo Wi-Fi do templo, em 10 minutos, são 100 a cada 5, mais 20 de folga para quem corrige e reenvia.
 // O limite por hora, da conexão e do total, é contado no banco do sistema (api/PreCadastroSite)
 const ENVIOS_POR_CONEXAO = 120;
+// abrir o formulário: as mesmas 200 pessoas abrindo juntas, e mais 100 de folga para quem recarrega a página
+const ABERTURAS_POR_CONEXAO = 300;
 const TEXTO_MAX = 600;   // o texto do consentimento (hoje, ~100 letras)
 // a trava das matrículas (409) para o VISITANTE (revisão de 23/11/2026, M3): a mensagem do sistema fala de "importação do sistema pago", palavra de dentro
 const MSG_AINDA_FECHADO = "O cadastro pelo site abre em breve. Por enquanto, procure a secretaria da sua congregação.";
@@ -96,9 +98,11 @@ module.exports = async function (context, req) {
   const conexao = conexaoDe(ipDoPedido(req));
 
   if (req.method === "GET") {
-    // a cópia guardada não custa nada ao sistema: o limite só vale para quem faria o site perguntar de novo
+    const muitos = () => responder(429, { sucesso: false, mensagem: "Muita gente abrindo por esta mesma internet agora. Espere 5 minutos." });
+    if (!permitir(`cadastro-abrir:${conexao}`, ABERTURAS_POR_CONEXAO)) return muitos();
+    // a cópia guardada não custa nada ao sistema: o limite menor só vale para quem faria o site perguntar de novo
     if (guardado.dados && guardado.alvo === alvo && Date.now() - guardado.em < GUARDA_MS) return responder(200, { ...guardado.dados, ambiente: alvo, bilhete: prova.emitir(alvo) });
-    if (!permitir(`cadastro-lista:${conexao}`, 30)) return responder(429, { sucesso: false, mensagem: "Muita gente abrindo por esta mesma internet agora. Espere 5 minutos." });
+    if (!permitir(`cadastro-lista:${conexao}`, 30)) return muitos();
     try {
       const s = await chamarSistema(alvo, "GET", null, 30000);
       const c = s.dados && s.dados.consentimento;

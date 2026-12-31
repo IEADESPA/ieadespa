@@ -100,7 +100,8 @@ completa.
   pessoa ou com quem a conhece. Quem não tem a marca também precisa ser conferido.
 - **Vários cadastros falsos de uma vez:** toque em **Descartar vários do site** (aparece com dois ou mais do site na fila).
   1. Toque em cada cadastro falso, ou use **Todos do site** ou **Só "conferir com atenção"** e desmarque os verdadeiros. São até 200 de cada vez.
-  2. Toque em **Descartar**, confira o motivo e toque em **Sim, descartar**.
+  2. Toque em **Descartar** e escolha o motivo: **São cadastros falsos** escreve por você, ou digite outro. Depois, toque em **Sim, descartar**.
+     Para cadastro falso, use sempre esse botão: ele abre lugar no limite do dia do site para quem é de verdade.
   3. Se alguém mexeu num deles enquanto você olhava, ele fica na fila, e a tela diz quantos ficaram.
 - **Eles não voltam para a fila.** Por 7 dias, aparecem em **Descartados em 7 dias**, só para ler. Descartou alguém de verdade? Faça o cadastro
   de novo pelo **Cadastro rápido**.

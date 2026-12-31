@@ -609,6 +609,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   números da prévia; quem entra completo e quem não; o CPF e a matrícula tomados depois da prévia; a pendência, a trilha e o andamento; o voto e o "pôr no
   cargo"; o bairro do catálogo e o escrito; quem vê o endereço; os dados pessoais apagados no fim): **56/56**.
 - **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
-  da rota do site até o banco; o limite do dia, também com 8 processos ao mesmo tempo; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
-  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **29/29**. O `rodar.sh` põe
+  da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
   a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.

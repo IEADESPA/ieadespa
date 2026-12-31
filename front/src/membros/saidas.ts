@@ -106,7 +106,7 @@ export function oQueVaiAcontecer(pr: Previa, filhos: readonly FilhoDaSaida[], ce
   else if (pr.credencial) linhas.push({ icone: "escudo", texto: "A credencial de obreiro é recolhida" });
   if (!celular) {
     linhas.push({ icone: "cartao", texto: "A carteirinha passa a mostrar só o nome" },
-      { icone: "relogio", texto: `A partir de ${br(pr.ultimoDia)}, os dados começam a ser apagados, aos poucos` });
+      { icone: "relogio", texto: `A partir de ${br(pr.ultimoDia)}, os dados começam a ser apagados, sozinhos; com 1 ano, ficam só o nome e a matrícula` });
   }
   linhas.push({ icone: "envelope", texto: pr.emailMascarado ? `${ela} recebe um aviso no e-mail da ficha` : `A ficha não tem e-mail: ${ela.toLowerCase()} não recebe o aviso` });
   return linhas;

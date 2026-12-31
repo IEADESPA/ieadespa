@@ -1,4 +1,5 @@
-<!-- A FICHA DE QUEM FALECEU (r29-falecimento, a ficha guardada): a família, o batismo, o cargo, quem informou e a linha do tempo. Não se apaga aos poucos. A certidão
+<!-- A FICHA DE QUEM FALECEU (r29-falecimento, a ficha guardada): a família, o batismo, o cargo, quem informou e a linha do tempo. Fica inteira por 1 ano; depois se apaga
+     sozinha, e ficam só o nome e a matrícula (decisão de 30/12/2026). A certidão
      que a família entregou abre daqui e, se chegar depois, se anexa aqui. -->
 <script lang="ts">
   import { ponte } from "../../comum/ponte";
@@ -52,8 +53,8 @@
     : f.pessoa.congregacao ? nomeDaCongregacao(f.pessoa.congregacao) : "";
 </script>
 
-{#snippet nota()}
-  <p class="nota">{celular ? "Não se apaga aos poucos: é a memória da igreja." : "A ficha de quem faleceu não se apaga aos poucos: fica inteira, como a memória da igreja. Só quem tem acesso àquela congregação a vê."}</p>
+{#snippet nota(f: FichaDeQuemFaleceu)}
+  <p class="nota">A ficha fica inteira até {dataBr(f.inteiraAte)}. Depois se apaga sozinha, e ficam só o nome e a matrícula, na lista do rol. Se a família quiser uma certidão, peça antes.</p>
 {/snippet}
 {#snippet certidao(f: FichaDeQuemFaleceu)}
   {#if f.falecimentoId}
@@ -64,7 +65,6 @@
 {/snippet}
 {#snippet linha(f: FichaDeQuemFaleceu)}
   <Cartao titulo="A linha do tempo" pad={celular ? "justo" : "normal"}>
-    {#snippet direita()}<Chip tom="verde">guardada</Chip>{/snippet}
     <ul class="linha">{#each f.linha as l, i (i)}<li><span class="sv-num">{l.quando}</span><strong>{l.texto}</strong></li>{/each}</ul>
   </Cartao>
 {/snippet}
@@ -76,18 +76,18 @@
     <Estado tipo="carregando" linhas={5} />
   {:else}
     {@const f = ficha}
-    {#if !celular}<Cabecalho titulo="A ficha de quem faleceu" sub={["fica guardada inteira", quemOlha(f), dataBr(f.hoje)].filter(Boolean).join(" · ")} />{/if}
+    {#if !celular}<Cabecalho titulo="A ficha de quem faleceu" sub={[`fica inteira até ${dataBr(f.inteiraAte)}`, quemOlha(f), dataBr(f.hoje)].filter(Boolean).join(" · ")} />{/if}
     <PessoaNoAlto nome={f.pessoa.nome} sub={subDeQuemFaleceu(f.pessoa)} cor={corDaIdade(f.pessoa.idade, f.pessoa.sexo)} {celular}><Chip tom="neutro">faleceu</Chip></PessoaNoAlto>
     {#if celular}
       {@render linha(f)}
       {#if f.fatos.length}<Cartao titulo="A ficha" pad="justo"><Fatos fatos={f.fatos} {celular} /></Cartao>{/if}
-      {@render nota()}
+      {@render nota(f)}
       {@render certidao(f)}
     {:else}
       <div class="duas">
         <div class="coluna">
           {#if f.fatos.length}<Cartao titulo="A ficha"><Fatos fatos={f.fatos} /></Cartao>{/if}
-          {@render nota()}
+          {@render nota(f)}
           {@render certidao(f)}
         </div>
         {@render linha(f)}

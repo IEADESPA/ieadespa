@@ -16,6 +16,8 @@ export interface PreviaDoFalecimento {
 }
 export interface FichaDeQuemFaleceu {
   readonly hoje: string;
+  /** o último dia da ficha inteira (1 ano depois do registro) */
+  readonly inteiraAte: string;
   readonly pessoa: { readonly membroId: number; readonly nome: string; readonly sexo: Sexo; readonly congregacao: string | null; readonly faleceuEm: string; readonly idade: number | null };
   readonly fatos: readonly (readonly [string, string])[];
   readonly linha: readonly { readonly quando: string; readonly texto: string }[];
@@ -57,7 +59,7 @@ function doGrupo(nome: string): string {
 export function oQueVaiAcontecer(pr: PreviaDoFalecimento, celular: boolean): readonly { readonly icone: string; readonly texto: string }[] {
   const vagos = pr.cargos.map(noMeioDaFrase);
   return [
-    { icone: "cadeado", texto: "A ficha fica guardada inteira e não se apaga com o tempo: é a memória da igreja" },
+    { icone: "cadeado", texto: "A ficha fica inteira por 1 ano; depois ficam só o nome e a matrícula" },
     { icone: "pessoas", texto: `Sai das contagens de membros${pr.pessoa.departamento ? ` e ${doGrupo(pr.pessoa.departamento)}` : ""}` },
     { icone: "cartao", texto: "A carteirinha deixa de valer" },
     ...(vagos.length ? [{ icone: "maleta", texto: `${vagos.length === 1 ? "Fica vago" : "Ficam vagos"} na hora: ${listaComE(vagos)}` }] : []),

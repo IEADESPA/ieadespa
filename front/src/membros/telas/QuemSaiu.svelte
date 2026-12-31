@@ -1,4 +1,5 @@
-<!-- QUEM SAIU (r29-guardado, a área): quem saiu do rol no escopo de quem olha e quando cada leva do apagamento acontece, ou já aconteceu. Ninguém mexe em nada. -->
+<!-- QUEM SAIU (r29-guardado, a área): quem saiu do rol no último ano, no escopo de quem olha, e quando cada parte do apagamento acontece. Ninguém mexe em nada.
+     Depois de 1 ano a pessoa sai desta lista: dela ficam só o nome e a matrícula, na lista do rol. -->
 <script lang="ts">
   import { dataBr, numero, plural } from "../../comum/formato";
   import { ponte } from "../../comum/ponte";
@@ -46,12 +47,12 @@
   {:else}
     {@const d = dados}
     {#if erro}<Aviso tom="erro">{erro}</Aviso>{/if}
-    {#if celular}<Aviso tom="info">O apagamento é sozinho: em 30 dias e em 1 ano. {acompanha}</Aviso>
+    {#if celular}<Aviso tom="info">O apagamento é sozinho: em 30 dias e em 1 ano. Depois ficam só o nome e a matrícula. {acompanha}</Aviso>
     {:else}
-      <Cabecalho titulo={`Quem saiu ${lugar}`} sub={`o apagamento é sozinho: em 30 dias e em 1 ano; ficam para sempre o nome, a matrícula, o nascimento, a admissão, o batismo, o casamento, os cargos que ocupou e a data da saída · ${dataBr(d.hoje)}`} />
+      <Cabecalho titulo={`Quem saiu ${lugar}`} sub={`o apagamento é sozinho: em 30 dias e em 1 ano; depois ficam só o nome e a matrícula, porque a lista do rol precisa deles · ${dataBr(d.hoje)}`} />
       <Regua partes={reguaDeHoje(d.hoje)} {celular} />
     {/if}
-    {#if !d.itens.length}<Estado tipo="vazio" texto="Ninguém saiu do rol com carta ou por abandono." />
+    {#if !d.itens.length}<Estado tipo="vazio" texto="Ninguém saiu do rol com carta ou por abandono no último ano." />
     {:else if celular}
       <ul class="lista">{#each d.itens as i (i.membroId)}<li><button type="button" class="abre" onclick={() => ir({ tela: "guardado", id: i.membroId })}>
         <span class="quem"><strong>{i.nome}</strong><small>{local ? "" : `${i.congregacao ?? ""} · `}saiu em {dataBr(i.saiuEm)}</small></span>{@render leva(i, i.leva1, d.hoje, false)}</button></li>{/each}</ul>

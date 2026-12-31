@@ -175,7 +175,7 @@
       <Caminho passos={PASSOS} agora={2} {celular} rotulo="Os passos do pedido da carta" onvoltar={() => irPasso(1)} />
       {#if celular}
         <Cartao titulo="O que acontece na hora" pad="justo">{@render linhas(oQueAconteceNaHora(pr, filhosMarcados, true))}</Cartao>
-        <p class="nota">{quantas > 1 ? "As cartas ficam" : "A carta fica"} aqui por 30 dias. Depois, os seus dados começam a ser apagados, aos poucos.</p>
+        <p class="nota">{quantas > 1 ? "As cartas ficam" : "A carta fica"} aqui por 30 dias. Depois, os seus dados começam a ser apagados, sozinhos. Com 1 ano, ficam só o seu nome e a sua matrícula.</p>
         <Aviso tom="alerta"><strong>Não tem volta pelo aplicativo.</strong> Se mudar de ideia, volta como quem volta, sem os cargos.</Aviso>
         {@render confirmacao()}
       {:else}

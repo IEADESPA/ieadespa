@@ -1,4 +1,5 @@
-<!-- O QUE FICA GUARDADO DE QUEM SAIU (r29-guardado): a régua do apagamento com as datas da pessoa e, depois de 1 ano, só o que sobrou. Ninguém manda apagar: aqui se acompanha. -->
+<!-- O QUE FICA GUARDADO DE QUEM SAIU (r29-guardado, refeito pela decisão de 30/12/2026): a régua do apagamento com as datas da pessoa e, depois de 1 ano, só o nome e a
+     matrícula. Os recibos da tesouraria aparecem à parte: são da contabilidade, e não da ficha. Ninguém manda apagar: aqui se acompanha. -->
 <script lang="ts">
   import { dataBr } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -11,12 +12,12 @@
   import Regua from "../partes/Regua.svelte";
   import { corDaIdade } from "../minha-vida/saida";
   import { ir, nomeDaCongregacao } from "../estado.svelte";
-  import { lerGuardado, reguaDe, recadoDoGuardado, comoTexto, deQuem, matricula, JA_APAGADO, type Guardado } from "../guardado";
+  import { lerGuardado, reguaDe, recadoDoGuardado, comoTexto, deQuem, matricula, JA_APAGADO, type Guardado, type NaTesouraria, type SoORegistro } from "../guardado";
 
   interface Props { id: number; celular: boolean; onnome?: (nome: string) => void }
   let { id, celular, onnome }: Props = $props();
 
-  let dados = $state<Guardado | null>(null);
+  let dados = $state<Guardado | SoORegistro | null>(null);
   let erro = $state("");
   async function ler(): Promise<void> {
     erro = "";
@@ -29,20 +30,18 @@
   const pad = $derived(celular ? "justo" as const : "normal" as const);
 </script>
 
-{#snippet ficou(g: Guardado)}
+{#snippet ficou(g: SoORegistro)}
   <Cartao titulo="O que ficou" {pad}>
-    {#snippet direita()}<Chip tom="verde">para sempre</Chip>{/snippet}
-    <Fatos {celular} fatos={[["Nome", g.pessoa.nome], ["Matrícula", matricula(g.pessoa.membroId)], ["Nascimento", g.pessoa.nascimento ? dataBr(g.pessoa.nascimento) : "—"], ["Data da saída", `${dataBr(g.saiuEm)} · ${comoTexto(g.como)}`]]} />
-    <p class="nota">Ficam também a admissão, o batismo, o casamento e os cargos que ocupou, nos registros da igreja. A certidão é só da própria pessoa, quando ela pedir.</p>
-    <p class="nota">A busca ainda acha a pessoa pelo nome e pela matrícula, para reconhecer se ela voltar.</p>
+    <Fatos {celular} fatos={[["Nome", g.pessoa.nome], ["Matrícula", matricula(g.pessoa.membroId)]]} />
+    <p class="nota">Ficam só os dois, porque a lista do rol de membros precisa deles. Se a pessoa voltar, recebe a mesma matrícula.</p>
   </Cartao>
 {/snippet}
-{#snippet dizimos(g: Guardado)}
-  {#if g.dizimos}
-    {@const { de, ate } = g.dizimos}
-    <Cartao titulo="Dízimos e ofertas em nome da pessoa" {pad}>
-      {#snippet direita()}<Chip tom="info">a lei manda guardar</Chip>{/snippet}
-      <Fatos {celular} fatos={[["Os anos", de === ate ? `${de}` : `de ${de} a ${ate}`], ["Os valores", "só a tesouraria vê"]]} />
+{#snippet tesouraria(t: NaTesouraria | null)}
+  {#if t}
+    <Cartao titulo="Na tesouraria, fora da ficha" {pad}>
+      {#snippet direita()}<Chip tom="info">a lei manda guardar 5 anos</Chip>{/snippet}
+      <Fatos {celular} fatos={[["Recibos de dízimos e ofertas", t.de === t.ate ? `${t.de}` : `de ${t.de} a ${t.ate}`], ["Os valores", "só a tesouraria vê"], ["O nome sai do recibo", `em ${dataBr(t.nomeSaiEm)}`]]} />
+      <p class="nota">O recibo é da contabilidade da igreja, não da ficha da pessoa. No fim do prazo, o nome sai sozinho; fica só o valor, para as contas fecharem.</p>
     </Cartao>
   {/if}
 {/snippet}
@@ -57,14 +56,14 @@
     <Estado tipo="carregando" linhas={5} />
   {:else}
     {@const g = dados}
-    {@const lugar = g.congregacao ? nomeDaCongregacao(g.congregacao) : ""}
-    {#if g.etapa >= 2}
-      {#if celular}{@render ficou(g)}{@render dizimos(g)}{@render apagado()}
+    {#if g.etapa === 2}
+      {#if celular}{@render ficou(g)}{@render apagado()}{@render tesouraria(g.tesouraria)}
       {:else}
-        <Cabecalho titulo="A ficha de quem saiu há mais de 1 ano" sub={[g.pessoa.nome, `saiu${lugar ? ` de ${lugar}` : ""} em ${dataBr(g.saiuEm)}`, dataBr(g.hoje)].join(" · ")} />
-        <div class="duas"><div class="coluna">{@render ficou(g)}{@render dizimos(g)}</div>{@render apagado()}</div>
+        <Cabecalho titulo="Quem saiu há mais de 1 ano" sub={[g.pessoa.nome, "a ficha já foi apagada", dataBr(g.hoje)].join(" · ")} />
+        <div class="duas"><div class="coluna">{@render ficou(g)}{@render tesouraria(g.tesouraria)}</div>{@render apagado()}</div>
       {/if}
     {:else}
+      {@const lugar = g.congregacao ? nomeDaCongregacao(g.congregacao) : ""}
       {@const recado = recadoDoGuardado(g, celular)}
       {#if !celular}<Cabecalho titulo="O que fica guardado de quem saiu" sub={[`a ficha ${deQuem(g.pessoa)}`, lugar, dataBr(g.hoje)].filter(Boolean).join(" · ")} />{/if}
       <PessoaNoAlto nome={g.pessoa.nome} cor={corDaIdade(null, g.pessoa.sexo)} {celular}
@@ -73,9 +72,9 @@
       </PessoaNoAlto>
       <Regua partes={reguaDe(g.saiuEm, g.leva1, g.leva2, g.hoje)} {celular} />
       <Aviso tom="info"><strong>{recado[0]}</strong>{recado[1]}</Aviso>
-      {#if !celular}<p class="nota">Os dízimos e ofertas em nome da pessoa ficam para a contabilidade e a lei: só a tesouraria vê os valores.</p>{/if}
+      {#if g.cartaId}{@const cartaId = g.cartaId}<button type="button" class="link" onclick={() => ir({ tela: "cartaDaSaida", id: cartaId })}>Abrir a carta ›</button>{/if}
+      {@render tesouraria(g.tesouraria)}
     {/if}
-    {#if g.cartaId}{@const cartaId = g.cartaId}<button type="button" class="link" onclick={() => ir({ tela: "cartaDaSaida", id: cartaId })}>Abrir a carta ›</button>{/if}
   {/if}
 </div>
 

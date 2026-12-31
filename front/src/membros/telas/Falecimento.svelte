@@ -54,7 +54,7 @@
     const anexo = certidao ? await anexarCertidao(r.dados.falecimentoId, certidao) : null;
     enviando = false;
     const p = ponte();
-    p.avisar("O falecimento foi registrado. A ficha fica guardada.", "sucesso");
+    p.avisar("O falecimento foi registrado. A ficha fica inteira por 1 ano.", "sucesso");
     if (anexo && !anexo.ok) p.avisar(`A certidão não subiu: ${anexo.mensagem} Anexe de novo nesta ficha.`, "erro");
     ir({ tela: "saidas" }, true);
     ir({ tela: "falecido", id });
@@ -114,7 +114,7 @@
         </div>
         <Passo n={2} titulo="O que vai acontecer" sub="o sistema faz sozinho, ao confirmar" agora>
           <OQueAcontece itens={oQueVaiAcontecer(pr, false)} />
-          <p class="nota">A ficha de quem faleceu não entra no apagamento aos poucos.</p>
+          <p class="nota">Depois de 1 ano a ficha se apaga sozinha: ninguém precisa mandar. Se a família quiser uma certidão, peça antes.</p>
           {#if pr.conjuge}{@render pergunta(pr.conjuge, pr)}{/if}
           {@render botao()}
         </Passo>

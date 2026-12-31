@@ -49,12 +49,12 @@
     ir({ tela: "ficha", id: r.dados.matricula, secao: "resumo" });
   }
   const pad = $derived(celular ? "justo" as const : "normal" as const);
-  const situacao = (v: Volta): string => (v.situacao === "EM_COMUNHAO" ? "membro em comunhão" : v.pessoa.sexo === "F" ? "congregada" : "congregado");
+  const situacao = (v: Volta): string => (v.situacao === "EM_COMUNHAO" ? "membro em comunhão" : v.situacao === "ARROLAMENTO" ? "ficha a completar" : v.pessoa.sexo === "F" ? "congregada" : "congregado");
 </script>
 
 {#snippet como(v: Volta)}
   <Cartao titulo={`Como ${ele(v.pessoa.sexo)} volta`} {pad}>
-    <Fatos {celular} fatos={[["Matrícula", `${matricula(v.pessoa.membroId)}, a mesma (é para sempre)`], ["Situação", situacao(v), v.situacao === "EM_COMUNHAO" ? "verde" : "info"],
+    <Fatos {celular} fatos={[["Matrícula", `${matricula(v.pessoa.membroId)}, a mesma de antes`], ["Situação", situacao(v), v.situacao === "EM_COMUNHAO" ? "verde" : v.situacao === "CONGREGADO" ? "info" : "pendente"],
       ["Data de entrada", `${dataBr(v.entrada)}, a data nova`], ["Como entrou", "Reconciliação"], ["Cargos", v.etapa >= 2 ? "nenhum" : "nenhum: não voltam"],
       ["Integração", celular ? "passa de novo" : "passa de novo, como um membro novo"]]} />
   </Cartao>
@@ -81,7 +81,7 @@
     {@const v = volta}
     {@const recado = reconheceu(v, celular)}
     {#if !celular}
-      <Cabecalho titulo={tituloDaVolta(v)} sub={subDaVolta(v)}>{#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar({ tela: "fila" })}>Não é {ele(v.pessoa.sexo)}</Botao>{/snippet}</Cabecalho>
+      <Cabecalho titulo={tituloDaVolta(v)} sub={subDaVolta(v)}>{#snippet acoes()}<Botao tipo="linha" icone="voltar" onclick={() => voltar({ tela: "fila" })}>Não é {v.etapa >= 2 ? "a mesma pessoa" : ele(v.pessoa.sexo)}</Botao>{/snippet}</Cabecalho>
     {/if}
     <Aviso tom="info"><strong>{recado[0]}</strong>{recado[1]}</Aviso>
     {#if celular}

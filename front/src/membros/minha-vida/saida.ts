@@ -276,8 +276,8 @@ export function oQueAconteceNaHora(pr: Previa, filhos: readonly FilhoDaSaida[], 
 export function oQueVemDepois(pr: Previa, quantas: number): readonly Linha[] {
   return [
     ["doc", `${quantas > 1 ? `As ${quantas} cartas ficam` : "A carta fica"} aqui por 30 dias, só para baixar${pr.emailMascarado ? ", e uma cópia vai para o seu e-mail" : ""}`],
-    ["relogio", `A partir de ${dataCurta(pr.ultimoDia)}, os seus dados começam a ser apagados, aos poucos`],
-    ["cadeado", "Ficam para sempre: o nome, a matrícula, o nascimento, a data da saída e os dízimos e ofertas"]
+    ["relogio", `A partir de ${dataCurta(pr.ultimoDia)}, os seus dados começam a ser apagados, sozinhos. Com 1 ano, sai todo o resto`],
+    ["cadeado", "Ficam só o seu nome e a sua matrícula, na lista do rol. Os recibos de dízimos e ofertas são da tesouraria: a lei manda guardar 5 anos"]
   ];
 }
 

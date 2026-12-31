@@ -184,7 +184,7 @@ export function oQueAconteceu(c: Caso, celular: boolean): readonly LinhaVai[] {
     { icone: "maleta", texto: !c.cargos.length ? "Não tinha cargo: nada ficou vago" : c.cargos.length === 1 ? `O cargo que tinha ficou vago: ${cargos}` : `Os cargos que tinha ficaram vagos: ${cargos}` },
     { icone: "doc", texto: "Não há carta: a volta é pela secretaria, como qualquer um que volta" },
     { icone: "balanca", texto: `Cabe recurso à Assembleia até ${dataBr(c.recursoAte)}` },
-    ...(c.cienciaEm ? [{ icone: "relogio", texto: `A partir de ${dataBr(c.recursoAte)}, os dados começam a ser apagados, aos poucos` }] : [])];
+    ...(c.cienciaEm ? [{ icone: "relogio", texto: `A partir de ${dataBr(c.recursoAte)}, os dados começam a ser apagados, sozinhos; com 1 ano, ficam só o nome e a matrícula` }] : [])];
 }
 /** "3 aprovados · 1 fica para outra reunião", aos pedaços: o que se decide (em negrito) e o que espera */
 export function somaDaReuniao(r: readonly ResultadoDaReuniao[]): { readonly decididos: string; readonly espera: string } {

@@ -1,4 +1,4 @@
-<!-- A RÉGUA DO QUE FICA GUARDADO (r29-guardado): a saída, os 30 dias, 1 ano e o que fica para sempre. No notebook, quatro cartões; no celular, uma linha de cima para baixo. -->
+<!-- A RÉGUA DO QUE FICA GUARDADO (r29-guardado): a saída, os 30 dias, 1 ano e o que fica depois (o nome e a matrícula). No notebook, quatro cartões; no celular, uma linha de cima para baixo. -->
 <script lang="ts">
   import Icone from "../../comum/Icone.svelte";
   import type { ParteDaRegua } from "../guardado";

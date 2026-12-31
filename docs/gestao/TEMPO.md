@@ -108,3 +108,5 @@
 | 30/12/2026 | #334 | O alcance das leituras do Financeiro segue a congregação de cada um, com as receitas acessórias (só a construção) | 1,0 | ~0,5 | −0,5 |
 | 30/12/2026 | #333 | Excluir a congregação desativada, com as outras descendo um número (só a construção, pelas horas dos commits) | 4,0 | ~1,3 | −2,7 |
 | 30/12/2026 | #313 | A tela "Saldos de abertura" sai do Financeiro (decisão do responsável), com a prova do centro zerado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #341 | Excluir a ficha de quem já tinha saído, com a convivência com a importação que traz a situação e o endereço (só a construção, sem a espera do banco de teste) | 6,0 | ~2,0 | −4,0 |
+| 31/12/2026 | #342 | A menor matrícula vaga, também com a importação que parou no meio (só a construção, sem a espera do banco de teste) | 4,0 | ~0,6 | −3,4 |

@@ -60,7 +60,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
   // como o servidor: todos os centros contam; o fechado fica na lista enquanto tem saldo ou movimento no mês; as 20 mais novas (todas: todas)
   function painel(todas) {
     const lista = [...centros.values()].map((x) => {
-      const doJan = doCentro(x.id).filter((m) => doMes(m) && !estornado(m));
+      const doJan = doCentro(x.id).filter((m) => doMes(m) && !estornado(m) && m.categoria !== "ANTERIOR");   // #339: fora do "Entrou"
       const ent = doJan.filter((m) => m.tipo === "ENTRADA"), sai = doJan.filter((m) => m.tipo === "SAIDA");
       return { id: x.id, tipo: x.tipo, ativo: x.ativo, ...regra.nomeDoCentro(x), saldo: saldoDe(x.id), entrou: ent.reduce((t, m) => t + m.valor, 0),
         saiu: -sai.reduce((t, m) => t + m.valor, 0), nEntradas: ent.length, nSaidas: sai.length };
@@ -70,11 +70,13 @@ function apiDepartamentos(nivel, opcoes = {}) {
     const soma = (f) => lista.reduce((t, x) => t + f(x), 0);
     return { sucesso: true, hoje: HOJE, mes: "2027-01", categorias: regra.CATEGORIAS.map(([chave, nome]) => ({ chave, nome })),
       numeros: regra.numerosDoPainel({ saldo: soma((x) => x.saldo), entrou: soma((x) => x.entrou), saiu: soma((x) => x.saiu), nEntradas: soma((x) => x.nEntradas),
-        nSaidas: soma((x) => x.nSaidas), mes: "2027-01" }),
+        nSaidas: soma((x) => x.nSaidas), mes: "2027-01", anteriores: movimentos.some((m) => m.categoria === "ANTERIOR" && doMes(m) && !estornado(m)) }),
       centros: lista,
       entradas: doMesDe("ENTRADA").slice(0, limite).map(linhaDoMes), saidas: doMesDe("SAIDA").slice(0, limite).map(linhaDoMes),
       totais: { entradas: doMesDe("ENTRADA").length, saidas: doMesDe("SAIDA").length } };
   }
+  // #339: o saldo anterior que vale no centro (o servidor devolve para o aviso)
+  const anterior = (id) => { const m = doCentro(id).filter((x) => x.categoria === "ANTERIOR" && !estornado(x)).pop(); return m ? { dia: m.dia, valor: m.valor } : null; };
   function livro(id, paginaPedida) {
     const x = centros.get(id);
     if (!x) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
@@ -87,7 +89,7 @@ function apiDepartamentos(nivel, opcoes = {}) {
     });
     const total = todas.length, paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;
-    return { corpo: { sucesso: true, hoje: HOJE, centro: { id: x.id, tipo: x.tipo, ativo: x.ativo, ...regra.nomeDoCentro(x) }, saldo, pagina, paginas, total,
+    return { corpo: { sucesso: true, hoje: HOJE, centro: { id: x.id, tipo: x.tipo, ativo: x.ativo, ...regra.nomeDoCentro(x) }, saldo, pagina, paginas, total, anterior: anterior(id),
       linhas: todas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA) } };
   }
 

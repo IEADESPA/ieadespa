@@ -1,5 +1,5 @@
 // dados-tesouro.js — a API simulada do TESOURO (parte 9, issue #126; tela da rodada 21, "r21-tesouro", opção 1; financeiro/tesouro: o painel, o livro,
-// a saída, o estorno e o comprovante) para o navegador.js (prova-tesouro.js) e as fotos do construído. Tudo de mentira, os números do desenho
+// a entrada (#339), a saída, o estorno e o comprovante) para o navegador.js (prova-tesouro.js) e as fotos do construído. Tudo de mentira, os números do desenho
 // aprovado (sexta, 20/11/2026, 16h40): o rateio R-2026-0412 de hoje (os 60% dos 8 repasses conferidos hoje, R$ 17.454,00, divididos pela regra de
 // verdade de api/shared/finRateio.js), o R-2026-0398 de 12/11, as duas saídas de hoje do Tesouro Geral (R$ 1.280,00) e os saldos do desenho
 // (R$ 295.616,74 nos 3 centros). Os textos e as recusas saem da REGRA DE VERDADE (api/shared/finTesouro.js e finCentros.js); o formato das
@@ -89,6 +89,8 @@ function apiTesouro(perfil, opcoes = {}) {
       convencao: { fundo: { hoje: hojeD.fundo, mes: parte(mesR, "FUNDO") }, dizimoPastor: { hoje: hojeD.dizimoPastor, mes: parte(mesR, "DIZIMO_PASTOR") } }
     };
   }
+  // #339: o saldo anterior que vale no centro (o servidor devolve para o aviso)
+  const anterior = (id) => { const m = doCentro(id).filter((x) => x.categoria === "ANTERIOR" && !estornado(x)).pop(); return m ? { dia: m.dia, valor: m.valor } : null; };
   function livro(id, paginaPedida) {
     const x = centros.get(id);
     if (!x) return { status: 404, corpo: { sucesso: false, mensagem: "Registro não encontrado." } };
@@ -96,12 +98,12 @@ function apiTesouro(perfil, opcoes = {}) {
     const todas = doCentro(id).map((m) => {
       saldo += m.valor;
       const est = estornado(m);
-      return { id: m.id, dia: m.dia, tipo: m.tipo, ...centrosRegra.linhaDoLivro({ tipo: m.tipo, categoria: null, descricao: m.descricao }), valor: m.valor, saldo,
+      return { id: m.id, dia: m.dia, tipo: m.tipo, ...centrosRegra.linhaDoLivro({ tipo: m.tipo, categoria: m.categoria || null, descricao: m.descricao }), valor: m.valor, saldo,
         arquivo: m.arquivo, estornado: est, estornoDe: m.estornoDe, estornavel: (m.tipo === "ENTRADA" || m.tipo === "SAIDA") && !est };
     });
     const total = todas.length, paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     const pagina = Number.isInteger(paginaPedida) && paginaPedida >= 1 && paginaPedida <= paginas ? paginaPedida : paginas;
-    return { corpo: { sucesso: true, hoje: HOJE, centro: { id: x.id, tipo: x.tipo, ativo: x.ativo, ...tesouro.nomeDoCentro(x) }, saldo, pagina, paginas, total,
+    return { corpo: { sucesso: true, hoje: HOJE, centro: { id: x.id, tipo: x.tipo, ativo: x.ativo, ...tesouro.nomeDoCentro(x) }, saldo, pagina, paginas, total, anterior: anterior(id),
       linhas: todas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA) } };
   }
 
@@ -124,8 +126,15 @@ function apiTesouro(perfil, opcoes = {}) {
       const m = movimentos.find((x) => String(x.id) === q.get("id") && x.arquivo);
       return m ? { corpo: { sucesso: true, url: "about:blank", tipo: "image/jpeg" } } : NAO_EXISTE;
     }
-    if (metodo !== "POST" || !["saida", "estornar"].includes(acao)) return NAO_EXISTE;
+    if (metodo !== "POST" || !["entrada", "saida", "estornar"].includes(acao)) return NAO_EXISTE;
     if (perfil !== "geral") return SO_GERAL;
+    if (acao === "entrada") {
+      const v = tesouro.validarEntrada(corpo, { centros, hoje: HOJE, homologacao: true });
+      if (!v.ok) return { status: 422, corpo: { sucesso: false, mensagem: v.mensagem } };
+      const m = mov(v.centro, v.dia, "ENTRADA", v.valor, { categoria: v.categoria, descricao: v.descricao, arquivo: corpo.comprovante ? `cct-${corpo.comprovante.nome}` : null });
+      movimentos.push(m);
+      return { status: 201, corpo: { sucesso: true, id: m.id, mensagem: `Entrada lançada no livro ${tesouro.doCentro(centros.get(v.centro).codigo)}.` } };
+    }
     if (acao === "saida") {
       if (!corpo.comprovante) return { status: 422, corpo: { sucesso: false, mensagem: "Anexe a foto da nota ou do recibo." } };
       const v = tesouro.validarSaida(corpo, { centros, hoje: HOJE, homologacao: true });

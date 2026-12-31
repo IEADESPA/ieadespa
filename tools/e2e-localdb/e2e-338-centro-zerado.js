@@ -1,13 +1,13 @@
 // e2e-338-centro-zerado.js — FASE 10, Financeiro (módulo 2), 30/12/2026: a tela "Saldos de abertura" saiu do sistema (decisão dele: sem saldo, o centro
 // começa zerado). A prova de que NADA depende dela, com todos os centros em zero e nenhuma linha em FinSaldosAbertura do começo ao fim: a congregação
 // lança e manda o repasse; a Geral aceita e rateia; o tesouro, o departamento e a congregação pagam; o Conselho Fiscal fecha janeiro. Na PRODUÇÃO (o banco
-// sem "homolog" no nome). Base: cenario-200, com as migrações 207 a 219, a 235, a 236 e a 237 aplicadas aqui:
+// sem "homolog" no nome). Base: cenario-200, com as migrações 207 a 219, a 235, a 236, a 237 e a 239 aplicadas aqui:
 //   E2E_INSTANCIA=psc7 E2E_BANCO=ieadespa_x E2E_CS='Server=(localdb)\psc7;Database=ieadespa_x;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-338-centro-zerado.js
-// No meio, onde a Tesouraria Geral já consegue (e onde ainda não) lançar uma entrada comum com o motivo "Saldo anterior". Dados de mentira.
+// No meio, a "Outra entrada" com o motivo "Saldo anterior" num departamento; o saldo anterior em todo centro (#339) é do e2e-339. Dados de mentira.
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-30T15:00:00Z");
 const L = require("./lib");
-const { q, escalar, ok, fim, GET, POST, chamar, GERAL, LIDER, API, path, hojeBr } = L;
+const { q, escalar, ok, fim, GET, POST, GERAL, LIDER, API, path, hojeBr } = L;
 
 // o armazém de mentira (no LocalDB o Blob não existe)
 const st = require(path.join(API, "shared/storage.js"));
@@ -40,7 +40,7 @@ const centro = async (onde) => Number(await escalar(`SELECT CentroCustoId FROM F
 const saldoDoCentro = async (id) => Number(await escalar(`SELECT ISNULL(SUM(Valor), 0) FROM FinMovimentosCentro WHERE CentroCustoId = ${id}`));
 
 (async () => {
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await L.aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237, 239]) await L.aplicarMigracao(n);
 
   irPara("2026-12-30T15:00:00Z", "30/12/2026: o bloco entregue e o Conselho Fiscal");
   let r = await POST(HB, "lote", geral, { serie: 2027, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -56,7 +56,6 @@ const saldoDoCentro = async (id) => Number(await escalar(`SELECT ISNULL(SUM(Valo
     await q(`INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, CargoOuFuncao, DataInicio) VALUES (${orgao}, ${id}, 'FUNCAO', 'TITULAR_${i + 1}', '2025-01-01')`);
   }
   const TESOURO = await centro("Codigo = N'GERAL_TESOURO'"), CONVENCAO = await centro("Codigo = N'GERAL_CONVENCAO'"), PRESIDENTE = await centro("Codigo = N'GERAL_PRESIDENTE'");
-  const VILA = await centro(`Tipo = 'CONGREGACAO' AND CongregacaoId = ${VILA_NOVA}`);
   const UMA = Number(await escalar(`SELECT cc.CentroCustoId FROM FinCentrosCusto cc JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId WHERE d.Sigla = N'UMADESPA' AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`));
 
   irPara("2027-01-05T15:00:00Z", "05/01/2027: todos os centros começam em zero");
@@ -104,16 +103,11 @@ const saldoDoCentro = async (id) => Number(await escalar(`SELECT ISNULL(SUM(Valo
   irPara("2027-01-31T15:00:00Z", "31/01/2027: o último domingo");
   ok((await salvar("2027-01-31", [linha(70053, "DIZIMO", "PIX", "400,00")])).status === 200, "a congregação lança em 31/01");
 
-  console.log("== a entrada comum \"Saldo anterior\": onde já dá e onde ainda não ==");
+  console.log("== a outra entrada, com o motivo \"Saldo anterior\" ==");
   const entradaDe = (id, dia) => ({ centro: id, dia, categoria: "OUTRA", valor: "500,00", descricao: "Saldo anterior" });
   r = await POST(HC, "entrada", geral, entradaDe(UMA, "2027-01-01"));
   ok(r.status === 201 && (await saldoDoCentro(UMA)) === 490, "o departamento: \"Outra entrada\", com o motivo \"Saldo anterior\", no dia 01/01 e sem foto: entra", r.body);
   ok((await POST(HC, "entrada", geral, entradaDe(UMA, "2026-12-31"))).body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "com o dia 31/12/2026: a recusa, sem falar em saldo de abertura");
-  for (const [nome, id] of [["o Tesouro Geral", TESOURO], ["a Convenção", CONVENCAO], ["a congregação", VILA]]) {
-    const corpo = entradaDe(id, "2027-01-01");
-    const noTesouro = await chamar(HT, { acao: "entrada", metodo: "POST", token: geral, corpo }), nosDeptos = await POST(HC, "entrada", geral, corpo);
-    ok(noTesouro.status === 404 && nosDeptos.status >= 400, `${nome}: ainda não há entrada à mão (fica para a tarefa de janeiro)`, [noTesouro.status, nosDeptos.status, nosDeptos.body]);
-  }
 
   irPara("2027-02-03T15:00:00Z", "03/02/2027: janeiro fecha");
   r = await POST(HR, "mandar", local, { vaiLevar: "0,00", ultimo: true });
@@ -130,7 +124,7 @@ const saldoDoCentro = async (id) => Number(await escalar(`SELECT ISNULL(SUM(Valo
   await nenhumSaldo("no fim");
 
   const doContador = (await GET(HK, "pacote", geral, { ano: "2027" })).body.resultado;
-  ok(JSON.stringify(doContador).includes("50000"), "no pacote do contador, o \"Saldo anterior\" conta hoje como entrada do ano (a tarefa de janeiro decide se separa)", doContador);
+  ok(JSON.stringify(doContador.receitas).includes("50000") && doContador.saldoAnterior === 0, "no pacote do contador, a \"Outra entrada\" é receita, mesmo com esse motivo: o separado é o tipo \"Saldo anterior\" (#339)", doContador);
   r = await POST(HC, "entrada", geral, entradaDe(UMA, "2027-01-01"));
   ok(r.status === 409, "com janeiro fechado, a entrada com o dia 01/01 é recusada: tem de ser num mês aberto", r.body);
   fim("e2e-338 (o Financeiro inteiro com os centros zerados)");

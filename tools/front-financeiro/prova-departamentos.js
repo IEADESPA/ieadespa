@@ -138,13 +138,13 @@ module.exports = async function provarDepartamentos(f) {
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila")].find((x) => x.textContent.includes("aluguel do ônibus")).querySelectorAll(".val.verm, .val.sai").length === 2),
     "geral: o negativo do saldo e a saída em vermelho");
   let ca = await cartao(s.page);
-  ok(ca === "Lançar uma entrada: União de Mocidade É Uma entrada Uma saída O tipo da entrada* Oferta de culto Mensalidades Outra entrada Valor* R$ Dia De onde veio O comprovante Anexar o comprovante, se tiver (foto ou PDF) Lançar a entrada Lança na conta geral, no livro de União de Mocidade. Um erro se corrige com estorno, com o motivo.",
+  ok(ca === "Lançar uma entrada: União de Mocidade É Uma entrada Uma saída O tipo da entrada* Oferta de culto Mensalidades Outra entrada Saldo anterior Valor* R$ Dia De onde veio O comprovante Anexar o comprovante, se tiver (foto ou PDF) Lançar a entrada Lança na conta geral, no livro de União de Mocidade. Um erro se corrige com estorno, com o motivo.",
     "geral: o cartão de lançar (o r21-caixa, passo 3): entrada ou saída, o tipo, o valor, o dia, de onde veio e o comprovante", ca);
   ok((await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]').value)) === "2027-01-15"
     && (await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]').max)) === "2027-01-15", "geral: o dia começa em hoje, e depois de hoje não dá");
   // as recusas na tela (nada vai ao servidor)
   await clicarTexto(s.page, "Lançar a entrada");
-  ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." && !posts(s, "entrada").length, "geral: sem o tipo da entrada, a recusa na tela e nada ao servidor");
+  ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada." && !posts(s, "entrada").length, "geral: sem o tipo da entrada, a recusa na tela e nada ao servidor");
   await clicarTexto(s.page, "Outra entrada");
   ok((await cartao(s.page)).includes("De onde veio*"), "geral: \"outra entrada\": de onde veio fica obrigatório");
   await digitarNo(s.page, '#financeiroRaiz input[inputmode="decimal"]', "150,00");

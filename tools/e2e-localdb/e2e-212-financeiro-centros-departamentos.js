@@ -120,7 +120,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${SEC_NOVA}`);
   // a 213 a 215 da 2ª leva (T1 do portão de 09/12): desde a 2ª leva o lançar e o estornar consultam a trava do mês fechado (finTravaMes, a
   // FinMesesFechamento da 215); o deploy aplica todas, em ordem. Até a 218 (o I3 do portão da #159): o saldo das congregações lê a FinMesesAcertos
-  for (const n of [213, 214, 215, 216, 217, 218, 235, 236, 237]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [213, 214, 215, 216, 217, 218, 235, 236, 237, 239]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
 
   const UCA = await centroDe("UCADESPA"), UMA = await centroDe("UMADESPA"), USA = await centroDe("USADESPA"), UHA = await centroDe("UHADESPA");
   const MISSOES = await centroDe("SEMIADESPA"), ACAO = await centroDe("ACAO_DA_FE"), EBD = await centroDe("EBD"), FAMILIA = await centroDe("FAMILIA");
@@ -299,9 +299,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     antes = await retrato();
     const n0 = guardadas.length;
     r = await entrada(geral, { centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00" });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
     r = await saida(geral, { centro: UMA, valor: "120,00", descricao: "lanche", comprovante: arq(PNG, "nota.png") });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
     ok((await retrato()) === antes && guardadas.length === n0, "na produção, nada gravado e nenhuma foto guardada");
   }
   AMB.ehHomologacao = async () => true;
@@ -310,7 +310,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     [{ categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
     [{ centro: TESOURO, categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
     [{ centro: SEC_NOVA, categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
-    [{ centro: UMA, valor: "300,00" }, "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra."],
+    [{ centro: UMA, valor: "300,00" }, "Escolha o tipo da entrada: oferta de culto, mensalidades, outra ou saldo anterior."],
     [{ centro: UMA, categoria: "OFERTA_CULTO", valor: "-300,00" }, "Digite o valor da entrada, como 300,00."],
     [{ centro: UMA, categoria: "OUTRA", valor: "300,00" }, "Diga de onde veio a entrada."],
     [{ centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00", descricao: "x".repeat(301) }, "A descrição passa de 300 letras."],
@@ -344,7 +344,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const diaAnterior = `${anterior.slice(0, 8)}15`;
   r = await entrada(geral, { centro: EBD, categoria: "OUTRA", valor: "80,00", dia: diaAnterior, descricao: "venda de revistas" });
   const anteriorVale = !(hoje >= ABERTURA && diaAnterior < ABERTURA);
-  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.",
+  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.",
     `o mês anterior (${diaAnterior}): ${anteriorVale ? "vale" : "o de 2026 não vale"}`, r.body);
   const E3 = anteriorVale ? Number(r.body.id) : null;
   r = await saida(geral, { centro: UMA, valor: "4.000,00", descricao: " aluguel do ônibus do congresso ", comprovante: arq(PNG, "recibo ônibus.png") });

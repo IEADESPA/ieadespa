@@ -280,7 +280,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rr) return rr;
     const rc = caixa.responder(metodo, u, corpo);
     if (rc) return rc;
-    const rs = saldos.responder(metodo, u);
+    const rs = saldos.responder(metodo, u, corpo);
     if (rs) return rs;
     const rd = departamentos.responder(metodo, u, corpo);
     if (rd) return rd;

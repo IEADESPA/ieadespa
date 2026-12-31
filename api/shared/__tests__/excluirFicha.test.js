@@ -33,6 +33,7 @@ describe("o que sai junto e o que segura a ficha", () => {
       ["VinculosFamiliares", "MembroParenteId"], ["Notificacoes", "DestinatarioMembroId"], ["PushInscricoesMembro", "MembroId"], ["CarteirinhasQr", "MembroId"],
       ["CarteirinhasImpressas", "MembroId"], ["CarteirinhasPedidos", "MembroId"]]) expect(X.saiJunto(t, c)).toBe(true);
   });
+  test("a linha da importação, que guarda o nome e o número, sai com a ficha (#340)", () => expect(X.saiJunto("ImportacoesMembrosLinhas", "MatriculaFinal")).toBe(true));
   test("o que a pessoa fez para os outros não sai: segura a ficha", () => {
     expect(X.saiJunto("SenhasPessoa", "DefinidaPorMembroId")).toBe(false);
     expect(X.saiJunto("CpfLeituras", "LidoPor")).toBe(false);
@@ -67,6 +68,10 @@ describe("a menor matrícula vaga (#342): o que a consulta diz", () => {
     expect(id).toBe(7);
     expect(texto).toMatch(/Situacao = N'CONCLUIDA'/);
     expect(texto).toMatch(/Situacao = N'IMPORTANDO'/);
+  });
+  test("com linhas da planilha que faltaram e a importação delas por fazer, ainda não vale a menor vaga", async () => {
+    const { texto } = await consulta();
+    expect(texto).toMatch(/Estado = N'FORA' AND l\.Problemas = N'NAO_TERMINOU'/);
   });
   test("pula o número que está numa planilha em prévia ou importando", async () => {
     const { texto } = await consulta();

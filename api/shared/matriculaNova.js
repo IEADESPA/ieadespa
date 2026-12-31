@@ -3,7 +3,8 @@
 // #342 (30/12/2026): depois da importação concluída, a pessoa nova recebe a MENOR matrícula VAGA (nunca usada, ou de uma ficha juntada ou excluída, a #341);
 // sem vaga no meio, a próxima do fim. Quem saiu do rol continua com a ficha, então o número dele não fica vago. Antes da importação, e com uma importação
 // andando, vale a regra de cima (é por ela que a própria importação numera quem veio sem matrícula). E nunca sai um número que esteja numa planilha em
-// prévia ou importando: ele já tem dono.
+// prévia ou importando: ele já tem dono. A importação que parou e a rotina encerrou apaga os números de quem faltou (só ficam os nomes): até a importação só
+// deles, também vale a regra de cima, para um número baixo daquela planilha não ir para outra pessoa.
 // #143 (10/12/2026): quem cria a ficha calcula o número DENTRO da própria transação, debaixo da trava de aplicação TRAVA_MATRICULA_NOVA (sp_getapplock, dona a
 // transação, solta no commit): vários cadastros no mesmo instante saem um de cada vez, cada um com o seu número, sem erro. Os dois caminhos (o "Cadastrar" e o
 // aceite da fila) pegam esta trava DEPOIS da trava do nome (dadosUnicosDb), sempre nessa ordem, para um nunca esperar o outro em roda. A chave primária
@@ -23,6 +24,8 @@ async function proximaMatricula(rq) {
     )
     SELECT CASE WHEN EXISTS (SELECT 1 FROM ImportacoesMembros i WHERE i.Situacao = N'CONCLUIDA')
         AND NOT EXISTS (SELECT 1 FROM ImportacoesMembros i WHERE i.Situacao = N'IMPORTANDO')
+        AND NOT EXISTS (SELECT 1 FROM ImportacoesMembrosLinhas l WHERE l.Estado = N'FORA' AND l.Problemas = N'NAO_TERMINOU'
+          AND NOT EXISTS (SELECT 1 FROM ImportacoesMembros r WHERE r.Situacao = N'CONCLUIDA' AND r.ImportacaoId <> l.ImportacaoId))
       THEN (SELECT MIN(n) FROM vaga)
       ELSE COALESCE(
         (SELECT MIN(l.MembroId) FROM MatriculasLivres l WHERE NOT EXISTS (SELECT 1 FROM ocupada o WHERE o.n = l.MembroId)),

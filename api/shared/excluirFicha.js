@@ -36,7 +36,9 @@ const SAI_JUNTO = [
   ["Notificacoes", ["DestinatarioMembroId"]], ["NotificacaoPreferencias", ["MembroId"]], ["PushInscricoesMembro", ["MembroId"]], ["ComunicacaoEntregas", ["MembroId"]],
   ["FichasPendencias", ["MembroId", "OutroMembroId"]], ["VinculosFamiliares", ["MembroId", "MembroParenteId"]],
   ["CarteirinhasPedidos", ["MembroId"]], ["CarteirinhasImpressas", ["MembroId"]], ["CarteirinhasQr", ["MembroId"]],
-  ["ConquistasDesbloqueadas", ["MembroId"]], ["ConquistasEventos", ["MembroId"]], ["CpfLeituras", ["MembroId"]]
+  ["ConquistasDesbloqueadas", ["MembroId"]], ["ConquistasEventos", ["MembroId"]], ["CpfLeituras", ["MembroId"]],
+  // a linha da planilha de onde a ficha veio guarda o nome e o número: sem ela, quem receber o número não conta como importado (o total fica no resumo)
+  ["ImportacoesMembrosLinhas", ["MatriculaFinal"]]
 ];
 const DONO = new Map(SAI_JUNTO);
 const saiJunto = (tabela, coluna) => (DONO.get(tabela) || []).includes(coluna);

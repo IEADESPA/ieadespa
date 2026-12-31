@@ -77,6 +77,10 @@ async function apagar(rq, ids) {
   const r = await rq().input("ids", sql.NVarChar(sql.MAX), lista).query(`
     INSERT INTO SessoesRevogadas (SessaoId) OUTPUT INSERTED.SessaoId SELECT s.SessaoId FROM SessoesAtivas s WHERE s.MembroId IN ${DAS_FICHAS};
     DELETE FROM SessoesRevogadas WHERE EncerradaEm < DATEADD(DAY, -1, SYSUTCDATETIME());
+    -- quem a importação deu como possível repetida de uma destas deixa de ser (o número pode ir para outra pessoa)
+    UPDATE o SET RepetidaLinha = NULL FROM ImportacoesMembrosLinhas o JOIN ImportacoesMembrosLinhas e ON e.ImportacaoId = o.ImportacaoId AND e.Linha = o.RepetidaLinha
+      WHERE e.MatriculaFinal IN ${DAS_FICHAS};
+    UPDATE ImportacoesMembrosLinhas SET RepetidaMembro = NULL WHERE RepetidaMembro IN ${DAS_FICHAS};
     ${X.SAI_JUNTO.map(([t, donos]) => {
     const das = donos.map((d) => `${q(d)} IN ${DAS_FICHAS}`).join(" OR ");
     // a entrega de um comunicado não se apaga (o gatilho da 150): perde o nome, como na guarda e na exclusão da LGPD

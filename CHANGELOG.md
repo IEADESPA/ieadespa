@@ -8,7 +8,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Excluir a ficha de quem já tinha saído (#341):** quem veio na planilha e já não era do ministério sai do sistema em poucos toques, na ficha
   da pessoa ("Excluir a ficha") ou de uma vez só para várias, em Pessoas ("Excluir várias"). Só a Secretaria Geral e o Presidente, com a senha e o motivo, e
-  só até 31/01/2027. Os dados são apagados e a matrícula fica livre. Quem tem dízimo, cargo ou termo no sistema não sai: a tela diz o porquê.
+  só até 31/01/2027. Os dados são apagados, também o nome na lista da importação, e a matrícula fica livre. Quem tem dízimo, cargo ou termo no sistema não sai: a tela diz o porquê.
   Quem sai da igreja daqui em diante não se exclui: sai do rol, com o nome no registro.
 - **A matrícula nova é a menor vaga (#342):** depois da importação, a pessoa cadastrada recebe o menor número que ninguém usa. A matrícula de
   quem saiu do rol não vai para outra pessoa.

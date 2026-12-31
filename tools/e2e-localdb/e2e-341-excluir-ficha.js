@@ -286,6 +286,58 @@ async function principal() {
   const [esperou] = await pendente;
   ok(esperou.status === 409 && await existe(934145), "o cargo sendo gravado naquele instante: a exclusão espera e recusa", esperou);
 
+  console.log("== quem veio completo na planilha, com o endereço (#340, migração 513), e a importação que parou no meio ==");
+  const imp340 = require(path.join(API, "shared/importacaoMembrosDb"));
+  const quemImporta = { membroId: GERAL };
+  await concluida(false);
+  const nums = await L.vagas(4), RUA = "Travessa da Prova E2E341";
+  const planilha = ["MATRÍCULA;NOME;IGREJA;NASCIMENTO;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA;RUA;NÚMERO;BAIRRO;CIDADE;UF;CEP",
+    ...["Amós Completo", "Bento Completo", "Celso Faltou", "Davi Faltou"].map((n, i) =>
+      `${nums[i]};${n} E2E341;${CONG};01/01/198${i};EM COMUNHÃO;10/05/2010;BATISMO;${RUA};12;Centro;Cidade Exemplo;PA;68515000`)].join("\r\n");
+  const importar = async (extra, tamanho) => {
+    const pv = await imp340.criarPrevia(pool, quemImporta, { nomeArquivo: "e2e341.csv", texto: planilha, ...extra });
+    const naPrevia = await proxima();
+    const cf = await imp340.confirmar(pool, quemImporta, pv.importacaoId);
+    const noMeio = await proxima();
+    const lote = cf.sucesso ? await imp340.importarLote(pool, quemImporta, pv.importacaoId, { tamanho }) : cf;
+    return { id: pv.importacaoId, naPrevia, noMeio, lote, mensagem: pv.mensagem || lote.mensagem };
+  };
+  const primeira = await importar({}, 2);
+  ok(primeira.lote.sucesso && primeira.lote.importadas === 2 && await existe(nums[0]) && !(await existe(nums[2])), "a importação parou no meio: dois entraram, dois faltam", primeira);
+  await q("UPDATE ImportacoesMembros SET UltimoLoteEm = DATEADD(day, -60, SYSUTCDATETIME()) WHERE ImportacaoId = @i", { i: primeira.id });
+  await imp340.aplicarRetencao(pool);
+  ok(await escalar("SELECT Situacao FROM ImportacoesMembros WHERE ImportacaoId = @i", { i: primeira.id }) === "CONCLUIDA", "e a rotina a encerrou, com a lista de quem faltou");
+  const comResto = await proxima();
+  const resto = await importar({ resto: true }, 200);
+  ok(![primeira.naPrevia, primeira.noMeio, comResto, resto.naPrevia, resto.noMeio].some((n) => nums.includes(n)), "da prévia ao fim da importação de quem faltou, nenhum número da planilha é dado a outra pessoa",
+    { nums, dados: [primeira.naPrevia, primeira.noMeio, comResto, resto.naPrevia, resto.noMeio] });
+  ok(resto.lote.concluida === true && await existe(nums[2]) && await existe(nums[3]), "quem faltou entrou com o número dele", resto);
+  ok(await proxima() === await menorVaga(), "e daí em diante vale a menor vaga");
+  const A = nums[0];
+  const veio = await um("SELECT SituacaoMembro, Endereco, Logradouro FROM MembroReferencia WHERE MembroId = @a", { a: A });
+  ok(veio.SituacaoMembro === "EM_COMUNHAO" && veio.Logradouro === RUA && Number(await escalar("SELECT COUNT(*) FROM FichasPendencias WHERE MembroId = @a AND Situacao = N'RESOLVIDA'", { a: A })) === 1,
+    "a ficha entrou completa, com o endereço", veio);
+  const linhaA = Number(await escalar("SELECT Linha FROM ImportacoesMembrosLinhas WHERE MatriculaFinal = @a AND ImportacaoId = @i", { a: A, i: primeira.id }));
+  await q("UPDATE ImportacoesMembrosLinhas SET RepetidaLinha = @l, RepetidaMembro = @a WHERE MatriculaFinal = @b", { l: linhaA, a: A, b: nums[1] });   // a outra, dada como possível repetida desta
+  // onde o texto aparece no banco inteiro: todas as colunas de texto de todas as tabelas
+  const textos = await q("SELECT o.name AS t, c.name AS c FROM sys.tables o JOIN sys.columns c ON c.object_id = o.object_id JOIN sys.types y ON y.user_type_id = c.user_type_id WHERE y.name IN ('nvarchar', 'varchar') AND (c.max_length = -1 OR c.max_length >= 20)");
+  const onde = async (texto) => (await q(textos.map(({ t, c }) => `SELECT N'${t}.${c}' AS o WHERE EXISTS (SELECT 1 FROM dbo.[${t}] WHERE [${c}] LIKE @x)`).join(" UNION ALL "), { x: `%${texto}%` })).map((l) => l.o).sort();
+  const antesA = await onde("Amós Completo");
+  ok(antesA.includes("MembroReferencia.Nome") && antesA.includes("ImportacoesMembrosLinhas.Nome"), `o nome dela está na ficha e na linha da importação (${textos.length} colunas olhadas)`, antesA);
+  const saiA = await excluir("geral", [A]);
+  ok(saiA.status === 200 && !(await existe(A)), "a ficha completa da importação sai", saiA.body);
+  ok((await onde("Amós Completo")).length === 0, "e o nome não fica em lugar nenhum do banco, nem na trilha, nem na lista da importação", await onde("Amós Completo"));
+  const oBento = await um("SELECT RepetidaLinha, RepetidaMembro FROM ImportacoesMembrosLinhas WHERE MatriculaFinal = @b", { b: nums[1] });
+  ok(oBento.RepetidaLinha === null && oBento.RepetidaMembro === null, "quem era a possível repetida dela deixa de ser", oBento);
+  const rel = await imp340.estado(pool), listaImp = await imp340.listar(pool, primeira.id);
+  ok(rel.sucesso && listaImp.sucesso && !JSON.stringify(listaImp).includes("Amós"), "o resultado e a lista da importação continuam abrindo, sem ela");
+  hojeFalso = "2027-01-10";
+  const herdeira = await cadastrar("Herdeira do Número E2E341", cong);
+  const dela = await um("SELECT * FROM MembroReferencia WHERE MembroId = @a", { a: A });
+  ok(herdeira.body.membro && herdeira.body.membro.membroId === A && !JSON.stringify(dela).includes(RUA) && dela.Cep == null, "a pessoa nova recebe o número, sem o endereço da outra", [herdeira.body.mensagem, dela && dela.Endereco]);
+  const depoisRel = await imp340.estado(pool);
+  ok(JSON.stringify(depoisRel.retrato.porArea) === JSON.stringify(rel.retrato.porArea), "e não conta como pessoa que veio na importação", [rel.retrato.porArea, depoisRel.retrato.porArea]);
+
   console.log("== o tempo de um lote cheio ==");
   await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro) SELECT TOP (${X.MAXIMO}) 935000 + ROW_NUMBER() OVER (ORDER BY (SELECT 1)), CONCAT(N'Lote E2E341 ', ROW_NUMBER() OVER (ORDER BY (SELECT 1))), ${cong}, N'ATIVO', N'ARROLAMENTO' FROM sys.objects`);
   const ids = Array.from({ length: X.MAXIMO }, (_, i) => 935001 + i);

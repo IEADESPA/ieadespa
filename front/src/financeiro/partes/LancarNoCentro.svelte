@@ -142,7 +142,7 @@
   .arquivo:focus-within { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
   .arquivo :global(svg) { color: var(--sv-suave); }
   .arquivo .nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .arquivo .nome.vazio { color: var(--sv-suave); }
+  .arquivo .nome.vazio { color: var(--sv-suave); white-space: normal; line-height: 1.15; }
   .escondido { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
   button.ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
     justify-content: center; gap: 8px; }

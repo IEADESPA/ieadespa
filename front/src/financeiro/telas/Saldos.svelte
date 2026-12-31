@@ -454,6 +454,7 @@
   .ex-cab h2 { flex: 1; }
   .ex-cab span { font-size: 12px; color: var(--sv-suave); }
   .ex-caixas { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+  .com-acao { padding-top: 4px; padding-bottom: 4px; }
   .com-acao .oq .s { white-space: normal; }
   .riscada .t, .riscada .val:not(.dir:last-child) { text-decoration: line-through; color: var(--sv-suave); }
   .link { border: 0; background: none; padding: 0; color: var(--sv-link); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

@@ -138,7 +138,7 @@ export const totalDoResultado = (r: Pick<ResultadoDoPeriodo, "superavit">): { ro
   ({ rotulo: r.superavit >= 0 ? "Superávit do período" : "Déficit do período", valor: emReais(Math.abs(r.superavit)) });
 /** #339: a linha do saldo anterior, à parte do superávit; null quando não há */
 export const linhaDoSaldoAnterior = (r: Pick<ResultadoDoPeriodo, "saldoAnterior">): { rotulo: string; valor: number } | null =>
-  (r.saldoAnterior ? { rotulo: "Saldo anterior (o que já havia; não é receita)", valor: r.saldoAnterior } : null);
+  (r.saldoAnterior ? { rotulo: "Saldo anterior (não é receita)", valor: r.saldoAnterior } : null);
 export const AVISO_DO_RESUMO = { forte: "Fica fora do pacote o que ainda não está no sistema:",
   texto: "os gastos das congregações com os 40% delas, os extratos, os comprovantes e o patrimônio. O contador recebe essa parte por fora." } as const;
 

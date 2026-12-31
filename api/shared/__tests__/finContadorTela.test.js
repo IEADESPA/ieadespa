@@ -127,7 +127,7 @@ describe("a Tesouraria Geral: o resumo que abre ao mandar (perfil resumo)", () =
   test("o total: superávit ou déficit do período", () => {
     expect(json(T.totalDoResultado(RESULTADO))).toEqual({ rotulo: "Superávit do período", valor: "R$ 44.003,00" });
     // #339: o saldo anterior à parte do superávit; sem ele, a linha não aparece
-    expect(json(T.linhaDoSaldoAnterior({ ...RESULTADO, saldoAnterior: 85000 }))).toEqual({ rotulo: "Saldo anterior (o que já havia; não é receita)", valor: 85000 });
+    expect(json(T.linhaDoSaldoAnterior({ ...RESULTADO, saldoAnterior: 85000 }))).toEqual({ rotulo: "Saldo anterior (não é receita)", valor: 85000 });
     expect([T.linhaDoSaldoAnterior({ ...RESULTADO, saldoAnterior: 0 }), T.linhaDoSaldoAnterior(RESULTADO)]).toEqual([null, null]);
     expect(json(T.totalDoResultado({ ...RESULTADO, superavit: -12345 }))).toEqual({ rotulo: "Déficit do período", valor: "R$ 123,45" });
   });

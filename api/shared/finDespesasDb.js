@@ -201,7 +201,7 @@ async function area(pool, congregacoes, mes) {
   const lista = congregacoes.map((cg) => {
     const x = contas.get(cg.id) || {};
     const caixa = ext.get(cg.id).saldo;
-    return { id: cg.id, nome: cg.nome, area: cg.area || null, noMes: Number(x.NoMes) || 0, esperando: Number(x.Esperando) || 0,
+    return { id: cg.id, nome: cg.nome, numero: cg.numero ?? null, area: cg.area || null, noMes: Number(x.NoMes) || 0, esperando: Number(x.Esperando) || 0,
       noPresidente: Number(x.NoPresidente) || 0, semNota: Number(x.SemNota) || 0, caixa, aRecompor: caixa < 0 ? -caixa : 0 };
   });
   return { sucesso: true, mes: doMes, congregacoes: lista };

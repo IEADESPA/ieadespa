@@ -11,6 +11,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { membrosSobDisciplina } = require("./disciplina");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -104,6 +105,22 @@ async function prepararEnderecoMembro(rq, dados, { membroId = null } = {}) {
     }
   }
   return { sucesso: true, partes, endereco: tr.montarLinhaEndereco(partes, nomeBairro) };
+}
+// #340: o mesmo para muitas fichas de uma vez (a importação), numa ida só: `enderecos` são as linhas já validadas, ou null; devolve { partes, endereco } de cada
+// uma, na mesma ordem. O bairro lido fica travado contra mudança até o fim da transação de quem chama, sem barrar a ficha que também o grava.
+async function casarBairros(rq, enderecos) {
+  const chave = (t, c, u) => JSON.stringify([t, c, u]);
+  const escritos = new Map(enderecos.filter((p) => p && p.bairroTexto).map((p) => [chave(p.bairroTexto, p.cidade, p.uf), { t: p.bairroTexto, c: p.cidade, u: p.uf }]));
+  const achados = !escritos.size ? [] : (await rq().input("bairros", sql.NVarChar(sql.MAX), JSON.stringify([...escritos.values()]))
+    .query(`SELECT j.t, j.c, j.u, b.BairroId, b.Nome, b.Cidade, b.UF FROM OPENJSON(@bairros) WITH (t NVARCHAR(150), c NVARCHAR(150), u NCHAR(2)) j
+            JOIN Bairros b WITH (REPEATABLEREAD, ROWLOCK) ON b.Ativo = 1 AND b.Nome = j.t COLLATE Latin1_General_CI_AI
+              AND b.Cidade = LTRIM(RTRIM(j.c)) COLLATE Latin1_General_CI_AI AND b.UF = j.u`)).recordset;
+  const doCatalogo = new Map(achados.map((l) => [chave(l.t, l.c, l.u), l]));
+  return enderecos.map((p) => {
+    const l = p && doCatalogo.get(chave(p.bairroTexto, p.cidade, p.uf));
+    const partes = l ? { ...p, bairroId: l.BairroId, bairroTexto: null, cidade: l.Cidade, uf: String(l.UF).trim() } : p;
+    return { partes, endereco: tr.montarLinhaEndereco(partes, l && l.Nome) };
+  });
 }
 // Revisão de 06/11/2026 — a ficha que grava um bairro da lista o trava antes de gravar a pessoa (Bairros, depois MembroReferencia: a mesma ordem do editar e do
 // juntar, então os dois não se travam um ao outro) e relê o nome, a cidade e a UF sob a trava (a linha única nunca sai com o nome de antes de uma renomeação).
@@ -202,7 +219,7 @@ async function catalogos(pool, { alcance }) {
 
 // As unidades ativas (as congregações e as Extensões), com o ponto quando há. Públicas: aparecem a todos.
 async function unidades(rq) {
-  const c = await rq().query(`SELECT CongregacaoId, Nome, Lat, Lng, ISNULL(Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes WHERE Ativa = 1`);
+  const c = await rq().query(`SELECT CongregacaoId, Nome, Lat, Lng, ISNULL(Categoria, N'CONGREGACAO') AS Categoria FROM Congregacoes WHERE Ativa = 1 ORDER BY ${ordemPorNumero("Congregacoes")}`);
   const e = await rq().query(`SELECT e.ExtensaoId, e.Nome, e.Lat, e.Lng, c.Nome AS MaeNome FROM ExtensoesTenda e
                               JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1`);
   return [
@@ -449,7 +466,7 @@ async function marcarPontoExtensao(pool, { dados, por, alcance }) {
 async function extensoesDoMapa(pool, { alcance }) {
   const r = await pool.request().query(`
     SELECT e.ExtensaoId, e.Nome, e.Lat, e.Lng, e.Endereco, e.Bairro, e.Cidade, e.UF, c.Nome AS MaeNome FROM ExtensoesTenda e
-    JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY c.Nome, e.Nome`);
+    JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   return r.recordset.filter((l) => veTudo(alcance) || cobre(alcance, l.MaeNome)).map((l) => ({
     extensaoId: l.ExtensaoId, nome: l.Nome, maeNome: l.MaeNome, lat: num(l.Lat), lng: num(l.Lng),
     endereco: [l.Endereco, l.Bairro, l.Cidade && l.UF ? `${l.Cidade}/${l.UF}` : l.Cidade].filter(Boolean).join(" — ") || null,
@@ -589,7 +606,7 @@ async function simulacao(pool, { alcance, hoje = hojeBrasilia() }) {
   const r = await rq().query(`
     SELECT e.ExtensaoId, e.Nome, e.CongregacaoMaeId, c.Nome AS MaeNome, CONVERT(varchar(10), e.AbertaEm, 120) AS AbertaEm, e.Lat, e.Lng, c.Lat AS MaeLat, c.Lng AS MaeLng,
            (SELECT TOP 1 p.PedidoId FROM PedidosExpansao p WHERE p.ExtensaoId = e.ExtensaoId AND p.Status IN (N'EM_PARECER', N'AGUARDANDO_CLI')) AS PedidoEmAndamento
-    FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY c.Nome, e.Nome`);
+    FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId WHERE e.Ativa = 1 ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   const extensoes = r.recordset.filter((l) => veTudo(alcance) || cobre(alcance, l.MaeNome)).map((l) => ({
     extensaoId: l.ExtensaoId, nome: l.Nome, congregacaoMaeId: l.CongregacaoMaeId, maeNome: l.MaeNome, abertaEm: l.AbertaEm, lat: num(l.Lat), lng: num(l.Lng),
     maeLat: num(l.MaeLat), maeLng: num(l.MaeLng), pedidoEmAndamento: l.PedidoEmAndamento || null
@@ -618,12 +635,11 @@ async function simulacao(pool, { alcance, hoje = hojeBrasilia() }) {
     }).sort(ordemDaSimulacao)
   };
 }
-// A ordem da simulação: quem atende tudo primeiro, depois quem atende mais; as que não dá para avaliar daqui vão por último; no empate, pela Mãe e pelo nome.
+// A ordem da simulação: quem atende tudo primeiro, depois quem atende mais; as que não dá para avaliar daqui vão por último; no empate, a ordem em que vieram (o número da Mãe e o nome).
 function ordemDaSimulacao(a, b) {
   const fim = (x) => Number(x.avaliacao.situacao === "NAO_AVALIAVEL");
   const tudo = (x) => Number(x.avaliacao.situacao === "ATENDE_TUDO");
-  return (fim(a) - fim(b)) || (tudo(b) - tudo(a)) || ((b.avaliacao.atendidos || 0) - (a.avaliacao.atendidos || 0))
-    || a.maeNome.localeCompare(b.maeNome, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR");
+  return (fim(a) - fim(b)) || (tudo(b) - tudo(a)) || ((b.avaliacao.atendidos || 0) - (a.avaliacao.atendidos || 0));
 }
 
 async function listarCriterios(pool) {
@@ -668,7 +684,7 @@ module.exports = {
   SELECT_PARTES_MEUS: SELECT_PARTES, bairrosParaEscolher, gravarComBairroTravado, travarBairroDaFicha, SO_MEMBROS, MINIMO_DIZIMISTAS_PARA_MOSTRAR,
   SO_GERAL, catalogos, mapa, listarBairros, criarBairro, editarBairro, ativarBairro, juntarBairros, marcarPontoExtensao, extensoesDoMapa, mudarRaio,
   listarCriterios, criarCriterio, editarCriterio, apagarCriterio, simulacao, medidasDasExtensoes, dadosDoTitular, atosDoTitular,
-  prepararEnderecoMembro, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
+  prepararEnderecoMembro, casarBairros, entradasEndereco, linhasDiantedaLinhaLegada, SET_ENDERECO, COLUNAS_ENDERECO, VALORES_ENDERECO, partesDaLinha, iso,
   // o mapa da Estrutura (F9, shared/estruturaMapaDb.js) liga os escritos à mão e refaz a linha única com a mesma regra
   recomporMembrosDoBairro
 };

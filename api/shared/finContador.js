@@ -83,6 +83,8 @@ const COLUNA = { ENTRADA: "entrada", SAIDA: "saida", RATEIO: "entreCentros", REP
 const NOME_DO_TIPO = { ENTRADA: "Entrada", SAIDA: "Saída", RATEIO: "Rateio", REPASSE: "Repasse ao centro", ABERTURA: "Saldo de abertura", ACERTO: "Acerto da reabertura" };
 const tipoDoMovimento = (x) => (x.tipo === "ESTORNO" ? `Estorno de ${(NOME_DO_TIPO[x.estornoDe] || "movimento").toLowerCase()}` : NOME_DO_TIPO[x.tipo] || x.tipo);
 const tipoReal = (x) => (x.tipo === "ESTORNO" ? x.estornoDe : x.tipo);
+/** o saldo de abertura e o estorno dele (#313): o que havia antes do ano, nunca movimento do período */
+const ehDaAbertura = (x) => tipoReal(x) === "ABERTURA";
 
 /** #159: o relatório refeito no novo fechamento de um mês reaberto. linhas: [{ id, congregacaoId, congregacao, mes, dia, dizimos, ofertas,
  *  dizimosRecibo, ofertasRecibo }] (cada linha do acerto, com os dízimos e as ofertas refeitos e os dos recibos do mês). Devolve os acertos do
@@ -163,7 +165,7 @@ function razao({ centros, movimentos, saldosAntes }) {
   const r = [];
   for (const cc of centros) {
     const doCentro = movimentos.filter((x) => x.centroId === cc.id)
-      .sort((a, b) => (a.tipo === "ABERTURA" ? 0 : 1) - (b.tipo === "ABERTURA" ? 0 : 1) || (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+      .sort((a, b) => (ehDaAbertura(a) ? 0 : 1) - (ehDaAbertura(b) ? 0 : 1) || (ehDaAbertura(a) ? a.id - b.id : 0) || (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
     const saldoInicial = saldosAntes.get(cc.id) || 0;
     if (!doCentro.length && !saldoInicial) continue;
     let saldo = saldoInicial;
@@ -182,8 +184,8 @@ function balancetes({ meses, repasses, despesas, movimentos, centros, saldosAnte
   return meses.map((mes) => {
     // o acerto da reabertura (#159) vai com o mês do relatório refeito, como o repasse
     const doMes = { repasses: repasses.filter((x) => x.mes === mes), despesas: despesas.filter((x) => x.mes === mes),
-      movimentos: movimentos.filter((x) => x.tipo !== "ABERTURA" && mesDe(x.dia) === mes), acertos: acertos.filter((x) => x.mes === mes) };
-    const ate = movimentos.filter((x) => mesDe(x.dia) <= mes || x.tipo === "ABERTURA");
+      movimentos: movimentos.filter((x) => !ehDaAbertura(x) && mesDe(x.dia) === mes), acertos: acertos.filter((x) => x.mes === mes) };
+    const ate = movimentos.filter((x) => mesDe(x.dia) <= mes || ehDaAbertura(x));
     const saldos = razao({ centros, movimentos: ate, saldosAntes }).map((z) => ({ centro: z.centro, saldo: z.saldoFinal }));
     return { mes, resultado: resultado(doMes), saldos };
   });
@@ -226,6 +228,6 @@ function validarMandar(ano, hoje) {
 const repasseNoPacote = (rep, fechados) => fechados.has(mesDaAuditoria({ tipo: "REPASSE", mes: rep.mes, retratoMes: rep.retratoMes || null }, fechados));
 
 module.exports = {
-  PRIMEIRO_ANO, ITENS_ANOTADOS, ultimoDiaUtil, prazos, anoPedido, anoPadrao, mesesDoAno, ateMes, situacaoDoPacote,
+  ehDaAbertura, PRIMEIRO_ANO, ITENS_ANOTADOS, ultimoDiaUtil, prazos, anoPedido, anoPadrao, mesesDoAno, ateMes, situacaoDoPacote,
   diario, resultado, razao, balancetes, validarEscritorio, validarAnotacao, validarMandar, repasseNoPacote, acertosDoPacote
 };

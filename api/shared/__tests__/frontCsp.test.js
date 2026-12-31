@@ -382,9 +382,15 @@ if (typeof describe === "function") {
       expect(ler("completar-cadastro.js")).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
     });
 
-    test("service-worker: cache novo (v154, a #227 com a #211 e a #295), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("as listas das chaves de acesso leem o objeto que a rota manda ({ sucesso, chaves } e { sucesso, lideres }), e não uma lista (#320)", () => {
+      for (const [arquivo, funcao] of [["script.js", "carregarChavesAcesso"], ["modulos/permissoes.js", "carregarChavesAcessoAdminAcao"]]) {
+        const codigo = ler(arquivo), i = codigo.indexOf(`async function ${funcao}(`);
+        expect(codigo.slice(i, i + 900)).toContain('jsonDaTela(res, c, "objeto")');
+      }
+    });
+    test("service-worker: cache novo (v189, a reunião da Diretoria e do Conselho com quem está no cargo pela Estrutura, #227; antes, a v184, #330, os Totais da área, a v183, a Fila de cadastros com o descarte de vários do site, #338, a v182, a exclusão da ficha, #341, a v181, o bloco pela metade na entrega, #316, e a saída do Excluir congregação, #333, a v178, a importação com a situação e o endereço, #340, a v175, sem a tela dos Saldos de abertura, e a v173, o pacote de 30/12: #326, #329, #332, #333, #334, #325, #319, #317, #313, #316, #323, #327, #328 e #322), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
-      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v154";/);
+      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v189";/);
       expect(sw).not.toMatch(/"\/svelte\//);
       const casca = JSON.parse(/const ARQUIVOS_SHELL = (\[[^\]]*\]);/.exec(sw)[1]);
       expect(casca).toEqual(expect.arrayContaining(["/index.html", "/eventos.js", "/script.js", "/style.css", ...MODULOS.map(m => "/" + m)]));

@@ -20,6 +20,7 @@ const acessoPeloCargo = require("./acessoPeloCargo");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { gerarMatriz, matrizParaSvg } = require("./certificadoQr");
 const { mascararCpf } = require("./fichaMembro");
+const { porNumero } = require("./ordemCongregacoes");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const quandoIso = (v) => (v instanceof Date ? v.toISOString() : v ? String(v) : null);
@@ -218,6 +219,8 @@ async function aceitarNoBalcao(pool, visao, termoId, senha, aparelho, hoje) {
 
 // ---------- a secretaria: os termos do alcance (r34-area; o mesmo para o local e a Geral) ----------
 // os grupos das pílulas de r34-area: a diretoria da área, os dirigentes, as diretorias locais e as outras funções com acesso (EBD, departamentos)
+// o lugar do termo, para a ordem: a congregação pelo número dela; a área, pelo da área
+const lugarDoTermo = (t) => ({ numero: t.congNumero, nome: t.lugar.nome });
 const GRUPO = (t) => (t.lugar.tipo === "AREA" ? "AREA" : t.modeloChave === "DIRIGENTE" ? "DIRIGENTE" : t.modeloChave === "OUTRAS" ? "OUTRAS" : "LOCAL");
 // Sem o ano pedido, as listas trazem o de hoje e o que vem: o termo de quem foi posto em dezembro para 01/01 já se aceita e se assina antes da virada (#256).
 async function listaDoNivel(pool, visao, hoje, anoPedido) {
@@ -238,8 +241,7 @@ async function listaDoNivel(pool, visao, hoje, anoPedido) {
   const termos = r.recordset.map(mapear);
   // a ordem: primeiro a diretoria da área, depois os dirigentes, depois as diretorias locais; dentro, pelo número da congregação e pelo cargo
   const pesoGrupo = { AREA: 0, DIRIGENTE: 1, LOCAL: 2, OUTRAS: 3 };
-  termos.sort((a, b) => a.ano - b.ano || pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || (a.congNumero ?? 9999) - (b.congNumero ?? 9999)
-    || String(a.lugar.nome).localeCompare(String(b.lugar.nome), "pt-BR", { numeric: true }) || a.termoId - b.termoId);
+  termos.sort((a, b) => a.ano - b.ano || pesoGrupo[GRUPO(a)] - pesoGrupo[GRUPO(b)] || porNumero(lugarDoTermo(a), lugarDoTermo(b)) || a.termoId - b.termoId);
   const lista = termos.map((t) => ({ ...resumoDoTermo(t), grupo: GRUPO(t), pdf: regras.podeBaixarPdf(t, eu) }));
   const numeros = {
     termos: lista.length,
@@ -289,8 +291,8 @@ async function loteDoAssinante(pool, membroId, hoje, anoPedido) {
   const r = await pool.request().input("ano", sql.SmallInt, ano).input("anoAte", sql.SmallInt, anoPedido || ano + 1)
     .query(`${SELECT_TERMO} WHERE t.Ano BETWEEN @ano AND @anoAte AND em.EncerradoEm IS NULL`);
   const termos = r.recordset.map(mapear);
-  termos.sort((a, b) => String(a.areaNome || "").localeCompare(String(b.areaNome || ""), "pt-BR", { numeric: true })
-    || (a.lugar.tipo === "AREA" ? -1 : 0) - (b.lugar.tipo === "AREA" ? -1 : 0) || (a.congNumero ?? 9999) - (b.congNumero ?? 9999) || a.termoId - b.termoId);
+  termos.sort((a, b) => porNumero({ nome: a.areaNome }, { nome: b.areaNome })
+    || (a.lugar.tipo === "AREA" ? -1 : 0) - (b.lugar.tipo === "AREA" ? -1 : 0) || porNumero(lugarDoTermo(a), lugarDoTermo(b)) || a.termoId - b.termoId);
   const meu = (t) => (papel === "PRESIDENTE" ? t.presidenteEm : t.secretarioEm);
   const lista = termos.map((t) => ({
     termoId: t.termoId, ano: t.ano, pessoa: t.pessoaNome, rotulo: t.rotulo, onde: onde(t), areaId: t.areaId, area: t.areaNome || "Sem área", grupo: GRUPO(t),

@@ -78,10 +78,10 @@ export function notaDoRecibo(r: Recibo): string {
   if (r.referente === "MES_POSTERIOR") partes.push(`mês posterior: soma em ${nomeDoMes(r.mesSoma)}`);
   return partes.join(" · ");
 }
-/** "05/01 · recibo nº 70.064 · bloco 1.401" e, no notebook, a nota */
+/** "05/01 · recibo nº 70.064" e, no notebook, a nota */
 export function linhaDoRecibo(r: Recibo, celular: boolean): string {
   const nota = celular ? "" : notaDoRecibo(r);
-  return `${diaCurto(r.dia)} · recibo nº ${numeroPapel(r.folha)}${r.bloco !== null ? ` · bloco ${numeroPapel(r.bloco)}` : ""}${nota ? ` · ${nota}` : ""}`;
+  return `${diaCurto(r.dia)} · recibo nº ${numeroPapel(r.folha)}${nota ? ` · ${nota}` : ""}`;
 }
 export const iconeDoRecibo = (r: Recibo): "celular" | "recibo" => (r.forma === "PIX" ? "celular" : "recibo");
 

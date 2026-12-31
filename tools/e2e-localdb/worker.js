@@ -36,7 +36,9 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // o termo de posse (e2e-436): dois "Salvar o modelo" ao mesmo tempo com o mesmo cargo
   termos: "EstruturaTermos/index.js",
   // a Carta de Recomendação (e2e-103, #241): os pedidos juntos da mesma pessoa
-  minhasCartas: "SolicitarCarta/index.js" };
+  minhasCartas: "SolicitarCarta/index.js",
+  // o departamento reativado ao mesmo tempo, com o centro de custo (e2e-212, #313): spec.catalogo
+  catalogos: "GestaoCatalogos/index.js" };
 (async () => {
   const pool = await obterPool();                      // a ponte já está de pé e conectada
   const espera = () => spec.t0 - Date.now();
@@ -68,7 +70,7 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   const t = spec.token;
   const token = t.tipo === "PIN" ? PIN(t.membroId) : t.tipo === "GERAL" ? GERAL(t.membroId, t.permissoes) : LIDER(t.membroId, t.permissoes, t.escopo, t.nivel);
   if (espera() > 0) await new Promise((r) => setTimeout(r, espera()));
-  const r = await chamar(h, { acao: spec.acao, id: spec.id, metodo: spec.metodo || "POST", token, corpo: spec.corpo, headers: spec.headers || {} });
+  const r = await chamar(h, { acao: spec.acao, id: spec.id, catalogo: spec.catalogo, metodo: spec.metodo || "POST", token, corpo: spec.corpo, headers: spec.headers || {} });
   // `flags`: os indicadores que as corridas do check-in conferem (código errado, travada, divergente...), sem o resto da resposta (nunca o código).
   const flags = {}; for (const k of ["codigoErrado", "travada", "divergente", "aguardaLideranca", "retirada", "aprovada", "negada", "jaEstava", "termoMudou"]) if (r.body && r.body[k] !== undefined) flags[k] = r.body[k];
   process.stdout.write("@@RESULTADO@@" + JSON.stringify({ status: r.status, mensagem: r.body && r.body.mensagem, flags, body: r.body && r.body.sucesso !== undefined ? { sucesso: r.body.sucesso } : null }) + "\n");

@@ -1,5 +1,7 @@
 // Os tipos do módulo Estrutura (o que a rota api/Estrutura devolve).
 
+import type { FichaBase } from "../comum/arrolamento";
+
 export type Nivel = "local" | "area" | "geral";
 export type Tom = "verm" | "ouro" | "verde";
 
@@ -104,6 +106,8 @@ export interface AlvoPosse {
   readonly inicio?: string;
   /** #255: o ano que vem já tem alguém: o "Começa em" vem com hoje */
   readonly jaPosto?: boolean;
+  /** #325, só na Geral (o cargo dá o acesso sem termo): quem já foi posto e quando começa; o "Começa em" nunca vem com hoje */
+  readonly proximo?: { readonly texto: string; readonly inicio: string };
 }
 
 /** quem pode tomar posse (GET estrutura/candidatos) */
@@ -120,7 +124,11 @@ export interface Candidato {
   readonly podeAPartirDe: string | null;
   /** a frase da recusa, a mesma do servidor no "Dar a posse" */
   readonly aindaNaoPode: string | null;
+  /** #325: veio da planilha e a ficha ainda não está completa: completa-se ali mesmo, antes de pôr no cargo */
+  readonly completar?: boolean;
 }
+/** #325: o que falta na ficha da pessoa escolhida (GET estrutura/candidatos/{membroId}), para quem completa cadastro; para os outros, a quem pedir */
+export type FichaACompletar = { readonly pode: true; readonly ficha: FichaBase } | { readonly pode: false; readonly motivo: string };
 /** a resposta do "Dar a posse" (POST estrutura/mandatos) */
 export interface PosseFeita {
   readonly mandatoId: number;
@@ -492,9 +500,10 @@ export interface ModeloSalvo {
   readonly chave: string; readonly nome: string; readonly quemUsa: string; readonly cargos: readonly string[]; readonly aceitos: number; readonly ano: number;
 }
 
-/** os módulos que um cargo pode ter no perfil (os três do lançamento) e as despesas da congregação (#137: "despesas" cadastra, "despesas_ver" só vê;
+/** #330: "fin_totais" são só os totais do Financeiro (quanto entrou e saiu por mês), no lugar do "financeiro", só nos cargos da área.
+ *  os módulos que um cargo pode ter no perfil (os três do lançamento) e as despesas da congregação (#137: "despesas" cadastra, "despesas_ver" só vê;
  *  um ou outro, só nos cargos da congregação e da área) */
-export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura" | "despesas" | "despesas_ver";
+export type ModuloDoPerfil = "membros" | "financeiro" | "estrutura" | "fin_totais" | "despesas" | "despesas_ver";
 export type NivelDoCargo = "CONGREGACAO" | "AREA" | "GERAL";
 /** o perfil de acesso de um cargo (r36-perfis; só a Geral): GET /api/estrutura/perfis. `pessoas`: quantas estão no cargo hoje. */
 export interface PerfilDoCargo {
@@ -512,7 +521,9 @@ export interface QuemTemOCargo {
   readonly cargo: { readonly cargoId: number; readonly nome: string };
   readonly pessoas: readonly { readonly mandatoId: number; readonly nome: string; readonly rotulo: string; readonly lugar: string; readonly numero: number | null; readonly valendo: boolean | null; readonly espera?: true;
     /** #271: quem foi posto e ainda não começou (o dia), e se quem vê pode tirar */
-    readonly comeca?: string; readonly podeTirar?: true }[];
+    readonly comeca?: string; readonly podeTirar?: true;
+    /** #325: o cargo da Geral que acaba em 31/12: pôr o nome do ano que vem */
+    readonly porONovo?: AlvoPosse }[];
 }
 /** POST /api/estrutura/perfis/{cargoId} */
 export interface PerfilSalvo { readonly mudou: boolean; readonly sessoesEncerradas: number; readonly cargo: PerfilDoCargo }

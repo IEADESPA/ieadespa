@@ -11,6 +11,7 @@
 //   POST /api/pre-cadastros/{id}/completar  { campos:{…}, versao, naoERepeticao?, responsavelConfirmado? }  — a secretaria local (ou a Geral) completa; sem pendência, entra
 //   POST /api/pre-cadastros/{id}/aceitar    { versao, naoERepeticao?, responsavelConfirmado? }                — idem, sem mudar campo (só as confirmações)
 //   POST /api/pre-cadastros/{id}/descartar  { motivo, versao }
+//   POST /api/pre-cadastros/varios/descartar { itens: [{ id, versao }], motivo }  — até 200 dos que vieram pelo site, de uma vez (#338)
 // Fora do escopo = a mesma resposta de "não existe". O professor/líder que lançou NÃO fica sabendo por que um pré-cadastro parou (um CPF repetido revelaria que a
 // pessoa já é da Igreja): ele vê só "na fila da secretaria" e os campos que faltam.
 const auth = require("../shared/auth");
@@ -76,6 +77,13 @@ module.exports = async function (context, req) {
     if (origem === "LIDER") return responder(context, 200, { preCadastroId: id, ...resultadoParaQuemLancou(r) });
     const l = await pdb.lerPreCadastro(() => pool.request(), id);
     return responder(context, 200, { sucesso: true, preCadastroId: id, situacao: r.situacao, matricula: r.matricula || null, preCadastro: pdb.mapear(l, visao) });
+  }
+
+  // ---- descartar vários de uma vez, os que vieram pelo site (#338): POST /api/pre-cadastros/varios/descartar { itens: [{ id, versao }], motivo } ----
+  if (idBruto === "varios" && acao === "descartar" && visao) {
+    const r = await pdb.descartarVarios(pool, visao, { itens: corpo.itens, por: eu, motivo: corpo.motivo });
+    if (!r.sucesso) return responder(context, r.conflito ? 409 : r.proibido ? 403 : 200, { sucesso: false, mensagem: r.mensagem });
+    return responder(context, 200, { sucesso: true, descartados: r.descartados, ficaram: r.ficaram });
   }
 
   // ---- completar, aceitar, descartar (a secretaria local da congregação do pré-cadastro, ou a Geral) ----

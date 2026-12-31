@@ -24,6 +24,7 @@ const { desfazerTransacao } = require("../shared/transacao");
 const { round2 } = require("../shared/tesouraria");
 const { mesReferenciaValido, idOpcional, obterTrava } = require("../shared/financeiroSeguro");
 const { REPASSE_DO_DISTRITO } = require("../shared/distritos");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 // v9.3 — o repasse das congregações de um Distrito ativo por decreto da CLI, nos meses do período dele, é do Distrito (Regimento Art. 126-N, I: ele retém 100% e
 // repassa só o Dízimo Institucional): não entra no malote da Sede.
@@ -38,7 +39,7 @@ async function buscarPendentes(executor) {
     WHERE f.Status = 'REPASSADO'
       AND NOT EXISTS (SELECT 1 FROM RateioGeralItens ri WHERE ri.FechamentoId = f.FechamentoId)
       AND NOT ${REPASSE_DO_DISTRITO("f", "c")}
-    ORDER BY f.MesReferencia, c.Nome
+    ORDER BY f.MesReferencia, ${ordemPorNumero("c")}
   `);
   return result.recordset;
 }
@@ -89,7 +90,7 @@ module.exports = async function (context, req) {
     const itens = await pool.request().input("id", sql.Int, id).query(`
       SELECT ri.FechamentoId AS fechamentoId, c.Nome AS congregacaoNome, ri.MesReferenciaCongregacao AS mesReferenciaCongregacao, ri.Valor AS valor
       FROM RateioGeralItens ri JOIN Congregacoes c ON c.CongregacaoId = ri.CongregacaoId
-      WHERE ri.RateioGeralId = @id ORDER BY c.Nome
+      WHERE ri.RateioGeralId = @id ORDER BY ${ordemPorNumero("c")}
     `);
     const r = rateio.recordset[0];
     context.res = {

@@ -89,8 +89,8 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [] 
     }
     if (e.tipo === "abertura") {
       saldo += e.x.valor;
-      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "conferido pelo Conselho Fiscal",
-        detalheLocal: "conferido pelo Conselho Fiscal", valor: e.x.valor, saldo });
+      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "lançado pela Tesouraria Geral",
+        detalheLocal: "lançado pela Tesouraria Geral", valor: e.x.valor, saldo });
     } else if (e.tipo === "pix") {
       saldo += e.x.valor;
       linhas.push({ tipo: "pix", de: e.dia, ate: e.dia, titulo: "Pix na conta geral", n: e.x.n, valor: e.x.valor, saldo });
@@ -167,9 +167,9 @@ function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   return { id, nome, naGeral: e.saldo, comEla, sub: falta ? FALTOU : u.curto, falta, ultimo: u.longo,
     obs: falta ? FALTOU : atrasado ? "relatório atrasado em aberto" : "", ultimoDia: ultima ? ultima.ate : "" };
 }
-/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate pelo nome */
+/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate na ordem em que vieram (a do número, #332) */
 function ordenarLista(itens) {
-  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : a.nome.localeCompare(b.nome, "pt-BR")));
+  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : 0));
 }
 
 /** a fixa nos 3 números da Geral (#217, centavos): a paga saiu da conta geral, adiantada pela Geral; a coberta por um repasse saiu do que é das

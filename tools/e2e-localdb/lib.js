@@ -33,6 +33,12 @@ async function importacaoConcluida() {
     INSERT INTO ImportacoesMembros (Situacao, NomeArquivo, HashArquivo, CriadaPor, ConfirmadaEm, ConfirmadaPor, ConcluidaEm, Resumo)
     VALUES (N'CONCLUIDA', N'semeada-pelo-roteiro.csv', REPLICATE('0', 64), 1, SYSUTCDATETIME(), 1, SYSUTCDATETIME(), N'{"semeadaPeloRoteiro":true}')`);
 }
+/** #342: os k menores números vagos (a pessoa nova recebe sempre o primeiro, depois da importação concluída) */
+async function vagas(k) {
+  const usadas = new Set((await q("SELECT MembroId FROM MembroReferencia")).map((l) => l.MembroId)), livres = [];
+  for (let n = 1; livres.length < k; n++) if (!usadas.has(n)) livres.push(n);
+  return livres;
+}
 const um = async (t, p) => (await q(t, p))[0];
 const escalar = async (t, p) => { const l = await um(t, p); return l ? Object.values(l)[0] : null; };
 
@@ -53,8 +59,8 @@ function shimEncerrar() { try { sql.__encerrar(); return true; } catch { return 
 
 const contexto = (ligado) => ({ bindingData: ligado || {}, log: { error() { }, info() { }, warn() { }, verbose() { } } });
 // Chama o handler REAL como o HTTP faria: a query string chega SEMPRE em texto.
-async function chamar(handler, { acao, id, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
-  const ctx = contexto({ acao, ...(id !== undefined ? { id: String(id) } : {}) });
+async function chamar(handler, { acao, id, catalogo, metodo = "GET", query = {}, corpo, token, headers = {} } = {}) {
+  const ctx = contexto({ acao, ...(id !== undefined ? { id: String(id) } : {}), ...(catalogo ? { catalogo } : {}) });
   const qs = {};
   for (const [k, v] of Object.entries(query)) qs[k] = v == null ? v : String(v);
   const h = { ...headers }; if (token) h["x-auth-token"] = token;
@@ -136,4 +142,4 @@ async function aplicarMigracao(numero) {
 // A virada do Financeiro (shared/finLancamentos.js, jaNoSaldoDeAbertura): o LocalDB dos roteiros não tem "homolog" no nome, então é a PRODUÇÃO, onde
 // nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
 
-module.exports = { aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };
+module.exports = { aplicarMigracao, naLiderancaDe, termoHashDo, LIXO, retrato, fuzz, API, sql, auth, q, importacaoConcluida, vagas, um, escalar, ok, fim, chamar, GET, POST, sessao, GERAL, LIDER, PIN, IP_PUBLICO, hojeBr, obterPool, falhasLista, shimEncerrar, path };

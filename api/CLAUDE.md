@@ -7,8 +7,10 @@ As rotas do sistema de gestão (`/api/...`), publicadas junto com o `app/` no St
 - **Uma pasta por rota** (~236): `<Rota>/function.json` (método e caminho) + `<Rota>/index.js` (o handler). O
   comentário do alto de cada `index.js` diz a versão, a regra e o caminho.
 - **`shared/`** (~165 módulos): as regras de negócio reaproveitadas. As que mais aparecem:
+  - `ordemCongregacoes.js`: a ordem de TODA lista de congregações e de áreas, pelo número (`ordemPorNumero("c")` no SQL, `porNumero` no JS; #332).
+    O teste `ordemCongregacoesGuarda` acusa um `ORDER BY` pelo Nome; na tela, a mesma regra está em `front/src/comum/ordem.ts`;
   - `db.js` (o `mssql` com `SQL_CONNECTION_STRING`), `auth.js` (sessão, senha, permissões, `exigirTitular`,
-    `exigirFatorRecente` = confirmação reforçada 428; `financeiro_ver` vale como `financeiro` só em GET e HEAD, #142),
+    `exigirFatorRecente` = confirmação reforçada 428; `financeiro_ver` vale como `financeiro` só em GET e HEAD, #142; `financeiro_totais`, do pastor de área, só na rota `FinTotaisArea`, que só soma, #330),
     `escopo.js` e `escopoRotas.js` (o que cada nível alcança:
     congregação, área... até o Geral), `auditoria.js` (`AuditLog`), `entrada.js`;
   - `<tema>.js` (a regra pura) + `<tema>Db.js` (as consultas), por módulo.

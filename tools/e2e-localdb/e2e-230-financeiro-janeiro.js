@@ -2,10 +2,10 @@
 // março de 2027, porque precisam de um mês anterior já aberto (issue #152): eles não provam janeiro, quando o mês anterior é dezembro de 2026, que já
 // está no saldo de abertura. Este anda pela linha do tempo, na PRODUÇÃO (o banco sem "homolog" no nome):
 //   30/12/2026, 31/12 às 22h30 (já 01/01 em UTC), 01/01/2027 às 00h10 e às 9h, 15/01, 31/01 às 22h30 (já 01/02 em UTC) e 03/02.
-// Base: cenario-200, com as migrações 207 a 219 e a 235 aplicadas aqui:
+// Base: cenario-200, com as migrações 207 a 219, a 235 e a 237 aplicadas aqui:
 //   E2E_INSTANCIA=psc7 E2E_BANCO=ieadespa_x E2E_CS='Server=(localdb)\psc7;Database=ieadespa_x;Integrated Security=true' BASE=cenario-200 bash rodar.sh roteiro e2e-230-financeiro-janeiro.js
 // Cobre: os blocos entregues em dezembro; nada de 2026 entra; a planilha, o Pix do membro, o lançar, o repasse, o recibo, o caixa, a virada em Pix, o
-// saldo de abertura e os votos, o extrato, a área e "Minhas contribuições" em janeiro; a folha "mês posterior"; o fechamento de janeiro em fevereiro.
+// saldo de abertura, o extrato, a área e "Minhas contribuições" em janeiro; a folha "mês posterior"; o fechamento de janeiro em fevereiro.
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-30T15:00:00Z");
 const L = require("./lib");
@@ -34,16 +34,15 @@ const ANA = 7900201, BRUNO = 7900202, CF_ANA = 7900911, CF_PAULO = 7900912, CF_S
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const FOTO = { tipo: "image/png", base64: PNG };
 const PDF = { tipo: "application/pdf", base64: Buffer.from("%PDF-1.4\n% planilha de mentira do fechamento de 2026\n%%EOF").toString("base64"), nome: "planilha-2026.pdf" };
-const DE_2026 = "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.";
+const DE_2026 = "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.";
 
 // as sessões vencem em horas, e o relógio pula dias: uma sessão nova a cada data
-let geral, local, area, conselheiro;
+let geral, local, area;
 function irPara(iso, rotulo) {
   RELOGIO.fixar(iso);
   geral = GERAL(TESOUREIRO_GERAL, ["financeiro"]);
   local = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]);
   area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");
-  conselheiro = (id) => LIDER(id, ["conselho_fiscal"], ["Central E2E"]);
   console.log(`== ${rotulo} (hoje em Belém: ${hojeBr()}) ==`);
 }
 const linha = (folha, tipo, forma, valor, membroId, extra = {}) => ({ folha, referente: "ESTE_MES", tipo, forma, valor, ...(membroId ? { pessoa: { membroId } } : {}), ...extra });
@@ -61,7 +60,7 @@ const centro = async (filtro) => Number(await escalar(`SELECT CentroCustoId FROM
 const financeiroVazio = async () => Number(await escalar("SELECT (SELECT COUNT(*) FROM FinLancamentos) + (SELECT COUNT(*) FROM FinRepasses) + (SELECT COUNT(*) FROM FinDizimosDigitais) + (SELECT COUNT(*) FROM FinRelatoriosMes)")) === 0;
 
 (async () => {
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235]) await L.aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 237]) await L.aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137)
 
   irPara("2026-12-30T15:00:00Z", "30/12/2026: os blocos chegam e são entregues antes da virada");
   let r = await POST(HB, "lote", geral, { serie: 2027, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -127,11 +126,8 @@ const financeiroVazio = async () => Number(await escalar("SELECT (SELECT COUNT(*
   const TESOURO = await centro("Codigo = N'GERAL_TESOURO'"), CC_VILA = await centro(`Tipo = 'CONGREGACAO' AND CongregacaoId = ${VILA_NOVA}`);
   for (const [nome, cc, valor] of [["o Tesouro Geral", TESOURO, "48.320,00"], ["Vila Nova", CC_VILA, "2.450,00"]]) {
     r = await POST(HC, "lancar", geral, { centro: cc, valor, sinal: "POSITIVO", comprovante: PDF });
-    const id = r.body.id;
-    ok(r.status === 201 && (await POST(HC, "votar", conselheiro(CF_ANA), { id, voto: "CONFIRMA" })).status === 200, `${nome}: o saldo de abertura lançado e o 1º voto`, r.body);
-    r = await POST(HC, "votar", conselheiro(CF_PAULO), { id, voto: "CONFIRMA" });
-    ok(r.status === 200 && r.body.situacao === "VALE" && (await escalar(`SELECT CONVERT(char(10), DataMovimento, 23) FROM FinMovimentosCentro WHERE CentroCustoId = ${cc} AND Tipo = 'ABERTURA'`)) === "2027-01-01",
-      `${nome}: 2 de 3, vale, com o movimento em 01/01/2027`, r.body);
+    ok(r.status === 201 && (await escalar(`SELECT CONVERT(char(10), DataMovimento, 23) FROM FinMovimentosCentro WHERE CentroCustoId = ${cc} AND Tipo = 'ABERTURA'`)) === "2027-01-01",
+      `${nome}: o saldo de abertura lançado já vale, com o movimento em 01/01/2027`, r.body);
   }
   r = await salvar("2027-01-10", [linha(70054, "DIZIMO", "ESPECIE", "40,00", ANA)]);
   ok(r.status === 200, "lançar no dia 10/01", r.body);

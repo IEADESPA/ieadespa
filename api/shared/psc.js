@@ -24,6 +24,7 @@ const { desfazerTransacao } = require("./transacao");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, relogioBrasiliaSql } = require("./dataBrasilia");
 const { cancelarDelegacoes } = require("./delegacoes");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NIVEIS = [1, 2, 3, 4, 5];
 const STATUS_AVALIACAO = ["RASCUNHO", "ENVIADA", "VALIDADA", "HOMOLOGADA"];
@@ -669,7 +670,7 @@ async function listarAvaliacoes(pool, { ano, congregacaoId, status, nomesCongreg
   if (congregacaoId) { request.input("c", sql.Int, Number(congregacaoId)); where += " AND a.CongregacaoId = @c"; }
   if (status && STATUS_AVALIACAO.includes(status)) { request.input("status", sql.NVarChar(12), status); where += " AND a.Status = @status"; }
   const escopo = filtroPorNomes(request, "c.Nome", nomesCongregacoesPermitidas);
-  const r = await request.query(`${comTop(SELECT_AVALIACAO)} WHERE ${where}${escopo.sql} ORDER BY a.Ano DESC, c.Nome`);
+  const r = await request.query(`${comTop(SELECT_AVALIACAO)} WHERE ${where}${escopo.sql} ORDER BY a.Ano DESC, ${ordemPorNumero("c")}`);
   const itens = (escopo.emMemoria ? r.recordset.filter(x => nomesCongregacoesPermitidas.includes(x.CongregacaoNome)) : r.recordset);
   return { itens: itens.slice(0, LIMITE_LISTA_SQL).map(x => mapearAvaliacao(x, { hoje, parametros })), truncado: itens.length > LIMITE_LISTA_SQL };
 }
@@ -1147,7 +1148,7 @@ async function montarPainel(pool, { ano, nomesCongregacoesPermitidas, hoje = hoj
     SELECT c.CongregacaoId, c.Nome, c.Categoria, c.AreaId, a.Nome AS AreaNome,
            CASE WHEN ${condicaoAnoCobravel("c")} THEN 1 ELSE 0 END AS Cobravel
     FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-    WHERE c.Ativa = 1 ORDER BY c.Nome
+    WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}
   `)).recordset.filter(c => !nomesCongregacoesPermitidas || nomesCongregacoesPermitidas.includes(c.Nome));
 
   const avaliacoes = (await pool.request().input("ano", sql.SmallInt, anoNum).query(`

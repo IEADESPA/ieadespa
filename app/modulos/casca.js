@@ -285,13 +285,22 @@ document.addEventListener("click", (ev) => {
 }, true);
 
 // ---- o CAMINHO na barra do topo (v10.5: "Expansão › Missões › Envios") ----
+// #319: para onde vai o ← do alto. No celular, o "voltar" que a tela diz; no tablet com o menu aberto, onde os links do caminho não cabem (style.css),
+// também o último link do caminho que leva a outro lugar (na primeira tela do módulo não há para onde voltar)
+let voltarDoAltoCasca = null;
 function atualizarTrilhaCasca() {
   const trilha = document.getElementById("trilhaCasca");
   if (!trilha) return;
   // as telas Svelte dizem o caminho delas (ponteSvelteCasca().trilha)
   const externa = trilhaExternaValendo();
-  atualizarVoltarCelularCasca();
-  if (externa) { desenharTrilhaExternaCasca(trilha, externa); return; }
+  if (externa) {
+    const link = externa.partes.slice(0, -1).filter((p) => typeof p.ir === "function" && !p.aqui).pop();
+    voltarDoAltoCasca = externa.voltar || (link ? link.ir : null);
+    atualizarVoltarCelularCasca();
+    desenharTrilhaExternaCasca(trilha, externa);
+    return;
+  }
+  voltarDoAltoCasca = null;
   const partes = [];   // [rótulo, ação ou null]
   const titulo = (document.getElementById("tituloModulo") || {}).textContent || "";
   const mod = typeof moduloAtual !== "undefined" && moduloAtual && typeof MODULOS !== "undefined" ? MODULOS[moduloAtual] : null;
@@ -301,6 +310,8 @@ function atualizarTrilhaCasca() {
     const aba = grupo ? grupo.querySelector(".btn-aba.ativo .rotulo") : null;
     if (aba) partes.push([aba.textContent.trim(), null]);
     const abaBtn = grupo ? grupo.querySelector(".btn-aba.ativo") : null;
+    const primeira = document.getElementById(`aba${capitalize(primeiraAbaDoModulo(moduloAtual))}`);
+    if (primeira && primeira.style.display === "none") voltarDoAltoCasca = () => irTrilhaCasca("modulo", moduloAtual);
     const sub = abaBtn && abaBtn.nextElementSibling && abaBtn.nextElementSibling.classList.contains("submenu-aba") ? abaBtn.nextElementSibling.querySelector(".btn-subaba.ativo .rotulo") : null;
     if (sub) partes.push([sub.textContent.trim(), null]);
     else if (titulo && !aba) partes.push([titulo, null]);
@@ -308,9 +319,13 @@ function atualizarTrilhaCasca() {
     const sub = typeof subAbaMeupainelAtual !== "undefined" ? subAbaMeupainelAtual : "perfil";
     const parte = parteDoMenuAgora();
     const raiz = { vida: ["Minha vida na igreja", "minhavida"], perfil: ["Meu Perfil", "meuperfil"], trabalho: ["Meu trabalho", "trabalho"] }[parte];
-    if (raiz && raiz[1] !== sub && !(parte === "trabalho" && !temTrabalhoCasca())) partes.push([raiz[0], ["sub", raiz[1]]]);
+    if (raiz && raiz[1] !== sub && !(parte === "trabalho" && !temTrabalhoCasca())) {
+      partes.push([raiz[0], ["sub", raiz[1]]]);
+      voltarDoAltoCasca = () => irTrilhaCasca("sub", raiz[1]);
+    }
     partes.push([titulo || "Início", null]);
   }
+  atualizarVoltarCelularCasca();
   // nomes repetidos em seguida (ex.: o módulo e a única aba dele com o mesmo nome) aparecem uma vez só
   const limpas = partes.filter((p, i) => p[0] && (i === 0 || p[0].toLowerCase() !== partes[i - 1][0].toLowerCase()));
   trilha.innerHTML = limpas.map((p, i) => {
@@ -372,7 +387,14 @@ document.addEventListener("keydown", (ev) => {
   }
   if (ev.key === "Escape") {
     const algumAberto = ["painelBuscaGlobal", "painelNotificacoes"].some((id) => { const p = document.getElementById(id); return p && p.style.display !== "none"; });
-    if (algumAberto) { ev.preventDefault(); fecharPaineisLado(); }
+    if (algumAberto) {
+      ev.preventDefault();
+      const daBusca = painelBusca && painelBusca.contains(document.activeElement);
+      fecharPaineisLado();
+      // onde a busca é a lupa, o foco volta a ela (#319)
+      const lupa = document.getElementById("btnBuscaCelular");
+      if (daBusca && lupa && lupa.offsetParent !== null) lupa.focus();
+    }
     return;
   }
   if (ev.key === "Enter" && painelBusca && painelBusca.style.display !== "none" && ev.target && ev.target.id === "campoBuscaLado") {
@@ -651,8 +673,8 @@ function desenharMeuPerfilCasca(jaCarregado) {
       ${linhaPerfil("Telefone", tel, linkPerfil("dados", "Trocar"))}
       <div class="perfil-acoes">${linkPerfil("vinculos", "Minha família")}${linkPerfil("lgpd", "Meus dados (LGPD)")}</div>
     </section>
-    <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">chave do aparelho e senha</p>
-      ${lideranca ? linhaPerfil("Chave deste aparelho", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> entra com a digital ou o rosto` : "nenhuma ainda", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
+    <section class="perfil-cartao" data-qual="seguranca" data-on-click="abrirCartaoPerfilCasca" data-args-click="${argsAttr("seguranca")}"><h2>${iconeSvg("chave", 20)}Segurança</h2><p class="perfil-resumo-cel">senha e chave de acesso</p>
+      ${lideranca ? linhaPerfil("Chave de acesso", chaves === null ? esperando : chaves ? `<span class="chip-casca chip-emdia">Ativa</span> confirma com a digital ou o rosto` : "opcional", linkPerfil("seguranca", chaves ? "Ver" : "Cadastrar")) : ""}
       ${linhaPerfil("Senha", "••••••••", linkPerfil("seguranca", "Trocar"))}
       ${lideranca ? linhaPerfil("Chaves cadastradas", chaves === null ? esperando : String(chaves), linkPerfil("seguranca", "Ver")) : ""}
     </section>
@@ -845,13 +867,13 @@ function irTrilhaExternaCasca(i) {
   const p = t && t.partes[Number(i)];
   if (p && typeof p.ir === "function") p.ir();
 }
-// o ← do topo no celular (as telas de dentro de um módulo Svelte)
+// o ← do topo: no celular, só nas telas de dentro de um módulo Svelte ("com-voltar"); no tablet com o menu aberto, no lugar dos links do caminho (#319)
 function atualizarVoltarCelularCasca() {
   const t = trilhaExternaValendo();
   const btn = document.getElementById("btnVoltarCelular");
   const painel = document.getElementById("cxPainelConteudo");
   const com = !!(t && typeof t.voltar === "function");
-  if (btn) btn.hidden = !com;
+  if (btn) btn.hidden = !voltarDoAltoCasca;
   if (painel) {
     painel.classList.toggle("com-voltar", com);
     // a Minha vida em Svelte tem as pílulas dela (Linha do tempo, Dados...): no celular, uma fileira só, como em Membros
@@ -859,8 +881,7 @@ function atualizarVoltarCelularCasca() {
   }
 }
 function voltarCelularCasca() {
-  const t = trilhaExternaValendo();
-  if (t && typeof t.voltar === "function") t.voltar();
+  if (voltarDoAltoCasca) voltarDoAltoCasca();
 }
 function ponteSvelteCasca(contexto) {
   return {
@@ -868,7 +889,8 @@ function ponteSvelteCasca(contexto) {
     pedir: (url, opcoes) => fetchProtegido(url, opcoes || {}),
     sessao: () => ({
       matricula: String(authMatricula || ""), nome: String(authNome || ""), permissoes: Array.isArray(authPermissoes) ? authPermissoes.slice() : [],
-      geral: !!authGeral, nivel: authNivel || null, congregacao: (membroCasca && membroCasca.congregacao) || null
+      geral: !!authGeral, permissoesGerais: Array.isArray(authPermissoesGerais) ? authPermissoesGerais.slice() : null, nivel: authNivel || null, nivelFinanceiro: (typeof authNivelFinanceiro !== "undefined" && authNivelFinanceiro) || null,
+      congregacao: (membroCasca && membroCasca.congregacao) || null
     }),
     icones: ICONES_CASCA,
     avisar: (texto, tipo) => mostrarToast(String(texto || ""), tipo === "erro" ? "erro" : "sucesso"),
@@ -984,6 +1006,10 @@ function abrirMembrosCasca(rota) {
     return;
   }
   abrirMembrosSvelte(rota || null);
+}
+// abrir Finanças já numa tela (#317, a busca do alto); entrarModulo sai também da aba antiga "financeiro", que é do mesmo módulo
+function abrirFinancasCasca(rota) {
+  comTransicaoCasca(() => { entrarModulo("financeiro"); abrirFinanceiroSvelte(rota); });
 }
 // a MINHA VIDA (rodada 10, versão final): a minha ficha no alto da página da casca; o resto da página (compromissos, o que é meu) continua embaixo
 let minhaVidaSvelteMontada = false;

@@ -39,11 +39,9 @@
   .feita .fio { background: var(--sv-ok); }
   /* no celular, só o nome da etapa de agora, inteiro: ele pega o espaço que precisa e, se faltar, quebra entre as palavras (nunca "Mud…",
      portão de 15/12, F-3) */
-  @media (max-width: 640px) {
-    .nome { display: none; }
-    li.agora { flex: 0 1 auto; min-width: auto; }
-    .agora .nome { display: inline; font-size: 13px; min-width: min-content; }
-    .fio { min-width: 6px; margin: 0 4px; }
-    .circ { width: 26px; height: 26px; }
-  }
+  :global(:where(.sv.celular)) .nome { display: none; }
+  :global(:where(.sv.celular)) li.agora { flex: 0 1 auto; min-width: auto; }
+  :global(:where(.sv.celular)) .agora .nome { display: inline; font-size: 13px; min-width: min-content; }
+  :global(:where(.sv.celular)) .fio { min-width: 6px; margin: 0 4px; }
+  :global(:where(.sv.celular)) .circ { width: 26px; height: 26px; }
 </style>

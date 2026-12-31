@@ -160,7 +160,6 @@ const passos = [
       });
       const hoje = new Date();
       form.dataNascimento.max = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
-      const novoId = (bytes = 12) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
       let tentativas = 0;
 
       // o texto do consentimento, como o sistema mandou (só texto, nunca HTML); "política de privacidade" vira o link da página de privacidade
@@ -175,13 +174,48 @@ const passos = [
         alvo.replaceChildren(texto.slice(0, i), link, texto.slice(i + trecho.length));
       }
 
-      // o identificador do envio: o mesmo enquanto os dados não mudam (enviar de novo depois de um "pode ser que tenha chegado" não grava dois
-      // cadastros); mudou algum dado, é outro envio
-      let envio = { assinatura: "", id: "" };
-      function idDoEnvio(dados) {
+      // o bilhete do envio (#338): o site dá um a cada abertura, e cada um é um cadastro só. A conta dele corre à parte enquanto a pessoa preenche;
+      // o aparelho que não a faz (antigo, ou lento demais) envia assim mesmo
+      let bilhete = null;
+      const contar = (b) => new Promise((pronto) => {
+        let w = null;
+        const fim = (conta) => { clearTimeout(prazo); if (w) w.terminate(); pronto(conta); };
+        const prazo = setTimeout(() => fim(null), 20000);
+        try {
+          w = new Worker("/cadastro-conta.js");
+          w.onmessage = (e) => fim(e.data);
+          w.onerror = () => fim(null);
+          w.postMessage({ selo: b.selo, partes: b.partes, bits: b.bits });
+        } catch { fim(null); }
+      });
+      const guardarBilhete = (b) => { bilhete = { texto: b.texto, pronto: performance.now() + b.esperaMs, conta: contar(b), levou: "" }; };
+      const pedirFormulario = async () => {
+        const r = await fetch("/api/quero-me-cadastrar", { headers: { Accept: "application/json" } });
+        const j = await r.json().catch(() => ({}));
+        return { r, j };
+      };
+
+      // manda os dados com o bilhete. Enquanto os dados não mudam, o bilhete é o mesmo (enviar de novo depois de um "pode ser que tenha chegado" não
+      // grava dois cadastros); mudaram depois de um envio sem resposta certa, é outro. Recusado o bilhete (venceu com a página aberta), pede outro
+      // sozinha; na terceira vez, vai sem a conta: ninguém fica sem enviar por causa dela
+      async function mandar(dados) {
         const assinatura = JSON.stringify(dados);
-        if (assinatura !== envio.assinatura) envio = { assinatura, id: novoId(16) };
-        return envio.id;
+        for (let vez = 1; ; vez++) {
+          if (!bilhete || (bilhete.levou && bilhete.levou !== assinatura)) {
+            const { r, j } = await pedirFormulario();
+            if (!r.ok || !j.bilhete) return { ok: false, j };
+            guardarBilhete(j.bilhete);
+          }
+          const conta = vez < 3 ? await bilhete.conta : null;
+          await new Promise((ok) => setTimeout(ok, Math.max(0, bilhete.pronto - performance.now())));
+          const jaTinhaIdo = bilhete.levou;
+          bilhete.levou = assinatura;
+          const r = await fetch("/api/quero-me-cadastrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...dados, bilhete: bilhete.texto, conta }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.status < 500 && !jaTinhaIdo) bilhete.levou = "";   // recusado com resposta: nada foi gravado com este bilhete
+          if (!j.refazer || vez === 3) return { ok: r.ok && j.sucesso, j };
+          bilhete = null;
+        }
       }
 
       // o sistema manda na ordem das letras (1, 10, 11, 2...); a pessoa procura pelo número
@@ -190,8 +224,7 @@ const passos = [
       async function carregar() {
         let msgServidor = "";
         try {
-          const r = await fetch("/api/quero-me-cadastrar", { headers: { Accept: "application/json" } });
-          const j = await r.json().catch(() => ({}));
+          const { r, j } = await pedirFormulario();
           const termo = j.consentimento && typeof j.consentimento.texto === "string" ? j.consentimento.texto : "";
           if (!r.ok || !Array.isArray(j.congregacoes) || !termo || !j.consentimento.versao) { msgServidor = j.mensagem || ""; throw 0; }
           versao = j.consentimento.versao;
@@ -200,6 +233,7 @@ const passos = [
           for (const c of emOrdem(j.congregacoes)) sel.add(new Option(c.area ? `${c.nome} (${c.area})` : c.nome, String(c.congregacaoId)));
           sel.disabled = false;
           form.aceito.disabled = false;
+          if (j.bilhete) guardarBilhete(j.bilhete);
           avisar("");
           document.querySelector("[data-qc-previa]").hidden = j.ambiente !== "homologacao";
         } catch {
@@ -230,11 +264,9 @@ const passos = [
           dataNascimento: form.dataNascimento.value, sexo: form.sexo.value, estadoCivil: form.estadoCivil.value,
           congregacaoId: form.congregacaoId.value, consentimento: { aceito: form.aceito.checked, versao }, site: form.site.value,
         };
-        corpo.envio = idDoEnvio(corpo);
         try {
-          const r = await fetch("/api/quero-me-cadastrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-          const j = await r.json().catch(() => ({}));
-          if (r.ok && j.sucesso) {
+          const { ok, j } = await mandar(corpo);
+          if (ok) {
             form.hidden = true;
             const pronto = document.querySelector("[data-qc-pronto]");
             pronto.querySelector("[data-qc-pronto-msg]").textContent = j.mensagem || "Recebemos o seu cadastro.";

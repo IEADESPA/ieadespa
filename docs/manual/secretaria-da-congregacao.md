@@ -13,6 +13,10 @@ Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../
 2. **Lembrar este aparelho** vem marcado: no seu celular, deixe assim e o sistema abre sem pedir a senha de novo (depois
    de 30 dias sem uso, ele pede). **Num computador que outras pessoas usam, desmarque.**
 3. O navegador oferece guardar a senha: no seu aparelho, pode aceitar.
+4. **O sino avisa quando a sua conta entra num aparelho novo**, com o dia, a hora e o tipo do aparelho. Na primeira vez que
+   você entrar com a senha depois da atualização de 30/12/2026, o aviso aparece para todo mundo: é você mesmo, não precisa
+   fazer nada. Se um dia aparecer e **não foi você**, troque a sua senha em **Meu Perfil**. O aviso lido ou arquivado num
+   aparelho novo some só nele; ele sai de vez quando você o arquiva num aparelho que já usava antes.
 
 **A primeira vez, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
 toque em **Enviar código**. Chega no e-mail da sua ficha um código de 6 números, que vale 10 minutos. Digite o código,
@@ -90,9 +94,22 @@ cartão, complete e toque em **Completar e aceitar**. Também dá para **Pedir �
 dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
+**Quem vem pelo site** ("Quero me cadastrar", quando estiver aberto) sempre espera você conferir e aceitar.
+
+- **A marca "conferir com atenção"** quer dizer que o site não conseguiu confirmar o envio. Pode ser só um celular antigo. Antes de aceitar, fale com a
+  pessoa ou com quem a conhece. Quem não tem a marca também precisa ser conferido.
+- **Vários cadastros falsos de uma vez:** toque em **Descartar vários do site** (aparece com dois ou mais do site na fila).
+  1. Toque em cada cadastro falso, ou use **Todos do site** ou **Só "conferir com atenção"** e desmarque os verdadeiros. São até 200 de cada vez.
+  2. Toque em **Descartar** e escolha o motivo: **São cadastros falsos** escreve por você, ou digite outro. Depois, toque em **Sim, descartar**.
+     Para cadastro falso, use sempre esse botão: ele abre lugar no limite do dia do site para quem é de verdade.
+  3. Se alguém mexeu num deles enquanto você olhava, ele fica na fila, e a tela diz quantos ficaram.
+- **Eles não voltam para a fila.** Por 7 dias, aparecem em **Descartados em 7 dias**, só para ler. Descartou alguém de verdade? Faça o cadastro
+  de novo pelo **Cadastro rápido**.
+- A área acompanha a fila, mas não descarta: é a secretaria da congregação, ou a Geral.
+
 ## 4. Completar o arrolamento (depois da importação)
 
-As fichas que vierem do sistema pago chegam sem a situação, a data e a forma de entrada. No **Painel**, o cartão
+Algumas fichas do sistema pago já chegam completas, com a situação, a data e a forma de entrada. As outras chegam sem isso. No **Painel**, o cartão
 **Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
 
 1. Toque na primeira ficha da lista.

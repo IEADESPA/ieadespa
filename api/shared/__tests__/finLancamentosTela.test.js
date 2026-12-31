@@ -66,7 +66,7 @@ describe("#187: por que não se lança", () => {
     expect(V.vazioDoLancar("geral", "Sede").titulo).toBe("A congregação Sede está sem bloco de recibo agora.");
   });
   test("na produção antes da virada: o dia em que se começa, na data brasileira", () => {
-    expect(V.comecoDosLancamentos("2027-01-01")).toEqual({ titulo: "Os lançamentos começam em 01/01/2027.", texto: "O que é de 2026 já está no saldo de abertura." });
+    expect(V.comecoDosLancamentos("2027-01-01")).toEqual({ titulo: "Os lançamentos começam em 01/01/2027.", texto: "O que é de 2026 não se lança aqui." });
   });
 });
 

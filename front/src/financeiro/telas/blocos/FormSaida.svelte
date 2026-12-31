@@ -1,5 +1,6 @@
-<!-- "Registrar saída" (rodada 30, "r30-blocos-saida"): a Tesouraria Geral entrega um bloco a uma congregação. Qualquer folha do bloco puxa o bloco (o
-     rastreio): a caixa verde-água diz de onde ele veio e que está na Tesouraria Geral; a vermelha, por que não pode sair. O bloco que voltou em parte
+<!-- "Registrar saída" (rodada 30, "r30-blocos-saida"): a Tesouraria Geral entrega um bloco a uma congregação. O número digitado é o do primeiro recibo em
+     branco e puxa o bloco (o rastreio); no meio do bloco, ele sai pela metade, e as folhas de antes foram usadas antes do sistema (#316, decisão dele de
+     30/12/2026). A caixa verde-água diz de onde ele veio e que está na Tesouraria Geral; a vermelha, por que não pode sair. O bloco que voltou em parte
      sai só com as folhas livres, pela primeira livre. A congregação (só as ativas), quem recebe (a liderança dela ou outra pessoa, escrita), o
      "Levado pela área" (o bloco nunca fica com a área) e a data, que já vem com hoje; quem registra é quem está entrando. O que o sistema confere
      antes de gravar aparece embaixo de cada campo, em vermelho. No celular, o cartão tem o X e os rótulos curtos; "Entregue por" vira a linha
@@ -26,7 +27,7 @@
 
   const quem = ponte().sessao().nome;
 
-  // ---- o bloco: qualquer folha dele puxa o rastreio quando a pessoa para de digitar ----
+  // ---- o bloco: o primeiro recibo em branco puxa o rastreio quando a pessoa para de digitar ----
   // svelte-ignore state_referenced_locally
   let folhaDigitada = $state(inicial ? numero(inicial) : "");
   const folhaAtual = $derived(soNumeros(folhaDigitada));
@@ -49,7 +50,7 @@
     }, 400);
     return () => clearTimeout(t);
   });
-  const caixa = $derived(rastreio ? caixaDaSaida(rastreio, celular) : null);
+  const caixa = $derived(rastreio ? caixaDaSaida(rastreio, Number(folhaAtual), celular) : null);
 
   // ---- a congregação (só as ativas) e quem recebe ----
   let congregacoes = $state.raw<readonly CongregacaoSaida[]>([]);
@@ -89,7 +90,7 @@
   async function registrar(): Promise<void> {
     if (gravando || esperando) return;
     const e = { folha: "", cong: "", pessoa: "", data: "" };
-    if (!folhaAtual) e.folha = "Informe a primeira folha do bloco.";
+    if (!folhaAtual) e.folha = "Informe o primeiro recibo em branco.";
     if (!congId) e.cong = "Escolha a congregação.";
     let quemRecebe: { membroId: number } | { nome: string } | null = null;
     if (pessoa === "outra") {
@@ -127,9 +128,9 @@
 <div class="form-saida" class:cel={celular}>
   <Quadro titulo="Registrar saída" nota="o bloco vai para uma congregação" {celular} extra={celular && onfechar ? fechar : undefined}>
     <label class="campo">
-      <span class="rot">Primeira folha do bloco<span class="obr" aria-hidden="true">*</span></span>
+      <span class="rot">Primeiro recibo em branco<span class="obr" aria-hidden="true">*</span></span>
       <span class="caixa" class:invalido={!!erros.folha}><Icone nome="busca" tam={15} traco={2} /><input type="text" inputmode="numeric" autocomplete="off" maxlength="12" required
-        placeholder="o número impresso na 1ª folha" bind:value={folhaDigitada} oninput={() => (erros.folha = "")} aria-invalid={erros.folha ? true : undefined} /></span>
+        placeholder="o número impresso no recibo" bind:value={folhaDigitada} oninput={() => (erros.folha = "")} aria-invalid={erros.folha ? true : undefined} /></span>
       {@render erro(erros.folha)}
     </label>
     {#if caixa}

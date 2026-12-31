@@ -2,7 +2,7 @@
 // do docs/processos/POP-lancamento-2027.md, pelas rotas de verdade e com o relógio de cada dia (relogio.js). As peças já têm o roteiro delas (96, 102, 500,
 // 401, 402, 430, 204, 207, 209...); aqui se prova que uma encaixa na outra. Dados de mentira: a massa realista do ensaio da importação
 // (tools/ensaio-importacao/gerar-massa.js, 300 pessoas) e "... E2E079".
-//   28/12  as duas contas de hoje entram com a chave do aparelho; o cadastro novo ainda trancado; o lote da gráfica e a chegada
+//   28/12  as duas contas de hoje entram com a senha; o cadastro novo ainda trancado; o lote da gráfica e a chegada
 //   30/12  a importação; achar a pessoa, completar a ficha, pôr no cargo com começo em 01/01, a primeira senha e o termo de posse
 //   31/12  os saldos de abertura; nada de 2026 entra no Financeiro; às 23h30 ninguém tem o acesso do cargo ainda
 //   01/01  à 0h10 o cargo já vale; cada perfil entra e faz a primeira tarefa
@@ -19,7 +19,7 @@ const fs = require("fs");
 const L = require("./lib");
 const { ok, fim, q, um, escalar, path, API } = L;
 const { chamarRota } = require("./lib-afm");
-const { novaChave, ORIGEM } = require("./lib-chave");
+const { ORIGEM } = require("./lib-chave");
 const { gerarMassa } = require("../ensaio-importacao/gerar-massa");
 const A = (f) => require(path.join(API, f));
 const semEmail = { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) };
@@ -47,24 +47,15 @@ const rota = (f, acao, token, metodo = "GET", corpo, query = {}, id) => chamarRo
 
 // ---------- a entrada, pela porta de verdade ----------
 const SENHA = (id) => `Mangueira no quintal ${id}`;
-const CHAVES = {}, COOKIE = {};
-async function aEtapaDaChave(id, r) {
-  if (!r.body || !r.body.segundoFator) return r;
-  const cadastrar = r.body.segundoFator === "cadastrar";
-  if (cadastrar) CHAVES[id] = novaChave();
-  return chamarRota("SegundoFator/index.js", { metodo: "POST", binding: { acao: cadastrar ? "cadastro" : "chave" }, headers: H(),
-    corpo: { bilhete: r.body.bilhete, resposta: cadastrar ? CHAVES[id].cadastrar(r.body.opcoes) : CHAVES[id].usar(r.body.opcoes) } });
-}
+const COOKIE = {};
 async function assinarPendentes(token) {
   for (const tipo of (token && L.auth.getSessao(token).termosPendentes) || []) token = (await chamarRota("GestaoTermos/index.js", { metodo: "POST", binding: { tipo }, token, headers: H() })).body.token;
   return token;
 }
 async function entrar(id, { lembrar = false } = {}) {
-  let r = await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: id, senha: SENHA(id), lembrar }, headers: H() });
-  const pediuChave = !!(r.body && r.body.segundoFator);
-  r = await aEtapaDaChave(id, r);
+  const r = await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: id, senha: SENHA(id), lembrar }, headers: H() });
   if (lembrar && r.headers && r.headers["Set-Cookie"]) COOKIE[id] = String(r.headers["Set-Cookie"]).split(";")[0];
-  return { r, pediuChave, token: await assinarPendentes(r.body && r.body.token) };
+  return { r, token: await assinarPendentes(r.body && r.body.token) };
 }
 const criarSenha = (id, bilhete, lembrar = false) => chamarRota("AuthCriarSenha/index.js", { metodo: "POST", corpo: { bilhete, senha: SENHA(id), lembrar }, headers: H() });
 // a primeira senha entregue pela secretaria: a provisória gerada na ficha, a entrada com ela e a senha própria
@@ -75,8 +66,7 @@ async function primeiroAcesso(tokenDaSecretaria, id, { lembrar = false } = {}) {
   if (!e.body || e.body.criarSenha !== "PROVISORIA") return { passo: "entrar com a provisória", r: e };
   const c = await criarSenha(id, e.body.bilhete, lembrar);
   if (lembrar && c.headers && c.headers["Set-Cookie"]) COOKIE[id] = String(c.headers["Set-Cookie"]).split(";")[0];
-  const f = await aEtapaDaChave(id, c);
-  return { passo: "criar a senha", r: f, token: await assinarPendentes(f.body && f.body.token) };
+  return { passo: "criar a senha", r: c, token: await assinarPendentes(c.body && c.body.token) };
 }
 const permissoes = (token) => { const s = token && L.auth.getSessao(token); return s ? [...new Set([...(s.permissoes || []), ...(s.concessoes || []).flatMap((c) => c.permissoes || [])])].sort() : []; };
 const deCargo = (token) => (((token && L.auth.getSessao(token)) || {}).concessoes || []).filter((c) => c.origem === "CARGO");
@@ -127,7 +117,7 @@ async function principal() {
 
   DIA("28/12, segunda: antes da importação", "2026-12-28T13:00:00Z");
   let pres = await entrar(PRES), exp = await entrar(EXP), r;
-  ok(pres.token && exp.token && pres.pediuChave && exp.pediuChave, "as duas contas de hoje entram com a senha e a chave do aparelho", [res(pres.r), res(exp.r)]);
+  ok(pres.token && exp.token, "as duas contas de hoje entram só com a senha", [res(pres.r), res(exp.r)]);
   for (const [quem, e] of [["Presidente", pres], ["Secretário Geral", exp]]) {
     const falta = ["pessoas", "estrutura", "permissoes", "financeiro"].filter((p) => !permissoes(e.token).includes(p));
     ok(falta.length === 0, `o papel ${quem} tem Membros, Estrutura, Permissões e Financeiro`, `falta: ${falta.join(", ")}`);
@@ -292,9 +282,9 @@ async function principal() {
   const lancados = [];
   for (const [centro, valor, sinal] of [[centros[0], "12.500,00", "POSITIVO"], [centros[1], "2.450,00", "POSITIVO"], [centros[2], "300,00", "NEGATIVO"]]) lancados.push(await rota("FinCentrosCusto", "lancar", exp.token, "POST", { centro, valor, sinal, comprovante: PDF }));
   ok(lancados.every((x) => x.status === 200 || x.status === 201), "os saldos de 31/12 se lançam no próprio dia 31, com o comprovante", lancados.map(res));
-  const saldos = (await q(`SELECT SaldoAberturaId AS id FROM FinSaldosAbertura WHERE CentroCustoId IN (${centros.join(",")}) ORDER BY SaldoAberturaId`)).map((x) => x.id);
+  ok(await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND CentroCustoId IN (${centros.join(",")})`) === 3, "e já valem, sem esperar o Conselho Fiscal (#313)");
   r = await rota("FinLancamentos", "salvar", exp.token, "POST", { congregacaoId: quatro[0].id, dia: "2026-12-31", linhas: [{ folha: 870001, referente: "ESTE_MES", tipo: "OFERTA_CULTO", forma: "ESPECIE", valor: "10,00" }] });
-  ok(r.status === 422 && /saldo de abertura/.test(r.body.mensagem), "o culto de 31/12 não entra no sistema novo: está no saldo de abertura", res(r));
+  ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "o culto de 31/12 não entra no sistema novo: o que é de 2026 não se lança aqui", res(r));
 
   if (!peloNovo) {   // o caminho de hoje para a Tesouraria Geral e o Conselho (o estudo da #227)
     r = await rota("GestaoCatalogos", undefined, pres.token, "GET");
@@ -335,8 +325,8 @@ async function principal() {
   ok(pres.token && permissoes(pres.token).includes("permissoes") && exp.token, "as duas contas da Geral continuam entrando", [res(pres.r), res(exp.r)]);
   const etg = await entrar(tg.id), ecf = [];
   for (const p of cf) ecf.push(await entrar(p.id));
-  ok(etg.pediuChave && permissoes(etg.token).includes("financeiro"), "o Tesoureiro Geral entra com a chave e vê o Financeiro", [res(etg.r), permissoes(etg.token)]);
-  ok(ecf.every((e) => e.pediuChave && permissoes(e.token).includes("conselho_fiscal")), "os 3 do Conselho Fiscal entram com a chave", ecf.map((e) => res(e.r)));
+  ok(etg.token && permissoes(etg.token).includes("financeiro"), "o Tesoureiro Geral entra com a senha e vê o Financeiro", [res(etg.r), permissoes(etg.token)]);
+  ok(ecf.every((e) => e.token && permissoes(e.token).includes("conselho_fiscal")), "os 3 do Conselho Fiscal entram com a senha", ecf.map((e) => res(e.r)));
   const epa = await entrar(pastor.id);
   ok(epa.token && permissoes(epa.token).includes("pessoas_ver") && !permissoes(epa.token).includes("pessoas"), "o pastor de área entra e só vê o cadastro", permissoes(epa.token));
 
@@ -388,11 +378,10 @@ async function principal() {
     ok(r.status === 200 && r.body.assinados > 0, `${quem}: assina de uma vez os termos aceitos (${(await prontos(e.token)).length} na lista)`, res(r));
   }
 
-  DIA("02/01, sábado: o Conselho Fiscal confere os saldos", "2027-01-02T13:00:00Z");
+  DIA("02/01, sábado: o Conselho Fiscal vê os saldos", "2027-01-02T13:00:00Z");
   for (const p of cf) p.token = (await entrar(p.id)).token;
-  const votos = [];
-  for (const id of saldos) for (const p of cf.slice(0, 2)) votos.push(await rota("FinCentrosCusto", "votar", p.token, "POST", { id, voto: "CONFIRMA" }));
-  ok(votos.every((x) => x.status === 200) && await escalar(`SELECT COUNT(*) FROM FinSaldosAbertura WHERE Situacao = N'VALE' AND SaldoAberturaId IN (${saldos.join(",")})`) === saldos.length, "com 2 dos 3 votos, cada saldo vale", votos.map(res));
+  const vistos = await rota("FinCentrosCusto", "", cf[0].token);
+  ok(vistos.status === 200 && vistos.body.nivel === "conselho" && vistos.body.gerais.some((x) => x.saldo && x.saldo.valor === 1250000), "o conselheiro vê os saldos lançados, com o comprovante", res(vistos));
 
   DIA("03/01, domingo: o primeiro culto", "2027-01-03T23:00:00Z");
   t0.tes.token = (await entrar(t0.tes.id)).token;

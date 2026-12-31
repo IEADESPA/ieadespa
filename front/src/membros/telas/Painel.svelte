@@ -2,6 +2,7 @@
      o cadastro) e, à direita no notebook (no alto, numa faixa, no celular), os AVISOS SÓ DE MEMBROS com "só o que eu preciso resolver". -->
 <script lang="ts">
   import { pedir, qs } from "../../comum/api";
+  import { tela } from "../../comum/tela.svelte";
   import { ponte } from "../../comum/ponte";
   import { numero, pct, mesCurto, mesLongo } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -17,7 +18,7 @@
   import type { Agrupamento, LugarArrolamento, PainelArrolamento, PaginaTransferencias, Recorte, ResumoPainel } from "../tipos";
   import { lerAlerta, montarAvisos, type AlertaAssembleia } from "../avisos";
   import { montarGrafico } from "../grafico";
-  import { corDoDepartamento, diaMes, diaPorExtenso, fraseResto, fraseSemCongregacao, hojeIso, lerPainelArrol, pctAndamento } from "../arrolamento";
+  import { corDoDepartamento, diaMes, diaPorExtenso, fraseResto, fraseSemCongregacao, hojeIso, lerPainelArrol, pctAndamento } from "../../comum/arrolamento";
   import type { Transferencia } from "../tipos";
 
   interface Props { celular: boolean }
@@ -118,7 +119,7 @@
   const lugaresArrol = $derived.by((): readonly LugarArrolamento[] => {
     if (!arrol) return [];
     if (sessao.geral) return arrol.porArea ?? [];
-    return [...arrol.porCongregacao].sort((a, b) => b.faltam - a.faltam || a.nome.localeCompare(b.nome, "pt-BR"));
+    return [...arrol.porCongregacao].sort((a, b) => b.faltam - a.faltam);   // no empate, a ordem do servidor (o número)
   });
   const LIMITE = 6;
   const lugaresVisiveis = $derived(todas ? lugaresArrol : lugaresArrol.slice(0, celular ? 4 : LIMITE));
@@ -295,9 +296,9 @@
         <Escolha rotulo="Recorte" prefixo="Recorte: " valor={ajuste.recorte} opcoes={RECORTES.map((r) => ({ valor: r.valor, rotulo: r.rotulo }))} onescolher={(v) => v && guardar({ recorte: v })} />
         <Escolha rotulo="Agrupar" prefixo="Por " valor={ajuste.agrupar} opcoes={AGRUPAR} onescolher={(v) => v && guardar({ agrupar: v })} />
         <!-- no notebook o "Mostrar" fica na gaveta "Ajustar os gráficos"; no celular, um chip a mais (#163) -->
-        {#if celular}<Escolha rotulo="Mostrar" prefixo="Mostrar: " valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => v && guardar({ modo: v })} />{/if}
+        {#if tela.celular}<Escolha rotulo="Mostrar" prefixo="Mostrar: " valor={ajuste.modo} opcoes={MODOS} onescolher={(v) => v && guardar({ modo: v })} />{/if}
       </div>
-      {#if !celular}<Botao tipo="linha" tam="pequeno" icone="engrenagem" onclick={() => (gaveta = true)}>Ajustar os gráficos</Botao>{/if}
+      {#if !tela.celular}<Botao tipo="linha" tam="pequeno" icone="engrenagem" onclick={() => (gaveta = true)}>Ajustar os gráficos</Botao>{/if}
     </div>
     <div class="legenda">
       <span><i class="c1"></i>{rec.sim} <strong class="sv-num">{ajuste.modo === "pct" ? pct(totSim, totSim + totNao) + "%" : numero(totSim)}</strong></span>
@@ -584,5 +585,10 @@
   .lc-t strong { font-size: 14.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lc-t small { font-size: 12.5px; color: var(--sv-suave); }
   .lc-f { font-size: 13.5px; font-weight: 700; color: var(--sv-titulo); white-space: nowrap; }
+  /* #319: pelo espaço do painel ao lado do menu. Os números em 2 colunas quando "Congregados" não cabe em 4; os avisos embaixo quando apertam os gráficos.
+     Só no computador e no tablet: a gaveta "Ajustar os gráficos" fica fora da caixa medida */
+  @media (min-width: 641px) { .painel:not(.celular) { container-type: inline-size; } }
+  @container (max-width: 880px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } .avisos-col { width: 280px; } }
   @media (max-width: 1100px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } .avisos-col { width: 280px; } }
+  @container (max-width: 740px) { .duas { flex-direction: column; align-items: stretch; } .avisos-col { width: auto; } }
 </style>

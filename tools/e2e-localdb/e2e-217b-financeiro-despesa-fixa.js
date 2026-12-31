@@ -166,6 +166,7 @@ const corrida = (chamadas) => { const t0 = Date.now() + 6000; return Promise.all
   ok(deNovo.join("") === "" && (await tudo()) === comA235 && JSON.parse(comA235).provisorios === 1, "já com a coluna, um provisório depois não trava: passa mais duas vezes e não muda nada", deNovo);
   await q(`DELETE FROM FinRepasses ${DO_PROVISORIO}`);
   await aplicarMigracao(236);   // a despesa no Conselho Fiscal (#218): o fechamento de hoje lê a coluna dela
+  await aplicarMigracao(237);   // o saldo de abertura vale direto (#313)
 
   console.log("== as congregações, os blocos e o Conselho Fiscal (dados de mentira) ==");
   const idDe = async (nome) => Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'${nome}'`));

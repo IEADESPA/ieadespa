@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (29/12/2026)
+## Status atual (30/12/2026)
 
 - Fase: Execução
 - % concluído: cerca de 80% (estimativa)
-- Próximo marco: Lançamento — 01/01/2027 (o ensaio da importação foi feito em 28/12; a importação de verdade é em 30/12)
-- Atrasos / alertas: em 29/12, com o OK do responsável, foram à produção #276, #283, #254, #270, #273, #285, #301 (com o #293), #290 (com o #286), as despesas da congregação (#223, #237 e #239) e #296 (com o #303). Tudo o que a importação precisa está no ar. Em 30/12 ninguém publica nada. Falta o preparo da importação (a planilha conferida e a prévia), que se faz em 29/12, e a "Minha Conta" do site (#300), que só entra com o responsável presente.
+- Próximo marco: Lançamento — 01/01/2027 (a planilha dos membros está pronta e conferida; a importação de verdade fica para 31/12)
+- Atrasos / alertas: em 30/12 foram à produção #324 (a entrada só com a senha) e o pacote #337 (a página inicial de Finanças, a ordem pelo número, os lançamentos, o cargo pela pesquisa do nome e outros). A importação de verdade, prevista para 30/12, passou para 31/12: falta publicar o PR #343 (a situação e o endereço na planilha), aprovado na revisão e provado na homologação, com o OK do responsável. Também para 31/12: o bloco pela metade na saída (#316) e a retirada da função de excluir congregação (#333).
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas do lançamento terminou na rodada 36, de 27/11. Desde 18/12, os 3 módulos do lançamento (Membros, Financeiro e
@@ -85,8 +85,8 @@ Medir de novo 30, 90 e 180 dias depois da entrega, em `docs/gestao/RESULTADOS.md
 - **Membros:** as fichas, o cadastro, completar e juntar fichas, a transferência, as carteirinhas, a "Minha vida", o
   arrolamento, a saída pelo aplicativo com a carta em PDF e o QR, e a **importação única** do sistema pago (16 a 18/12).
 - **Financeiro, 1ª leva (01/01):** os blocos e as folhas, lançar dízimos e ofertas, o dízimo digital, o repasse, o caixa
-  único e o recibo, o saldo de cada congregação, os saldos de abertura e **os centros de custo dos departamentos e das
-  secretarias** (o saldo que veio de dezembro e o lançar das entradas e das saídas de cada um, pela Tesouraria Geral).
+  único e o recibo, o saldo de cada congregação e **os centros de custo dos departamentos e das
+  secretarias** (o lançar das entradas e das saídas de cada um, pela Tesouraria Geral). A tela dos saldos de abertura saiu em 30/12/2026.
 - **Financeiro, 2ª leva (janeiro):** o rateio, o tesouro e as saídas, o mural, a auditoria e o fechamento do mês, os
   relatórios e o contador.
 - **Estrutura e Configurações (fim de janeiro):** congregações, áreas, cargos (vários cargos por pessoa, cada um no seu
@@ -99,7 +99,7 @@ Medir de novo 30, 90 e 180 dias depois da entrega, em `docs/gestao/RESULTADOS.md
 - Os módulos 4 a 22 da ordem fixa (EBD, Calendário, Escalas, Eventos, Vida Eclesiástica e os demais).
 - As partes antigas fora dos 3 módulos, salvo correção de defeito já achado (veja o diagnóstico).
 - Importação complementar depois de 16 a 18/12 (decisão dele de 26/11/2026).
-- O ano de 2026 no Financeiro novo: dezembro fecha no jeito antigo; o novo começa em janeiro com os saldos de abertura.
+- O ano de 2026 no Financeiro novo: dezembro fecha no jeito antigo; o novo começa em janeiro, com os caixas zerados (decisão de 30/12/2026).
 - O "afastar do cargo" (reprovado como ideia em 27/11/2026).
 - O site e o painel de conteúdo continuam como estão.
 
@@ -222,8 +222,8 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
 | --- | --- | --- |
 | Presidente (responsável pela entidade) | aprova o escopo, as telas e cada produção; quer a gestão do dinheiro em ordem | o formulário de perguntas, a página de propostas, a homologação e este documento |
 | Secretaria Geral | o cadastro, a importação, as carteirinhas | treinamento em dezembro; conferência na homologação |
-| Tesouraria Geral | a entrada do dinheiro, os repasses, os centros de custo, os saldos de abertura | treinamento em dezembro; conferência na homologação (15 a 19/12) |
-| Conselho Fiscal | confirmar os saldos, auditar e fechar o mês | acesso de leitura no dia 1º; confirma os saldos de 31/12 no começo de janeiro |
+| Tesouraria Geral | a entrada do dinheiro, os repasses, os centros de custo | treinamento em dezembro; conferência na homologação (15 a 19/12) |
+| Conselho Fiscal | auditar e fechar o mês | acesso de leitura no dia 1º |
 | Secretarias e tesourarias das congregações | lançar a partir dos blocos de papel; o cadastro da congregação | treinamento e o acesso por papel no dia 1º |
 | Dirigentes e pastores de área | ver a congregação e a área | o acesso pelo cargo, no fim de janeiro |
 | Membros | a "Minha vida", os próprios dízimos, a carta de mudança | pelo aplicativo, depois da importação |

@@ -571,7 +571,8 @@ describe("GestaoPrebendas — gerar a folha de prebenda", () => {
 describe("GestaoRemessasBancarias — gerar a remessa", () => {
   const INSTITUICAO = { CodigoBanco: "001", Agencia: "1234", Conta: "56789", Cnpj: "12345678000190", RazaoSocial: "IEADESPA", NomeBanco: "BANCO", CodigoConvenio: "1", DigitoAgencia: "0", DigitoConta: "1" };
   // A candidata agora traz o que as conferências do pagamento comum precisam (centro de custo, congregação, fornecedor confirmado) e há saldo de sobra no centro LOCAL.
-  const CANDIDATA = { saidaId: 900, valor: 4000, nomeFavorecido: "JOAO", bancoFavorecido: "001", agenciaFavorecido: "1234", contaFavorecido: "98765", congregacaoId: 1, centroCusto: "LOCAL", fornecedorId: 5, dadosBancariosConfirmados: true };
+  // o sustento missionário: não tem tela nova, e por isso entra na remessa em qualquer dia (#317)
+  const CANDIDATA = { saidaId: 900, tipo: "SUSTENTO_MISSIONARIO_LOCAL", valor: 4000, nomeFavorecido: "JOAO", bancoFavorecido: "001", agenciaFavorecido: "1234", contaFavorecido: "98765", congregacaoId: 1, centroCusto: "LOCAL", fornecedorId: 5, dadosBancariosConfirmados: true };
   const regras = ({ trava = 0, candidatas = [CANDIDATA] } = {}) => {
     quando(/FROM DadosBancariosInstituicao/, [INSTITUICAO]);
     quando(/sp_getapplock/, [{ resultado: trava }]);

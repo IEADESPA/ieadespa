@@ -72,7 +72,7 @@ module.exports = async function provarSaldos(f) {
   ok(t.includes("Conta geral e caixa R$ 186.540,00 a conta na Cora e o caixa da Geral É das congregações R$ 112.870,00 as 48 · a Geral não pode gastar É da Geral R$ 73.670,00 o que a Geral pode usar"),
     "geral: os 3 números da Igreja toda", t.slice(0, 500));
   let ls = await linhasLista(s.page);
-  ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Boa Esperança|Jardim das Oliveiras|Cidade Jardim|Monte Sião" && ls[0].sel,
+  ok(ls.map((x) => x.nome).join("|") === "Vila Nova|Bela Vista|Jardim das Oliveiras|Boa Esperança|Cidade Jardim|Monte Sião" && ls[0].sel,
     "geral: 6 à vista, o movimento mais novo primeiro, Vila Nova escolhida", ls);
   ok(t.includes("Bela Vista faltou: cobre com a espécie − R$ 320,00 R$ 380,00") && t.includes("Cidade Jardim parte da Geral em 30/11 R$ 5.340,00 R$ 0,00"),
     "geral: a linha de cada uma (o que falta em vermelho; com ela)", t.slice(300, 1100));
@@ -247,12 +247,12 @@ module.exports = async function provarSaldos(f) {
     "local: o título, a linha de baixo e o cadeado \"A sua congregação\"", t.slice(0, 260));
   ok(t.includes("O extrato de Vila Nova na Geral começa no saldo de abertura É nosso, na Geral R$ 8.180,00 a Geral não pode gastar Com a congregação R$ 260,00"),
     "local: as duas caixas (\"É nosso\")", t.slice(0, 500));
-  ok(t.includes("Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura conferido pelo Conselho Fiscal 2.450,00 R$ 2.450,00 02 a 08/01 Pix na conta geral 9 Pix lançados + 2.140,00 R$ 4.590,00")
+  ok(t.includes("Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura lançado pela Tesouraria Geral 2.450,00 R$ 2.450,00 02 a 08/01 Pix na conta geral 9 Pix lançados + 2.140,00 R$ 4.590,00")
     && t.includes("10/01 Espécie entregue Rute Santos · recibo 2027-0007 + 2.980,00 R$ 7.570,00") && t.includes("11 e 12/01 Pix na conta geral 3 Pix lançados + 610,00 R$ 8.180,00"),
     "local: o extrato com a coluna do dia, o saldo de abertura na 1ª linha", t.slice(300, 1100));
   d = await destaques(s.page);
   ok(d.length === 1 && d[0].startsWith("abr: 01/01 Saldo de abertura"), "local: o saldo de abertura em destaque", d);
-  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf Conferido pelo Conselho Fiscal 07/01 · 2 de 3 É a 1ª linha do extrato."),
+  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
     "local: o cartão do saldo de abertura", t.slice(-500));
   await fechar(s, "saldo local (notebook)");
 
@@ -294,12 +294,12 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("local", "celular", R27);
   await irMenu(s, "Caixa da congregação");
   t = await textoTela(s.page);
-  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · conferido pelo Conselho Fiscal 2.450,00"),
+  ok(t.startsWith("O caixa hoje R$ 8.180,00 a despesa comum sai daqui Esperando 0 nenhuma despesa As despesas no caixa O caixa de Vila Nova em 01/01 R$ 2.450,00 Nenhuma despesa paga em janeiro. A fixa sai do repasse, antes de dividir os 60% e os 40%. É nosso, na Geral R$ 8.180,00 a Geral não gasta Com a congregação R$ 260,00 espécie não entregue Vila Nova · o extrato Saldo de abertura 01/01 · lançado pela Tesouraria Geral 2.450,00"),
     "local celular: as caixas curtas e o extrato, o saldo de abertura primeiro", t.slice(0, 300));
-  ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && t.endsWith("O saldo de abertura é a 1ª linha. Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre."),
-    "local celular: quem trouxe a espécie e a ajuda no fim", t.slice(-300));
-  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf Conferido pelo Conselho Fiscal 07/01 · 2 de 3 É a 1ª linha do extrato."),
-    "local celular: o cartão do saldo de abertura, antes da ajuda (#163)", t.slice(-900));
+  ok(t.includes("Espécie entregue 10/01 · Rute Santos · recibo 2027-0007 + 2.980,00") && !t.includes("Quem lança é a Tesouraria Geral"),
+    "local celular: quem trouxe a espécie, sem mandar lançar o saldo de abertura", t.slice(-300));
+  ok(t.includes("O saldo de abertura de Vila Nova Vale R$ 2.450,00 Quanto tinha em 31/12/2026 R$ 2.450,00 Lançado pela Tesouraria Geral 05/01 O comprovante planilha-2026-vila-nova.pdf É a 1ª linha do extrato."),
+    "local celular: o cartão do saldo de abertura (#163)", t.slice(-900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `local celular ${w}: o extrato e o cartão`); }
   ok((await s.page.evaluate(() => document.body.innerText)).includes("Caixa da congregação"), "local celular: \"Caixa da congregação\" na barra do alto");
   await fechar(s, "saldo local (celular)");

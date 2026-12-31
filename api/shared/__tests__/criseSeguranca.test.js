@@ -255,8 +255,8 @@ describe("o resumo do sininho", () => {
     expect(a).not.toBe(cs.referenciaDoResumo("SEGURANCA_SEM_VISTORIA", "2026-10", [1, 2, 3]));
     expect(Number.isInteger(a) && a > 0 && a <= 2147483647).toBe(true);
   });
-  test("o texto junta as congregações em ordem e corta em 12 (cabe nos 1.000 do sininho)", () => {
-    expect(cs.textoResumo("SEGURANCA_AVCB_SEGURO", ["Vila", "Central"])).toBe("AVCB ou seguro do templo vencido: Central, Vila. Veja em Crise e segurança → Segurança.");
+  test("o texto junta as congregações na ordem em que vêm (a do número, #332) e corta em 12 (cabe nos 1.000 do sininho)", () => {
+    expect(cs.textoResumo("SEGURANCA_AVCB_SEGURO", ["2 - Vila", "11 - Central"])).toBe("AVCB ou seguro do templo vencido: 2 - Vila, 11 - Central. Veja em Crise e segurança → Segurança.");
     const muitas = Array.from({ length: 40 }, (_, i) => `Congregação ${"x".repeat(60)} ${i}`);
     const t = cs.textoResumo("SEGURANCA_SEM_SIMULADO", muitas);
     expect(t).toMatch(/e mais 28/);

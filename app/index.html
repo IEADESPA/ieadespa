@@ -78,14 +78,6 @@
 
       <p id="resultadoLogin" role="status" aria-live="polite"></p>
 
-      <!-- a GERAL, depois da senha: a chave do aparelho (a digital, o rosto ou o bloqueio de tela); quem ainda não tem, cadastra ali, uma vez -->
-      <div id="cxSegundoFator" style="display:none; margin-top:12px;">
-        <p class="subtitle" id="segundoFatorTexto"></p>
-        <button class="btn-confirmar" type="button" id="btnUsarChaveAcesso" data-on-click="usarChaveAcessoAcao">🔑 Confirmar com a chave deste aparelho</button>
-        <button class="btn-confirmar" type="button" id="btnCadastrarPrimeiraChave" style="display:none;" data-on-click="cadastrarPrimeiraChaveAcao">🔑 Cadastrar a chave deste aparelho</button>
-        <p style="margin-top:8px;"><a href="#" class="link-secretaria" data-on-click="cancelarSegundoFatorAcao" data-prevent="click">✖ Cancelar</a></p>
-      </div>
-
       <!-- "Esqueci a senha" e o primeiro acesso: o código de 6 números no e-mail da matrícula (o ÚNICO uso do e-mail) e, em seguida, "Crie a sua senha".
            Sem e-mail cadastrado, a secretaria gera a senha provisória. -->
       <div class="entrada-links"><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Esqueci a senha</a><a href="#" class="link-secretaria" data-on-click="alternarLoginPorCodigo">Primeiro acesso</a></div>
@@ -1631,10 +1623,10 @@
           <div class="rolagem-tabela"><div id="resultadoMinhasSessoes"></div></div>
 
           <hr />
-          <!-- vD.4 — chaves de acesso (passkeys): o aparelho confiável confirma a entrada da liderança; a privada nunca sai dele -->
+          <!-- vD.4 — chaves de acesso (passkeys): um atalho opcional para a confirmação dos atos importantes; a privada nunca sai do aparelho -->
           <h3>🔑 Chaves de acesso</h3>
-          <p class="subtitle">Para a liderança da Geral: o celular ou o notebook confirma a entrada e os atos de dinheiro grande com a digital, o rosto ou o
-            bloqueio de tela do aparelho, sem código nenhum. Nos outros cargos, a confirmação é a sua senha.</p>
+          <p class="subtitle">É opcional: a sua senha sempre basta. Quem cadastra uma chave pode confirmar os atos importantes com a digital, o rosto ou o
+            bloqueio de tela deste aparelho, em vez de digitar a senha de novo.</p>
           <div class="rolagem-tabela"><div id="resultadoChavesAcesso"></div></div>
 
           <hr />
@@ -2682,9 +2674,8 @@
 
         <!-- vD.4 — chaves de acesso dos líderes (nível geral): quem tem aparelho cadastrado, quem não tem, e a remoção para quem perdeu o aparelho -->
         <h3>🔑 Chaves de acesso dos líderes</h3>
-        <p class="subtitle">Quem já cadastrou um aparelho confiável entra com senha + chave de acesso; quem não cadastrou recebe o código por e-mail (e quem
-          também não tem e-mail entra com aviso). Perdeu o aparelho? Remova as chaves da pessoa: ela volta a entrar pelo código até cadastrar outro. Toda
-          remoção fica na auditoria com o motivo.</p>
+        <p class="subtitle">A chave é opcional: todos entram com a matrícula e a senha. Perdeu o aparelho? Remova as chaves da pessoa (os aparelhos dela saem
+          na hora) e gere a senha provisória na ficha dela. Toda remoção fica na auditoria com o motivo.</p>
         <div class="barra-lista"><button class="btn-confirmar btn-secundario" type="button" data-on-click="carregarChavesAcessoAdminAcao">🔄 Atualizar lista</button></div>
         <div class="rolagem-tabela"><div id="resultadoChavesAcessoAdmin"><p class="subtitle">Clique em "Atualizar lista".</p></div></div>
         <hr />
@@ -6628,7 +6619,7 @@
           <div class="psc-acoes">
             <button type="button" class="btn-confirmar" style="width:auto;margin:0;" data-on-click="stcLavrarAcao" data-args-click='[{"$":"this"}]'>✍️ Lavrar e assinar o Termo</button>
           </div>
-          <p class="psc-legenda">O Termo fica assinado com o seu nome e <strong>não pode ser alterado nem apagado</strong>. Por segurança, o sistema pode pedir que você confirme quem é (chave de acesso ou código por e-mail).</p>
+          <p class="psc-legenda">O Termo fica assinado com o seu nome e <strong>não pode ser alterado nem apagado</strong>. Por segurança, o sistema pode pedir que você confirme quem é (a senha de novo ou a chave de acesso).</p>
           <p id="stcLavMsg" class="subtitle" role="status"></p>
           <div id="stcLavTermoLavrado"></div>
         </div>

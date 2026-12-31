@@ -65,7 +65,7 @@ module.exports = async function provarLancamentos(f) {
   let t = await textoTela(page);
   ok(t.includes("Lançar dízimos e ofertas") && t.includes("quarta, 02/12/2026 · Vila Nova · a hora entra sozinha ao salvar"), "local: o título e o subtítulo do desenho", t.slice(0, 160));
   ok(t.includes("A sua congregação Vila Nova"), "local: o cadeado \"A sua congregação\"");
-  ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("novembro: 1ª a 10ª, 13ª e 14ª") && t.includes("mês posterior: 11ª e 12ª") && t.includes("dezembro: da 15ª") && t.includes("a próxima: 70.171"),
+  ok(t.includes("Bloco 70.151 a 70.200") && t.includes("novembro: 1ª a 10ª, 13ª e 14ª") && t.includes("mês posterior: 11ª e 12ª") && t.includes("dezembro: da 15ª") && t.includes("a próxima: 70.171"),
     "local: a tira do bloco com a legenda do servidor");
   ok(t.includes("Dezembro começa na 70.161, a 1ª folha marcada “mês posterior” em novembro. A 70.161 e a 70.162: nome e valor obrigatórios*"), "local: a faixa do começo do mês");
   ok(!/marcada em novembro/i.test(t), "local: sem \"marcada em novembro\" (a resposta 5)");
@@ -221,7 +221,7 @@ module.exports = async function provarLancamentos(f) {
   t = await textoTela(page);
   ok(t.includes("Folha (sozinha) 70.161") && t.includes("1. Valor*") && t.includes("2. Tipo") && t.includes("3. Forma") && t.includes("4. Quem deu* · procura no cadastro")
     && t.includes("5. + Voluntária · se houver") && t.includes("6. Referente a dezembro") && t.includes("Lançar (Enter)"), "linha: os 6 passos do desenho, o 6º travado em dezembro", t.slice(0, 500));
-  ok(!/marcada em novembro/i.test(t) && t.includes("Dezembro, a partir da 70.161") && t.includes("a sequência contínua do bloco 1.403"), "linha: sem \"marcada em novembro\"; a sequência do mês");
+  ok(!/marcada em novembro/i.test(t) && t.includes("Dezembro, a partir da 70.161") && t.includes("a sequência contínua do bloco 70.151 a 70.200"), "linha: sem \"marcada em novembro\"; a sequência do mês");
   fo = await foco(page);
   ok(fo && fo.rotulo === "Valor", "linha: o valor recebe o foco", fo);
   await escrever(page, "250,00"); await escrever(page, "d"); await escrever(page, "e");
@@ -306,7 +306,7 @@ module.exports = async function provarLancamentos(f) {
   ok(t.includes("Só o que eu preciso resolver (2)") && t.includes("Monte Sião") && !t.includes("Cidade Jardim"), "área: só o que precisa (2)", t.slice(0, 600));
   await clicar(page, "Tudo da área (7)");
   t = await textoTela(page);
-  ok(t.includes("Cidade Jardim") && t.includes("qui 19/11, 16h40") && t.includes("R$ 8.120,00") && t.includes("1.388 · na 69.446") && t.includes("tudo certo"), "área: tudo da área, com o último lançamento e a folha agora", t.slice(0, 900));
+  ok(t.includes("Cidade Jardim") && t.includes("qui 19/11, 16h40") && t.includes("R$ 8.120,00") && t.includes("69.401 a 69.450 · na 69.446") && t.includes("tudo certo"), "área: tudo da área, com o último lançamento e a folha agora", t.slice(0, 900));
   ok(t.includes("7 de 7") && t.includes("R$ 26.440,50") && t.includes("precisam de você"), "área: os números da área");
   // M1 (o portão de 03/12): a coluna "Entrega", o jeito do repasse (o r24); a "obra liberada" ainda não existe no sistema: "—"
   const entregas = await page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz button.fila")].map((b) => {
@@ -358,7 +358,7 @@ module.exports = async function provarLancamentos(f) {
     await page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true });
     await irLancamentos(s);
     t = await textoTela(page);
-    ok(t.includes("Bloco 1.403") && t.includes("70.151 a 70.200") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
+    ok(t.includes("Bloco 70.151 a 70.200") && t.includes("a próxima: 70.171") && t.includes("Dia do lançamento quarta, 02/12/2026 hoje"),
       `celular ${w}: a tira do bloco com o dia do lançamento`, t.slice(0, 500));
     ok(t.includes("A 70.161 e a 70.162 entraram em novembro e somam aqui, em dezembro, para todos os fins: no total, no pré-repasse, no 60/40 e no relatório de dezembro."),
       `celular ${w}: a nota inteira`, t.slice(-900));
@@ -497,7 +497,7 @@ module.exports = async function provarLancamentos(f) {
     for (const nivel of ["local", "geral"]) {
       const { s2, aberta } = await vilaNova(nivel, disp, { producao: true });
       t = await textoTela(s2.page);
-      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 já está no saldo de abertura."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
+      ok(aberta && t.includes(VIRADA) && t.includes("O que é de 2026 não se lança aqui."), `#187 produção antes da virada, ${nivel} no ${disp}: o aviso antes da digitação`, t.slice(0, 500));
       ok(!t.includes("Salvar (Ctrl + S)") && !/Lançar a \d/.test(t) && (await campos(s2.page)) === 0, `#187 produção antes da virada, ${nivel} no ${disp}: nada para digitar nem salvar`, t.slice(0, 400));
       ok(!pedidos(s2.api, `${P}/salvar`, "POST").length, `#187 produção antes da virada, ${nivel} no ${disp}: nada vai ao servidor`);
       if (disp === "celular") await semCortes(ok, s2.page, `#187 produção antes da virada, ${nivel} no celular`);
@@ -659,6 +659,80 @@ module.exports = async function provarLancamentos(f) {
     t = await textoTela(s2.page);
     ok(!t.includes(SEM_BLOCO) && (await temCampo(s2.page, 70166)), "#202 uma folha para trás (o bloco cheio, a exceção desfeita): sem o recado, e a 70.166 se digita", t.slice(0, 500));
     await fechar(s2, "#202, uma folha para trás");
+  }
+
+  // ================= #316 (o I1 do portão): mais de um bloco com recibo em branco: a tesouraria escolhe em qual lança =================
+  // Vila Nova tem o 70.151 em uso (a próxima, 70.171), o 60.151 começado no 60.180 e o 71.001 inteiro; a 70.161 e a 70.162 ficaram para trás
+  const fx = (de, ini) => ({ saidaId: de, blocoId: (de - 1) / 50, bloco: (de - 1) / 50, de: ini, ate: de + 49, aberta: true, blocoDe: de, blocoAte: de + 49 });
+  const TRES = { maisBlocos: [fx(60151, 60180), fx(71001, 71001)], tirar: [70161, 70162] };
+  const opcoesDoBloco = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .trocar [role=option]")].map((o) => (o.getAttribute("aria-selected") === "true" ? "* " : "") + o.innerText.replace(/\s+/g, " ").trim()));
+  const escolherBloco = async (page, faixa) => {
+    await clicar(page, "Trocar de bloco");
+    await page.evaluate((x) => { const o = [...document.querySelectorAll("#financeiroRaiz .trocar [role=option]")].find((e) => e.textContent.includes(x)); if (o) o.click(); }, faixa);
+    await calmo(page); await espera(200);
+  };
+  const doBloco = (page) => page.evaluate(() => ({ tira: (document.querySelector("#financeiroRaiz .tira .bloco strong") || {}).textContent || null,
+    folha: ((document.querySelector("#financeiroRaiz .cab-cartao strong, #financeiroRaiz .sozinha strong") || {}).textContent) || null }));
+  {
+    const { s2 } = await vilaNova("local", "notebook", TRES);
+    const pg = s2.page;
+    ok((await doBloco(pg)).tira === "70.151 a 70.200" && (await temCampo(pg, 70171)), "#316 o bloco usado por último vem aberto", await doBloco(pg));
+    const vao = await pg.evaluate(() => document.querySelector("#financeiroRaiz .tira .dia").getBoundingClientRect().left - [...document.querySelectorAll("#financeiroRaiz .tira .quadros .q")].pop().getBoundingClientRect().right);
+    ok(vao >= 0, "#316 os quadradinhos não entram embaixo do dia do lançamento", vao);
+    await clicar(pg, "Trocar de bloco");
+    const op = await opcoesDoBloco(pg);
+    ok(JSON.stringify(op) === JSON.stringify(["60.151 a 60.200 · próximo 60.180", "* 70.151 a 70.200 · próximo 70.171", "71.001 a 71.050 · próximo 71.001"]), "#316 a lista: a faixa e o próximo de cada bloco, o de agora marcado", op);
+    await foto(pg, "316-trocar-de-bloco-notebook");
+    await tecla(pg, "Escape");
+    ok(!(await opcoesDoBloco(pg)).length && (await foco(pg)).tag === "BUTTON", "#316 Esc fecha a lista e devolve o foco");
+    // com uma folha digitada, avisa antes; "Continuar aqui" não perde nada
+    await focar(pg, 70171); await escrever(pg, "Paulo Teste");
+    await escolherBloco(pg, "60.151");
+    t = await textoTela(pg);
+    ok(t.includes("Há 1 folha digitada e não salva.") && (await doBloco(pg)).tira === "70.151 a 70.200", "#316 com folha digitada, a troca avisa antes", t.slice(0, 400));
+    await foto(pg, "316-trocar-com-digitada-notebook");
+    await clicar(pg, "Continuar aqui");
+    ok((await linha(pg, 70171)).quem === "Paulo Teste", "#316 \"Continuar aqui\": o que se digitou fica", await linha(pg, 70171));
+    await escolherBloco(pg, "60.151");
+    await clicar(pg, "Descartar e trocar");
+    await calmo(pg); await espera(200);
+    t = await textoTela(pg);
+    ok((await doBloco(pg)).tira === "60.151 a 60.200" && (await temCampo(pg, 60180)) && !(await temCampo(pg, 70171)) && t.includes("usados antes do sistema: 1ª a 29ª"), "#316 trocado: a tira e a próxima folha são do 60.151", t.slice(0, 500));
+    await focar(pg, 60180);
+    await folhaPeloTeclado(pg, { quem: "Carlos", escolhe: true, tipo: "d", forma: "e", valor: "80,00" });
+    const n = pedidos(s2.api, `${P}/salvar`, "POST").length;
+    await clicar(pg, "Salvar (Ctrl + S)");
+    const sl = await esperarPedido(s2.api, `${P}/salvar`, "POST", n);
+    await calmo(pg); await espera(200);
+    ok(sl && sl.corpo.linhas.map((l) => l.folha).join() === "60180" && (await temCampo(pg, 60181)) && (await doBloco(pg)).tira === "60.151 a 60.200", "#316 salvo o 60.180, continua no mesmo bloco, na 60.181", sl && sl.corpo);
+    await clicar(pg, "Linha de lançar"); await calmo(pg);
+    ok((await doBloco(pg)).folha === "60.181" && (await textoTela(pg)).includes("Trocar de bloco"), "#316 na linha de lançar: a folha do bloco escolhido, e a troca também ali", await doBloco(pg));
+    await escolherBloco(pg, "71.001");
+    ok((await doBloco(pg)).folha === "71.001", "#316 na linha de lançar, trocado para o 71.001", await doBloco(pg));
+    await foto(pg, "316-linha-de-lancar-notebook");
+    await escolherBloco(pg, "70.151");
+    ok((await doBloco(pg)).folha === "70.161", "#316 de volta ao 70.151: a folha que ficou para trás nele vem primeiro", await doBloco(pg));
+    await fechar(s2, "#316, trocar de bloco no notebook");
+  }
+  {
+    const { s2 } = await vilaNova("local", "celular", TRES);
+    const pg = s2.page;
+    await clicar(pg, "Trocar de bloco");
+    ok((await opcoesDoBloco(pg)).length === 3, "#316 celular: a lista dos três blocos", await opcoesDoBloco(pg));
+    await semCortes(ok, pg, "#316 a lista dos blocos, no celular");
+    await foto(pg, "316-trocar-de-bloco-celular");
+    await tecla(pg, "Escape");
+    await escolherBloco(pg, "60.151");
+    const d = await doBloco(pg);
+    ok(d.tira === "60.151 a 60.200" && d.folha === "60.180", "#316 celular: trocado, o cartão já é o 60.180", d);
+    await semCortes(ok, pg, "#316 trocado de bloco, no celular");
+    await foto(pg, "316-bloco-trocado-celular");
+    await fechar(s2, "#316, trocar de bloco no celular");
+  }
+  for (const [nivel, op, porque] of [["local", {}, "um bloco só"], ["area", TRES, "a área, que só acompanha"]]) {
+    const { s2 } = await vilaNova(nivel, "notebook", op);
+    ok(!(await textoTela(s2.page)).includes("Trocar de bloco"), `#316 sem "Trocar de bloco": ${porque}`);
+    await fechar(s2, `#316, ${porque}`);
   }
 
   // ================= #211 (o N1 do portão do #209): o bloco devolvido com uma folha em branco para trás =================

@@ -2,6 +2,7 @@
      mínimo entra sozinho, menos quem vem pelo site, que espera a secretaria aceitar (#100); na fila fica só quem tem pendência, em colunas por quem completa, com o ícone de onde veio. Tocar no cartão abre o que falta. -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { haQuanto, idade, numero, plural, dataBr } from "../../comum/formato";
@@ -11,6 +12,7 @@
   import Icone from "../../comum/Icone.svelte";
   import Aviso from "../../comum/Aviso.svelte";
   import Avatar from "../../comum/Avatar.svelte";
+  import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
   import Campo from "../../comum/Campo.svelte";
   import Dado from "../../comum/Dado.svelte";
@@ -200,12 +202,60 @@
     void lerContadores();
     if (acao === "descartar" && verDescartados) void lerDescartados();
   }
+
+  // descartar vários de uma vez (#338): só os que vieram pelo site e que a pessoa pode resolver, até 200 (o máximo do servidor)
+  const VARIOS = 200;
+  const FALSO = "Cadastro falso";   // o mesmo do servidor (MOTIVO_FALSO, em api/shared/preCadastro.js): com ele, o descarte devolve a vaga no limite do dia
+  let varios = $state<"" | "escolher" | "confirmar">("");
+  let barra = $state<HTMLElement>();
+  const marcados = new SvelteSet<number>();
+  const doSite = $derived(fila.filter((p) => p.origem === "SITE" && p.podeResolver !== false));
+  const comAtencao = $derived(doSite.filter((p) => p.conferirAtencao));
+  const escolhidos = $derived(doSite.filter((p) => marcados.has(p.preCadastroId)));
+  async function irParaBarra() { await tick(); barra?.focus({ preventScroll: true }); barra?.scrollIntoView({ block: "nearest" }); }
+  async function abrirVarios() {
+    aberto = null; avisoFora = ""; erroResolver = ""; marcados.clear(); comp.motivo = "";
+    varios = "escolher";
+    // a tela mostra 50 por vez: aqui, os 200 que cabem num descarte
+    if (limite < VARIOS && filaTotal > limite) { limite = VARIOS; await carregar(true); }
+    void irParaBarra();
+  }
+  async function fecharVarios() {
+    varios = ""; erroResolver = ""; marcados.clear();
+    await tick();
+    raiz?.querySelector<HTMLElement>("[data-varios] button")?.focus();
+  }
+  function marcar(lista: readonly PreCadastro[]) { marcados.clear(); for (const p of lista.slice(0, VARIOS)) marcados.add(p.preCadastroId); }
+  function alternar(p: PreCadastro) {
+    if (marcados.delete(p.preCadastroId)) return;
+    if (escolhidos.length < VARIOS) marcados.add(p.preCadastroId); else ponte().avisar(`Até ${VARIOS} de cada vez.`);
+  }
+  function passoVarios(passo: "escolher" | "confirmar") { erroResolver = ""; varios = passo; void irParaBarra(); }
+  async function descartarVarios() {
+    if (resolvendo) return;
+    resolvendo = true; erroResolver = "";
+    const x = await pedir<{ descartados: number; ficaram: number }>("/pre-cadastros/varios/descartar", { metodo: "POST",
+      corpo: { itens: escolhidos.map((p) => ({ id: p.preCadastroId, versao: p.versao })), motivo: comp.motivo.trim() } });
+    resolvendo = false;
+    if (!x.ok) { erroResolver = x.mensagem; if (x.status === 409) void carregar(); return; }
+    const { descartados: n, ficaram } = x.dados;
+    ponte().avisar(`${numero(n)} ${plural(n, "cadastro descartado", "cadastros descartados")}.${ficaram ? ` ${numero(ficaram)} ${plural(ficaram, "ficou na fila: mudou", "ficaram na fila: mudaram")} enquanto você olhava.` : ""}`, "sucesso");
+    marcados.clear(); comp.motivo = "";
+    varios = "escolher";
+    void lerContadores();
+    if (verDescartados) void lerDescartados();
+    await carregar();
+    if (doSite.length) void irParaBarra(); else void fecharVarios();
+  }
 </script>
 
 {#snippet cartao(p: PreCadastro)}
   {@const o = origemDe(p.origem)}
-  <button type="button" class="card" data-id={p.preCadastroId} class:sel={aberto?.preCadastroId === p.preCadastroId} onclick={() => void abrir(p)}>
-    <strong>{nomeComIdade(p)}</strong>
+  {@const marcado = marcados.has(p.preCadastroId)}
+  <button type="button" class="card" data-id={p.preCadastroId} class:sel={aberto?.preCadastroId === p.preCadastroId || (varios && marcado)} role={varios ? "checkbox" : undefined}
+    aria-checked={varios ? marcado : undefined} disabled={!!varios && (varios === "confirmar" || !doSite.includes(p))} onclick={() => (varios ? alternar(p) : void abrir(p))}>
+    <strong>{#if varios && doSite.includes(p)}<span class="caixa" class:marcado>{#if marcado}<Icone nome="check" tam={14} traco={3} />{/if}</span>{/if}{nomeComIdade(p)}</strong>
+    {#if p.conferirAtencao}<Chip tom="pendente">conferir com atenção</Chip>{/if}
     <span class="origem"><Icone nome={o.icone} tam={15} traco={2} />{o.texto}</span>
     <span class="falta">{oQueFalta(p)}</span>
     <small>{haQuanto(p.criadoEm)} · {comAPessoa(p) ? `e-mail enviado ${haQuanto(p.pedidoPessoa?.em ?? p.criadoEm)}` : p.podeResolver === false ? "a Geral resolve" : ehParecida(p) ? "você: é a mesma pessoa?" : "você"}{sessao.geral || congs.length > 1 ? ` · ${p.congregacao ?? ""}` : ""}</small>
@@ -227,6 +277,7 @@
       {:else if aberto.repetido}
         <Aviso tom="alerta">Este cadastro repete outro pré-cadastro que ainda está aberto: corrija junto com o mais antigo.</Aviso>
       {/if}
+      {#if aberto.conferirAtencao}<Aviso tom="alerta"><strong>Confira com atenção.</strong> O site não conseguiu confirmar este envio. Pode ser um celular antigo: antes de aceitar, fale com a pessoa.</Aviso>{/if}
       {#if aberto.origem === "SITE"}
         {@const anos = idade(aberto.dataNascimento)}
         <div class="r-dados">
@@ -253,7 +304,7 @@
         {#if erroResolver}<p class="erro" role="alert">{erroResolver}</p>{/if}
         {#if comAPessoa(aberto)}<Aviso tom="info">A pessoa recebeu o e-mail para completar (o link vale até {dataBr(aberto.pedidoPessoa?.expiraEm ?? "")}). Você pode completar aqui mesmo assim.</Aviso>
         {:else if podePedirAPessoa(aberto)}<div class="r-pessoa"><Botao tipo="linha" icone="envelope" ocupado={pedindo} onclick={() => void pedirAPessoa()}>Pedir à pessoa pelo e-mail</Botao><small>Ela completa o que é dela num link que vale 7 dias.</small></div>{/if}
-        {#if aberto.origem === "SITE"}<div class="r-pessoa"><Botao tipo="linha" onclick={() => (comp.motivo = "Cadastro falso")}>É cadastro falso</Botao><small>Escreve o motivo; depois, toque em Descartar.</small></div>{/if}
+        {#if aberto.origem === "SITE"}<div class="r-pessoa"><Botao tipo="linha" onclick={() => (comp.motivo = FALSO)}>É cadastro falso</Botao><small>Escreve o motivo; depois, toque em Descartar.</small></div>{/if}
         <div class="r-acoes">
           <Campo rotulo="Motivo para descartar" opcional valor={comp.motivo} oninput={(v) => (comp.motivo = v)} />
           <div class="r-botoes">
@@ -276,6 +327,36 @@
 {/snippet}
 {#snippet maisDaFila()}
   {#if limite < Math.min(filaTotal, TETO)}<div data-mais="fila"><Botao tipo="linha" largo ocupado={trazendo === "fila"} onclick={() => void verMais("fila")}>Ver mais {numero(Math.min(PASSO, filaTotal - limite))}</Botao></div>{/if}
+{/snippet}
+
+<!-- descartar vários de uma vez (#338): primeiro escolhe (tocando nos cartões ou pelos botões), depois confirma com o motivo -->
+{#snippet descarteDeVarios()}
+  {#if !varios}
+    {#if doSite.length > 1}<div data-varios><Botao tipo="linha" largo={celular} onclick={() => void abrirVarios()}>Descartar vários do site</Botao></div>{/if}
+  {:else}
+    <section class="varios" tabindex="-1" bind:this={barra} aria-label="Descartar vários do site">
+      {#if varios === "escolher"}
+        <div class="r-topo"><strong role="status">{escolhidos.length ? `${numero(escolhidos.length)} ${plural(escolhidos.length, "escolhido", "escolhidos")}` : "Toque nos cadastros falsos"}</strong>
+          <button type="button" class="fechar" aria-label="Fechar" onclick={() => void fecharVarios()}><Icone nome="fechar" tam={18} traco={2.4} /></button></div>
+        <div class="v-botoes">
+          <Botao tam="pequeno" onclick={() => marcar(doSite)}>Todos do site ({numero(Math.min(doSite.length, VARIOS))})</Botao>
+          {#if comAtencao.length}<Botao tam="pequeno" onclick={() => marcar(comAtencao)}>Só "conferir com atenção" ({numero(Math.min(comAtencao.length, VARIOS))})</Botao>{/if}
+          {#if escolhidos.length}<Botao tam="pequeno" onclick={() => marcados.clear()}>Desmarcar</Botao>{/if}
+          <span class="v-fim"><Botao tipo="perigo" tam="pequeno" desligado={!escolhidos.length} onclick={() => passoVarios("confirmar")}>Descartar{escolhidos.length ? ` ${numero(escolhidos.length)}` : ""}</Botao></span>
+        </div>
+      {:else}
+        <strong>Descartar {numero(escolhidos.length)} {plural(escolhidos.length, "cadastro", "cadastros")} do site?</strong>
+        <p class="nota">{plural(escolhidos.length, "Ele sai", "Eles saem")} da fila e {plural(escolhidos.length, "não volta", "não voltam")}. Por 7 dias, {plural(escolhidos.length, "aparece", "aparecem")} em "Descartados".</p>
+        <div class="r-pessoa"><Botao tipo="linha" desligado={resolvendo} onclick={() => (comp.motivo = FALSO)}>{plural(escolhidos.length, "É cadastro falso", "São cadastros falsos")}</Botao><small>Escreve o motivo; depois, toque em Sim, descartar.</small></div>
+        <Campo rotulo="Motivo" valor={comp.motivo} oninput={(v) => (comp.motivo = v)} />
+        <div class="v-botoes">
+          <Botao tipo="perigo" desligado={!comp.motivo.trim() || !escolhidos.length} ocupado={resolvendo} onclick={() => void descartarVarios()}>Sim, descartar</Botao>
+          <Botao desligado={resolvendo} onclick={() => passoVarios("escolher")}>Voltar</Botao>
+        </div>
+      {/if}
+      {#if erroResolver}<p class="erro" role="alert">{erroResolver}</p>{/if}
+    </section>
+  {/if}
 {/snippet}
 
 <!-- os descartados dos últimos 7 dias, só para ler: quem descartou, o motivo e o contato, para refazer pelo Cadastro rápido se foi engano -->
@@ -326,34 +407,36 @@
   <div class="regra"><Icone nome="check" tam={18} traco={2.6} /><span><strong>Entra sozinho</strong> quem tem 18 anos ou mais, chega com o mínimo (nome, CPF, e-mail, nascimento, sexo, estado civil e congregação) e não repete nem parece com ninguém: a matrícula nasce na hora. O sistema não avisa a pessoa: a secretaria passa a matrícula para ela criar a senha em "Primeiro acesso". <strong>Quem vem pelo site espera a secretaria aceitar.</strong> O Cadastro rápido sempre vai para a fila.</span></div>
   {#if erro}<Estado tipo="erro" texto={erro} ontentar={() => void carregar()} />
   {:else if carregando && !fila.length}<Estado tipo="carregando" linhas={5} />
-  {:else if celular}
-    <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
-      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
-      <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
-    </div>
-    <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
-    {@render quantos()}
-    <div class="lista-cel">
-      {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
-    </div>
-    {@render maisDaFila()}
-    {@render resolverPainel()}
-    {@render entraram()}
-    {@render osDescartados()}
   {:else}
-    {@render quantos()}
-    <div class="quadro">
-      <section class="col"><h2><i class="d marrom"></i>Você confere e aceita<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
-        {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
-      <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
-        {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
-      <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
-        {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
-      {@render entraram()}
-    </div>
+    {#if celular}
+      <div class="esteira" aria-label="O caminho do cadastro: quem entrou sozinho ou pelo site nos últimos 7 dias e quem está na fila">
+        <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(filaTotal + sozinhosTotal)}</strong><span>ao todo</span></div><Icone nome="seta" tam={14} traco={2} />
+        <div><strong class="sv-num">{sozinhosTotal === null ? "–" : numero(sozinhosTotal)}</strong><span>sozinhos ou site em 7 dias</span></div><Icone nome="seta" tam={14} traco={2} />
+        <div class="ouro"><strong class="sv-num">{numero(filaTotal)}</strong><span>com pendência</span></div>
+      </div>
+      <Botao tipo="linha" icone="mais" largo onclick={() => ir({ tela: "rapido" })}>Cadastro rápido</Botao>
+      {@render descarteDeVarios()}
+      {@render quantos()}
+      <div class="lista-cel">
+        {#each fila as p (p.preCadastroId)}{@render cartao(p)}{:else}<Estado tipo="vazio" texto="Nenhum cadastro com pendência." />{/each}
+      </div>
+    {:else}
+      {@render descarteDeVarios()}
+      {@render quantos()}
+      <div class="quadro">
+        <section class="col"><h2><i class="d marrom"></i>Você confere e aceita<span class="sv-num">{conta(voceCompleta.length)}</span></h2>
+          {#each voceCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+        <section class="col"><h2><i class="d azul"></i>Falta dado: a pessoa completa<span class="sv-num">{conta(pessoaCompleta.length)}</span></h2>
+          {#each pessoaCompleta as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : 'Ninguém esperando. Abra um cadastro que tem e-mail e use "Pedir à pessoa".'}</p>{/each}</section>
+        <section class="col"><h2><i class="d vermelho"></i>Parecida com outra ficha<span class="sv-num">{conta(parecidas.length)}</span></h2>
+          {#each parecidas as p (p.preCadastroId)}{@render cartao(p)}{:else}<p class="vazio">{parcial ? NADA_POR_ENQUANTO : "Nada aqui."}</p>{/each}</section>
+        {@render entraram()}
+      </div>
+    {/if}
+    <!-- o cadastro aberto fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo (#319) -->
     {@render maisDaFila()}
     {@render resolverPainel()}
+    {#if celular}{@render entraram()}{/if}
     {@render osDescartados()}
   {/if}
 </div>
@@ -373,6 +456,15 @@
   .card:active { transform: scale(.98); }
   .card.sel { border-color: var(--sv-ouro); box-shadow: 0 0 0 2px var(--sv-ouro); }
   .card strong { font-size: 15px; color: var(--sv-titulo); }
+  .card:disabled { opacity: .5; cursor: default; }
+  .card > :global(.chip) { align-self: flex-start; }
+  .caixa { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 8px; vertical-align: -4px; border: 2px solid var(--sv-campo-borda); border-radius: 6px; background: var(--sv-sup); }
+  .caixa.marcado { background: var(--sv-ouro); border-color: var(--sv-ouro); color: #0A2342; }
+  .varios { position: sticky; top: 80px; z-index: 4; background: var(--sv-sup); border: 2px solid var(--sv-ouro); border-radius: var(--sv-raio); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; outline: none; }
+  .celular .varios { top: 60px; }
+  .varios strong { font-size: 16px; color: var(--sv-titulo); }
+  .v-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .v-fim { margin-left: auto; }
   .origem { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--sv-texto); }
   .falta { font-size: 13.5px; font-weight: 700; color: var(--sv-pend); }
   .card small { font-size: 12.5px; color: var(--sv-suave); }

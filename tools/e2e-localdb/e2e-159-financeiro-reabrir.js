@@ -157,6 +157,7 @@ const reais = (v) => Number(v).toFixed(2);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name = 'FinMesesAcertos'`)) === 1, "a 218 voltou");
   await aplicarMigracao(235);   // a fixa sai antes de dividir (#217): depois da volta da 218, que ela usa (o desfazer é na ordem inversa)
   await aplicarMigracao(236);   // a despesa no Conselho Fiscal (#218)
+  await aplicarMigracao(237);   // o saldo de abertura vale direto (#313)
 
   console.log("== o Conselho Fiscal e os blocos (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));

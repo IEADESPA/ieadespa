@@ -15,6 +15,7 @@ const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { lerReuniao, reunioesEncerradas } = require("./entidadesVinculadasDb");
 const { ehPresidenteAtual } = require("./diretoria");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Distrito não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -102,7 +103,7 @@ async function territorio(rq, distritoId) {
   const cs = await rq().input("d", sql.Int, distritoId).query(`
       SELECT c.CongregacaoId, c.Nome, c.Ativa, a.Nome AS Area, r.Nome AS Regiao, q.Nome AS Quadrante
       FROM Congregacoes c JOIN Areas a ON a.AreaId = c.AreaId JOIN Regioes r ON r.RegiaoId = a.RegiaoId JOIN Quadrantes q ON q.QuadranteId = r.QuadranteId
-      WHERE q.DistritoId = @d ORDER BY c.Nome`);
+      WHERE q.DistritoId = @d AND c.ExcluidaEm IS NULL ORDER BY ${ordemPorNumero("c")}`);
   return {
     quadrantes: qs.recordset.map((l) => ({ quadranteId: l.QuadranteId, nome: l.Nome })),
     regioes: rs.recordset.map((l) => ({ regiaoId: l.RegiaoId, nome: l.Nome })),

@@ -3,6 +3,7 @@
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-para-a-resposta-uniforme-0123456789";
 const DEMORA = 60;
 const PRAZO = 500;
+const FOLGA = 3;   // #309: em cada uma das duas esperas, o temporizador do Node pode vencer até 1 ms antes da hora; e o Date.now() conta milissegundos inteiros
 let mockFalha = null;
 const mockGravados = [];
 jest.mock("../db", () => {
@@ -54,7 +55,7 @@ test("pedir o código: a mesma resposta no mesmo prazo, e o código e o e-mail s
   expect(enviarEmailNotificacao).toHaveBeenCalledTimes(5);
   expect(enviarEmailNotificacao.mock.calls[0][0]).toMatchObject({ email: "ana@exemplo.invalid", aguardarEntrega: false });
   // o envio cabe no que sobra do prazo do trabalho (80% do prazo da resposta), já descontadas as consultas
-  for (const [m] of enviarEmailNotificacao.mock.calls) { expect(m.prazoMs).toBeGreaterThan(0); expect(m.prazoMs).toBeLessThanOrEqual(PRAZO * 0.8 - DEMORA * 2); }
+  for (const [m] of enviarEmailNotificacao.mock.calls) { expect(m.prazoMs).toBeGreaterThan(0); expect(m.prazoMs).toBeLessThanOrEqual(PRAZO * 0.8 - DEMORA * 2 + FOLGA); }
   expect(registrarAuditoria).not.toHaveBeenCalled();
 }, 20000);
 

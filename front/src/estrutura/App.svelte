@@ -74,7 +74,7 @@
     const r = nav.rota;
     const p = ponte();
     const nivel = inicio.dados?.nivel ?? null;
-    const raiz: ParteTrilha = { rotulo: "Estrutura", ir: () => ir({ tela: "painel" }, true) };
+    const raiz: ParteTrilha = { rotulo: "Estrutura", ir: () => ir({ tela: "painel" }, true), aqui: r.tela === "painel" };
     const partes: ParteTrilha[] = [raiz];
     let titulo = "Estrutura";
     if (r.tela === "ficha") {
@@ -187,11 +187,10 @@
       partes.push({ rotulo: ROTULOS.areas, ir: () => ir({ tela: "areas" }, true) }, { rotulo: DE_AREAS[r.tela] });
       titulo = DE_AREAS[r.tela];
     } else if (r.tela === "mudar" || r.tela === "juntar") {
-      // r35Mudar / r35Juntar: "Estrutura › Áreas e números › Recanto › Mudar de área" (a congregação volta à ficha); r35Numeros: "› A numeração nova"
+      // r35Mudar / r35Juntar: "Estrutura › Áreas e números › Recanto › Mudar de área" (a congregação volta à ficha)
       partes.push({ rotulo: ROTULOS.areas, ir: () => ir({ tela: "areas" }, true) });
-      titulo = r.tela === "mudar" ? "Mudar de área" : "Fechar ou juntar";
-      if (r.tela === "juntar" && nomeDaTela === "A numeração nova") titulo = nomeDaTela;
-      else if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar({ tela: "ficha", congregacaoId: r.congregacaoId, aba: "resumo" }) });
+      titulo = { mudar: "Mudar de área", juntar: "Fechar ou juntar" }[r.tela];
+      if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar({ tela: "ficha", congregacaoId: r.congregacaoId, aba: "resumo" }) });
       partes.push({ rotulo: titulo });
     } else if (r.tela === "chegaram") {
       // r35MuLocal: "Estrutura › Vila Nova › Chegaram de Monte Sião" (a congregação que recebeu volta à ficha)

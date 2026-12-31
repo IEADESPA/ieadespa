@@ -80,7 +80,7 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
   console.log(`== hoje (Belém): ${hoje}; o mês de agora: ${nomeAgora}; o anterior: ${nomeAnterior} ==`);
   // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 235 (a planilha da Geral, o retrato do mês reaberto); o deploy roda todas
   // as migrações antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicarMigracao(n);
 
   console.log("== a migração 204 ==");
   for (const t of ["FinLancamentos", "FinLancamentosCorrecoes", "FinRelatoriosMes"]) ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.${t}', N'U')`)), `a tabela ${t} existe`);
@@ -140,10 +140,10 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     ok(r.status === 200 && r.body.lancaAPartirDe === "2027-01-01" && r.body.lancavel === false, "#187: também pela Geral", { lancaAPartirDe: r.body.lancaAPartirDe, lancavel: r.body.lancavel });
     for (const dia of [hojeAntes, R.ultimoDia(R.mesAnterior(R.mesDe(hojeAntes)))]) {
       r = await salvar(local, VILA_NOVA, dia, [dizimo(70051, BRUNO, "250,00")]);
-      ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);
+      ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);
     }
     r = await salvar(geral, CENTRAL, hojeAntes, [dizimo(70101, ANA, "10,00")]);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
     ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
   });
   // #202 (o M5 do portão do #193): em 10/01/2027 o mês anterior é dezembro de 2026, que o salvar recusa (acima). A planilha não volta a 2026: o 1º dia
@@ -376,7 +376,7 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     "#211: os pendentes vêm marcados: o bloco deles já voltou (a tela mostra o recado \"sem bloco de recibo agora\")", r.body.linhas.filter((x) => x.voltou).length);
   antes = await retratoFin();
   r = await salvar(local, VILA_NOVA, hoje, [marca(70058, "cancelada", "Preenchida errado")]);
-  ok(r.status === 422 && r.body.mensagem === "Folha 70.058: o bloco 1.401 já voltou desta entrega; a folha que ficou sem destino só se lança.", "o pendente da entrega que voltou não se marca", r.body);
+  ok(r.status === 422 && r.body.mensagem === "Folha 70.058: o bloco 70.051 a 70.100 já voltou desta entrega; a folha que ficou sem destino só se lança.", "o pendente da entrega que voltou não se marca", r.body);
   r = await POST(HB, "folha", local, { folha: 70058, oQueAconteceu: "cancelada", observacao: "Preenchida errado" });
   ok(r.status === 404, "nem na aba Folhas (o bloco já está na Central: para Vila Nova, a folha não aparece)", r.body);
   ok((await retratoFin()) === antes, "nada mudou");

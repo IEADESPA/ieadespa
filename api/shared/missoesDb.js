@@ -19,6 +19,7 @@ const { ehPresidenteAtual } = require("./diretoria");
 const { composicaoCME } = require("./comissoes");
 const { chaveDeComparacao } = require("./entidadesVinculadas");
 const { lerBase64, obterTrava } = require("./financeiroSeguro");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
 const PROIBIDO = (mensagem) => ({ sucesso: false, proibido: true, mensagem });
@@ -1003,7 +1004,7 @@ async function mural(pool, { hoje = hojeBrasilia() }) {
 // ================================================================ catálogos ================================================================
 async function catalogos(pool, { alcance }) {
   const lista = (o) => Object.entries(o).map(([codigo, rotulo]) => ({ codigo, rotulo }));
-  const congs = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE Ativa = 1 ORDER BY Nome`);
+  const congs = await pool.request().query(`SELECT c.CongregacaoId, c.Nome FROM Congregacoes c WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
   // quem recebe: só para quem pede (a SEMIADESPA e o nível geral) e para o Presidente (reajuste) — o nome e o tipo, nunca os dados bancários nem o documento
   const forn = gere(alcance) || alcance.presidente
     // a pessoa física só aparece se estiver ligada a uma matrícula (é o próprio missionário que recebe); a jurídica é a agência ou igreja parceira

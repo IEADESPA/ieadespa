@@ -153,8 +153,23 @@
 // v151 (29/12/2026): a cadeira que ainda não começou, na lista e em "Meus órgãos" (#295): o reunioes.js e o meu-painel.js. Da 140 à 150 são de outros ramos.
 // v152 (29/12/2026): as tabelas antigas voltam a rolar de lado no celular (#305), só o style.css. Da 133 à 151 são de outros ramos.
 // v153 (29/12/2026): o menu da esquerda não encolhe mais sozinho (#312): casca.js, meus-dados.js e as telas Svelte.
-// v154 (29/12/2026): a publicação da #227 (a reunião com quem está no cargo pela Estrutura), com a v139 (#211) e a v151 (#295), sobre a v153 (#312). A 149 e a 150 são de outros ramos.
-const CACHE_NOME = "ieadespa-app-shell-v154";
+// v155 (29/12/2026): os saldos de abertura, um centro de custo por vez e valendo na hora (#313), sobre a v152. A 153 e a 154 são de outros ramos.
+// v156 (29/12/2026): os blocos de recibo que já estavam com as congregações (#316), a tela nova e os textos dos blocos (svelte/). A 153 à 155 são de outros ramos.
+// v157 (29/12/2026): a busca do alto abre o Financeiro novo (#317): o script.js e o casca.js. Da 153 à 156 são de outros ramos.
+// v159 (29/12/2026): com o menu aberto no tablet e no notebook com zoom, as telas do Membros e a Minha vida cabem no espaço (#319): style.css e as telas Svelte. Da 154 à 158 são de outros ramos.
+// v160 (29/12/2026): a senha sempre basta (#320): o index.html, o script.js e os módulos que falam da confirmação. Da 153 à 159 são de outros ramos.
+// v164 (30/12/2026): o Painel de Finanças (#323), com os saldos de abertura (#313, a v155). A 154 e da 156 à 163 são de outros ramos e da homologação.
+// v165 (30/12/2026): o Conselho Fiscal no Financeiro abre a parte dele (#327) e o Relatório do mês com o mês em curso (#328); Minhas contribuições sem o número do bloco (#322): casca.js e as telas Svelte. Da 154 à 164 são de outros ramos.
+// v166 (30/12/2026): completar a ficha na hora de pôr no cargo (#325): só as telas Svelte. Da 154 à 165 são de outros ramos.
+// v173 (30/12/2026): o pacote de 30/12, sobre a v160: a #319 (v159), a #317 (v157), a #313 (v155), a #316 (v156), a #323 (v164) e a #327, a #328 e a #322 (v165), a #325 (v166), a #326, a #329, a #332, a #333 e a #334 juntas. Da 161 à 163, a 166, a 168, a 170 e a 172 são do homolog e de outros ramos; a 167, a 169 e a 171 foram o começo do pacote.
+// v175 (30/12/2026): a tela "Saldos de abertura" saiu do Financeiro (o menu, o Painel e os textos): a casca nova baixa junto.
+// v178 (30/12/2026): a importação com a situação e o endereço (#340): o aviso da prévia e do resultado. A 176 e a 177 são de outros ramos.
+// v181 (31/12/2026): o pacote de depois da importação, sobre a v178: o bloco pela metade na entrega (#316) e a saída do Excluir congregação (#333). A 177 foi a desses dois ramos; a 176, a 179 e a 180 são do homolog.
+// v182 (30/12/2026): excluir a ficha que não devia ter entrado, uma ou várias, em Membros (#341): a casca nova baixa junto.
+// v183 (31/12/2026): a Fila de cadastros descarta vários do site de uma vez e marca o que conferir com atenção (#338), sobre a v181: só as telas Svelte. A 182 é de outro ramo.
+// v184 (31/12/2026): #330 — "Totais da área" em Finanças para o pastor de área, e a escolha em Perfis de acesso: a casca nova baixa junto.
+// v189 (31/12/2026): a reunião da Diretoria e do Conselho com quem está no cargo pela Estrutura (#227), com a #211, a #282 e a #295. Da 185 à 188 são de outros ramos.
+const CACHE_NOME = "ieadespa-app-shell-v189";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

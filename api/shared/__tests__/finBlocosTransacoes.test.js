@@ -78,7 +78,8 @@ const GRAVACOES = {
   registrarFolha: (pool) => finDb.registrarFolha(pool, LIDER_VILA_NOVA, { geral: false, dados: { folha: 70090, oQueAconteceu: "cancelada", observacao: "Rasgou" }, por: 1003 }),
   devolver: (pool) => finDb.devolver(pool, { primeiraFolha: 70051, pessoa: { nome: "Lia Fontes" }, por: 1002 }),
   desfazerFolha: (pool) => finDb.desfazerFolha(pool, { dados: { folha: 70090, motivo: "Marcada na folha errada" }, por: 1002 }),
-  desfazerChegada: (pool) => finDb.desfazerChegada(pool, { loteId: 1, por: 1002 })
+  desfazerChegada: (pool) => finDb.desfazerChegada(pool, { loteId: 1, por: 1002 }),
+  desfazerEntrega: (pool) => finDb.desfazerEntrega(pool, { registroId: 40, motivo: "número trocado", por: 1002 })
 };
 
 describe("as transações dos blocos de recibo: SET XACT_ABORT ON dentro de cada consulta (regra 7 do banco; revisão m1)", () => {
@@ -113,6 +114,38 @@ describe("as transações dos blocos de recibo: SET XACT_ABORT ON dentro de cada
   });
 });
 
+describe("a entrega pelo primeiro recibo em branco (#316, decisão dele de 30/12/2026)", () => {
+  const NA_GERAL = { ...BLOCO_ENTREGUE[0], Situacao: "NA_GERAL", CongregacaoId: null, EntregueEm: null };
+  const caminho = (bloco = NA_GERAL, volta = []) => [[/SELECT Nome, Ativa FROM Congregacoes/, [{ Nome: "Vila Nova", Ativa: true }]], [/SELECT TOP 1 BlocoId FROM FinBlocos/, [{ BlocoId: 7 }]],
+    [/WITH \(UPDLOCK, ROWLOCK\)/, [bloco]], [/Tipo = 'ENTRADA'/, volta], [/INSERT INTO FinLivroBlocos/, [{ RegistroId: 41 }]]];
+  const entregar = async (dados) => finDb.entregar(await getPool(), { congregacaoId: 2, pessoa: { nome: "Rute Santos" }, por: 1002, ...dados });
+  const saida = () => { const s = mockLog.find((x) => /INSERT INTO FinLivroBlocos/.test(x.sql || "")); return s && [s.entradas.de, s.entradas.ate, s.entradas.bp, s.entradas.metade]; };
+  test("o primeiro do bloco: inteiro, como antes", async () => {
+    mockRegras = caminho();
+    expect(await entregar({ primeiraFolha: 70051, folha: 70051 })).toEqual({ sucesso: true, mensagem: "Bloco 70.051 a 70.100 entregue a Vila Nova. Está no livro." });
+    expect(saida()).toEqual([70051, 70100, 70051, false]);
+  });
+  test("no meio do bloco: pela metade, a partir do número digitado", async () => {
+    mockRegras = caminho();
+    expect(await entregar({ primeiraFolha: 70051, folha: 70080 })).toEqual({ sucesso: true, mensagem: "Bloco 70.051 a 70.100, pela metade, entregue a Vila Nova: começa no 70.080. Está no livro." });
+    expect(saida()).toEqual([70080, 70100, 70051, true]);
+  });
+  test("o que voltou em parte sai pelas folhas livres, sem virar \"pela metade\"", async () => {
+    mockRegras = caminho(NA_GERAL, [{ Parcial: true, PrimeiraFolha: 70090, DataRegistro: new Date("2026-11-20T00:00:00Z") }]);
+    expect((await entregar({ primeiraFolha: 70090, folha: 70095 })).sucesso).toBe(true);
+    expect(saida()).toEqual([70090, 70100, 70051, false]);
+  });
+  test("o que ninguém cadastrou, o que a gráfica pulou e o que não chegou: diz o que cadastrar, com os números, e nada se grava", async () => {
+    mockRegras = [caminho()[0]];
+    expect((await entregar({ primeiraFolha: 60180 })).mensagem).toBe("O bloco 60.151 a 60.200 não está em nenhum lote: cadastre o lote da gráfica com as folhas 60.151 a 60.200 e marque a chegada.");
+    mockRegras.push([/FROM FinLotesGrafica WHERE @f BETWEEN/, [{ Serie: 2026, PrimeiraFolha: 60001, UltimaFolha: 61000 }]]);
+    expect((await entregar({ primeiraFolha: 60180 })).mensagem).toBe("O bloco 60.151 a 60.200 é do lote da série 2026 (60.001 a 61.000), mas ainda não chegou: marque a chegada dele no lote.");
+    mockRegras = caminho({ ...NA_GERAL, ChegouEm: null });
+    expect((await entregar({ primeiraFolha: 70080 })).mensagem).toBe("O bloco 70.051 a 70.100 ainda não chegou da gráfica: marque a chegada dele no lote.");
+    expect(saida()).toBeUndefined();
+  });
+});
+
 describe("a devolução do bloco que está na Geral", () => {
   const NA_GERAL = { ...BLOCO_ENTREGUE[0], Situacao: "NA_GERAL", CongregacaoId: null, Congregacao: null, EntregueEm: null };
   const ACHA = [/SELECT TOP 1 BlocoId FROM FinBlocos/, [{ BlocoId: 7 }]];
@@ -120,7 +153,7 @@ describe("a devolução do bloco que está na Geral", () => {
   test("que nunca saiu: \"não saiu para voltar\"", async () => {
     mockRegras = [ACHA, [/FROM FinBlocos (b )?WITH \(UPDLOCK, ROWLOCK\)/, [NA_GERAL]]];
     const r = await GRAVACOES.devolver(await getPool());
-    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.401 ainda está na Tesouraria Geral: não saiu para voltar." });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 70.051 a 70.100 ainda está na Tesouraria Geral: não saiu para voltar." });
     expect(mockLog.filter((x) => /INSERT|UPDATE/.test(x.sql || ""))).toEqual([]);
   });
 
@@ -129,7 +162,7 @@ describe("a devolução do bloco que está na Geral", () => {
       [/Tipo = 'SAIDA' AND BlocoId = @b/, [{ RegistroId: 40, PrimeiraFolha: 70051 }]],
       [/Tipo = 'ENTRADA' AND BlocoId = @b/, [{ DataRegistro: new Date("2026-11-20T00:00:00Z"), PrimeiraFolha: 70081, UltimaFolha: 70100 }]]];
     const r = await GRAVACOES.devolver(await getPool());
-    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 1.401 já voltou, parcial, em 20/11/2026: as folhas 70.081 a 70.100 estão livres na Tesouraria Geral para outra entrega." });
+    expect(r).toEqual({ sucesso: false, mensagem: "O bloco 70.051 a 70.100 já voltou, parcial, em 20/11/2026: as folhas 70.081 a 70.100 estão livres na Tesouraria Geral para outra entrega." });
     expect(mockLog.filter((x) => /INSERT|UPDATE/.test(x.sql || ""))).toEqual([]);
   });
 });
@@ -145,7 +178,7 @@ describe("a faixa no livro leva a primeira folha do bloco (migração 202)", () 
     const r = await GRAVACOES.entregar(await getPool());
     expect(r.sucesso).toBe(true);
     const g = gravacaoNoLivro();
-    expect(g.sql).toMatch(/PrimeiraFolha, UltimaFolha, BlocoPrimeiraFolha\)/);
+    expect(g.sql).toMatch(/PrimeiraFolha, UltimaFolha, BlocoPrimeiraFolha, JaEstava\)/);
     expect(g.entradas).toMatchObject({ de: 70051, ate: 70100, bp: 70051 });
   });
 

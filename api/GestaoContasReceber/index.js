@@ -22,12 +22,13 @@ const { getPool, sql } = require("../shared/db");
 const { desfazerTransacao } = require("../shared/transacao");
 const storage = require("../shared/storage");
 const tesouraria = require("../shared/tesouraria");
+const antigo = require("../shared/finAntigo");
+const { mesReferenciaValido } = require("../shared/financeiroSeguro");
 const { afetadas } = require("../shared/entradaFinanceira");
 
 const FORMAS = ["DINHEIRO", "PIX", "MISTO"];
 const MIME_PERMITIDOS = ["application/pdf", "image/jpeg", "image/png"];
 const TAMANHO_MAXIMO_BYTES = 15 * 1024 * 1024;
-const REGEX_MES = /^\d{4}-\d{2}$/;
 const ACOES = ["CONFIRMAR", "CANCELAR"];
 
 const SELECT_BASE = `
@@ -105,9 +106,15 @@ module.exports = async function (context, req) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
-    const categoria = await pool.request().input("codigo", sql.NVarChar(30), tipo).query(`SELECT Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
+    const categoria = await pool.request().input("codigo", sql.NVarChar(30), tipo).query(`SELECT Codigo, Nome FROM CategoriasEntrada WHERE Codigo = @codigo AND Ativa = 1`);
     if (categoria.recordset.length === 0) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Categoria de entrada inválida ou inativa." } };
+      return;
+    }
+    // #317: a tela nova já recebe isto (shared/finAntigo.js); a conta é do mês em que vence
+    const recusa = antigo.recusaDaEntrada(categoria.recordset[0].Codigo, antigo.mesDaData(dataVencimento));
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: recusa } };
       return;
     }
     if (campanhaId) {
@@ -219,8 +226,14 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: `Forma de pagamento inválida. Use um de: ${FORMAS.join(", ")}.` } };
       return;
     }
-    if (!REGEX_MES.test(mesReferencia)) {
+    if (!mesReferenciaValido(mesReferencia)) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "mesReferencia deve estar no formato AAAA-MM." } };
+      return;
+    }
+    // #317: a tela nova já recebe isto (shared/finAntigo.js)
+    const recusa = antigo.recusaDaEntrada(registro.Tipo, mesReferencia);
+    if (recusa) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: `${recusa} Lance lá e cancele esta conta.` } };
       return;
     }
     let valorPixFinal = null;

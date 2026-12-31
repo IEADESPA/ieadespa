@@ -26,15 +26,15 @@ const nomeDo = (id) => (MEMBROS.find((m) => m.membroId === id) || {}).nome || nu
 
 // as congregações do seletor (a Área 2 do desenho e mais duas áreas), com a situação de agora
 const CONGREGACOES = [
-  { id: 2, nome: "Vila Nova", area: "Área 2", situacao: { texto: "1 folha do mês posterior sem o nome e o valor", tom: "pend" } },
-  { id: 3, nome: "Cidade Jardim", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 4, nome: "Monte Sião", area: "Área 2", situacao: { texto: "1 folha sem destino", tom: "pend" } },
-  { id: 5, nome: "Bela Vista", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 6, nome: "Jardim das Oliveiras", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 7, nome: "Nova Esperança", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 8, nome: "Betel", area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 11, nome: "Central", area: "Área 1", situacao: { texto: "em dia", tom: "ok" } },
-  { id: 12, nome: "Boas Novas", area: "Área 3", situacao: { texto: "em dia", tom: "ok" } }
+  { id: 2, nome: "Vila Nova", numero: 2, area: "Área 2", situacao: { texto: "1 folha do mês posterior sem o nome e o valor", tom: "pend" } },
+  { id: 3, nome: "Cidade Jardim", numero: 3, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 4, nome: "Monte Sião", numero: 4, area: "Área 2", situacao: { texto: "1 folha sem destino", tom: "pend" } },
+  { id: 5, nome: "Bela Vista", numero: 5, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 6, nome: "Jardim das Oliveiras", numero: 6, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 7, nome: "Nova Esperança", numero: 7, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 8, nome: "Betel", numero: 8, area: "Área 2", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 11, nome: "Central", numero: 11, area: "Área 1", situacao: { texto: "em dia", tom: "ok" } },
+  { id: 12, nome: "Boas Novas", numero: 12, area: "Área 3", situacao: { texto: "em dia", tom: "ok" } }
 ];
 
 // o bloco 1.403 de Vila Nova (70.151 a 70.200): novembro 70.151 a 70.160; a 70.161 e a 70.162 marcadas "mês posterior" em novembro; a 70.163
@@ -63,14 +63,17 @@ const FAIXA = { saidaId: 31, blocoId: 1403, bloco: 1403, de: 70151, ate: 70200, 
  *  relatório foi mandado e o repasse aceito) e o Conselho Fiscal o reabriu: a Geral (só ela) corrige as folhas lançadas nele (`corrigivel`) */
 //  #187 (17/12/2026): `semBloco`, a congregação sem bloco entregue (a planilha vem vazia, sem a próxima folha e sem a tira, como o servidor);
 //  `producao`, a produção antes da virada (o servidor manda o dia em que se começa, `lancaAPartirDe`, pela regra de verdade, e nada se lança);
+//  `maisBlocos` (#316), outras entregas de Vila Nova com recibo em branco, e `bloco`, o escolhido na tela; o usado por último é o do lançamento mais novo
 //  `acabaNa` (o portão do #193), a entrega que acaba nessa folha: lançada ela, o bloco acabou (sem a próxima folha), com as linhas do mês
-function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null, voltou = false } = {}) {
+function planilha(estado, congregacao, podeLancar, reaberto = false, geral = false, { semBloco = false, producao = false, acabaNa = null, maisBlocos = [], bloco = null, voltou = false } = {}) {
   const lancamentos = semBloco ? [] : estado.lancamentos, excecoes = semBloco ? [] : estado.excecoes;
-  const faixa = { ...FAIXA, ...(acabaNa ? { ate: acabaNa } : {}), ...(voltou ? { aberta: false } : {}) };
-  const p = regra.montarPlanilha({ faixas: semBloco ? [] : [faixa], lancamentos, excecoes, lancadasSemDados: [], mes: MES });
+  const faixa = { ...FAIXA, ...(acabaNa ? { ate: acabaNa } : {}), ...(voltou ? { aberta: false } : {}) };
+  const faixas = semBloco ? [] : [faixa, ...maisBlocos].map((x) => ({ ...x, uso: lancamentos.reduce((u, l, i) => (l.folha >= x.blocoDe && l.folha <= x.blocoAte ? i + 1 : u), 0) }));
+  const p = regra.montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados: [], mes: MES, escolhido: bloco });
+  const daTira = faixas.find((x) => p.proxima && x.blocoId === p.proxima.blocoId) || faixa;
   const tira = semBloco ? null : regra.tiraDoBloco({
-    bloco: { blocoId: 1403, numero: 1403, primeiraFolha: 70151, ultimaFolha: 70200 },
-    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES
+    bloco: { blocoId: daTira.blocoId, numero: daTira.bloco, primeiraFolha: daTira.blocoDe, ultimaFolha: daTira.blocoAte },
+    lancamentos, excecoes, lancadasSemDados: [], proxima: p.proxima, mes: MES, comecaEm: daTira.de
   });
   if (tira) delete tira.blocoId;
   const aPartirDe = regra.lancaAPartirDe(HOJE, { homologacao: !producao });
@@ -81,7 +84,7 @@ function planilha(estado, congregacao, podeLancar, reaberto = false, geral = fal
   return {
     sucesso: true, congregacao: { id: congregacao.id, nome: congregacao.nome, area: congregacao.area }, mes: MES, hoje: HOJE, podeLancar,
     lancavel: podeLancar && !reaberto && !aPartirDe, lancaAPartirDe: aPartirDe, mandouAnterior: false, diaPadrao: HOJE, comeca: p.comeca, proxima: p.proxima ? { folha: p.proxima.folha, bloco: p.proxima.bloco } : null,
-    marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
+    blocos: p.blocos.map((b) => ({ primeiraFolha: b.blocoDe, ultimaFolha: b.blocoAte, proxima: b.folha })), marcadasNoAnterior: p.marcadasNoAnterior, linhas: p.linhas.map(limpa), totais: regra.totaisDoMes(lancamentos, MES), tira,
     paraLigar: pix.paraLigar, ligadas: pix.ligadas
   };
 }
@@ -247,6 +250,7 @@ function apiLancamentos(nivel, opcoes = {}) {
     if (p.startsWith("/api/financeiro/dizimo-digital")) return responderDigital(estado, nivel, metodo, u, corpo);
     if (!p.startsWith("/api/financeiro/lancamentos")) return null;
     if (p === "/api/financeiro/lancamentos/congregacoes" && metodo === "GET") {
+      if (opcoes.congregacoes) return { corpo: { sucesso: true, congregacoes: opcoes.congregacoes } };   // #332
       const lista = nivel === "geral" ? CONGREGACOES : nivel === "area" ? CONGREGACOES.filter((c) => c.area === "Área 2") : CONGREGACOES.filter((c) => c.id === 2);
       return { corpo: { sucesso: true, congregacoes: lista } };
     }
@@ -268,7 +272,8 @@ function apiLancamentos(nivel, opcoes = {}) {
       if (id === null) return { corpo: { sucesso: true, congregacao: null, mes: MES, podeLancar: lancaPor(null) } };
       const c = CONGREGACOES.find((x) => x.id === id);
       if (!c || (nivel === "local" && id !== 2) || (nivel === "area" && c.area !== "Área 2")) return { status: 404, corpo: { sucesso: false, mensagem: "Congregação não encontrada." } };
-      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null, voltou: !!opcoes.voltou }) };
+      return { corpo: planilha(estado, c, lancaPor(c.id), !!opcoes.reaberto, nivel === "geral", { semBloco: !!opcoes.semBloco, producao: !!opcoes.producao, acabaNa: opcoes.acabaNa || null,
+        maisBlocos: opcoes.maisBlocos, bloco: Number(q.get("bloco")) || null, voltou: !!opcoes.voltou }) };
     }
     if (p === "/api/financeiro/lancamentos/historico" && metodo === "GET") {
       const f = Number(q.get("folha"));

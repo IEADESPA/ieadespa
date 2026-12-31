@@ -16,6 +16,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { enviarEmailComunicado } = require("./notificacaoEmail");
 const { enviarPushNotificacao } = require("./notificacaoPush");
 const marca = require("./comunicacaoFilaMarca");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const PERMISSAO = "comunicacao";
 const MAX_GRUPO = 5000;
@@ -80,7 +81,7 @@ const EXCLUIDO_SQL = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.Me
 // null = todas (nível geral); senão os ids das congregações que a pessoa alcança.
 async function congregacoesDoEscopo(pool, ver) {
   if (ver && ver.geral) return null;
-  const r = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes`);
+  const r = await pool.request().query(`SELECT CongregacaoId, Nome FROM Congregacoes WHERE ExcluidaEm IS NULL`);
   return r.recordset.filter((c) => ver && ver.podeVerCongregacao(c.Nome)).map((c) => c.CongregacaoId);
 }
 function filtroDeIds(rq, coluna, ids, prefixo) {
@@ -217,15 +218,22 @@ async function registrarFicha(pool, { ver, dados, hoje = hojeBrasilia() }) {
 }
 
 // O link "não quero mais receber" do e-mail. Sem login: o link assinado é a prova. Ler não grava; só o botão da página grava.
-async function consultarSaida(pool, { token, segredo }) {
+// O link vale para quem recebeu o e-mail: a ficha criada depois dele é de outra pessoa, com a matrícula de uma ficha excluída (#341).
+async function lerSaidaDaFicha(pool, segredo, token) {
   const s = cm.lerSaida(segredo, token);
+  if (!s) return null;
+  const f = (await pool.request().input("id", sql.Int, s.membroId).query("SELECT CriadoEm FROM MembroReferencia WHERE MembroId = @id")).recordset[0];
+  return f && f.CriadoEm && new Date(f.CriadoEm) > s.emitidoEm ? null : s;
+}
+async function consultarSaida(pool, { token, segredo }) {
+  const s = await lerSaidaDaFicha(pool, segredo, token);
   if (!s) return { valido: false };
   const v = await vigentes(pool, s.membroId);
   const l = v[`EMAIL|${s.categoria}`];
   return { valido: true, categoria: s.categoria, rotulo: cm.CATEGORIAS[s.categoria].rotulo, texto: cm.TEXTO_SAIDA, jaSaiu: !(l && l.Concedido) };
 }
 async function confirmarSaida(pool, { token, segredo, ip, hoje = hojeBrasilia() }) {
-  const s = cm.lerSaida(segredo, token);
+  const s = await lerSaidaDaFicha(pool, segredo, token);
   if (!s) return { sucesso: false, invalido: true };
   const p = await situacaoDoTitular(pool.request(), s.membroId, hoje);
   if (!p) return { sucesso: false, invalido: true };
@@ -342,10 +350,10 @@ async function arquivarModelo(pool, { ver, modeloId }) {
 async function opcoes(pool, { ver }) {
   const escopo = await congregacoesDoEscopo(pool, ver);
   const rq = pool.request();
-  const congs = (await rq.query(`SELECT c.CongregacaoId, c.Nome, c.AreaId FROM Congregacoes c WHERE ${filtroDeIds(rq, "c.CongregacaoId", escopo, "e")} ORDER BY c.Nome`)).recordset;
+  const congs = (await rq.query(`SELECT c.CongregacaoId, c.Nome, c.AreaId FROM Congregacoes c WHERE c.ExcluidaEm IS NULL AND ${filtroDeIds(rq, "c.CongregacaoId", escopo, "e")} ORDER BY ${ordemPorNumero("c")}`)).recordset;
   const areasIds = [...new Set(congs.map((c) => c.AreaId).filter((x) => x != null))];
   const rqa = pool.request();
-  const areas = areasIds.length ? (await rqa.query(`SELECT AreaId, Nome, RegiaoId FROM Areas WHERE ${filtroDeIds(rqa, "AreaId", areasIds, "a")} ORDER BY Nome`)).recordset : [];
+  const areas = areasIds.length ? (await rqa.query(`SELECT AreaId, Nome, RegiaoId FROM Areas a WHERE ${filtroDeIds(rqa, "AreaId", areasIds, "a")} ORDER BY ${ordemPorNumero("a")}`)).recordset : [];
   const regIds = [...new Set(areas.map((a) => a.RegiaoId).filter((x) => x != null))];
   const rqr = pool.request();
   const regioes = regIds.length ? (await rqr.query(`SELECT RegiaoId, Nome FROM Regioes WHERE ${filtroDeIds(rqr, "RegiaoId", regIds, "r")} ORDER BY Nome`)).recordset : [];
@@ -839,7 +847,7 @@ async function relatorio(pool, { ver, envioId }) {
     const r = await pool.request().input("id", sql.Int, envioId).query(`
       SELECT TOP ${MAX_NAO_ALCANCADOS} m.MembroId, m.Nome, c.Nome AS Congregacao, m.Telefone FROM ComunicacaoEntregas s
       JOIN MembroReferencia m ON m.MembroId = s.MembroId LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-      WHERE ${condicao} ORDER BY c.Nome, m.Nome`);
+      WHERE ${condicao} ORDER BY ${ordemPorNumero("c")}, m.Nome`);
     saida.naoAlcancados = r.recordset.map((p) => ({ membroId: p.MembroId, nome: p.Nome, congregacao: p.Congregacao, ...(ver.geral ? { telefone: p.Telefone || null } : {}) }));
     saida.naoAlcancadosTotal = total;
     saida.naoAlcancadosCortado = total > saida.naoAlcancados.length;

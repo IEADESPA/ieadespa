@@ -1,11 +1,12 @@
 // shared/estruturaIgrejas.js — as regras puras das áreas, dos números e das congregações (FASE 10, módulo 3, F10; desenho aprovado: r35-igrejas e
 // r35-mudar; respostas dele de 23/11/2026):
 //  - cada congregação tem o NÚMERO de abertura (a Sede é a 1; a ordem é pelo número); a nova recebe o próximo (o maior + 1);
-//  - quando uma congregação fecha, as que vêm depois DESCEM um número, e o histórico guarda o número de cada época;
+//  - quando uma congregação fecha, ela guarda o número dela, e nenhuma outra muda (decisão dele de 30/12/2026);
 //  - mudar de área e fechar têm DATA (de hoje até um ano): o passado fica com a área antiga e com o nome antigo — por isso nunca para trás;
 //  - o ponto de culto guarda o bairro (da lista), o dia e a hora, o responsável e o endereço da casa (só a liderança vê).
 // O banco em shared/estruturaIgrejasDb.js; a rota em api/EstruturaIgrejas.
 const { dataValida } = require("./estrutura");
+const { numeroDe } = require("./ordemCongregacoes");
 
 // o id vai a uma coluna INT do banco: maior que 2.147.483.647 é recusado aqui (no banco, viraria erro 500)
 const inteiro = (v) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2147483647 ? v : null);
@@ -25,6 +26,15 @@ function proximoNumero(numeros) {
   const n = (numeros || []).filter((x) => Number.isInteger(x) && x > 0);
   return n.length ? Math.max(...n) + 1 : 1;
 }
+
+/** o número da congregação: o da coluna; sem ele (o catálogo antigo), o que o nome guarda ("11 - Nova Jerusalém"); sem nenhum, null */
+const numeroDaCongregacao = ({ numero, nome }) => numeroDe({ numero, nome });
+// ler o número do nome é a regra única da #332 (shared/ordemCongregacoes.js e front/src/comum/ordem.ts): até 4 algarismos no começo, seguidos de hífen.
+const numeroDoNome = (nome) => numeroDe({ nome });
+/** o nome sem o número: "13 - Peniel" -> "Peniel" */
+const nomeSemNumero = (nome) => String(nome || "").replace(/^\s*\d{1,4}\s*[-–—]\s*/, "") || String(nome || "");
+/** o nome é único: a que saiu com o nome que uma aberta vai receber fica "12 - Peniel (desativada, código 7)"; sem a marca, o nome de antes */
+const semMarcaDeSaida = (nome) => String(nome || "").replace(/ \(desativada, código \d+\)$/, "");
 
 /** o endereço da página da congregação no site (congregacao/<slug>): sem acento, minúsculas, hífen; o que já existe ganha -2, -3 */
 function slugDe(nome, usados) {
@@ -73,13 +83,6 @@ function validarPonto(corpo) {
   return { ok: true, dados: { bairroId, dia: corpo.dia, hora: corpo.hora, responsavelMembroId, endereco: endereco || null } };
 }
 
-/** quando a congregação de número `sai` fecha: as que vêm depois descem um número (as de antes e as sem número ficam) */
-function renumeracao(congregacoes, sai) {
-  if (!Number.isInteger(sai)) return [];
-  return congregacoes.filter((c) => Number.isInteger(c.numero) && c.numero > sai).sort((a, b) => a.numero - b.numero)
-    .map((c) => ({ id: c.id, nome: c.nome, de: c.numero, para: c.numero - 1 }));
-}
-
 // a data da mudança: de hoje até um ano (para trás, o passado mudaria de área ou de nome — e o passado fica como estava)
 function dataDaMudanca(v, hoje, rotulo) {
   if (!dataValida(v)) return `Escolha a data ${rotulo}.`;
@@ -116,12 +119,6 @@ function conferirFechamento({ id, recebe, fechaTambem = null, vaiReceber = null 
   if (fechaTambem) return { status: 409, mensagem: `${recebe.nome} também está marcada para fechar em ${dataBr(fechaTambem)}. Escolha outra.` };
   if (vaiReceber) return { status: 409, mensagem: `Esta congregação vai receber ${vaiReceber.nome} em ${dataBr(vaiReceber.em)}. Desmarque aquele fechamento antes.` };
   return null;
-}
-
-/** a ordem em que as numerações descem (a rotina do dia seguinte): o dia do fechamento primeiro; no mesmo dia, o número maior antes — a 20 e a 12
- *  fecham juntas: a 21 vira 19 e a 13 vira 12 */
-function ordemDosFechamentos(lista) {
-  return [...lista].sort((a, b) => (a.em < b.em ? -1 : a.em > b.em ? 1 : (b.numero ?? 0) - (a.numero ?? 0)));
 }
 
 /** o nome que o histórico e o dinheiro de antes guardam: "Monte Sião (nº 12, fechada em 28/02/2027)" */
@@ -171,4 +168,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { conferirFechamento, ordemDosFechamentos, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, renumeracao, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };

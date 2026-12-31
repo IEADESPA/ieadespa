@@ -160,7 +160,7 @@ async function daEntrada() {
 async function daPlanilha() {
   console.log("== 5. o membro que veio da planilha sem a data de entrada ==");
   const cedo = await por("Tesoureiro", "CONGREGACAO", cong.VN, "planilha", { inicio: "2027-01-01" });
-  ok(cedo.status === 409 && /comunhão/.test(cedo.body.mensagem), "antes de completar, a regra de sempre: só quem está em comunhão", res(cedo));
+  ok(cedo.status === 409 && /Falta completar a ficha/.test(cedo.body.mensagem), "antes de completar, a ficha da planilha precisa ser completada (#325)", res(cedo));
   const c = await rota("Arrolamento", { token: ADM(), acao: "completar", metodo: "POST", corpo: { matricula: M.planilha, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2012-03-04" } });
   const p = await por("Tesoureiro", "CONGREGACAO", cong.VN, "planilha", { inicio: "2027-01-01" });
   ok(c.body.sucesso && p.status === 201 && await dataDe("planilha") === "2012-03-04", "completado, a Geral o põe no cargo no mesmo dia", [res(c), res(p)]);

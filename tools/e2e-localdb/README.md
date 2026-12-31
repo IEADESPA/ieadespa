@@ -422,8 +422,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   antes": **130/130**; no código de antes, 127/130. O `e2e-93-juntar-fichas.js` (mesma base): **117/117** (116/117 antes do desfazer novo).
 - **O pastor de área vê só os totais do Financeiro** (issue #330, 31/12/2026; migração 517), base `cenario-509`: o `e2e-330-pastor-area-totais.js` roda a
   517 duas vezes, tira e devolve o perfil pela tela, compara as somas com a planilha e com as despesas pagas e varre, com a sessão que o cargo dá, as 228
-  rotas de leitura da API (12.568 pedidos: nenhum valor, recibo, despesa ou pessoa de outra área) e as gravações do Financeiro (564 pedidos, todos
-  recusados); a contraprova, com a Geral, acha o detalhe em mais de 30 lugares. Demora uns 5 minutos. Resultado de referência: **47/47**.
+  rotas de leitura da API (14.000 pedidos: nenhum valor, recibo, despesa ou pessoa de outra área) e as gravações do Financeiro (562 pedidos, todos
+  recusados); a contraprova, com a Geral, acha o detalhe em mais de 30 lugares. No fim, fecha duas congregações pela rotina: a da área continua nos
+  meses em que funcionava, com o mesmo total. Demora uns 9 minutos. Resultado de referência: **59/59**.
 - **O alcance das leituras do Financeiro** (issue #334, 30/12/2026; sem migração), base `cenario-509`: o `e2e-334-alcance-leituras.js` pede a
   conciliação por congregação e o relatório de origem e destino como a tesouraria da congregação, a da área, a Geral, o Secretário Geral (o papel
   lido do banco) e quem não tem o Financeiro, e registra a receita acessória e liga a saída dela, cada um nas suas. Resultado de referência: **33/33**.

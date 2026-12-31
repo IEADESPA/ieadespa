@@ -108,3 +108,4 @@
 | 30/12/2026 | #334 | O alcance das leituras do Financeiro segue a congregação de cada um, com as receitas acessórias (só a construção) | 1,0 | ~0,5 | −0,5 |
 | 30/12/2026 | #333 | Excluir a congregação desativada, com as outras descendo um número (só a construção, pelas horas dos commits) | 4,0 | ~1,3 | −2,7 |
 | 30/12/2026 | #313 | A tela "Saldos de abertura" sai do Financeiro (decisão do responsável), com a prova do centro zerado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #338 | O reforço contra cadastros falsos no "Quero me cadastrar", ainda fechado, e descartar vários na Fila (só a construção, com a espera pelo banco de teste; falta o portão) | 3,0 | ~1,2 | −1,8 |

@@ -18,7 +18,10 @@ Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../
    fazer nada. Se um dia aparecer e **não foi você**, troque a sua senha em **Meu Perfil**. O aviso lido ou arquivado num
    aparelho novo some só nele; ele sai de vez quando você o arquiva num aparelho que já usava antes.
 
-**A primeira vez, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
+**A primeira vez, com o e-mail da secretaria:** se a secretaria enviou o seu acesso, abra o e-mail "O seu acesso ao sistema da
+IEADESPA" e toque em **Criar a minha senha**. Ele traz a sua matrícula, vale 7 dias e uma vez só.
+
+**A primeira vez sem esse e-mail, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
 toque em **Enviar código**. Chega no e-mail da sua ficha um código de 6 números, que vale 10 minutos. Digite o código,
 toque em **Confirmar** e aparece **Crie a sua senha**:
 
@@ -146,10 +149,38 @@ pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 **Confira bem antes de juntar:** desfazer é só com a Secretaria Geral, em até 30 dias. Se a ficha que ficou foi
 alterada depois, ela desfaz assim mesmo: o que mudou depois fica como está, e ela confere as duas fichas.
 
-## 6. A senha provisória (para quem não consegue entrar)
+## 6. Dar o acesso a quem ainda não tem senha
 
-Use quando a pessoa **não tem e-mail na ficha** ou **não consegue usar o e-mail**. Quem tem e-mail usa o "Esqueci a
-senha" sozinho, e a tela avisa isso.
+O jeito principal é **pelo e-mail**: a pessoa recebe a matrícula e um botão, e cria a senha dela. Ninguém dita senha.
+
+**Uma pessoa:**
+
+1. Abra a ficha e toque em **Senha para entrar**.
+2. Toque em **Enviar o acesso por e-mail**. Se a ficha não tem e-mail, aparece o campo: digite o e-mail dela, confira com ela
+   e toque em **Cadastrar o e-mail e enviar o acesso**. O e-mail fica na ficha. Cada pessoa tem o seu: o mesmo e-mail não serve
+   para duas fichas.
+3. A tela diz para onde foi e até que dia vale (7 dias). Se a pessoa não achar, peça para olhar a caixa de spam.
+
+**Várias pessoas de uma vez, até 50:**
+
+1. Em **Pessoas**, toque em **Enviar o acesso**. A lista mostra só quem está sem acesso.
+2. Toque em quem vai receber (ou em **Marcar as desta página**) e em **Continuar**.
+3. A tela mostra quem recebe, quem fica de fora e por quê. Confira e toque em **Enviar o acesso**.
+4. Saem 10 na hora. O resto fica na fila e sai sozinho, aos poucos, das 6h às 23h. Pode fechar a tela.
+
+**Quem já recebeu?** Em Pessoas, o filtro **Acesso** mostra quem está sem acesso, para quem foi enviado e o dia, quem já criou a
+senha e para quem não saiu. Se não saiu, confira o e-mail e envie de novo.
+
+**Enviou de novo?** O botão do e-mail anterior deixa de valer; vale só o último. Ele também deixa de valer se a pessoa já criou a
+senha, se o e-mail da ficha mudou ou se você gerou uma senha provisória.
+
+**Quem já tem senha não recebe** e não perde a senha: se esqueceu, usa o "Esqueci a senha".
+
+**Quem envia o acesso** é quem pode gerar a senha provisória (abaixo).
+
+### A senha provisória (para quem não tem e-mail)
+
+Use só quando a pessoa **não tem e-mail** ou **não consegue usar o e-mail**.
 
 1. Abra a ficha da pessoa e toque em **Senha para entrar**.
 2. Toque em **Gerar a senha provisória** e confirme em **Gerar agora**. Atenção: a senha de agora da pessoa deixa de valer
@@ -177,6 +208,8 @@ Até a tela nova chegar, a ficha continua no rol, e a tela **Desligamentos** diz
 
 - **A irmã Joana Exemplo esqueceu a senha** e tem e-mail na ficha: ela mesma toca em "Esqueci a senha". Se o código não
   chegar em alguns minutos, ela olha a caixa de spam e pede de novo.
+- **O irmão José Modelo ainda não tem senha e trouxe o e-mail dele num papel:** você abre a ficha, toca em "Senha para entrar",
+  digita o e-mail e envia o acesso. Em casa, ele toca no botão do e-mail e cria a senha.
 - **O irmão Pedro Teste não tem e-mail:** você abre a ficha dele, gera a senha provisória e entrega em mãos depois do
   culto. Ele entra em casa e cria a senha dele.
 - **Ao cadastrar o irmão Lucas Modelo, aparece "Este CPF já tem cadastro":** ele já tem ficha. Se ela é da sua

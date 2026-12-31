@@ -309,8 +309,7 @@ const PROBLEMAS = Object.freeze({
   CONGREGACAO_NAO_ENCONTRADA: "A congregação não existe no sistema (confira o nome)",
   CONGREGACAO_INATIVA: "A congregação está desativada no sistema",
   // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém
-  CONGREGACAO_EXCLUIDA: "A congregação foi excluída do sistema: corrija a congregação na planilha, ou peça à Secretaria Geral para trazê-la de volta em Estrutura, "
-    + "Áreas e números",
+  CONGREGACAO_EXCLUIDA: "A congregação foi excluída do sistema: corrija a congregação na planilha",
   CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome, e o número não basta para saber qual é: mude o nome de uma delas no sistema e na planilha",
   CONGREGACAO_SO_NUMERO: "A planilha só traz o número da congregação, e a numeração pode ter mudado: escreva o nome",
   SEM_CONGREGACAO: "Sem congregação (no arquivo: GERAL ou vazio): fica de fora. Ponha a congregação na planilha e faça a prévia de novo, ou continue sem esta linha",
@@ -689,7 +688,7 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
     avisosGerais.push({ codigo: "CONGREGACAO_EXCLUIDA", texto: (naExcluida === 1
       ? "1 pessoa está numa congregação que foi excluída do sistema e fica de fora"
       : `${naExcluida.toLocaleString("pt-BR")} pessoas estão em congregação que foi excluída do sistema e ficam de fora`)
-      + ": corrija a congregação na planilha, ou traga a congregação de volta (Estrutura, Áreas e números), e faça a prévia de novo." });
+      + ": corrija a congregação na planilha e faça a prévia de novo." });
   }
   // o número da planilha e a numeração de hoje (#333): só o número fica de fora; o número diferente e o nome que também é de uma que saiu entram, com o aviso
   const pessoas = (n, um, varias) => (n === 1 ? `1 pessoa ${um}` : `${n.toLocaleString("pt-BR")} pessoas ${varias}`);

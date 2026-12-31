@@ -97,11 +97,12 @@ module.exports = comConflito(async function (context, req) {
       return responder(context, await despesas.arquivoDaPaga(await getPool(), ref.id, q.qual));
     }
     if (!ref || ref.tipo !== "MOVIMENTO") return erro(context, 404, NAO_ACHOU);
-    // as entradas e as saídas da Geral estão nos livros dos departamentos e das secretarias ou nos do tesouro
+    // as entradas e as saídas da Geral estão nos livros dos departamentos e das secretarias, nos do tesouro ou no caixa da congregação (#339)
     const pool = await getPool();
     const chaves = { urlAssinada: storage.urlDocumentoComSas };
     let r = await livros.comprovante(pool, ref.id, chaves, "departamentos");
     if (r.naoExiste) r = await livros.comprovante(pool, ref.id, chaves, "tesouro");
+    if (r.naoExiste) r = await livros.comprovante(pool, ref.id, chaves, "congregacoes");
     return responder(context, r);
   }
   if (metodo !== "POST") return erro(context, 404, NAO_ACHOU);

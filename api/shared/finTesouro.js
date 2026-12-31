@@ -4,7 +4,7 @@
 //
 // - O Presidente (a prebenda: os 30% menos o dízimo do pastor), o Tesouro Geral (a Sede administrativa: os 60%) e a Convenção (o fundo de 10% e o
 //   dízimo do pastor). O dinheiro está nas contas da Geral; o livro de cada centro separa quanto é de cada um.
-// - Nenhuma entrada à mão: o que entra é o rateio. A saída sai com a foto da nota ou do recibo (a mesma regra da saída dos departamentos, issue #86);
+// - O que entra é o rateio e, à mão (#339, 31/12/2026), o saldo anterior ou outra entrada, com a mesma regra dos departamentos. A saída sai com a foto da nota ou do recibo (a mesma regra da saída dos departamentos, issue #86);
 //   o erro se corrige com estorno, com o motivo. A linha do rateio se corrige no próprio rateio ("Corrigir com estorno").
 // Tela aprovada: rodada 21, "r21-tesouro", opção 1 (versão única). Valores em centavos.
 const L = require("./finLancamentos");
@@ -33,6 +33,10 @@ function subDaConvencao({ fundo, dizimoPastor }) {
   return `fundo convencional R$ ${L.reais(fundo)} + dízimo do pastor R$ ${L.reais(dizimoPastor)} hoje`;
 }
 
+/** a entrada à mão num dos 3 centros (#339): o saldo anterior ou outra, com a mesma regra da entrada dos departamentos */
+const validarEntrada = (d, { centros, hoje, homologacao = false }) =>
+  C.validarEntrada(d, { centros, hoje, homologacao, tipos: TIPOS_DO_TESOURO, mensagemCentro: MSG_CENTRO, categorias: C.CATEGORIAS_DA_GERAL });
+
 /** a saída de um dos 3 centros: a mesma regra da saída dos departamentos (o valor, o que foi pago, o dia), com os centros da Geral */
 const validarSaida = (d, { centros, hoje, homologacao = false }) => C.validarSaida(d, { centros, hoje, homologacao, tipos: TIPOS_DO_TESOURO, mensagemCentro: MSG_CENTRO });
 
@@ -56,4 +60,4 @@ function numerosDoTesouro({ saldo, entrouHoje, repassesHoje, saiuHoje, saidasHoj
   ];
 }
 
-module.exports = { CODIGOS, TIPOS_DO_TESOURO, nomeDoCentro, curto, doCentro, subDaConvencao, validarSaida, validarEstorno, numerosDoTesouro };
+module.exports = { CODIGOS, TIPOS_DO_TESOURO, nomeDoCentro, curto, doCentro, subDaConvencao, validarEntrada, validarSaida, validarEstorno, numerosDoTesouro };

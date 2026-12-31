@@ -119,3 +119,4 @@
 | 31/12/2026 | #335 | Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (só a construção) | 1,0 | ~0,5 | −0,5 |
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
+| 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |

@@ -30,6 +30,13 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   histórico da ficha e as **Transferências**, das 21h à meia-noite, mostravam o dia seguinte. E o credenciamento da assembleia mostrava a hora 3 horas
   adiantada. Nenhum prazo mudou: na delegação recebida, o servidor passou a mandar só o dia, sem a hora.
 
+- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
+  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
+  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
+  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
+  Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
+  estorno que deixaria o caixa negativo avisa antes de confirmar.
+  O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 

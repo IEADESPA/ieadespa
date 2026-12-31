@@ -14,6 +14,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const escadaDb = require("./escadaDb");
 const regras = require("./arrolamento");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { porNumero } = require("./ordemCongregacoes");
 
 const NAO_ENCONTRADA = { sucesso: false, mensagem: "Matrícula não encontrada." };
 // a ficha sem Status está no rol (sem ISNULL na coluna: a regra 4 do Banco, api/CLAUDE.md)
@@ -52,16 +53,16 @@ async function painel(pool, usuario, { congregacaoId = null } = {}) {
   if (congregacaoId) { pedido.input("cong", sql.Int, congregacaoId); cond += " AND m.CongregacaoId = @cong"; }
   // "vieram do sistema pago em": o dia da importação de antes (MIN); a importação só das linhas que faltaram (G2), feita depois, não muda a data
   const r = await pedido.query(`
-    SELECT m.CongregacaoId AS congId, c.Nome AS cong, c.AreaId AS areaId, ar.Nome AS area, COUNT(*) AS vieram, SUM(CASE WHEN m.SituacaoMembro = N'ARROLAMENTO' THEN 1 ELSE 0 END) AS faltam
+    SELECT m.CongregacaoId AS congId, c.Nome AS cong, c.Numero AS congNumero, c.AreaId AS areaId, ar.Nome AS area, ar.Numero AS areaNumero, COUNT(*) AS vieram, SUM(CASE WHEN m.SituacaoMembro = N'ARROLAMENTO' THEN 1 ELSE 0 END) AS faltam
     ${DE_PESSOA} ${VEIO} LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN Areas ar ON ar.AreaId = c.AreaId
     WHERE ${NO_ROL}${cond}
-    GROUP BY m.CongregacaoId, c.Nome, c.AreaId, ar.Nome;
+    GROUP BY m.CongregacaoId, c.Nome, c.Numero, c.AreaId, ar.Nome, ar.Numero;
     SELECT TOP (4) m.MembroId, m.Nome, m.Sexo, d.Nome AS Departamento
     ${DE_PESSOA} LEFT JOIN Departamentos d ON d.DepartamentoId = m.DepartamentoId
     WHERE ${NO_ROL} AND m.SituacaoMembro = N'ARROLAMENTO' AND m.CongregacaoId IS NOT NULL${cond}
     ORDER BY m.MembroId;
     SELECT MIN(ConcluidaEm) AS veio FROM ImportacoesMembros WHERE Situacao = N'CONCLUIDA';`);
-  const linhas = r.recordsets[0] || [];
+  const linhas = [...(r.recordsets[0] || [])].sort((x, y) => porNumero({ numero: x.congNumero, nome: x.cong }, { numero: y.congNumero, nome: y.cong }));
   let vieram = 0, faltam = 0, semCongregacao = 0;
   const porArea = new Map();
   const porCongregacao = [];
@@ -70,12 +71,10 @@ async function painel(pool, usuario, { congregacaoId = null } = {}) {
     if (l.congId == null) { semCongregacao += num(l.faltam); continue; }
     porCongregacao.push({ id: num(l.congId), nome: l.cong, area: l.area || null, ...andamentoDe(num(l.vieram), num(l.faltam)) });
     const chave = l.areaId == null ? "sem" : String(l.areaId);
-    const a = porArea.get(chave) || { id: l.areaId == null ? null : num(l.areaId), nome: l.area || "Sem área", vieram: 0, faltam: 0 };
+    const a = porArea.get(chave) || { id: l.areaId == null ? null : num(l.areaId), numero: l.areaNumero, nome: l.area || "Sem área", vieram: 0, faltam: 0 };
     a.vieram += num(l.vieram); a.faltam += num(l.faltam);
     porArea.set(chave, a);
   }
-  const porNome = (x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR");
-  porCongregacao.sort(porNome);
   const resp = {
     andamento: andamentoDe(vieram, faltam),
     veioEm: vieram ? diaDaImportacao((r.recordsets[2] || [])[0]) : null,   // "Vieram do sistema pago em 10/12" (o dia de Brasília)
@@ -83,7 +82,7 @@ async function painel(pool, usuario, { congregacaoId = null } = {}) {
     proximas: (r.recordsets[1] || []).map((l) => ({ matricula: num(l.MembroId), nome: l.Nome, sexo: l.Sexo || null, departamento: l.Departamento || null }))
   };
   if (geral) {
-    resp.porArea = [...porArea.values()].map((a) => ({ id: a.id, nome: a.nome, ...andamentoDe(a.vieram, a.faltam) })).sort(porNome);
+    resp.porArea = [...porArea.values()].sort(porNumero).map((a) => ({ id: a.id, nome: a.nome, ...andamentoDe(a.vieram, a.faltam) }));
     resp.semCongregacao = semCongregacao;
   }
   return resp;
@@ -166,6 +165,18 @@ async function fichaParaCompletar(pool, usuario, query, hoje) {
   };
 }
 
+// NA HORA DE PÔR NO CARGO (#325): os campos que faltam, para quem pode completar ESTA ficha (a conferência é a do fichaParaCompletar), ou a quem pedir.
+// `visao`: a da permissão "pessoas" de verdade (auth.visaoParaAgir), ou null; sem ela, nada da ficha sai daqui.
+async function fichaParaOCargo(pool, visao, membroId, congregacao, hoje) {
+  const r = visao ? await fichaParaCompletar(pool, visao, { matricula: membroId }, hoje) : {};
+  if (r.status === 409) return { pode: false, motivo: r.mensagem };
+  if (!r.ficha) return { pode: false, motivo: `Falta completar a ficha desta pessoa, e o seu acesso não completa fichas. Peça à secretaria de ${congregacao}, à da área ou à Geral. Depois, ponha no cargo.` };
+  const pode = regras.podeCompletar({ propria: membroId === Number(visao.membroId), temCongregacao: true });
+  if (!pode.pode) return { pode: false, motivo: pode.mensagem };
+  const { matricula, nascimento, congregacaoId, formaAdmissao, dataAdmissao } = r.ficha;
+  return { pode: true, ficha: { matricula, nascimento, congregacaoId, formaAdmissao, dataAdmissao } };
+}
+
 // COMPLETAR. corpo: { matricula, situacao, formaAdmissao, dataAdmissao } (a função eclesiástica e a congregação não: shared/arrolamento.js recusa).
 // Devolve { sucesso, status, mensagem, proxima }.
 async function completar(pool, usuario, corpo, hoje) {
@@ -211,4 +222,4 @@ async function completar(pool, usuario, corpo, hoje) {
   return { sucesso: true, status: 200, mensagem: regras.recadoFeito(d.situacao, l.Nome), proxima };
 }
 
-module.exports = { painel, fichaParaCompletar, completar, NAO_ENCONTRADA };
+module.exports = { painel, fichaParaCompletar, fichaParaOCargo, completar, NAO_ENCONTRADA };

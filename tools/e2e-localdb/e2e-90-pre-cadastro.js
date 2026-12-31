@@ -103,8 +103,8 @@ async function principal() {
   await pessoa(9013, "Carla Existente BP E2E90", BP, { cpf: CPF_BP, nasc: "1975-06-15" });
   await pessoa(9014, "Joana Maria Parecida", VN, { nasc: "1988-08-08" });
   // um número liberado por junção de fichas (o próximo cadastro novo usa ele primeiro)
-  const LIVRE = 9050;
-  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = @m", { m: LIVRE }) === 0, "o número 9050 está livre");
+  const [LIVRE] = await L.vagas(1);   // a menor vaga (#342), aqui também na lista de livres
+  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId = @m", { m: LIVRE }) === 0, "o número está livre");
   await q("DELETE FROM MatriculasLivres; INSERT INTO MatriculasLivres (MembroId) VALUES (@m)", { m: LIVRE });
 
   console.log("== o site: sem a chave, 401; completo e sem pendência, espera a secretaria aceitar (e entra com a matrícula reaproveitada) ==");
@@ -139,15 +139,15 @@ async function principal() {
     return ultimoPreDoCpf(cpf);
   };
   const p1 = await aceitarDoSite(cpfDe(900000001), "completo e sem repetição");
-  ok(p1 && p1.Situacao === "ACEITO" && p1.MembroIdResultado === LIVRE && p1.DecididoComo === "LOCAL", "entrou, com a matrícula 9050 (reaproveitada)", JSON.stringify(p1 && { s: p1.Situacao, m: p1.MembroIdResultado, como: p1.DecididoComo, pend: p1.Pendencias }));
+  ok(p1 && p1.Situacao === "ACEITO" && p1.MembroIdResultado === LIVRE && p1.DecididoComo === "LOCAL", "entrou, com a menor matrícula vaga", JSON.stringify(p1 && { s: p1.Situacao, m: p1.MembroIdResultado, como: p1.DecididoComo, pend: p1.Pendencias }));
   const f1 = (await fichaDoCpf(cpfDe(900000001)))[0];
   ok(f1 && f1.MembroId === LIVRE && f1.SituacaoMembro === "CONGREGADO" && f1.CongregacaoId === VN && f1.Email === "site@example.org", "a ficha nasce como CONGREGADO, na congregação escolhida, com o e-mail");
-  ok(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = @m", { m: LIVRE }) === 0, "o 9050 saiu da lista de livres");
+  ok(await escalar("SELECT COUNT(*) FROM MatriculasLivres WHERE MembroId = @m", { m: LIVRE }) === 0, "o número saiu da lista de livres");
   ok(p1.ConsentimentoVersao === "2026-11" && p1.ConsentimentoBase === "CONSENTIMENTO" && p1.ConsentimentoEm != null, "o consentimento ficou registrado (versão, base legal, quando)");
-  const maior = await escalar("SELECT MAX(MembroId) FROM MembroReferencia");
+  const [seguinte] = await L.vagas(1);
   const r2 = await site(corpoSite({ nome: "Outra Pessoa Site E2E90", cpf: cpfDe(900000002), email: "outra@example.org" }));
   const p2 = await aceitarDoSite(cpfDe(900000002), "a segunda pessoa");
-  ok(r2.body.sucesso === true && p2.Situacao === "ACEITO" && p2.MembroIdResultado === maior + 1, "sem número livre, a próxima matrícula é a maior + 1", JSON.stringify({ m: p2.MembroIdResultado, maior }));
+  ok(r2.body.sucesso === true && p2.Situacao === "ACEITO" && p2.MembroIdResultado === seguinte, "e a próxima pessoa, a menor vaga seguinte", JSON.stringify({ m: p2.MembroIdResultado, seguinte }));
 
   console.log("== o site: a resposta é a MESMA com o CPF que já tem ficha (vai para correção, sem revelar nada) ==");
   const rRep = await site(corpoSite({ nome: "Carla Outra E2E90", cpf: CPF_BP, email: "carla2@example.org" }));

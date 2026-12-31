@@ -42,6 +42,7 @@ function banco({ suspensa }) {
   quando(/SELECT TOP 1 1 AS Tem FROM EstruturaMandatos/, [{ Tem: 1 }]);   // Monte Sião tem dirigente hoje
   quando(/FROM MembroReferencia m JOIN Congregacoes c/, (i) => [pessoa(Number(i.m))]);
   quando(/FROM MedidasCautelares/, suspensa ? [{ Tem: 1 }] : []);
+  quando(/SELECT CongregacaoId FROM MembroReferencia WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2 }]);
   quando(/INSERT INTO EstruturaMandatos/, [{ MandatoId: 77 }]);
   quando(/INSERT INTO EstruturaTermos/, [{ TermoId: 9 }]);
 }

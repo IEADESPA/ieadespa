@@ -7,7 +7,7 @@
 <script lang="ts">
   import { numero } from "../../../comum/formato";
   import Icone from "../../../comum/Icone.svelte";
-  import { NOME_CURTO } from "../../blocos";
+  import { faixaDoBloco, NOME_CURTO } from "../../blocos";
   import type { DestinoFolha, HistoricoFolha } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
   import Historico from "./Historico.svelte";
@@ -80,7 +80,7 @@
     <Quadro titulo="A folha que você clicou" {nota}>
       <div class="linha">
         <div class="campo">
-          <span class="rot">Folha (bloco {numero(blocoNumero)})</span>
+          <span class="rot">Folha (bloco {faixaDoBloco(blocoNumero)})</span>
           <span class="auto"><Icone nome="livro" tam={15} traco={2} />{numero(folha)} · {posicao}ª</span>
         </div>
         <div class="campo">

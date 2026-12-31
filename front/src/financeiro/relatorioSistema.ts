@@ -4,6 +4,7 @@
 // ao servidor e os textos como o desenho escreve (testados em api/shared/__tests__/finRelatorioSistemaTela.test.js); o servidor monta os números
 // (api/shared/finRelatorioMesDb.js).
 import { pedir, qs } from "../comum/api";
+import { porNumero } from "../comum/ordem";
 import type { ItemDoRelatorio, ListaDoRelatorio, NivelDoRelatorio, RelatorioDoSistema, RepasseDoRelatorio } from "./tipos";
 import { emReais, nomeDoMes, NomeDoMes } from "./lancamentos";
 
@@ -62,7 +63,8 @@ export function etiquetaDoDinheiro(r: Pick<RelatorioDoSistema, "fechou" | "conse
   return r.fechou ? { texto: "o Conselho ainda não fechou", tom: "ouro", cadeado: false } : { texto: "em andamento", tom: "azul", cadeado: false };
 }
 export interface LinhaDoDinheiro { readonly rotulo: string; readonly sub: string; readonly valor: string; readonly tipo: "" | "soma" | "geral" | "resto" }
-/** as linhas do dinheiro do mês (o desenho); no celular, sem as linhas de baixo. O resto da congregação: 40% do líquido e as despesas congregacionais */
+/** as linhas do dinheiro do mês (o desenho); no celular, sem as linhas de baixo. O resto da congregação: 40% do líquido (as despesas congregacionais saíram
+ *  antes de dividir, #217) */
 export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregacao" | "dinheiro" | "fechou">, celular: boolean): LinhaDoDinheiro[] {
   const d = r.dinheiro;
   if (!d) return [];
@@ -76,13 +78,13 @@ export function linhasDoDinheiro(r: Pick<RelatorioDoSistema, "mes" | "congregaca
     { rotulo: "Oferta voluntária", sub: sub(`junto do dízimo, ${plural(d.nVoluntaria, "folha", "folhas")}`), valor: emReais(d.ofertaVoluntaria), tipo: "" },
     { rotulo: `Arrecadado em ${nomeDoMes(r.mes)}`, sub: sub(refeito ? "refeito pelas folhas na reabertura" : d.nRepasses === 1 ? "no repasse" : `nos ${d.nRepasses} repasses`),
       valor: emReais(d.arrecadado), tipo: "soma" },
-    { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "descontadas antes da parte da Geral"),
+    { rotulo: "Despesas congregacionais", sub: sub(d.provisorio ? "ainda fora do sistema: o fechamento é provisório" : "saem antes de dividir"),
       valor: d.despesas ? `– ${emReais(d.despesas)}` : emReais(0), tipo: "" },
     { rotulo: "Líquido", sub: "", valor: emReais(d.liquido), tipo: "soma" },
     { rotulo: "A parte da Geral (60% do líquido)",
       sub: sub(refeito ? `saiu do saldo de ${nome} na Geral nos repasses; a diferença, no acerto da reabertura` : `saiu do saldo de ${nome} na Geral a cada repasse conferido`),
       valor: emReais(d.parteGeral), tipo: "geral" },
-    { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido e o dinheiro das despesas congregacionais"), valor: emReais(d.liquido - d.parteGeral + d.despesas), tipo: "resto" }
+    { rotulo: `O resto, de ${nome}`, sub: sub("40% do líquido"), valor: emReais(d.liquido - d.parteGeral), tipo: "resto" }
   ];
 }
 /** #159: a marca do relatório refeito no novo fechamento de um mês reaberto ("Refeito em 12/03/2027, depois da reabertura"); sem ela, null */
@@ -166,11 +168,13 @@ export function etiquetaDaLinha(x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom" |
   // #159: o relatório refeito no novo fechamento de um mês reaberto
   const refeito = x.refeitoEm ? (celular ? " · refeito" : ` · refeito em ${dm(x.refeitoEm)}`) : "";
   if (x.fechouEm) return { texto: `${celular ? dm(x.fechouEm) : `fechou em ${dm(x.fechouEm)}`}${refeito}`, tom: "verde" };
-  const m = x.vaiCom ? nomeDoMes(x.vaiCom) : "o mês seguinte";
+  // #328: sem o mês seguinte, o mês ainda está em curso
+  if (!x.vaiCom) return { texto: celular ? "em curso" : "ainda não fechou", tom: "azul" };
+  const m = nomeDoMes(x.vaiCom);
   return { texto: celular ? m : `vai com ${m}`, tom: "verm" };
 }
-export const subDaLinhaCelular = (x: Pick<ItemDoRelatorio, "fechouEm" | "parteGeral">, mes: string): string =>
-  (x.fechouEm ? `parte da Geral ${emReais(x.parteGeral)}` : `não fechou ${nomeDoMes(mes)}`);
+export const subDaLinhaCelular = (x: Pick<ItemDoRelatorio, "fechouEm" | "vaiCom" | "parteGeral">, mes: string): string =>
+  (x.fechouEm ? `parte da Geral ${emReais(x.parteGeral)}` : `${x.vaiCom ? "" : "ainda "}não fechou ${nomeDoMes(mes)}`);
 /** na Geral (e no Conselho Fiscal), o nome com a área */
 export const nomeNaLinha = (x: Pick<ItemDoRelatorio, "nome" | "area">, nivel: NivelDoRelatorio): string => (nivel !== "area" && x.area ? `${x.nome} · ${x.area}` : x.nome);
 export function avisoDaLista(l: Pick<ListaDoRelatorio, "mes" | "nivel" | "numeros">): { tipo: "atencao" | "info"; forte: string; texto: string } | null {
@@ -191,5 +195,5 @@ export function restoDaLista(n: number, nivel: NivelDoRelatorio, area: string | 
 /** a ordem da tabela: a do servidor (o número de abertura) ou por área (Área 1, Área 2, ... Área 11) */
 export function ordemDaLista<I extends Pick<ItemDoRelatorio, "area">>(itens: readonly I[], ordem: Ordem): I[] {
   if (ordem === "todas") return [...itens];
-  return itens.map((x, i) => ({ x, i })).sort((a, b) => (a.x.area ?? "").localeCompare(b.x.area ?? "", "pt-BR", { numeric: true }) || a.i - b.i).map((y) => y.x);
+  return itens.map((x, i) => ({ x, i })).sort((a, b) => porNumero({ nome: a.x.area ?? "" }, { nome: b.x.area ?? "" }) || a.i - b.i).map((y) => y.x);
 }

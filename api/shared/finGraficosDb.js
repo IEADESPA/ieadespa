@@ -36,11 +36,12 @@ async function dados(pool, { visao, nivel, ate }) {
      WHERE r.Situacao = N'ACEITO' AND r.Mes BETWEEN @de AND @ate ${cond ? "AND " + cond : ""}
      GROUP BY r.CongregacaoId, r.Mes`)).recordset;
   // #159 (o I2 do portão): o mês refeito no novo fechamento de um mês reaberto conta pelo relatório refeito (o último acerto do mês); o que chegou
-  // (o Pix e a espécie entregue) e as despesas ficam como foram
+  // (o Pix e a espécie entregue) fica como foi; as despesas são as do relatório refeito (#217)
   const refeitos = (await pool.request().input("de", sql.Date, meses[0]).input("ate", sql.Date, ate).query(`
-    SELECT x.CongregacaoId, x.Mes, x.Dizimos, x.OfertaCulto, x.OfertaVoluntaria
+    SELECT x.CongregacaoId, x.Mes, x.Dizimos, x.OfertaCulto, x.OfertaVoluntaria, mr.Despesas
       FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.CongregacaoId, a.Mes ORDER BY a.AcertoId DESC) AS N FROM FinMesesAcertos a
              WHERE a.Mes BETWEEN @de AND @ate) x
+      JOIN FinMesesRelatorios mr ON mr.FechamentoId = x.FechamentoId AND mr.CongregacaoId = x.CongregacaoId AND mr.Mes = x.Mes
      WHERE x.N = 1`)).recordset;
   const refeitoDe = new Map(refeitos.map((x) => [`${Number(x.CongregacaoId)}|${iso(x.Mes)}`, x]));
   for (const x of rep) {
@@ -48,7 +49,7 @@ async function dados(pool, { visao, nivel, ate }) {
     if (!ids.has(cid)) continue;
     const f = refeitoDe.get(`${cid}|${iso(x.Mes)}`) || x;
     Object.assign(linha(cid, iso(x.Mes)), regra.valoresDoMes({ dizimos: c(f.Dizimos), ofertaCulto: c(f.OfertaCulto), ofertaVoluntaria: c(f.OfertaVoluntaria), pix: c(x.Pix),
-      entregue: c(x.Entregue), despesas: c(x.Despesas) }));
+      entregue: c(x.Entregue), despesas: c(f.Despesas) }));
   }
 
   if (nivel === "geral") {

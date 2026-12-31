@@ -8,8 +8,12 @@ export interface Sessao {
   readonly permissoes: readonly string[];
   /** a sessão é da Secretaria Geral (nível geral) */
   readonly geral: boolean;
+  /** em quais permissões a sessão é do nível geral (o conselheiro é geral só no Conselho Fiscal); null na sessão aberta antes de o servidor mandar a lista */
+  readonly permissoesGerais: readonly string[] | null;
   /** "GLOBAL", "AREA", "CONGREGACAO"... ou null para o membro */
   readonly nivel: string | null;
+  /** o nível do cargo que dá o Financeiro (o `nivel` é o mais alto de todos os cargos); null sem o Financeiro ou na sessão antiga */
+  readonly nivelFinanceiro: string | null;
   /** a congregação da pessoa logada, quando a casca já sabe */
   readonly congregacao: string | null;
 }
@@ -18,6 +22,8 @@ export interface Sessao {
 export interface ParteTrilha {
   readonly rotulo: string;
   readonly ir?: () => void;
+  /** a pessoa já está neste lugar (a primeira tela do módulo): o ← do tablet não volta para ele (#319) */
+  readonly aqui?: boolean;
 }
 
 export type TipoAviso = "sucesso" | "erro";
@@ -32,8 +38,6 @@ export interface Ponte {
   avisar(texto: string, tipo?: TipoAviso): void;
   /** o caminho na barra do topo ("Membros › Pessoas › Ana"), o título do topo no celular e o ← das telas internas */
   trilha(partes: readonly ParteTrilha[], tituloCelular: string, voltar: (() => void) | null): void;
-  /** true recolhe o menu da esquerda (o trilho); null devolve a escolha que a pessoa deixou guardada */
-  menuRecolhido(recolher: true | null): void;
   /** volta ao menu principal (sai do módulo) */
   sairDoModulo(): void;
   /** abre uma parte do Meu Painel da casca */
@@ -60,7 +64,7 @@ export interface Ponte {
 export type ParteMeuPainel = "perfil" | "minhavida" | "credencial" | "minhaformacao";
 
 let atual: Ponte | null = null;
-const METODOS: readonly (keyof Ponte)[] = ["pedir", "sessao", "avisar", "trilha", "menuRecolhido", "sairDoModulo", "irMeuPainel", "abrirMembros", "fecharGavetaCelular", "escopoDoModulo"];
+const METODOS: readonly (keyof Ponte)[] = ["pedir", "sessao", "avisar", "trilha", "sairDoModulo", "irMeuPainel", "abrirMembros", "fecharGavetaCelular", "escopoDoModulo"];
 /** a casca é JavaScript (o TypeScript não a vê): a ponte é conferida quando chega, e uma ponte incompleta falha AQUI, com o nome do que falta */
 export function guardarPonte(p: unknown): asserts p is Ponte {
   const o = p as Record<string, unknown> | null;

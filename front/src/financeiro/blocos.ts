@@ -42,26 +42,35 @@ export const EXCECOES: readonly { readonly chave: ExcecaoFolha; readonly rotulo:
 /** a posição da folha no bloco: 70.090 no bloco 70.051 a 70.100 é a 40ª */
 export const posicao = (folha: number, primeiraFolha: number): number => folha - primeiraFolha + 1;
 
+/** #316: a folha usada antes do sistema, na grade do bloco entregue pela metade (não é um destino: não se marca nem se conta) */
+export const USADA_ANTES = "usada antes do sistema";
+
 /** no celular, as primeiras folhas com destino viram uma linha (a r30: 38 com destino → "1ª a 35ª"), em linhas inteiras de 5, e as 15 últimas
  *  ficam sempre à vista (o 1.251, todo usado, também começa na 36ª). Devolve quantas se recolhem (0 = nenhuma). */
-export function recolhidasNoCelular(destinos: readonly (DestinoFolha | null)[]): number {
+export function recolhidasNoCelular(destinos: readonly (string | null)[]): number {
   let seguidas = 0;
   while (seguidas < destinos.length && destinos[seguidas] !== null) seguidas++;
   return Math.max(0, Math.min(Math.floor(seguidas / 5) * 5, destinos.length - 15));
 }
+
+/** "29 folhas já usadas antes do sistema" (#316, o bloco entregue pela metade) */
+export const usadasAntes = (n: number): string => `${plural(n, "folha já usada", "folhas já usadas")} antes do sistema`;
 
 /** quantas folhas tem a faixa */
 export const tamanho = (f: Faixa): number => f.ultimaFolha - f.primeiraFolha + 1;
 /** "64.436 a 64.450" */
 export const textoFaixa = (f: Faixa): string => `${numero(f.primeiraFolha)} a ${numero(f.ultimaFolha)}`;
 
-/** o seletor de bloco fechado (a r30): na congregação, "Bloco 1.401 · em uso"; na Geral e na área, "Bloco 1.401 · Vila Nova" */
+/** #316: o bloco para quem lê é a faixa dos recibos dele (1401 → "70.051 a 70.100"), nunca o número calculado, que não está em papel nenhum */
+export const faixaDoBloco = (n: number): string => textoFaixa({ primeiraFolha: n * 50 + 1, ultimaFolha: n * 50 + 50 });
+
+/** o seletor de bloco fechado (a r30): na congregação, "70.051 a 70.100 · em uso"; na Geral e na área, "70.051 a 70.100 · Vila Nova" */
 export function textoDoSeletor(o: OpcaoBloco, local: boolean): string {
   const onde = local ? (o.situacao === "em-uso" ? "em uso" : o.situacao === "esperando" ? "esperando" : "devolvido") : (o.congregacao ?? "na Tesouraria Geral");
-  return `Bloco ${numero(o.numero)} · ${onde}`;
+  return `${faixaDoBloco(o.numero)} · ${onde}`;
 }
 
-/** uma linha da lista do seletor: o título e a linha de baixo (a r30: "Bloco 1.401 · em uso" / "38 com destino · 12 livres") */
+/** uma linha da lista do seletor: o título e a linha de baixo (a r30: "70.051 a 70.100 · em uso" / "38 com destino · 12 livres") */
 export function linhaDaOpcao(o: OpcaoBloco, local: boolean): { readonly titulo: string; readonly detalhe: string } {
   const livres = plural(tamanho(o.faixa) - o.usadas, "livre", "livres");
   const devolvido = `devolvido em ${diaMes(o.devolvidoEm)}`;
@@ -70,8 +79,8 @@ export function linhaDaOpcao(o: OpcaoBloco, local: boolean): { readonly titulo: 
   else if (o.situacao === "esperando") { situacao = "esperando"; detalhe = `recebido em ${diaMes(o.entregueEm)} · ${livres}`; }
   else if (o.situacao === "fechado") { situacao = devolvido; detalhe = o.parcial ? `parcial: as ${numero(tamanho(o.faixa))} usadas, só consulta` : "completo: só consulta"; }
   else { situacao = ""; detalhe = `parcial · ${livres}`; }
-  if (local) return { titulo: `Bloco ${numero(o.numero)} · ${situacao}`, detalhe };
-  return { titulo: `Bloco ${numero(o.numero)} · ${o.congregacao ?? "na Tesouraria Geral"}`, detalhe: situacao ? `${situacao} · ${detalhe}` : detalhe };
+  if (local) return { titulo: `${faixaDoBloco(o.numero)} · ${situacao}`, detalhe };
+  return { titulo: `${faixaDoBloco(o.numero)} · ${o.congregacao ?? "na Tesouraria Geral"}`, detalhe: situacao ? `${situacao} · ${detalhe}` : detalhe };
 }
 
 /** o título da lista do seletor: "Os blocos de Vila Nova", "Os blocos da Área 2" */
@@ -113,12 +122,17 @@ export function linhaDoLivro(r: RegistroLivro, nivel: Nivel = "geral"): { readon
     // a congregação também vê o nome dela na saída, como a 1ª linha do aprovado (portão da parte 2, M6; o desenho mistura as duas formas)
     const para = `${r.pessoa} (${r.congregacao})`;
     const como = r.levadoPelaArea ? "levado pela área, sem ficar com ela" : `registrou ${r.registradoPor} · Tesouraria Geral`;
+    // o bloco entregue pela metade (#316): em que recibo o sistema começa
+    if (r.pelaMetade && r.folhas && r.blocoPrimeiraFolha) {
+      const inicio = r.folhas.primeiraFolha;
+      return { titulo: `Saída: bloco ${faixaDoBloco(r.bloco)}, pela metade, entregue a ${para}`, detalhe: `começa no ${numero(inicio)}, ${usadasAntes(inicio - r.blocoPrimeiraFolha)} · ${como}` };
+    }
     // a saída do bloco que voltou em parte: só as folhas livres, com as posições (r30: "só as folhas 64.436 a 64.450 (36ª a 50ª)")
     if (r.folhas && r.blocoPrimeiraFolha && r.folhas.primeiraFolha !== r.blocoPrimeiraFolha) {
       const so = `só as folhas ${textoFaixa(r.folhas)} (${posicao(r.folhas.primeiraFolha, r.blocoPrimeiraFolha)}ª a ${posicao(r.folhas.ultimaFolha, r.blocoPrimeiraFolha)}ª)`;
-      return { titulo: `Saída: bloco ${numero(r.bloco)}, parcial, entregue a ${para}`, detalhe: `${so} · ${r.levadoPelaArea ? "levado pela área, sem ficar com ela" : `registrou ${r.registradoPor}`}` };
+      return { titulo: `Saída: bloco ${faixaDoBloco(r.bloco)}, parcial, entregue a ${para}`, detalhe: `${so} · ${r.levadoPelaArea ? "levado pela área, sem ficar com ela" : `registrou ${r.registradoPor}`}` };
     }
-    return { titulo: `Saída: bloco ${numero(r.bloco)} entregue a ${para}`, detalhe: como };
+    return { titulo: `Saída: bloco ${faixaDoBloco(r.bloco)} entregue a ${para}`, detalhe: como };
   }
   // a entrada (r30): a congregação não vê o próprio nome (quem trouxe); a parcial diz as usadas da entrega e as que voltaram livres
   const por = nivel === "local" ? `por ${r.pessoa}` : devolvidoPor(r.congregacao);
@@ -127,17 +141,17 @@ export function linhaDoLivro(r: RegistroLivro, nivel: Nivel = "geral"): { readon
     const resto = nivel === "local" ? (livres === 1 ? "a 1 em branco ficou na Tesouraria Geral" : `as ${numero(livres)} em branco ficaram na Tesouraria Geral`)
       : r.faixaLivre ? `livres de novo: ${textoFaixa(r.faixaLivre)}` : "";
     const usadas = r.usadas != null ? plural(r.usadas, "usada", "usadas") : "";
-    return { titulo: `Entrada parcial: bloco ${numero(r.bloco)} devolvido ${por}`, detalhe: [`recebeu ${r.registradoPor}`, usadas, resto].filter(Boolean).join(" · ") };
+    return { titulo: `Entrada parcial: bloco ${faixaDoBloco(r.bloco)} devolvido ${por}`, detalhe: [`recebeu ${r.registradoPor}`, usadas, resto].filter(Boolean).join(" · ") };
   }
   const partes = r.contagem ? partesDaContagem(r.contagem) : [];
   if (r.pendentes) partes.push(`${numero(r.pendentes)} sem destino`);
-  return { titulo: `Entrada: bloco ${numero(r.bloco)} devolvido ${por}`, detalhe: `recebeu ${r.registradoPor}${partes.length ? ` · completo: ${partes.join(", ")}` : ""}` };
+  return { titulo: `Entrada: bloco ${faixaDoBloco(r.bloco)} devolvido ${por}`, detalhe: `recebeu ${r.registradoPor}${partes.length ? ` · completo: ${partes.join(", ")}` : ""}` };
 }
 
 /** a caixa do bloco na entrada (r30): verde-água com as contas (as com destino e as sem destino, com as posições quando são as do fim) ou
  *  vermelha, com o porquê de não voltar (o que está na Geral, o que já voltou em parte, o devolvido) */
 export function caixaDaEntrada(r: Rastreio): CaixaSaida {
-  const b = r.bloco, n = numero(b.numero);
+  const b = r.bloco, n = textoFaixa(b);
   if (b.situacao === "fechado") return { negrito: "", texto: `O bloco ${n} já foi devolvido em ${dataBr(b.devolvidoEm)}.`, erro: true };
   if (b.situacao === "na-geral") {
     if (b.parcial && b.faixa && r.volta) {
@@ -145,7 +159,7 @@ export function caixaDaEntrada(r: Rastreio): CaixaSaida {
     }
     return { negrito: "", texto: `O bloco ${n} ainda está na Tesouraria Geral: não saiu para voltar.`, erro: true };
   }
-  const c = r.contagem, f = b.faixa ?? { primeiraFolha: b.primeiraFolha, ultimaFolha: b.ultimaFolha };
+  const c = r.contagem, f = b.faixa && b.faixa.primeiraFolha !== b.primeiraFolha ? `: folhas ${textoFaixa(b.faixa)}` : "";
   const comDestino = c.lancadas + c.canceladas + c.arrancadas + c.extraviadas + (c.inexistentes ?? 0);
   let conta: string;
   if (!c.livres) conta = `as ${numero(comDestino)} com destino (${partesDaContagem(c).join(", ")})`;
@@ -157,7 +171,7 @@ export function caixaDaEntrada(r: Rastreio): CaixaSaida {
     conta = `${comDestino ? numero(comDestino) : "nenhuma"} com destino, ${numero(c.livres)} sem destino${doFim}`;
   }
   const entregue = b.congregacao ? ` · entregue a ${b.congregacao.nome}${b.entregueEm ? ` em ${diaMes(b.entregueEm)}` : ""}` : "";
-  return { negrito: `Bloco ${n}`, texto: ` (veio sozinho): folhas ${textoFaixa(f)}${entregue} · ${conta}`, erro: false };
+  return { negrito: `Bloco ${n}`, texto: ` (veio sozinho)${f}${entregue} · ${conta}`, erro: false };
 }
 
 /** as folhas que voltam livres na devolução parcial (as mesmas da confirmação do servidor, `faixaLivre`): da primeira em branco ao fim do bloco,
@@ -179,9 +193,9 @@ export function linhaDaVolta(l: ReturnType<typeof livresDaParcial>): string {
   return `${faixa} (${plural(l.quantas, "folha", "folhas")}${menos}) ${l.quantas === 1 ? "volta a ficar livre" : "voltam a ficar livres"}.`;
 }
 
-/** a confirmação da parcial, mais curta no celular (r30: "Bloco 1.288 de volta, parcial: 64.436 a 64.450 livres para outra entrega.") */
+/** a confirmação da parcial, mais curta no celular (r30: "Bloco 64.401 a 64.450 de volta, parcial: 64.436 a 64.450 livres para outra entrega.") */
 export function confirmacaoNoCelular(mensagem: string): string {
-  return mensagem.replace(/^(Bloco [\d.]+ de volta, parcial): as folhas (.+?) estão livres para outra entrega\.$/, "$1: $2 livres para outra entrega.");
+  return mensagem.replace(/^(Bloco [\d.]+ a [\d.]+ de volta, parcial): as folhas (.+?) estão livres para outra entrega\.$/, "$1: $2 livres para outra entrega.");
 }
 
 /** quem pode devolver, no "Devolvido por": "Lia Fontes · tesoureira de Bela Vista", "Ezequiel Ramos · quem levou o bloco" */
@@ -200,25 +214,29 @@ export const soNumeros = (v: string): string => v.replace(/\D/g, "").slice(0, 9)
 /** o dia de hoje em Brasília ("aaaa-mm-dd"), como o servidor confere a data */
 export const hojeBrasilia = (): string => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** a caixa do bloco na saída: verde-água (veio sozinho, pode sair) ou vermelha (o que não pode sair, com o porquê) */
+/** a caixa do bloco na saída, pelo recibo digitado (o primeiro em branco; no meio do bloco, ele sai pela metade, #316): verde-água (veio sozinho,
+ *  pode sair) ou vermelha (o que não pode sair, com o porquê). Em destaque, a faixa das folhas,
+ *  que é o que está no papel (#316: "não confio no número do bloco, só no número do recibo") */
 export interface CaixaSaida { readonly negrito: string; readonly texto: string; readonly erro: boolean }
-export function caixaDaSaida(r: Rastreio, celular: boolean): CaixaSaida {
-  const b = r.bloco, n = numero(b.numero);
+export function caixaDaSaida(r: Rastreio, folha: number, celular: boolean): CaixaSaida {
+  const b = r.bloco, n = textoFaixa(b);
   if (b.situacao === "fechado") return { negrito: "", texto: `O bloco ${n} voltou completo em ${dataBr(b.devolvidoEm)}: não tem folha livre para sair.`, erro: true };
   if (b.situacao !== "na-geral") {
     return { negrito: "", texto: `O bloco ${n} já saiu: está com ${b.congregacao?.nome ?? "uma congregação"}${b.entregueEm ? ` desde ${dataBr(b.entregueEm)}` : ""}.`, erro: true };
   }
-  if (!b.chegouEm) return { negrito: "", texto: `O bloco ${n} ainda não chegou da gráfica.`, erro: true };
+  if (!b.chegouEm) return { negrito: "", texto: `O bloco ${n} ainda não chegou da gráfica: marque a chegada dele no lote.`, erro: true };
   if (b.parcial && b.faixa) {
     const f = b.faixa, de = r.volta?.congregacao ?? "";
     const posicoes = `${posicao(f.primeiraFolha, b.primeiraFolha)}ª a ${posicao(f.ultimaFolha, b.primeiraFolha)}ª`;
     const livres = `saem só as ${plural(b.livres, "livre", "livres")}, ${textoFaixa(f)} (${posicoes})`;
-    if (celular) return { negrito: `Bloco ${n}, parcial`, texto: ` (veio sozinho): ${livres}. As usadas ficam no histórico${de ? `, com ${de}` : ""}.`, erro: false };
+    if (celular) return { negrito: `Bloco ${n}`, texto: ` (parcial, veio sozinho): ${livres}. As usadas ficam no histórico${de ? `, com ${de}` : ""}.`, erro: false };
     const voltou = r.volta ? ` · voltou de ${de} em ${diaMes(r.volta.data)}` : "";
     const usadas = r.volta ? ` As ${plural(r.volta.usadas, "usada fica", "usadas ficam")} no histórico, com ${de}.` : "";
-    return { negrito: `Bloco ${n}, parcial`, texto: ` (veio sozinho): ${livres}${voltou} · está na Tesouraria Geral.${usadas}`, erro: false };
+    return { negrito: `Bloco ${n}`, texto: ` (parcial, veio sozinho): ${livres}${voltou} · está na Tesouraria Geral.${usadas}`, erro: false };
   }
-  return { negrito: `Bloco ${n}`, texto: ` (veio sozinho): folhas ${numero(b.primeiraFolha)} a ${numero(b.ultimaFolha)} · chegou em ${dataBr(b.chegouEm)} · ${celular ? "na" : "está na"} Tesouraria Geral`, erro: false };
+  const antes = folha - b.primeiraFolha;
+  if (antes > 0) return { negrito: `Bloco ${n}, pela metade`, texto: `: começa no ${numero(folha)}; ${usadasAntes(antes)} · ${celular ? "na" : "está na"} Tesouraria Geral`, erro: false };
+  return { negrito: `Bloco ${n}`, texto: ` (veio sozinho) · chegou em ${dataBr(b.chegouEm)} · ${celular ? "na" : "está na"} Tesouraria Geral`, erro: false };
 }
 
 /** a frase do "Levado pela área" (a congregação sem área cadastrada fica com a frase geral) */

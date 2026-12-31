@@ -43,6 +43,9 @@ export interface PessoaLista {
   readonly capacidade?: { readonly capacidadeAtiva?: boolean; readonly emPeriodoIntegracao?: boolean; readonly categoria?: string } | null;
   readonly menorDeIdade?: boolean;
 }
+/** GET /api/excluir-fichas (#341): a função vale até `ate`; com ?ids=, as fichas pedidas, cada uma com o que a impede de sair (vazio = sai) */
+export interface ExclusaoRapida { readonly pode: boolean; readonly ate: string; readonly maximo: number; readonly motivos: readonly { readonly chave: string; readonly rotulo: string }[] }
+export interface FichaParaExcluir { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly impede: readonly string[]; readonly naTrilha: boolean }
 export interface PaginaPessoas {
   readonly itens: readonly PessoaLista[];
   readonly total: number;
@@ -90,8 +93,8 @@ export interface CadeirasForaDoRol {
   readonly itens: readonly { readonly tipo: "CADEIRA" | "COMISSAO"; readonly onde: string; readonly nome: string }[];
 }
 
-/** COMPLETAR O ARROLAMENTO (rodada 28): os tipos moram em ./arrolamento.ts, junto com a conferência das respostas */
-export type { Andamento, LugarArrolamento, PainelArrolamento, FichaArrolamento, RespostaFichaArrolamento } from "./arrolamento";
+/** COMPLETAR O ARROLAMENTO (rodada 28): os tipos moram em ../comum/arrolamento.ts, junto com a conferência das respostas */
+export type { Andamento, LugarArrolamento, PainelArrolamento, FichaArrolamento, RespostaFichaArrolamento } from "../comum/arrolamento";
 
 /** um acontecimento da linha do tempo (GET /api/pessoas/{id}/linha-do-tempo) */
 export interface EventoVida {
@@ -200,6 +203,8 @@ export interface PreCadastro {
   readonly matricula?: number | null;
   /** a ficha (ou o pré-cadastro) que parece a mesma pessoa: 3 formas (shared/preCadastroDb.js) — a ficha no escopo, fora do escopo (sem nome) ou outro pré-cadastro */
   readonly repetido?: Repetido | null;
+  /** #338: o site não conseguiu confirmar o envio; a secretaria olha melhor antes de aceitar */
+  readonly conferirAtencao?: boolean;
   readonly criadoEm: string;
   readonly decididoEm?: string | null;
   /** só no descartado: por que, e o nome de quem descartou */

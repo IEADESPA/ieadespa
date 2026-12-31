@@ -3,6 +3,7 @@
 <script lang="ts">
   import Icone from "../../comum/Icone.svelte";
   import Escolha from "../../comum/Escolha.svelte";
+  import Valor from "../../comum/Valor.svelte";
   import { textoDoValor } from "../rotulos";
   import type { CampoFicha, Departamento, Endereco } from "../tipos";
 
@@ -87,7 +88,7 @@
     </div>
   {:else}
     <div class="val">
-      <strong class:nada={!valorTela}>{valorTela || "—"}</strong>
+      <strong class:nada={!valorTela}><Valor texto={valorTela || "—"} /></strong>
       {#if mudou}<small>{mudou}</small>{/if}
     </div>
     {#if campo.pode}
@@ -121,9 +122,9 @@
   .x { border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); }
   .erro { width: 100%; font-size: 13.5px; color: var(--sv-atr); }
   .aberto { background: var(--sv-ouro-tinta); }
-  @media (max-width: 640px) {
-    .linha { padding: 6px 14px; flex-wrap: wrap; }
-    .rot { width: 110px; font-size: 13.5px; }
-    .aberto .rot { width: 100%; }
-  }
+  :global(:where(.sv.celular)) .linha { padding: 6px 14px; flex-wrap: wrap; }
+  :global(:where(.sv.celular)) .rot { width: 110px; font-size: 13.5px; }
+  :global(:where(.sv.celular)) .aberto .rot { width: 100%; }
+  /* no tablet com o menu aberto (#319), o rótulo em cima do valor */
+  @media (min-width: 641px) { :global(:where(.sv.celular)) .linha { gap: 2px 12px; } :global(:where(.sv.celular)) .rot { width: 100%; } }
 </style>

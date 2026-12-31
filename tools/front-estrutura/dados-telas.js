@@ -112,7 +112,7 @@ const acessosArea2 = (nivel) => Object.assign({ tipo: "area", hoje: HOJE, nivel,
 const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas, papel = null, soVe = []) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe, papel });
 const PERFIS = { hoje: HOJE, grupos: [
   { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81)] },
-  { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
+  { nivel: "AREA", cargos: [perfil(20, "Pastor de área", "AREA", 1, ["membros", "fin_totais", "estrutura"], 9)] },
   { nivel: "GERAL", cargos: [perfil(29, "Presidente", "GERAL", 1, ["membros", "financeiro", "estrutura"], 1, "Presidente"), perfil(28, "1º Vice-Presidente", "GERAL", 1, [], 0, "Vice-Presidente"),
     perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1, "Secretário Geral", ["financeiro"]),
     perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"])] }] };
@@ -307,10 +307,21 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura/perfis" && metodo === "GET") { registra(); return json(PERFIS); }
   m = /^\/estrutura\/perfis\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json(QUEM); }
+  // salvar o perfil (as despesas, #137): devolve o cargo com os módulos que vieram
+  if (m && metodo === "POST") {
+    registra();
+    const c = PERFIS.grupos.flatMap((g) => g.cargos).find((x) => x.cargoId === Number(m[1]));
+    return json({ mudou: true, sessoesEncerradas: 2, cargo: { ...c, modulos: (corpo && corpo.modulos) || [] } });
+  }
   if (p === "/estrutura/sem-cargo" && metodo === "GET") { registra(); return json(SEM_CARGO); }
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
-  if (p === "/estrutura-igrejas/areas") { registra(); return json(AREAS); }
+  if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: HOJE }] : [] }); }
+  if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
+    registra();
+    return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, numero: 12, marcada: null, vaiReceber: null,
+      fatos: { membros: 12, congregados: 0, pessoas: 12, pontos: [], cargos: 1, semDirigente: false }, recebem: [{ id: 200, nome: "Peniel", numero: 13, area: null, fecha: null }] });
+  }
   if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.daGeral ? VAGOS_DA_GERAL : estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova
   if (p === "/estrutura/vagos" && estado.nivel === "area") { registra(); return json({ ...VAGOS_GERAL, nivel: "area", onde: "da Área 2", linhas: VAGOS_GERAL.linhas.map(semPoder) }); }

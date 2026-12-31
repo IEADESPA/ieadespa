@@ -1,22 +1,20 @@
 // Para o contador (parte 13, issue #129; rodada 21, "r21-contador", versão única: o ano numa linha e, ao mandar, o resumo; com as respostas dele de
 // 08/12/2026, em docs/gestao/MUDANCAS.md). A Tesouraria Geral vê o ano numa linha (os 12 meses pelo fechamento do Conselho Fiscal), o pacote, os
 // prazos da Receita, o escritório e o ano passado; ao mandar, o resumo (a prévia do resultado e o que vai no pacote). Ela baixa a planilha e manda
-// ela mesma ao escritório: o sistema só anota "mandado em dd/mm por fulano" (sem e-mail). A área e a congregação veem o que falta no ano: os meses
-// que acabaram sem o relatório fechado. O que o sistema ainda não guarda (as notas das despesas, a conta e os bens da congregação, os extratos, os
-// comprovantes e o patrimônio) aparece como "ainda não no sistema" (a #137, em janeiro). Os pedidos ao servidor, os textos como o desenho escreve
+// ela mesma ao escritório: o sistema só anota "mandado em dd/mm por fulano" (sem e-mail). Só a Tesouraria Geral vê (a observação dele na
+// r38, 18/12/2026, #137). O que o sistema ainda não guarda (os gastos das congregações com os 40% delas, a conta e os bens, os extratos, os
+// comprovantes e o patrimônio) aparece como "ainda não no sistema". Os pedidos ao servidor, os textos como o desenho escreve
 // e a planilha (testados em api/shared/__tests__/finContadorTela.test.js); o servidor monta os números (api/shared/finContadorDb.js).
 import { pedir, qs } from "../comum/api";
-import type { AnoDoContador, ChaveDoPacote, ContadorDaGeral, ContadorDasCongregacoes, CongregacaoDoContador, EntregaDoContador, EntregasDoAno, EscritorioContabil,
+import type { AnoDoContador, ChaveDoPacote, ContadorDaGeral, EntregaDoContador, EntregasDoAno, EscritorioContabil,
   EstadoDoPacote, ItemEntregue, MesDoContador, PacoteDoContador, ResultadoDoPeriodo, ResumoDoContador } from "./tipos";
 import { emReais, nomeDoMes, NomeDoMes } from "./lancamentos";
 
 export type TomDoContador = "" | "verde" | "azul";
 
 // ---- os pedidos ao servidor ----
-/** a Geral: o ano numa linha; a área: as congregações dela (com congregacao, uma só); a congregação: o que falta dela */
-export const lerContador = (o: { ano: number | null; congregacao: number | null }) =>
-  pedir<(ContadorDaGeral | ContadorDasCongregacoes) & { sucesso: true }>(`/financeiro/contador${qs({ ano: o.ano ?? undefined, congregacao: o.congregacao ?? undefined })}`);
-export const ehDaGeral = (d: ContadorDaGeral | ContadorDasCongregacoes): d is ContadorDaGeral => d.nivel === "geral";
+/** o ano numa linha, o pacote, o escritório e as entregas */
+export const lerContador = (ano: number | null) => pedir<ContadorDaGeral & { sucesso: true }>(`/financeiro/contador${qs({ ano: ano ?? undefined })}`);
 export const lerResumo = (ano: number) => pedir<ResumoDoContador & { sucesso: true }>(`/financeiro/contador/resumo${qs({ ano })}`);
 export const lerPacote = (ano: number) => pedir<PacoteDoContador & { sucesso: true }>(`/financeiro/contador/pacote${qs({ ano })}`);
 /** anota "mandado em dd/mm por fulano" (a planilha a Geral já baixou) */
@@ -44,8 +42,8 @@ function periodo(meses: readonly string[], curto = false): string {
 const emNumero = (c: number): number => Math.round(c) / 100;
 
 // ---- a Tesouraria Geral: o ano numa linha ----
-export const subDoAno = (d: Pick<AnoDoContador, "ano" | "fechados">, nome?: string | null): string =>
-  `${nome ? `${nome} · ` : ""}o ano de ${d.ano} · ${d.fechados} de 12 meses fechados pelo Conselho Fiscal`;
+export const subDoAno = (d: Pick<AnoDoContador, "ano" | "fechados">): string =>
+  `o ano de ${d.ano} · ${d.fechados} de 12 meses fechados pelo Conselho Fiscal`;
 export const tituloDoAno = (d: Pick<AnoDoContador, "ano">): string => `O ano de ${d.ano} e a entrega`;
 const LEITURA_DO_MES: Record<MesDoContador["estado"], string> = { fechado: "fechado pelo Conselho Fiscal", agora: "o próximo a fechar", aberto: "ainda aberto",
   depois: "ainda não começou" };
@@ -140,35 +138,6 @@ export const totalDoResultado = (r: Pick<ResultadoDoPeriodo, "superavit">): { ro
   ({ rotulo: r.superavit >= 0 ? "Superávit do período" : "Déficit do período", valor: emReais(Math.abs(r.superavit)) });
 export const AVISO_DO_RESUMO = { forte: "Fica fora do pacote o que ainda não está no sistema:",
   texto: "os gastos das congregações com os 40% delas, os extratos, os comprovantes e o patrimônio. O contador recebe essa parte por fora." } as const;
-
-// ---- a congregação e a área: o que falta no ano ----
-export function avisoDasCongregacoes(nivel: "local" | "area", nome: string | null): { forte: string; texto: string } {
-  return { forte: "O contador é anual e quem manda o pacote é a Tesouraria Geral.",
-    texto: nivel === "area" ? "A área vê o que falta de cada congregação para o ano ficar completo." : `Aqui está só o que falta de ${nome ?? "a congregação"} no ano. Nada precisa ser redigitado.` };
-}
-export const tituloDaFalta = (ano: number, nivel: "local" | "area", nome: string | null): string =>
-  (nivel === "area" ? `${ano}: o que falta na ${nome ?? "área"}` : `${ano}: o que falta de ${nome ?? "a congregação"}`);
-export interface LinhaDaFalta { readonly icone: "alerta" | "check" | "calendario"; readonly titulo: string; readonly sub: string }
-/** a congregação: cada relatório que falta; os relatórios em dia; os repasses aceitos; e o que ainda não está no sistema */
-export function linhasDaCongregacao(c: CongregacaoDoContador, ano: number): LinhaDaFalta[] {
-  const l: LinhaDaFalta[] = c.pendentes.map((x) => ({ icone: "alerta" as const, titulo: `O relatório de ${nomeDoMes(x.mes)}`,
-    sub: x.vaiCom ? `não fechou: vai junto com o de ${nomeDoMes(x.vaiCom)}` : "o mês acabou sem o relatório fechado" }));
-  if (!c.pendentes.length) l.push({ icone: "check", titulo: `Os relatórios de ${ano}`, sub: c.ate ? `todos fechados até ${nomeDoMes(c.ate)}` : `nenhum mês de ${ano} acabou ainda` });
-  if (c.repasses > 0) l.push({ icone: "check", titulo: c.repasses === 1 ? `1 repasse de ${ano}` : `Os ${c.repasses} repasses de ${ano}`, sub: "aceitos pela Tesouraria Geral" });
-  l.push({ icone: "calendario", titulo: `As notas das despesas, o extrato e os bens de ${c.nome}`, sub: "ainda não no sistema" });
-  return l;
-}
-/** a área: uma linha por congregação, com o que falta dela */
-export function linhaDaArea(c: Pick<CongregacaoDoContador, "nome" | "ate" | "pendentes">): { pend: boolean; titulo: string; sub: string } {
-  const n = c.pendentes.length;
-  if (!n) return { pend: false, titulo: c.nome, sub: c.ate ? `tudo pronto até ${nomeDoMes(c.ate)}` : "nenhum mês acabou ainda" };
-  const meses = c.pendentes.map((x) => nomeDoMes(x.mes));
-  return { pend: true, titulo: c.nome, sub: n === 1 ? `o relatório de ${meses[0]} sem fechar` : `${n} relatórios sem fechar: ${e(meses)}` };
-}
-/** as que faltam primeiro (a ordem do servidor dentro de cada grupo) */
-export const ordemDaArea = <C extends Pick<CongregacaoDoContador, "pendentes">>(cs: readonly C[]): C[] =>
-  [...cs.filter((x) => x.pendentes.length), ...cs.filter((x) => !x.pendentes.length)];
-export const notaDaArea = "As notas das despesas, os extratos e os bens das congregações ainda não estão no sistema.";
 
 // ---- a planilha do pacote (o regime de caixa, sem nome de membro) ----
 export interface AbaDaPlanilha { readonly nome: string; readonly linhas: readonly (readonly (string | number)[])[]; readonly larguras: readonly number[] }

@@ -130,7 +130,8 @@ module.exports = async function (context, req) {
                    AND NOT EXISTS (SELECT 1 FROM RemessaItens rd WHERE rd.SaidaId = s.SaidaId AND rd.Status = 'DIVERGENTE')`;
       if (filtroCong.id) { request.input("congregacaoId", sql.Int, filtroCong.id); where += " AND s.CongregacaoId = @congregacaoId"; }
       const candidatas = await request.query(`
-        SELECT s.SaidaId AS saidaId, s.Valor AS valor, s.CongregacaoId AS congregacaoId, s.CampanhaId AS campanhaId, cs.CentroCusto AS centroCusto,
+        SELECT s.SaidaId AS saidaId, s.Valor AS valor, s.CongregacaoId AS congregacaoId, s.CampanhaId AS campanhaId, s.Tipo AS tipo,
+               cs.CentroCusto AS centroCusto, cs.TipoFundo AS tipoFundo,
                s.FornecedorId AS fornecedorId, f.Ativo AS fornecedorAtivo, f.DadosBancariosConfirmados AS dadosBancariosConfirmados,
                f.Nome AS nomeFavorecido, f.Banco AS bancoFavorecido, f.Agencia AS agenciaFavorecido, f.Conta AS contaFavorecido
         FROM SaidasTesouraria s WITH (UPDLOCK)
@@ -151,7 +152,7 @@ module.exports = async function (context, req) {
       for (const c of candidatas.recordset) {
         // status: a consulta só traz APROVADA; banco/agência/conta têm os nomes que a conferência entende.
         const saida = { ...c, status: "APROVADA", banco: c.bancoFavorecido, agencia: c.agenciaFavorecido, conta: c.contaFavorecido };
-        const conferido = await conferidor.conferir(saida, { exigirContaBancaria: true });
+        const conferido = await conferidor.conferir(saida, { dinheiroNovo: true, exigirContaBancaria: true });
         if (!conferido.ok) {
           barrados.push({ saidaId: c.saidaId, fornecedorNome: c.nomeFavorecido || null, valor: c.valor, motivos: conferido.motivos });
           continue;

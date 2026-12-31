@@ -14,6 +14,7 @@ const trilhas = require("./trilhas");
 const habMod = require("./habilitacaoVoluntarios");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { lerPrazoDias, notificarAgora, isoInstante } = require("./canaisDb");
+const { ordemPorNumero, porNumero } = require("./ordemCongregacoes");
 
 const LIMITE_IN = 400;
 const STATUS_ATIVOS = ["CONVIDADO", "ACEITO", "CONFIRMADO"];
@@ -646,7 +647,7 @@ async function turmasSemMarcaQueParecemInfantis(pool, { congregacaoIds = null } 
   const rq = pool.request();
   let filtro = "";
   if (congregacaoIds) { if (!congregacaoIds.length) return []; filtro = ` AND t.CongregacaoId IN (${listaIn(rq, "c", congregacaoIds)})`; }
-  const r = await rq.query(`SELECT t.TurmaId, t.Nome, t.CongregacaoId, c.Nome AS CongregacaoNome FROM EbdTurmas t JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId WHERE t.Ativa = 1 AND t.ContatoComMenores = 0${filtro} ORDER BY c.Nome, t.Nome`);
+  const r = await rq.query(`SELECT t.TurmaId, t.Nome, t.CongregacaoId, c.Nome AS CongregacaoNome FROM EbdTurmas t JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId WHERE t.Ativa = 1 AND t.ContatoComMenores = 0${filtro} ORDER BY ${ordemPorNumero("c")}, t.Nome`);
   return r.recordset.filter((x) => mm.nomeSugereMenores(x.Nome)).map((x) => ({ turmaId: x.TurmaId, nome: x.Nome, congregacaoId: x.CongregacaoId, congregacaoNome: x.CongregacaoNome }));
 }
 
@@ -663,17 +664,17 @@ async function voluntariosComMenores(pool, { congregacaoIds = null } = {}) {
   const rq = pool.request();
   const filtro = congregacaoIds ? ` AND e.CongregacaoId IN (${listaIn(rq, "c", congregacaoIds)})` : "";
   const r = await rq.query(`
-    SELECT em.MembroId, m.Nome, e.CongregacaoId, c.Nome AS CongregacaoNome, e.EquipeId, e.Nome AS EquipeNome, e.LiderMembroId
+    SELECT em.MembroId, m.Nome, e.CongregacaoId, c.Nome AS CongregacaoNome, c.Numero AS CongregacaoNumero, e.EquipeId, e.Nome AS EquipeNome, e.LiderMembroId
     FROM EscalasEquipeMembros em JOIN EscalasEquipes e ON e.EquipeId = em.EquipeId AND e.Ativa = 1 AND e.ContatoComMenores = 1
     JOIN MembroReferencia m ON m.MembroId = em.MembroId JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoId
-    WHERE em.Ativo = 1${filtro} ORDER BY c.Nome, m.Nome`);
+    WHERE em.Ativo = 1${filtro} ORDER BY ${ordemPorNumero("c")}, m.Nome`);
   const rqT = pool.request();
   const filtroT = congregacaoIds ? ` AND t.CongregacaoId IN (${listaIn(rqT, "c", congregacaoIds)})` : "";
   const rt = await rqT.query(`
-    SELECT tp.MembroId, m.Nome, t.CongregacaoId, c.Nome AS CongregacaoNome, t.TurmaId, t.Nome AS TurmaNome
+    SELECT tp.MembroId, m.Nome, t.CongregacaoId, c.Nome AS CongregacaoNome, c.Numero AS CongregacaoNumero, t.TurmaId, t.Nome AS TurmaNome
     FROM EbdTurmaProfessores tp JOIN EbdTurmas t ON t.TurmaId = tp.TurmaId AND t.Ativa = 1 AND t.ContatoComMenores = 1
     JOIN MembroReferencia m ON m.MembroId = tp.MembroId JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId
-    WHERE tp.Ativo = 1${filtroT} ORDER BY c.Nome, m.Nome`);
+    WHERE tp.Ativo = 1${filtroT} ORDER BY ${ordemPorNumero("c")}, m.Nome`);
   const porMembro = new Map();
   const pessoa = (x) => {
     if (!porMembro.has(x.MembroId)) porMembro.set(x.MembroId, { membroId: x.MembroId, nome: x.Nome, congregacaoId: x.CongregacaoId, congregacaoNome: x.CongregacaoNome, equipes: [], turmas: [] });
@@ -688,7 +689,9 @@ async function voluntariosComMenores(pool, { congregacaoIds = null } = {}) {
   }
   const lista = [...porMembro.values()];
   // Quem só leciona entrou depois das equipes: a lista volta à ordem de congregação e nome (a mesma das equipes).
-  if (soDaTurma) lista.sort((a, b) => String(a.congregacaoNome).localeCompare(String(b.congregacaoNome), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  const numeros = new Map([...r.recordset, ...rt.recordset].map((x) => [x.CongregacaoId, x.CongregacaoNumero]));
+  const congregacaoDe = (p) => ({ numero: numeros.get(p.congregacaoId), nome: p.congregacaoNome });
+  if (soDaTurma) lista.sort((a, b) => porNumero(congregacaoDe(a), congregacaoDe(b)) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   return lista;
 }
 
@@ -710,7 +713,7 @@ async function equipesSemMarcaQueParecemInfantis(pool, { congregacaoIds = null }
   const rq = pool.request();
   let filtro = "";
   if (congregacaoIds) { if (!congregacaoIds.length) return []; filtro = ` AND e.CongregacaoId IN (${listaIn(rq, "c", congregacaoIds)})`; }
-  const r = await rq.query(`SELECT e.EquipeId, e.Nome, e.CongregacaoId, c.Nome AS CongregacaoNome FROM EscalasEquipes e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoId WHERE e.Ativa = 1 AND e.ContatoComMenores = 0${filtro} ORDER BY c.Nome, e.Nome`);
+  const r = await rq.query(`SELECT e.EquipeId, e.Nome, e.CongregacaoId, c.Nome AS CongregacaoNome FROM EscalasEquipes e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoId WHERE e.Ativa = 1 AND e.ContatoComMenores = 0${filtro} ORDER BY ${ordemPorNumero("c")}, e.Nome`);
   return r.recordset.filter((x) => mm.nomeSugereMenores(x.Nome)).map((x) => ({ equipeId: x.EquipeId, nome: x.Nome, congregacaoId: x.CongregacaoId, congregacaoNome: x.CongregacaoNome }));
 }
 

@@ -7,8 +7,8 @@ lança. [Voltar ao índice](README.md).
 
 - **O dinheiro está todo na conta geral.** O livro de cada departamento e secretaria geral (são 8) separa quanto é de
   cada um. Esse dinheiro fica fora da conta do 60/40 e aparece à parte na conta geral.
-- **O livro começa no saldo de abertura** de 31/12/2026, lançado para os 8 juntos e conferido pelo Conselho Fiscal num
-  voto só ([saldos-de-abertura.md](saldos-de-abertura.md)).
+- **O livro começa zerado** e já aceita entradas e saídas. O que o departamento tinha em dezembro é uma entrada comum: **Outra
+  entrada**, com o motivo "Saldo anterior" e o dia 01/01/2027, quando houver o valor.
 - **Nada se apaga:** o erro se corrige com o estorno, com o motivo.
 
 ## O painel do mês
@@ -18,7 +18,7 @@ Os números do mês, **As entradas do mês** e **As saídas do mês** (as 20 mai
 
 ## O livro de um centro
 
-O saldo de abertura é a 1ª linha; depois, cada entrada e cada saída, com o saldo depois dela. Ao lado, o cartão
+Cada entrada e cada saída, desde o primeiro lançamento, com o saldo depois dela. Ao lado, o cartão
 **Lançar no livro** (no celular, o botão **Lançar uma entrada ou uma saída** abre o cartão):
 
 1. Escolha **Uma entrada** ou **Uma saída**.

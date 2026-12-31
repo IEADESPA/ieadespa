@@ -14,10 +14,11 @@
 // trocar de dirigente. Ler essa lista sem
 // login (site institucional) é feito por api/CongregacoesPublico (só os
 // campos públicos, sem exigir a permissão "pessoas" daqui).
-// GET /api/congregacoes -> lista (inclusive inativas), com dirigenteAtual calculado
+// GET /api/congregacoes -> lista (inclusive as fechadas; a excluída, #333, não), com dirigenteAtual calculado
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirPermissao(req, context, "pessoas");
@@ -35,7 +36,8 @@ module.exports = async function (context, req) {
             c.Cep AS cep, c.NotaEndereco AS notaEndereco, c.Horarios AS horarios, c.MapsUrl AS mapsUrl,
             c.Lat AS lat, c.Lng AS lng, c.GoogleMapsPlaceQuery AS googleMapsPlaceQuery, c.FundacaoAno AS fundacaoAno
      FROM Congregacoes c
-     ORDER BY c.Nome`
+     WHERE c.ExcluidaEm IS NULL
+     ORDER BY ${ordemPorNumero("c")}`
   );
   const dirigentes = await dirigentesDeHoje(pool);
   context.res = { status: 200, headers: { "Content-Type": "application/json" },

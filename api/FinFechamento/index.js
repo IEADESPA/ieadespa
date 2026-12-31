@@ -4,9 +4,10 @@
 //  GET  financeiro/fechamento?mes=AAAA-MM&nivel=conselho   o painel de quem pergunta, no mês da auditoria (o mais velho ainda aberto, ou o pedido):
 //                                                   a Tesouraria Geral e o Conselho Fiscal (todas as notas; nivel=conselho para quem tem as duas
 //                                                   permissões), a área (cada congregação dela, em números) e a congregação (os repasses dela)
-//  GET  financeiro/fechamento/nota?id=R12|M34       uma nota com a trilha (a congregação e a área, só os repasses delas)
+//  GET  financeiro/fechamento/nota?id=R12|M34|D5    uma nota com a trilha (a congregação e a área, só os repasses delas)
 //  GET  financeiro/fechamento/ata?id=               o endereço assinado e curto da ata do Ministério (o Conselho Fiscal e a Geral)
 //  GET  financeiro/fechamento/comprovante?id=M34    o comprovante de uma entrada ou de uma saída da Geral (o Conselho Fiscal e a Geral: o "Abrir")
+//       financeiro/fechamento/comprovante?id=D5&qual=nota|comprovante   a nota ou o comprovante da despesa de uma congregação (#218)
 //  POST financeiro/fechamento/conferir {nota, voto: CONFERE|PROBLEMA, motivo}           o Conselho Fiscal, com a confirmação recente
 //  POST financeiro/fechamento/responder {nota, texto}       a Tesouraria Geral (qualquer nota) e a congregação (o repasse dela): o problema corrigido
 //  POST financeiro/fechamento/pedir-correcao {nota, campo: VALOR, valor, justificativa}   a Tesouraria Geral, com a confirmação recente
@@ -28,6 +29,7 @@ const { nomeDoArquivo } = require("../shared/finAbertura");
 const saldos = require("../shared/finSaldosDb");
 const db = require("../shared/finFechamentoMesDb");
 const livros = require("../shared/finCentrosDb");
+const despesas = require("../shared/finDespesasDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
 const MSG_SO_CONSELHO = "Só os titulares do Conselho Fiscal votam no fechamento do mês.";
@@ -90,6 +92,10 @@ module.exports = comConflito(async function (context, req) {
   if (metodo === "GET" && acao === "comprovante") {
     if (!daGeral && !doConselho) return erro(context, 403, MSG_SO_CONSELHO);
     const ref = db.lerNota(q.id);
+    if (ref && ref.tipo === "DESPESA") {
+      if (q.qual !== "nota" && q.qual !== "comprovante") return erro(context, 404, NAO_ACHOU);
+      return responder(context, await despesas.arquivoDaPaga(await getPool(), ref.id, q.qual));
+    }
     if (!ref || ref.tipo !== "MOVIMENTO") return erro(context, 404, NAO_ACHOU);
     // as entradas e as saídas da Geral estão nos livros dos departamentos e das secretarias ou nos do tesouro
     const pool = await getPool();

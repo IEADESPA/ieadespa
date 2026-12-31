@@ -16,7 +16,7 @@
   import { tela } from "../../comum/tela.svelte";
   import PassosTermo from "../partes/PassosTermo.svelte";
   import FraseAceite from "../partes/FraseAceite.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import CaixaFeito from "../partes/CaixaFeito.svelte";
   import { PARTES, tituloDaParte, depoisDoAceite, baixarPdf } from "../termos";

@@ -386,7 +386,7 @@ const TEXTO_REGRA = {
   SEGURANCA_AVCB_SEGURO: "AVCB ou seguro do templo vencido"
 };
 function textoResumo(regra, nomes) {
-  const lista = [...nomes].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const lista = [...nomes];   // na ordem em que vieram: a do número da congregação (fatosDasCongregacoes)
   const mostrar = lista.slice(0, 12).join(", ") + (lista.length > 12 ? ` e mais ${lista.length - 12}` : "");
   return `${TEXTO_REGRA[regra] || regra}: ${mostrar}. Veja em Crise e segurança → Segurança.`.slice(0, 1000);
 }

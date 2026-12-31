@@ -3,7 +3,7 @@
 //  1. o Cadastrar (a matrícula gerada): 4 rodadas de 8 cadastros de nomes diferentes;
 //  2. a fila de cadastros (o lançar da secretaria, com o aceite automático, que gera a matrícula): 2 rodadas de 8 lançamentos;
 //  3. os dois caminhos juntos: 4 cadastros e 4 lançamentos no mesmo instante;
-//  4. a matrícula liberada ao juntar fichas (MatriculasLivres) continua saindo primeiro: 3 livres e 6 cadastros no mesmo instante.
+//  4. a menor matrícula vaga sai primeiro (#342), e a liberada (MatriculasLivres) deixa a lista ao ser usada: 6 cadastros no mesmo instante.
 // Tudo duas vezes: com o banco como o LocalDB vem e com READ_COMMITTED_SNAPSHOT ligado (como o Azure SQL vem: a leitura comum não espera a gravação em curso).
 // Esperado em cada um: nenhum erro (nenhuma exceção, nenhum "tente de novo"), cada pedido com a sua ficha, nenhuma matrícula repetida, nenhuma ficha em dobro.
 // Roda sobre uma base com a 190 (o login novo não é preciso): `BASE=cenario-500-190 bash rodar.sh roteiro e2e-143-matricula-corrida.js` (ou a cenario-prod-membros).
@@ -82,18 +82,14 @@ async function bateria(modo) {
   // 3. os dois caminhos juntos
   const juntos = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i % 2 ? lancamento(nomeDe(modo, "Juntos", 0, i)) : cadastro(nomeDe(modo, "Juntos", 0, i))));
   await conferir(`[${modo}] 3. o Cadastrar e a fila juntos (4 + 4 ao mesmo tempo)`, juntos, await disparar(juntos));
-  // 4. as matrículas livres (liberadas ao juntar fichas) saem primeiro, cada uma uma vez só
-  const maior = Number(await escalar("SELECT MAX(MembroId) FROM MembroReferencia"));
-  const base = modo === "RCSI" ? 60 : 50;
-  const livres = [ID(base), ID(base + 1), ID(base + 2)];
+  // 4. as menores vagas saem primeiro, cada uma uma vez só; as 3 primeiras estão também na lista de livres (de uma ficha juntada ou excluída)
+  const vagas = await L.vagas(6);
+  const livres = vagas.slice(0, 3);
   await q("DELETE FROM MatriculasLivres");
   await q(`INSERT INTO MatriculasLivres (MembroId) VALUES (${livres.join("), (")})`);
   const seis = [0, 1, 2, 3, 4, 5].map((i) => cadastro(nomeDe(modo, "Livres", 0, i)));
   const usadas = await conferir(`[${modo}] 4. as matrículas livres (3 livres, 6 cadastros ao mesmo tempo)`, seis, await disparar(seis));
-  const deLivre = usadas.filter((m) => livres.includes(m)).sort();
-  const novas = usadas.filter((m) => !livres.includes(m));
-  ok(deLivre.length === 3 && new Set(deLivre).size === 3 && novas.length === 3 && novas.every((m) => m > maior),
-    `[${modo}] 4. as 3 livres foram usadas primeiro (uma vez cada) e as outras 3 vieram depois da maior`, { usadas, livres, maior });
+  ok([...usadas].map(Number).sort((a, b) => a - b).join() === vagas.join(), `[${modo}] 4. os 6 menores números vagos, um para cada um`, { usadas, vagas });
   ok(Number(await escalar("SELECT COUNT(*) FROM MatriculasLivres")) === 0, `[${modo}] 4. as livres usadas saíram da lista`);
 }
 

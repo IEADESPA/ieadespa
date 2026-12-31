@@ -166,8 +166,8 @@ module.exports = async function (context, req) {
         const noMeuEscopo = (c) => escopoGlobal || (Array.isArray(escopo) && escopo.includes(c.nome));
         context.res = { status: 200, body: {
           sucesso: true, escopoGlobal,
-          congregacoes: [...ctx.congregacoes.values()].filter(c => c.ativa).map(c => ({ id: c.id, nome: c.nomeExibicao, areaId: c.areaId, noMeuEscopo: noMeuEscopo(c) })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-          areas: [...ctx.areas.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
+          congregacoes: [...ctx.congregacoes.values()].filter(c => c.ativa).map(c => ({ id: c.id, nome: c.nomeExibicao, areaId: c.areaId, noMeuEscopo: noMeuEscopo(c) })),
+          areas: [...ctx.areas.values()],
           departamentos: [...ctx.departamentos.values()]
         } };
         return;

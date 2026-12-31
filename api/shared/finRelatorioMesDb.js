@@ -68,7 +68,7 @@ async function relatorio(pool, { congregacaoId, mes: mesPedido, hoje = hojeBrasi
   const primeiras = reps.map((x) => x.PrimeiraFolha).filter((x) => x !== null).map(Number);
   const ultimas = reps.map((x) => x.UltimaFolha).filter((x) => x !== null).map(Number);
   const cons = await doConselho(pedir, mes);
-  const notas = await fechamento.lerNotas(pedir, { mes, fechados: cons.fechados, congregacoes: new Set([congregacaoId]), movimentos: false });
+  const notas = await fechamento.lerNotas(pedir, { mes, fechados: cons.fechados, congregacoes: new Set([congregacaoId]), movimentos: false, despesas: false });
   // o relatório que não fechou num mês já fechado pelo Conselho vai com o mês seguinte
   const retrato = (await pedir().input("c", sql.Int, congregacaoId).input("ini", sql.Date, mesSql(mes)).query(`
     SELECT TOP 1 CONVERT(char(7), f.Mes, 126) AS Mes FROM FinMesesRelatorios mr JOIN FinMesesFechamento f ON f.FechamentoId = mr.FechamentoId AND f.ReabertoEm IS NULL
@@ -113,17 +113,18 @@ async function lista(pool, { congregacoes, mes: mesPedido, hoje = hojeBrasilia()
   const porId = new Map(fech.map((x) => [Number(x.CongregacaoId), refeitoDe.has(Number(x.CongregacaoId))
     ? { ...x, ...refeitoDe.get(Number(x.CongregacaoId)), AceitoEm: x.AceitoEm } : x]));
   const cons = await doConselho(pedir, mes);
-  const proximo = regra.proximoMes(mes);
+  // #328: com o mês em curso, ninguém está atrasado
+  const proximo = regra.mesDe(hoje) > mes ? regra.proximoMes(mes) : null;
   const itens = congregacoes.map((x) => {
     const f = porId.get(x.id);
-    return { id: x.id, nome: x.nome, area: x.area || null, arrecadado: f ? c(f.Arrecadado) : null, liquido: f ? c(f.Liquido) : null,
+    return { id: x.id, nome: x.nome, numero: x.numero ?? null, area: x.area || null, arrecadado: f ? c(f.Arrecadado) : null, liquido: f ? c(f.Liquido) : null,
       parteGeral: f ? c(f.ParteGeral) : null, fechouEm: f ? diaBr(f.AceitoEm) : null, vaiCom: f ? null : proximo, refeitoEm: f && f.Dia ? f.Dia : null };
   });
   const aceitos = itens.map((x) => x.fechouEm).filter(Boolean).sort();
   return {
     sucesso: true, hoje, mes, itens,
     numeros: { fechados: aceitos.length, total: itens.length, ultimoAceito: aceitos.length ? aceitos[aceitos.length - 1] : null,
-      vaiCom: itens.filter((x) => !x.fechouEm).map((x) => ({ nome: x.nome, area: x.area })) },
+      vaiCom: itens.filter((x) => x.vaiCom).map((x) => ({ nome: x.nome, area: x.area })) },
     conselho: { estado: cons.estado, fechadoEm: cons.fechadoEm, prestacaoEm: cons.prestacaoEm }
   };
 }

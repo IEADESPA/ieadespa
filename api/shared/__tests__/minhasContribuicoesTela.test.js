@@ -58,11 +58,11 @@ describe("os recibos (o desenho: \"Os recibos de janeiro\" e \"Os recibos de fev
     expect(T.rotuloDoRecibo(rec({ tipo: "OFERTA_VOLUNTARIA", voluntaria: 0, referente: "MES_POSTERIOR", dia: "2027-12-30", mesSoma: "2028-01" })))
       .toBe("Oferta voluntária de janeiro, entregue em dezembro");
   });
-  test("a linha: o dia, o número do recibo e o bloco; a nota só no notebook", () => {
-    expect(T.linhaDoRecibo(JAN.recibos[0], false)).toBe("05/01 · recibo nº 70.064 · bloco 1.401");
-    expect(T.linhaDoRecibo(JAN.recibos[1], false)).toBe("15/01 · recibo nº 70.131 · bloco 1.402 · o Pix que você informou, ligado a este recibo");
-    expect(T.linhaDoRecibo(JAN.recibos[1], true)).toBe("15/01 · recibo nº 70.131 · bloco 1.402");
-    expect(T.linhaDoRecibo(FEV.recibos[0], false)).toBe("30/01 · recibo nº 70.205 · bloco 1.404 · mês posterior: soma em fevereiro");
+  test("a linha: o dia, só o número do recibo, sem o do bloco (#322); a nota só no notebook", () => {
+    expect(T.linhaDoRecibo(JAN.recibos[0], false)).toBe("05/01 · recibo nº 70.064");
+    expect(T.linhaDoRecibo(JAN.recibos[1], false)).toBe("15/01 · recibo nº 70.131 · o Pix que você informou, ligado a este recibo");
+    expect(T.linhaDoRecibo(JAN.recibos[1], true)).toBe("15/01 · recibo nº 70.131");
+    expect(T.linhaDoRecibo(FEV.recibos[0], false)).toBe("30/01 · recibo nº 70.205 · mês posterior: soma em fevereiro");
     expect(T.linhaDoRecibo(rec({ bloco: null }), false)).toBe("05/01 · recibo nº 70.064");
   });
   test("a nota junta o Pix e o mês posterior quando são os dois", () => {

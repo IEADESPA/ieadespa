@@ -15,7 +15,7 @@
   import Aviso from "../../../comum/Aviso.svelte";
   import Estado from "../../../comum/Estado.svelte";
   import { escopo, ir, nivelDaSessao, soVeOFinanceiro } from "../../estado.svelte";
-  import { NOME_DESTINO, EXCECOES, posicao, recolhidasNoCelular, plural, diaMes, partesDaContagem, textoFaixa, tituloDoSeletor } from "../../blocos";
+  import { NOME_DESTINO, EXCECOES, posicao, recolhidasNoCelular, plural, diaMes, partesDaContagem, tamanho, textoFaixa, tituloDoSeletor, USADA_ANTES } from "../../blocos";
   import type { DestinoFolha, ExcecaoFolha, Faixa, HistoricoFolha, PaginaFolhas } from "../../tipos";
   import Quadro from "../../partes/Quadro.svelte";
   import Vazio from "../../partes/Vazio.svelte";
@@ -84,12 +84,14 @@
   /** o bloco ainda está com a congregação: as folhas livres recebem a exceção */
   const aberto = $derived(!!bloco && bloco.situacao !== "fechado" && bloco.situacao !== "na-geral");
   const destinoDe = $derived(new Map<number, { destino: DestinoFolha; observacao: string | null }>((dados?.folhas ?? []).map((f) => [f.folha, f])));
+  /** os recibos usados antes do sistema, no bloco que já estava com a congregação (#316): sem destino, não se marcam nem se contam */
+  const antes = $derived(bloco?.usadosAntes ?? null);
   /** cada folha do bloco, da 1ª à última */
   const folhas = $derived.by(() => {
     if (!bloco) return [];
     return Array.from({ length: bloco.ultimaFolha - bloco.primeiraFolha + 1 }, (_, i) => {
       const n = bloco.primeiraFolha + i, d = destinoDe.get(n);
-      return { n, pos: i + 1, destino: d?.destino ?? null, observacao: d?.observacao ?? null };
+      return { n, pos: i + 1, destino: d?.destino ?? null, observacao: d?.observacao ?? null, antes: !d && !!antes && n <= antes.ultimaFolha };
     });
   });
   const comDestino = $derived(folhas.filter((f) => f.destino !== null).length);
@@ -115,7 +117,7 @@
   );
   const notaMarcada = $derived(podeDesfazer ? "desfazer pede o motivo" : excecaoEmCurso ? "só a Tesouraria Geral desfaz" : "só consulta");
   /** a conta do quadro das folhas (a r30): "38 com destino · 12 livres"; no devolvido, "completo: 49 lançadas, 1 arrancada" */
-  const notaGrade = $derived.by(() => {
+  const contaDaGrade = $derived.by(() => {
     if (!bloco) return "";
     const todas = `${numero(bloco.primeiraFolha)} a ${numero(bloco.ultimaFolha)}`;
     const livres = plural(bloco.livres, "livre", "livres");
@@ -128,17 +130,18 @@
     if (bloco.situacao === "na-geral") return `${todas} · parcial: ${numero(comDestino)} com destino · ${livres}`;
     return `${todas} · ${numero(comDestino)} com destino · ${livres}`;
   });
-  const recolhidas = $derived(celular ? recolhidasNoCelular(folhas.map((f) => f.destino)) : 0);
+  const notaGrade = $derived(antes ? `${contaDaGrade} · ${plural(tamanho(antes), "usada", "usadas")} antes do sistema` : contaDaGrade);
+  const recolhidas = $derived(celular ? recolhidasNoCelular(folhas.map((f) => (f.antes ? USADA_ANTES : f.destino))) : 0);
   const visiveis = $derived(folhas.slice(recolhidas));
   /** no celular, a linha das primeiras folhas (no bloco que voltou em parte, de quem usou) */
-  const resumoCel = $derived(recolhidas ? `1ª a ${recolhidas}ª: todas com destino${bloco?.situacao === "na-geral" && bloco.volta ? ` (${bloco.volta.congregacao})` : ""}` : "");
+  const resumoCel = $derived(recolhidas ? `1ª a ${recolhidas}ª: ${antes ? (recolhidas <= tamanho(antes) ? "usadas antes do sistema" : "usadas antes do sistema ou com destino") : "todas com destino"}${bloco?.situacao === "na-geral" && bloco.volta ? ` (${bloco.volta.congregacao})` : ""}` : "");
   /** o bloco que voltou em parte e está com a Geral sai de novo pelo livro, já com a primeira folha livre */
   function irSaida() { if (faixa) ir({ tela: "blocos", aba: "livro", saida: faixa.primeiraFolha }); }
-  const exemplo = $derived(escolhida ?? folhas.find((f) => f.destino === null)?.n ?? bloco?.ultimaFolha ?? null);
+  const exemplo = $derived(escolhida ?? folhas.find((f) => f.destino === null && !f.antes)?.n ?? bloco?.ultimaFolha ?? null);
   const textoFolha = (n: number) => (bloco ? `${numero(n)} · ${posicao(n, bloco.primeiraFolha)}ª` : "");
 
-  function rotuloFolha(f: { n: number; pos: number; destino: DestinoFolha | null }): string {
-    return `Folha ${numero(f.n)}, ${f.pos}ª: ${NOME_DESTINO[f.destino ?? "livre"]}${f.n === escolhida ? ", a que você clicou" : ""}`;
+  function rotuloFolha(f: { n: number; pos: number; destino: DestinoFolha | null; antes: boolean }): string {
+    return `Folha ${numero(f.n)}, ${f.pos}ª: ${f.antes ? USADA_ANTES : NOME_DESTINO[f.destino ?? "livre"]}${f.n === escolhida ? ", a que você clicou" : ""}`;
   }
 
   function escolherFolha(n: number) {
@@ -221,9 +224,9 @@
 {/snippet}
 
 {#snippet grade()}
-  <div class="grade" role="group" aria-label={bloco ? `As folhas do bloco ${numero(bloco.numero)}` : "As folhas do bloco"} aria-busy={carregando}>
+  <div class="grade" role="group" aria-label={bloco ? `As folhas do bloco ${textoFaixa(bloco)}` : "As folhas do bloco"} aria-busy={carregando}>
     {#each visiveis as f (f.n)}
-      <button type="button" class="folha {f.destino ?? 'livre'}" class:escolhida={f.n === escolhida && f.destino === null} class:anel={f.n === escolhida && f.destino !== null}
+      <button type="button" class="folha {f.destino ?? (f.antes ? 'usada-antes' : 'livre')}" class:escolhida={f.n === escolhida && f.destino === null && !f.antes} class:anel={f.n === escolhida && f.destino !== null}
         disabled={!clicavel(f)} aria-pressed={clicavel(f) ? f.n === escolhida : undefined} aria-label={rotuloFolha(f)}
         title={f.observacao ? `${NOME_DESTINO[f.destino ?? "livre"]}: ${f.observacao}` : undefined} onclick={() => escolherFolha(f.n)}>
         <strong>{numero(f.n)}</strong><span>{f.pos}ª</span>
@@ -235,6 +238,7 @@
 {#snippet legenda()}
   <div class="legenda">
     {#each LEGENDA as l (l.chave)}<span><i class={l.chave}></i>{celular ? l.curto : l.nome}</span>{/each}
+    {#if antes}<span><i class="usada-antes"></i>{USADA_ANTES}</span>{/if}
   </div>
 {/snippet}
 
@@ -242,7 +246,7 @@
   {#if bloco}
     <div class="cartao-info">
       <Icone nome="cadeado" tam={17} traco={2} />
-      <p><strong>O bloco {numero(bloco.numero)} voltou {bloco.parcial ? "parcial" : "completo"} à Tesouraria Geral em {diaMes(bloco.devolvidoEm)}.</strong> As folhas dele não mudam mais: ficam só para
+      <p><strong>O bloco {textoFaixa(bloco)} voltou {bloco.parcial ? "parcial" : "completo"} à Tesouraria Geral em {diaMes(bloco.devolvidoEm)}.</strong> As folhas dele não mudam mais: ficam só para
         consulta.{celular ? "" : " Clique numa folha para ver o histórico dela."}</p>
     </div>
   {/if}
@@ -256,7 +260,7 @@
   {#if bloco && faixa}
     <div class="cartao-info estoque">
       <p>
-        <strong>O bloco {numero(bloco.numero)} voltou parcial{bloco.volta ? ` em ${diaMes(bloco.volta.data)}` : ""} e está na Tesouraria Geral.</strong>
+        <strong>O bloco {textoFaixa(bloco)} voltou parcial{bloco.volta ? ` em ${diaMes(bloco.volta.data)}` : ""} e está na Tesouraria Geral.</strong>
         {#if celular}
           As {numero(bloco.livres)} livres ({textoFaixa(faixa)}) podem sair de novo.
         {:else if bloco.volta}
@@ -325,7 +329,7 @@
     <Quadro titulo="A folha que você clicou" nota="só escolha o que aconteceu">
         <div class="formulario">
           <div class="campo">
-            <span class="rot">Folha (bloco {numero(bloco.numero)})</span>
+            <span class="rot">Folha (bloco {textoFaixa(bloco)})</span>
             <span class="auto" class:vazio={escolhida === null} aria-live="polite"><Icone nome="livro" tam={15} traco={2} />{escolhida !== null ? textoFolha(escolhida) : "clique numa folha livre"}</span>
           </div>
           {@render escolhas()}
@@ -337,7 +341,7 @@
         {#if historico}<Historico {historico} {celular} />{/if}
     </Quadro>
     {/if}
-    <Quadro titulo={`As ${numero(folhas.length)} folhas do bloco ${numero(bloco.numero)}`} nota={notaGrade}>
+    <Quadro titulo={`As ${numero(folhas.length)} folhas do bloco ${textoFaixa(bloco)}`} nota={notaGrade}>
       {@render grade()}
       {@render legenda()}
     </Quadro>
@@ -445,6 +449,8 @@
     background-color: var(--f-inexistente); color: var(--f-inexistente-texto);
     background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--f-inexistente-risca) 5px 8px);
   }
+  /* #316: a usada antes do sistema: cinza lisa, sem borda (não se clica) */
+  .folha.usada-antes, .legenda i.usada-antes { background: var(--sv-borda); color: var(--sv-texto); }
   .folha.livre { background: var(--sv-campo); color: var(--sv-suave); border: 1px solid var(--sv-campo-borda); height: 48px; }
   .cel .folha.livre { height: 50px; }
   .folha.livre.escolhida { height: 46px; }

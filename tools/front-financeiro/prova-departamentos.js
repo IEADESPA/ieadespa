@@ -151,7 +151,7 @@ module.exports = async function provarDepartamentos(f) {
   await clicarTexto(s.page, "Lançar a entrada");
   ok((await erroNaTela(s.page)) === "Diga de onde veio a entrada." && !posts(s, "entrada").length, "geral: outra entrada sem de onde veio: a recusa na tela");
   await digitarNo(s.page, "#financeiroRaiz input.texto", "oferta do aniversário da mocidade");
-  // o servidor recusa o dia de 2026 (o que é de 2026 está no saldo de abertura)
+  // o servidor recusa o dia de 2026
   await mudarDia(s.page, "2026-12-20");
   await clicarTexto(s.page, "Lançar a entrada");
   await esperarPedido(s.api, `${P}/entrada`, "POST", 0);

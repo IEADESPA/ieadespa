@@ -88,7 +88,7 @@
   const TOM: Record<SituacaoBloco, TomChip> = { "na-geral": "neutro", esperando: "pendente", "em-uso": "ok", fechado: "ok" };
   function uso(b: Bloco): string {
     if (b.situacao === "em-uso") return `${plural(b.usadas, "usada", "usadas")} · ${plural(b.livres, "livre", "livres")}`;
-    // o que saiu já começado (voltou em parte, ou já estava com ela antes do sistema, #316): quantas folhas livres tem
+    // o que saiu já começado (voltou em parte, ou foi entregue pela metade, #316): quantas folhas livres tem
     if (b.situacao === "esperando") return b.livres < 50 ? `entregue com ${plural(b.livres, "livre", "livres")}` : "entregue, não aberto";
     if (b.situacao === "fechado") return `devolvido ${diaMes(b.devolvidoEm)}`.trim();
     return b.chegouEm ? `chegou da gráfica ${diaMes(b.chegouEm)}` : "ainda na gráfica";

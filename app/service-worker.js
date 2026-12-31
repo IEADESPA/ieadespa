@@ -162,6 +162,7 @@
 // v173 (30/12/2026): o pacote de 30/12, sobre a v160: a #319 (v159), a #317 (v157), a #313 (v155), a #316 (v156), a #323 (v164) e a #327, a #328 e a #322 (v165), a #325 (v166), a #326, a #329, a #332, a #333 e a #334 juntas. Da 161 à 163, a 166, a 168, a 170 e a 172 são do homolog e de outros ramos; a 167, a 169 e a 171 foram o começo do pacote.
 // v175 (30/12/2026): a tela "Saldos de abertura" saiu do Financeiro (o menu, o Painel e os textos): a casca nova baixa junto.
 // v178 (30/12/2026): a importação com a situação e o endereço (#340): o aviso da prévia e do resultado. A 176 e a 177 são de outros ramos.
+// v181 (31/12/2026): o pacote de depois da importação, sobre a v178: o bloco pela metade na entrega (#316) e a saída do Excluir congregação (#333). A 177 foi a desses dois ramos; a 176, a 179 e a 180 são do homolog.
 // v163 (30/12/2026): só no homolog, até a main: o menu fixo (v159), a busca (v157), os saldos de abertura (v155), os blocos já entregues (v156) e a senha que sempre basta (v160) juntos. Acima de todos os ramos.
 // v168 (30/12/2026): só no homolog: a segunda leva (a #319 do portão e o Painel, v164). A v167 é do pacote da produção.
 // v170 (30/12/2026): só no homolog: o pacote da produção (a v169) com o que é próprio daqui.
@@ -169,7 +170,8 @@
 // v174 (30/12/2026): só no homolog: o pacote da produção (a v173) com o que é próprio daqui.
 // v176 (30/12/2026): só no homolog: o pacote da produção (a v175) com o que é próprio daqui.
 // v179 (30/12/2026): só no homolog: o pacote da produção (a v178) com o que é próprio daqui.
-const CACHE_NOME = "ieadespa-app-shell-v179";
+// v180 (31/12/2026): só no homolog: o pacote de 31/12 (a v181) com o que é próprio daqui.
+const CACHE_NOME = "ieadespa-app-shell-v180";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

@@ -320,9 +320,9 @@ Cada versão parte da base da anterior (`BASE=...`):
   remessas com um bloco entregue no meio (a 2ª entra no mesmo lote, até o tanto pedido). Anda no relógio fixo (`relogio.js`, 15/03/2027). A entrega no meio do desfazer não
   depende da sorte: com `--segurar-livro`, outro processo segura a linha da chegada no livro, o desfazer para nela depois de prender os
   blocos, e a entrega que chega tem de esperar e ser recusada (o banco do roteiro não pode ter o RCSI ligado, e o roteiro confere).
-  O `e2e-316-blocos-ja-entregues.js` (issue #316, 29/12/2026; base `cenario-200`, com a 238 três vezes) prova os blocos que já estavam com as
-  congregações: fora de sequência, pela metade, no último recibo, repetido e de outra congregação, a segurança e as corridas, a correção, o lote novo
-  que os cerca, o lançamento e o repasse a partir do recibo do meio e a devolução.
+  O `e2e-316-bloco-pela-metade.js` (issue #316, 30/12/2026; base `cenario-200`, com a 238 três vezes) prova o bloco pela metade na entrega de
+  sempre: o lote, a chegada, a entrega inteira, no meio, no último recibo e fora de sequência, o bloco sem lote, o desfazer, a segurança e as corridas,
+  o lançamento e o repasse a partir do recibo do meio, a devolução e o fechamento de janeiro. Resultado de referência: **79/79**.
   O `e2e-265-dois-cargos.js` (issue #265, 23/12/2026; base `cenario-prod`, com a 218 aplicada pelo roteiro) prova quem é o tesoureiro da
   congregação e também tem cargo na área: lança, liga o Pix e manda o repasse só pela congregação dele; e a confirmação ao mudar permissões e cadeiras.
   O `e2e-230-financeiro-janeiro.js` (issue #230, 22/12/2026; base `cenario-200`, com a 207 a 218 aplicadas pelo roteiro) prova o que os de cima
@@ -602,10 +602,8 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
   não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
-- **Excluir a congregação desativada e vazia (#333, migração 512)**, sobre a `cenario-509`: `e2e-333-excluir-congregacao` (a 512 duas vezes; quem pode;
-  cada caso de não vazia; a vazia some do site, do mapa e das listas; trazer de volta; as outras que descem um número, sem buraco nem repetido, na coluna, no nome, no centro de custo e no órgão; fechar, que não faz ninguém descer (a fechada guarda o número e desce junto quando outra é excluída); a inativa antiga;
-  a planilha escrita antes das exclusões; as corridas, também com a importação em andamento): **224/224**.
-  O `rodar.sh` põe as duas colunas da 512 em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`. E as duas da 513, onde há
+- **As colunas da 512 (#333):** congregação não se exclui (decisão de 30/12/2026), e o roteiro da exclusão saiu; as colunas ficaram no banco, sem uso.
+  O `rodar.sh` as põe em qualquer base (`colunas-512.js`), porque as listas leem `Congregacoes.ExcluidaEm`. E as duas da 513, onde há
   a tabela da importação.
 - **A importação com a situação e o endereço (#340, migração 513)**, sobre a `cenario-509`: `e2e-340-importar-situacao` (a 513 duas vezes e a volta; os quatro
   números da prévia; quem entra completo e quem não; o CPF e a matrícula tomados depois da prévia; a pendência, a trilha e o andamento; o voto e o "pôr no

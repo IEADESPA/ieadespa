@@ -105,12 +105,15 @@ a área veem o livro e os blocos que estão com elas agora.
 
 **Registrar saída** (a Tesouraria Geral entrega um bloco):
 
-1. Em **Primeira folha do bloco**, digite qualquer folha do bloco: o sistema acha o bloco e diz de onde ele veio (ou por
-   que não pode sair).
+1. Em **Primeiro recibo em branco**, digite o número impresso: o sistema acha o bloco e diz de onde ele veio (ou por que não
+   pode sair). No meio do bloco, ele sai **pela metade**: as folhas de antes ficam como usadas antes do sistema e não pedem lançamento.
 2. Escolha a **Congregação** (só as ativas).
 3. Em **Entregue a**, escolha alguém da liderança dela ou **Outra pessoa (escrever o nome)**.
 4. Ligue a chave **Levado pela área**, se for o caso. A **Data da entrega** já vem com hoje.
 5. Toque em **Registrar a saída**. Fica registrado quem entregou.
+
+**Entregou errado?** Enquanto nenhum recibo do bloco foi usado, toque em **Desfazer** na linha da saída, no livro, e escreva o motivo:
+o bloco volta para a Tesouraria Geral.
 
 **Registrar entrada** (o bloco volta para a Tesouraria Geral):
 
@@ -126,6 +129,8 @@ a área veem o livro e os blocos que estão com elas agora.
 
 - **A congregação Vila Exemplo acabou o bloco 70.051 a 70.100:** a tesoureira Ana Modelo pede outro. A Tesouraria Geral registra a
   saída do bloco 70.101 a 70.150 para Vila Exemplo, entregue a Ana, e o livro mostra a entrega.
+- **Vila Exemplo já usava o bloco 60.151 a 60.200 antes do sistema, até o 60.179:** a Tesouraria Geral digita 60.180, e o sistema diz
+  "pela metade: começa no 60.180; 29 folhas já usadas antes do sistema". O primeiro lançamento é no 60.180.
 - **O bloco veio da gráfica sem a folha 70.150:** a congregação marca a 70.150 como Inexistente, com a observação "a
   gráfica pulou o número".
 - **A folha 70.077 sumiu e ninguém sabe dela:** na aba Folhas do bloco, Extraviada, com a observação do que aconteceu.

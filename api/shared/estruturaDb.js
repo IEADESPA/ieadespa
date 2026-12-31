@@ -16,7 +16,6 @@ const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 const medidaCautelar = require("./medidaCautelar");
 const { porNumero } = require("./ordemCongregacoes");
-const { congregacaoExcluida } = require("./estruturaExclusao");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -537,8 +536,6 @@ async function porNoCargo(pool, visao, pedido, hoje) {
       const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];
       if (!ficha || Number(ficha.CongregacaoId) !== Number(escopoId)) { await desfazer(); return recusa(409, "A congregação desta pessoa mudou agora há pouco. Escolha a pessoa de novo."); }
     }
-    // #333: a congregação excluída no mesmo instante
-    if (escopoTipo === "CONGREGACAO" && await congregacaoExcluida(() => new sql.Request(t), escopoId)) { await desfazer(); return recusa(409, "Esta congregação foi excluída agora há pouco."); }
     const naoPode = prep.cargo.nivel === "GERAL" ? await recusaDoCargoDaGeral(t, prep.cargo, pessoa, pedido) : null;
     if (naoPode) { await desfazer(); return recusa(409, naoPode); }
     // a trava do cargo naquele lugar e ano (dois "Dar a posse" ao mesmo tempo: o segundo espera e vê o primeiro)

@@ -474,7 +474,8 @@ pessoa de 2027, com **Começa em** no dia de hoje.
 
 Quem não tem celular aceita o termo na secretaria, em **Estrutura › Diretoria › Termos de posse › Aceite no balcão**.
 
-O suporte liga **hoje** o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100). Não se liga antes: quem cuida da
+O suporte liga **hoje** o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100) e o reforço contra cadastros falsos (#338) já
+está no ar. O passo a passo: [`cadastro-site-ligar.md`](../plano/cadastro-site-ligar.md). Não se liga antes: quem cuida da
 fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site diz que o cadastro abre em breve.
 
 | Apareceu | O que fazer |

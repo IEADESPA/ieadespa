@@ -4,6 +4,15 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 31/12/2026
+
+- **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
+  ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia: chegando perto dele, a Secretaria Geral recebe
+  um aviso no sino; se passar, o site pede à pessoa para tentar no dia seguinte ou procurar a secretaria.
+- **Fila de cadastros: descartar vários de uma vez (#338):** quando houver mais de um cadastro do site, aparece o botão **Descartar vários do
+  site**. A secretaria toca nos falsos, confere o motivo e confirma. Alguns cadastros chegam com a marca **conferir com atenção**: não quer dizer
+  que são falsos, e sim que é bom falar com a pessoa antes de aceitar.
+
 ## 30/12/2026
 
 - **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)

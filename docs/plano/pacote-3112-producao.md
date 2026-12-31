@@ -19,7 +19,7 @@ que deixa de existir. A regra é a mesma.
   números**, fica só para ver.
 - **O teste que barrava a publicação por 1 milésimo de segundo (#309):** aceita a folga do temporizador do Node. O sistema não muda.
 
-A casca do aplicativo passa da `v178` para a `v181` (a 179 é do homolog; a 180 não foi usada).
+A casca do aplicativo passa da `v178` para a `v181` (a 179 e a 180 são do homolog).
 
 ## As migrações
 
@@ -74,7 +74,8 @@ continuam a lê-la. As duas já estão na produção desde o pacote de 30/12.
 todos os já usados, e o deploy (~10 minutos). O #343 e a importação continuam no ar. Não há banco para desfazer. Com o código de antes:
 
 - **Bloco já entregue pela metade:** continua com a congregação, e o lançamento continua no recibo certo, porque o código de antes já lê essa
-  marca (pela leitura do código, sem ensaio). Some o **Desfazer** do livro: desfaça **antes** a entrega errada.
+  marca (ensaiado em 31/12: veja os testes). No livro, a linha passa a dizer "Já estava na congregação", e some o **Desfazer**: desfaça
+  **antes** a entrega errada.
 - **Entregar outro bloco começado: não.** O código de antes aceita o recibo do meio e entrega o bloco **inteiro**, desde a primeira folha. As
   folhas usadas antes do sistema virariam pendência. Enquanto durar a volta, só blocos novos.
 - **O Excluir congregação volta a aparecer**, e ninguém deve usar (decisão do responsável). Se só o bloco tiver problema, é melhor desfazer só
@@ -101,5 +102,9 @@ Só dados de mentira. No SQL Server de verdade quer dizer no LocalDB, num banco 
 | SQL Server: o ensaio do lançamento (`e2e-079`) | **89/89** |
 | O teste da #309 com as esperas adiantadas 1 ms | falha sem a folga (282 ms para 280) e passa com ela; sem descontar as consultas, falha |
 
-**Não foi provado:** este pacote não passou pela homologação (hoje ela fica igual à versão da importação), e a volta do código foi só lida, não
-ensaiada.
+**O ensaio da volta (31/12/2026), no LocalDB:** o código do pacote entregou blocos inteiros e pela metade, desfez uma entrega, lançou recibos e
+recebeu um bloco de volta. Depois, o código da `main` de agora (`e1c2e2be`), no mesmo banco, fez **12/12**: as leituras (blocos, folhas, lotes,
+livro, rastreio, planilha e repasse) sem erro e com os mesmos números, e lançar, mandar o repasse, devolver, entregar de novo e fechar o mês. Ficou
+confirmado que ele entrega o bloco **inteiro** quando se digita um recibo do meio.
+
+**Não foi provado:** a homologação deste pacote está em curso.

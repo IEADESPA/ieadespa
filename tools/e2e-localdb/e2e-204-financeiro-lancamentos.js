@@ -140,10 +140,10 @@ const lancar = (token, congregacaoId, linhas) => ({ handler: "finLancamentos", a
     ok(r.status === 200 && r.body.lancaAPartirDe === "2027-01-01" && r.body.lancavel === false, "#187: também pela Geral", { lancaAPartirDe: r.body.lancaAPartirDe, lancavel: r.body.lancavel });
     for (const dia of [hojeAntes, R.ultimoDia(R.mesAnterior(R.mesDe(hojeAntes)))]) {
       r = await salvar(local, VILA_NOVA, dia, [dizimo(70051, BRUNO, "250,00")]);
-      ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);
+      ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", `na produção, o lançamento de ${dia} não vale: 422`, r.body);
     }
     r = await salvar(geral, CENTRAL, hojeAntes, [dizimo(70101, ANA, "10,00")]);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "nem pela Geral: 422", r.body);
     ok((await retratoFin()) === antesVirada, "na produção, nada gravado");
   });
   // #202 (o M5 do portão do #193): em 10/01/2027 o mês anterior é dezembro de 2026, que o salvar recusa (acima). A planilha não volta a 2026: o 1º dia

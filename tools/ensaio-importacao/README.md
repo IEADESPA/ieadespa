@@ -10,6 +10,8 @@ do dia está em [`docs/plano/ensaio-importacao-05-12.md`](../../docs/plano/ensai
 | `par-juntar.js` | O par que faz o juntar e o desfazer mandarem os dois comandos que pedem a permissão de ALTER do banco (#110); usado pelo ensaio e pelo `e2e-110-permissao-juntar.js` |
 | `conferir-planilha.js` | Confere a planilha de verdade no próprio computador, sem banco e sem rede: só números e códigos, nenhum dado da pessoa |
 | `ler-har.js` | Lê o HAR que o navegador grava durante o ensaio na homologação e dá o tempo de cada lote |
+| `roteiro-navegador.js` | O dia do ensaio num navegador sem cabeça, pela tela de verdade, com a conta 900013 e a confirmação reforçada por um autenticador virtual (a chave é removida no fim); só lê, faz a prévia e a descarta, ou importa (`--confirmar`); grava um HAR sem corpo nem cabeçalho |
+| `testar-ferramentas.js` | Confere as ferramentas sem banco e sem rede: o gabarito da massa contra as regras da prévia, a leitura em Windows-1252, as recusas do roteiro do navegador e o HAR dele |
 
 ## Uso
 
@@ -20,6 +22,13 @@ node tools/ensaio-importacao/gerar-massa.js --linhas 6000 --congregacoes congs.t
 # o ensaio no LocalDB (base cenario-190 ou mais nova: a 190 são as chaves do nome, do e-mail e do celular, #124), sempre com a trava do banco de teste
 until mkdir /c/tmp/localdb-trava 2>/dev/null; do sleep 20; done && \
   (cd tools/e2e-localdb && BASE=cenario-190 LINHAS=80 bash rodar.sh roteiro ../ensaio-importacao/ensaio-localdb.js) ; rmdir /c/tmp/localdb-trava
+
+# as ferramentas conferidas sem banco e sem rede
+node tools/ensaio-importacao/testar-ferramentas.js
+
+# o navegador sem cabeça na homologação (SEED_SENHA = a senha das contas fictícias; sem ela, o padrão do semeador)
+node tools/ensaio-importacao/roteiro-navegador.js                       # só lê: a conta, o estado e a tela
+node tools/ensaio-importacao/roteiro-navegador.js --previa massa-homolog.csv --plantio plantio-homolog.json \n  --har ensaio-navegador.har [--confirmar]                                 # a prévia (e, com --confirmar, a importação)
 
 # o ensaio de 300 pessoas inventadas mas realistas (#79, decisão de 08/12/2026): famílias dividindo o celular, a mesma pessoa
 # com duas matrículas, homônimos, o nome sem acento, campos faltando e pessoas já cadastradas; confere cada caso no banco depois

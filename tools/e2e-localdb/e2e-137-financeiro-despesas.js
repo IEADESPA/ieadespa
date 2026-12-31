@@ -237,7 +237,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   antes = await retrato();
   const recusas = [
     [{ tipoId: 99999, detalhe: "x", valor: "1,00", dia: "2027-02-10", quemPaga: "GERAL" }, "Escolha o tipo na lista."],
-    [{ tipoId: T["Luz"], detalhe: "x", valor: "1,00", dia: "2026-12-20", quemPaga: "GERAL" }, "O que é de 2026 já está no saldo de abertura: cadastre a despesa a partir de 01/01/2027."],
+    [{ tipoId: T["Luz"], detalhe: "x", valor: "1,00", dia: "2026-12-20", quemPaga: "GERAL" }, "O que é de 2026 não se lança aqui: cadastre a despesa a partir de 01/01/2027."],
     [{ tipoId: T["Luz"], detalhe: "x", valor: "1,00", dia: "2027-02-20", quemPaga: "CONGREGACAO" }, "O dia do pagamento é depois de hoje: confira a data."],
     [{ tipoId: T["Luz"], detalhe: "x", valor: "0", dia: "2027-02-10", quemPaga: "GERAL" }, "Confira o valor: maior que zero, com até 2 casas."],
     [{ tipoId: T["Luz"], detalhe: "  ", valor: "1,00", dia: "2027-02-10", quemPaga: "GERAL" }, "Escreva o detalhe (até 120 letras)."],

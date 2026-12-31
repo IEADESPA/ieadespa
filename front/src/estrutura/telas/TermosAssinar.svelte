@@ -18,7 +18,7 @@
   import { dataBr, numero, plural } from "../../comum/formato";
   import { ir } from "../estado.svelte";
   import FraseAceite from "../partes/FraseAceite.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import CaixaFeito from "../partes/CaixaFeito.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import Assinaturas from "../partes/Assinaturas.svelte";

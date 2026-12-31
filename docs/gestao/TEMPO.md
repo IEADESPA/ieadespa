@@ -112,4 +112,11 @@
 | 30/12/2026 | #316 | O bloco pela metade na entrega de sempre, no lugar da tela reprovada (só a construção, pelas horas dos commits) | 2,0 | ~0,9 | −1,1 |
 | 31/12/2026 | #309 | O teste do pedido de código aceita a folga do temporizador do Node | 0,3 | ~0,1 | −0,2 |
 | 31/12/2026 | #316, #333, #309 | O pacote de 31/12: a junção, as provas, o PR #345, a homologação e o ensaio da volta (pelas horas dos commits) | — | ~1,2 | — |
+| 31/12/2026 | #341 | Excluir a ficha de quem já tinha saído, com a convivência com a importação que traz a situação e o endereço (só a construção, sem a espera do banco de teste) | 6,0 | ~2,0 | −4,0 |
+| 31/12/2026 | #342 | A menor matrícula vaga, também com a importação que parou no meio (só a construção, sem a espera do banco de teste) | 4,0 | ~0,6 | −3,4 |
+| 31/12/2026 | #338 | O reforço contra cadastros falsos no "Quero me cadastrar", ainda fechado, e descartar vários na Fila (só a construção, com a espera pelo banco de teste; falta o portão) | 3,0 | ~1,2 | −1,8 |
+| 31/12/2026 | #330 | O pastor de área vê só os totais do Financeiro: a rota de somas, a tela, a escolha em Perfis de acesso e a migração 517 (a construção e os acertos do portão, pelas horas dos arquivos) | 2,0 | ~1,2 | −0,8 |
+| 31/12/2026 | #335 | Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
+| 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |

@@ -38,6 +38,10 @@ botão do notebook some. Até 900 px, prova também a seta ← no lugar do camin
 carteirinha), a pessoa digita, toca no ☰ e muda a largura: a tela troca de desenho, e o campo continua o mesmo, com o texto e o cursor.
 Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova outra versão.
 
+**`SO=excluirFichas`** (issue #341, 30/12/2026): excluir a ficha que não devia ter entrado, uma (da ficha) e várias (da lista), a 1366, 1280, 900,
+412, 390 e 360 px. Só a Geral vê os botões, e só até a data do servidor; a escolha guardada ao ir e voltar; o limite; quem não pode sair, com o
+porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

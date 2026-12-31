@@ -387,6 +387,11 @@ function filtroDoAlcance(rq, alcance) {
 const ESCAPE_LIKE = /[\\%_[]/g;
 // e o espaço entre as palavras aceita qualquer coisa no meio: "maria silva" acha "Maria da Silva" (#325)
 const paraLike = (t) => `%${t.replace(ESCAPE_LIKE, (x) => "\\" + x).replace(/\s+/g, "%")}%`;
+// a ordem de quem se põe no cargo (#335): quem começa com o que foi digitado; depois quem tem uma palavra que começa assim; depois o resto; no empate, o nome,
+// sem ligar para acento nem maiúscula. É no banco, porque o TOP corta a lista. "p" é o parâmetro do LIKE ("%texto%"): sem o primeiro "%", é o começo.
+const NOME_COMPARAVEL = "m.Nome COLLATE Latin1_General_CI_AI";
+const ordemDaBusca = (p) => `CASE WHEN ${NOME_COMPARAVEL} LIKE STUFF(${p}, 1, 1, N'') ESCAPE '\\' THEN 0
+      WHEN ${NOME_COMPARAVEL} LIKE N'% ' + STUFF(${p}, 1, 1, N'') ESCAPE '\\' THEN 1 ELSE 2 END, ${NOME_COMPARAVEL}`;
 
 // GET estrutura/candidatos: a busca de "Quem" (pelo nome ou pela matrícula), no máximo 15, só quem pode tomar posse daquele cargo. Quem ainda não tem
 // os 90 dias de membro vem com a data em que poderá (r35-perfis, a recusa: o cadeado e "pode a partir de"). Na diretoria da congregação, quando ninguém
@@ -414,7 +419,7 @@ async function buscarCandidatos(pool, alcanceDaPessoa, texto, hoje, { comArrolam
   const r = await rq.query(`SELECT TOP 15 ${CANDIDATO} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     WHERE ${ROL} AND m.SituacaoMembro ${comArrolamento ? "IN (N'EM_COMUNHAO', N'ARROLAMENTO')" : "= N'EM_COMUNHAO'"} AND (${alcance})
       AND (${porMatricula ? "m.MembroId = @mat OR " : ""}m.Nome COLLATE Latin1_General_CI_AI LIKE @busca ESCAPE '\\')
-    ORDER BY m.Nome`);
+    ORDER BY ${ordemDaBusca("@busca")}`);
   return r.recordset.map((m) => {
     const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
     const completar = m.SituacaoMembro === "ARROLAMENTO";   // a data da planilha ainda se confere: os 90 dias aparecem no quadro, sem trancar a escolha
@@ -583,6 +588,6 @@ async function porNoCargo(pool, visao, pedido, hoje) {
   }
 }
 
-module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, pessoaParaPosse, porNoCargo, recusaDaMedida, reporSeForDaGeral,
+module.exports = { fichaCongregacao, fichaArea, inicio, painel, lugaresDoNivel, areaNoEscopo, papeisDaGeral, candidatos, buscarCandidatos, ordemDaBusca, pessoaParaPosse, porNoCargo, recusaDaMedida, reporSeForDaGeral,
   criarTermoNaTransacao, criarTermosNaTransacao, prepararPosse, lerTodosCargos, lerMandatosDoPainel, marcarTermosPendentes, recusa, recusaDaPessoa, recusaDoCargoDaGeral, SO_COM_AS_PERMISSOES,
   lerCargos, lerMandatos, lerCongregacoesDaArea };

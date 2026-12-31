@@ -6,6 +6,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 31/12/2026
 
+- **Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (#335):** ao digitar "Ana", vêm primeiro as que se chamam Ana;
+  depois, quem tem Ana em outra parte do nome, como Maria Ana; e só então nomes como Mariana. Vale também para o pastor de área e para o acesso sem
+  cargo. Acento e maiúscula não fazem diferença.
+
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 

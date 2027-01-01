@@ -37,7 +37,9 @@ export type Rota =
   // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
   | { readonly tela: "senha"; readonly id: number }
   // #341: excluir a ficha que não devia ter entrado, uma (da ficha) ou várias (escolhidas na lista de Pessoas)
-  | { readonly tela: "excluir"; readonly ids: readonly number[] };
+  | { readonly tela: "excluir"; readonly ids: readonly number[] }
+  // #356: enviar o acesso por e-mail a várias (escolhidas na lista de Pessoas)
+  | { readonly tela: "acesso"; readonly ids: readonly number[] };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
@@ -69,7 +71,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": case "endereco": case "senha": case "excluir": return "pessoas";
+    case "ficha": case "completar": case "endereco": case "senha": case "excluir": case "acesso": return "pessoas";
     case "rapido": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "juntar": return "repetidas";
@@ -208,13 +210,17 @@ export function exclusaoRapida(): Promise<ExclusaoRapida | null> {
   return exclusaoPromessa;
 }
 /** as escolhidas na lista: ficam ao ir para a confirmação e voltar, e ao trocar de página ou de filtro */
-export const escolha = $state<{ ligada: boolean; ids: number[] }>({ ligada: false, ids: [] });
-export function largarEscolha(): void { escolha.ligada = false; escolha.ids = []; }
+export const escolha = $state<{ para: "excluir" | "acesso" | null; ids: number[] }>({ para: null, ids: [] });
+export function largarEscolha(): void { escolha.para = null; escolha.ids = []; }
+/** #356: até quantas pessoas recebem o acesso de uma vez (api/shared/acessoEmail.js; o servidor confere de novo) */
+export const MAXIMO_ACESSOS = 50;
 
 // ---- a lista de Pessoas: a busca, os filtros, a ordem e a página ficam ao abrir uma ficha e voltar (#106); quem entra de novo no módulo começa da lista inteira ----
 export type OrdemPessoas = "nome" | "matricula" | "congregacao" | "area" | "situacao" | "cargo" | "departamento";
-const listaInteira = () => ({ busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as OrdemPessoas, desc: false });
+const listaInteira = () => ({ acesso: null as string | null, busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as OrdemPessoas, desc: false });
 export const lista = $state(listaInteira());
+/** o envio do acesso acabou ou foi cancelado (#356): a lista volta a mostrar todos, não só quem está sem senha */
+export function largarAcesso(): void { largarEscolha(); lista.acesso = null; }
 
 export function zerarModulo(): void {
   Object.assign(lista, listaInteira());

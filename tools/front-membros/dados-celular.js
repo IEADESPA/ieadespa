@@ -2,6 +2,7 @@
 // (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
+const regrasAcesso = require("../../api/shared/acessoEmail.js");   // #356: o limite, o endereço encurtado
 const regrasExcluir = require("../../api/shared/excluirFicha.js");   // #341: a data, o limite e os motivos de verdade
 
 // "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila diz o dia de quem
@@ -94,6 +95,7 @@ function novoEstado() {
   };
 }
 
+const acessoDaPessoa = (estado, id) => (estado.acessos || {})[id] || { estado: "SEM_ACESSO", em: null };
 const json = (corpo, status = 200) => ({ status, corpo });
 /** a resposta de cada rota de Membros; null = não é desta prova (segue para a API simulada da CSP) */
 function responder(estado, metodo, u, corpo) {
@@ -110,8 +112,50 @@ function responder(estado, metodo, u, corpo) {
     const mat = q("matricula");
     const PESSOAS_AGORA = PESSOAS.filter((x) => !(estado.excluidas || []).includes(x.membroId));
     const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS_AGORA;
+    // #356: a lista com o acesso de cada um (estado.acessos: matrícula -> { estado, em }), e o filtro
+    const acesso = q("acesso");
+    if (acesso) {
+      const lista = (estado.gente || itens).map((x) => ({ ...x, acesso: acessoDaPessoa(estado, x.membroId) }));
+      const vale = lista.filter((x) => acesso === "todos" || (regrasAcesso.FILTROS[acesso] || []).includes(x.acesso.estado));
+      return json({ itens: vale, total: vale.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
+    }
+    if (mat && estado.gente && estado.gente.some((x) => String(x.membroId) === mat)) return json({ itens: estado.gente.filter((x) => String(x.membroId) === mat), total: 1, pagina: 1, porPagina: 20 });
     return json({ itens, total: itens.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
   }
+  // #356: enviar o acesso por e-mail (a ficha e várias), nos formatos de api/shared/acessoEmailDb.js
+  if (p === "/acesso-email") {
+    registra();
+    const quem = (id) => { const x = (estado.gente || PESSOAS).find((y) => y.membroId === id) || pessoa(id, "Pessoa Teste " + id); const a = acessoDaPessoa(estado, id);
+      const outro = (estado.impedem || {})[id] || (a.estado === "CRIOU" ? "já tem senha; se esqueceu, use \"Esqueci a senha\"" : null);
+      return { membroId: id, nome: x.nome, congregacao: x.congregacao, email: regrasAcesso.emailCurto(x.email), acesso: a,
+        impede: outro || (x.email ? null : "não tem e-mail na ficha"), soFaltaEmail: !outro && !x.email }; };
+    const ids = metodo === "GET" ? regrasExcluir.lerMatriculas(q("ids")) : corpo.matriculas;
+    if (metodo === "GET") return json({ sucesso: true, pessoas: ids.map(quem), naoAchadas: [] });
+    const r = { sucesso: true, enviados: [], naFila: [], naoSairam: [], ficam: [], naoAchadas: [], ate: "2026-10-11" };
+    for (const id of ids) {
+      const x = quem(id);
+      if (x.impede) { r.ficam.push(x); continue; }
+      const como = (estado.falham || []).includes(id) ? "NAO_SAIU" : r.enviados.length >= (estado.vagas ?? 10) ? "NA_FILA" : "ENVIADO";
+      estado.acessos = { ...estado.acessos, [id]: { estado: como, em: "2026-10-04" } };
+      r[{ NAO_SAIU: "naoSairam", NA_FILA: "naFila", ENVIADO: "enviados" }[como]].push(quem(id));
+    }
+    estado.falham = [];
+    return json(r);
+  }
+  const campo = /^\/pessoas\/(\d+)\/ficha\/campo$/.exec(p);
+  if (campo && metodo === "POST" && corpo.campo === "email") {
+    registra();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(corpo.valor)) return json({ sucesso: false, mensagem: "E-mail inválido. Confira e tente de novo." });
+    if (corpo.valor === "repetido@exemplo.com") return json({ sucesso: false, mensagem: "Este e-mail já está na ficha de Bruno Teste Lima (matrícula 4102)." });
+    estado.gente = (estado.gente || PESSOAS).map((x) => (String(x.membroId) === campo[1] ? { ...x, email: corpo.valor } : x));
+    return json({ sucesso: true, mensagem: "E-mail salvo.", valor: corpo.valor });
+  }
+  if (p === "/auth/acesso") {
+    registra();
+    return corpo.acesso === estado.acessoBom ? json({ sucesso: true, criarSenha: "ACESSO", matricula: 4104, nome: "Sueli Teste Rocha" })
+      : json({ sucesso: false, mensagem: "Este botão já foi usado ou venceu. Se você já criou a sua senha, entre aqui com a matrícula e a senha. Se não, peça um novo à secretaria." });
+  }
+  if (p === "/auth/criar-senha") { registra(); return json({ sucesso: true, token: "tok-membro-simulado", nome: "Sueli Teste Rocha", permissoes: [], nivel: null, escopo: null, geral: false, matricula: 4104, termosPendentes: [] }); }
   // a conferência ao digitar do cadastro novo: o CPF só pela forma (aqui, o de números repetidos é o inválido)
   if (p === "/cadastro/conferir") { registra(); return json({ sucesso: true, cpf: { situacao: !corpo.cpf ? "SEM_CPF" : /^(\d)\1{10}$/.test(corpo.cpf) ? "INVALIDO" : "LIVRE" }, parecidos: [], repetidos: [], bloqueia: false }); }
   // #341: excluir a ficha que não devia ter entrado (a rota de verdade só responde à Geral; com `semExclusao`, o prazo já passou)
@@ -222,4 +266,4 @@ function responder(estado, metodo, u, corpo) {
   return null;
 }
 
-module.exports = { novoEstado, responder };
+module.exports = { novoEstado, responder, pessoa };

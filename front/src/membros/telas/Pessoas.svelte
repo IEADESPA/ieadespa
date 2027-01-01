@@ -12,8 +12,8 @@
   import Avatar from "../../comum/Avatar.svelte";
   import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, escolha, largarEscolha, exclusaoRapida, lista, type OrdemPessoas, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
-  import { SITUACOES, situacaoDe } from "../rotulos";
+  import { ir, escopo, escolha, largarEscolha, largarAcesso, MAXIMO_ACESSOS, exclusaoRapida, lista, type OrdemPessoas, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
+  import { SITUACOES, situacaoDe, acessoDe, FILTRO_ACESSO } from "../rotulos";
   import type { Departamento, ExclusaoRapida, PaginaPessoas, PessoaLista, ResumoPainel } from "../tipos";
 
   interface Props { celular: boolean }
@@ -51,7 +51,8 @@
     const situacao = filtro.situacao === "SAIDAS" ? null : filtro.situacao;
     const r = await pedir<PaginaPessoas>("/pessoas" + qs({
       pagina: filtro.pagina, porPagina: filtro.porPagina, busca: filtro.busca.trim(), congregacaoId: filtro.congregacaoId, situacao,
-      departamentoId: filtro.departamentoId, rol: filtro.situacao === "SAIDAS" ? "saidas" : "1", ordem: filtro.ordem, direcao: filtro.desc ? "desc" : "asc"
+      departamentoId: filtro.departamentoId, rol: filtro.situacao === "SAIDAS" ? "saidas" : "1", ordem: filtro.ordem, direcao: filtro.desc ? "desc" : "asc",
+      acesso: filtro.acesso ?? (enviando ? "todos" : null)
     }), { sinal: c.signal });
     if (c !== controle) return;
     carregando = false;
@@ -63,7 +64,7 @@
   }
   $effect(() => {
     // relê quando qualquer filtro muda (a busca chega aqui já com a espera de 250 ms)
-    void [filtro.busca, filtro.congregacaoId, filtro.situacao, filtro.departamentoId, filtro.porPagina, filtro.pagina, filtro.ordem, filtro.desc];
+    void [filtro.acesso, enviando, filtro.busca, filtro.congregacaoId, filtro.situacao, filtro.departamentoId, filtro.porPagina, filtro.pagina, filtro.ordem, filtro.desc];
     void carregar();
   });
   function digitou(v: string) {
@@ -97,12 +98,25 @@
   // #341: "Excluir várias" (só a Geral, até 31/01/2027): a lista vira de escolher, e o toque marca em vez de abrir a ficha
   let exclusao = $state<ExclusaoRapida | null>(null);
   void exclusaoRapida().then((x) => (exclusao = x));
-  const escolhendo = $derived(!!exclusao && escolha.ligada);
+  const excluindo = $derived(!!exclusao && escolha.para === "excluir");
+  // #356: "Enviar o acesso" (quem cuida do cadastro): a mesma lista de escolher, só para quem ainda não tem senha
+  const enviando = $derived(cuidaDoCadastro() && escolha.para === "acesso");
+  const escolhendo = $derived(excluindo || enviando);
+  const mostraAcesso = $derived(filtro.acesso !== null || enviando);
+  function escolherParaAcesso() { largarEscolha(); escolha.para = "acesso"; filtro.acesso = "sem"; filtro.pagina = 1; }
+  const daPagina = $derived((dados?.itens ?? []).filter((p) => p.acesso && p.acesso.estado !== "CRIOU" && String(p.membroId) !== sessao.matricula && !marcada(p)));
+  function marcarPagina() {
+    const cabem = daPagina.slice(0, MAXIMO_ACESSOS - escolha.ids.length);
+    if (cabem.length < daPagina.length) ponte().avisar(`Dá para enviar a até ${MAXIMO_ACESSOS} pessoas de cada vez.`, "erro");
+    escolha.ids = [...escolha.ids, ...cabem.map((p) => p.membroId)];
+  }
   const marcada = (p: PessoaLista) => escolha.ids.includes(p.membroId);
   function tocar(p: PessoaLista) {
     if (!escolhendo) { abrir(p); return; }
     if (marcada(p)) escolha.ids = escolha.ids.filter((x) => x !== p.membroId);
-    else if (escolha.ids.length >= (exclusao?.maximo ?? 0)) ponte().avisar(`Dá para excluir até ${exclusao?.maximo} fichas de cada vez.`, "erro");
+    else if (enviando && p.acesso?.estado === "CRIOU") ponte().avisar(`${p.nome} já tem senha. Se esqueceu, usa o "Esqueci a senha" na entrada.`, "erro");
+    else if (enviando && escolha.ids.length >= MAXIMO_ACESSOS) ponte().avisar(`Dá para enviar a até ${MAXIMO_ACESSOS} pessoas de cada vez.`, "erro");
+    else if (excluindo && escolha.ids.length >= (exclusao?.maximo ?? 0)) ponte().avisar(`Dá para excluir até ${exclusao?.maximo} fichas de cada vez.`, "erro");
     else escolha.ids = [...escolha.ids, p.membroId];
   }
   // no celular, o cartão mostra a coluna da ordem que ele não mostrava (a congregação, a área ou o cargo), para a pessoa ver por que a lista
@@ -137,11 +151,23 @@
     {#if deps.length}
       <Escolha rotulo="Departamento" valor={filtro.departamentoId} limpavel opcoes={deps.map((d) => ({ valor: d.departamentoId, rotulo: d.nome }))} onescolher={(v) => { filtro.departamentoId = v; filtro.pagina = 1; }} />
     {/if}
+    {#if cuidaDoCadastro()}
+      <Escolha rotulo="Acesso" prefixo="Acesso: " valor={filtro.acesso} limpavel opcoes={FILTRO_ACESSO} onescolher={(v) => { filtro.acesso = v; filtro.pagina = 1; }} />
+    {/if}
     <!-- no notebook, a ordem é o cabeçalho da tabela; no celular, um chip com as mesmas colunas: a mesma de novo inverte (#163) -->
     {#if celular}
       <Escolha rotulo="Ordem" prefixo="Ordem: " valor={filtro.ordem} onescolher={(v) => v && ordenar(v)}
         opcoes={colunas.map((c) => ({ valor: c.chave, rotulo: c.rot + (filtro.ordem === c.chave ? (filtro.desc ? " ↓" : " ↑") : ""), sub: filtro.ordem === c.chave ? "tocar de novo inverte" : undefined }))} />
     {/if}
+  </div>
+{/snippet}
+
+{#snippet barraDoAcesso()}
+  <div class="escolhendo acesso" role="region" aria-label="Enviar o acesso por e-mail">
+    <p aria-live="polite"><strong>{escolha.ids.length ? `${escolha.ids.length} ${escolha.ids.length === 1 ? "escolhida" : "escolhidas"}` : "Toque em quem vai receber o acesso"}</strong>{escolha.ids.length ? "" : " por e-mail."}</p>
+    {#if daPagina.length}<Botao tipo="linha" tam="pequeno" icone="check" onclick={marcarPagina}>Marcar as {daPagina.length} desta página</Botao>{/if}
+    <Botao tipo="linha" tam="pequeno" onclick={largarAcesso}>Cancelar</Botao>
+    <Botao tipo="ouro" tam="pequeno" icone="envelope" desligado={!escolha.ids.length} onclick={() => ir({ tela: "acesso", ids: [...escolha.ids] })}>Continuar</Botao>
   </div>
 {/snippet}
 
@@ -153,7 +179,7 @@
   </div>
 {/snippet}
 
-{#snippet caixinha(sim: boolean)}<span class="caixinha" class:sim aria-hidden="true">{#if sim}<Icone nome="check" tam={14} traco={3} />{/if}</span>{/snippet}
+{#snippet caixinha(sim: boolean)}<span class="caixinha" class:sim class:enviar={enviando} aria-hidden="true">{#if sim}<Icone nome="check" tam={14} traco={3} />{/if}</span>{/snippet}
 
 {#snippet dica()}
   <p class="dica">Esta busca filtra só esta lista enquanto você digita. O <strong>Ctrl K</strong>, lá em cima, procura no sistema todo (pessoas, relatórios, eventos).</p>
@@ -163,15 +189,22 @@
   {#if !tela.celular}
     <Cabecalho titulo="Pessoas" {sub}>
       {#snippet acoes()}
-        {#if exclusao && !escolhendo}<Botao tipo="linha" icone="fechar" onclick={() => (escolha.ligada = true)}>Excluir várias</Botao>{/if}
+        {#if exclusao && !escolhendo}<Botao tipo="linha" icone="fechar" onclick={() => (escolha.para = "excluir")}>Excluir várias</Botao>{/if}
+        {#if cuidaDoCadastro() && !escolhendo}<Botao tipo="linha" icone="envelope" onclick={escolherParaAcesso}>Enviar o acesso</Botao>{/if}
         {#if cuidaDoCadastro()}<Botao tipo="ouro" icone="mais" onclick={() => ir({ tela: "cadastrar" }, true)}>Cadastrar pessoa</Botao>{/if}
       {/snippet}
     </Cabecalho>
   {/if}
   {@render filtros()}
-  {#if escolhendo}{@render barraDaEscolha()}
+  {#if enviando}{@render barraDoAcesso()}
+  {:else if excluindo}{@render barraDaEscolha()}
   {:else if !celular}{@render dica()}
-  {:else if exclusao && tela.celular}<div class="varias"><Botao tipo="linha" tam="pequeno" icone="fechar" onclick={() => (escolha.ligada = true)}>Excluir várias</Botao></div>{/if}
+  {:else if cuidaDoCadastro() && tela.celular}
+    <div class="varias">
+      <Botao tipo="linha" tam="pequeno" icone="envelope" onclick={escolherParaAcesso}>Enviar o acesso</Botao>
+      {#if exclusao}<Botao tipo="linha" tam="pequeno" icone="fechar" onclick={() => (escolha.para = "excluir")}>Excluir várias</Botao>{/if}
+    </div>
+  {/if}
 
   {#if erro}
     <Estado tipo="erro" texto={erro} ontentar={carregar} />
@@ -188,7 +221,7 @@
             {#if escolhendo}{@render caixinha(marcada(p))}{/if}
             <Avatar nome={p.nome} foto={p.fotoUrl} tam={40} />
             <span class="cn"><strong>{@render nomeRealcado(p.nome)}</strong><small class="sv-num">{p.membroId}{nomeDep(p.departamentoId) ? " · " + nomeDep(p.departamentoId) : ""}{daOrdem(p) ? " · " + daOrdem(p) : ""}</small></span>
-            <Chip tom={s.tom}>{s.rotulo}</Chip>
+            {#if mostraAcesso && p.acesso}{@const a = acessoDe(p.acesso)}<Chip tom={a.tom}>{a.rotulo.replace("acesso enviado", "enviado")}</Chip>{:else}<Chip tom={s.tom}>{s.rotulo}</Chip>{/if}
           </button></li>
         {/each}
       </ul>
@@ -205,21 +238,23 @@
       <div class="caixa">
         <table class:apagado={carregando}>
           <thead><tr>
-            {#each colunas as c (c.chave)}
+            {#each colunas.filter((c) => !mostraAcesso || c.chave !== "situacao") as c (c.chave)}
               <th aria-sort={filtro.ordem === c.chave ? (filtro.desc ? "descending" : "ascending") : "none"}>
                 <button type="button" onclick={() => ordenar(c.chave)}>{c.rot}{#if filtro.ordem === c.chave}<span class="seta" class:desc={filtro.desc} aria-hidden="true">↑</span>{/if}</button>
               </th>
             {/each}
+            {#if mostraAcesso}<th class="so-texto">Acesso</th>{/if}
           </tr></thead>
           <tbody>
             {#each dados.itens as p (p.membroId)}
               {@const s = situacaoDe(p)}
-              <tr class:marcada={escolhendo && marcada(p)} onclick={() => tocar(p)}>
+              <tr class:marcada={escolhendo && marcada(p)} class:enviar={enviando} onclick={() => tocar(p)}>
                 <td><button type="button" class="nome" aria-pressed={escolhendo ? marcada(p) : undefined} onclick={(e) => { e.stopPropagation(); tocar(p); }}>{#if escolhendo}{@render caixinha(marcada(p))}{/if}<Avatar nome={p.nome} foto={p.fotoUrl} tam={28} /><span>{@render nomeRealcado(p.nome)}</span></button></td>
                 <td class="sv-num">{p.membroId}</td>
                 {#if varias}<td>{p.congregacao ?? "—"}</td><td>{p.areaNome ?? "—"}</td>{:else}<td>{nomeDep(p.departamentoId) || "—"}</td>{/if}
-                <td><Chip tom={s.tom}>{s.rotulo}</Chip></td>
+                {#if !mostraAcesso}<td><Chip tom={s.tom}>{s.rotulo}</Chip></td>{/if}
                 <td>{p.funcao || "—"}</td>
+                {#if mostraAcesso}<td>{#if p.acesso}{@const a = acessoDe(p.acesso)}<Chip tom={a.tom}>{a.rotulo}</Chip>{/if}</td>{/if}
               </tr>
             {/each}
           </tbody>
@@ -264,17 +299,21 @@
   .dica strong { color: var(--sv-texto); }
   /* #341: escolher várias para excluir */
   .escolhendo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--sv-atr); border-radius: 12px; background: var(--sv-sup); font-size: 14px; color: var(--sv-texto); }
+  .escolhendo.acesso { border-color: var(--sv-info-borda); background: var(--sv-info-fundo); }
   .escolhendo p { flex: 1; min-width: 180px; margin: 0; }
   .escolhendo strong { color: var(--sv-titulo); }
-  .varias { display: flex; }
+  .varias { display: flex; gap: 8px; flex-wrap: wrap; }
   .caixinha { width: 22px; height: 22px; flex: none; border: 2px solid var(--sv-campo-borda); border-radius: 6px; background: var(--sv-sup); color: #fff; display: flex; align-items: center; justify-content: center; }
   .caixinha.sim { background: var(--sv-atr); border-color: var(--sv-atr); }
+  .caixinha.sim.enviar { background: var(--sv-escolha); border-color: var(--sv-escolha); color: var(--sv-escolha-texto); }
   tbody tr.marcada td { background: var(--sv-atr-fundo); }
+  tbody tr.marcada.enviar td { background: var(--sv-info-fundo); }
   .caixa { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); overflow: hidden; }
   .pad { padding: 14px 18px; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; transition: opacity .15s ease; }
   .apagado { opacity: .55; }
   th { text-align: left; font-size: 14px; font-weight: 600; color: var(--sv-suave); padding: 0; background: var(--sv-campo); border-bottom: 1px solid var(--sv-borda); }
+  th.so-texto { padding: 0 18px; }
   th button { display: flex; align-items: center; gap: 4px; width: 100%; height: 40px; padding: 0 18px; border: 0; background: transparent; cursor: pointer; font-weight: 600; color: inherit; text-align: left; }
   th[aria-sort="ascending"] button, th[aria-sort="descending"] button { color: var(--sv-titulo); }
   .seta { display: inline-block; transition: transform .15s ease; }

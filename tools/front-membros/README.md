@@ -42,6 +42,11 @@ Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova 
 412, 390 e 360 px. Só a Geral vê os botões, e só até a data do servidor; a escolha guardada ao ir e voltar; o limite; quem não pode sair, com o
 porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
 
+**`SO=acessoEmail`** (issue #356, 31/12/2026): o acesso por e-mail a 1366, 1100, 412, 390 e 360 px. Na ficha, enviar, enviar de novo, cadastrar o
+e-mail que falta, quem já tem senha e quem não pode receber (sem o campo do e-mail, e sem gravar nada); em Pessoas, o filtro "Acesso", a escolha, quem fica de fora e por quê, e o resultado (saiu, na
+fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **305/305** (290 da #356 e, da #106, o
+ filtro que fica ao voltar da ficha e sai depois do envio).
+
 **`SO=voltarLista`** (issue #106, 01/01/2027): abrir uma ficha e voltar deixa a lista de Pessoas como estava (a busca, os filtros, a ordem e a
 página), a 1280, 360, 390 e 412 px; quem entra de novo no módulo começa com a lista inteira. Referência: **37/37**; no build de antes, 29/37.
 

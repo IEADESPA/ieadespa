@@ -77,7 +77,8 @@ describe("a rota dos totais (financeiro/totais-area)", () => {
   const CONGS = [/FROM Congregacoes c LEFT JOIN Areas a/, () => ({ recordset: [{ CongregacaoId: 2, Nome: "Vila Nova", Numero: 2, Area: "Área 2" }, { CongregacaoId: 31, Nome: "Liberdade", Numero: 31, Area: "Área 2" }] })];
   const IDS = [/^\s*SELECT CongregacaoId, Nome FROM Congregacoes\s*$/, () => ({ recordset: [{ CongregacaoId: 2, Nome: "Vila Nova" }, { CongregacaoId: 31, Nome: "Liberdade" }, { CongregacaoId: 7, Nome: "Outra Área" }] })];
   const SOMAS = [/FinLancamentos/, () => ({ recordsets: [[{ CongregacaoId: 2, Valor: 1500 }], [{ CongregacaoId: 2, Valor: 400.1 }, { CongregacaoId: 31, Valor: 0.2 }], [{ Desde: new Date("2027-01-01T00:00:00Z") }]] })];
-  const FECHADAS = (linhas) => [/c\.Ativa = 0/, () => ({ recordset: linhas })];
+  const MANDATOS = [/SELECT MandatoId, EscopoId FROM EstruturaMandatos/, () => ({ recordset: [{ MandatoId: 901, EscopoId: 4 }] })];
+  const HISTORIA = (linhas) => [/VinculoCongregacaoArea/, () => ({ recordset: linhas })];
   beforeEach(() => { respostas = [IDS, CONGS, SOMAS]; });
 
   test("cada congregação da área com o que entrou e o que saiu, na ordem do número, e o total da área; nada mais na resposta", async () => {
@@ -121,16 +122,17 @@ describe("a rota dos totais (financeiro/totais-area)", () => {
       expect(r.body).toMatchObject({ mes: "2027-01-01", desde: "2027-01-01", hoje: "2027-01-01" });
     } finally { jest.useRealTimers(); }
   });
-  describe("a congregação que fechou", () => {
+  describe("o cargo de área vê pela história da área", () => {
     const DO_CARGO = { ...PASTOR, concessoes: [{ origem: "CARGO", mandatoId: 901, permissoes: ["financeiro_totais"], nivel: "AREA", escopoCongregacoes: ["Vila Nova", "Liberdade"], escopoExtensaoNome: null, departamentoId: null },
       { origem: "CARGO", mandatoId: 902, permissoes: ["pessoas"], nivel: "AREA", escopoCongregacoes: ["Outra Área"], escopoExtensaoNome: null, departamentoId: null }] };
-    const linha = (id, nome, numero, funcionava) => ({ CongregacaoId: id, Nome: nome, Numero: numero, Area: "Área 2", Funcionava: funcionava });
+    const linha = (id, nome, numero, funcionava, daArea = 1) => ({ CongregacaoId: id, Nome: nome, Numero: numero, Area: daArea ? "Área 2" : "Área 4", DaArea: daArea, Funcionava: funcionava });
+    const ABERTAS = [linha(2, "Vila Nova", 2, 1), linha(31, "Liberdade", 31, 1)];
     const comSomas = (entradas) => { SOMAS_DELA[1] = () => ({ recordsets: [entradas, [], [{ Desde: null }]] }); };
     const SOMAS_DELA = [/FinLancamentos/, null];
     const nomes = (r) => r.body.congregacoes.map((c) => c.nome);
     test("no mês em que ainda funcionava aparece, na ordem do número e no total, mesmo sem movimento", async () => {
       comSomas([{ CongregacaoId: 2, Valor: 1000 }, { CongregacaoId: 9, Valor: 200 }]);
-      respostas = [FECHADAS([linha(9, "Monte Sião", 12, 1), linha(10, "Betel", 40, 1)]), IDS, CONGS, SOMAS_DELA];
+      respostas = [MANDATOS, HISTORIA([...ABERTAS, linha(9, "Monte Sião", 12, 1), linha(10, "Betel", 40, 1)]), IDS, CONGS, SOMAS_DELA];
       const r = await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
       expect(nomes(r)).toEqual(["Vila Nova", "Monte Sião", "Liberdade", "Betel"]);
       expect(r.body.total).toEqual({ entrou: 120000, saiu: 0 });
@@ -138,17 +140,34 @@ describe("a rota dos totais (financeiro/totais-area)", () => {
     });
     test("no mês depois do fechamento, só se ainda teve movimento nele (o total nunca perde dinheiro)", async () => {
       comSomas([{ CongregacaoId: 9, Valor: 50 }]);
-      respostas = [FECHADAS([linha(9, "Monte Sião", 12, 0), linha(10, "Betel", 40, 0)]), IDS, CONGS, SOMAS_DELA];
+      respostas = [MANDATOS, HISTORIA([...ABERTAS, linha(9, "Monte Sião", 12, 0), linha(10, "Betel", 40, 0)]), IDS, CONGS, SOMAS_DELA];
       const r = await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
       expect(nomes(r)).toEqual(["Vila Nova", "Monte Sião", "Liberdade"]);
     });
-    test("só as da área do cargo que dá os totais, pela área em que estava", async () => {
-      respostas = [IDS, CONGS, SOMAS];
-      await chamar("FinTotaisArea", pedido(DO_CARGO));
-      const c = consultas.find((x) => /c\.Ativa = 0/.test(x.q));
-      expect(JSON.parse(c.valores.mandatos)).toEqual([901]);
-      expect(c.q).toContain("VinculoCongregacaoArea");
-      expect(c.q).toContain("EscopoTipo = N'AREA'");
+    test("a que neste mês era de outra área não aparece, nem com movimento; o primeiro mês da lista ainda conta com ela", async () => {
+      comSomas([{ CongregacaoId: 2, Valor: 1000 }, { CongregacaoId: 9, Valor: 643.27 }]);
+      respostas = [MANDATOS, HISTORIA([...ABERTAS, linha(9, "Monte Sião", 12, 1, 0)]), IDS, CONGS, SOMAS_DELA];
+      const r = await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
+      expect(nomes(r)).toEqual(["Vila Nova", "Liberdade"]);
+      expect(r.body).toMatchObject({ area: "Área 2", total: { entrou: 100000, saiu: 0 } });
+      expect(JSON.parse(consultas.find((x) => /FinLancamentos/.test(x.q)).valores.ids)).toEqual([2, 31, 9]);
+    });
+    test("só as da área do cargo que dá os totais, pelo período do mês, e não pelo alcance de hoje da sessão", async () => {
+      respostas = [MANDATOS, HISTORIA(ABERTAS), IDS, CONGS, SOMAS];
+      await chamar("FinTotaisArea", pedido(DO_CARGO, "GET", { query: { mes: "2027-01" } }));
+      expect(JSON.parse(consultas.find((x) => MANDATOS[0].test(x.q)).valores.mandatos)).toEqual([901]);
+      const c = consultas.find((x) => /VinculoCongregacaoArea/.test(x.q));
+      expect(JSON.parse(c.valores.areas)).toEqual([4]);
+      expect([c.valores.mes, c.valores.seg]).toEqual(["2027-01-01", "2027-02-01"]);
+      expect(consultas.some((x) => CONGS[0].test(x.q))).toBe(false);
+    });
+    test("com outro cargo que também dá os totais, as abertas do alcance dele entram uma vez só", async () => {
+      const dois = { ...DO_CARGO, concessoes: [DO_CARGO.concessoes[0], { ...DO_CARGO.concessoes[0], mandatoId: 903, nivel: "CONGREGACAO", escopoCongregacoes: ["Liberdade", "Outra Área"] }] };
+      const doOutro = [CONGS[0], () => ({ recordset: [{ CongregacaoId: 31, Nome: "Liberdade", Numero: 31, Area: "Área 2" }, { CongregacaoId: 7, Nome: "Outra Área", Numero: 7, Area: "Área 4" }] })];
+      respostas = [MANDATOS, HISTORIA(ABERTAS), IDS, doOutro, SOMAS];
+      const r = await chamar("FinTotaisArea", pedido(dois, "GET", { query: { mes: "2027-01" } }));
+      expect(nomes(r)).toEqual(["Vila Nova", "Outra Área", "Liberdade"]);
+      expect(JSON.parse(consultas.find((x) => CONGS[0].test(x.q)).valores.escopoCongIds)).toEqual([31, 7]);
     });
   });
   test("quem não tem os totais não abre, nem com o Financeiro da congregação; sem sessão é 401; gravar não existe", async () => {

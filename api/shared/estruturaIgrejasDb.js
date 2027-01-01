@@ -48,9 +48,10 @@ async function cargosDeHoje(pool, nivel, cargo, hoje) {
 // regra e já fez as outras descerem (RenumeradaEm) não guarda: outra já está com o número dela
 const GUARDA_NUMERO = `(c.Ativa = 1 OR (c.ExcluidaEm IS NULL AND NOT EXISTS (SELECT 1 FROM EstruturaMudancas mu
       WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.RenumeradaEm IS NOT NULL)))`;
-// os números em uso, da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas esperam uma pela outra)
-async function numerosOcupados(rq, { travar = false } = {}) {
-  const r = await rq().query(`SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${GUARDA_NUMERO}`);
+// os números em uso, da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas esperam uma pela outra); `menos`: sem o da que reabre
+async function numerosOcupados(rq, { travar = false, menos = 0 } = {}) {
+  const r = await rq().input("menos", sql.Int, menos)
+    .query(`SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE c.CongregacaoId <> @menos AND ${GUARDA_NUMERO}`);
   return r.recordset.map((c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }));
 }
 
@@ -89,22 +90,53 @@ async function areasDaGeral(pool, hoje) {
 // o que o formulário precisa: as áreas (pelo número), o próximo número e os pontos de culto que podem virar congregação. Os bairros vêm da lista do mapa
 // (GET /api/estrutura-mapa/escolher), sem repetir aqui.
 async function formNova(pool, hoje) {
-  const [areas, ocupados, pontos] = await Promise.all([
+  const [lugares, ocupados] = await Promise.all([areasEPontos(pool), numerosOcupados(() => pool.request())]);
+  return { hoje, proximoNumero: R.proximoNumero(ocupados), ...lugares };
+}
+// as áreas abertas e os pontos de culto que podem virar congregação: o formulário da nova e o da que reabre (#277)
+async function areasEPontos(pool) {
+  const [areas, pontos] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
-    numerosOcupados(() => pool.request()),
     pool.request().query(`SELECT e.ExtensaoId, e.Nome, e.Bairro, e.BairroId, c.CongregacaoId, c.Nome AS MaeNome, c.AreaId AS MaeAreaId
       FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId
       WHERE e.Ativa = 1 AND e.EmancipadaEm IS NULL AND c.Ativa = 1`)
   ]);
   return {
-    hoje,
     areas: areas.recordset.map((a) => ({ id: a.AreaId, nome: a.Nome, numero: num(a.Numero) })).sort(porNumero),
-    proximoNumero: R.proximoNumero(ocupados),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
       congregacao: { id: e.CongregacaoId, nome: e.MaeNome }, areaId: e.MaeAreaId || null }))
       .sort((a, b) => String(a.bairro || a.nome).localeCompare(String(b.bairro || b.nome), "pt-BR"))
   };
 }
+
+const PONTO_SAIU = "Esse ponto de culto não está mais na lista. Abra o formulário de novo.";
+const pontoQueVira = async (rq, pontoId) => (await rq().input("p", sql.Int, pontoId).query(`
+  SELECT e.ExtensaoId, e.Nome, e.Bairro, e.Cidade, e.UF, e.Lat, e.Lng, e.CongregacaoMaeId, c.Nome AS MaeNome
+  FROM ExtensoesTenda e WITH (UPDLOCK, ROWLOCK) JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId
+  WHERE e.ExtensaoId = @p AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`)).recordset[0] || null;
+
+// o ponto de culto que virou congregação (o caminho da emancipação da v9.2): sai da lista da mãe; os membros ligados a ele passam (quem saiu do rol fica
+// onde estava), o dízimo deles também; o encarregado e o acesso com o escopo dele acabam. Devolve quantos passaram.
+async function pontoVirou(rq, ponto, congregacaoId, { hoje, por }) {
+  const mov = await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, congregacaoId)
+    .query(`UPDATE MembroReferencia SET CongregacaoId = @nova, ExtensaoId = NULL OUTPUT INSERTED.MembroId
+            WHERE ExtensaoId = @ext AND ISNULL(Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')`);
+  await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, congregacaoId).input("mae", sql.Int, ponto.CongregacaoMaeId)
+    .input("hoje", sql.Date, hoje).input("por", sql.Int, por)
+    .query(`UPDATE d SET CongregacaoId = @nova FROM Dizimistas d JOIN MembroReferencia m ON m.MembroId = d.MembroId
+            WHERE m.CongregacaoId = @nova AND d.CongregacaoId = @mae AND d.Ativo = 1;
+            UPDATE ExtensoesTenda SET Ativa = 0, EmancipadaEm = @hoje, CongregacaoEmancipadaId = @nova WHERE ExtensaoId = @ext;
+            UPDATE ExtensaoEncarregados SET Ate = CASE WHEN @hoje < Desde THEN Desde ELSE @hoje END,
+                   MotivoSaida = N'O ponto de culto virou congregação', EncerradoPor = @por WHERE ExtensaoId = @ext AND Ate IS NULL;
+            UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @hoje) WHERE EscopoTipo = 'EXTENSAO' AND EscopoId = @ext AND (AtivoAte IS NULL OR AtivoAte >= @hoje);`);
+  return mov.recordset.length;
+}
+
+// a JAI da congregação (Regimento Art. 105): a nova ganha a dela; a que reabre, se não tiver
+const garantirJai = (rq, congregacaoId, nome) => rq().input("ref", sql.Int, congregacaoId)
+  .input("jai", sql.NVarChar(200), `Junta de Articulação Institucional — ${nome}`)
+  .query(`IF NOT EXISTS (SELECT 1 FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @ref AND Sigla = N'JAI')
+            INSERT INTO OrgaosLocais (Sigla, Nome, Nivel, ReferenciaId, Ativo) VALUES (N'JAI', @jai, 1, @ref, 1)`);
 
 async function criarCongregacao(pool, visao, corpo, hoje) {
   const v = R.validarNova(corpo, hoje);
@@ -115,19 +147,17 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide). A fila
+      // vem antes de qualquer outra trava, como no reabrir (estruturaReabrirDb.js): sem isso, as duas podiam se travar uma à outra
+      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
       if (!area) return recusa(400, "Escolha uma área da lista.");
       const bairro = d.bairroId ? (await rq().input("b", sql.Int, d.bairroId)
         .query(`SELECT BairroId, Nome, Cidade, UF, Lat, Lng FROM Bairros WHERE BairroId = @b AND Ativo = 1`)).recordset[0] : null;
       if (d.bairroId && !bairro) return recusa(400, "Escolha o bairro da lista.");
-      const ponto = d.pontoId ? (await rq().input("p", sql.Int, d.pontoId).query(`
-        SELECT e.ExtensaoId, e.Nome, e.Bairro, e.Cidade, e.UF, e.Lat, e.Lng, e.CongregacaoMaeId, c.Nome AS MaeNome
-        FROM ExtensoesTenda e WITH (UPDLOCK, ROWLOCK) JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId
-        WHERE e.ExtensaoId = @p AND e.Ativa = 1 AND e.EmancipadaEm IS NULL`)).recordset[0] : null;
-      if (d.pontoId && !ponto) return recusa(409, "Esse ponto de culto não está mais na lista. Abra o formulário de novo.");
+      const ponto = d.pontoId ? await pontoQueVira(rq, d.pontoId) : null;
+      if (d.pontoId && !ponto) return recusa(409, PONTO_SAIU);
 
-      // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
-      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const existentes = (await rq().query(`SELECT Nome, Slug FROM Congregacoes`)).recordset;
       if (existentes.some((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome))) return recusa(409, JA_EXISTE);
       const slug = R.slugDe(d.nome, new Set(existentes.map((c) => c.Slug).filter(Boolean).map((s) => String(s).toLowerCase())));
@@ -146,31 +176,13 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
                 OUTPUT INSERTED.CongregacaoId VALUES (@nome, 1, @area, @num, @aberta, @ano, @cep, @end, @bai, @cid, @uf, @lat, @lng, @slug)`);
       const id = ins.recordset[0].CongregacaoId;
       await criarDaCongregacao(rq, id);
-      // a JAI (Regimento Art. 105), a área e o número desde a abertura
-      await rq().input("ref", sql.Int, id).input("jai", sql.NVarChar(200), `Junta de Articulação Institucional — ${d.nome}`)
-        .input("area", sql.Int, area.AreaId).input("num", sql.Int, numero).input("desde", sql.Date, d.abertaEm)
-        .query(`IF NOT EXISTS (SELECT 1 FROM OrgaosLocais WHERE Nivel = 1 AND ReferenciaId = @ref AND Sigla = N'JAI')
-                  INSERT INTO OrgaosLocais (Sigla, Nome, Nivel, ReferenciaId, Ativo) VALUES (N'JAI', @jai, 1, @ref, 1);
-                INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio) VALUES (@ref, @area, @desde);
+      await garantirJai(rq, id, d.nome);
+      // a área e o número desde a abertura
+      await rq().input("ref", sql.Int, id).input("area", sql.Int, area.AreaId).input("num", sql.Int, numero).input("desde", sql.Date, d.abertaEm)
+        .query(`INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio) VALUES (@ref, @area, @desde);
                 INSERT INTO EstruturaNumeroPeriodos (CongregacaoId, Numero, Desde) VALUES (@ref, @num, @desde);`);
 
-      // o ponto de culto que virou congregação (o caminho da emancipação da v9.2): sai da lista da mãe; os membros ligados a ele passam (quem saiu do rol
-      // fica onde estava), o dízimo deles também; o encarregado e o acesso com o escopo dele acabam
-      let membrosDoPonto = 0;
-      if (ponto) {
-        const mov = await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, id)
-          .query(`UPDATE MembroReferencia SET CongregacaoId = @nova, ExtensaoId = NULL OUTPUT INSERTED.MembroId
-                  WHERE ExtensaoId = @ext AND ISNULL(Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')`);
-        membrosDoPonto = mov.recordset.length;
-        await rq().input("ext", sql.Int, ponto.ExtensaoId).input("nova", sql.Int, id).input("mae", sql.Int, ponto.CongregacaoMaeId)
-          .input("hoje", sql.Date, hoje).input("por", sql.Int, visao.membroId || null)
-          .query(`UPDATE d SET CongregacaoId = @nova FROM Dizimistas d JOIN MembroReferencia m ON m.MembroId = d.MembroId
-                  WHERE m.CongregacaoId = @nova AND d.CongregacaoId = @mae AND d.Ativo = 1;
-                  UPDATE ExtensoesTenda SET Ativa = 0, EmancipadaEm = @hoje, CongregacaoEmancipadaId = @nova WHERE ExtensaoId = @ext;
-                  UPDATE ExtensaoEncarregados SET Ate = CASE WHEN @hoje < Desde THEN Desde ELSE @hoje END,
-                         MotivoSaida = N'O ponto de culto virou congregação', EncerradoPor = @por WHERE ExtensaoId = @ext AND Ate IS NULL;
-                  UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @hoje) WHERE EscopoTipo = 'EXTENSAO' AND EscopoId = @ext AND (AtivoAte IS NULL OR AtivoAte >= @hoje);`);
-      }
+      const membrosDoPonto = ponto ? await pontoVirou(rq, ponto, id, { hoje, por: visao.membroId || null }) : 0;
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_CRIADA", usuarioId: visao.membroId || null,
         dadosDepois: { nome: d.nome, numero, areaId: area.AreaId, abertaEm: d.abertaEm, bairroId: d.bairroId, slug, via: conferida.via,
           ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto } : {}) } });
@@ -395,4 +407,6 @@ async function avisosDaArea(pool, visao, areaIdRota, hoje) {
 }
 
 module.exports = { areasDaGeral, formNova, criarCongregacao, formPonto, buscarResponsavel, salvarPonto, encerrarPonto, aplicarPontosEncerrados, avisosDaArea, nomeComparavel,
-  congregacaoNoAlcance };
+  congregacaoNoAlcance,
+  // para a congregação que reabre (shared/estruturaReabrirDb.js, #277)
+  areasEPontos, numerosOcupados, pontoQueVira, pontoVirou, garantirJai, PONTO_SAIU };

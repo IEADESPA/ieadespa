@@ -182,14 +182,28 @@ acesso ao sistema. Um aceite só vale para as três.
 ## 7. A Geral
 
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
-Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
+Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar, juntar ou reabrir).
 
 **Congregação não se exclui: o registro das filiais fica.** A que deixou de funcionar se fecha, na ficha dela, em **Fechar ou
 juntar**: os membros passam para outra congregação, e ela sai das listas do dia a dia. A que fechou guarda o número dela, nenhuma
 outra usa esse número, e nenhuma outra congregação muda de número. Sai a 12, a 13 continua sendo a 13.
 
-As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão é só para ver, e só
-aparece quando há alguma.
+As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão só aparece quando
+há alguma.
+
+**Reabrir uma congregação que fechou.** No cartão **Fechadas**, toque em **Reabrir**. Ela volta com o **mesmo nome e o mesmo
+número**, e nenhuma outra muda. Confira a área, o endereço e o bairro (vêm os de antes, e podem ser outros), escreva o motivo e
+ponha a sua senha. Por exemplo: Monte Belo, a 31, fechou em dezembro; em junho ela reabre em outro bairro e outra área, e
+continua sendo a 31.
+
+- Ela volta **sem ninguém de antes**: os membros que foram para outra congregação ficam lá. Quem quiser voltar pede a transferência.
+- Os cargos começam vagos: o pastor da área põe o dirigente.
+- Se ela vem de um ponto de culto, escolha o ponto em **Veio de um ponto de culto?**: os membros dele passam para ela.
+- Em outro endereço, o CEP, o telefone, o horário escrito e o lugar no mapa de antes saem. Ponha os novos na ficha dela, em
+  **Endereço e site**. Os cultos da agenda que a Geral mandou continuam valendo.
+- O histórico e o dinheiro de antes continuam guardados, com a área daquela época, também nos **Totais da área**.
+- Se outra congregação já usa o número dela, ela não reabre. Para abrir hoje, use **Congregação nova**, com outro nome: ela
+  recebe o próximo número.
 
 **Na planilha da importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, com o aviso
 na prévia: escreva o nome da congregação.

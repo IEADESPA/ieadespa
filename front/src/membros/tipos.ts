@@ -42,7 +42,15 @@ export interface PessoaLista {
   readonly enderecoCep?: string | null;
   readonly capacidade?: { readonly capacidadeAtiva?: boolean; readonly emPeriodoIntegracao?: boolean; readonly categoria?: string } | null;
   readonly menorDeIdade?: boolean;
+  /** só quando a lista é pedida com ?acesso= (#356) */
+  readonly acesso?: EstadoAcesso;
 }
+/** #356: em que pé está o acesso de uma pessoa ao sistema; `em` = o dia do envio (AAAA-MM-DD) */
+export interface EstadoAcesso { readonly estado: "SEM_ACESSO" | "NA_FILA" | "ENVIADO" | "NAO_SAIU" | "VENCEU" | "CRIOU"; readonly em: string | null }
+/** GET /api/acesso-email?ids=: cada pessoa, com o que a impede de receber (null = recebe); o e-mail vem encurtado; `soFaltaEmail`: o e-mail na ficha é a única coisa que falta */
+export interface PessoaAcesso { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly email: string | null; readonly acesso: EstadoAcesso; readonly impede: string | null; readonly soFaltaEmail: boolean }
+/** POST /api/acesso-email: quem recebeu, quem espera a vez na fila, para quem não saiu e quem ficou de fora */
+export interface EnvioAcesso { readonly enviados: readonly PessoaAcesso[]; readonly naFila: readonly PessoaAcesso[]; readonly naoSairam: readonly PessoaAcesso[]; readonly ficam: readonly PessoaAcesso[]; readonly naoAchadas: readonly number[]; readonly ate: string }
 /** GET /api/excluir-fichas (#341): a função vale até `ate`; com ?ids=, as fichas pedidas, cada uma com o que a impede de sair (vazio = sai) */
 export interface ExclusaoRapida { readonly pode: boolean; readonly ate: string; readonly maximo: number; readonly motivos: readonly { readonly chave: string; readonly rotulo: string }[] }
 export interface FichaParaExcluir { readonly membroId: number; readonly nome: string; readonly congregacao: string | null; readonly impede: readonly string[]; readonly naTrilha: boolean }

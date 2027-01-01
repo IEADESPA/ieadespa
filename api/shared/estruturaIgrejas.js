@@ -124,12 +124,14 @@ function conferirFechamento({ id, recebe, fechaTambem = null, vaiReceber = null 
 
 /** reabrir a fechada (#277): a área, o endereço (a mesma regra da ficha), o ponto de culto de onde vem (opcional), o motivo e a data, do dia em que fechou
  *  até hoje (reabrir vale na hora) */
-function validarReabrir(corpo, { hoje, fechadaEm }) {
+function validarReabrir(corpo, { hoje, fechadaEm, areaAte = null }) {
   const areaId = inteiro(corpo.areaId);
   if (!areaId) return recusa("Escolha a área da congregação.");
   const em = corpo.em;
-  if (!dataValida(em) || em < (fechadaEm || "1900-01-01") || em > hoje) {
-    return recusa(fechadaEm ? `A data vai do dia em que fechou (${dataBr(fechadaEm)}) até hoje.` : "A data vai até hoje.");
+  // a inativa sem a data do fechamento: a partir do dia em que a área de antes acabou (`areaAte`), para o histórico não ter duas áreas no mesmo período
+  if (!dataValida(em) || em < (fechadaEm || areaAte || "1900-01-01") || em > hoje) {
+    return recusa(fechadaEm ? `A data vai do dia em que fechou (${dataBr(fechadaEm)}) até hoje.`
+      : areaAte ? `A data vai do último dia dela na área de antes (${dataBr(areaAte)}) até hoje.` : "A data vai até hoje.");
   }
   const e = validarEndereco({ endereco: corpo.endereco, bairroId: corpo.bairroId });
   if (e.erro) return recusa(e.erro);

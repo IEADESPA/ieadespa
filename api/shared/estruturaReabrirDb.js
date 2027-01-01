@@ -16,11 +16,13 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const NUMERO_EM_USO = (n) => `O número ${n} já é de outra congregação. Acerte o número das duas antes de reabrir.`;
+// ainda não há tela que troque o número de uma congregação: a saída de hoje é a congregação nova
+const NUMERO_EM_USO = (n) => `O número ${n} já é de outra congregação, e por isso esta não pode voltar com ele. Para abrir hoje, use “Congregação nova”, com outro nome: ela recebe o próximo número.`;
 
 async function fechada(rq, id, { travar = false } = {}) {
   return (await rq().input("id", sql.Int, id).query(`
-    SELECT CongregacaoId, Nome, Numero, AreaId, FechadaEm, JuntadaAId, Slug, Endereco, BairroId, Bairro, Cep, Telefone, MapsUrl, Lat, Lng
+    SELECT CongregacaoId, Nome, Numero, AreaId, FechadaEm, JuntadaAId, Slug, Endereco, BairroId, Bairro, Cep, Telefone, Horarios, MapsUrl, Lat, Lng,
+      (SELECT MAX(v.DataFim) FROM VinculoCongregacaoArea v WHERE v.CongregacaoId = @id) AS AreaAte
     FROM Congregacoes ${travar ? "WITH (UPDLOCK, ROWLOCK)" : ""} WHERE CongregacaoId = @id AND Ativa = 0 AND ExcluidaEm IS NULL`)).recordset[0] || null;
 }
 const numeroDela = (c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome });
@@ -44,7 +46,7 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
   if (!id) return NAO_ACHOU;
   const antes = await fechada(() => pool.request(), id);
   if (!antes) return NAO_ACHOU;
-  const v = R.validarReabrir(corpo, { hoje, fechadaEm: iso(antes.FechadaEm) });
+  const v = R.validarReabrir(corpo, { hoje, fechadaEm: iso(antes.FechadaEm), areaAte: iso(antes.AreaAte) });
   if (!v.ok) return recusa(400, v.mensagem);
   const conferida = await confirmarCredencial(pool, visao.membroId, corpo.senha);
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
@@ -53,6 +55,8 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      // a fila da numeração vem antes de qualquer outra trava (igual na congregação nova): duas ao mesmo tempo esperam uma pela outra, sem trava cruzada
+      const ocupados = await igrejas.numerosOcupados(rq, { travar: true, menos: id });
       const c = await fechada(rq, id, { travar: true });
       if (!c) return NAO_ACHOU;   // outra pessoa reabriu no caminho
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
@@ -62,24 +66,29 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
       if (!bairro) return recusa(400, "Escolha o bairro da lista.");
       const ponto = d.pontoId ? await igrejas.pontoQueVira(rq, d.pontoId) : null;
       if (d.pontoId && !ponto) return recusa(409, igrejas.PONTO_SAIU);
-      // o mesmo número: a fila da numeração (uma congregação nova ao mesmo tempo espera), e ninguém pode estar com ele
+      // o mesmo número, e ninguém pode estar com ele
       const numero = numeroDela(c);
-      if (numero !== null && (await igrejas.numerosOcupados(rq, { travar: true, menos: id })).includes(numero)) return recusa(409, NUMERO_EM_USO(numero));
+      if (numero !== null && ocupados.includes(numero)) return recusa(409, NUMERO_EM_USO(numero));
       let slug = c.Slug;
       if (!slug) {
         const usados = (await rq().query(`SELECT Slug FROM Congregacoes WHERE Slug IS NOT NULL`)).recordset;
         slug = R.slugDe(R.nomeSemNumero(c.Nome), new Set(usados.map((x) => String(x.Slug).toLowerCase())));
       }
 
-      // em outro endereço, o CEP, o telefone e o lugar no mapa de antes não valem mais (o site os mostra): ela volta no meio do bairro, e a Geral confere na ficha
+      // em outro endereço, o CEP, o telefone, o horário escrito e o lugar no mapa de antes não valem mais (o site os mostra): ela volta no meio do bairro, e a
+      // Geral confere na ficha. A agenda que a Geral mandou continua valendo (congregacoesPublicas.js)
       const mesmoLugar = c.BairroId === bairro.BairroId && String(c.Endereco || "").trim() === d.endereco;
       await rq().input("id", sql.Int, id).input("num", sql.Int, numero).input("slug", sql.NVarChar(150), slug).input("end", sql.NVarChar(300), d.endereco)
         .input("bid", sql.Int, bairro.BairroId).input("bai", sql.NVarChar(150), bairro.Nome).input("cid", sql.NVarChar(150), bairro.Cidade)
         .input("uf", sql.NVarChar(2), bairro.UF).input("lat", sql.Decimal(9, 6), bairro.Lat).input("lng", sql.Decimal(9, 6), bairro.Lng)
         .query(`UPDATE Congregacoes SET Ativa = 1, FechadaEm = NULL, JuntadaAId = NULL, Numero = @num, Slug = @slug, DadosConferidosEm = NULL, DadosConferidosPor = NULL,
                   Endereco = @end, BairroId = @bid, Bairro = @bai, Cidade = @cid, Estado = @uf
-                  ${mesmoLugar ? "" : ", Cep = NULL, Telefone = NULL, NotaEndereco = NULL, MapsUrl = NULL, GoogleMapsPlaceQuery = NULL, Lat = @lat, Lng = @lng"}
+                  ${mesmoLugar ? "" : ", Cep = NULL, Telefone = NULL, Horarios = NULL, NotaEndereco = NULL, MapsUrl = NULL, GoogleMapsPlaceQuery = NULL, Lat = @lat, Lng = @lng"}
                 WHERE CongregacaoId = @id`);
+      // a área de antes acaba na véspera (o fechamento a deixa até o próprio dia): nunca duas áreas no mesmo dia
+      await rq().input("id", sql.Int, id).input("em", sql.Date, d.em).query(`
+        DELETE FROM VinculoCongregacaoArea WHERE CongregacaoId = @id AND DataInicio >= @em;
+        UPDATE VinculoCongregacaoArea SET DataFim = DATEADD(DAY, -1, @em) WHERE CongregacaoId = @id AND DataFim >= @em;`);
       await moverDeArea(rq, [id], area.AreaId, d.em);
       // o número de agora em diante; e nenhum cargo nem acesso de antes volta com ela (a inativa de antes da tela de fechar pode ter ficado com algum aberto)
       await rq().input("id", sql.Int, id).input("num", sql.Int, numero).input("em", sql.Date, d.em).input("hoje", sql.Date, hoje).input("por", sql.Int, por).query(`
@@ -93,7 +102,7 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
       const membrosDoPonto = ponto ? await igrejas.pontoVirou(rq, ponto, id, { hoje, por }) : 0;
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_REABERTA", usuarioId: por,
         dadosAntes: { fechadaEm: iso(c.FechadaEm), juntadaAId: c.JuntadaAId || null, areaId: c.AreaId || null, endereco: c.Endereco || null, bairro: c.Bairro || null,
-          cep: c.Cep || null, telefone: c.Telefone || null, mapsUrl: c.MapsUrl || null },
+          cep: c.Cep || null, telefone: c.Telefone || null, horarios: c.Horarios || null, mapsUrl: c.MapsUrl || null },
         dadosDepois: { nome: c.Nome, numero, areaId: area.AreaId, em: d.em, endereco: d.endereco, bairroId: bairro.BairroId, motivo: d.motivo, via: conferida.via,
           ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto } : {}) } });
       // o bilhete de cada sessão guarda os nomes das congregações do escopo: todas caem, menos a de quem reabriu (o pastor da área tem de ver a que voltou)

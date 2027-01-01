@@ -199,8 +199,11 @@ continua sendo a 31.
 - Ela volta **sem ninguém de antes**: os membros que foram para outra congregação ficam lá. Quem quiser voltar pede a transferência.
 - Os cargos começam vagos: o pastor da área põe o dirigente.
 - Se ela vem de um ponto de culto, escolha o ponto em **Veio de um ponto de culto?**: os membros dele passam para ela.
-- Em outro endereço, o CEP, o telefone e o lugar no mapa de antes saem. Ponha os novos na ficha dela, em **Endereço e site**.
-- O histórico e o dinheiro de antes continuam guardados, com a área daquela época.
+- Em outro endereço, o CEP, o telefone, o horário escrito e o lugar no mapa de antes saem. Ponha os novos na ficha dela, em
+  **Endereço e site**. Os cultos da agenda que a Geral mandou continuam valendo.
+- O histórico e o dinheiro de antes continuam guardados, com a área daquela época, também nos **Totais da área**.
+- Se outra congregação já usa o número dela, ela não reabre. Para abrir hoje, use **Congregação nova**, com outro nome: ela
+  recebe o próximo número.
 
 **Na planilha da importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, com o aviso
 na prévia: escreva o nome da congregação.

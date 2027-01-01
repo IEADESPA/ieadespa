@@ -3,16 +3,19 @@
 // que não existe, o MESMO 404; o lixo nunca dá 500 nem mexe no banco. A fechada pela tela volta com o MESMO nome e número, em outra área e outro endereço, SEM
 // ninguém de antes (os membros, o dízimo e os cargos ficam onde estavam); o CEP, o telefone e o mapa antigos saem; o passado continua (a área e o número de
 // cada época, os que chegaram na que recebeu); as sessões caem, menos a de quem reabriu. Com o ponto de culto, os membros dele passam. No mesmo endereço, nada
-// do lugar sai. O acesso aberto que a inativa de antes guardou não volta. O número que outra usa: 409. Duas vezes ao mesmo tempo: uma só. Fecha e reabre de novo.
+// do lugar sai. O acesso aberto que a inativa de antes guardou não volta. O número que outra usa: 409. Duas vezes ao mesmo tempo: uma só; duas congregações e uma
+// nova ao mesmo tempo: nenhum 500. Fecha e reabre de novo. Nunca duas áreas no mesmo dia. O dinheiro de antes fica, nos "Totais da área", com a área daquele mês.
 // `BASE=<cenario> bash rodar.sh roteiro e2e-277-reabrir-congregacao.js`.
 process.env.AUTH_SECRET = "segredo-do-reabrir-da-estrutura-" + "x".repeat(24);
+const RELOGIO = require("./relogio");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
 const L = require("./lib");
 const { path } = L;
 
-const AC = "Águas de Teste E2E277", RC = "Recebe E2E277", VE = "19 - Velha Inativa E2E277", EX = "Excluída E2E277", NU = "Número Tomado E2E277", CO = "Corrida E2E277", OU = "Outra E2E277";
-const M = { joao: 997701, dario: 997702, bia: 997703, saiu: 997704, rita: 997705, natan: 997706, ponto: 997707, paulo: 997708, velho: 997709 };
+const AC = "Águas de Teste E2E277", RC = "Recebe E2E277", VE = "19 - Velha Inativa E2E277", EX = "Excluída E2E277", NU = "Número Tomado E2E277", CO = "Corrida E2E277", OU = "Outra E2E277",
+  C2 = "Corrida Dois E2E277", TO = "Totais E2E277";
+const M = { joao: 997701, dario: 997702, bia: 997703, saiu: 997704, rita: 997705, natan: 997706, ponto: 997707, paulo: 997708, velho: 997709, pastor1: 997710, pastor2: 997711 };
 const SENHA = "Joao-Senha-277";
 const S = {};
 const TOKENS = {
@@ -27,12 +30,22 @@ async function filho() {
   const spec = JSON.parse(process.argv[3]);
   const { chamarRota } = require("./lib-afm");
   await L.obterPool();
-  const espera = spec.t0 - Date.now();
-  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
-  let res;
-  try { res = await chamarRota("EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao: spec.acao, id: spec.id }, token: TOKENS.geral(), corpo: spec.corpo }); }
-  catch (e) { res = { status: 0, body: String(e && e.message) }; }
-  process.stdout.write("@@RESULTADO@@" + JSON.stringify({ status: res.status, body: res.body }) + "\n");
+  const vezes = [];
+  // `vezes`: a mesma corrida, de 3 em 3 segundos; entre uma e outra, a que reabriu fecha de novo e a nova muda de nome
+  for (let i = 0; i < (spec.vezes || 1); i++) {
+    const espera = spec.t0 + i * 3000 - Date.now();
+    if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+    const corpo = spec.vezes && spec.acao === "nova" ? { ...spec.corpo, nome: `${spec.corpo.nome} ${i}` } : spec.corpo;
+    let res;
+    try { res = await chamarRota("EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao: spec.acao, id: spec.id }, token: TOKENS.geral(), corpo }); }
+    catch (e) { res = { status: 0, body: String(e && e.message) }; }
+    vezes.push({ status: res.status, body: res.body });
+    if (spec.vezes && spec.id) {
+      await new Promise((r) => setTimeout(r, 1500));
+      await L.q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId = @c AND Ativa = 1", { h: L.hojeBr(), c: Number(spec.id) });
+    }
+  }
+  process.stdout.write("@@RESULTADO@@" + JSON.stringify(spec.vezes ? vezes : vezes[0]) + "\n");
   L.shimEncerrar();
 }
 async function disparar(specs) {
@@ -68,7 +81,7 @@ async function principal() {
   const BV = await bairro("Bairro Velho"), BN = await bairro("Bairro Novo");
   const maior = Number(await escalar("SELECT ISNULL(MAX(Numero), 0) FROM Congregacoes")) || 0;
   const c = {}, n = {};
-  for (const [i, nome] of [AC, RC, CO, OU].entries()) {
+  for (const [i, nome] of [AC, RC, CO, OU, C2, TO].entries()) {
     n[nome] = maior + i + 1;
     await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero, Slug, Endereco, Bairro, BairroId, Cidade, Estado, Cep, Telefone, MapsUrl, NotaEndereco, Lat, Lng, AbertaEm, DadosConferidosEm)
       VALUES (@nome, 1, @a, @n, @slug, N'Rua Antiga, 10', N'Bairro Velho E2E277', @b, N'Parauapebas', N'PA', N'68515-000', N'(94) 99999-0000', N'https://maps.example/x', N'Ao lado da praça',
@@ -83,6 +96,8 @@ async function principal() {
   await q(`INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero) VALUES (@v, 0, @a3, NULL), (@nu, 0, @a, @n)`, { v: VE, nu: NU, a: R1, a3: R3, n: 9001 });
   await q("INSERT INTO Congregacoes (Nome, Ativa, AreaId, Numero, ExcluidaEm, ExcluidaPor) VALUES (@x, 0, @a, 9002, @h, @p)", { x: EX, a: R1, h: hoje, p: M.joao });
   for (const nome of [VE, NU, EX]) c[nome] = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @nome", { nome });
+  await q("INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio, DataFim) VALUES (@c, @a, '2015-01-01', '2020-12-31')", { c: c[VE], a: R3 });
+  await q("UPDATE Congregacoes SET Horarios = N'Dom 18h na Rua Antiga' WHERE CongregacaoId = @c", { c: c[AC] });
   await q("UPDATE Congregacoes SET Numero = 9001 WHERE CongregacaoId = @c", { c: c[OU] });
   const pessoa = (id, nome, cong, extra = {}) => q(`INSERT INTO MembroReferencia (MembroId, Nome, Status, SituacaoMembro, CongregacaoId, ExtensaoId, Sexo, DataNascimento, DataAdmissao)
     VALUES (@id, @n, @st, N'EM_COMUNHAO', @c, @ext, N'M', '1980-01-01', '2010-01-01')`, { id, n: `${nome} E2E277`, c: cong, st: extra.status || "ATIVO", ext: extra.ext || null });
@@ -91,7 +106,7 @@ async function principal() {
   const ponto = await escalar("SELECT ExtensaoId FROM ExtensoesTenda WHERE Nome = N'Ponto E2E277'");
   await pessoa(M.joao, "João", c[RC]); await pessoa(M.dario, "Dario", c[AC]); await pessoa(M.bia, "Bia", c[AC]); await pessoa(M.saiu, "Saulo", c[AC], { status: "DESLIGADO" });
   await pessoa(M.rita, "Rita", c[RC]); await pessoa(M.natan, "Natan", c[RC]); await pessoa(M.ponto, "Pedro do Ponto", c[RC], { ext: ponto }); await pessoa(M.paulo, "Paulo", c[RC]);
-  await pessoa(M.velho, "Valdo", c[RC]);
+  await pessoa(M.velho, "Valdo", c[RC]); await pessoa(M.pastor1, "Pastor Um", c[RC]); await pessoa(M.pastor2, "Pastor Dois", c[RC]);
   const DIR = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Dirigente'");
   const papel = await escalar("SELECT TOP 1 PapelId FROM Papeis ORDER BY PapelId");
   for (const [m, cong] of [[M.dario, c[AC]], [M.velho, c[VE]]]) {
@@ -145,7 +160,9 @@ async function principal() {
   }
   await senhaDePe();
   r = await I("geral", "POST", "reabrir", c[NU], pedido);
-  ok(r.status === 409 && /9001 já é de outra/.test(r.body.mensagem), "o número que outra congregação usa: 409", JSON.stringify(r.body));
+  ok(r.status === 409 && /9001 já é de outra/.test(r.body.mensagem) && /Congregação nova/.test(r.body.mensagem), "o número que outra congregação usa: 409, com o que dá para fazer", JSON.stringify(r.body));
+  r = await I("geral", "POST", "reabrir", c[VE], { ...pedido, em: "2016-01-01" });
+  ok(r.status === 400 && /31\/12\/2020/.test(r.body.mensagem), "a inativa sem data: antes do fim da área de antes, 400", JSON.stringify(r.body));
   for (const campo of ["areaId", "em", "endereco", "bairroId", "pontoId", "motivo", "senha"]) {
     for (const lixo of L.LIXO) {
       // os outros campos certos e a senha errada: o texto de lixo que é um motivo ou um endereço de verdade para na senha, sem gravar
@@ -164,6 +181,9 @@ async function principal() {
   let g = await um("SELECT Nome, Numero, CAST(Ativa AS INT) AS Ativa, FechadaEm, JuntadaAId, AreaId, Endereco, Bairro, BairroId, Cep, Telefone, MapsUrl, NotaEndereco, Lat, Lng, Slug, CONVERT(char(10), AbertaEm, 23) AS AbertaEm, DadosConferidosEm FROM Congregacoes WHERE CongregacaoId = @c", { c: c[AC] });
   ok(g.Ativa === 1 && g.FechadaEm === null && g.JuntadaAId === null && g.Nome === AC && g.Numero === n[AC] && g.AreaId === R2 && g.Slug === "e2e277-1" && g.AbertaEm === "2015-05-05", "a mesma linha, aberta: o nome, o número, a página do site e a abertura de sempre", JSON.stringify(g));
   ok(g.Endereco === "Rua das Palmeiras, 45" && g.BairroId === BN && g.Bairro === "Bairro Novo E2E277" && Number(g.Lat) === -6.2 && Number(g.Lng) === -49.8, "no endereço novo, no meio do bairro", JSON.stringify(g));
+  const noSite = async (id) => (await require(path.join(L.API, "shared/congregacoesPublicas")).listar(pool, { hoje })).find((x) => Number(x.congregacaoId) === Number(id)) || {};
+  const site = await noSite(c[AC]);
+  ok(site.endereco === "Rua das Palmeiras, 45" && !/Rua Antiga/.test(JSON.stringify(site)), "no site, o endereço novo sem o horário do antigo", JSON.stringify(site));
   ok(g.Cep === null && g.Telefone === null && g.MapsUrl === null && g.NotaEndereco === null && g.DadosConferidosEm === null, "o CEP, o telefone e o mapa de antes saíram; os dados voltam a pedir conferência");
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE CongregacaoId = @c AND Status = N'ATIVO'", { c: c[AC] }) === 0 && await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE CongregacaoId = @c", { c: c[RC] }) === membrosDaRc,
     "volta sem ninguém: os membros continuam na que recebeu");
@@ -171,7 +191,7 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE EscopoTipo = N'CONGREGACAO' AND EscopoId = @c AND EncerradoEm IS NULL", { c: c[AC] }) === 0
     && await escalar("SELECT COUNT(*) FROM Lideranca WHERE EscopoTipo = 'CONGREGACAO' AND EscopoId = @c AND (AtivoAte IS NULL OR AtivoAte >= @h)", { c: c[AC], h: hoje }) === 0, "os cargos vagos, sem acesso de ninguém");
   const vinc = await q("SELECT AreaId, CONVERT(char(10), DataInicio, 23) AS Ini, CONVERT(char(10), DataFim, 23) AS Fim FROM VinculoCongregacaoArea WHERE CongregacaoId = @c ORDER BY VinculoId", { c: c[AC] });
-  ok(vinc.length === 2 && vinc[0].AreaId === R1 && vinc[0].Fim === hoje && vinc[1].AreaId === R2 && vinc[1].Ini === hoje && vinc[1].Fim === null, "o passado fica com a área antiga; a nova, desde hoje", JSON.stringify(vinc));
+  ok(vinc.length === 2 && vinc[0].AreaId === R1 && vinc[0].Fim === ontem && vinc[1].AreaId === R2 && vinc[1].Ini === hoje && vinc[1].Fim === null, "o passado fica com a área antiga; a nova, desde hoje", JSON.stringify(vinc));
   const per = await q("SELECT Numero, CONVERT(char(10), Ate, 23) AS Ate FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c ORDER BY PeriodoId", { c: c[AC] });
   ok(per.length === 2 && per.every((p) => p.Numero === n[AC]) && per[0].Ate === hoje && per[1].Ate === null, "o mesmo número nas duas épocas", JSON.stringify(per));
   ok(await escalar("SELECT COUNT(*) FROM FinCentrosCusto WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = @c", { c: c[AC] }) === 1, "o centro de custo dela, um só");
@@ -189,13 +209,13 @@ async function principal() {
   ok(r.status === 404 && JSON.stringify(r.body) === JSON.stringify(naoP.body), "reabrir de novo: 404");
 
   console.log("== fecha e reabre de novo, no mesmo endereço, vindo de um ponto de culto ==");
-  await q("UPDATE Congregacoes SET Cep = N'68515-111', Telefone = N'(94) 98888-0000' WHERE CongregacaoId = @c", { c: c[AC] });
+  await q("UPDATE Congregacoes SET Cep = N'68515-111', Telefone = N'(94) 98888-0000', Horarios = N'Dom 19h' WHERE CongregacaoId = @c", { c: c[AC] });
   r = await I("geral", "POST", "juntar", c[AC], { recebeId: c[RC], em: hoje, senha: SENHA });
   ok(r.status === 201 && r.body.aplicada === true, "fecha de novo", JSON.stringify(r.body));
   r = await I("geral", "POST", "reabrir", c[AC], { ...pedido, pontoId: ponto });
   ok(r.status === 200 && r.body.numero === n[AC] && r.body.membrosDoPonto === 1, "reabre com o ponto de culto: 1 membro", JSON.stringify(r.body));
-  g = await um("SELECT Cep, Telefone FROM Congregacoes WHERE CongregacaoId = @c", { c: c[AC] });
-  ok(g.Cep === "68515-111" && g.Telefone === "(94) 98888-0000", "no mesmo endereço, o CEP e o telefone ficam", JSON.stringify(g));
+  g = await um("SELECT Cep, Telefone, Horarios FROM Congregacoes WHERE CongregacaoId = @c", { c: c[AC] });
+  ok(g.Cep === "68515-111" && g.Telefone === "(94) 98888-0000" && g.Horarios === "Dom 19h", "no mesmo endereço, o CEP, o telefone e o horário ficam", JSON.stringify(g));
   const pt = await um("SELECT CAST(Ativa AS INT) AS Ativa, CongregacaoEmancipadaId AS Virou FROM ExtensoesTenda WHERE ExtensaoId = @p", { p: ponto });
   ok(pt.Ativa === 0 && pt.Virou === c[AC] && await escalar("SELECT CongregacaoId FROM MembroReferencia WHERE MembroId = @m", { m: M.ponto }) === c[AC]
     && await escalar("SELECT CongregacaoId FROM Dizimistas WHERE MembroId = @m", { m: M.ponto }) === c[AC], "o ponto saiu da lista da mãe; o membro dele e o dízimo passaram", JSON.stringify(pt));
@@ -219,6 +239,64 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM (SELECT Numero FROM Congregacoes WHERE Ativa = 1 AND Numero IS NOT NULL GROUP BY Numero HAVING COUNT(*) > 1) x") === 0, "nenhum número repetido entre as abertas");
   ok(await escalar("SELECT COUNT(*) FROM EstruturaNumeroPeriodos WHERE CongregacaoId = @c AND Ate IS NULL", { c: c[CO] }) === 1, "um período de número aberto");
   ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'CONGREGACAO_REABERTA' AND RegistroId = @c", { c: c[CO] }) === 1, "uma só linha na trilha");
+
+  console.log("== duas congregações reabrem e uma nova nasce, no mesmo instante, seis vezes ==");
+  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId IN (@a, @b)", { h: hoje, a: c[CO], b: c[C2] });
+  const varias = await disparar([{ acao: "reabrir", id: String(c[CO]), corpo: pedido, vezes: 6 }, { acao: "reabrir", id: String(c[C2]), corpo: pedido, vezes: 6 },
+    { acao: "nova", corpo: { nome: "Nova Junto E2E277", areaId: R2, abertaEm: hoje, senha: SENHA }, vezes: 6 }]);
+  const estados = varias.map((x) => (Array.isArray(x) ? x.map((y) => y.status).join() : JSON.stringify(x)));
+  ok(estados[0] === "200,200,200,200,200,200" && estados[1] === estados[0] && estados[2] === "201,201,201,201,201,201", "os 18 pedidos passam, sem nenhum 500", JSON.stringify(estados));
+  ok(await escalar("SELECT COUNT(*) FROM (SELECT Numero FROM Congregacoes WHERE Ativa = 1 AND Numero IS NOT NULL GROUP BY Numero HAVING COUNT(*) > 1) x") === 0, "nenhum número repetido");
+
+  console.log("== o dinheiro de antes fica com a área daquele mês ==");
+  RELOGIO.fixar("2027-02-16T15:00:00Z");
+  const cargoPastor = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'AREA' AND Nome = N'Pastor de área' AND Ativo = 1");
+  for (const [m, a] of [[M.pastor1, R1], [M.pastor2, R2]]) await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@c, 1, N'AREA', @a, @m, '2027-01-01', '2027-12-31');
+    INSERT INTO EstruturaTermos (MandatoId, Ano, Codigo, AceitoEm, AceitoComo, Texto, Resumo) VALUES (SCOPE_IDENTITY(), 2027, @k, '2027-01-01T12:00:00', N'PESSOA', N'termo', REPLICATE('0', 64))`,
+  { c: cargoPastor, a, m, k: `E2E277-${m}` });
+  const tipo = await escalar("SELECT TOP 1 TipoId FROM FinDespesaTipos WHERE Ativo = 1 ORDER BY TipoId");
+  const paga = (valor, mes) => q(`INSERT INTO FinDespesas (CongregacaoId, TipoId, Detalhe, Valor, Dia, Mes, QuemPaga, CriadoPor, Situacao, Jeito, DecididoPor, DecididoEm, PagoPor, PagoEm, PagoDia, PagoDe)
+    VALUES (@c, @t, N'Conta E2E277', @v, DATEADD(DAY, 9, @mes), @mes, N'GERAL', @m, N'PAGA', N'COMUM', @m, SYSUTCDATETIME(), @m, SYSUTCDATETIME(), DATEADD(DAY, 9, @mes), N'CONTA_GERAL')`,
+  { c: c[TO], t: tipo, v: valor, mes, m: M.joao });
+  const { lerAcessoDoCargo } = require(path.join(L.API, "shared/acessoPeloCargo.js"));
+  // a linha dela nos Totais da área do pastor: o que saiu, em centavos; undefined: não aparece
+  const totais = async (m, mes) => {
+    const token = L.sessao(m, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, concessoes: (await lerAcessoDoCargo(pool, m, L.hojeBr())).concessoes });
+    const x = await L.GET(require(path.join(L.API, "FinTotaisArea/index.js")), "", token, { mes });
+    return { status: x.status, desde: x.body.desde, total: (x.body.total || {}).saiu, dela: ((x.body.congregacoes || []).find((k) => k.nome === TO) || {}).saiu };
+  };
+  const confere = async (rotulo, mes, um1, dois2) => {
+    const p1 = await totais(M.pastor1, mes), p2 = await totais(M.pastor2, mes);
+    ok(p1.status === 200 && p2.status === 200 && p1.dela === um1 && p2.dela === dois2, `${rotulo}, ${mes}: na área 1 ${um1}, na área 2 ${dois2}`, JSON.stringify([p1, p2]));
+    return [p1, p2];
+  };
+  await paga(643.27, "2027-02-01");
+  await confere("aberta na área 1", "2027-02", 64327, undefined);
+  RELOGIO.fixar("2027-03-10T15:00:00Z"); await senhaDePe();
+  r = await I("geral", "POST", "juntar", c[TO], { recebeId: c[RC], em: "2027-03-10", senha: SENHA });
+  ok(r.status === 201 && r.body.aplicada === true, "fecha em 10/03", JSON.stringify(r.body));
+  RELOGIO.fixar("2027-06-10T15:00:00Z"); await senhaDePe();
+  await confere("fechada", "2027-02", 64327, undefined);
+  r = await I("geral", "POST", "reabrir", c[TO], { ...pedido, em: "2027-06-10" });
+  ok(r.status === 200, "reabre em 10/06, na área 2", JSON.stringify(r.body));
+  await confere("reaberta na área 2", "2027-02", 64327, undefined);
+  await confere("reaberta: o mês em que fechou", "2027-03", 0, undefined);
+  await confere("reaberta: o mês em que ficou fechada", "2027-05", undefined, undefined);
+  await paga(11.11, "2027-05-01");
+  await confere("a conta paga depois de fechar fica com a área de antes", "2027-05", 1111, undefined);
+  await paga(20.5, "2027-06-01");
+  const [p1] = await confere("reaberta: o mês de agora", "2027-06", undefined, 2050);
+  ok(p1.desde <= "2027-02-01", "o pastor de antes ainda volta até os meses em que ela era dele", JSON.stringify(p1));
+  // aberta, muda de área no dia 5 de julho: os meses de antes ficam onde estavam
+  RELOGIO.fixar("2027-07-05T15:00:00Z");
+  await require(path.join(L.API, "shared/estruturaAreasDb")).moverDeArea(() => pool.request(), [c[TO]], R1, "2027-07-05");
+  await confere("mudou para a área 1 em julho", "2027-06", undefined, 2050);
+  await confere("mudou para a área 1 em julho", "2027-07", 0, undefined);
+  await confere("e fevereiro continua", "2027-02", 64327, undefined);
+
+  ok(await escalar(`SELECT COUNT(*) FROM VinculoCongregacaoArea a JOIN VinculoCongregacaoArea b ON b.CongregacaoId = a.CongregacaoId AND b.VinculoId > a.VinculoId
+    AND a.DataInicio <= ISNULL(b.DataFim, '9999-12-31') AND b.DataInicio <= ISNULL(a.DataFim, '9999-12-31') JOIN Congregacoes c ON c.CongregacaoId = a.CongregacaoId
+    WHERE c.Nome LIKE N'%E2E277%'`) === 0, "nenhuma congregação com duas áreas no mesmo dia");
 
   L.fim("e2e-277-reabrir-congregacao");
 }

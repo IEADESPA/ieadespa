@@ -147,6 +147,9 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide). A fila
+      // vem antes de qualquer outra trava, como no reabrir (estruturaReabrirDb.js): sem isso, as duas podiam se travar uma à outra
+      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
       if (!area) return recusa(400, "Escolha uma área da lista.");
       const bairro = d.bairroId ? (await rq().input("b", sql.Int, d.bairroId)
@@ -155,8 +158,6 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
       const ponto = d.pontoId ? await pontoQueVira(rq, d.pontoId) : null;
       if (d.pontoId && !ponto) return recusa(409, PONTO_SAIU);
 
-      // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
-      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const existentes = (await rq().query(`SELECT Nome, Slug FROM Congregacoes`)).recordset;
       if (existentes.some((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome))) return recusa(409, JA_EXISTE);
       const slug = R.slugDe(d.nome, new Set(existentes.map((c) => c.Slug).filter(Boolean).map((s) => String(s).toLowerCase())));

@@ -125,4 +125,4 @@
 | 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |
 | 01/01/2027 | #277 | Reabrir a congregação fechada, com o mesmo número: a tela (30/12) e o servidor com as provas, com os acertos do portão | 4,0 | ~2,2 | −1,8 |
 | 01/01/2027 | #356 | O acesso chega pelo e-mail, e a pessoa cria a senha dela: as telas, o servidor com a fila, a migração 519 e as provas (a construção e os acertos do portão, pelas horas dos commits e do diário, com a espera pelo banco de teste) | 8,0 | ~3,7 | −4,3 |
-| 28/12/2026 | #284 | O cargo de quem muda de congregação com o ponto de culto e a data de entrada, aprovado no portão; para janeiro, à espera do OK do responsável | 2,0 | ~1,7 | −0,3 |
+| 01/01/2027 | #284 | A 2ª parte: a junção com a main de janeiro, o cargo que acaba também ao reabrir uma congregação (#277), as telas e as provas (sem a espera pelo banco de teste; falta o portão da diferença) | — | ~1,2 | — |

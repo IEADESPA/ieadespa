@@ -16,7 +16,7 @@ function repassesDaArea(quando) {
   const sit = quando === "zerado" ? {} : { 2: ["falta o último", "azul"], 3: ["esperando a Geral", "ouro"], 7: ["esperando a Geral", "ouro"] };
   return { corpo: { sucesso: true, mes: "2027-01-01", hoje: AGORA[quando].slice(0, 10), congregacoes: NOMES.map(([id, nome]) => {
     const [texto, tom] = sit[id] || ["nenhum repasse ainda", "neutro"];
-    return { id, nome, comoRepassa: null, repasses: "0", situacao: { texto, tom }, recebidoNoMes: 0, comEla: 0, aConferir: tom === "ouro" };
+    return { id, nome, comoRepassa: null, repasses: "0", situacao: { texto, tom }, recebidoNoMes: 0, ficouNoMes: 0, comEla: 0, aConferir: tom === "ouro" };
   }) } };
 }
 const repasses = (quando) => ({ corpo: { sucesso: true, congregacao: { id: 2, nome: "Vila Nova", area: "Área 2" }, podeMandar: true, podeReceber: false, hoje: AGORA[quando].slice(0, 10), mes: "2027-01-01",

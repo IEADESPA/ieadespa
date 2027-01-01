@@ -32,6 +32,11 @@ virando código (há texto de ataque nos nomes e nas observações).
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
 
+## O dinheiro que fica com a congregação (issue #354, 31/12/2026)
+
+- **`SO=fica`** (`prova-fica.js` e `dados-fica.js`): a espécie a entregar, quanto ficou com a congregação em cada repasse e a nota
+  antes de pagar a despesa comum, no notebook e a 360 px.
+
 ## O saldo anterior como entrada comum (issue #339, 31/12/2026)
 
 - **`SO=anterior`** (`prova-saldo-anterior.js`, com os dados dos departamentos, do tesouro, dos saldos no caso "r339" e do

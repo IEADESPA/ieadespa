@@ -10,7 +10,9 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 - **O que sai:** quando a Geral confere um repasse, sai **só a parte da Geral dele** (60% do que ele trouxe); o resto já
   é da congregação. É uma linha por repasse, no dia da conferência: "Parte da Geral · repasse 11 a 20/11", com o número
   do recibo. Se faltar, a congregação cobre com a espécie.
-- **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe. **A fixa** (o aluguel) sai no dia do
+- **O que ficou com a congregação não entra neste saldo.** A linha da espécie diz quanto ficou naquele repasse, só como
+  informação ([repasse-e-recibo.md](repasse-e-recibo.md#o-que-fica-com-a-congregação)).
+- **A despesa comum da congregação** também sai, no dia em que a Geral paga ou repõe, sempre com a nota. **A fixa** (o aluguel) sai no dia do
   repasse, antes de dividir, numa linha própria: "Despesas congregacionais · repasse 01 a 10/02".
 - **O saldo anterior:** o que a congregação já tinha em dezembro entra por uma linha **"Saldo anterior"**, que a Tesouraria Geral
   lança. É dela inteiro: não vai para a folha de recibo, para o relatório do mês nem para a divisão 60/40.
@@ -20,14 +22,16 @@ cada congregação tem na Geral, **como um extrato de banco, sem mês**. [Voltar
 ## A congregação
 
 Em **Caixa da congregação**, primeiro **as despesas do mês**: quanto o caixa tinha no dia 1º, cada despesa paga e com quanto o
-caixa ficou depois dela. A **comum** sai do caixa no dia em que é paga; a **fixa** aparece com "no repasse", porque sai
+caixa ficou depois dela. Quando o caixa mudou sem ser por despesa, a linha **O que entrou, menos o que saiu no repasse** fecha
+a conta. A **comum** sai do caixa no dia em que é paga; a **fixa** aparece com "no repasse", porque sai
 dele antes de dividir os 60% e os 40%. Se o caixa ficou negativo, está **a recompor**: volta ao normal com o que entrar
 ([despesas-da-congregacao.md](despesas-da-congregacao.md)).
 
 Depois, o extrato, com duas caixas:
 
 - **É nosso, na Geral:** o saldo da congregação guardado na Geral (o negativo aparece em vermelho);
-- **Com a congregação:** a espécie lançada e ainda não entregue à Geral. Se uma folha em espécie que já foi à Geral for
+- **A entregar à Geral:** a espécie lançada que ainda não tem recibo. O que ficou com a congregação num repasse já aceito não
+  aparece aqui. Se uma folha em espécie que já foi à Geral for
   corrigida para menos na reabertura do mês, aparece **"falta acertar R$ …"**, em vermelho: a Geral recebeu mais espécie do
   que as folhas dizem. O próximo repasse vai normalmente (sem espécie até a congregação ter espécie de novo).
 

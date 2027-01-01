@@ -35,11 +35,11 @@ module.exports = async function (context, req) {
     try { return await fn(); } catch (e) { context.log.error(`[EstruturaRotina] ${nome}:`, e && e.message); return { ...vazio, falhas: 1, interrompido: true }; }
   };
   const pontos = await passo("pontos de culto", () => aplicarPontosEncerrados(pool, hoje, { log: context.log }), { encerrados: 0 });
-  const mudancas = await passo("mudanças", () => aplicarMudancas(pool, hoje, { log: context.log }), { areas: 0, fechadas: 0, naoAplicadas: 0 });
+  const mudancas = await passo("mudanças", () => aplicarMudancas(pool, hoje, { log: context.log }), { areas: 0, fechadas: 0, naoAplicadas: 0, esperam: 0 });
   const ceias = await passo("ceias gerais", async () => ({ ...(await garantirCeias(pool, hoje)), falhas: 0 }), { geradas: 0 });
   const termos = await passo("guarda dos termos", () => eliminarTermosVencidos(pool, hoje), { apagados: 0 });
   context.log(`[EstruturaRotina] pontos de culto: ${pontos.encerrados} encerrado(s), ${pontos.falhas} falha(s); mudanças: ${mudancas.areas} de área, `
-    + `${mudancas.fechadas} fechada(s), ${mudancas.naoAplicadas} não aplicada(s), ${mudancas.falhas} falha(s); `
+    + `${mudancas.fechadas} fechada(s), ${mudancas.naoAplicadas} não aplicada(s), ${mudancas.esperam} à espera da importação, ${mudancas.falhas} falha(s); `
     + `ceias gerais: ${ceias.geradas} data(s) nova(s), ${ceias.falhas} falha(s); termos de posse: ${termos.apagados} apagado(s) depois dos 5 anos, ${termos.falhas} falha(s).`);
   const falhou = !!(pontos.falhas || mudancas.falhas || ceias.falhas || termos.falhas);
   context.res = { status: falhou ? 500 : 200, headers: json, body: { sucesso: !falhou, pontos, mudancas, ceias, termos } };

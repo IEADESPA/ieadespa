@@ -7,6 +7,7 @@
 const auth = require("./auth");
 const { condicaoSqlEscopoPessoa, ehGeral } = require("./escopoRotas");
 const { secretariaLocalDe } = require("./transferencias");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 const { relogioBrasiliaSql } = require("./dataBrasilia");
 const { cartaVencida, idadeNoDia } = require("./saidaMembro");
 
@@ -35,7 +36,7 @@ function pedidaPor(pedido) {
 
 /** como a pessoa saiu: { como, texto, sub } (como: APLICATIVO, JUNTO, SECRETARIA, ABANDONO, FALECIMENTO ou OUTRA) */
 function comoSaiu(l, { abandono, disciplina }) {
-  if (l.Status === "FALECIDO") return { como: "FALECIMENTO", texto: "faleceu", sub: "a ficha fica guardada" };
+  if (l.Status === "FALECIDO") return { como: "FALECIMENTO", texto: "faleceu", sub: "a ficha fica por 1 ano" };
   if (l.SaidaId) {
     if (l.JuntoComSaidaId) {
       const idade = idadeNoDia(l.Nascimento, l.Dia);
@@ -66,7 +67,7 @@ function contar(itens, { abandono }) {
 
 /** as congregações ativas de quem olha: [{ id, nome, area }] (o título "Saídas da Área 2", o filtro da área) */
 async function congregacoesDe(pool, visao) {
-  const r = await pool.request().query("SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY c.Nome");
+  const r = await pool.request().query(`SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY ${ordemPorNumero("c")}`);
   return (r.recordset || []).filter((c) => auth.estaNoEscopo(visao, c.Nome)).map((c) => ({ id: c.CongregacaoId, nome: c.Nome, area: c.Area || null }));
 }
 

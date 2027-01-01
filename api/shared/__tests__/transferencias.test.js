@@ -174,11 +174,12 @@ describe("decidir: a situação da pessoa se lê dentro da transação", () => {
   const armar = (Status) => {
     moveu = false; situacao = null;
     mockRegras = [
+      [/INSERT INTO @cargos|FROM EstruturaMandatos em/, { recordset: [] }],   // sem cargo nenhum
       [/UPDATE TransferenciasCongregacao SET Situacao/, (i) => { situacao = i.sit; return { recordset: [], rowsAffected: [1] }; }],
       [/UPDATE MembroReferencia SET CongregacaoId/, () => { moveu = true; return { recordset: [], rowsAffected: [1] }; }],
       [/FROM TransferenciasCongregacao t/, { recordset: [{ TransferenciaId: 5, MembroId: 700412, PessoaNome: "Ana Teste", CongregacaoOrigemId: 1, OrigemNome: "Vila Nova", CongregacaoDestinoId: 2, DestinoNome: "Bairro da Paz", Situacao: "PENDENTE" }] }],
       [/FROM MembroReferencia m/, { recordset: [{ MembroId: 700412, Nome: "Ana Teste", Status, CongregacaoId: 1, CongregacaoNome: "Vila Nova", AreaId: 1 }] }],
-      [/FROM Congregacoes WHERE CongregacaoId/, { recordset: [{ CongregacaoId: 2, Nome: "Bairro da Paz", Ativa: true, AreaId: 2 }] }]
+      [/FROM Congregacoes WITH/, { recordset: [{ CongregacaoId: 2, Nome: "Bairro da Paz", Ativa: true, AreaId: 2 }] }]
     ];
   };
   const decide = async (extra) => decidir(await getPool(), { transferenciaId: 5, decididoComo: "DESTINO", por: 77, destinoEsperadoId: 2, ...extra });
@@ -189,7 +190,7 @@ describe("decidir: a situação da pessoa se lê dentro da transação", () => {
   });
   test("quem está no rol: o destino aceita e a ficha passa; quem saiu ainda pode ter o pedido recusado", async () => {
     armar("ATIVO");
-    expect((await decide({ aceitar: true })).sucesso).toBe(true);
+    expect(await decide({ aceitar: true })).toMatchObject({ sucesso: true });
     expect([moveu, situacao]).toEqual([true, "CONCLUIDA"]);
     armar("DESLIGADO");
     expect((await decide({ aceitar: false, motivoRecusa: "Já saiu do rol" })).sucesso).toBe(true);

@@ -1,5 +1,5 @@
 {
-  "fonte": "2100593c0fe14e588f55200b90bff8186e6a797d5cf173e6e8a0c6773a959dee",
+  "fonte": "df0c6199a0b7cec38313f305c090a21193b9cd95c3a216c0301a308304290c33",
   "arquivos": {
     "Abandono-DfDvmDY2.js": "3be69bcb763ac31b56b34ea62ccd5ad3f9e80703883a9eff27c93bed53ec4d36",
     "AvisoAbandono-7XIkCXUr.js": "48da16a969309a9b066a43a87d74544947add6ef773ff85ef36d7bd2088d36cf",
@@ -20,12 +20,12 @@
     "EnderecoMembro-DrVLCTRM.js": "2deadbcdc5272044a58c22e633a0d4d81e5975f4ae814da36a3a48fa9538f312",
     "ExcluirFichas-DN1WT5gr.js": "612bc983a54bb9f41178ee0f3c8b0bccc2f1f1e8f14db07b021c3c06858094b7",
     "Falecido-DOncZyPr.js": "b5e0a89adb0c54cb8c004c21c717939cd0ad0d1761cd478905bd06348a0e554c",
-    "Falecimento-NIY0mwnQ.js": "a705e0518ae91ae14f1fbae8b836a75be562ec2d9a93bfb0e91b0b0d78de4cd2",
+    "Falecimento-BTOJQVcy.js": "3d383b3097f4ab81a9be083cf92a3abb23cd7de7889d222ec98d631fafab1cc6",
     "Fatos-3CsXXCFb.js": "22dc8dcb6a2c56f56383a8af7e5be054df3670e9e3ad3ec27c6b38354bcde913",
     "Ficha-9nPaQWtv.js": "3572775046320f1fc99beda964784a4e5b476237a97b7d108f4b6a971e722557",
     "Fila-BTnDe-S9.js": "96624d7aa96f1848d353d584d186e120eef6cef432911bd56b9c7c88d1730a6b",
     "FilhosDaSaida-CX3Fyu9R.js": "288b01c54f9fd3a418a8fd1093ee00633b6bd7cc0a6df0cde9938a9f007bb211",
-    "Guardado-Cww1mpW6.js": "0c98517cb97d68d67d9dd871c5fa8440a53033834de7129d10c5ee98bc9ac903",
+    "Guardado-DluVjQxZ.js": "c04c1c18b179165c5a5528e062bc4c05c33c5a45dc41282f45c7bff4862c522d",
     "Importar-D-6MAQux.js": "64040c37eb03faea9723d22592cab26f2385bcbb0e6942e98b43a18331f4f6d9",
     "Juntar-pS7bW0Dc.js": "2f74997a9241a59680be2f31b63e27af14419448f0f1a82629b9acbfcabedb78",
     "MinhaCarteirinha-BY3sEPP5.js": "36615bd3c0786a9437e5645c9060529285819deed0e8d4e68ace707af96085ad",
@@ -54,7 +54,7 @@
     "estrutura.js": "093a2cf3b1c6d192ce63c0023aa712d26b750bdababcb3fdad259d513c351fb7",
     "financeiro.js": "2455c8e590d81ee42ec8f757c159b0a794debc31742beec72902044ded904b0e",
     "imprimir-tWmjcVdz.js": "f194468ccc8b5070be45d53f67c85e7264caf7fe7ab94b34a37aa5fb7da537e9",
-    "membros.js": "981b086e2b2e2816ff8b52c957591902de53ce0d7efe7a176e2ce9c61a167eb3",
+    "membros.js": "11c33ea9da0173b663149ab3231a1c4f7efd003698871b3a203def36267f0831",
     "telas.css": "faf04b8aa4100078d3c9ac0b575effd2eae4918d4f6895fe06b89a01bb3d7268",
     "tipos-Bzmr7GoI.js": "8df21ecd75a6cebd243a18eda7b35cebec34e9e686fee0fddd260798a8b6e47a"
   }

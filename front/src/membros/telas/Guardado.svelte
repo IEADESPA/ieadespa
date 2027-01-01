@@ -38,7 +38,7 @@
 {/snippet}
 {#snippet tesouraria(t: NaTesouraria | null)}
   {#if t}
-    <Cartao titulo="Na tesouraria, fora da ficha" {pad}>
+    <Cartao titulo={celular ? "Na tesouraria" : "Na tesouraria, fora da ficha"} {pad}>
       {#snippet direita()}<Chip tom="info">a lei manda guardar 5 anos</Chip>{/snippet}
       <Fatos {celular} fatos={[["Recibos de dízimos e ofertas", t.de === t.ate ? `${t.de}` : `de ${t.de} a ${t.ate}`], ["Os valores", "só a tesouraria vê"], ["O nome sai do recibo", `em ${dataBr(t.nomeSaiEm)}`]]} />
       <p class="nota">O recibo é da contabilidade da igreja, não da ficha da pessoa. No fim do prazo, o nome sai sozinho; fica só o valor, para as contas fecharem.</p>

@@ -223,7 +223,7 @@ async function prova(largura) {
     await conferir(v, `${L} aprovado`, "aprovado", largura, ["Abandono aprovado na reunião da Câmara de liderança de 25/11/2026, ata nº 47.", "O caminho do caso", "pedido por Débora Lima, secretaria de Vila Nova", "o prazo do aviso venceu, sem resposta",
       "conferido por João da Silva, Secretaria Geral", "aprovado na Câmara (ata nº 47); registrou João da Silva", "O que aconteceu"].concat(cel ? ["Saiu do rol de Vila Nova em 25/11", "Recurso à Assembleia até 25/12/2026"]
       : ["Secretaria Geral · o caso depois da reunião da Câmara · 25/11/2026", "aprovado na Câmara", "Ele saiu do rol de membros de Vila Nova em 25/11/2026", "O cargo que tinha ficou vago: porteiro de Vila Nova", "Não há carta: a volta é pela secretaria",
-        "Cabe recurso à Assembleia até 25/12/2026", "A partir de 25/12/2026, os dados começam a ser apagados, aos poucos"]));
+        "Cabe recurso à Assembleia até 25/12/2026", "A partir de 25/12/2026, os dados começam a ser apagados, sozinhos; com 1 ano, ficam só o nome e a matrícula"]));
   });
   await com("sover", largura, A, `${L} só vê`, async (v) => {
     const t = await texto(v), menu = await v.page.evaluate(() => [...document.querySelectorAll(".modmenu button, aside button, nav button")].map((b) => b.textContent.replace(/\s+/g, " ").trim()));

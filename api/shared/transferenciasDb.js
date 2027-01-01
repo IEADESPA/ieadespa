@@ -179,8 +179,7 @@ async function decidir(pool, { transferenciaId, aceitar, motivoRecusa, decididoC
       if (regras.STATUS_SEM_TRANSFERENCIA.has(pessoa.status)) return { sucesso: false, mensagem: regras.MSG.SAIU_DO_ROL };
       const destino = await lerCongregacao(rq, tr.destinoId);
       if (!destino || !destino.ativa) return { sucesso: false, mensagem: regras.MSG.DESTINO_INVALIDO };
-      // a ficha travada antes da conferência: o cargo pode ter vindo depois do pedido
-      await lerPessoa(rq, tr.membroId, { travar: true });
+      // a ficha já está travada: o cargo pode ter vindo depois do pedido
       const pelosCargos = await conferirCargo(rq, { membroId: tr.membroId, nome: tr.pessoaNome, origemId: tr.origemId, origemNome: tr.origemNome, como: decididoComo });
       if (pelosCargos) return pelosCargos;
       if (!(await moverFicha(rq, tr.membroId, tr.origemId, tr.destinoId))) return { sucesso: false, mensagem: "A pessoa já não está na congregação de origem deste pedido. Cancele-o e peça de novo." };

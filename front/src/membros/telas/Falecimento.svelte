@@ -42,6 +42,8 @@
     onnome?.(r.dados.pessoa.nome);
   }
   $effect(() => { if (membroId) void escolher(membroId); });
+  // corrigiu o campo: o recado do que faltava sai
+  $effect(() => { void data; void informadoPor; erro = ""; });
 
   async function confirmar(): Promise<void> {
     if (enviando || !previa) return;

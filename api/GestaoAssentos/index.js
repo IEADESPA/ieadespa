@@ -37,7 +37,8 @@ const SELECT_ASSENTO = `
          a.OrgaoId AS orgaoId, o.Nome AS orgaoNome, a.TipoAssento AS tipoAssento,
          a.CargoOuFuncao AS cargoOuFuncao, CONVERT(varchar(10), a.DataInicio, 120) AS dataInicio,
          CONVERT(varchar(10), a.DataTerminoPrevisao, 120) AS dataTerminoPrevisao,
-         CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.MotivoEncerramento AS motivoEncerramento
+         CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.MotivoEncerramento AS motivoEncerramento,
+         CAST(CASE WHEN m.SituacaoMembro = 'ARROLAMENTO' THEN 1 ELSE 0 END AS BIT) AS fichaACompletar   -- ainda não conta na reunião
   FROM Assentos a
   JOIN MembroReferencia m ON m.MembroId = a.MembroId
   JOIN Orgaos o ON o.OrgaoId = a.OrgaoId`;
@@ -59,7 +60,7 @@ async function cadeirasDaEstrutura(pool, hoje, { orgaoId, membroId }) {
   const orgaos = await orgaosDosCargos(pedirSql);
   return postos.filter((p) => orgaos.has(p.orgao) && (!orgaoId || orgaos.get(p.orgao).orgaoId === orgaoId)).map((p) => ({
     assentoId: null, pelaEstrutura: true, membroId: p.membroId, nome: p.nome, orgaoId: orgaos.get(p.orgao).orgaoId, orgaoNome: orgaos.get(p.orgao).nome,
-    tipoAssento: "FUNCAO", cargoOuFuncao: p.cadeira, dataInicio: p.inicio, dataTerminoPrevisao: p.fim, dataFim: null, motivoEncerramento: null,
+    tipoAssento: "FUNCAO", cargoOuFuncao: p.cadeira, dataInicio: p.inicio, dataTerminoPrevisao: p.fim, dataFim: null, motivoEncerramento: null, fichaACompletar: p.fichaACompletar,
     situacaoEfetiva: !p.confirmado ? "ESPERA_CONFIRMACAO" : p.inicio > hoje ? "A_COMECAR" : "ATIVA"
   }));
 }

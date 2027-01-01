@@ -77,10 +77,12 @@ async function carregarOrgaos() {
   if (selectAssento) selectAssento.innerHTML = orgaos.filter(o => o.sigla !== "CONSELHO_FISCAL").map(o => `<option value="${o.orgaoId}">${escaparHtmlEbd(o.nome)}</option>`).join("");
 }
 
-function badgeSituacaoAssento(situacao) {
+// `fichaACompletar`: quem está no cargo mas ainda não conta na reunião, até a secretaria completar a ficha
+function badgeSituacaoAssento(situacao, fichaACompletar) {
   const classes = { ATIVA: "badge-ativo", A_COMECAR: "badge-licenca", ESPERA_CONFIRMACAO: "badge-licenca", MANDATO_VENCIDO: "badge-licenca", ENCERRADA: "badge-desligado" };
   const rotulos = { ATIVA: "Ativa", A_COMECAR: "Ainda não começou", ESPERA_CONFIRMACAO: "Espera a confirmação", MANDATO_VENCIDO: "Mandato vencido", ENCERRADA: "Encerrada" };
-  return `<span class="badge-status ${classes[situacao] || ""}">${rotulos[situacao] || escaparHtmlEbd(situacao)}</span>`;
+  return `<span class="badge-status ${classes[situacao] || ""}">${rotulos[situacao] || escaparHtmlEbd(situacao)}</span>${fichaACompletar && situacao !== "ENCERRADA"
+    ? ' <span class="badge-status badge-licenca" title="Ainda não conta na reunião: complete a ficha em Membros">Ficha a completar</span>' : ""}`;
 }
 
 // #227 — quem está no cargo pela Estrutura aparece na lista das cadeiras, com isto no lugar do "Encerrar": o cargo se tira lá.
@@ -112,7 +114,7 @@ async function carregarAssentos() {
       <td>${escaparHtmlEbd(a.cargoOuFuncao) || "-"}</td>
       <td>${escaparHtmlEbd(a.dataInicio)}</td>
       <td>${escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo"}</td>
-      <td>${badgeSituacaoAssento(a.situacaoEfetiva)}</td>
+      <td>${badgeSituacaoAssento(a.situacaoEfetiva, a.fichaACompletar)}</td>
       <td class="acoes-inline">${a.pelaEstrutura ? PELA_ESTRUTURA : authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });

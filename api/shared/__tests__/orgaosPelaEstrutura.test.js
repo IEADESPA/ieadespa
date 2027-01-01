@@ -96,6 +96,11 @@ describe("a lista das cadeiras (Órgãos)", () => {
       [51, "Diretoria Executiva", "PRESIDENTE", `${ANO}-01-01`, `${ANO}-12-31`, "ATIVA", null, true],
       [52, "Diretoria Executiva", "TESOUREIRO_1", `${ANO + 1}-01-01`, `${ANO + 1}-12-31`, "A_COMECAR", null, true]]);
   });
+  test("diz quem está com a ficha a completar, dos dois lugares (ainda não conta na reunião)", async () => {
+    mockPostos = [posto(51, "Presidente", { SituacaoMembro: "ARROLAMENTO" }), posto(52, "Tesoureiro Geral")];
+    mockCadeiras = [{ membroId: 53, cargoOuFuncao: "SECRETARIO_1", fichaACompletar: true }];
+    expect((await ver("GestaoAssentos")).body.map((a) => [a.membroId, a.situacaoEfetiva, !!a.fichaACompletar])).toEqual(expect.arrayContaining([[53, "ATIVA", true], [51, "ATIVA", true], [52, "ATIVA", false]]));
+  });
   test("os filtros do órgão e da pessoa valem também para eles", async () => {
     mockPostos = [posto(51, "Presidente"), posto(53, "1º Titular do Conselho Fiscal")];
     expect((await ver("GestaoAssentos", { query: { orgaoId: "4" } })).body.map((a) => a.membroId)).toEqual([53]);
@@ -110,4 +115,25 @@ test("Meus órgãos (Meu Painel): o cargo da Estrutura aparece uma vez, com a da
   expect(await meus(51)).toEqual([expect.objectContaining({ orgao: "Diretoria Executiva", orgaoSigla: "DIRETORIA_EXECUTIVA", cargoOuFuncao: "PRESIDENTE", dataInicio: `${ANO + 1}-01-01`, aComecar: true })]);
   mockCadeiras = [{ orgao: "Diretoria Executiva", orgaoSigla: "DIRETORIA_EXECUTIVA", cargoOuFuncao: "TESOUREIRO_1", aComecar: false }];
   expect((await meus(52)).length).toBe(1);
+});
+
+describe("Meus órgãos de quem foi reeleito para outro cargo", () => {
+  const meus = async () => (await ver("MinhaFrequencia", { membroId: 51, permissoes: [], bindingData: { matricula: "51" } })).body.assentos.map((a) => [a.cargoOuFuncao, a.aComecar]);
+  const daDiretoria = (cargoOuFuncao, dataTerminoPrevisao) => ({ orgao: "Diretoria Executiva", orgaoSigla: "DIRETORIA_EXECUTIVA", cargoOuFuncao, dataTerminoPrevisao, aComecar: false });
+  test("a cadeira de antes, já vencida, dá lugar ao cargo novo, também no mesmo cargo", async () => {
+    mockPostos = [posto(51, "Presidente")];
+    for (const cargo of ["VICE_PRESIDENTE_1", "PRESIDENTE"]) {
+      mockCadeiras = [daDiretoria(cargo, `${ANO - 1}-12-31`)];
+      expect(await meus()).toEqual([["PRESIDENTE", false]]);
+    }
+  });
+  test("antes da virada, a cadeira de agora e o cargo que vai começar", async () => {
+    mockPostos = [posto(51, "Presidente", { Inicio: `${ANO + 1}-01-01`, Fim: `${ANO + 1}-12-31` })];
+    mockCadeiras = [daDiretoria("VICE_PRESIDENTE_1", `${ANO}-12-31`)];
+    expect(await meus()).toEqual([["VICE_PRESIDENTE_1", false], ["PRESIDENTE", true]]);
+  });
+  test("a cadeira vencida sem cargo novo continua como está", async () => {
+    mockCadeiras = [daDiretoria("VICE_PRESIDENTE_1", `${ANO - 1}-12-31`)];
+    expect(await meus()).toEqual([["VICE_PRESIDENTE_1", false]]);
+  });
 });

@@ -205,6 +205,11 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.mascarar("email", "ana@exemplo.org")).toBe("a**@exemplo.org");
     expect(regras.mascarar("telefone", "(91) 98888-1111")).toBe("*******1111");
     expect(regras.mascarar("nome", "Ana")).toBe("Ana");
+    // o endereço não entra na trilha (#78): só que mudou
+    expect(regras.paraTrilha("endereco", "Rua A, 1", "Rua B, 2")).toEqual(["o anterior", "o novo"]);
+    expect(regras.paraTrilha("endereco", null, "Rua B, 2")).toEqual([null, "o novo"]);
+    expect(regras.paraTrilha("endereco", "Rua A, 1", "")).toEqual(["o anterior", null]);
+    expect(regras.paraTrilha("telefone", null, "(91) 98888-1111")).toEqual([null, "*******1111"]);
   });
   test("a tabela 'quem muda o quê' cobre todos os campos", () => {
     const t = regras.tabelaDePapeis();

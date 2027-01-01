@@ -1177,6 +1177,25 @@ describe("o e-mail do cadastro completo: a régua dos outros caminhos", () => {
   });
 });
 
+// A volta pela ficha (#78): quem saiu com a carta e volta ao rol tem a saída fechada na mesma transação; sem isso o apagamento continuaria e a pessoa não sairia de novo
+describe("a volta ao rol pela ficha fecha a saída aberta", () => {
+  const fechou = () => mockConsultas.findIndex((c) => /UPDATE SaidasDoRol SET VoltouEm/.test(c.texto));
+  beforeEach(() => { mockConsultas = []; mockCargo = null; });
+  test.each([["DESLIGADO", "ATIVO"], ["DESLIGADO", "INATIVO"], ["FALECIDO", "ATIVO"]])("de %s para %s: fecha, com a trava da pessoa e antes do commit", async (de, para) => {
+    regrasDaFicha(fichaNoBanco({ Status: de, MotivoAnterior: "CARTA_MUDANCA", DataSaidaAnterior: "2026-11-20" }));
+    const r = await chamar("POST", { token: sessao(77), corpo: corpoFicha({ status: para }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(fechou()).toBeGreaterThan(mockConsultas.findIndex((c) => /sp_getapplock/.test(c.texto) && c.entradas.recurso === "escada_5"));
+    expect(fechou()).toBeGreaterThan(-1);
+    expect(fechou()).toBeLessThan(mockConsultas.findIndex((c) => c.texto === "COMMIT"));
+  });
+  test.each([["ATIVO", "ATIVO"], ["DESLIGADO", "DESLIGADO"], ["INATIVO", "ATIVO"]])("de %s para %s: nada a fechar", async (de, para) => {
+    regrasDaFicha(fichaNoBanco({ Status: de, MotivoAnterior: de === "DESLIGADO" ? "DESLIGAMENTO" : null, DataSaidaAnterior: de === "DESLIGADO" ? "2026-11-20" : null }));
+    await chamar("POST", { token: sessao(77), corpo: corpoFicha({ status: para, ...(para === "DESLIGADO" ? { motivoSaida: "DESLIGAMENTO" } : {}) }) });
+    expect(fechou()).toBe(-1);
+  });
+});
+
 // 28/12/2026: a data de entrada que já está na ficha. Fora da Secretaria Geral, a ficha inteira também não a apaga (nem deixando o campo de fora) nem a troca
 // por outra, anterior ou mais tarde (#198, decisão dele de 30/12/2026); preencher a vazia continua podendo (os membros da planilha podem vir sem ela).
 describe("a data de entrada que já está na ficha", () => {

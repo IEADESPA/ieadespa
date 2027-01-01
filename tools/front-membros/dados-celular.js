@@ -187,6 +187,8 @@ function responder(estado, metodo, u, corpo) {
     const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "sozinhos" ? estado.sozinhos : [];
     return json({ itens, total: itens.length, ...(q("caixa") === "sozinhos" ? { hoje: itens.length } : {}) });
   }
+  // as saídas do mês, como a Geral recebe (#78); a prova delas é a prova-saidas.js
+  if (p === "/saidas-do-rol" && metodo === "GET") { registra(); const numeros = { total: 11, aplicativo: 7, secretaria: 2, abandono: 1, falecimento: 1 }; return json({ hoje: "2026-10-04", mes: "2026-10", numeros, areas: [{ nome: "Área 3", ...numeros }] }); }
   if (p === "/transferencias" && metodo === "GET") { registra(); return json({ itens: [], total: 0, congregacoes: estado.congs }); }
   if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }
   if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: estado.numeros || [], total: (estado.numeros || []).length, ondeEstao: [] }); }

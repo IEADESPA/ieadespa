@@ -1055,6 +1055,14 @@ async function listaLimpa(largura) {
   await procurar(); await pilulaOuMenu("Painel"); await assenta();
   let n = s.estado.pedidos.length;
   ok(await pilulaOuMenu("Pessoas"), `${rot}: toca em Pessoas`); await limpa(n, cel ? "pela pílula" : "pelo menu");
+  // ir às Saídas (#78) e voltar a Pessoas: a tela delas abre, e a lista começa limpa
+  await procurar();
+  if (cel) await s.page.evaluate(() => abrirMembrosCasca({ tela: "saidas" })); else ok(await pilulaOuMenu("Saídas"), `${rot}: toca em Saídas no menu`);
+  await assenta();
+  ok(pediu(s.estado, "/saidas-do-rol") && !(await s.page.$(campo)) && /Saídas/.test(await textoTela(s.page)), `${rot}: as Saídas abrem`, (await textoTela(s.page)).slice(0, 300)); await foto(s, "lista-limpa-saidas", largura);
+  if (cel) { await s.page.click("#btnVoltarCelular"); await assenta(); }
+  n = s.estado.pedidos.length;
+  ok(await pilulaOuMenu("Pessoas"), `${rot}: volta a Pessoas`); await limpa(n, "depois das Saídas");
   // da ficha: o caminho do alto (ou o ←) volta com a busca; o menu começa de novo; a ficha aberta pela busca do alto não traz a busca velha
   await procurar(); await clicar(s.page, ficha, "~Bruno"); await assenta();
   if (!cel) {

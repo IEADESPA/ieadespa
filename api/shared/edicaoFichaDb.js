@@ -142,8 +142,9 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await rq().input("id", sql.Int, membroId).input("v", tipoSql(c), novo).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);
       }
       if (chave !== "endereco" || !mesmo(atual, novo)) {
+        const [de, para] = regras.paraTrilha(chave, atual, novo);
         await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: Number(membroId), acao: `Mudou ${c.rotulo.toLowerCase()} (campo a campo)`.slice(0, 100),
-          usuarioId: visao.membroId, dadosAntes: { [chave]: regras.mascarar(chave, atual) }, dadosDepois: { [chave]: regras.mascarar(chave, novo) } });
+          usuarioId: visao.membroId, dadosAntes: { [chave]: de }, dadosDepois: { [chave]: para } });
       }
       return { sucesso: true, status: 200, mensagem: `✅ ${c.rotulo} salvo.`, valor: valorParaTela(chave, novo), emailAnterior: chave === "email" && atual ? atual : undefined };
     });
@@ -207,7 +208,7 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
         gravar.input("endereco", sql.NVarChar(300), prepEnd.endereco || null);
         territorioDb.entradasEndereco(gravar, prepEnd.partes);
         sets.push(`Endereco = @endereco, ${territorioDb.SET_ENDERECO}`);
-        if (!mesmo(ficha.valores.endereco, prepEnd.endereco || null)) { antes.endereco = ficha.valores.endereco; depois.endereco = prepEnd.endereco || null; mudou.push("endereco"); }
+        if (!mesmo(ficha.valores.endereco, prepEnd.endereco || null)) { [antes.endereco, depois.endereco] = regras.paraTrilha("endereco", ficha.valores.endereco, prepEnd.endereco); mudou.push("endereco"); }
       }
       if (!sets.length) return { sucesso: true, mensagem: "Nada mudou.", mudou: [] };
       await gravar.query(`UPDATE MembroReferencia SET ${sets.join(", ")} WHERE MembroId = @id`);
@@ -298,7 +299,7 @@ async function sugerir(pool, { membroId, campos, hoje }) {
         .query(`INSERT INTO SolicitacoesEdicaoCampos (SolicitacaoId, NomeCampo, ValorAnterior, ValorProposto) VALUES (@s, @n, @a, @p)`);
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "SolicitacoesEdicaoPessoa", registroId: solicitacaoId, acao: "Solicitou edição de dados (aguardando aprovação)",
-      usuarioId: Number(membroId), dadosDepois: { campos: criar.map((x) => ({ chave: x.chave, valorAnterior: regras.mascarar(x.chave, x.anterior), valorProposto: regras.mascarar(x.chave, x.proposto) })) } });
+      usuarioId: Number(membroId), dadosDepois: { campos: criar.map((x) => { const [valorAnterior, valorProposto] = regras.paraTrilha(x.chave, x.anterior, x.proposto); return { chave: x.chave, valorAnterior, valorProposto }; }) } });
     return { sucesso: true, status: 201, mensagem: `✅ Pedido enviado — ${criar.length} campo(s) esperando a secretaria conferir.`, solicitacaoId };
   });
 }
@@ -475,8 +476,9 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
       if (decisao === "REJEITADO") {
         await rq().input("c", sql.Int, campoId).input("por", sql.Int, visao.membroId).input("m", sql.NVarChar(300), motivoLimpo)
           .query(`UPDATE SolicitacoesEdicaoCampos SET Status = N'REJEITADO', DecididoPor = @por, DataDecisao = SYSUTCDATETIME(), MotivoDecisao = @m WHERE CampoId = @c AND Status = N'PENDENTE'`);
+        const [de, sugerido] = regras.paraTrilha(chave, campo.ValorAnterior, campo.ValorProposto);
         await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: Number(campo.MembroId), acao: `Recusou a sugestão de ${rotulo}`.slice(0, 100),
-          usuarioId: visao.membroId, dadosAntes: { [chave]: regras.mascarar(chave, campo.ValorAnterior) }, dadosDepois: { [`${chave}Sugerido`]: regras.mascarar(chave, campo.ValorProposto), motivoRecusa: motivoLimpo } });
+          usuarioId: visao.membroId, dadosAntes: { [chave]: de }, dadosDepois: { [`${chave}Sugerido`]: sugerido, motivoRecusa: motivoLimpo } });
         await fecharSeDecidida(rq, solicitacaoId);
         return { sucesso: true, status: 200, mensagem: "Sugestão recusada.", aplicado: false };
       }

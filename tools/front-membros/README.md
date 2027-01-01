@@ -45,6 +45,9 @@ porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
 **`SO=voltarLista`** (issue #106, 01/01/2027): abrir uma ficha e voltar deixa a lista de Pessoas como estava (a busca, os filtros, a ordem e a
 página), a 1280, 360, 390 e 412 px; quem entra de novo no módulo começa com a lista inteira. Referência: **37/37**; no build de antes, 29/37.
 
+**`SO=cadastroErros`** (issue #106, 01/01/2027): no Cadastrar, o nascimento e a entrada no futuro, o CPF inválido, o celular sem o DDD e o e-mail
+incompleto são avisados na etapa em que se digitam, a 1280, 360, 390 e 412 px. Referência: **36/36**; no build de antes, 16/36.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

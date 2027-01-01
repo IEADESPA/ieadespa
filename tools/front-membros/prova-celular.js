@@ -905,6 +905,34 @@ async function voltarLista(largura) {
   await fim(s, rot);
 }
 
+// ---------------------------------------------------------------- o cadastro novo: o erro aparece na etapa em que se digita (#106)
+async function cadastroErros(largura) {
+  const rot = `cadastro novo ${largura} (local)`;
+  const s = await abrir("local", largura, { tela: "cadastrar" }, (e) => { e.congs = e.congs.slice(0, 1); });
+  const campo = async (rotulo, valor) => {
+    const h = await s.page.evaluateHandle((t) => [...document.querySelectorAll("#membrosRaiz .cad label")].find((l) => l.textContent.trim().startsWith(t)).control, rotulo);
+    if (/^\d{4}-/.test(valor)) await h.evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, valor);
+    else { await h.evaluate((e) => { e.focus(); e.select(); }); await s.page.keyboard.press("Backspace"); if (valor) await h.type(valor); await h.evaluate((e) => e.blur()); }
+    await pausa(600); await calmo(s.page);
+  };
+  const proximo = () => clicar(s.page, "#membrosRaiz .cad button", "Próximo");
+  const estado = () => s.page.evaluate(() => ({ erro: (document.querySelector("#membrosRaiz .cad .erro[role=alert]") || {}).textContent || "", rotulos: [...document.querySelectorAll("#membrosRaiz .cad label")].map((l) => l.textContent.trim()).join("|") }));
+  const para = async (oQue, frase, etapa) => { await proximo(); const e = await estado(); ok(frase.test(e.erro) && e.rotulos.includes(etapa), `${rot}: ${oQue}: avisa na própria etapa`, e); if (!e.rotulos.includes(etapa)) await clicar(s.page, "#membrosRaiz .cad button", "Voltar"); };
+  await campo("Nome completo", "Lucas Teste Modelo"); await clicar(s.page, "#membrosRaiz .cad button", "Masculino");
+  await campo("Nascimento", "2030-01-01"); await para("nascimento no futuro", /nascimento não pode ser no futuro/, "Nascimento");
+  await campo("Nascimento", "2001-04-09"); await campo("CPF", "111.111.111-11"); await para("CPF inválido", /CPF inválido/, "CPF");
+  await foto(s, "cadastro-cpf", largura);
+  await campo("CPF", ""); await proximo(); await proximo();
+  await campo("Celular", "91 98877"); await para("celular incompleto", /Celular incompleto/, "Celular");
+  await foto(s, "cadastro-celular", largura);
+  await campo("Celular", "91 98877-6655"); await campo("E-mail", "lucas@"); await para("e-mail incompleto", /E-mail incompleto/, "E-mail");
+  await campo("E-mail", "lucas@exemplo.test"); await proximo();
+  await campo("Data de entrada", "2030-01-01"); await para("entrada no futuro", /entrada não pode ser depois de hoje/, "Data de entrada");
+  await campo("Data de entrada", "2020-05-03"); await proximo();
+  ok(await visivel(s.page, "#membrosRaiz .cad button", "Salvar o cadastro"), `${rot}: com tudo certo, chega em Conferir`, await estado());
+  await fim(s, rot);
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -912,9 +940,9 @@ async function voltarLista(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, voltarLista };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, voltarLista, cadastroErros };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista, cadastroErros })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }

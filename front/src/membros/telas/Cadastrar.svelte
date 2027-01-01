@@ -14,6 +14,7 @@
   import Aviso from "../../comum/Aviso.svelte";
   import Estado from "../../comum/Estado.svelte";
   import { ir, escopo, departamentos, congregacoesDoCadastro, lerContadores, ehDepartamento, presoNaCongregacao, MATRICULAS_TRAVADAS } from "../estado.svelte";
+  import { hojeIso } from "../../comum/arrolamento";
   import { cadastro, limparRascunho } from "../rascunho.svelte";
   import { sugerirDepartamento } from "../departamento";
   import { ESCOLARIDADE, ESTADO_CIVIL } from "../rotulos";
@@ -90,18 +91,24 @@
     if (i === 0) {
       if (r.nome.trim().length < 3) return "Escreva o nome completo.";
       if (!r.dataNascimento) return "Informe a data de nascimento.";
+      if (r.dataNascimento > hojeIso()) return "A data de nascimento não pode ser no futuro.";
       if (!r.sexo) return "Escolha o sexo.";
+      if (conf?.cpf?.situacao === "INVALIDO") return "CPF inválido: confira os 11 números, ou deixe em branco.";
       if (cpfRepetido) return "Este CPF já está em outra ficha: abra a ficha que já existe.";
       const nome = repetidoDe(["nome"])[0];
       if (nome) return nome.mensagem;
     }
     if (i === 2) {
+      // as réguas do servidor (shared/dadosUnicos.js): o erro aparece na etapa em que se digita, não só ao salvar (#106)
+      if (r.telefone.trim() && r.telefone.replace(/\D/g, "").length < 10) return "Celular incompleto: escreva com o DDD (10 ou 11 números), ou deixe em branco.";
+      if (r.email.trim() && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(r.email.trim())) return "E-mail incompleto: confira (nome@exemplo.com), ou deixe em branco.";
       const contato = repetidoDe(["telefone", "email"])[0];
       if (contato) return contato.mensagem;
     }
     if (i === 3) {
       if (!r.congregacaoId) return "Escolha a congregação.";
       if (membro && !r.dataAdmissao) return "Informe a data de entrada.";
+      if (membro && r.dataAdmissao > hojeIso()) return "A data de entrada não pode ser depois de hoje.";
     }
     return "";
   }

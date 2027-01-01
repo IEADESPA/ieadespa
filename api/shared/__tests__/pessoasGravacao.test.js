@@ -1149,6 +1149,34 @@ describe("o celular do cadastro completo: a régua de todos os caminhos", () => 
   });
 });
 
+// #106 (01/01/2027): o cadastro completo gravava o e-mail malformado ("lucas@"), que os outros caminhos recusam; sem um e-mail de verdade, a pessoa não recebe
+// o código para criar a senha.
+describe("o e-mail do cadastro completo: a régua dos outros caminhos", () => {
+  const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
+  beforeEach(() => { mockCargo = null; });
+  test("malformado: recusa com a frase que diz o que fazer, sem gravar", async () => {
+    for (const email of ["lucas@", "lucas", "lucas@exemplo", "a b@exemplo.org", "a@b@exemplo.org"]) {
+      mockConsultas = [];
+      const r = await chamar("POST", { token: local(), corpo: corpoFicha({ email }) });
+      expect([email, r.body]).toEqual([email, { sucesso: false, mensagem: "E-mail inválido: confira se está completo (nome@exemplo.com)." }]);
+      expect(gravacoes()).toHaveLength(0);
+    }
+  });
+  test("certo, com espaço em volta: grava sem os espaços; vazio: grava sem e-mail", async () => {
+    await chamar("POST", { token: local(), corpo: corpoFicha({ email: " lucas@exemplo.org " }) });
+    expect(gravacoes()[0].entradas.email).toBe("lucas@exemplo.org");
+    mockConsultas = [];
+    await chamar("POST", { token: local(), corpo: corpoFicha({ email: "" }) });
+    expect(gravacoes()[0].entradas.email).toBeNull();
+  });
+  test("o malformado que já está na ficha: fica como está e não impede de salvar o resto", async () => {
+    regrasDaFicha(fichaNoBanco({ EmailAnterior: "antigo@" }));
+    const r = await chamar("POST", { token: local(), corpo: corpoFicha({ email: "antigo@" }) });
+    expect(r.body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.email).toBe("antigo@");
+  });
+});
+
 // 28/12/2026: a data de entrada que já está na ficha. Fora da Secretaria Geral, a ficha inteira também não a apaga (nem deixando o campo de fora) nem a troca
 // por outra, anterior ou mais tarde (#198, decisão dele de 30/12/2026); preencher a vazia continua podendo (os membros da planilha podem vir sem ela).
 describe("a data de entrada que já está na ficha", () => {

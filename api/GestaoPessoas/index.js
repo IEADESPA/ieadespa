@@ -616,7 +616,14 @@ module.exports = async function (context, req) {
       return;
     }
     const telefoneGravar = celular.valor;
-    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
+    // O e-mail: a régua da ficha campo a campo (#106); o que não muda fica como está, como o celular
+    const emailLido = existia && nivelDoCargo.mesmoEmail(existente.recordset[0].EmailAnterior, email) ? { ok: true, valor: email || null } : dadosUnicos.lerEmail(email);
+    if (!emailLido.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: emailLido.mensagem } };
+      return;
+    }
+    const emailGravar = emailLido.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: emailGravar, telefone: telefoneGravar });
     const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
       congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
     if (repete.bloqueia) {
@@ -800,7 +807,7 @@ module.exports = async function (context, req) {
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
       .input("telefone", sql.NVarChar(20), telefoneGravar)
-      .input("email", sql.NVarChar(150), email || null)
+      .input("email", sql.NVarChar(150), emailGravar)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)
       .input("formaAdmissao", sql.NVarChar(30), formaAdmissao || null)

@@ -29,6 +29,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   verdadeira pela secretaria da congregação.
 - **Abrir uma ficha e voltar não perde mais a busca (#106):** em **Pessoas**, a busca, os filtros, a ordem e a página ficam como estavam quando você
   volta da ficha. Quem sai de Membros e entra de novo começa com a lista inteira.
+- **Cadastro novo: o erro aparece na hora (#106):** em **Cadastrar**, o CPF errado, o celular sem o DDD, o e-mail incompleto e a data no futuro
+  são avisados na própria etapa, e não só no fim, ao salvar. E o e-mail incompleto não entra mais na ficha: sem um e-mail certo, a pessoa não
+  recebe o código para criar a senha.
 
 ## 31/12/2026
 

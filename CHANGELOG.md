@@ -11,7 +11,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   cadastro novo já sugere o departamento certo. Quem está sem a data de nascimento fica onde está, até a secretaria completar a ficha.
 
 - **Departamentos e secretarias (#244):** a Secretaria Geral vê os 8 numa lista em **Configurações**, com as pessoas de cada um e quem
-  lidera, e pode criar outro: o sistema mostra antes quantas pessoas mudariam e guarda o porquê. Quem lidera se põe em **Estrutura ›
+  lidera, e pode criar outro: o sistema mostra antes quantas pessoas mudariam e guarda o porquê. Criou por engano? **Excluir** mostra para
+  onde vai cada pessoa e devolve cada uma ao departamento da idade dela. Quem lidera se põe em **Estrutura ›
   Departamentos**: o dirigente põe o líder local; o pastor de área, o líder da área; e a Secretaria Geral, qualquer um.
 
 - **Relatórios dos departamentos e das secretarias (#194):** o relatório do mês dos 8 (UCADESPA, UMADESPA, USADESPA, UHADESPA,
@@ -27,6 +28,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **Ligar um parente na ficha (#245):** a lista "Qual é o vínculo" aparecia com as opções em branco; agora mostra o nome de cada vínculo e
   diz como escolher.
+
+## 01/01/2027
+
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+
 ## 31/12/2026
 
 - **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)

@@ -210,21 +210,19 @@ async function principal() {
     concessoes: [{ origem: "PROPRIA", permissoes: ["estrutura", "permissoes"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" }] });
   const recusados = [await naGeral(tDavi, kGeral, M.gil), await naGeral(tPastor, kGeral, M.gil), await naGeral(tAri, kGeral, M.gil), await naGeral(GERAL(), kGeral, M.gil)];
   ok(recusados.every((x) => x.status === 403), "o dirigente, o pastor de área, o líder de área e a Geral sem as Permissões não põem o líder geral (403)", recusados.map(resumo));
-  r = await naGeral(semChave, kGeral, M.gil);
-  ok(r.status === 428 && r.body.confirmarCom === "CHAVE", "quem dá os acessos põe só com a chave do aparelho (428 sem ela)", resumo(r));
   r = await naGeral(COM_ACESSOS(), kGeral, M.samuel);
   ok(r.status === 403, "ninguém põe a si mesmo", resumo(r));
   ok(!Number(await escalar("SELECT COUNT(*) FROM EstruturaMandatos WHERE CargoId = @c", { c: kGeral })), "nada gravado até aqui");
   const vagosDaGeral = async () => ((await ESTRUTURA(COM_ACESSOS(), "GET", "vagos")).body.linhas || []).filter((l) => / geral da /.test(l.cargo));
   const vagos = await vagosDaGeral();
   ok(vagos.length === 8 && vagos.every((l) => l.voce && l.acao.tela === "preencher" && l.acao.alvo.lugarTipo === "GLOBAL"), "os cargos vagos da Geral mostram os 8, cada um com o caminho para pôr", vagos.map((l) => [l.cargo, l.acao]));
-  r = await naGeral(COM_ACESSOS(), kGeral, M.gil);
+  r = await naGeral(semChave, kGeral, M.gil);   // a senha basta, sem a chave do aparelho (#320)
   const mGil = r.body.mandatoId;
   ok(r.status === 201 && r.body.termoId === null && r.body.rotulo === "Líder geral da UMADESPA", "quem dá os acessos põe o líder geral da UMADESPA, sem termo de posse", resumo(r));
   r = await naGeral(COM_ACESSOS(), kEbd, M.eva);
   ok(r.status === 201, "e a superintendente geral da EBD", resumo(r));
   const semAChave = await entrar(M.gil);
-  ok(!semAChave.body.token && semAChave.body.segundoFator, "a entrada do líder geral pede a chave do aparelho depois da senha", resumo(semAChave));
+  ok(semAChave.status === 200 && !!semAChave.body.token && !semAChave.body.segundoFator, "a entrada do líder geral é só com a senha (#320)", resumo(semAChave));
   const acesso = async (m) => require(path.join(API, "shared/acessoPeloCargo.js")).lerAcessoDoCargo(pool, m, hoje);
   const tokenDaGeral = async (m) => { const x = await acesso(m); return L.auth.reassinarSessao({ membroId: m, nome: "E2E508", tipo: x.tipo, via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, termosPendentes: [], concessoes: x.concessoes }); };
   const aGil = await acesso(M.gil);

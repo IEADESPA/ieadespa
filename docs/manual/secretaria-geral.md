@@ -70,7 +70,9 @@ ministério", a sua senha, e pronto.
   mudariam antes de criar. Para quem não tem limite, escreva "até 120". O porquê é obrigatório e fica guardado. Exemplo: "União de
   Adolescentes", de 12 a 17 anos, tira essas idades da Mocidade, que fica de 18 a 30.
 - **Coral, casais, louvor e banda não são departamento:** juntam gente de vários. O sistema recusa.
-- **Os 8 não se excluem.** O que foi criado por engano se exclui na lista, enquanto não tiver ninguém. O nome se muda em
+- **Os 8 não se excluem.** O que foi criado por engano se exclui na lista, enquanto não tiver líder, quem serve, relatório nem
+  dinheiro. Toque em **Excluir**: o sistema mostra para onde vai cada pessoa. Escreva o porquê e confirme; cada uma volta para o
+  departamento da idade dela. Quem não tem a data de nascimento volta para o de antes, ou fica sem departamento. O nome se muda em
   **Estrutura › Catálogos**.
 - **O departamento criado** já tem os cargos (líder local, de área e geral) e o centro de custo, mas ainda não tem relatório do mês.
 

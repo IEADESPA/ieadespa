@@ -5,7 +5,7 @@ let mockConsultas = [];
 let mockImportando = false;
 jest.mock("../db", () => {
   const responder = (texto) => {
-    if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
+    if (/sp_getapplock/.test(texto)) return [{ rc: 0, resultado: 0 }];
     if (/FROM ImportacoesMembros/.test(texto)) return mockImportando ? [{ ha: 1 }] : [];
     if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\)/.test(texto)) return [{ CongregacaoId: 7, Nome: "Monte Sião Teste", Numero: 12, AreaId: 1, Ativa: true }, { CongregacaoId: 8, Nome: "Vila Nova Teste", Numero: 13, AreaId: 1, Ativa: true }];
     if (/FROM Congregacoes c/.test(texto)) return [{ CongregacaoId: 7, Nome: "Monte Sião Teste", Numero: 12, AreaId: 1 }];

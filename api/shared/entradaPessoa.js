@@ -87,10 +87,18 @@ async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar =
   return { body, cookie };
 }
 
-// Quantas mudanças de congregação (fechar, mudar de área) já valeram. Espera a que está sendo gravada agora.
+// Quantas mudanças de congregação (fechar, mudar de área) já valeram. A que está sendo gravada não conta, e a entrada NUNCA espera por ela nem falha por causa
+// dela (a senha certa sempre entra): a leitura que falha ou passa de 1 s devolve null. Quem entra no meio de uma mudança é conferido por ela, logo depois de
+// gravada (shared/estruturaMudancasDb.js, conferirQuemEntrou).
+const ESPERA_MAXIMA_MS = 1000;
+const noMaximo = (promessa) => {
+  let relogio;
+  const limite = new Promise((pronto) => { relogio = setTimeout(pronto, ESPERA_MAXIMA_MS, null); });
+  return Promise.race([promessa.catch(() => null), limite]).finally(() => clearTimeout(relogio));
+};
 const MUDANCAS_QUE_VALERAM = `IF OBJECT_ID(N'dbo.EstruturaMudancas', N'U') IS NULL SELECT 0 AS n
-  ELSE SELECT COUNT(AplicadaEm) AS n FROM EstruturaMudancas WITH (READCOMMITTEDLOCK)`;
-const mudancasQueValeram = async (pool) => Number(((await pool.request().query(MUDANCAS_QUE_VALERAM)).recordset[0] || {}).n || 0);
+  ELSE SELECT COUNT(AplicadaEm) AS n FROM EstruturaMudancas`;
+const mudancasQueValeram = (pool) => noMaximo(pool.request().query(MUDANCAS_QUE_VALERAM).then((r) => Number((r.recordset[0] || {}).n || 0)));
 
 // Depois da senha certa: a sessão, sempre (só a medida cautelar barra). O aviso do aparelho novo nunca impede a entrada. Devolve { body, cookie }.
 // #370: se uma congregação fechou ou mudou de área durante a entrada, a sessão se refaz com o que vale agora.
@@ -109,8 +117,8 @@ async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
     if (suspenso) return { body: { sucesso: false, mensagem: MENSAGEM_SUSPENSO }, cookie: null };
     resultado = await concluir(pool, req, pessoa, cargo, { fator: { via: "SENHA", em: Date.now() }, lembrar });
     const agora = await mudancasQueValeram(pool);
-    if (agora === antes || vez === 3) break;
-    await auth.encerrarSessao(pool, sql, resultado.body.token);
+    if (agora === null || agora === antes || vez === 3) break;
+    await noMaximo(auth.encerrarSessao(pool, sql, resultado.body.token));   // este bilhete ainda não saiu daqui: não deu para encerrar, ninguém o usa
     antes = agora;
   }
   await avisarSeNovo(pool, req, resultado.body.token);

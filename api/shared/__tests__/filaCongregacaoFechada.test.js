@@ -68,10 +68,8 @@ describe("o cadastro de uma congregação fechada", () => {
   });
 });
 
-describe("o fechamento", () => {
-  const HOJE = "2027-02-10";
-  const banco = (texto) => {
-    if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
+const bancoDoFechamento = (texto) => {
+    if (/sp_getapplock/.test(texto)) return [{ rc: 0, resultado: 0 }];
     if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\)/.test(texto)) return [{ CongregacaoId: 7, Nome: "Monte Sião Teste", Numero: 12, AreaId: 1, Ativa: true }, { CongregacaoId: 8, Nome: "Vila Nova Teste", Numero: 13, AreaId: 1, Ativa: true }];
     if (/AS Cadastros FROM PreCadastros/.test(texto)) return [{ Cadastros: 3 }];
     if (/FROM Congregacoes c/.test(texto)) return [{ CongregacaoId: 7, Nome: "Monte Sião Teste", Numero: 12, AreaId: 1 }];
@@ -79,6 +77,58 @@ describe("o fechamento", () => {
     if (/DECLARE @movidos/.test(texto)) return [{ Pessoas: 4, Membros: 3, Pontos: 0, Cargos: 0, Acessos: 0, Transferencias: 0, Pedidos: 0, Cultos: 0, Bairros: 0, Cadastros: 2, CadastrosIds: "[41,42]" }];
     return [];
   };
+describe("a volta ao rol numa congregação fechada (#78)", () => {
+  const volta = require("../voltaRol");
+  const visao = { membroId: 9, permissoes: ["pessoas"], nivel: "GLOBAL", escopoCongregacoes: "TODAS" };
+  const LINHA_VOLTA = { PreCadastroId: 5, Versao: "10", CongregacaoId: 7, CongregacaoNome: "Monte Sião Teste", CongregacaoAtiva: false, Situacao: "CORRECAO", Pendencias: "CPF_REPETIDO", MembroIdRepetido: 31, RepetidoStatus: "DESLIGADO" };
+  const voltar = (extra = {}, linhas = [LINHA_VOLTA]) => { let n = 0; return volta.voltar(pool, visao, { id: 5, versao: "10", papel: "GERAL", por: 9, hoje: "2027-01-02", lerPreCadastro: async () => linhas[Math.min(n++, linhas.length - 1)], ...extra }); };
+  const TRAVADA = /FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/;
+  const banco = (abertas) => (texto, inp) => (/sp_getapplock/.test(texto) ? [{ resultado: 0 }]
+    : TRAVADA.test(texto) ? (abertas.includes(inp.id) ? [{ CongregacaoId: inp.id, Nome: "Aberta Teste" }] : [])
+      : /FROM MembroReferencia m/.test(texto) ? [{ MembroId: 31, Nome: "Pessoa Teste", Status: "DESLIGADO", CongregacaoId: 7, Disciplina: 0 }] : /UPDATE m SET Status/.test(texto) ? [{}] : []);
+  test("sem escolher outra: recusada com o recado, antes de travar a pessoa", async () => {
+    mockResponder = banco([8]);
+    expect(await voltar()).toEqual({ ok: false, conflito: true, mensagem: regras.MSG.CONGREGACAO_FECHADA });
+    expect(achar(/UPDATE m SET Status/)).toBe(-1);
+    expect(achar(/sp_getapplock/)).toBe(-1);
+  });
+  test("escolhida uma aberta: a congregação é travada antes da pessoa, do cadastro e da ficha, e a pessoa volta nela", async () => {
+    mockResponder = banco([8]);
+    expect(await voltar({ congregacaoId: 8 })).toMatchObject({ ok: true, matricula: 31 });
+    const ordem = [TRAVADA, /sp_getapplock/, /FROM PreCadastros WITH \(UPDLOCK, HOLDLOCK\)/, /FROM MembroReferencia m WITH/].map(achar);
+    expect(ordem.every((x) => x > -1)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    expect(mockConsultas[achar(/UPDATE m SET Status/)].inputs.c).toBe(8);
+    expect(mockConsultas[achar(/UPDATE PreCadastros SET Situacao = N'ACEITO'/)].inputs.c).toBe(8);
+  });
+  test("o fechamento passou o cadastro para outra no meio: a tela se atualiza, sem gravar", async () => {
+    mockResponder = banco([8]);
+    expect(await voltar({}, [LINHA_VOLTA, { ...LINHA_VOLTA, CongregacaoId: 8, CongregacaoAtiva: true }])).toEqual({ ok: false, conflito: true, mensagem: volta.MSG.MUDOU });
+    expect(achar(/UPDATE m SET Status/)).toBe(-1);
+  });
+  test("a prévia diz se a congregação fechou", async () => {
+    mockResponder = banco([8]);
+    expect((await volta.lerVolta(pool, visao, LINHA_VOLTA, "2027-01-02")).volta.fechada).toBe(true);
+    expect((await volta.lerVolta(pool, visao, { ...LINHA_VOLTA, CongregacaoAtiva: true }, "2027-01-02")).volta.fechada).toBe(false);
+  });
+});
+
+describe("o fechamento", () => {
+  const HOJE = "2027-02-10", banco = bancoDoFechamento;
+  test("fechar entra na fila das mudanças de congregação antes de qualquer outra trava; ocupada, pede para tentar de novo", async () => {
+    mockResponder = banco;
+    const pedir = () => mudancas.marcarFechamento(pool, { membroId: 9, sid: "s" }, "7", { recebeId: 8, em: HOJE, senha: "senha-de-mentira" }, HOJE);
+    await pedir();
+    const travas = mockConsultas.filter((c) => c.tx && /sp_getapplock/.test(c.sql));
+    expect(travas[0].inputs.recurso).toBe("congregacoes-mudancas");
+    expect(mockConsultas.findIndex((c) => c === travas[0])).toBeLessThan(achar(CONG));
+    mockResponder = (texto) => (/sp_getapplock/.test(texto) ? [{ rc: 0, resultado: -1 }] : banco(texto));
+    mockConsultas = [];
+    const r = await pedir();
+    expect(r.erro.status).toBe(409);
+    expect(r.erro.body.mensagem).toMatch(/Tente de novo/);
+    expect(achar(/UPDATE |INSERT /)).toBe(-1);
+  });
   test("quem espera na Fila passa para a que recebe, antes das pessoas do rol; a trilha diz quais", async () => {
     mockResponder = banco;
     const r = await mudancas.marcarFechamento(pool, { membroId: 9, sid: "s" }, "7", { recebeId: 8, em: HOJE, senha: "senha-de-mentira" }, HOJE);
@@ -119,6 +169,38 @@ describe("a entrada que cruza com um fechamento", () => {
   test("nada mudou no meio: uma sessão só", async () => {
     const { r, abertas, encerradas } = await entrar([4, 4]);
     expect([r.body.sucesso, abertas, encerradas.length]).toEqual([true, 1, 0]);
+  });
+  test("a leitura nunca espera quem está gravando o fechamento", async () => {
+    await entrar([4, 4]);
+    const lidas = mockConsultas.filter((c) => /COUNT\(AplicadaEm\)/.test(c.sql));
+    expect(lidas).toHaveLength(2);
+    for (const c of lidas) expect(c.sql).not.toMatch(/READCOMMITTEDLOCK|HOLDLOCK|UPDLOCK/);
+  });
+  test("a leitura falhou: a pessoa entra do mesmo jeito, com uma sessão só", async () => {
+    let sessoes = 0;
+    mockResponder = (texto) => { if (/COUNT\(AplicadaEm\)/.test(texto)) throw new Error("fora do ar"); return /INSERT INTO SessoesAtivas/.test(texto) ? [{ SessaoId: `00000000-0000-4000-8000-00000000000${++sessoes}` }] : []; };
+    const r = await aposSenha(pool, { headers: {} }, { membroId: 31, nome: "Pessoa Teste" });
+    expect([r.body.sucesso, sessoes]).toEqual([true, 1]);
+  });
+  test("a leitura demora: a pessoa entra sem esperar por ela", async () => {
+    mockResponder = (texto) => (/COUNT\(AplicadaEm\)/.test(texto) ? new Promise(() => {}) : /INSERT INTO SessoesAtivas/.test(texto) ? [{ SessaoId: "00000000-0000-4000-8000-000000000001" }] : []);
+    const ini = Date.now();
+    const r = await aposSenha(pool, { headers: {} }, { membroId: 31, nome: "Pessoa Teste" });
+    expect(r.body.sucesso).toBe(true);
+    expect(Date.now() - ini).toBeLessThan(4000);
+  });
+  test("o fechamento confere de novo, depois de gravar, quem entrou no meio: só as sessões de quem alcançava a que fechou", async () => {
+    mockResponder = (texto) => (/WITH alcances/.test(texto) ? [{ MembroId: 31 }, { MembroId: 32 }] : bancoDoFechamento(texto));
+    const r = await mudancas.marcarFechamento(pool, { membroId: 9, sid: "00000000-0000-4000-8000-000000000009" }, "7", { recebeId: 8, em: "2027-02-10", senha: "senha-de-mentira" }, "2027-02-10");
+    expect(r.body).toMatchObject({ aplicada: true });
+    const depois = mockConsultas.slice(achar(/^COMMIT$/)).filter((c) => /UPDATE SessoesAtivas SET Encerrada/.test(c.sql));
+    expect(depois).toHaveLength(1);
+    expect(depois[0].inputs).toMatchObject({ ids: "[31,32]", exceto: "00000000-0000-4000-8000-000000000009" });
+  });
+  test("a conferência de depois falhou: o fechamento já está gravado, e responde como sempre", async () => {
+    mockResponder = (texto) => { if (/UPDATE SessoesAtivas SET Encerrada/.test(texto) && achar(/^COMMIT$/) > -1) throw new Error("fora do ar"); return /WITH alcances/.test(texto) ? [{ MembroId: 31 }] : bancoDoFechamento(texto); };
+    const r = await mudancas.marcarFechamento(pool, { membroId: 9, sid: "s" }, "7", { recebeId: 8, em: "2027-02-10", senha: "senha-de-mentira" }, "2027-02-10");
+    expect(r.status).toBe(201);
   });
   test("mudou: a sessão aberta cai, e a entrada se refaz com o que vale agora", async () => {
     const { r, abertas, encerradas } = await entrar([4, 5, 5]);

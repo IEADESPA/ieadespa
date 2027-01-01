@@ -16,6 +16,7 @@ const R = require("./estruturaIgrejas");
 const { porNoCargo, ordemDaBusca } = require("./estruturaDb");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance, nomeComparavel } = require("./estruturaIgrejasDb");
+const { entrarNaFila, OCUPADA } = require("./congregacaoAberta");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
@@ -125,6 +126,7 @@ async function criarArea(pool, visao, corpo, hoje) {
   try {
     gravada = await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (!(await entrarNaFila(rq))) return recusa(409, OCUPADA);
       // o número: o maior + 1, com a fila (duas "Área nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
       const areas = (await rq().query(`SELECT AreaId, Nome, Numero FROM Areas WITH (UPDLOCK, HOLDLOCK)`)).recordset;
       if (areas.some((a) => nomeComparavel(a.Nome) === nomeComparavel(d.nome))) return recusa(409, JA_EXISTE);

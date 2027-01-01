@@ -25,7 +25,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
 const { porNumero } = require("./ordemCongregacoes");
 const { importacaoEmAndamento, IMPORTANDO } = require("./travaImportacao");
-const { congregacaoAberta } = require("./congregacaoAberta");
+const { congregacaoAberta, entrarNaFila, OCUPADA } = require("./congregacaoAberta");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const E_MEMBRO = "m.SituacaoMembro IN (N'EM_COMUNHAO', N'SEM_COMUNHAO', N'ARROLAMENTO')";
@@ -69,11 +69,12 @@ async function marcar(rq, { tipo, congregacaoId, areaDeId, areaId = null, recebe
 // ---------- valer: mudar de área ----------
 // mu = { mudancaId, congregacaoId, areaDeId, areaId, em, porMembroId }; `exceto` = a sessão de quem fez na hora (a rotina não tem)
 // Na transação, um pedido por vez (a issue #197: o mssql 12 recusa o 2º pedido em paralelo, e o Promise.all daqui deixou a transação aberta na produção).
-async function aplicarArea(t, mu, { exceto, via }) {
+async function aplicarArea(t, mu, hoje, { exceto, via }) {
   const rq = () => new sql.Request(t);
   const cong = await congregacaoAberta(rq, mu.congregacaoId, { travar: true });
   const area = (await rq().input("a", sql.Int, mu.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0] || null;
   if (!cong || !area) return naoAplicada(t, mu, !cong ? "A congregação não está mais aberta." : "A área não está mais ativa.");
+  const alcancavam = await quemAlcanca(rq, mu.congregacaoId, hoje);   // o pastor da área de antes
   await moverDeArea(rq, [mu.congregacaoId], mu.areaId, mu.em);
   const resultado = { aplicada: true, areaDe: cong.AreaNome || null, area: area.Nome };
   await rq().input("id", sql.Int, mu.mudancaId).input("res", sql.NVarChar(2000), JSON.stringify(resultado))
@@ -82,7 +83,7 @@ async function aplicarArea(t, mu, { exceto, via }) {
     dadosAntes: { areaId: cong.AreaId || null }, dadosDepois: { mudancaId: mu.mudancaId, areaId: mu.areaId, desde: mu.em, via } });
   // o escopo vai no bilhete pelo nome das congregações: o pastor da área antiga deixa de ver, o da nova passa a ver
   const sessoesEncerradas = await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto });
-  return { aplicada: true, tipo: "AREA", sessoesEncerradas };
+  return { aplicada: true, tipo: "AREA", sessoesEncerradas, alcancavam };
 }
 
 // a mudança que não pôde valer (a congregação ou a área deixou de existir no caminho): sai da fila, com o porquê, e fica na trilha
@@ -119,7 +120,7 @@ async function aplicarFechamento(t, mu, hoje, { exceto, via }) {
   const x = lados.find((c) => c.CongregacaoId === mu.congregacaoId), y = lados.find((c) => c.CongregacaoId === mu.recebeId);
   if (!x || !x.Ativa) return naoAplicada(t, mu, "A congregação não está mais aberta.");
   if (!y || !y.Ativa) return naoAplicada(t, mu, "A congregação que ia receber não está mais aberta.");
-  const alcancam = await quemAlcanca(rq, mu.congregacaoId, hoje);   // antes de os cargos dela acabarem e de os pontos de culto passarem
+  const alcancavam = await quemAlcanca(rq, mu.congregacaoId, hoje);   // antes de os cargos dela acabarem e de os pontos de culto passarem
   const r = await rq().input("x", sql.Int, mu.congregacaoId).input("y", sql.Int, mu.recebeId).input("d", sql.Date, mu.em).input("por", sql.Int, mu.porMembroId)
     .input("mu", sql.Int, mu.mudancaId).input("motivo", sql.NVarChar(500), MOTIVO_DO_FECHAMENTO).query(`
       DECLARE @movidos TABLE (MembroId INT PRIMARY KEY);
@@ -178,8 +179,16 @@ async function aplicarFechamento(t, mu, hoje, { exceto, via }) {
       nomeDoPassado: R.nomeDoPassado({ nome: x.Nome, numero: num(x.Numero), fechadaEm: mu.em }), ...resultado,
       ...(n.Cadastros ? { cadastrosDaFila: JSON.parse(n.CadastrosIds) } : {}) } });
   // os cargos dela acabaram: quem os tinha perde o acesso NA HORA (o bilhete levava a concessão). Quem não a alcança continua trabalhando
-  const sessoesEncerradas = await auth.revogarSessoesDosMembros({ request: rq }, sql, alcancam, { exceto });
-  return { ...resultado, tipo: "FECHAR", sessoesEncerradas, pedidosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome, RespondidoPor: mu.porMembroId })) };
+  const sessoesEncerradas = await auth.revogarSessoesDosMembros({ request: rq }, sql, alcancavam, { exceto });
+  return { ...resultado, tipo: "FECHAR", sessoesEncerradas, alcancavam, pedidosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome, RespondidoPor: mu.porMembroId })) };
+}
+// Depois de gravado: quem entrou ENQUANTO a mudança gravava leu o alcance de antes (a entrada nunca espera por ela: shared/entradaPessoa.js). As sessões de
+// quem alcançava a congregação caem de novo; as das outras pessoas nem são olhadas. A mudança já vale: uma falha aqui só vai para o log.
+async function conferirQuemEntrou(pool, feito, exceto) {
+  if (!feito || !feito.alcancavam) return;
+  try { await auth.revogarSessoesDosMembros(pool, sql, feito.alcancavam, { exceto }); } catch (e) {
+    console.error("[estruturaMudancasDb] as sessões abertas durante a mudança não foram conferidas:", e && e.message);
+  }
 }
 // quem pediu uma mudança (o endereço ou o culto) à que fechou fica sabendo, e o aviso sai do sino da Geral; depois de gravado, e só do que valeu
 async function avisarPedidosRecusados(pool, feito) {
@@ -198,15 +207,17 @@ async function aplicarMudancas(pool, hoje, { log } = {}) {
       porMembroId: x.PorMembroId };
     try {
       const feito = await naTransacao(pool, async (t) => {
-        // a importação em andamento: o fechamento continua marcado, e a rotina do dia seguinte o aplica
+        // outra mudança ou a importação em andamento: esta continua marcada, e a rotina do dia seguinte a aplica
+        if (!(await entrarNaFila(() => new sql.Request(t)))) return { esperou: true };
         if (mu.tipo === "FECHAR" && await importacaoEmAndamento(() => new sql.Request(t))) return { esperou: true };
         const ainda = (await new sql.Request(t).input("id", sql.Int, mu.mudancaId)
           .query(`SELECT MudancaId FROM EstruturaMudancas WITH (UPDLOCK, ROWLOCK) WHERE MudancaId = @id AND AplicadaEm IS NULL`)).recordset[0];
         if (!ainda) return { pulada: true };   // desmarcada ou já valendo
-        return mu.tipo === "AREA" ? aplicarArea(t, mu, { via: "ROTINA" }) : aplicarFechamento(t, mu, hoje, { via: "ROTINA" });
+        return mu.tipo === "AREA" ? aplicarArea(t, mu, hoje, { via: "ROTINA" }) : aplicarFechamento(t, mu, hoje, { via: "ROTINA" });
       });
       if (feito.esperou) resumo.esperam += 1;
       if (feito.pulada || feito.esperou) continue;
+      await conferirQuemEntrou(pool, feito);
       await avisarPedidosRecusados(pool, feito);
       if (!feito.aplicada) resumo.naoAplicadas += 1;
       else if (feito.tipo === "AREA") resumo.areas += 1;
@@ -247,9 +258,11 @@ async function marcarMudanca(pool, visao, idRota, corpo, hoje) {
   const conferida = await confirmarCredencial(pool, visao.membroId, corpo.senha);
   if (!conferida.ok) return { erro: respostaDaRecusa(conferida.motivo) };
   const d = v.dados;
+  let feito = null;
   try {
-    return await naTransacao(pool, async (t) => {
+    const r = await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (!(await entrarNaFila(rq))) return recusa(409, OCUPADA);
       const cong = await congregacaoAberta(rq, id, { travar: true });
       if (!cong) return NAO_ACHOU;
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
@@ -259,13 +272,14 @@ async function marcarMudanca(pool, visao, idRota, corpo, hoje) {
       const mudancaId = await marcar(rq, { tipo: "AREA", congregacaoId: id, areaDeId: cong.AreaId, areaId: area.AreaId, em: d.desde, motivo: d.motivo, por: visao.membroId });
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "MUDANCA_DE_AREA_MARCADA", usuarioId: visao.membroId || null,
         dadosDepois: { mudancaId, areaDeId: cong.AreaId || null, areaId: area.AreaId, desde: d.desde, motivo: d.motivo, via: conferida.via, ...(antes ? { substituiu: antes } : {}) } });
-      let feito = null;
       if (d.desde === hoje) {
         feito = await aplicarArea(t, { mudancaId, congregacaoId: id, areaDeId: cong.AreaId, areaId: area.AreaId, em: hoje, porMembroId: visao.membroId },
-          { exceto: visao.sid, via: "NA_HORA" });
+          hoje, { exceto: visao.sid, via: "NA_HORA" });
       }
       return { status: 201, body: { sucesso: true, mudancaId, aplicada: !!(feito && feito.aplicada), congregacao: cong.Nome, area: area.Nome, desde: d.desde } };
     });
+    if (!r.erro) await conferirQuemEntrou(pool, feito, visao.sid);
+    return r;
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, MAIS_DE_UMA);
     throw e;
@@ -328,6 +342,7 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
   try {
     const r = await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (!(await entrarNaFila(rq))) return recusa(409, OCUPADA);
       if (d.em === hoje && await importacaoEmAndamento(rq)) return recusa(409, IMPORTANDO);
       const lados = (await rq().input("x", sql.Int, id).input("y", sql.Int, d.recebeId).query(`
         SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId IN (@x, @y)`)).recordset;
@@ -354,7 +369,7 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
       if (feito && feito.aplicada) Object.assign(body, { pessoas: feito.pessoas, membros: feito.membros, pontos: feito.pontos, cargos: feito.cargos });
       return { status: 201, body };
     });
-    if (!r.erro) await avisarPedidosRecusados(pool, feito);
+    if (!r.erro) { await conferirQuemEntrou(pool, feito, visao.sid); await avisarPedidosRecusados(pool, feito); }
     return r;
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, MAIS_DE_UMA);

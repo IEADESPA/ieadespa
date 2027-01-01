@@ -91,7 +91,8 @@ describe("o \"Cadastrar\" (GestaoPessoas)", () => {
   beforeEach(() => {
     // a situação no rol conferida no catálogo (acesso parte 3): ATIVO existe e está ativa
     quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
-    quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Vila Nova" }]);
+    quando(/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, [{ Nome: "Vila Nova", Ativa: true }]);
+    quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Vila Nova" }]);   // aberta (#370)
     quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => [linhaFicha(i.id)]);
   });
   test("TRAVADA, matrícula gerada: 409 com a mensagem, sem gerar o número nem gravar", async () => {
@@ -115,7 +116,8 @@ describe("o \"Cadastrar\" (GestaoPessoas)", () => {
     expect(rodou(/INSERT INTO MembroReferencia/)).toHaveLength(0);
   });
   test("TRAVADA, destino fora do escopo: o 403 de sempre vem antes (a trava não muda quem pode)", async () => {
-    quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Outra Congregação" }]);
+    quando(/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, [{ Nome: "Outra Congregação", Ativa: true }]);
+    quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Vila Nova" }]);   // aberta (#370)
     mockRegras.reverse();   // a congregação de fora vence a regra do beforeEach
     const r = await chamar(hPessoas, { corpo: novo({ gerarMatricula: undefined, membroId: "3" }), token: tokenLocal() });
     expect(r.status).toBe(403);
@@ -320,7 +322,8 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
     beforeEach(() => {
       mockLiberadas = true;
       quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
-      quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Vila Nova" }]);
+      quando(/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, [{ Nome: "Vila Nova", Ativa: true }]);
+      quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Vila Nova" }]);   // aberta (#370)
       quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => [linhaFicha(i.id)]);
       numerosEmSequencia();
     });
@@ -470,7 +473,8 @@ describe("#149: a matrícula digitada de pessoa nova nunca grava por cima de out
   beforeEach(() => {
     mockLiberadas = true;
     quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
-    quando(/SELECT TOP 1 Nome FROM Congregacoes/, [{ Nome: "Vila Nova" }]);
+    quando(/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, [{ Nome: "Vila Nova", Ativa: true }]);
+    quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Vila Nova" }]);   // aberta (#370)
     quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => [linhaFicha(i.id)]);
   });
   test("pessoa nova com a matrícula que já é de outra ficha: 409 com a mensagem, nada gravado (nem o UPDATE da outra ficha)", async () => {

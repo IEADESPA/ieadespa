@@ -2,7 +2,8 @@
 // Prova: ao fechar, quem está na Fila dela passa para a que recebe (o resolvido fica onde estava) e a tela diz quantos são; o cadastro que ainda está numa
 // congregação fechada não entra, com o recado, e a Geral escolhe outra; a importação com a prévia antiga deixa de fora quem é da que fechou; não se dá nem se
 // renova acesso de cargo em congregação fechada; no fechamento, a sessão de quem só tem cargo ou delegação vencidos fica; quem entra enquanto ela fecha entra
-// com o que alcança depois; e tudo isso ao mesmo tempo, sem erro, sem trava cruzada e sem ninguém na que fechou.
+// com o que alcança depois, sem esperar o fechamento; e tudo isso ao mesmo tempo, sem erro, sem trava cruzada e sem ninguém na que fechou. A volta ao rol
+// (#78) e o cadastro direto também não põem ninguém na que fechou; e fechar, reabrir, abrir nova e mudar de área no mesmo instante não se cruzam.
 // `BASE=<cenario> bash rodar.sh roteiro e2e-370-fila-congregacao-fechada.js` (SO=1,2...: só essas partes).
 process.env.AUTH_SECRET = "segredo-da-fila-congregacao-fechada-" + "x".repeat(24);
 const crypto = require("crypto");
@@ -33,11 +34,32 @@ const daFila = (acao, id, corpo, token) => chamarRota("PreCadastros/index.js", {
 const darAcesso = (m, papel, c, extra = {}) => chamarRota("GestaoLideranca/index.js", { metodo: "POST", token: L.GERAL(GERAL, ["permissoes"]), binding: {},
   corpo: { membroId: m, papelId: papel, escopoTipo: "CONGREGACAO", escopoId: c, ...extra } });
 
+const RECADO_DIRETO = "Esta congregação fechou. Escolha outra.";
+const voltaDe = (id, corpo = { filhos: [] }, token = L.GERAL(GERAL, ["pessoas"])) => chamarRota("PreCadastros/index.js", { metodo: "POST", token, binding: { acao: "volta", id: String(id) }, corpo });
+const direto = (corpo, token = L.GERAL(GERAL, ["pessoas"])) => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token, binding: {}, corpo });
+const novoDireto = (n, c) => direto({ gerarMatricula: true, nome: `Direta ${letras(n)} Exemplo`, congregacaoId: c, dataNascimento: "1985-02-03", sexo: "F", estadoCivil: "SOLTEIRO", status: "ATIVO" });
+
 // ---------- os processos filhos: cada um com a conexão dele ----------
 const ATOS = {
+  volta: async (_p, { id, c }) => { const r = await voltaDe(id, { filhos: [], ...(c ? { congregacaoId: c } : {}) }); return [r.status, r.body.sucesso ? "VOLTOU" : r.body.mensagem]; },
+  direto: async (_p, { n, c }) => { const r = await novoDireto(n, c); return [r.status, r.body.sucesso ? "CADASTROU" : r.body.mensagem]; },
+  reabrir: async (p, { x, area, bairro }) => { const r = await A("estruturaReabrirDb").reabrir(p, visaoGeral(), String(x), { areaId: area, em: L.hojeBr(), endereco: "Rua de Teste, 1", bairroId: bairro, motivo: "Voltou", senha: SENHA }, L.hojeBr()); return r.erro ? [r.erro.status, r.erro.body.mensagem] : [r.status]; },
+  nova: async (p, { n, area, bairro }) => { const r = await A("estruturaIgrejasDb").criarCongregacao(p, visaoGeral(), { nome: `Nova ${letras(n)} ${T}`, areaId: area, abertaEm: L.hojeBr(), bairroId: bairro, senha: SENHA }, L.hojeBr()); return r.erro ? [r.erro.status, r.erro.body.mensagem] : [r.status]; },
+  mudar: async (p, { x, area }) => { const r = await A("estruturaMudancasDb").marcarMudanca(p, visaoGeral(), String(x), { areaId: area, desde: L.hojeBr(), motivo: "Mudança de teste", senha: SENHA }, L.hojeBr()); return r.erro ? [r.erro.status, r.erro.body.mensagem] : [r.status]; },
+  // várias pessoas, uma depois da outra, pela porta de verdade (a matrícula e a senha certa)
+  turma: async (_p, { ms }) => {
+    const saidas = [];
+    for (const m of ms) {
+      const ini = Date.now();
+      const r = await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: String(m), senha: SENHA }, headers: { "x-forwarded-for": `10.1.${m % 250}.${Math.floor(Math.random() * 250)}` } });
+      const s = r.body && r.body.token ? L.auth.getSessao(r.body.token) : null;
+      saidas.push({ m, ms: Date.now() - ini, sid: s && s.sid, escopo: s && s.escopoCongregacoes, recusa: s ? undefined : [r.status, r.body && r.body.mensagem] });
+    }
+    return saidas;
+  },
   fechar: async (p, { x, y, segura }) => {
     // `segura`: o fechamento demora a confirmar
-    if (segura) { const auth = L.auth, de = auth.revogarSessoesDosMembros; auth.revogarSessoesDosMembros = async (...a) => { const r = await de(...a); await dorme(segura); return r; }; }
+    if (segura) { const auth = L.auth, de = auth.revogarSessoesDosMembros; let ja = false; auth.revogarSessoesDosMembros = async (...a) => { const r = await de(...a); if (!ja) { ja = true; await dorme(segura); } return r; }; }
     return (await fechar(p, x, y, L.hojeBr())).status;
   },
   site: async (p, { n, c }) => { const r = await doSite(p, n, c); return r.congregacaoInvalida ? "INVALIDA" : r.id; },
@@ -59,8 +81,8 @@ const ATOS = {
 async function filho() {
   const s = JSON.parse(process.argv[3]);
   const p = await L.obterPool(); await q("SELECT 1 AS x");
-  for (const m of ["estruturaMudancasDb", "preCadastroDb", "entradaPessoa"]) A(m);
-  require(path.join(L.API, "GestaoLideranca/index.js")); require(path.join(L.API, "PreCadastros/index.js"));
+  for (const m of ["estruturaMudancasDb", "estruturaReabrirDb", "estruturaIgrejasDb", "preCadastroDb", "entradaPessoa"]) A(m);
+  for (const r of ["GestaoLideranca", "PreCadastros", "GestaoPessoas", "AuthEntrar"]) require(path.join(L.API, r, "index.js"));
   const falta = s.t0 - Date.now(); if (falta > 0) await dorme(falta);
   let saida; const ini = Date.now();
   try { saida = { r: await ATOS[s.ato](p, s.a) }; } catch (e) { saida = { erro: `${e.number || e.code || ""} ${e.message}`.slice(0, 260) }; }
@@ -265,6 +287,104 @@ async function principal() {
       const e = r[9].r;
       ok(!e || !JSON.stringify(e.escopo).includes(`Corrida ${volta} ${T}"`) || !!(await escalar("SELECT CAST(Encerrada AS INT) FROM SessoesAtivas WHERE SessaoId = @s", { s: e.sid })), `volta ${volta}: a sessão de quem entrou no meio não leva a que fechou`, r[9]);
       console.log("   ", JSON.stringify(r.map((k) => [k.ato, k.r && k.r.sid ? "ok" : k.r || k.erro, k.ms])));
+    }
+  });
+  const encerrada = async (sid) => !!(await escalar("SELECT CAST(Encerrada AS INT) FROM SessoesAtivas WHERE SessaoId = @s", { s: sid }));
+  const lider = (m, c) => q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (@m, @p, 'CONGREGACAO', @c)", { m, p: papel, c });
+
+  await parte("8", "a senha certa entra sem esperar o fechamento", async () => {
+    const turma = [];
+    for (let i = 0; i < 24; i++) { const m = await pessoa("Turma", Z); await A("senhaPessoa").gravarSenha(p, m, SENHA); if (i % 2) await lider(m, Z); turma.push(m); }
+    for (const segura of [5000, 18000]) {
+      const x = await nova(`Demora ${segura}`), y = await nova(`Recebe Demora ${segura}`), m = await pessoa("Dela", x), rot = `o fechamento leva ${segura / 1000} s`;
+      await A("senhaPessoa").gravarSenha(p, m, SENHA); await lider(m, x);
+      const r = await disparar([{ ato: "fechar", a: { x, y, segura } }, ...[0, 1, 2, 3, 4, 5].map((i) => ({ ato: "turma", a: { ms: turma.slice(i * 4, i * 4 + 4) }, depois: 1500 })), { ato: "turma", a: { ms: [m] }, depois: 1500 }]);
+      const grupo = r.slice(1, 7).flatMap((k) => k.r || []), dela = (r[7].r || [])[0] || {}, tempos = grupo.map((e) => e.ms).sort((a, b) => a - b);
+      ok(r[0].r === 201 && r[0].ms >= segura && !r.some((k) => k.erro), `${rot}: fecha, e ninguém dá erro`, r);
+      ok(grupo.length === 24 && grupo.every((e) => e.sid), `${rot}: as 24 pessoas entram`, grupo.filter((e) => !e.sid));
+      ok(tempos[23] < 3000 && dela.ms < 3000, `${rot}: ninguém espera por ele (a metade em até ${tempos[12]} ms, a pior ${tempos[23]} ms, a da que fecha ${dela.ms} ms)`, tempos);
+      let caidas = 0; for (const e of grupo) if (e.sid && await encerrada(e.sid)) caidas++;
+      ok(caidas === 0, `${rot}: a sessão de quem nada tem com ele continua`, caidas);
+      ok(dela.sid && (await encerrada(dela.sid) || !JSON.stringify(dela.escopo).includes(await nomeDe(x))), `${rot}: a sessão aberta no meio, de quem alcançava a que fechou, não sobra com ela`, dela);
+    }
+  });
+
+  // alguém que saiu do rol e cujo cadastro novo está na Fila de `c`
+  const queVolta = async (nome, c) => {
+    const m = await pessoa(nome, c);
+    const s = await A("saidaRol").sairDoRol(p, { membroId: m, filhos: [], dia: hoje });
+    if (!s.ok) throw new Error(`não saiu: ${s.mensagem}`);
+    const id = Number(await escalar(`INSERT INTO PreCadastros (Origem, CongregacaoId, Nome, DataNascimento, Sexo, Email, EstadoCivil, Situacao, Pendencias, MembroIdRepetido) OUTPUT INSERTED.PreCadastroId
+      SELECT N'SITE', CongregacaoId, Nome, DataNascimento, N'F', @e, N'VIUVO', N'CORRECAO', N'NOME_REPETIDO', MembroId FROM MembroReferencia WHERE MembroId = @m`, { m, e: `v${m}@e2e370.example.org` }));
+    return { m, id };
+  };
+  const ficha = (m) => um("SELECT m.Status, m.CongregacaoId, c.Ativa FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId WHERE m.MembroId = @m", { m });
+
+  await parte("9", "a volta ao rol numa congregação que fechou", async () => {
+    const x = await nova("Volta"), y = await nova("Aberta Volta"), w = await nova("Fechada Volta"), v = await queVolta("Volta Uma", x), u = await queVolta("Volta Duas", y);
+    await fecharSemMudar(x); await fecharSemMudar(w);
+    const ver = await chamarRota("PreCadastros/index.js", { metodo: "GET", token: geral, binding: { acao: "volta", id: String(v.id) } });
+    ok(ver.body.volta && ver.body.volta.fechada === true, "a prévia diz que a congregação fechou", ver.body);
+    let r = await voltaDe(v.id);
+    ok(!r.body.sucesso && r.body.mensagem === RECADO && (await ficha(v.m)).Status === "DESLIGADO" && (await pre(v.id)).Situacao === "CORRECAO", "confirmar sem escolher é recusado, com o recado, e nada muda", r.body);
+    r = await voltaDe(v.id, { filhos: [], congregacaoId: w });
+    ok(!r.body.sucesso && (await ficha(v.m)).Status === "DESLIGADO", "escolher outra que também fechou, não", r.body);
+    const quebras = [];
+    for (const lixo of ["x", -1, 0, 1.5, 99999999999, "1; DROP TABLE x", {}, [], true]) { const k = await voltaDe(v.id, { filhos: [], congregacaoId: lixo }); if (k.status >= 500 || k.body.sucesso) quebras.push([lixo, k.status, k.body]); }
+    ok(!quebras.length && (await ficha(v.m)).Status === "DESLIGADO", "lixo na congregação: nenhum 500 e ninguém volta", quebras);
+    const local = await voltaDe(u.id, { filhos: [], congregacaoId: Z }, L.LIDER(GERAL, ["pessoas"], [await nomeDe(y)]));
+    ok(local.status === 403 && (await ficha(u.m)).Status === "DESLIGADO", "só a Geral escolhe outra congregação", [local.status, local.body]);
+    r = await voltaDe(v.id, { filhos: [], congregacaoId: y });
+    const f = await ficha(v.m), l = await pre(v.id);
+    ok(r.body.sucesso && f.Status === "ATIVO" && f.CongregacaoId === y && l.Situacao === "ACEITO" && l.CongregacaoId === y && Number(l.MembroIdResultado) === v.m, "a Geral escolhe outra, e a pessoa volta nela, com a mesma matrícula", { r: r.body, f, l });
+    r = await voltaDe(u.id);
+    ok(r.body.sucesso && (await ficha(u.m)).CongregacaoId === y, "na congregação aberta, a volta é como sempre", r.body);
+    for (let volta = 0; volta < Number(process.env.VOLTAS || 5); volta++) {
+      const a = await nova(`Volta Corrida ${volta}`), b = await nova(`Recebe Volta ${volta}`), e = await queVolta("Corre", a), g = await queVolta("Corre Tambem", a), h = await queVolta("Corre Para", Z);
+      for (let i = 0; i < 15; i++) await pessoa("Gente", a);
+      const s = await disparar([{ ato: "fechar", a: { x: a, y: b }, depois: volta * 30 }, { ato: "volta", a: { id: e.id }, depois: 20 }, { ato: "volta", a: { id: g.id }, depois: 90 }, { ato: "volta", a: { id: h.id, c: a }, depois: 60 }]);
+      ok(s[0].r === 201 && !s.some((k) => k.erro || (Array.isArray(k.r) && k.r[0] >= 500)), `volta ${volta}: voltar e fechar no mesmo instante, sem erro nem trava cruzada`, s);
+      const fs = [await ficha(e.m), await ficha(g.m), await ficha(h.m)];
+      ok(!(await gente(a)) && fs.every((k) => k.Status === "DESLIGADO" || k.Ativa), `volta ${volta}: ninguém no rol da que fechou`, { fs, s });
+      console.log("   ", JSON.stringify(s.map((k) => [k.ato, k.r || k.erro, k.ms])));
+    }
+  });
+
+  await parte("10", "o cadastro direto numa congregação que fechou", async () => {
+    const x = await nova("Direto"), y = await nova("Aberta Direto");
+    const saiu = await pessoa("Saiu Direto", x); await A("saidaRol").sairDoRol(p, { membroId: saiu, filhos: [], dia: hoje });
+    await fecharSemMudar(x);
+    let r = await novoDireto(700, x);
+    ok(!r.body.sucesso && r.body.mensagem === RECADO_DIRETO && await gente(x) === 0, "a pessoa nova não nasce nela, com o recado", [r.status, r.body]);
+    r = await novoDireto(700, y);
+    ok(r.body.sucesso === true && await gente(y) === 1, "na aberta, nasce como sempre", [r.status, r.body]);
+    const daFicha = (c, status) => direto({ membroId: String(saiu), nome: `Saiu Direto ${T} ${saiu}`, congregacaoId: c, dataNascimento: "1980-01-01", dataAdmissao: "2010-01-01", status, motivoSaida: status === "ATIVO" ? null : "CARTA_MUDANCA" }, L.GERAL(GERAL, ["pessoas", "disciplina"]));
+    r = await daFicha(x, "DESLIGADO");
+    ok(r.body.sucesso === true && (await ficha(saiu)).Status === "DESLIGADO", "a ficha de quem já saiu continua editável, na que fechou", [r.status, r.body]);
+    r = await daFicha(x, "ATIVO");
+    ok(!r.body.sucesso && r.body.mensagem === RECADO_DIRETO && (await ficha(saiu)).Status === "DESLIGADO", "pela ficha, ninguém volta ao rol na que fechou", [r.status, r.body]);
+    r = await daFicha(y, "ATIVO");
+    ok(r.body.sucesso === true && (await ficha(saiu)).CongregacaoId === y && (await ficha(saiu)).Status === "ATIVO", "escolhida uma aberta, volta nela", [r.status, r.body]);
+    for (let volta = 0; volta < Number(process.env.VOLTAS || 5); volta++) {
+      const a = await nova(`Direto Corrida ${volta}`), b = await nova(`Recebe Direto ${volta}`);
+      const s = await disparar([{ ato: "fechar", a: { x: a, y: b }, depois: volta * 40 }, ...[0, 1, 2].map((i) => ({ ato: "direto", a: { n: 710 + volta * 10 + i, c: a }, depois: 20 + i * 60 }))]);
+      ok(s[0].r === 201 && !s.some((k) => k.erro || (Array.isArray(k.r) && k.r[0] >= 500)) && !(await gente(a)), `volta ${volta}: cadastrar e fechar no mesmo instante: sem erro e ninguém nela`, s);
+      console.log("   ", JSON.stringify(s.map((k) => [k.ato, k.r || k.erro, k.ms])));
+    }
+  });
+
+  await parte("11", "fechar, reabrir, abrir nova e mudar de área no mesmo instante", async () => {
+    const bairro = await escalar("INSERT INTO Bairros (Nome, Cidade, UF) OUTPUT INSERTED.BairroId VALUES (@n, N'Cidade Exemplo', N'PA')", { n: `Bairro ${T}` });
+    for (let volta = 0; volta < Number(process.env.VOLTAS || 5); volta++) {
+      const x = await nova(`Junto ${volta}`), y = await nova(`Recebe Junto ${volta}`), f = await nova(`Reabre ${volta}`), k = await nova(`Muda ${volta}`);
+      for (let i = 0; i < 15; i++) await pessoa("Gente", x);
+      const a = await cadastro(y);
+      await fecharSemMudar(f);
+      await q("UPDATE VinculoCongregacaoArea SET DataFim = @h WHERE CongregacaoId = @f; UPDATE EstruturaNumeroPeriodos SET Ate = @h WHERE CongregacaoId = @f", { f, h: dia(-10) });
+      const r = await disparar([{ ato: "fechar", a: { x, y }, depois: volta * 30 }, { ato: "reabrir", a: { x: f, area: area2, bairro }, depois: 30 }, { ato: "nova", a: { n: 900 + volta, area, bairro }, depois: 50 },
+        { ato: "mudar", a: { x: k, area: area2 }, depois: 40 }, { ato: "aceitar", a: { id: a }, depois: 60 }]);
+      ok(r[0].r === 201 && !r.some((z) => z.erro) && r[1].r[0] === 200 && r[2].r[0] === 201 && r[3].r[0] === 201 && r[4].r[1] === "ACEITO", `volta ${volta}: cada um faz o seu, sem erro nem trava cruzada`, r);
+      console.log("   ", JSON.stringify(r.map((z) => [z.ato, z.r || z.erro, z.ms])));
     }
   });
   ok(await escalar("SELECT @@TRANCOUNT") === 0, "nenhuma transação ficou aberta");

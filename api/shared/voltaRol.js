@@ -7,7 +7,9 @@
 // única que alcança a ficha sem congregação. A pessoa volta com a ficha a completar (ARROLAMENTO), com o que veio no cadastro.
 //
 // A saída por decisão disciplinar, ou com um processo que ainda vale, não volta por aqui: é a readmissão, da Secretaria Geral, pela ficha. A resposta não diz a causa.
-// Travas, sempre nesta ordem: o pré-cadastro, a escada de cada pessoa (em ordem de matrícula, como na saída), a ficha e, por último, a saída.
+// Ninguém volta numa congregação que fechou (#370): a Secretaria Geral escolhe outra.
+// Travas, sempre nesta ordem: a congregação (como em toda a Fila), a escada de cada pessoa (em ordem de matrícula, como na saída), o pré-cadastro, a ficha e,
+// por último, a saída.
 const { sql } = require("./db");
 const { emTransacao } = require("./transacaoCurta");
 const { obterTrava } = require("./financeiroSeguro");
@@ -17,6 +19,8 @@ const disciplina = require("./disciplina");
 const dadosUnicos = require("./dadosUnicos");
 const { idadeNoDia } = require("./saidaMembro");
 const { ehGeral, noEscopoDaPessoa } = require("./escopoRotas");
+const { congregacaoAberta } = require("./congregacaoAberta");
+const { MSG: MSG_DA_FILA } = require("./preCadastro");
 
 const DIA = (col) => `CONVERT(char(10), ${col}, 23)`;
 const MSG = Object.freeze({
@@ -41,7 +45,7 @@ function montarVolta({ pre, ficha, saida, cargos, filhos, hoje }) {
   const etapa = saida ? saida.etapa : 0;
   const veio = [["Nascimento", etapa === 2 && pre.nascimento], ["CPF", etapa === 2 && pre.temCpf], ["Telefone", pre.telefone], ["E-mail", pre.email], ["Estado civil", pre.estadoCivil]];
   return {
-    preCadastroId: pre.preCadastroId, versao: pre.versao, congregacao: pre.congregacao, origem: pre.origem, criadoEm: pre.criadoEm,
+    preCadastroId: pre.preCadastroId, versao: pre.versao, congregacao: pre.congregacao, fechada: !!pre.fechada, origem: pre.origem, criadoEm: pre.criadoEm,
     pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, idade: idadeNoDia(ficha.nascimento, hoje), saiuEm: ficha.dataSaida },
     dias: ficha.dataSaida ? diasDesde(ficha.dataSaida, hoje) : null, como: comoSaiu(ficha.motivoSaida), etapa, inteira: etapa === 0,
     situacao: situacaoDaVolta({ ...ficha, etapa }), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
@@ -105,7 +109,7 @@ async function lerVolta(pool, visao, l, hoje) {
   const f = await lerFontes(pool, l.MembroIdRepetido);
   if (!f || f.ficha.status !== "DESLIGADO") return { ok: false, mensagem: MSG.NAO_E_VOLTA };
   if (f.soGeral) return { ok: false, mensagem: MSG.SO_GERAL };
-  const pre = { preCadastroId: Number(l.PreCadastroId), versao: l.Versao, congregacao: l.CongregacaoNome, origem: l.Origem, criadoEm: l.CriadoEm, telefone: l.Telefone, email: l.Email,
+  const pre = { preCadastroId: Number(l.PreCadastroId), versao: l.Versao, congregacao: l.CongregacaoNome, fechada: !l.CongregacaoAtiva, origem: l.Origem, criadoEm: l.CriadoEm, telefone: l.Telefone, email: l.Email,
     estadoCivil: l.EstadoCivil, nascimento: l.DataNascimento, temCpf: !!l.CpfMascarado };
   return { ok: true, volta: montarVolta({ pre, ficha: f.ficha, saida: f.saida, cargos: f.cargos, filhos: f.filhos.filter(aoAlcance(visao)), hoje }) };
 }
@@ -113,20 +117,24 @@ async function lerVolta(pool, visao, l, hoje) {
 // ---------- o ato ----------
 /**
  * Confirma a volta: a ficha volta ao rol na congregação do pré-cadastro, os filhos escolhidos voltam junto, as saídas se fecham e o pré-cadastro fica aceito com a
- * matrícula de sempre. Os contatos do pré-cadastro só entram onde a ficha está vazia. Devolve { ok, matricula, nome, filhos } ou { ok: false, mensagem, conflito }.
+ * matrícula de sempre. `congregacaoId`: a congregação que a Geral escolheu no lugar da que fechou. Os contatos do pré-cadastro só entram onde a ficha está vazia. Devolve { ok, matricula, nome, filhos } ou { ok: false, mensagem, conflito }.
  */
-async function voltar(pool, visao, { id, versao, filhos = [], papel, por, hoje, lerPreCadastro }) {
+async function voltar(pool, visao, { id, versao, filhos = [], congregacaoId = null, papel, por, hoje, lerPreCadastro }) {
   try {
     return await emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       const nao = async (mensagem, conflito = false) => { await desistir(); return { ok: false, mensagem, conflito }; };
-      // a trava da pessoa antes da linha do pré-cadastro, a mesma ordem do apagamento (shared/apagamentoSaida.js), que também grava em PreCadastros
       const antes = await lerPreCadastro(rq, id);
       if (!antes || !antes.MembroIdRepetido) return nao(MSG.MUDOU, true);
+      // a congregação vem primeiro: quem a fecha no mesmo instante espera esta volta, e leva a pessoa junto
+      const destino = await congregacaoAberta(rq, congregacaoId || Number(antes.CongregacaoId), { travar: true });
+      const mudouDeFila = (x) => !x || Number(x.CongregacaoId) !== Number(antes.CongregacaoId);
+      if (!destino) return nao(mudouDeFila(await lerPreCadastro(rq, id)) ? MSG.MUDOU : MSG_DA_FILA.CONGREGACAO_FECHADA, true);
+      // a trava da pessoa antes da linha do pré-cadastro, a mesma ordem do apagamento (shared/apagamentoSaida.js), que também grava em PreCadastros
       const matricula = Number(antes.MembroIdRepetido);
       for (const m of [matricula, ...filhos].sort((a, b) => a - b)) if (!(await obterTrava(rq, `escada_${m}`))) return nao(MSG.OCUPADA, true);
       await rq().input("id", sql.Int, id).query("SELECT PreCadastroId FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PreCadastroId = @id");
       const l = await lerPreCadastro(rq, id);
-      if (!l || Number(l.MembroIdRepetido) !== matricula || (versao && String(l.Versao) !== String(versao))) return nao(MSG.MUDOU, true);
+      if (mudouDeFila(l) || Number(l.MembroIdRepetido) !== matricula || (versao && String(l.Versao) !== String(versao))) return nao(MSG.MUDOU, true);
       if (!reconhece(l)) return nao(MSG.NAO_E_VOLTA, true);
       const f = await lerFontes(executor, matricula, { travar: true });
       if (!f || f.ficha.status !== "DESLIGADO") return nao(MSG.MUDOU, true);
@@ -138,7 +146,7 @@ async function voltar(pool, visao, { id, versao, filhos = [], papel, por, hoje, 
       const voltam = [{ membroId: matricula, dataBatismo: f.ficha.dataBatismo, etapa }, ...filhos.map((m) => ({ ...daLista.get(m), etapa: 0 }))];
       for (const p of voltam) {
         const eTitular = p.membroId === matricula;
-        const u = await rq().input("m", sql.Int, p.membroId).input("c", sql.Int, Number(l.CongregacaoId)).input("dia", sql.Date, hoje)
+        const u = await rq().input("m", sql.Int, p.membroId).input("c", sql.Int, destino.CongregacaoId).input("dia", sql.Date, hoje)
           .input("sit", sql.NVarChar(30), situacaoDaVolta(p)).input("pre", sql.Int, eTitular ? id : null)
           .query(`UPDATE m SET Status = N'ATIVO', SituacaoMembro = @sit, DataAdmissao = @dia, FormaAdmissao = N'RECONCILIACAO', DataAfastamento = NULL,
                     CargoMinisterial = NULL, DepartamentoId = NULL, Funcao = NULL,
@@ -155,10 +163,10 @@ async function voltar(pool, visao, { id, versao, filhos = [], papel, por, hoje, 
             .query("INSERT INTO FichasPendencias (MembroId, Tipo, Origem, Situacao, AbertaPor) VALUES (@m, N'ARROLAMENTO', N'CADASTRO', N'ABERTA', @por)");
         }
         await registrarAuditoriaNaTransacao(transacao, { tabela: "MembroReferencia", registroId: p.membroId, acao: "Voltou ao rol de membros", usuarioId: por,
-          dadosDepois: { preCadastroId: id, congregacaoId: Number(l.CongregacaoId), saiuEm: f.ficha.dataSaida, etapaApagamento: p.etapa, ...(eTitular ? {} : { juntoCom: matricula }) } });
+          dadosDepois: { preCadastroId: id, congregacaoId: destino.CongregacaoId, saiuEm: f.ficha.dataSaida, etapaApagamento: p.etapa, ...(eTitular ? {} : { juntoCom: matricula }) } });
       }
-      await rq().input("id", sql.Int, id).input("m", sql.Int, matricula).input("por", sql.Int, por).input("como", sql.NVarChar(12), papel)
-        .query(`UPDATE PreCadastros SET Situacao = N'ACEITO', Pendencias = NULL, MembroIdResultado = @m, MembroIdRepetido = NULL, PreCadastroRepetidoId = NULL,
+      await rq().input("id", sql.Int, id).input("m", sql.Int, matricula).input("por", sql.Int, por).input("como", sql.NVarChar(12), papel).input("c", sql.Int, destino.CongregacaoId)
+        .query(`UPDATE PreCadastros SET Situacao = N'ACEITO', CongregacaoId = @c, Pendencias = NULL, MembroIdResultado = @m, MembroIdRepetido = NULL, PreCadastroRepetidoId = NULL,
                   DecididoEm = SYSUTCDATETIME(), DecididoPor = @por, DecididoComo = @como, AtualizadoEm = SYSUTCDATETIME() WHERE PreCadastroId = @id;
                 UPDATE CasosCadastroGeral SET Situacao = N'RESOLVIDO', ResolvidoEm = SYSUTCDATETIME(), ResolvidoPor = @por, Nota = N'A pessoa voltou ao rol com a mesma matrícula.'
                  WHERE PreCadastroId = @id AND Situacao = N'ABERTO'`);

@@ -59,7 +59,8 @@ const noCatalogo = (sigla) => (typeof sigla !== "string" ? undefined
 function regrasDaFicha(ficha) {
   mockRegras = [
     [/FROM StatusMembro WHERE Sigla = @sigla/, (e) => { const l = noCatalogo(e.sigla); return { recordset: l ? [{ Sigla: l[0], Ativa: l[1] }] : [] }; }],
-    [/SELECT TOP 1 Nome FROM Congregacoes/, { recordset: [{ Nome: "Central" }] }],
+    [/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, { recordset: [{ Nome: "Central", Ativa: true }] }],
+    [/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, { recordset: [{ CongregacaoId: 1, Nome: "Central" }] }],   // aberta (#370)
     [/FROM CargosMinisteriais WHERE Sigla/, (e) => ({ recordset: [{ Sigla: String(e.sigla).replace(/ +$/, "").toUpperCase(), x: 1 }] })],
     [/FROM SituacoesMembro WHERE Sigla/, (e) => { const s = String(e.sigla).replace(/ +$/, "").toUpperCase(); return { recordset: CATALOGO_SITUACAO.includes(s) ? [{ Sigla: s, x: 1 }] : [] }; }],
     [/sp_getapplock/, { recordset: [{ resultado: 0 }] }],

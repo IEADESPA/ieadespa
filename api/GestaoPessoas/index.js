@@ -56,6 +56,7 @@ const painelMembros = require("../shared/painelMembros");
 const travaPermissoes = require("../shared/travaPermissoes");
 const { dataIsoValida, obterTrava } = require("../shared/financeiroSeguro");
 const { emTransacao } = require("../shared/transacaoCurta");
+const { congregacaoAberta, FECHOU } = require("../shared/congregacaoAberta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
 const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
@@ -431,14 +432,15 @@ module.exports = async function (context, req) {
       context.res = { status: 409, body: { sucesso: false, mensagem: matriculaNova.MSG_TRAVADA } };
       return;
     }
-    let destinoCongregacaoNome = null, destinoExtensaoNome = null;
+    let destinoCongregacaoNome = null, destinoExtensaoNome = null, destinoAberto = true;
     if (congregacaoId) {
-      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id AND ExcluidaEm IS NULL`);
+      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome, Ativa FROM Congregacoes WHERE CongregacaoId = @id AND ExcluidaEm IS NULL`);
       if (c.recordset.length === 0) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Congregação inválida." } };
         return;
       }
       destinoCongregacaoNome = c.recordset[0].Nome;
+      destinoAberto = !!c.recordset[0].Ativa;
     }
     if (departamentoId) {
       const d = await pool.request().input("id", sql.Int, departamentoId).query(`SELECT TOP 1 1 AS x FROM Departamentos WHERE DepartamentoId = @id`);
@@ -540,7 +542,7 @@ module.exports = async function (context, req) {
                                AND cs.Status IN (N'PROTOCOLADO', N'EM_ANALISE_CONSELHO', N'AGUARDANDO_PLENARIO', N'HOMOLOGADO')) THEN 1 ELSE 0 END AS EmProcessoDeCargo,
              CASE WHEN EXISTS (SELECT 1 FROM ProcessosDisciplinares pdx WHERE pdx.MembroId = m.MembroId AND pdx.Resultado = N'EXCLUSAO' AND pdx.CEIRecusouEm IS NULL
                                AND pdx.Status IN (N'JULGADO', N'EM_RECURSO')) THEN 1 ELSE 0 END AS TemExclusao,
-             c.Nome AS CongregacaoNome, e.Nome AS ExtensaoNome, m.CongregacaoId AS CongregacaoIdAnterior, m.SituacaoMembro AS SituacaoAnterior
+             c.Nome AS CongregacaoNome, c.Ativa AS CongregacaoAberta, e.Nome AS ExtensaoNome, m.CongregacaoId AS CongregacaoIdAnterior, m.SituacaoMembro AS SituacaoAnterior
       FROM MembroReferencia m LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE m.MembroId = @id`);
     // A matrícula gerada é sempre pessoa NOVA (nunca atualiza a ficha de outra pessoa): até a transação, ela não tem número (membroId fica nulo: a Extensão
     // e o CPF são conferidos sem ficha própria, e não há trava da escada de uma ficha que ainda não existe; portão de 10/12/2026, M-1). O número sai dentro
@@ -585,7 +587,16 @@ module.exports = async function (context, req) {
     // transferência já é na hora, e assim toda mudança fica com quem pediu, quem aceitou e quando (e entra na linha do tempo). Quem ainda não tem congregação
     // (cadastro incompleto) recebe a primeira por aqui. Trocar a Extensão dentro da mesma congregação continua por aqui.
     const congregacaoAnteriorId = existia ? existente.recordset[0].CongregacaoIdAnterior : null;
-    if (existia && congregacaoAnteriorId != null && Number(congregacaoId || 0) !== Number(congregacaoAnteriorId)) {
+    // #370 — ninguém nasce, recebe a primeira congregação nem volta ao rol numa congregação que fechou. Quem saiu do rol ficou na que fechou: para voltar, a
+    // ficha escolhe outra aqui mesmo (a transferência é só de quem está no rol).
+    const voltaAoRol = existia && STATUS_TERMINAIS.includes(existente.recordset[0].Status) && !STATUS_TERMINAIS.includes(statusInformado ? status : "ATIVO");
+    const entraNaCongregacao = !!congregacaoId && (congregacaoAnteriorId == null || voltaAoRol);
+    if (entraNaCongregacao && !destinoAberto) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: FECHOU } };
+      return;
+    }
+    const escolheOutra = voltaAoRol && !!congregacaoId && !existente.recordset[0].CongregacaoAberta;
+    if (existia && !escolheOutra && congregacaoAnteriorId != null && Number(congregacaoId || 0) !== Number(congregacaoAnteriorId)) {
       context.res = { status: 409, body: { sucesso: false, transferencia: true, mensagem: MSG_TRANSFERENCIA } };
       return;
     }
@@ -878,6 +889,8 @@ module.exports = async function (context, req) {
     let licencaEncerrada = 0;
     const gravarNaTransacao = () => emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       licencaEncerrada = 0;
+      // a congregação travada antes de tudo, como na Fila: quem a fecha no mesmo instante espera, e leva a pessoa junto (#370)
+      if (entraNaCongregacao && !(await congregacaoAberta(rq, Number(congregacaoId), { travar: true }))) { await desistir(); return "CONGREGACAO_FECHADA"; }
       // (a matrícula gerada não tem ficha nem número até a trava da matrícula nova, abaixo: não há escada de outra pessoa para travar; M-1 do portão de 10/12)
       if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca || voltandoDaSaida) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
       if (conferirLicencaFechada && ((await rq().input("id", sql.Int, membroId).query(SQL_LICENCA_ABERTA(" WITH (UPDLOCK, HOLDLOCK)"))).recordset || []).length) {
@@ -962,6 +975,10 @@ module.exports = async function (context, req) {
     }
     if (desfecho === "OCUPADA") {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Outra alteração desta pessoa está em andamento. Tente de novo em instantes." } };
+      return;
+    }
+    if (desfecho === "CONGREGACAO_FECHADA") {
+      context.res = { status: 200, body: { sucesso: false, mensagem: FECHOU } };
       return;
     }
     if (desfecho === "MATRICULA_OCUPADA") {

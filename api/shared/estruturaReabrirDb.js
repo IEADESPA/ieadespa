@@ -13,6 +13,7 @@ const { moverDeArea } = require("./estruturaAreasDb");
 const { criarDaCongregacao } = require("./finCentrosDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { entrarNaFila, OCUPADA } = require("./congregacaoAberta");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
@@ -55,6 +56,7 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (!(await entrarNaFila(rq))) return recusa(409, OCUPADA);
       // a fila da numeração vem antes de qualquer outra trava (igual na congregação nova): duas ao mesmo tempo esperam uma pela outra, sem trava cruzada
       const ocupados = await igrejas.numerosOcupados(rq, { travar: true, menos: id });
       const c = await fechada(rq, id, { travar: true });

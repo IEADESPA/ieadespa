@@ -12,7 +12,8 @@
 //   POST /api/pre-cadastros/{id}/aceitar    { versao, naoERepeticao?, responsavelConfirmado? }                — idem, sem mudar campo (só as confirmações)
 //   POST /api/pre-cadastros/{id}/descartar  { motivo, versao }
 //   GET  /api/pre-cadastros/{id}/volta                               — a ficha repetida é de quem saiu do rol: como a pessoa volta (shared/voltaRol.js)
-//   POST /api/pre-cadastros/{id}/volta      { versao, filhos?: [matrícula] }  — confirma a volta, com a mesma matrícula; a ficha tem de estar ao alcance
+//   POST /api/pre-cadastros/{id}/volta      { versao, filhos?: [matrícula], congregacaoId? }  — confirma a volta, com a mesma matrícula; a ficha tem de estar ao alcance;
+//        a congregação só a Geral escolhe, no lugar da que fechou (#370)
 //   POST /api/pre-cadastros/varios/descartar { itens: [{ id, versao }], motivo }  — até 200 dos que vieram pelo site, de uma vez (#338)
 // Fora do escopo = a mesma resposta de "não existe". O professor/líder que lançou NÃO fica sabendo por que um pré-cadastro parou (um CPF repetido revelaria que a
 // pessoa já é da Igreja): ele vê só "na fila da secretaria" e os campos que faltam.
@@ -126,8 +127,11 @@ module.exports = async function (context, req) {
     const filhos = filhosPedidos(corpo.filhos);
     if (!fichaDaVolta(l, visao)) return responder(context, 200, { sucesso: false, mensagem: voltaRol.MSG.NAO_E_VOLTA });
     if (!filhos || filhos.includes(Number(l.MembroIdRepetido))) return responder(context, 200, { sucesso: false, mensagem: voltaRol.MSG.FILHO });
+    const outra = corpo.congregacaoId === undefined ? { ok: true, valor: null } : regras.lerCongregacaoId(corpo.congregacaoId);
+    if (!outra.ok) return responder(context, 200, { sucesso: false, mensagem: "Congregação inválida." });
+    if (outra.valor && outra.valor !== Number(l.CongregacaoId) && papel !== "GERAL") return responder(context, 403, { sucesso: false, mensagem: regras.MSG.SO_GERAL_CONGREGACAO });
     if (!(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, Number(l.MembroIdRepetido)))) return;
-    const v = await voltaRol.voltar(pool, visao, { id, versao: versaoLida, filhos, papel, por: eu, hoje: hojeBrasilia(), lerPreCadastro: pdb.lerPreCadastro });
+    const v = await voltaRol.voltar(pool, visao, { id, versao: versaoLida, filhos, congregacaoId: outra.valor, papel, por: eu, hoje: hojeBrasilia(), lerPreCadastro: pdb.lerPreCadastro });
     if (!v.ok) return responder(context, v.conflito ? 409 : 200, { sucesso: false, mensagem: v.mensagem });
     return responder(context, 200, { sucesso: true, matricula: v.matricula, mensagem: `${v.nome} voltou ao rol com a mesma matrícula: ${v.matricula}.`, filhos: v.filhos });
   }

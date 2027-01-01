@@ -50,7 +50,8 @@ beforeEach(() => {
   // a situação no rol conferida no catálogo (acesso parte 3): ATIVO existe e está ativa
   quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => ({ recordset: i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : [] }));
   quando(/SELECT CongregacaoId, Nome FROM Congregacoes/, { recordset: [{ CongregacaoId: 1, Nome: "Central" }, { CongregacaoId: 2, Nome: "Vila Nova" }] });
-  quando(/SELECT TOP 1 Nome FROM Congregacoes/, { recordset: [{ Nome: "Vila Nova" }] });
+  quando(/SELECT TOP 1 Nome, Ativa FROM Congregacoes/, { recordset: [{ Nome: "Vila Nova", Ativa: true }] });
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, { recordset: [{ CongregacaoId: 2, Nome: "Vila Nova" }] });   // aberta (#370)
   quando(/UPDATE MembroReferencia SET Nome/, { recordset: [], rowsAffected: [1] });
   quando(/AS cpfMascarado[\s\S]*WHERE m\.MembroId = @id/, (i) => ({ recordset: [linhaFicha({ membroId: i.id })] }));
 });

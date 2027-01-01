@@ -136,7 +136,8 @@ describe("o cadastro não troca a congregação (só a transferência)", () => {
   beforeEach(() => {
     mockRegras = [];
     gravou = false;
-    mockRegras.push([/SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id/, (i) => ({ recordset: [{ Nome: i.id === 1 ? "Vila Nova" : "Bairro da Paz" }] })]);
+    mockRegras.push([/SELECT TOP 1 Nome, Ativa FROM Congregacoes WHERE CongregacaoId = @id/, (i) => ({ recordset: [{ Nome: i.id === 1 ? "Vila Nova" : "Bairro da Paz", Ativa: true }] })]);
+    mockRegras.push([/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, (i) => ({ recordset: [{ CongregacaoId: i.id, Nome: "Aberta" }] })]);   // #370
     mockRegras.push([/UPDATE MembroReferencia SET Nome = @nome, CongregacaoId = @congregacaoId/, () => { gravou = true; return { recordset: [], rowsAffected: [1] }; }]);
   });
   test("pessoa com congregação na ficha e outra congregação no pedido: 409 com o caminho da transferência (nem a Geral troca por aqui)", async () => {

@@ -147,6 +147,7 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
   try {
     return await naTransacao(pool, async (t) => {
       const rq = () => new sql.Request(t);
+      if (!(await entrarNaFila(rq))) return recusa(409, OCUPADA);
       // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide). A fila
       // vem antes de qualquer outra trava, como no reabrir (estruturaReabrirDb.js): sem isso, as duas podiam se travar uma à outra
       const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));

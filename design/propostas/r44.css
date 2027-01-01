@@ -16,3 +16,4 @@
 .d42 .cod44 { font-size: 26px; font-weight: 800; letter-spacing: .12em; color: var(--ti); font-variant-numeric: tabular-nums; }
 
 .d42 .cx44 { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 112px; height: 32px; border: 1px solid var(--cb); border-radius: 8px; background: var(--c); padding: 0 11px; font-style: normal; font-size: 15px; font-weight: 800; color: var(--ti); } .d42.cel .cx44 { height: 44px; font-size: 17px; }
+.d42 .g.par { align-items: stretch; } .d42.cel .g.par:has(> .num:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }

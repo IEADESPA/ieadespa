@@ -112,7 +112,7 @@ const acessosArea2 = (nivel) => Object.assign({ tipo: "area", hoje: HOJE, nivel,
 const perfil = (cargoId, nome, nivel, posicoes, modulos, pessoas, papel = null, soVe = []) => ({ cargoId, nome, nivel, posicoes, modulos, pessoas, soVe, papel });
 const PERFIS = { hoje: HOJE, grupos: [
   { nivel: "CONGREGACAO", cargos: [perfil(10, "Dirigente", "CONGREGACAO", 1, ["membros", "financeiro", "estrutura"], 44), perfil(11, "Secretário", "CONGREGACAO", 2, ["membros"], 81)] },
-  { nivel: "AREA", cargos: [perfil(20, "Pastor da área", "AREA", 1, ["membros", "financeiro", "estrutura"], 9)] },
+  { nivel: "AREA", cargos: [perfil(20, "Pastor de área", "AREA", 1, ["membros", "fin_totais", "estrutura"], 9)] },
   { nivel: "GERAL", cargos: [perfil(29, "Presidente", "GERAL", 1, ["membros", "financeiro", "estrutura"], 1, "Presidente"), perfil(28, "1º Vice-Presidente", "GERAL", 1, [], 0, "Vice-Presidente"),
     perfil(30, "Secretário Geral", "GERAL", 1, ["membros", "estrutura"], 1, "Secretário Geral", ["financeiro"]),
     perfil(33, "1º Titular do Conselho Fiscal", "GERAL", 1, [], 1, "Conselho Fiscal", ["financeiro"])] }] };
@@ -320,7 +320,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura-igrejas/reabrir/31") {   // #277
     registra();
     if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 2", membrosDoPonto: 14 });
-    return json({ pontos: [{ id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" } }], hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
+    return json({ pontos: [{ id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" } }], hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, antes: { areaId: 1, endereco: "Rua Antiga, 10", bairroId: 31 }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
   }
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();

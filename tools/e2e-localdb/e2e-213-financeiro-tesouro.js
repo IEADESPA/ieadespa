@@ -93,7 +93,7 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
   console.log(`== hoje (Belém): ${hoje} ==`);
   // até a 215 (T1 do portão de 09/12): desde a 2ª leva o lançar consulta a trava do mês fechado (finTravaMes, a FinMesesFechamento da 215)
   // e até a 218 (o I3 do portão da #159): o saldo e a planilha de hoje leem os acertos da reabertura
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237, 239]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   const CENTRAL = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Central E2E'`));
   const VILA = Number(await escalar(`SELECT CongregacaoId FROM Congregacoes WHERE Nome = N'Vila Nova E2E'`));
@@ -166,7 +166,7 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
   if (hoje < "2027-01-01") {
     const antesDaProducao = await retrato(), n0 = guardadas.length;
     r = await saida(geral, BASE);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a saída de hoje (dezembro de 2026) não vale: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a saída de hoje (dezembro de 2026) não vale: 422", r.body);
     ok((await retrato()) === antesDaProducao && guardadas.length === n0, "na produção, nada gravado e nenhuma foto guardada");
   }
   AMB.ehHomologacao = async () => true;
@@ -243,8 +243,8 @@ async function fechamento(congregacaoId, mes, arrecadadoReais) {
   ok(r.status === 422 && r.body.mensagem === "Escolha o departamento ou a secretaria.", "a saída dos departamentos não vai ao centro do tesouro", r.body);
   r = await POST(HC, "entrada", geral, { centro: TES, categoria: "OUTRA", valor: "1,00", descricao: "x" });
   ok(r.status === 422, "nem a entrada", r.body);
-  r = await chamar(HT, { acao: "entrada", metodo: "POST", token: geral, corpo: { centro: TES, categoria: "OUTRA", valor: "1,00", descricao: "x" } });
-  ok(r.status === 404, "o tesouro não tem entrada à mão (404)", r.body);
+  r = await chamar(HT, { acao: "entrada", metodo: "POST", token: geral, corpo: { centro: UMA, categoria: "ANTERIOR", valor: "1,00" } });
+  ok(r.status === 422, "a entrada à mão do tesouro (#339, o e2e-339) não vai ao centro de um departamento", r.body);
 
   console.log("== o comprovante ==");
   r = await GET(HT, "comprovante-movimento", geral, { id: String(S1) });

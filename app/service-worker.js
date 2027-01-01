@@ -161,8 +161,17 @@
 // v166 (30/12/2026): completar a ficha na hora de pôr no cargo (#325): só as telas Svelte. Da 154 à 165 são de outros ramos.
 // v173 (30/12/2026): o pacote de 30/12, sobre a v160: a #319 (v159), a #317 (v157), a #313 (v155), a #316 (v156), a #323 (v164) e a #327, a #328 e a #322 (v165), a #325 (v166), a #326, a #329, a #332, a #333 e a #334 juntas. Da 161 à 163, a 166, a 168, a 170 e a 172 são do homolog e de outros ramos; a 167, a 169 e a 171 foram o começo do pacote.
 // v175 (30/12/2026): a tela "Saldos de abertura" saiu do Financeiro (o menu, o Painel e os textos): a casca nova baixa junto.
-// v177 (30/12/2026): congregação não se exclui: saiu o "Excluir" da Estrutura (só as telas Svelte). A 174 e a 176 são do homolog.
-const CACHE_NOME = "ieadespa-app-shell-v177";
+// v178 (30/12/2026): a importação com a situação e o endereço (#340): o aviso da prévia e do resultado. A 176 e a 177 são de outros ramos.
+// v181 (31/12/2026): o pacote de depois da importação, sobre a v178: o bloco pela metade na entrega (#316) e a saída do Excluir congregação (#333). A 177 foi a desses dois ramos; a 176, a 179 e a 180 são do homolog.
+// v182 (30/12/2026): excluir a ficha que não devia ter entrado, uma ou várias, em Membros (#341): a casca nova baixa junto.
+// v183 (31/12/2026): a Fila de cadastros descarta vários do site de uma vez e marca o que conferir com atenção (#338), sobre a v181: só as telas Svelte. A 182 é de outro ramo.
+// v184 (31/12/2026): #330 — "Totais da área" em Finanças para o pastor de área, e a escolha em Perfis de acesso: a casca nova baixa junto.
+// v186 (31/12/2026): pôr no cargo, a pesquisa mostra primeiro quem começa com o que foi digitado (#335; a ordem é do servidor). Da 182 à 185, são de outros ramos do dia.
+// v187 (31/12/2026): a hora de Belém em Minhas Sessões e nas outras telas que liam a hora em UTC (#348): script.js e módulos. Da 182 à 186 são de outros ramos.
+// v188 (31/12/2026): o saldo anterior como entrada em todo centro (#339): só as telas Svelte do Financeiro. Da 182 à 187 são de outros ramos.
+// v189 (31/12/2026): a revisão do acesso avulso de 1 em 1 ano, que só avisa (#352): os textos da Conformidade, no index.html.
+// v190 (01/01/2027): reabrir a congregação fechada, em Áreas e números (#277); a casca muda para as telas novas da Estrutura chegarem a todos.
+const CACHE_NOME = "ieadespa-app-shell-v190";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

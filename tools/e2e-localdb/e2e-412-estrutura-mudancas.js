@@ -390,7 +390,9 @@ async function principal() {
   ok(await onde(M.pedro) === c[RC], "os membros dela passaram");
   av = await avisoDoFim(M.pedro);
   ok(av.length === 1 && /recusado/.test(av[0].Titulo) && /fechou/.test(av[0].Mensagem), "pela rotina também: quem pediu o endereço é avisado", JSON.stringify(av));
-  ok(await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro }) === "FECHAMENTO" && await caiu("pedro") === 1,
+  // o mandato é de um ano só: rodando em 31/12, no dia seguinte o dele já acabou sozinho, sem motivo, e o fechamento não mexe nele
+  const motivo = await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro });
+  ok((motivo ?? null) === (amanha.slice(0, 4) === hoje.slice(0, 4) ? "FECHAMENTO" : null) && await caiu("pedro") === 1,
     "pela rotina também: o cargo acaba e a sessão de quem o tinha cai");
   ok(await caiu("joao") === 1, "a rotina não poupa ninguém (não há quem fez na hora)");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M1, "a Muda Depois ainda está na M1");

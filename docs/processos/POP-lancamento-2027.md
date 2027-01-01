@@ -191,6 +191,26 @@ Ela roda no computador de quem tem a planilha. Não usa internet nem o banco, e 
 
 A conferência não vê o que já está no sistema. Por isso a prévia pode deixar algumas pessoas a mais de fora: as que já têm ficha.
 
+### As colunas da situação e do endereço (#340)
+
+São opcionais. A planilha sem elas entra como sempre: todos com o arrolamento a completar.
+
+| Coluna | O que se escreve |
+| --- | --- |
+| SITUAÇÃO | EM COMUNHÃO, SEM COMUNHÃO ou CONGREGADO |
+| DATA DE ENTRADA | dia/mês/ano, a data verdadeira. Congregado: vazia |
+| FORMA DE ENTRADA | BATISMO, CARTA, RECONCILIAÇÃO ou ACLAMAÇÃO. Congregado: vazia |
+| DATA DE BATISMO | dia/mês/ano, se houver |
+| RUA, NÚMERO, COMPLEMENTO | como estão ("S/N", "QD99 LT99") |
+| BAIRRO, CIDADE, UF | o bairro só entra com a cidade e a UF juntas (UF: PA) |
+| CEP | os 8 números |
+
+- **Entra completa** a ficha com a situação e, para o membro, com a data e a forma de entrada. **Faltou algo?** Entra a completar, com o
+  que veio, e a lista diz o motivo.
+- **A possível ficha repetida** entra sempre a completar: a secretaria confere antes.
+- **O endereço** não impede ninguém de entrar: a parte que não serve fica de fora, com aviso.
+- **Na prévia,** confira a frase "fichas entram já completas": os números batem com os da planilha?
+
 **Se a planilha precisar de correção**, siga esta ordem. **Nunca abra nem salve a planilha no Excel:** ele estraga o celular, o CPF e a
 data, a pessoa entra sem o dado, e os totais da prévia continuam iguais.
 
@@ -417,8 +437,8 @@ tentaria mandar mais do que pode, e os códigos se perderiam. Se a Microsoft nã
 **Os blocos novos, que estão na Secretaria:** cadastre o lote da gráfica, marque a chegada e entregue cada bloco em **Livro de entrada e saída ›
 Registrar saída**.
 
-**Os blocos que já estão com as congregações:** não há tela própria para eles (decisão do responsável, 30/12/2026). No sistema, o caminho é o
-mesmo dos novos: o lote, a chegada e a saída. Antes de registrar um bloco já começado, chame o suporte.
+**Os blocos que já estão com as congregações:** o caminho é o mesmo (o lote, a chegada e a saída). No bloco já começado, digite em **Registrar
+saída** o primeiro recibo em branco, por exemplo o 60.180: o sistema entrega o bloco pela metade e não cobra as folhas de antes.
 
 ## 31/12, quinta-feira: a virada
 
@@ -454,7 +474,8 @@ pessoa de 2027, com **Começa em** no dia de hoje.
 
 Quem não tem celular aceita o termo na secretaria, em **Estrutura › Diretoria › Termos de posse › Aceite no balcão**.
 
-O suporte liga **hoje** o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100). Não se liga antes: quem cuida da
+O suporte liga **hoje** o "Quero me cadastrar" do site, se a importação terminou sem pendência (#100) e o reforço contra cadastros falsos (#338) já
+está no ar. O passo a passo: [`cadastro-site-ligar.md`](../plano/cadastro-site-ligar.md). Não se liga antes: quem cuida da
 fila de cadastros só tem o acesso a partir de hoje. Até lá, a página do site diz que o cadastro abre em breve.
 
 | Apareceu | O que fazer |

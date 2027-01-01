@@ -32,6 +32,12 @@ virando código (há texto de ataque nos nomes e nas observações).
   Tesouraria Geral, `departamentos:` em reais nos dados): o 1º número soma o livro deles, à parte ("é dos departamentos e
   secretarias: a Geral não pode gastar"); negativo, "os departamentos e secretarias devem R$ x à conta geral".
 
+## O saldo anterior como entrada comum (issue #339, 31/12/2026)
+
+- **`SO=anterior`** (`prova-saldo-anterior.js`, com os dados dos departamentos, do tesouro, dos saldos no caso "r339" e do
+  contador): a mesma entrada no departamento, no tesouro e no caixa da congregação, no notebook e no celular; o aviso do
+  segundo, o estorno com o motivo e quem só vê. Com `FOTOS=<pasta>`, as fotos.
+
 ## O Painel de Finanças (issue #323, 30/12/2026)
 
 - **`SO=painel`** (`prova-painel.js`, dados em `dados-painel.js`): a primeira tela do módulo em cada nível, a 1366, 800 e
@@ -41,6 +47,13 @@ virando código (há texto de ataque nos nomes e nas observações).
 - As outras provas não começam nele: o `abrir()` leva à tela em que o módulo abria antes (os blocos ou, no Conselho
   Fiscal, o resumo da tesouraria) e tira da lista os pedidos do Painel. Para ficar no Painel, `opcoes.painel`.
 
+## Os totais da área (issue #330, 31/12/2026)
+
+- **`SO=totais`** (`prova-totais-area.js`, dados em `dados-totais-area.js`, o perfil `areaTotais`): o pastor de área abre
+  Finanças direto nos totais, no notebook e no celular (360, 390 e 412 px): a ordem, o Entrou, o Saiu, o total, a troca do
+  mês, a falha e a lista vazia; o menu só com esse item, nenhum botão de gravar e nenhuma outra leitura do Financeiro (a API
+  de mentira responde 403 ao resto, como o servidor). Os outros perfis não têm o item. Resultado de referência: **118/118**.
+
 ## Quem só vê o Financeiro (issue #142, 09/12/2026)
 
 - **`SO=sover`** (`prova-so-ver.js`, o perfil `soVer`: a Geral com `financeiro_ver` e sem `financeiro`, o Secretário Geral):
@@ -48,11 +61,11 @@ virando código (há texto de ataque nos nomes e nas observações).
   de lançar, fechar ou pagar, nenhum pedido que grava, nenhum erro de script). A API simulada é a da Geral, como no
   servidor de verdade, que só recusa a gravação.
 
-## Os blocos que já estavam com a congregação (issue #316)
+## O bloco entregue pela metade (issue #316, 30/12/2026)
 
-- **`SO=jaentregues`** (`prova-ja-entregues.js`, dados em `dados-ja-entregues.js`): a tela que os registrava foi reprovada em
-  30/12/2026, e a prova confere que nada leva a ela, no notebook e no celular (360, 390 e 412 px). O bloco registrado antes
-  continua certo nas folhas, no livro e no lote que o cerca.
+- **`SO=pelametade`** (`prova-pela-metade.js`, dados em `dados-pela-metade.js`): no "Registrar saída", o primeiro recibo em
+  branco no meio do bloco. O aviso na hora, o bloco sem lote, o que vai ao servidor, a linha do livro e o "Desfazer" com o
+  motivo, no notebook e no celular (360, 390 e 412 px); e o bloco na lista e nas folhas.
 
 ## Quem é da área e também é o tesoureiro da congregação (issue #265, 23/12/2026)
 

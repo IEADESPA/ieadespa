@@ -225,9 +225,9 @@ async function pessoas(largura) {
 async function ficha(largura) {
   const rot = `ficha ${largura} (Geral)`;
   const s = await abrir("geral", largura, { tela: "ficha", id: 4101, secao: "resumo" });
-  // os botões do alto (Editar, Transferência, Senha para entrar) cabem na tela: nenhum cortado na borda
+  // os botões do alto (Editar, Transferência, Senha para entrar e, até 31/01/2027, Excluir a ficha, #341) cabem na tela: nenhum cortado na borda
   const botoes = await s.page.evaluate(() => [...document.querySelectorAll(".botoes-cel button")].map((b) => ({ t: b.innerText.trim(), dir: Math.round(b.getBoundingClientRect().right) })));
-  ok(botoes.length === 3 && botoes.every((b) => b.dir <= largura), `${rot}: Editar, Transferência e Senha para entrar cabem na tela`, botoes);
+  ok(botoes.length === 4 && botoes.every((b) => b.dir <= largura), `${rot}: Editar, Transferência, Senha para entrar e Excluir a ficha cabem na tela`, botoes);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Dados pessoais"), `${rot}: o cartão "Dados pessoais" aparece no resumo`);
   ok(await visivel(s.page, ".sv h3, .sv h2, .sv strong, .sv span", "Vida espiritual"), `${rot}: o cartão "Vida espiritual" aparece no resumo`);
   // antes do "Mostrar" (M-2 do portão): o CPF mascarado não quebra no meio, e o "Mostrar" se toca numa faixa de 44 px de altura
@@ -383,6 +383,19 @@ async function importarPrevia(largura) {
   ok(await clicar(s.page, ".imp button", "Baixar a lista, sem CPF"), `${rot}: toca em "Baixar a lista, sem CPF"`);
   ok(pediu(s.estado, "/importacao-membros/lista.csv", "importacaoId=9"), `${rot}: a lista sem CPF é pedida ao servidor`);
   ok(await visivel(s.page, ".imp button", "Confirmar e trazer"), `${rot}: o "Confirmar" continua lá`);
+  await fim(s, rot);
+}
+// a planilha que traz a situação (#340): o aviso diz quantos entram já completos e quantos a completar; no notebook, também a segunda frase
+async function importarSituacao(largura) {
+  const rot = `importar com a situação ${largura} (Geral)`;
+  const s = await abrir("geral", largura, { tela: "importar" }, (e) => { e.situacoes = { emComunhao: 150, semComunhao: 20, congregados: 1, aCompletar: 34 }; });
+  const t = await textoTela(s.page);
+  ok(t.includes("171 fichas entram já completas: 150 em comunhão, 20 sem comunhão e 1 congregado. 34 entram com a pendência “completar o arrolamento” e sem voto até completar."),
+    `${rot}: os quatro números`);
+  ok(t.includes("os 18 anos e os 90 dias de entrada") === largura > 700 && !t.includes("não vêm do sistema pago"), `${rot}: a segunda frase, só no notebook`);
+  await semCortes(s, rot);
+  await rolarPara(s.page, "fichas entram já completas");
+  await foto(s, "importar-situacao", largura);
   await fim(s, rot);
 }
 async function importarFeita(largura) {
@@ -740,6 +753,83 @@ async function seta(s, rot) {
   await voltar();
   ok(await s.page.evaluate(() => document.getElementById("abaDisciplina").style.display !== "none" && document.getElementById("abaOuvidoria").style.display === "none"), `${rot}: a seta volta à primeira aba`);
 }
+/** #341: excluir a ficha que não devia ter entrado, uma (da ficha) e várias (da lista), no notebook e no celular; só a Geral, até a data do servidor */
+async function excluirFichas(largura) {
+  const rot = `excluir ${largura}`;
+  const seguram = { 4103: ["dízimo ou oferta lançado", "termo aceito no sistema"] };
+  const botao = "#membrosRaiz button";
+  const posts = (s) => s.estado.pedidos.filter((p) => p.caminho === "/excluir-fichas" && p.metodo === "POST");
+  // quem não é da Geral, quem só vê e a Geral depois do prazo: nem o botão da ficha nem o da lista
+  for (const [quem, perfil, mexer] of [["a área", "area"], ["a congregação", "local"], ["quem só vê", "sover"], ["a Geral depois do prazo", "geral", (e) => { e.semExclusao = true; }]]) {
+    const s = await abrir(perfil, largura, { tela: "pessoas" }, mexer);
+    const naLista = await visivel(s.page, botao, "Excluir");
+    await s.page.evaluate((r) => abrirMembrosCasca(r), { tela: "ficha", id: 4102, secao: "resumo" }); await calmo(s.page); await pausa(300);
+    ok(!naLista && await visivel(s.page, "#membrosRaiz h1", "Bruno Teste") && !await visivel(s.page, botao, "Excluir"), `${rot}: ${quem} não vê "Excluir" na lista nem na ficha`);
+    ok(perfil === "geral" || !pediu(s.estado, "/excluir-fichas"), `${rot}: ${quem} não pergunta ao servidor à toa`);
+    await s.ctx.close();
+  }
+  // uma, da ficha
+  let s = await abrir("geral", largura, { tela: "ficha", id: 4102, secao: "resumo" });
+  ok(await visivel(s.page, botao, "Excluir a ficha"), `${rot}: a ficha tem o "Excluir a ficha"`);
+  await semCortes(s, `${rot}, a ficha`);
+  await foto(s, "excluir-1-ficha", largura);
+  await clicar(s.page, botao, "Excluir a ficha");
+  let t = await textoTela(s.page);
+  ok(/Bruno Teste Lima/.test(t) && /matrícula 4102 · Vila Nova/.test(t) && /Não dá para desfazer/.test(t) && /A matrícula 4102 fica livre/.test(t), `${rot}: a confirmação diz quem, o que apaga e o que fica livre`, t.slice(0, 500));
+  ok(/Fica guardado o número, com quem excluiu, quando e o motivo/.test(t.replace(/\s+/g, " ")) && !/Auditoria/.test(t) && !/não fica/.test(t), `${rot}: diz o que fica guardado, sem falar da Auditoria à toa`, t.slice(0, 700));
+  const parado = () => s.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz button.perigo")].pop().disabled);
+  ok(await parado(), `${rot}: sem o motivo e a senha, o botão não funciona`);
+  await clicar(s.page, "#membrosRaiz [role=radio]", "Já tinha saído do ministério");
+  ok(await parado(), `${rot}: só com o motivo, também não`);
+  await s.page.type("#ex-ficha-senha", "errada");
+  await foto(s, "excluir-2-confirma-uma", largura);
+  await clicar(s.page, botao, "Excluir a ficha com a minha senha");
+  ok(/Senha errada/.test(await textoTela(s.page)) && posts(s).length === 1, `${rot}: a senha errada: o recado fica no campo`);
+  await rolarPara(s.page, "Sua senha"); await foto(s, "excluir-3-senha-errada", largura);
+  await s.page.evaluate(() => { const c = document.querySelector("#ex-ficha-senha"); c.value = ""; c.dispatchEvent(new Event("input", { bubbles: true })); });
+  await s.page.type("#ex-ficha-senha", "senha-de-mentira");
+  await clicar(s.page, botao, "Excluir a ficha com a minha senha");
+  ok(JSON.stringify(posts(s)[1].corpo) === JSON.stringify({ matriculas: [4102], motivo: "SAIU_ANTES", senha: "senha-de-mentira" }), `${rot}: manda a matrícula, o motivo e a senha`, posts(s)[1]);
+  t = await textoTela(s.page);
+  ok(!/Bruno Teste/.test(t) && /Ana Paula Teste/.test(t), `${rot}: volta para a lista, já sem a pessoa`);
+  await fim(s, `${rot}, uma`);
+  // várias, da lista: escolher, ir, voltar com a escolha guardada, e quem não pode sair fica com o porquê
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { e.seguram = seguram; e.maximoExcluir = 2; e.mexidas = [4102]; e.sumiram = [4999]; });
+  const linha = "#membrosRaiz .cartoes button, #membrosRaiz button.nome";
+  ok(await clicar(s.page, botao, "Excluir várias"), `${rot}: a lista tem o "Excluir várias"`);
+  ok(/Toque em quem já tinha saído do ministério/.test((await textoTela(s.page)).replace(/\s+/g, " ")), `${rot}: a faixa diz o que fazer`);
+  await clicar(s.page, linha, "~Bruno Teste"); await clicar(s.page, linha, "~Carla Teste");
+  ok(/2 escolhidas/.test(await textoTela(s.page)) && await visivel(s.page, botao, "Excluir 2 fichas"), `${rot}: o toque marca, com a quantidade no botão`);
+  await clicar(s.page, linha, "~Ana Paula");
+  ok(/2 escolhidas/.test(await textoTela(s.page)), `${rot}: acima do limite, não marca`);
+  await semCortes(s, `${rot}, a lista`);
+  await pausa(4500);   // o recado do limite sai da frente da foto
+  await foto(s, "excluir-4-lista", largura);
+  await clicar(s.page, botao, "Excluir 2 fichas");
+  t = await textoTela(s.page);
+  ok(/Esta não pode ser excluída/.test(t) && /Por quê: dízimo ou oferta lançado; termo aceito no sistema/.test(t), `${rot}: quem não pode sair, com o porquê`, t.slice(0, 500));
+  ok(/Alguém já tinha mexido nesta ficha\. A mudança antiga, que pode ter o nome, continua guardada na Auditoria/.test(t.replace(/\s+/g, " ")), `${rot}: a ficha em que alguém já mexeu: a mudança antiga continua na Auditoria`, t.slice(0, 900));
+  ok(/A matrícula 4999 não existe mais no sistema/.test(t), `${rot}: a matrícula que não existe mais é dita`, t.slice(0, 500));
+  await foto(s, "excluir-5-confirma-varias", largura);
+  await rolarPara(s.page, "O que vai acontecer"); await foto(s, "excluir-6-o-que-fica", largura);
+  await s.page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent !== null && (/^Cancelar$/.test(x.textContent.trim()) || /voltar/i.test(x.getAttribute("aria-label") || ""))); b.click(); });
+  await calmo(s.page); await pausa(200);
+  ok(/2 escolhidas/.test(await textoTela(s.page)), `${rot}: ao voltar, a escolha continua`);
+  await clicar(s.page, botao, "Excluir 2 fichas");
+  await clicar(s.page, "#membrosRaiz [role=radio]", "Já tinha falecido");
+  await s.page.type("#ex-ficha-senha", "senha-de-mentira");
+  await clicar(s.page, botao, "Excluir a ficha com a minha senha");
+  ok(posts(s).length === 1 && JSON.stringify(posts(s)[0].corpo.matriculas) === "[4102]" && posts(s)[0].corpo.motivo === "FALECEU_ANTES", `${rot}: vai só quem pode sair`, posts(s));
+  t = await textoTela(s.page);
+  ok(!/Bruno Teste/.test(t) && /Carla Teste/.test(t) && !/escolhida/.test(t) && await visivel(s.page, botao, "Excluir várias"), `${rot}: a lista volta ao normal, sem quem saiu`);
+  await clicar(s.page, linha, "~Carla Teste");
+  ok(await visivel(s.page, "#membrosRaiz h1", "Carla Teste"), `${rot}: fora da escolha, o toque abre a ficha`);
+  // a aba Auditoria: a mudança de quem teve a matrícula antes não passa por ser da pessoa nova
+  const registros = await s.page.evaluate(async () => { await carregarAuditoria(); return [...document.querySelectorAll("#resultadoListaAuditoria tbody tr")].map((l) => l.children[2].textContent.trim()); });
+  ok(JSON.stringify(registros) === JSON.stringify(["4102", "4102 (ficha excluída)"]), `${rot}: na Auditoria, a linha antiga diz "ficha excluída"`, registros);
+  await fim(s, `${rot}, várias`);
+}
+
 /** o portão da #319: ao tocar no ☰ ou mudar a largura, a tela troca de desenho, e o campo em que a pessoa escrevia continua o MESMO, com o texto e o
  *  cursor. O campo é marcado na página: montado de novo, deixa de ser ele (vale também para a data escrita pela metade, que não se lê de fora) */
 async function digitado() {
@@ -794,12 +884,13 @@ async function digitado() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarMapa, importarFeita, minhaVida, acesso };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }
+    if (!so || so.includes("excluirFichas")) for (const largura of [1366, 1280, 900]) { console.log(`excluirFichas (${largura} px)`); try { await excluirFichas(largura); } catch (e) { falhas++; total++; console.log(`  ✗ excluirFichas ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("digitado")) { console.log("digitado (900 a 1400 px)"); try { await digitado(); } catch (e) { falhas++; total++; console.log(`  ✗ digitado: ERRO no roteiro: ${e && e.message}`); } }
     for (const largura of [360, 390, 412]) {
       for (const [nome, f] of Object.entries(provas)) {

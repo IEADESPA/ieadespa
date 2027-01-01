@@ -1803,7 +1803,7 @@ async function carregarFilaAprovacoes() {
   container.innerHTML = filaAprovacoesCache.map(s => `
     <div class="cartao-perfil" style="margin-bottom:16px;">
       <div class="barra-lista" style="justify-content:space-between;">
-        <h4 style="margin:0; color: var(--cor-primaria);">${escaparHtmlEbd(s.nome)} (matrícula ${s.membroId}) — ${new Date(s.dataSolicitacao).toLocaleDateString("pt-BR")}</h4>
+        <h4 style="margin:0; color: var(--cor-primaria);">${escaparHtmlEbd(s.nome)} (matrícula ${s.membroId}) — ${calData(s.dataSolicitacao)}</h4>
         <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="aprovarTodaSolicitacaoAcao" data-args-click="${argsAttr(s.solicitacaoId)}">✅ Aprovar tudo</button>
       </div>
       <div class="rolagem-tabela"><table class="tabela-frequencia"><thead><tr>

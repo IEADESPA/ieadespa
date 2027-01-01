@@ -21,7 +21,7 @@ export type ChaveMenu =
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
   | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
-  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "consolidado" | "consolidado-area" | "contador"
+  | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "totais-area" | "consolidado" | "consolidado-area" | "contador"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
 export interface ItemMenu { readonly chave: ChaveMenu; readonly rotulo: string; readonly icone: string; readonly niveis: readonly Nivel[] }
@@ -69,7 +69,9 @@ export const MENU: readonly GrupoMenu[] = [
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
     it("resumo-relatorios", "Resumo dos relatórios", "grafico", TC), it("visao-geral", "Visão geral", "grafico", TC), it("situacao-tesouro", "Situação do tesouro", "grafico", TC),
-    it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC), it("consolidado", "Consolidado", "grafico", GA),
+    it("demonstracoes", "Demonstrações", "doc", TC), it("relatorio-mes", "Relatório do mês", "doc", TC),
+    // #330 (30/12/2026): o pastor de área vê só quanto entrou e quanto saiu; quem abre é a permissão própria (acessoTotais), não o nível
+    it("totais-area", "Totais da área", "grafico", []), it("consolidado", "Consolidado", "grafico", GA),
     it("consolidado-area", "Consolidado da área", "pasta", GA),
     // a parte 13 (r21-contador, issue #129): só a Tesouraria Geral (a observação dele na r38, 18/12/2026, #137)
     it("contador", "Para o contador", "maleta", G)
@@ -85,10 +87,12 @@ export const itemDe = (chave: ChaveMenu): ItemMenu | undefined => ITENS.get(chav
 
 /** o menu de um nível (só os grupos com algum item). comConselho: quem também é do Conselho Fiscal (o tesoureiro de uma congregação que é
  *  conselheiro) vê o que o Conselho vê (os departamentos e as secretarias). despesas (#137): fora da Geral, "Saídas" (as despesas) só aparece a quem tem a permissão
- *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026) */
-export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum"): readonly GrupoMenu[] {
+ *  própria das despesas; quem só tem ela (o dirigente) vê só "Saídas": ela não abre o lançar de dízimos (a resposta de 18/12/2026). totais (#330): "Totais da área"
+ *  só aparece a quem tem a permissão dela, e quem não tem o resto do Financeiro (o pastor de área) vê só ela */
+export function menuDoNivel(n: Nivel, comConselho = false, despesas: AcessoDespesas = "nenhum", totais: AcessoTotais = "nenhum"): readonly GrupoMenu[] {
   const vale = (i: ItemMenu): boolean => {
-    if (despesas === "so") return i.chave === "saidas";
+    if (i.chave === "totais-area") return totais !== "nenhum";
+    if (despesas === "so" || totais === "so") return despesas === "so" && i.chave === "saidas";
     if (i.chave === "saidas" && n !== "geral") return despesas === "tambem";
     return i.niveis.includes(n) || (comConselho && i.niveis.includes("conselho"));
   };
@@ -110,6 +114,7 @@ export type Rota =
   | { readonly tela: "rateio"; /** a página 2 de um rateio (só a Geral); sem: a página 1 (ou a congregação e a área) */ readonly id?: number }
   | { readonly tela: "situacao-tesouro"; /** o livro de um dos 3 centros da Geral (sem: o painel; a congregação e a área, os 60% delas) */ readonly centro?: number }
   | { readonly tela: "relatorio-mes" }
+  | { readonly tela: "totais-area" }
   | { readonly tela: "visao-geral" }
   | { readonly tela: "contador" }
   | { readonly tela: "saidas" }
@@ -122,7 +127,7 @@ export type Rota =
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
 const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral",
-  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
+  "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "totais-area", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -142,6 +147,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "rateio") return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { tela: "rateio", id: o.id } : { tela: "rateio" };
   if (o.tela === "situacao-tesouro") return typeof o.centro === "number" && Number.isInteger(o.centro) && o.centro > 0 ? { tela: "situacao-tesouro", centro: o.centro } : { tela: "situacao-tesouro" };
   if (o.tela === "relatorio-mes") return { tela: "relatorio-mes" };
+  if (o.tela === "totais-area") return { tela: "totais-area" };
   if (o.tela === "visao-geral") return { tela: "visao-geral" };
   if (o.tela === "contador") return { tela: "contador" };
   if (o.tela === "saidas") return { tela: "saidas" };
@@ -155,9 +161,10 @@ export function lerRota(x: unknown): Rota | null {
 /** o item do menu de cada tela (o item marcado e o caminho do topo) */
 export const itemDoMenu = (r: Rota): ChaveMenu => (r.tela === "obra" ? r.item : r.tela);
 
-/** a 1ª tela do módulo: o Painel, em todos os níveis (#323); quem só tem as despesas não tem o Painel e começa nelas */
+/** a 1ª tela do módulo: o Painel, em todos os níveis (#323); quem só tem as despesas não tem o Painel e começa nelas; quem só tem os totais da área, neles (#330) */
 const INICIO: Rota = { tela: "painel" };
-export const inicioDoNivel = (despesas: AcessoDespesas = "nenhum"): Rota => (despesas === "so" ? { tela: "saidas" } : INICIO);
+export const inicioDoNivel = (despesas: AcessoDespesas = "nenhum", totais: AcessoTotais = "nenhum"): Rota =>
+  (despesas === "so" ? { tela: "saidas" } : totais === "so" ? { tela: "totais-area" } : INICIO);
 export const nav = $state<{ rota: Rota }>({ rota: INICIO });
 
 /** abre uma tela (um item do menu começa o caminho de novo) */
@@ -173,6 +180,7 @@ export function irItem(chave: ChaveMenu): void {
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
     : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }
     : chave === "situacao-tesouro" ? { tela: "situacao-tesouro" } : chave === "relatorio-mes" ? { tela: "relatorio-mes" }
+    : chave === "totais-area" ? { tela: "totais-area" }
     : chave === "visao-geral" ? { tela: "visao-geral" } : chave === "fechamento" ? { tela: "fechamento" } : chave === "contador" ? { tela: "contador" }
     : chave === "saidas" ? { tela: "saidas" } : chave === "tipos" ? { tela: "tipos" } : chave === "parametros" ? { tela: "parametros" }
     : { tela: "obra", item: chave });
@@ -204,6 +212,14 @@ export function acessoDespesas(): AcessoDespesas {
   return s.permissoes.some((p) => DO_FINANCEIRO.includes(p)) ? "tambem" : "so";
 }
 
+/** os totais da área (#330, migração 517): "so" (o pastor de área, sem o resto do Financeiro), "tambem" (ele também é, por exemplo, o tesoureiro de uma
+ *  congregação) ou "nenhum" */
+export type AcessoTotais = "so" | "tambem" | "nenhum";
+export function acessoTotais(): AcessoTotais {
+  const p = ponte().sessao().permissoes;
+  return !p.includes("financeiro_totais") ? "nenhum" : p.some((x) => DO_FINANCEIRO.includes(x)) ? "tambem" : "so";
+}
+
 /** quem é do Conselho Fiscal, seja qual for o nível */
 export const temConselhoFiscal = (): boolean => ponte().sessao().permissoes.includes("conselho_fiscal");
 
@@ -225,9 +241,9 @@ export function textoEscopoModulo(e: EscopoTela | null): string {
 }
 
 export function zerarModulo(): void {
-  let d: AcessoDespesas = "nenhum";
-  try { d = acessoDespesas(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
-  nav.rota = inicioDoNivel(d);
+  let d: AcessoDespesas = "nenhum", t: AcessoTotais = "nenhum";
+  try { d = acessoDespesas(); t = acessoTotais(); } catch { /* sem a ponte (a saída da sessão): a 1ª tela de sempre */ }
+  nav.rota = inicioDoNivel(d, t);
   escopo.tela = null;
   barra.tituloCelular = null;
   barra.passo = null;

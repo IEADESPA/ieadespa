@@ -8,7 +8,7 @@
   import Estado from "../../comum/Estado.svelte";
   import Botao from "../../comum/Botao.svelte";
   import CampoCaixa from "../partes/CampoCaixa.svelte";
-  import CampoSenha from "../partes/CampoSenha.svelte";
+  import CampoSenha from "../../comum/CampoSenha.svelte";
   import Vai from "../../comum/Vai.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
@@ -47,6 +47,8 @@
       if (!f.ok || !b.ok) return;
       form = f.dados; bairros = b.dados.bairros;
       if (!em) em = f.dados.hoje;
+      const a = f.dados.antes;
+      areaId = a.areaId; endereco = a.endereco; bairroId = b.dados.bairros.some((x) => x.bairroId === a.bairroId) ? a.bairroId : null;
     })();
     return () => ctl.abort();
   });
@@ -55,16 +57,18 @@
 
   const area = $derived(form?.areas.find((a) => a.id === areaId) ?? null);
   const ponto = $derived(form?.pontos.find((p) => p.id === pontoId) ?? null);
-  // como na congregação nova: o ponto traz o bairro dele e a área da mãe, se ainda não foram escolhidos
+  // o lugar de antes vem preenchido; o ponto de culto traz o bairro dele e a área da mãe, e o endereço de antes sai
   function escolherPonto(id: number | null) {
     pontoId = id;
     const p = form?.pontos.find((x) => x.id === id);
     if (!p) return;
-    if (bairroId === null && p.bairroId !== null) bairroId = p.bairroId;
-    if (areaId === null && p.areaId !== null) areaId = p.areaId;
+    if (p.bairroId !== null) bairroId = p.bairroId;
+    if (p.areaId !== null) areaId = p.areaId;
+    if (endereco === form?.antes.endereco) endereco = "";
   }
   // de quando fechou até hoje: reabrir vale na hora
   const dataOk = $derived(!!form && /^\d{4}-\d{2}-\d{2}$/.test(em) && em <= form.hoje && (!form.congregacao.fechadaEm || em >= form.congregacao.fechadaEm));
+  const outroLugar = $derived(!!form && (endereco.trim() !== form.antes.endereco.trim() || bairroId !== form.antes.bairroId));
   const pronto = $derived(!!area && dataOk && endereco.trim().length > 0 && bairroId !== null && motivo.trim().length > 0 && senha.length > 0);
 
   const vai = $derived.by(() => {
@@ -76,6 +80,7 @@
         : { icone: "pessoas", forte: "Ela volta vazia:", texto: "os membros que saíram continuam onde estão." },
       ...(ponto ? [{ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}, e os membros dele passam para ${c.nome}.` }] : []),
       { icone: "chave", texto: `Os cargos começam vagos: o pastor da ${area?.nome ?? "área"} põe o dirigente.` },
+      ...(outroLugar ? [{ icone: "mapa", texto: "O CEP, o telefone e o lugar no mapa de antes saem: ponha os novos na ficha dela." }] : []),
       { icone: "doc", texto: "O histórico e o dinheiro de antes ficam com a área e o nome daquela época." }
     ];
   });

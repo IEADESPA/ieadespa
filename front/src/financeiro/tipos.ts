@@ -35,8 +35,6 @@ export interface LoteGrafica {
   readonly folhasFaltam: number;
   /** os blocos do pedido que a gráfica pulou (a chegada por faixas, #155) */
   readonly pulados: number;
-  /** os blocos do pedido que já estavam com as congregações, registrados antes do lote (#316) */
-  readonly jaEstavam: number;
 }
 
 /** um lote da gráfica na lista "Os lotes" (#155; r27-lote-grafica e r28-lote-chegada; só a Tesouraria Geral). O pedido é primeiraFolha a
@@ -50,8 +48,6 @@ export interface LoteDaGrafica {
   readonly criados: number;
   readonly esperando: number;
   readonly pulados: number;
-  /** os do pedido que já estavam com as congregações, registrados antes do lote (#316): não esperam a gráfica nem são pulados */
-  readonly jaEstavam: number;
   readonly entregues: number;
   readonly menorFolha: number;
   readonly maiorFolha: number;
@@ -77,8 +73,6 @@ export interface DetalheLote {
   readonly proximaFolha: number;
   readonly ilhas: readonly IlhaDoLote[];
   readonly borda: readonly BlocoDaBorda[];
-  /** os blocos que já estavam com as congregações (#316), no pedido e logo depois dele */
-  readonly jaEstavam: readonly BlocoDaBorda[];
   readonly trilha: readonly ItemTrilhaLote[];
 }
 
@@ -147,7 +141,7 @@ export interface BlocoDasFolhas {
   readonly faixa?: Faixa;
   /** na Geral, o bloco que voltou em parte e está com ela: de onde voltou */
   readonly volta?: VoltaBloco | null;
-  /** os recibos usados antes do sistema, no bloco que já estava com a congregação (#316); null = nenhum */
+  /** os recibos usados antes do sistema, no bloco entregue pela metade (#316); null = nenhum */
   readonly usadosAntes?: Faixa | null;
 }
 
@@ -223,8 +217,10 @@ export interface RegistroBloco {
   /** só na saída: as folhas que saíram e a primeira folha do bloco (a saída do bloco que voltou em parte diz as folhas e as posições) */
   readonly folhas?: Faixa;
   readonly blocoPrimeiraFolha?: number;
-  /** só na saída: o registro do bloco que já estava com a congregação (#316) */
-  readonly jaEstava?: boolean;
+  /** só na saída: o bloco entregue pela metade, com os recibos de antes usados antes do sistema (#316) */
+  readonly pelaMetade?: boolean;
+  /** só na saída e só para a Geral: a entrega ainda se desfaz (é a de agora, e nenhum recibo do bloco foi usado) */
+  readonly desfaz?: boolean;
   /** só na entrada (r30): a devolução parcial, as usadas da entrega, as folhas sem destino que ficaram com a congregação e a faixa que voltou livre */
   readonly parcial?: boolean;
   readonly usadas?: number;
@@ -597,7 +593,7 @@ export interface PainelCaixa {
 /** "acerto" (#159): a diferença da parte da Geral no novo fechamento de um mês reaberto, que volta à congregação (+) ou sai dela (−) */
 /** "fixa" (#217): a despesa fixa que saiu do repasse antes de dividir (−) ou a sobra que o mês refeito na reabertura devolveu (+) */
 /** "despesa" (#137): a despesa comum paga pela Geral ou reposta à congregação, no dia do pagamento, sai do caixa dela */
-export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "fixa" | "parte" | "acerto" | "despesa";
+export type TipoLinhaExtrato = "abertura" | "pix" | "especie" | "entrada" | "fixa" | "parte" | "acerto" | "despesa";
 /** uma linha do extrato sem mês: o dia ("02 a 08/01"), o que aconteceu e o saldo depois dela (centavos) */
 export interface LinhaExtrato {
   readonly tipo: TipoLinhaExtrato;
@@ -611,6 +607,8 @@ export interface LinhaExtrato {
   readonly detalheLocal: string;
   readonly valor: number;
   readonly saldo: number;
+  /** a entrada que a Geral lançou à mão (#339) ou o estorno dela: a área e a congregação não recebem o arquivo nem o estornar */
+  readonly movimento?: { readonly id: number; readonly estornado: boolean; readonly estornavel: boolean; readonly arquivo: string | null };
 }
 /** uma congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo, o último movimento e a observação */
 export interface ItemSaldo {
@@ -650,6 +648,8 @@ export interface ExtratoCongregacao {
   readonly comEla: number;
   readonly linhas: readonly LinhaExtrato[];
   readonly abertura: SaldoAbertura | null;
+  /** só para a Geral (#339): o centro de custo da congregação, para lançar a entrada */
+  readonly centro?: { readonly id: number; readonly ativo: boolean; readonly anterior: SaldoAnterior | null } | null;
   /** só na tela da própria congregação (a rodada 38) */
   readonly despesas?: DespesasNoCaixa;
 }
@@ -702,7 +702,10 @@ export type PainelSaldos = SaldosGeral | SaldosArea | SaldosLocal;
 
 // ---- os centros de custo dos departamentos e das secretarias (issue #86, aprovado por ele em 03/12/2026: o painel do r21-tesouro, o livro como o
 // extrato do r27, o cartão de lançar do r21-caixa, passo 3). Só a Tesouraria Geral e o Conselho Fiscal veem; só a Geral lança. ----
-export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA";
+/** "ANTERIOR" (#339): o saldo anterior, o que o centro tinha antes de o sistema começar */
+export type CategoriaEntrada = "OFERTA_CULTO" | "MENSALIDADES" | "OUTRA" | "ANTERIOR";
+/** o saldo anterior que já vale num centro: a tela avisa antes de lançar outro */
+export interface SaldoAnterior { readonly dia: string; readonly valor: number }
 /** "GERAL": um dos 3 centros do tesouro (parte 9), que só aparecem no livro (o painel deles é o PainelTesouro) */
 export type TipoDoCentro = "DEPARTAMENTO" | "SECRETARIA" | "GERAL";
 /** uma linha de "Cada centro de custo" (partes/CentrosDoPainel.svelte): os departamentos e o tesouro */
@@ -773,6 +776,7 @@ export interface LivroCentro {
   readonly pagina: number;
   readonly paginas: number;
   readonly total: number;
+  readonly anterior: SaldoAnterior | null;
   readonly linhas: readonly LinhaLivroCentro[];
 }
 
@@ -1045,6 +1049,8 @@ export interface LinhaDoResultado { readonly rotulo: string; readonly valor: num
 /** o resultado do período no regime de caixa (os centavos) */
 export interface ResultadoDoPeriodo {
   readonly receitas: readonly LinhaDoResultado[]; readonly despesas: readonly LinhaDoResultado[]; readonly totalReceitas: number; readonly totalDespesas: number; readonly superavit: number;
+  /** #339: o que os centros tinham antes do ano e entrou como "Saldo anterior"; não é receita */
+  readonly saldoAnterior: number;
 }
 /** o resumo que abre ao mandar (a Geral) */
 export interface ResumoDoContador extends AnoDoContador {
@@ -1063,4 +1069,19 @@ export interface BalanceteDoMes { readonly mes: string; readonly resultado: Resu
 /** o pacote inteiro, para a planilha: o diário, o razão, os balancetes e o resultado */
 export interface PacoteDoContador extends ResumoDoContador {
   readonly diario: readonly LinhaDoDiario[]; readonly razao: readonly RazaoDoCentro[]; readonly balancetes: readonly BalanceteDoMes[];
+}
+
+// ---- os totais da área (issue #330, 30/12/2026): o que a rota financeiro/totais-area devolve ao pastor de área, só somas (centavos) ----
+export interface EntrouESaiu { readonly entrou: number; readonly saiu: number }
+export interface TotaisDaArea {
+  /** o dia de hoje; antes da abertura do Financeiro, 01/01/2027 */
+  readonly hoje: string;
+  /** "2027-01-01" */
+  readonly mes: string;
+  /** o primeiro mês com movimento */
+  readonly desde: string;
+  /** null quando o alcance tem mais de uma área */
+  readonly area: string | null;
+  readonly congregacoes: readonly ({ readonly nome: string; readonly numero: number | null } & EntrouESaiu)[];
+  readonly total: EntrouESaiu;
 }

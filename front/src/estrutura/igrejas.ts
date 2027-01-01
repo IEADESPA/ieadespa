@@ -191,6 +191,8 @@ export interface FormReabrir {
   readonly congregacao: LugarCurto & { readonly numero: number | null; readonly fechadaEm: string | null };
   readonly areas: FormNova["areas"];
   readonly pontos: FormNova["pontos"];
+  /** o lugar de antes, para vir preenchido (a área, só se continua aberta) */
+  readonly antes: { readonly areaId: number | null; readonly endereco: string; readonly bairroId: number | null };
 }
 export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string; readonly membrosDoPonto: number }
 export interface MudancaFeita {

@@ -350,6 +350,7 @@ async function desmarcar(pool, visao, idRota) {
 }
 
 // ---------- os que chegaram (r35MuLocal; quem alcança a congregação que recebeu): nos 30 dias depois do fechamento ----------
+// vale o fechamento que foi aplicado (Resultado), e não o FechadaEm da que fechou: ela pode já ter reaberto (#277), e quem chegou continua aqui
 async function chegaram(pool, visao, idRota, hoje) {
   const id = auth.idDeRota(idRota);
   if (!id) return NAO_ACHOU;
@@ -358,7 +359,7 @@ async function chegaram(pool, visao, idRota, hoje) {
   const mu = (await pool.request().input("id", sql.Int, id).input("desde", sql.Date, R.somaDias(hoje, -DIAS_DA_CHEGADA)).input("hoje", sql.Date, hoje).query(`
     SELECT TOP 1 mu.MudancaId, CONVERT(char(10), mu.Em, 23) AS Em, mu.Resultado, x.CongregacaoId, x.Nome, x.Numero FROM EstruturaMudancas mu
     JOIN Congregacoes x ON x.CongregacaoId = mu.CongregacaoId
-    WHERE mu.RecebeId = @id AND mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND x.FechadaEm IS NOT NULL AND mu.Em >= @desde AND mu.Em <= @hoje
+    WHERE mu.RecebeId = @id AND mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NOT NULL AND JSON_VALUE(mu.Resultado, '$.aplicada') = 'true' AND mu.Em >= @desde AND mu.Em <= @hoje
     ORDER BY mu.Em DESC, mu.MudancaId DESC`)).recordset[0];
   if (!mu) return { hoje, chegada: null };
   // só quem chegou e continua aqui (quem já se transferiu para outra não é mais desta congregação)

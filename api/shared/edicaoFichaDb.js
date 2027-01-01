@@ -360,13 +360,14 @@ function mudancasDaLinha(antesTxt, depoisTxt, podeDisciplina) {
 async function lerAlteracoes(pool, membroId, { pagina = 1, porPagina = 30, podeDisciplina = false } = {}) {
   // v10.1b passo 6 (juntar fichas, migração 179): a trilha de um número que SAIU numa junção e foi dado a outra pessoa (MatriculasLivres) é da ficha antiga —
   // a pessoa nova não vê o que era da outra (só o que veio depois da junção). E a ficha que FICOU mostra também a trilha da que saiu (de antes da junção),
-  // marcada com o número dela. Quem mudou: o nome só se a ficha de quem mudou já existia naquela hora (um número reaproveitado não "assina" o que não fez).
+  // marcada com o número dela. O mesmo com o número de uma ficha excluída (#341): a trilha de antes é da outra pessoa. Quem mudou: o nome só se a ficha de quem mudou já existia naquela hora (um número reaproveitado não "assina" o que não fez).
   const r = await pool.request().input("id", sql.Int, membroId).input("pular", sql.Int, (pagina - 1) * porPagina).input("trazer", sql.Int, porPagina).query(`
     WITH trilha AS (
       SELECT a.AuditId, a.DataHora, a.Acao, a.UsuarioId, a.DadosAntes, a.DadosDepois, CAST(NULL AS INT) AS DaFicha
       FROM AuditLog a
       WHERE a.RegistroId = @id AND a.Tabela = N'MembroReferencia'
         AND NOT EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = @id AND j.Situacao = N'FEITA' AND a.DataHora < j.JuntadaEm)
+        AND NOT EXISTS (SELECT 1 FROM FichasExcluidas x WHERE x.MembroId = @id AND a.DataHora <= x.ExcluidaEm)
       UNION ALL
       SELECT a.AuditId, a.DataHora, a.Acao, a.UsuarioId, a.DadosAntes, a.DadosDepois, j.MatriculaSai
       FROM JuncoesFichas j JOIN AuditLog a ON a.RegistroId = j.MatriculaSai AND a.Tabela = N'MembroReferencia' AND a.DataHora < j.JuntadaEm
@@ -378,6 +379,7 @@ async function lerAlteracoes(pool, membroId, { pagina = 1, porPagina = 30, podeD
       FROM AuditLog a
       WHERE a.RegistroId = @id AND a.Tabela = N'MembroReferencia'
         AND NOT EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = @id AND j.Situacao = N'FEITA' AND a.DataHora < j.JuntadaEm)
+        AND NOT EXISTS (SELECT 1 FROM FichasExcluidas x WHERE x.MembroId = @id AND a.DataHora <= x.ExcluidaEm)
       UNION ALL
       SELECT a.AuditId, a.DataHora, a.Acao, a.UsuarioId, a.DadosAntes, a.DadosDepois, j.MatriculaSai
       FROM JuncoesFichas j JOIN AuditLog a ON a.RegistroId = j.MatriculaSai AND a.Tabela = N'MembroReferencia' AND a.DataHora < j.JuntadaEm

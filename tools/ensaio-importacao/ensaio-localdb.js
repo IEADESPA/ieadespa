@@ -18,7 +18,7 @@ const fs = require("fs");
 const sql = require("mssql");
 const L = require("../e2e-localdb/lib");
 const { chamarRota } = require("../e2e-localdb/lib-afm");
-const { gerarMassa, avisosDaPrevia } = require("./gerar-massa");
+const { gerarMassa, avisosDaPrevia, comSituacao } = require("./gerar-massa");
 const { prepararPar, retratoDoPar, quemFicaPelaRota, juntarEDesfazer } = require("./par-juntar");
 const { ok, fim, q, escalar, obterPool } = L;
 
@@ -28,6 +28,7 @@ const SAIDA = process.env.ENSAIO_SAIDA || "C:/tmp/ieadespa-membros/ensaio";
 const ORCAMENTO = process.env.ENSAIO_ORCAMENTO_MS ? Number(process.env.ENSAIO_ORCAMENTO_MS) : null;
 const FICHAS_EXTRA = Number(process.env.ENSAIO_FICHAS_EXTRA || 0);
 const REALISTA = process.env.ENSAIO_REALISTA === "1";
+const SITUACAO = process.env.ENSAIO_SITUACAO === "1";   // #340: a planilha com a situação, a data e a forma de entrada e o endereço
 const TETO_LEITURAS = 100000;   // páginas lidas numa execução de uma consulta: acima disso, ela lê a tabela inteira (ou mais) e não aguenta o Basic
 const GERAL_ID = 9701;
 const tok = () => L.GERAL(GERAL_ID, ["pessoas"]);
@@ -108,7 +109,7 @@ const percentil = (lista, p) => { const o = [...lista].sort((a, b) => a - b); re
 async function principal() {
   await obterPool();
   fs.mkdirSync(SAIDA, { recursive: true });
-  const relatorio = { quando: new Date().toISOString(), linhas: LINHAS, semente: SEMENTE, banco: "LocalDB (ponte PowerShell)", orcamentoMs: ORCAMENTO, realista: REALISTA };
+  const relatorio = { quando: new Date().toISOString(), linhas: LINHAS, semente: SEMENTE, banco: "LocalDB (ponte PowerShell)", orcamentoMs: ORCAMENTO, realista: REALISTA, situacao: SITUACAO };
 
   console.log("== o cenário ==");
   ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembros") === 0, "nenhuma importação na base");
@@ -118,7 +119,10 @@ async function principal() {
   const congSede = await escalar("SELECT CongregacaoId FROM Congregacoes WHERE Nome = @n", { n: nomesCongs[0] });
   await q(`IF NOT EXISTS (SELECT 1 FROM MembroReferencia WHERE MembroId = @id) INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro)
     VALUES (@id, N'Secretaria Geral Ensaio', @c, N'ATIVO', N'EM_COMUNHAO')`, { id: GERAL_ID, c: congSede });
-  const { texto, plantio } = gerarMassa({ linhas: LINHAS, semente: SEMENTE, congregacoes: nomesCongs, realista: REALISTA });
+  const massa = gerarMassa({ linhas: LINHAS, semente: SEMENTE, congregacoes: nomesCongs, realista: REALISTA });
+  const plantio = massa.plantio, texto = SITUACAO ? comSituacao(massa.texto) : massa.texto;
+  // metade dos bairros da massa já no catálogo, escritos sem maiúscula: a ficha tem de ficar com o do catálogo
+  if (SITUACAO) for (let i = 1; i <= 30; i++) await q("INSERT INTO Bairros (Nome, Cidade, UF) VALUES (@n, N'Cidade Exemplo', N'PA')", { n: `bairro ensaio ${String(i).padStart(2, "0")}` });
   // as fichas que já existem e batem com linhas do arquivo (a matrícula, o CPF, o nome completo, o celular e o e-mail)
   for (const f of plantio.fichasNoBanco) {
     await q(`INSERT INTO MembroReferencia (MembroId, Nome, CongregacaoId, Status, SituacaoMembro, DataNascimento, Cpf, Email, Telefone)
@@ -167,6 +171,12 @@ async function principal() {
   ok(resumo.possivelRepetida >= plantio.gabarito.possivelRepetidaNoMinimo, `as possíveis repetidas: pelo menos ${plantio.gabarito.possivelRepetidaNoMinimo}`, resumo.possivelRepetida);
   ok(resumo.nomeRepetido === plantio.gabarito.nomeRepetido, `as de fora pelo nome completo repetido: ${plantio.gabarito.nomeRepetido} (#124)`, resumo.nomeRepetido);
   ok(resumo.contatoRepetido === plantio.gabarito.contatoRepetido, `as que entram sem o celular ou o e-mail repetido: ${plantio.gabarito.contatoRepetido} (#124)`, resumo.contatoRepetido);
+  const sit = resumo.situacoes || null;
+  relatorio.previa.situacoes = sit;
+  if (SITUACAO) {
+    ok(sit && sit.emComunhao > 0 && sit.semComunhao > 0 && sit.congregados > 0 && sit.aCompletar > 0 && sit.emComunhao + sit.semComunhao + sit.congregados + sit.aCompletar === resumo.novas,
+      `a situação de cada uma: ${JSON.stringify(sit)}`, sit);
+  } else ok(sit === null, "sem a coluna da situação, a prévia não fala dela", sit);
   const importacaoId = pv.r.body && pv.r.body.importacaoId;
   const linhasGravadas = await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id", { id: importacaoId });
   ok(linhasGravadas === LINHAS, "a prévia gravou uma linha por pessoa do arquivo", linhasGravadas);
@@ -212,12 +222,26 @@ async function principal() {
   ok(resultado && resultado.importadas === entraram && resultado.fora === plantio.gabarito.problemas, "o resultado bate com as fichas e com as de fora", resultado);
   const pend = Object.fromEntries((await q(`SELECT Tipo, COUNT(*) AS n FROM FichasPendencias WHERE Origem = N'IMPORTACAO' AND Situacao = N'ABERTA' GROUP BY Tipo`)).map((l) => [l.Tipo, l.n]));
   relatorio.pendencias = pend;
-  ok(pend.ARROLAMENTO === entraram, "cada ficha importada com a pendência do arrolamento", pend);
+  const completas = SITUACAO && sit ? sit.emComunhao + sit.semComunhao + sit.congregados : 0;
+  ok(pend.ARROLAMENTO === entraram - completas, `cada ficha a completar com a pendência do arrolamento (${entraram - completas})`, pend);
+  ok(await escalar(`SELECT COUNT(*) FROM FichasPendencias WHERE Origem = N'IMPORTACAO' AND Tipo = N'ARROLAMENTO' AND Situacao = N'RESOLVIDA' AND Resolucao = N'COMPLETADA' AND ResolvidaPor = @g`,
+    { g: GERAL_ID }) === completas, `as completas com a pendência já resolvida (${completas})`);
   ok(pend.NUMERO === plantio.gabarito.numeroNovo, "a pendência do número para cada uma que entrou com a próxima matrícula", pend);
   ok((pend.REPETIDA || 0) >= plantio.gabarito.possivelRepetidaNoMinimo, "a pendência de possível repetida, pelo menos as plantadas", pend);
-  ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId BETWEEN 810001 AND 899999 AND SituacaoMembro <> N'ARROLAMENTO'") === 0, "todas em arrolamento");
-  ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id AND (Cpf IS NOT NULL OR Telefone IS NOT NULL OR NomeMae IS NOT NULL OR Email IS NOT NULL)",
-    { id: importacaoId }) === 0, "no fim, as linhas da importação sem o CPF, o celular, a mãe e o e-mail");
+  const porSituacao = Object.fromEntries((await q(`SELECT m.SituacaoMembro AS s, COUNT(*) AS n FROM ImportacoesMembrosLinhas l JOIN MembroReferencia m ON m.MembroId = l.MatriculaFinal
+    WHERE l.ImportacaoId = @id GROUP BY m.SituacaoMembro`, { id: importacaoId })).map((l) => [l.s, l.n]));
+  const esperadas = SITUACAO && sit ? { EM_COMUNHAO: sit.emComunhao, SEM_COMUNHAO: sit.semComunhao, CONGREGADO: sit.congregados, ARROLAMENTO: sit.aCompletar } : { ARROLAMENTO: entraram };
+  ok(Object.keys(porSituacao).length === Object.keys(esperadas).length && Object.entries(esperadas).every(([s, n]) => porSituacao[s] === n),
+    SITUACAO ? "no banco, as situações que a prévia disse" : "todas em arrolamento", porSituacao);
+  // o endereço de cada uma, pela posição dela na massa (a linha do arquivo - 1): 1 em 10 sem endereço, 1 só com a rua, 1 sem o CEP
+  const en = (await q(`SELECT COUNT(*) AS n, SUM(CASE WHEN m.Endereco IS NULL THEN 1 ELSE 0 END) AS sem,
+      SUM(CASE WHEN (l.Linha - 1) % 10 = 9 AND m.Endereco IS NULL THEN 1 WHEN (l.Linha - 1) % 10 = 8 AND m.EnderecoLogradouro IS NOT NULL AND m.EnderecoBairroId IS NULL AND m.EnderecoBairroTexto IS NULL THEN 1
+        WHEN (l.Linha - 1) % 10 < 8 AND m.EnderecoCidade = N'Cidade Exemplo' AND (CASE WHEN m.EnderecoCep IS NULL THEN 1 ELSE 0 END) = (CASE WHEN (l.Linha - 1) % 10 = 7 THEN 1 ELSE 0 END)
+          AND (((l.Linha - 1) % 60 < 30 AND m.EnderecoBairroId IS NOT NULL AND m.EnderecoBairroTexto IS NULL AND m.Endereco LIKE N'%bairro ensaio%') OR ((l.Linha - 1) % 60 >= 30 AND m.EnderecoBairroId IS NULL AND m.EnderecoBairroTexto IS NOT NULL)) THEN 1 ELSE 0 END) AS certas
+    FROM ImportacoesMembrosLinhas l JOIN MembroReferencia m ON m.MembroId = l.MatriculaFinal WHERE l.ImportacaoId = @id`, { id: importacaoId }))[0];
+  ok(SITUACAO ? en.certas === entraram : en.sem === entraram, SITUACAO ? "o endereço de cada uma: o bairro do catálogo quando bate, escrito quando não; sem o CEP e o bairro que não serviam" : "nenhuma com endereço", en);
+  ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembrosLinhas WHERE ImportacaoId = @id AND (Cpf IS NOT NULL OR Telefone IS NOT NULL OR NomeMae IS NOT NULL OR Email IS NOT NULL OR SituacaoMembro IS NOT NULL OR Endereco IS NOT NULL)",
+    { id: importacaoId }) === 0, "no fim, as linhas da importação sem o CPF, o celular, a mãe, o e-mail, a situação e o endereço");
   ok(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE MembroId BETWEEN 810001 AND 899999 AND (Nome LIKE N'%ã%' OR Nome LIKE N'%ç%' OR Nome LIKE N'%''%')") > 0,
     "os acentos e o apóstrofo chegaram inteiros nas fichas");
   // (só os grupos com alguma ficha desta importação: a base pode ter nomes repetidos de antes, que a 190 lista e não apaga)
@@ -273,7 +297,7 @@ async function principal() {
     relatorio.juntar = { desligar: jd.juntar.desligar, numeroNoDesfazer: jd.desfazer ? jd.desfazer.numero : 0 };
   }
 
-  const arq = `${SAIDA}/relatorio-ensaio-${LINHAS}${ORCAMENTO == null ? "" : `-orcamento-${ORCAMENTO}`}.json`;
+  const arq = `${SAIDA}/relatorio-ensaio-${LINHAS}${SITUACAO ? "-situacao" : ""}${ORCAMENTO == null ? "" : `-orcamento-${ORCAMENTO}`}.json`;
   fs.writeFileSync(arq, JSON.stringify(relatorio, null, 2));
   console.log("== resumo ==");
   console.log(`  ida vazia ao banco (a ponte): ${relatorio.idaVaziaMs} ms`);

@@ -19,7 +19,8 @@ de trabalho; cada pessoa vê só os itens do nível dela. As telas construídas 
 - **Contas e bancos:** Saldo das congregações (a Geral e a área) ou Caixa da congregação (a congregação) e
   Deptos. e secretarias;
 - **Pessoas e repasses:** Caixa único (só a Tesouraria Geral), Repasses, Repasses da área e Rateio geral;
-- **Relatórios:** Visão geral, Situação do tesouro, Relatório do mês e Para o contador (só a Tesouraria Geral);
+- **Relatórios:** Visão geral, Situação do tesouro, Relatório do mês, Totais da área (só o pastor de área) e Para o
+  contador (só a Tesouraria Geral);
 - **Regras e cadastros:** Tipos de entrada e saída (só a Tesouraria Geral) e Parâmetros (a Tesouraria Geral vê; o
   Presidente muda).
 
@@ -35,18 +36,19 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 | Tela | Quem usa | Página |
 | --- | --- | --- |
-| O Painel de Finanças, a primeira tela | todos (menos quem só tem as despesas) | [painel.md](painel.md) |
+| O Painel de Finanças, a primeira tela | todos (menos quem só tem as despesas ou só os totais da área) | [painel.md](painel.md) |
 | Lançar dízimos e ofertas | a tesouraria da congregação; a Tesouraria Geral por ela; a área acompanha | [lancar-dizimos-e-ofertas.md](lancar-dizimos-e-ofertas.md) |
 | O dízimo por Pix | o membro informa; a tesouraria liga à folha do bloco | [dizimo-por-pix.md](dizimo-por-pix.md) |
 | O repasse e o recibo | a congregação manda; a Tesouraria Geral recebe e dá o recibo; a área acompanha | [repasse-e-recibo.md](repasse-e-recibo.md) |
 | Os blocos e as folhas | a Tesouraria Geral cadastra o lote da gráfica, entrega e recebe; a congregação usa e marca a folha que não foi usada | [blocos-e-folhas.md](blocos-e-folhas.md) |
+| Os totais da área, sem os detalhes | o pastor de área | [totais-da-area.md](totais-da-area.md) |
 | Quem só consulta | a Secretaria Geral | [quem-so-consulta.md](quem-so-consulta.md) |
 | As despesas da congregação (2ª leva) | a congregação e a área cadastram; a Tesouraria Geral aceita e paga; o Presidente autoriza as maiores | [despesas-da-congregacao.md](despesas-da-congregacao.md) |
 | O caixa único | a Tesouraria Geral | [caixa-unico.md](caixa-unico.md) |
 | O saldo de cada congregação | a Geral, a área e a congregação | [saldos-das-congregacoes.md](saldos-das-congregacoes.md) |
 | Os departamentos e as secretarias | a Tesouraria Geral lança; o Conselho Fiscal vê | [departamentos-e-secretarias.md](departamentos-e-secretarias.md) |
 | O rateio geral (2ª leva) | a Tesouraria Geral rateia; a congregação e a área veem | [rateio.md](rateio.md) |
-| A situação do tesouro e as saídas da Geral (2ª leva) | a Tesouraria Geral lança; o Conselho Fiscal vê; a congregação e a área veem a parte delas | [situacao-do-tesouro.md](situacao-do-tesouro.md) |
+| A situação do tesouro, as entradas e as saídas da Geral (2ª leva) | a Tesouraria Geral lança; o Conselho Fiscal vê; a congregação e a área veem a parte delas | [situacao-do-tesouro.md](situacao-do-tesouro.md) |
 | O fechamento do mês (2ª leva) | o Conselho Fiscal confere e fecha; a tesouraria acompanha | [fechamento-do-mes.md](fechamento-do-mes.md) |
 | O relatório do mês e a folha do mural (2ª leva) | a congregação, a área, a Geral e o Conselho Fiscal; qualquer pessoa confere o papel pelo QR | [relatorio-do-mes.md](relatorio-do-mes.md) |
 | Monte o seu gráfico (2ª leva) | cada um, no nível dele | [graficos.md](graficos.md) |
@@ -57,7 +59,8 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 - **A tesouraria da congregação** lança as folhas do bloco de recibo, liga o Pix do membro à folha, marca a folha que não
   foi usada, manda o repasse para a Geral e cadastra as despesas.
-- **A área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
+- **O pastor de área** vê só quanto entrou e quanto saiu por mês em cada congregação da área dele.
+- **A tesouraria da área acompanha:** vê as congregações dela (os lançamentos, os Pix, os repasses e os saldos), mas não lança nem
   manda. O dinheiro vai direto de cada congregação para a Geral; o bloco nunca fica com a área.
 - **A Tesouraria Geral** cadastra o lote da gráfica e marca a chegada, entrega e recebe os blocos, recebe o repasse e dá
   (e imprime) o recibo, cuida do caixa único e lança no livro dos departamentos e das secretarias. Ela também lança, liga o Pix e manda o repasse **por
@@ -69,7 +72,9 @@ Tesouraria Geral acha, abre a tela antiga, na lista de fornecedores, que ainda n
 
 ## Duas regras que valem em todas as telas
 
-**Nada de 2026 entra no sistema.** Sem saldo lançado, cada caixa começa zerado, e isso não impede nada. O lançamento, o Pix que
+**Nada de 2026 entra no sistema.** Sem saldo lançado, cada caixa começa zerado, e isso não impede nada. O que já havia em
+dezembro entra como **Saldo anterior**, uma entrada comum que a Tesouraria Geral lança no departamento, no tesouro ou no caixa
+da congregação. O lançamento, o Pix que
 o membro informa, o repasse e o livro dos departamentos e das secretarias só aceitam dia a partir de **01/01/2027**. Com
 um dia de 2026, a tela responde: "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027."
 
@@ -91,7 +96,7 @@ para os meses de 2026, que fecham no jeito antigo.
 área não têm caminho para essas telas: precisando de um dado de 2026, peçam à Tesouraria Geral.
 
 **Alguns atos pedem para confirmar que é você.** Estornar uma linha do livro
-dos departamentos ou do tesouro, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
+dos departamentos ou do tesouro ou uma entrada do caixa da congregação, estornar um rateio, pedir a correção de uma nota e os votos do Conselho Fiscal no
 fechamento do mês abrem a janela **Confirme que é você** quando a última confirmação passou de 10 minutos. Digite a
 sua senha de novo. Quem cadastrou uma chave de acesso também pode tocar em **Usar a chave de acesso**. Confirmado, o ato segue sozinho.
 

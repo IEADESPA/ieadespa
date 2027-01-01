@@ -2,6 +2,7 @@
 // (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
+const regrasExcluir = require("../../api/shared/excluirFicha.js");   // #341: a data, o limite e os motivos de verdade
 
 // "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila diz o dia de quem
 // entrou sozinho por decididoEm
@@ -106,9 +107,23 @@ function responder(estado, metodo, u, corpo) {
       return json({ resumo: resumo(id ? estado.congs.filter((c) => String(c.congregacaoId) === id) : estado.congs) });
     }
     const mat = q("matricula");
-    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS;
+    const PESSOAS_AGORA = PESSOAS.filter((x) => !(estado.excluidas || []).includes(x.membroId));
+    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS_AGORA;
     return json({ itens, total: itens.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
   }
+  // #341: excluir a ficha que não devia ter entrado (a rota de verdade só responde à Geral; com `semExclusao`, o prazo já passou)
+  if (p === "/excluir-fichas") {
+    registra();
+    const base = { sucesso: true, pode: !estado.semExclusao, ate: regrasExcluir.ATE, maximo: estado.maximoExcluir || regrasExcluir.MAXIMO, motivos: regrasExcluir.MOTIVOS };
+    const nomes = (ids) => ids.map((id) => ({ membroId: id, nome: (PESSOAS.find((x) => x.membroId === id) || { nome: "Pessoa Teste " + id }).nome, congregacao: "Vila Nova", impede: (estado.seguram || {})[id] || [], naTrilha: (estado.mexidas || []).includes(id) }));
+    if (metodo === "GET") return json(q("ids") && base.pode ? { ...base, fichas: nomes(regrasExcluir.lerMatriculas(q("ids"))), naoAchadas: estado.sumiram || [] } : base);
+    if (corpo.senha !== "senha-de-mentira") return json({ sucesso: false, mensagem: "Senha errada. Confira e tente de novo." }, 422);
+    estado.excluidas = corpo.matriculas;
+    return json({ sucesso: true, excluidas: corpo.matriculas, ficam: [], naoAchadas: [] });
+  }
+  // a aba Auditoria: a linha de quem teve a matrícula antes (a ficha excluída) e a da pessoa nova
+  if (p === "/auditoria") return json([{ auditId: 2, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: false, acao: "Cadastrou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-05T12:00:00" },
+    { auditId: 1, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: true, acao: "Atualizou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-04T12:00:00" }]);
   let m = /^\/pessoas\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json({ cpf: q("ver") === "cpf" ? "123.456.789-09" : null }); }
   m = /^\/pessoas\/(\d+)\/linha-do-tempo$/.exec(p);
@@ -177,7 +192,7 @@ function responder(estado, metodo, u, corpo) {
     estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
     return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
   }
-  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita, !!estado.passo1)); }
+  if (p === "/importacao-membros") { registra(); const e = estadoImp(!!estado.importacaoFeita, !!estado.passo1); if (estado.situacoes) e.importacao.resumo.situacoes = estado.situacoes; return json(e); }
   if (p === "/importacao-membros/previa" && metodo === "POST") {
     registra();
     return json({ importacaoId: 9, resumo: resumoImp({ totalColunas: 8, colunas: { lista: lista8(corpo && corpo.colunas), escolhidas: true } }) });

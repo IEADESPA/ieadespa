@@ -13,7 +13,7 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
 const R = require("./estruturaIgrejas");
-const { porNoCargo } = require("./estruturaDb");
+const { porNoCargo, ordemDaBusca } = require("./estruturaDb");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance, nomeComparavel } = require("./estruturaIgrejasDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
@@ -56,7 +56,8 @@ async function buscarPastor(pool, termo, hoje) {
   const [r, disciplina] = await Promise.all([
     pool.request().input("q", sql.NVarChar(90), like).query(`
       SELECT TOP 30 ${COLUNAS_PESSOA} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-      WHERE ${ROL} AND m.Nome COLLATE Latin1_General_CI_AI LIKE @q ESCAPE N'\\' ORDER BY m.Nome`),
+      WHERE ${ROL} AND m.Nome COLLATE Latin1_General_CI_AI LIKE @q ESCAPE N'\\'
+      ORDER BY ${ordemDaBusca("@q")}`),
     membrosSobDisciplina(pool)
   ]);
   return { pessoas: r.recordset.filter((m) => (membroEmComunhao(m.Status, m.SituacaoMembro) || m.SituacaoMembro === "ARROLAMENTO") && !disciplina.has(m.MembroId)).slice(0, 10)

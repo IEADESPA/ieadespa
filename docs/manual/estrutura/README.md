@@ -162,6 +162,9 @@ acesso ao sistema. Um aceite só vale para as três.
   para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".
 - O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
   cargo: quem cadastra e corrige é a secretaria.
+- No **Financeiro**, o pastor de área começa em **"Só os totais"**: quanto entrou e quanto saiu por mês em cada
+  congregação da área, sem os nomes nem o valor de cada um. Nos cargos da área, ao ligar o Financeiro, a Geral escolhe
+  "Entra inteiro" ou "Só os totais".
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
   pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios
@@ -179,14 +182,25 @@ acesso ao sistema. Um aceite só vale para as três.
 ## 7. A Geral
 
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
-Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
+Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar, juntar ou reabrir).
 
 **Congregação não se exclui: o registro das filiais fica.** A que deixou de funcionar se fecha, na ficha dela, em **Fechar ou
 juntar**: os membros passam para outra congregação, e ela sai das listas do dia a dia. A que fechou guarda o número dela, nenhuma
 outra usa esse número, e nenhuma outra congregação muda de número. Sai a 12, a 13 continua sendo a 13.
 
-As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão é só para ver, e só
-aparece quando há alguma.
+As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão só aparece quando
+há alguma.
+
+**Reabrir uma congregação que fechou.** No cartão **Fechadas**, toque em **Reabrir**. Ela volta com o **mesmo nome e o mesmo
+número**, e nenhuma outra muda. Confira a área, o endereço e o bairro (vêm os de antes, e podem ser outros), escreva o motivo e
+ponha a sua senha. Por exemplo: Monte Belo, a 31, fechou em dezembro; em junho ela reabre em outro bairro e outra área, e
+continua sendo a 31.
+
+- Ela volta **sem ninguém de antes**: os membros que foram para outra congregação ficam lá. Quem quiser voltar pede a transferência.
+- Os cargos começam vagos: o pastor da área põe o dirigente.
+- Se ela vem de um ponto de culto, escolha o ponto em **Veio de um ponto de culto?**: os membros dele passam para ela.
+- Em outro endereço, o CEP, o telefone e o lugar no mapa de antes saem. Ponha os novos na ficha dela, em **Endereço e site**.
+- O histórico e o dinheiro de antes continuam guardados, com a área daquela época.
 
 **Na planilha da importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, com o aviso
 na prévia: escreva o nome da congregação.

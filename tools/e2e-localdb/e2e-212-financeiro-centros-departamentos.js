@@ -120,7 +120,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${SEC_NOVA}`);
   // a 213 a 215 da 2ª leva (T1 do portão de 09/12): desde a 2ª leva o lançar e o estornar consultam a trava do mês fechado (finTravaMes, a
   // FinMesesFechamento da 215); o deploy aplica todas, em ordem. Até a 218 (o I3 do portão da #159): o saldo das congregações lê a FinMesesAcertos
-  for (const n of [213, 214, 215, 216, 217, 218, 235, 236, 237]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
+  for (const n of [213, 214, 215, 216, 217, 218, 235, 236, 237, 239]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
 
   const UCA = await centroDe("UCADESPA"), UMA = await centroDe("UMADESPA"), USA = await centroDe("USADESPA"), UHA = await centroDe("UHADESPA");
   const MISSOES = await centroDe("SEMIADESPA"), ACAO = await centroDe("ACAO_DA_FE"), EBD = await centroDe("EBD"), FAMILIA = await centroDe("FAMILIA");
@@ -288,7 +288,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && r.body.centros[1].nome === "União de Mocidade" && r.body.centros[1].sub === "UMADESPA · departamento" && r.body.centros[1].saldo === 340050
     && JSON.stringify(r.body.numeros) === JSON.stringify([{ valor: TOTAL2, rotulo: "Nos departamentos e secretarias", sub: "na conta geral, agora", tom: "verde" },
       { valor: 0, rotulo: `Entrou em ${nomeMes}`, sub: "nenhuma entrada", tom: "azul" }, { valor: 0, rotulo: `Saiu em ${nomeMes}`, sub: "nenhuma saída", tom: "ouro" }])
-    && JSON.stringify(r.body.categorias.map((x) => x.chave)) === JSON.stringify(["OFERTA_CULTO", "MENSALIDADES", "OUTRA"]),
+    && JSON.stringify(r.body.categorias.map((x) => x.chave)) === JSON.stringify(["OFERTA_CULTO", "MENSALIDADES", "OUTRA", "ANTERIOR"]),
   "o painel: os 8 (sem a inativa), os 3 números e as categorias", r.body);
   // I1 do portão (03/12/2026): o ambiente é o do NOME DO BANCO (shared/ambiente.js, como o semear-homologacao.js). O LocalDB do roteiro
   // ("ieadespa_fin") é a PRODUÇÃO: nada de 2026, nem em dezembro (o que é de 2026 está no saldo de abertura). Daqui em diante o roteiro roda como a
@@ -299,9 +299,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     antes = await retrato();
     const n0 = guardadas.length;
     r = await entrada(geral, { centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00" });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a entrada de hoje (dezembro de 2026) não vale: 422", r.body);
     r = await saida(geral, { centro: UMA, valor: "120,00", descricao: "lanche", comprovante: arq(PNG, "nota.png") });
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, a saída de hoje também não: 422", r.body);
     ok((await retrato()) === antes && guardadas.length === n0, "na produção, nada gravado e nenhuma foto guardada");
   }
   AMB.ehHomologacao = async () => true;
@@ -310,7 +310,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     [{ categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
     [{ centro: TESOURO, categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
     [{ centro: SEC_NOVA, categoria: "OFERTA_CULTO", valor: "300,00" }, "Escolha o departamento ou a secretaria."],
-    [{ centro: UMA, valor: "300,00" }, "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra."],
+    [{ centro: UMA, valor: "300,00" }, "Escolha o tipo da entrada: oferta de culto, mensalidades, outra ou saldo anterior."],
     [{ centro: UMA, categoria: "OFERTA_CULTO", valor: "-300,00" }, "Digite o valor da entrada, como 300,00."],
     [{ centro: UMA, categoria: "OUTRA", valor: "300,00" }, "Diga de onde veio a entrada."],
     [{ centro: UMA, categoria: "OFERTA_CULTO", valor: "300,00", descricao: "x".repeat(301) }, "A descrição passa de 300 letras."],
@@ -344,7 +344,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const diaAnterior = `${anterior.slice(0, 8)}15`;
   r = await entrada(geral, { centro: EBD, categoria: "OUTRA", valor: "80,00", dia: diaAnterior, descricao: "venda de revistas" });
   const anteriorVale = !(hoje >= ABERTURA && diaAnterior < ABERTURA);
-  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.",
+  ok(anteriorVale ? r.status === 201 : r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.",
     `o mês anterior (${diaAnterior}): ${anteriorVale ? "vale" : "o de 2026 não vale"}`, r.body);
   const E3 = anteriorVale ? Number(r.body.id) : null;
   r = await saida(geral, { centro: UMA, valor: "4.000,00", descricao: " aluguel do ônibus do congresso ", comprovante: arq(PNG, "recibo ônibus.png") });
@@ -359,7 +359,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(r.status === 200 && r.body.saldo === SALDO_UMA && r.body.total === 4 && r.body.pagina === 1 && r.body.paginas === 1 && r.body.centro.nome === "União de Mocidade"
     && r.body.linhas[r.body.linhas.length - 1].saldo === SALDO_UMA, "o livro da União de Mocidade: negativo, R$ −149,50", r.body);
   const lAb = r.body.linhas.find((x) => x.tipo === "ABERTURA"), lE1 = r.body.linhas.find((x) => x.id === E1), lS1 = r.body.linhas.find((x) => x.id === S1);
-  ok(lAb && lAb.titulo === "Saldo de abertura" && lAb.sub === "lançado pela Tesouraria Geral" && lAb.dia === ABERTURA && lAb.valor === 340050 && lAb.estornavel === false,
+  ok(lAb && lAb.titulo === "Saldo anterior" && lAb.sub === "lançado pela Tesouraria Geral" && lAb.dia === ABERTURA && lAb.valor === 340050 && lAb.estornavel === false,
     "a linha do saldo de abertura (01/01/2027, não se estorna aqui)", lAb);
   ok(lE1.titulo === "Oferta de culto" && lE1.sub === "culto da mocidade de sábado" && lE1.valor === 30000 && lE1.estornavel === true && !("por" in lE1) && lE1.arquivo === null,
     "a linha da entrada", lE1);
@@ -368,7 +368,9 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   let corrido = 0;
   ok(r.body.linhas[0].tipo === "ABERTURA" && porDia.join() === [...porDia].sort().join() && r.body.linhas.every((x) => (corrido += x.valor) === x.saldo) && corrido === r.body.saldo,
     "o livro começa no saldo de abertura (mesmo com as linhas de 2026 da homologação); depois, em ordem de dia; o saldo corrido fecha", r.body.linhas.map((x) => `${x.dia} ${x.tipo} ${x.saldo}`));
-  ok(igual(r, await livro(paulo, { centro: UMA })), "o Conselho Fiscal vê o mesmo livro");
+  // #339: as mesmas linhas, nenhuma estornável (o Conselho não estorna)
+  const semEstornar = { ...r, body: { ...r.body, linhas: r.body.linhas.map((x) => ({ ...x, estornavel: false })) } };
+  ok(r.body.linhas.some((x) => x.estornavel) && igual(semEstornar, await livro(paulo, { centro: UMA })), "o Conselho Fiscal vê o mesmo livro, sem poder estornar");
   r = await departamentos(geral);
   const uma = r.body.centros.find((x) => x.id === UMA);
   ok(uma.saldo === SALDO_UMA && uma.entrou === 45000 && uma.nEntradas === 2 && uma.saiu === 400000 && uma.nSaidas === 1, "o painel: a União de Mocidade no mês", uma);

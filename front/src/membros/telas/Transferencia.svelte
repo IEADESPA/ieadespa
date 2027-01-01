@@ -3,7 +3,7 @@
 <script lang="ts">
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
-  import { dataBr, haQuanto } from "../../comum/formato";
+  import { dataBr, diaBrasilia, haQuanto } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Avatar from "../../comum/Avatar.svelte";
@@ -45,9 +45,9 @@
     const esperando = t.situacao === "PENDENTE";
     const fim = t.situacao === "CONCLUIDA" ? "Concluída" : t.situacao === "RECUSADA" ? "Recusada" : t.situacao === "CANCELADA" ? "Cancelada" : "Concluída";
     return [
-      { titulo: "Pedido feito", sub: `${dataBr(t.pedidoEm)} · ${t.pedidoComo === "PROPRIO" ? "pela própria pessoa" : t.pedidoPorNome ?? "pela secretaria"}`, estado: "feito" as const },
+      { titulo: "Pedido feito", sub: `${dataBr(diaBrasilia(t.pedidoEm))} · ${t.pedidoComo === "PROPRIO" ? "pela própria pessoa" : t.pedidoPorNome ?? "pela secretaria"}`, estado: "feito" as const },
       { titulo: `Esperando ${t.destinoNome}`, sub: esperando ? (t.diasParado ? `parado há ${t.diasParado} dias` : haQuanto(t.pedidoEm)) : "decidido", estado: esperando ? "agora" as const : "feito" as const },
-      { titulo: fim, sub: t.situacao === "CANCELADA" ? `${dataBr(t.canceladoEm ?? null)} · o pedido foi cancelado` : t.decididoEm ? `${dataBr(t.decididoEm)}${t.motivoRecusa ? ` · ${t.motivoRecusa}` : ""}` : "a ficha muda de congregação", estado: esperando ? "depois" as const : t.situacao === "CONCLUIDA" ? "feito" as const : "parou" as const }
+      { titulo: fim, sub: t.situacao === "CANCELADA" ? `${dataBr(diaBrasilia(t.canceladoEm))} · o pedido foi cancelado` : t.decididoEm ? `${dataBr(diaBrasilia(t.decididoEm))}${t.motivoRecusa ? ` · ${t.motivoRecusa}` : ""}` : "a ficha muda de congregação", estado: esperando ? "depois" as const : t.situacao === "CONCLUIDA" ? "feito" as const : "parou" as const }
     ];
   });
 </script>

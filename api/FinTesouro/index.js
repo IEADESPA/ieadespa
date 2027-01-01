@@ -3,19 +3,19 @@
 // livro, a saída, o estorno e o comprovante em shared/finCentrosDb.js, o conjunto "tesouro"). Tela aprovada: rodada 21, "r21-tesouro", opção 1.
 //  GET  financeiro/tesouro                          o painel de hoje (a Tesouraria Geral e o Conselho Fiscal)
 //  GET  financeiro/tesouro/livro?centro=&pagina=    o livro de um dos 3 centros (40 por página; sem página, a última)
+//  POST financeiro/tesouro/entrada {centro, dia, categoria, valor, descricao, comprovante?}   a Geral: o saldo anterior ou outra entrada (#339)
 //  POST financeiro/tesouro/saida {centro, dia, valor, descricao, comprovante}   a Geral (sempre com a foto da nota ou do recibo)
-//  POST financeiro/tesouro/estornar {movimento, motivo}   a Geral, com a confirmação recente (a saída; a linha do rateio se corrige no rateio)
-//  GET  financeiro/tesouro/comprovante-movimento?id=      o comprovante de uma saída (a Geral e o Conselho Fiscal)
+//  POST financeiro/tesouro/estornar {movimento, motivo}   a Geral, com a confirmação recente (a entrada e a saída; a linha do rateio se corrige no rateio)
+//  GET  financeiro/tesouro/comprovante-movimento?id=      o comprovante de uma entrada ou de uma saída (a Geral e o Conselho Fiscal)
 // A congregação e a área veem o que os 60% delas levaram a cada centro na rota do rateio (financeiro/rateio), como o desenho. Sem "financeiro"
 // nem "conselho_fiscal" é 403 em qualquer ação; quem não vê o tesouro recebe o mesmo 403 em tudo; o centro ou o movimento que não é do tesouro,
-// o mesmo 404 do que não existe. Não há entrada à mão: o que entra é o rateio.
+// o mesmo 404 do que não existe.
 const auth = require("../shared/auth");
 const { getPool } = require("../shared/db");
 const { ehGeral } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
-const anexo = require("../shared/anexoSugestao");
 const storage = require("../shared/storage");
-const { nomeDoArquivo } = require("../shared/finAbertura");
+const { anexoDoLivro } = require("../shared/finCentrosAnexo");
 const livros = require("../shared/finCentrosDb");
 const db = require("../shared/finTesouroDb");
 
@@ -52,7 +52,8 @@ module.exports = comConflito(async function (context, req) {
     const centro = auth.idDeRota(q.centro);
     if (!centro) return erro(context, 404, "Registro não encontrado.");
     const pagina = q.pagina === undefined || q.pagina === "" ? null : auth.idDeRota(q.pagina);
-    return responder(context, await livros.livro(await getPool(), centro, pagina, TESOURO));
+    const agir = auth.visaoParaAgir(usuario, "financeiro");
+    return responder(context, await livros.livro(await getPool(), centro, pagina, TESOURO, { lanca: !!agir && ehGeral(agir) }));
   }
   if (metodo === "GET" && acao === "comprovante-movimento") {
     if (!ve) return erro(context, 403, MSG_VER);
@@ -60,15 +61,12 @@ module.exports = comConflito(async function (context, req) {
     if (!id) return erro(context, 404, "Registro não encontrado.");
     return responder(context, await livros.comprovante(await getPool(), id, { urlAssinada: storage.urlDocumentoComSas }, TESOURO));
   }
-  if (metodo === "POST" && acao === "saida") {
+  if (metodo === "POST" && (acao === "entrada" || acao === "saida")) {
     if (!daGeral) return erro(context, 403, MSG_LANCAR);
     const corpo = corpoDe(req);
-    if (corpo.comprovante === undefined || corpo.comprovante === null) return erro(context, 422, "Anexe a foto da nota ou do recibo.");
-    const v = anexo.validar(corpo.comprovante);
-    if (!v.ok) return erro(context, 422, v.mensagem);
-    const arquivo = nomeDoArquivo(corpo.comprovante.nome);
-    if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
-    return responder(context, await livros.lancar(await getPool(), "SAIDA", { dados: corpo, por: Number(usuario.membroId), comprovante: v, arquivo,
+    const a = anexoDoLivro(corpo.comprovante, { obrigatorio: acao === "saida" });
+    if (!a.ok) return erro(context, 422, a.mensagem);
+    return responder(context, await livros.lancar(await getPool(), acao === "entrada" ? "ENTRADA" : "SAIDA", { dados: corpo, por: Number(usuario.membroId), comprovante: a.comprovante, arquivo: a.arquivo,
       guardar: storage.salvarComprovanteCentro, apagar: storage.excluirDocumento }, TESOURO), 201);
   }
   if (metodo === "POST" && acao === "estornar") {

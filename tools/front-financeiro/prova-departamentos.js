@@ -132,26 +132,26 @@ module.exports = async function provarDepartamentos(f) {
   ok(t.startsWith("União de Mocidade UMADESPA · departamento · o livro do centro de custo · na conta geral Todos os departamentos O livro desde o primeiro lançamento É do departamento, na Geral R$ 940,50 a Geral não pode gastar"),
     "geral: o livro: o título, o voltar e o saldo de agora", t.slice(0, 300));
   let tb = await tabela(s.page);
-  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo de abertura lançado pela Tesouraria Geral 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
-    "geral: o livro como o extrato do r27 (o saldo de abertura na 1ª linha, sem sinal; o saldo depois de cada linha; comprovante e estornar)", tb);
-  ok(await s.page.evaluate(() => { const f = document.querySelectorAll("#financeiroRaiz .fila:not(.cab)"); return f[0].classList.contains("abr") && !f[1].classList.contains("abr"); }), "geral: a linha do saldo de abertura em destaque");
+  ok(tb === "Dia O que aconteceu Entrou / saiu Saldo 01/01 Saldo anterior lançado pela Tesouraria Geral 3.400,50 R$ 3.400,50 09/01 Oferta de culto culto de sábado · estornar + 300,00 R$ 3.700,50 12/01 aluguel do ônibus do congresso saída · com o comprovante · comprovante · estornar − 4.000,00 − R$ 299,50 14/01 Mensalidades estornar + 1.240,00 R$ 940,50",
+    "geral: o livro como o extrato do r27 (o saldo anterior na 1ª linha, sem sinal; o saldo depois de cada linha; comprovante e estornar)", tb);
+  ok(await s.page.evaluate(() => { const f = document.querySelectorAll("#financeiroRaiz .fila:not(.cab)"); return f[0].classList.contains("abr") && !f[1].classList.contains("abr"); }), "geral: a linha do saldo anterior em destaque");
   ok(await s.page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .fila")].find((x) => x.textContent.includes("aluguel do ônibus")).querySelectorAll(".val.verm, .val.sai").length === 2),
     "geral: o negativo do saldo e a saída em vermelho");
   let ca = await cartao(s.page);
-  ok(ca === "Lançar uma entrada: União de Mocidade É Uma entrada Uma saída O tipo da entrada* Oferta de culto Mensalidades Outra entrada Valor* R$ Dia De onde veio O comprovante Anexar o comprovante, se tiver (foto ou PDF) Lançar a entrada Lança na conta geral, no livro de União de Mocidade. Um erro se corrige com estorno, com o motivo.",
+  ok(ca === "Lançar uma entrada: União de Mocidade É Uma entrada Uma saída O tipo da entrada* Oferta de culto Mensalidades Outra entrada Saldo anterior Valor* R$ Dia De onde veio O comprovante Anexar o comprovante, se tiver (foto ou PDF) Lançar a entrada Lança na conta geral, no livro de União de Mocidade. Um erro se corrige com estorno, com o motivo.",
     "geral: o cartão de lançar (o r21-caixa, passo 3): entrada ou saída, o tipo, o valor, o dia, de onde veio e o comprovante", ca);
   ok((await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]').value)) === "2027-01-15"
     && (await s.page.evaluate(() => document.querySelector('#financeiroRaiz input[type="date"]').max)) === "2027-01-15", "geral: o dia começa em hoje, e depois de hoje não dá");
   // as recusas na tela (nada vai ao servidor)
   await clicarTexto(s.page, "Lançar a entrada");
-  ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." && !posts(s, "entrada").length, "geral: sem o tipo da entrada, a recusa na tela e nada ao servidor");
+  ok((await erroNaTela(s.page)) === "Escolha o tipo da entrada." && !posts(s, "entrada").length, "geral: sem o tipo da entrada, a recusa na tela e nada ao servidor");
   await clicarTexto(s.page, "Outra entrada");
   ok((await cartao(s.page)).includes("De onde veio*"), "geral: \"outra entrada\": de onde veio fica obrigatório");
   await digitarNo(s.page, '#financeiroRaiz input[inputmode="decimal"]', "150,00");
   await clicarTexto(s.page, "Lançar a entrada");
   ok((await erroNaTela(s.page)) === "Diga de onde veio a entrada." && !posts(s, "entrada").length, "geral: outra entrada sem de onde veio: a recusa na tela");
   await digitarNo(s.page, "#financeiroRaiz input.texto", "oferta do aniversário da mocidade");
-  // o servidor recusa o dia de 2026 (o que é de 2026 está no saldo de abertura)
+  // o servidor recusa o dia de 2026
   await mudarDia(s.page, "2026-12-20");
   await clicarTexto(s.page, "Lançar a entrada");
   await esperarPedido(s.api, `${P}/entrada`, "POST", 0);
@@ -236,8 +236,8 @@ module.exports = async function provarDepartamentos(f) {
   await clicarTexto(s.page, "1");
   lv = await esperarPedido(s.api, LIVRO, "GET", n0);
   await calmo(s.page);
-  ok(lv && lv.busca.pagina === "1" && (await textoTela(s.page)).includes("1 a 40 de 43 linhas") && (await tabela(s.page)).includes("01/01 Saldo de abertura"),
-    "livro longo: a página 1 pede {centro, pagina: 1} e começa no saldo de abertura", lv && lv.busca);
+  ok(lv && lv.busca.pagina === "1" && (await textoTela(s.page)).includes("1 a 40 de 43 linhas") && (await tabela(s.page)).includes("01/01 Saldo anterior"),
+    "livro longo: a página 1 pede {centro, pagina: 1} e começa no saldo anterior", lv && lv.busca);
   await fechar(s, "departamentos livro longo (notebook)");
 
   // ================= M5 e M3 do portão: mais de 20 entradas no mês ("Ver todas") e o centro fechado com saldo =================
@@ -273,7 +273,7 @@ module.exports = async function provarDepartamentos(f) {
   await abrirCentro(s, "União de Mocidade");
   t = await textoTela(s.page);
   const voltar = await s.page.evaluate(() => { const b = document.getElementById("btnVoltarCelular"); return b && !b.hidden; });
-  ok(t.startsWith("O livro desde o primeiro lançamento É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo de abertura 01/01 · lançado pela Tesouraria Geral 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
+  ok(t.startsWith("O livro desde o primeiro lançamento É do departamento, na Geral R$ 940,50 a Geral não gasta Saldo anterior 01/01 · lançado pela Tesouraria Geral 3.400,50 Oferta de culto 09/01 · culto de sábado · estornar + 300,00")
     && t.endsWith("Lançar uma entrada ou uma saída") && voltar, "celular: o livro (o dia na linha de baixo, sem a coluna do saldo) e o botão de lançar, com o voltar", t.slice(0, 300));
   await clicarTexto(s.page, "Lançar uma entrada ou uma saída");
   t = await textoTela(s.page);

@@ -4,8 +4,73 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## 01/01/2027
+
+- **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A
+  congregação volta com o mesmo nome e o mesmo número, e pode voltar em outro endereço e em outra área. Ela volta sem os membros de antes,
+  que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.
+
+## 31/12/2026
+
+- **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
+  perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
+  partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
+  revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
+- **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
+  ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
+  o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso
+  que a secretaria descarta abre lugar para outro.
+- **Fila de cadastros: descartar vários de uma vez (#338):** quando houver mais de um cadastro do site, aparece o botão **Descartar vários do
+  site**. A secretaria toca nos falsos, escolhe o motivo e confirma. Alguns cadastros chegam com a marca **conferir com atenção**: não quer dizer
+  que são falsos, e sim que é bom falar com a pessoa antes de aceitar.
+
+- **O pastor de área vê os totais do Financeiro (#330):** em Finanças, ele vê quanto entrou e quanto saiu por mês em cada congregação da
+  área dele, e o total da área. Só isso: não aparece quem deu nem o valor de cada dízimo ou oferta, e ele não lança, não corrige nem
+  autoriza. A congregação que fechou continua nos meses em que funcionava. A Geral pode tirar ou dar em Perfis de acesso. Para o
+  dirigente e a secretaria, nada muda.
+
+- **Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (#335):** ao digitar "Ana", vêm primeiro as que se chamam Ana;
+  depois, quem tem Ana em outra parte do nome, como Maria Ana; e só então nomes como Mariana. Vale também para o pastor de área e para o acesso sem
+  cargo. Acento e maiúscula não fazem diferença.
+
+- **A hora certa em Minhas Sessões (#348):** a lista mostrava a entrada 3 horas adiantada: quem entrou às 9h lia 12h. Agora vale o horário de
+  Belém, também em Meu perfil, na Auditoria (a lista e o filtro de datas), nos pedidos e consentimentos de dados pessoais, nas sugestões de ficha e
+  em outras telas antigas com o mesmo defeito. Nenhum prazo mudou, nem a hora em que a sessão vence.
+- **O dia certo em mais telas (#167):** o último dia da **Delegação Temporária** e o prazo da recertificação de acessos apareciam um dia antes. O
+  histórico da ficha e as **Transferências**, das 21h à meia-noite, mostravam o dia seguinte. E o credenciamento da assembleia mostrava a hora 3 horas
+  adiantada. Nenhum prazo mudou: na delegação recebida, o servidor passou a mandar só o dia, sem a hora.
+
+- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
+  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
+  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
+  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
+  Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
+  estorno que deixaria o caixa negativo avisa antes de confirmar.
+  O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
+- **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
+  do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
+
+- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
+  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
+  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
+    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
+  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
+
 ## 30/12/2026
 
+- **Excluir a ficha de quem já tinha saído (#341):** quem veio na planilha e já não era do ministério sai do sistema em poucos toques, na ficha
+  da pessoa ("Excluir a ficha") ou de uma vez só para várias, em Pessoas ("Excluir várias"). Só a Secretaria Geral e o Presidente, com a senha e o motivo, e
+  só até 31/01/2027. Os dados são apagados, também o nome na lista da importação, e a matrícula fica livre.
+  Fica guardado o número, com quem excluiu, quando e o motivo. Se alguém já tinha mexido na ficha à mão, a mudança antiga continua na Auditoria, que só a
+  Geral vê, e lá aparece como "ficha excluída", para não se confundir com a pessoa que receber o número. Quem tem dízimo, cargo ou termo no sistema não
+  sai: a tela diz o porquê.
+  Quem sai da igreja daqui em diante não se exclui: sai do rol, com o nome no registro.
+- **A matrícula nova é a menor vaga (#342):** depois da importação, a pessoa cadastrada recebe o menor número que ninguém usa. A matrícula de
+  quem saiu do rol não vai para outra pessoa.
+- **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
+  e, para o membro, como e quando ela entrou, a ficha entra **já completa**, e a secretaria não precisa completar de novo. A tela da
+  importação diz, antes de gravar, quantas entram assim e quantas ficam a completar. A rua, o número, o complemento, o bairro, a cidade, a UF e o CEP
+  também entram, para quem tem. Para votar, continuam valendo os 18 anos e os 90 dias de entrada. A planilha sem essas colunas funciona como antes.
 - **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
   janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
   "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.
@@ -46,12 +111,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
   Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
   congregação dela; quem cuida de várias escolhe em qual.
-
-- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
-  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
-  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
-    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
-  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
 
 ## 29/12/2026
 

@@ -256,6 +256,32 @@ async function perfisDespesas(largura) {
   ok(!(await visivel(s.page, `${P} .desp`, "~Despesas")), `${rot}: o cargo da Geral não tem as despesas`);
   await fecha(s, rot);
 }
+// o Financeiro no perfil de um cargo da área (#330): "Entra inteiro" ou "Só os totais" (o pastor de área); nos outros níveis, só o módulo inteiro
+async function perfisFinanceiro(largura) {
+  const rot = `perfis ${largura}, o Financeiro (Geral)`;
+  const s = await abre("geral", largura);
+  const P = ".sv.estrutura .perfis";
+  const MODO = `${P} [aria-label="O Financeiro do cargo"] [role=radio]`;
+  ok(await menu(s.page, "Perfis de acesso"), `${rot}: o menu abre os perfis de acesso`);
+  await s.page.waitForSelector(P, { timeout: 10000 }).catch(() => null);
+  ok(await clicar(s.page, `${P} button.linha`, "Pastor de área"), `${rot}: toca no pastor de área`);
+  ok(await visivel(s.page, `${MODO}[aria-checked=true]`, "Só os totais"), `${rot}: o Financeiro dele está em "Só os totais"`);
+  ok(await visivel(s.page, `${P} .funcoes li`, "~entrou"), `${rot}: a função diz o que ele vê`, limpo(await textoTela(s.page)).slice(-600));
+  await foto(s, "perfis-financeiro");
+  const c1 = await cortes(s.page);
+  ok(!c1.length, `${rot}: nada cortado`, c1);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && !(await visivel(s.page, MODO, "Só os totais")), `${rot}: desliga o Financeiro`);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && await visivel(s.page, `${MODO}[aria-checked=true]`, "Só os totais"), `${rot}: no pastor, ligar de novo começa em "Só os totais"`);
+  ok(await clicar(s.page, MODO, "Entra inteiro"), `${rot}: escolhe "Entra inteiro"`);
+  ok(await clicar(s.page, `${P} button`, "Salvar o perfil"), `${rot}: salva o perfil`);
+  await calmo(s.page);
+  const p = s.estado.pedidos.find((x) => x.caminho === "/estrutura/perfis/20" && x.metodo === "POST");
+  ok(!!p && JSON.stringify(p.corpo) === JSON.stringify({ modulos: ["membros", "financeiro", "estrutura"] }), `${rot}: manda um ou outro, nunca os dois`, p && p.corpo);
+  if (largura < 700) ok(await clicar(s.page, `${P} button.link`, "‹ Voltar aos perfis"), `${rot}: volta aos perfis`);
+  ok(await clicar(s.page, `${P} button.linha`, "Secretário (1º e 2º)"), `${rot}: toca no cargo de secretário`);
+  ok(await clicar(s.page, `${P} button.mod`, "~Financeiro") && !(await visivel(s.page, MODO, "Só os totais")), `${rot}: no cargo da congregação, ligar dá o módulo inteiro, sem a escolha`);
+  await fecha(s, rot);
+}
 async function semCargo(largura) {
   const rot = `sem cargo ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -339,10 +365,13 @@ async function reabrirFechada(largura) {
   const desligado = () => s.page.evaluate(() => [...document.querySelectorAll(".sv.estrutura .reabrir button")].find((b) => b.textContent.includes("Reabrir com a minha senha")).disabled);
   const poe = (id, v) => s.page.evaluate((i, x) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); }, id, v);
   const valor = (id) => s.page.evaluate((i) => document.getElementById(i).value, id);
-  // o ponto de culto traz a área e o bairro dele, como na congregação nova
+  const DO_LUGAR = "O CEP, o telefone e o lugar no mapa de antes saem: ponha os novos na ficha dela.";
+  ok((await valor("re-area")) === "1" && (await valor("re-rua")) === "Rua Antiga, 10" && (await valor("re-bairro")) === "31" && !t.includes(DO_LUGAR), `${rot}: o lugar de antes vem preenchido`);
+  // o ponto de culto traz a área e o bairro dele, e o endereço de antes sai
   await poe("re-ponto", "52");
-  ok((await valor("re-area")) === "2" && (await valor("re-bairro")) === "32", `${rot}: o ponto de culto traz a área e o bairro`);
+  ok((await valor("re-area")) === "2" && (await valor("re-bairro")) === "32" && (await valor("re-rua")) === "", `${rot}: o ponto de culto traz a área e o bairro`);
   t = limpo(await textoTela(s.page));
+  ok(t.includes(DO_LUGAR), `${rot}: em outro lugar, diz o que sai da ficha`);
   ok(t.includes("O ponto de culto de Liberdade sai da lista de Vila Nova, e os membros dele passam para Monte Belo.") && t.includes("Os membros de antes não voltam: continuam onde estão.") && !t.includes("volta vazia"),
     `${rot}: com o ponto, diz quem passa e não diz que volta vazia`, t.slice(0, 1200));
   const campos = [["re-rua", "Rua das Palmeiras, 45"], ["re-motivo", "O ponto de culto novo cresceu"], ["re-senha", "senha-de-mentira"]];
@@ -1559,6 +1588,8 @@ async function notebook() {
   const L = 1280;
   // as despesas no perfil (#137) também no notebook
   await perfisDespesas(L);
+  // e os totais do Financeiro (#330)
+  await perfisFinanceiro(L);
   let s = await abre("geral", L);
   ok(await menu(s.page, "Cultos e pontos"), "notebook (Geral): o menu abre os cultos");
   await s.page.waitForSelector(CULTOS, { timeout: 10000 }).catch(() => null);
@@ -1675,7 +1706,7 @@ async function tabletSeta() {
 rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   cultos: [cultosLocal, cultosGeral, cultosArea],
   termos: [termosLocal, assinar, guardadosGeral, guardadosArea, modeloNovo],
-  acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, semCargo],
+  acessos: [acessosLocal, acessosArea, perfis, perfisDespesas, perfisFinanceiro, semCargo],
   geralPoe: [geralPoe],
   cargosDaGeral: [cargosDaGeral],
   completar: [completarNoCargo, completarNoCargoNotebook],

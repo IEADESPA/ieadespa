@@ -381,6 +381,28 @@ function gerarMassa({ linhas = 6000, semente = 20261205, congregacoes, colidirCo
   return { texto, plantio };
 }
 
+// #340: a mesma massa com as colunas do arrolamento e do endereço (dados de mentira). Vão na FRENTE de cada linha, para as linhas incompletas e as de coluna a
+// mais continuarem como estavam. De cada 20 pessoas: 14 em comunhão, 2 sem comunhão, 2 congregadas, 1 em comunhão sem a data (entra a completar) e 1 sem nada;
+// de cada 10, 7 com o endereço (60 bairros), 1 com o CEP estragado, 1 com o bairro sem a cidade e 1 sem endereço.
+function comSituacao(texto) {
+  const linhas = String(texto).replace(/^\uFEFF/, "").split("\r\n");
+  const formas = ["BATISMO", "CARTA", "RECONCILIAÇÃO", "ACLAMAÇÃO"];
+  const endereco = (i) => {
+    const bairro = `Bairro Ensaio ${String((i % 60) + 1).padStart(2, "0")}`;
+    if (i % 10 === 9) return ";;;;;;";
+    if (i % 10 === 8) return `Rua Exemplo ${i % 300};${i % 900};;${bairro};;;`;
+    return `Rua Exemplo ${i % 300};${i % 900};${i % 3 ? "" : "Casa 2"};${bairro};Cidade Exemplo;PA;${i % 10 === 7 ? "123" : `68${String(515000 + (i % 900)).padStart(6, "0")}`}`;
+  };
+  return "\uFEFF" + linhas.map((l, i) => {
+    if (!l) return l;
+    if (i === 0) return `SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA;DATA DE BATISMO;RUA;NÚMERO;COMPLEMENTO;BAIRRO;CIDADE;UF;CEP;${l}`;
+    const k = i % 20, data = `${String((i % 28) + 1).padStart(2, "0")}/${String((i % 12) + 1).padStart(2, "0")}/${2012 + (i % 14)}`;
+    const s = k === 19 ? ";;;" : k === 18 ? "EM COMUNHÃO;;BATISMO;" : k >= 16 ? "CONGREGADO;;;"
+      : `${k >= 14 ? "SEM COMUNHÃO" : "EM COMUNHÃO"};${data};${formas[i % 4]};${i % 4 === 0 ? data : ""}`;
+    return `${s};${endereco(i)};${l}`;
+  }).join("\r\n");
+}
+
 // A chave do nome, como a regra compara (sem acento, sem maiúscula, os espaços juntos), e o nome sem acento (o sistema antigo)
 const semAcento = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const chave = (t) => semAcento(t).toLowerCase().replace(/\s+/g, " ").trim();
@@ -426,4 +448,4 @@ if (require.main === module) {
   console.log(`gabarito: ${JSON.stringify(plantio.gabarito)}`);
 }
 
-module.exports = { gerarMassa, avisosDaPrevia, cpfDe, CABECALHO, MATRICULA_INICIAL, HOJE, quantidades };
+module.exports = { comSituacao, gerarMassa, avisosDaPrevia, cpfDe, CABECALHO, MATRICULA_INICIAL, HOJE, quantidades };

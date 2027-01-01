@@ -96,3 +96,9 @@ o build de antes do incremento 2 dá 49/134 (as duas abas eram "em construção"
 - **`SO=ordem`** (`prova-ordem.js`): a lista chega embaralhada e o "Trocar" mostra 1, 2, 3 ... 11 e a sem número no fim, com a marca de atenção no
   lugar de cada uma, o "e mais" dizendo quantas das escondidas precisam de atenção e a Área 2 antes da Área 10, na Geral e na área, no notebook e no
   celular. Referência: **34/34**; no build de antes, 26/34.
+
+## O fundo escurecido da busca do alto e dos avisos (issue #379, 01/01/2027)
+
+- **`SO=fundo`** (`prova-fundo.js`): todo clique é de verdade (o mouse a 1280, o toque a 768 e a 360), porque o clique por código não vê outra
+  camada por cima do botão. O resultado da busca, o Enter, o X, o aviso, a tarefa e o filtro do sino; tocar fora fecha; e os outros painéis: o menu do
+  celular, a ajuda, a janela e o trocar de congregação. Referência: **72/72**; na versão de antes, 51/72.

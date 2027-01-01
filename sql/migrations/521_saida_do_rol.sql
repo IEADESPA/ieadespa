@@ -39,6 +39,10 @@
 -- dbo.ApagamentoDoRol: a fila de quem não tem carta nem abandono (o falecido; quem saiu pela ficha antiga) e a marca de quem já foi apagado:
 --   ContaDe     o dia do registro do falecimento ou o dia em que a rotina viu a pessoa fora do rol (nunca a data antiga da saída): 1 ano depois, apaga
 --   ApagadoEm   o dia em que a ficha foi apagada: a pessoa nunca mais entra na fila. Um ou outro, nunca os dois: a marca não diz quando a pessoa saiu
+-- dbo.ApagamentoArquivos: os arquivos de quem foi apagado (a certidão, os documentos, a foto: N'foto') que ainda não saíram do armazenamento. A linha entra com o apagamento
+--   e sai quando o arquivo é apagado; o que falhou é pedido de novo todo dia. Matricula não tem chave estrangeira: é só para dizer à Geral de quem é.
+-- dbo.AuditLog.ValoresApagadosEm: com 1 ano, as linhas da trilha sobre a pessoa perdem os valores de antes e de depois e guardam aqui quando; o hash não muda, e a conferência
+--   da cadeia pula a conta dessas linhas (sem a coluna, a linha limpa seria apontada como adulterada).
 -- Quem volta ao rol sai da tabela. Apagar os dados não tem volta: a volta desta migração não devolve o que a rotina já apagou (só a cópia do banco).
 --
 -- O apagamento nasce LIGADO: a linha de dbo.PoliticasRetencao "Ficha de quem saiu do rol (apagamento automático)". Desligar em Proteção de Dados > Políticas de retenção é o
@@ -48,7 +52,8 @@
 -- O código de antes funciona com as colunas e a tabela criadas: não as lê, e grava os estados que já gravava.
 -- VOLTA-521 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
 --   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO'). A tabela ApagamentoDoRol também pode
---   ficar: o código de antes não a lê.
+--   ficar: o código de antes não a lê. A volta pelo código de antes não fecha a saída (VoltouEm): os comandos que fecham as de quem foi reativado estão no PR #272, e a rotina
+--   diária também as fecha quando o código novo voltar.
 -- Número 521: a faixa reservada à saída do rol (521 a 524). Idempotente: seguro para reexecutar sem apagar dados.
 -- ============================================================
 
@@ -104,6 +109,18 @@ IF OBJECT_ID(N'dbo.ApagamentoDoRol', N'U') IS NULL
         ApagadoEm  DATE NULL,
         CONSTRAINT CK_ApagamentoDoRol_UmDosDois CHECK ((ContaDe IS NULL AND ApagadoEm IS NOT NULL) OR (ContaDe IS NOT NULL AND ApagadoEm IS NULL))
     );
+GO
+
+IF OBJECT_ID(N'dbo.ApagamentoArquivos', N'U') IS NULL
+    CREATE TABLE dbo.ApagamentoArquivos (
+        ArquivoId  INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ApagamentoArquivos PRIMARY KEY,
+        Matricula  INT NOT NULL,
+        Arquivo    NVARCHAR(500) NOT NULL,
+        Desde      DATE NOT NULL
+    );
+GO
+IF COL_LENGTH(N'dbo.AuditLog', N'ValoresApagadosEm') IS NULL
+    ALTER TABLE dbo.AuditLog ADD ValoresApagadosEm DATETIME2(0) NULL;
 GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_AVISO')

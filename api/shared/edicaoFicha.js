@@ -182,6 +182,11 @@ function mascarar(chave, v) {
   if (chave === "telefone") { const d = String(v).replace(/\D/g, ""); return d.length >= 4 ? `${"*".repeat(Math.max(0, d.length - 4))}${d.slice(-4)}` : "***"; }
   return v;
 }
+// O par [antes, depois] de um campo para a trilha. O endereço não entra nela (#78): com a ficha apagada, ele ficaria lá; a trilha diz só que mudou.
+function paraTrilha(chave, antes, depois) {
+  if (chave !== "endereco") return [mascarar(chave, antes), mascarar(chave, depois)];
+  return [vazio(antes) ? null : "o anterior", vazio(depois) ? null : "o novo"];
+}
 
 module.exports = { CAMPOS, OUTRO_CAMINHO, MSG_DATA_DE_ENTRADA, dataDeEntradaSoDaGeral, ESTADOS_CIVIS, FORMAS_ADMISSAO, ehCampo, papelNaFicha, podeAplicarSugestao, podeSecretariaMudar, modoDoMembro, tabelaDePapeis,
-  validar, valorParaTexto, mascarar, vazio, dataISOValida };
+  validar, valorParaTexto, mascarar, paraTrilha, vazio, dataISOValida };

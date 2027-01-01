@@ -27,16 +27,22 @@ const { resolverDestinatariosPorPermissao, criarNotificacao } = require("../noti
 
 let consultas;
 /** o banco de mentira: a fila da rodada, a ficha e a saída */
-function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {}, guarda = [], certidoes = [] } = {}) {
+function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {}, guarda = [], certidoes = [], deOntem = [], trilha = [] } = {}) {
   consultas = [];
+  let id = 100;
+  const pendentes = deOntem.map((a) => ({ ArquivoId: ++id, Matricula: 2317, FotoNova: 0, ...a }));   // ApagamentoArquivos
   const responder = async (t, v) => {
     consultas.push({ t, v });
     if (quebrarEm && quebrarEm.test(t) && !(quebrarEm.so && quebrarEm.so !== v.m)) throw new Error("banco fora");
     if (/FROM PoliticasRetencao/.test(t)) return { recordset: ligado ? [{ Ativo: true }] : [] };
     if (/AS Cartas/.test(t)) return { recordset: [contagem] };
     if (/ConteudoApagadoEm = SYSUTCDATETIME/.test(t)) return { recordset: [{ n: cartas }] };
+    if (/INSERT INTO ApagamentoArquivos/.test(t)) { for (const Arquivo of JSON.parse(v.arquivos)) pendentes.push({ ArquivoId: ++id, Matricula: v.m, Arquivo, FotoNova: 0 }); return { recordset: [] }; }
+    if (/DELETE FROM ApagamentoArquivos/.test(t)) { pendentes.splice(pendentes.findIndex((a) => a.ArquivoId === v.id), 1); return { recordset: [] }; }
+    if (/FROM ApagamentoArquivos/.test(t)) return { recordset: [...pendentes] };
+    if (/SELECT a.AuditId FROM AuditLog/.test(t)) return { recordset: trilha.map((AuditId) => ({ AuditId })) };
     if (/AS NaGuarda/.test(t)) return { recordset: guarda };
-    if (/UNION ALL/.test(t)) return { recordset: fila };
+    if (/UNION ALL/.test(t)) return { recordset: mockEstado.semFila ? [] : fila };
     if (/OUTPUT DELETED.Url FROM AnexosGenericos/.test(t) && /Falecimentos/.test(t)) return { recordset: certidoes };
     if (/SELECT Status FROM MembroReferencia/.test(t)) return { recordset: status ? [{ Status: status }] : [] };
     if (/AS Etapa, CONVERT/.test(t)) return { recordset: saida ? [saida] : [] };
@@ -48,7 +54,7 @@ function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026
 }
 const correu = (rx) => consultas.some((c) => rx.test(c.t));
 const UM = [{ Origem: "CARTA", Id: 7, MembroId: 2317 }];
-beforeEach(() => { jest.clearAllMocks(); jest.spyOn(console, "error").mockImplementation(() => {}); obterTrava.mockResolvedValue(true); storage.excluirDocumento.mockResolvedValue(true); mockEstado.desistiu = 0; });
+beforeEach(() => { jest.clearAllMocks(); jest.spyOn(console, "error").mockImplementation(() => {}); obterTrava.mockResolvedValue(true); storage.excluirDocumento.mockResolvedValue(true); mockEstado.desistiu = 0; mockEstado.semFila = false; });
 
 describe("quando apaga", () => {
   test("no 30º dia ainda não; no 31º, a primeira leva, sem tocar no resto da ficha", async () => {
@@ -56,7 +62,7 @@ describe("quando apaga", () => {
     expect(await apagamento.apagarPessoa(pool, { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-20" })).toBeNull();
     expect(correu(/DELETE|UPDATE MembroReferencia/)).toBe(false);
     const r = await apagamento.apagarPessoa(pool, { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
-    expect(r).toMatchObject({ etapa: 1, comFoto: false });
+    expect(r).toMatchObject({ etapa: 1 });
     expect(correu(/DELETE FROM VinculosFamiliares/)).toBe(true);
     expect(correu(/UPDATE MembroReferencia SET Telefone = NULL/)).toBe(true);
     expect(correu(/DELETE FROM MarcosMembro|DataBatismo = NULL/)).toBe(false);
@@ -65,7 +71,7 @@ describe("quando apaga", () => {
   });
   test("a rotina parada por mais de um ano: as duas levas juntas; com a primeira já feita, só a segunda", async () => {
     let pool = banco({ saida: { Etapa: 0, Dia: "2025-12-20" } });
-    expect(await apagamento.apagarPessoa(pool, { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" })).toMatchObject({ etapa: 2, comFoto: true });
+    expect(await apagamento.apagarPessoa(pool, { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" })).toMatchObject({ etapa: 2 });
     expect(correu(/DELETE FROM VinculosFamiliares/) && correu(/DELETE FROM MarcosMembro/)).toBe(true);
     pool = banco({ saida: { Etapa: 1, Dia: "2025-12-20" } });
     expect(await apagamento.apagarPessoa(pool, { origem: "ABANDONO", id: 7, membroId: 2317, hoje: "2026-12-21" })).toMatchObject({ etapa: 2 });
@@ -218,17 +224,53 @@ describe("a rotina diária", () => {
   test("a leitura das cartas ou da fila falhou: diz qual, sem derrubar a rotina", async () => {
     expect(await apagamento.rotinaDiaria(banco({ quebrarEm: /ConteudoApagadoEm|UNION ALL/ }), { hoje: "2026-12-21" })).toMatchObject({ falhas: ["cartas", "fila", "guarda"] });
   });
-  test("o arquivo que o armazenamento não apagou vai para a trilha, só com o nome dele", async () => {
-    storage.excluirDocumento.mockResolvedValue(false);
-    const r = await apagamento.rotinaDiaria(banco({ fila: UM, anexos: [{ AnexoNome: "https://conta/documentos/sug-1" }] }), { hoje: "2026-12-21" });
-    expect(r).toMatchObject({ naoApagadas: 1, falhas: [] });
+  test("o arquivo que o armazenamento não apagou é pedido de novo no dia seguinte, e a Geral fica sabendo", async () => {
+    storage.excluirDocumento.mockResolvedValueOnce(false);
+    const pool = banco({ fila: UM, anexos: [{ AnexoNome: "https://conta/documentos/sug-1" }] });
+    expect(await apagamento.rotinaDiaria(pool, { hoje: "2026-12-21" })).toMatchObject({ naoApagadas: 1, falhas: [] });
+    expect(criarNotificacao).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ regraChave: "SAIDA_NAO_APAGADA", referenciaId: 2317 }));
     expect(registrarAuditoria.mock.calls[0][0]).toMatchObject({ registroId: 2317, dadosDepois: { arquivos: ["sug-1"] } });
+    storage.excluirDocumento.mockClear();
+    mockEstado.semFila = true;
+    expect(await apagamento.rotinaDiaria(pool, { hoje: "2026-12-22" })).toMatchObject({ naoApagadas: 0 });
+    expect(storage.excluirDocumento).toHaveBeenCalledWith("https://conta/documentos/sug-1");
+    storage.excluirDocumento.mockClear();
+    await apagamento.rotinaDiaria(pool, { hoje: "2026-12-23" });
+    expect(storage.excluirDocumento).not.toHaveBeenCalled();
+  });
+  test("o processo caiu depois do banco: o que ficou é pedido na rodada seguinte; a foto nova de quem voltou não se apaga", async () => {
+    const pool = banco({ fila: UM, anexos: [{ AnexoNome: "sug-1" }] });
+    await apagamento.apagarPessoa(pool, { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });   // e o processo cai aqui
+    expect(storage.excluirDocumento).not.toHaveBeenCalled();
+    mockEstado.semFila = true;
+    await apagamento.rotinaDiaria(pool, { hoje: "2026-12-22" });
+    expect(storage.excluirDocumento).toHaveBeenCalledWith("sug-1");
+    await apagamento.rotinaDiaria(banco({ deOntem: [{ Arquivo: "foto", FotoNova: 1 }] }), { hoje: "2026-12-22" });
+    expect(storage.excluirFoto).not.toHaveBeenCalled();
+    expect(correu(/DELETE FROM ApagamentoArquivos/)).toBe(true);
+    await apagamento.rotinaDiaria(banco({ deOntem: [{ Arquivo: "foto" }] }), { hoje: "2026-12-22" });
+    expect(storage.excluirFoto).toHaveBeenCalledWith(2317);
+  });
+  test("com 1 ano, os valores saem das linhas da trilha da pessoa, antes de o ato entrar nela; com 30 dias, não", async () => {
+    await apagamento.apagarPessoa(banco({ trilha: [41, 42] }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
+    expect(correu(/UPDATE a SET DadosAntes = NULL/)).toBe(false);
+    registrarAuditoriaNaTransacao.mockImplementationOnce(async () => { expect(correu(/UPDATE a SET DadosAntes = NULL/)).toBe(true); });
+    await apagamento.apagarPessoa(banco({ trilha: [41, 42], saida: { Etapa: 1, Dia: "2025-12-20" } }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
+    const c = consultas.find((x) => /UPDATE a SET DadosAntes = NULL/.test(x.t));
+    expect(JSON.parse(c.v.ids)).toEqual([41, 42]);
+    expect(c.t).not.toMatch(/HashRegistro/);
   });
   test("a foto que não saiu também vai para a trilha", async () => {
     storage.excluirFoto.mockResolvedValueOnce(false);
     const r = await apagamento.rotinaDiaria(banco({ fila: UM, saida: { Etapa: 1, Dia: "2025-12-20" } }), { hoje: "2026-12-21" });
     expect(r).toMatchObject({ etapa2: 1, naoApagadas: 1, falhas: [] });
     expect(registrarAuditoria.mock.calls[0][0].dadosDepois).toEqual({ arquivos: ["membro-2317"] });
+  });
+  test("a saída que ficou aberta em quem está no rol (a volta do código antigo) se fecha antes da conta", async () => {
+    await apagamento.rotinaDiaria(banco(), { hoje: "2026-12-21" });
+    const c = consultas.find((x) => /INSERT INTO ApagamentoDoRol \(MembroId, ContaDe\)/.test(x.t));
+    expect(c.t).toMatch(/UPDATE s SET VoltouEm = @hoje FROM SaidasDoRol s[^;]*NOT IN \(N'DESLIGADO', N'FALECIDO'\)[^;]*s\.DiaSaida < @hoje;/);
+    expect(c.t).toMatch(/UPDATE p SET VoltouEm = @hoje FROM ProcedimentosAbandono p/);
   });
   test("acabou o tempo do dia: o resto fica para amanhã", async () => {
     expect(await apagamento.rotinaDiaria(banco({ fila: UM }), { hoje: "2026-12-21", orcamentoMs: -1 })).toMatchObject({ etapa1: 0, adiadas: 1 });

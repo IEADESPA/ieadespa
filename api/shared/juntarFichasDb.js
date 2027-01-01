@@ -24,6 +24,7 @@ const R = require("./juntarFichas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { noEscopoDaPessoa, ehGeral, condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { mascararCpf } = require("./fichaMembro");
+const { paraTrilha } = require("./edicaoFicha");
 const { diaBrasiliaSql, hojeBrasilia } = require("./dataBrasilia");
 const { fecharSaidas } = require("./voltaRol");
 const { cargosSoDaCongregacao } = require("./transferenciasDb");
@@ -616,7 +617,7 @@ async function juntarUmaVez(pool, usuario, corpo) {
     await rq().input("j", sql.Int, juncaoId).input("mov", sql.NVarChar(sql.MAX), JSON.stringify({ mov: movimentos, esp: especiais }))
       .input("res", sql.NVarChar(sql.MAX), JSON.stringify(resumo)).input("dep", sql.NVarChar(sql.MAX), JSON.stringify(fichaDepois))
       .query(`UPDATE JuncoesFichas SET Movimentos = @mov, Resumo = @res, FichaFicaDepois = @dep WHERE JuncaoId = @j`);
-    const mascaraTrilha = (campo, linha) => (campo === "cpf" ? mascararCpf(linha.Cpf) : campo === "email" || campo === "telefone" ? "(contato)" : R.valorParaTela(campo, linha, { podeDisciplina: false }));
+    const mascaraTrilha = (campo, linha) => (campo === "cpf" ? mascararCpf(linha.Cpf) : campo === "email" || campo === "telefone" ? "(contato)" : campo === "endereco" ? paraTrilha(campo, av.fica.Endereco, av.sai.Endereco)[linha === av.sai ? 1 : 0] : R.valorParaTela(campo, linha, { podeDisciplina: false }));
     const mudou = Object.entries(escolhas).filter(([, lado]) => lado === "SAI").map(([campo]) => campo);
     await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: fica, acao: `Juntou a ficha ${sai} nesta (fichas repetidas)`.slice(0, 100), usuarioId: usuario.membroId,
       dadosAntes: Object.fromEntries(mudou.map((campo) => [campo, mascaraTrilha(campo, av.fica)])),

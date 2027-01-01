@@ -15,6 +15,7 @@ const { idadeNoDia, situacaoDaCarta, prazosDoApagamento } = require("./saidaMemb
 const { rotuloDaSituacao } = require("./saidaRol");
 const { lerCargos, arquivarPelaSaida } = require("./abandonoDb");
 const saidaRolDb = require("./saidaRolDb");
+const { fecharSaidas } = require("./voltaRol");
 const linhaDoTempo = require("./linhaDoTempo");
 const travaPermissoes = require("./travaPermissoes");
 const vacancia = require("./vacancia");
@@ -81,9 +82,10 @@ async function registrar(pool, visao, { membroId, data, informadoPor, viuvez, ho
     await vacancia.encerrarVinculos(executor, sql, membroId, MOTIVO, quem);
     await rq().input("m", sql.Int, membroId).input("data", sql.Date, valido.data).input("motivo", sql.NVarChar(200), MOTIVO)
       .query("UPDATE MembroReferencia SET Status = N'FALECIDO', DataSaida = @data, MotivoSaida = @motivo WHERE MembroId = @m");
-    // o apagamento da ficha conta de hoje, o dia do registro, e não da data do falecimento (shared/apagamentoSaida.js)
+    // o apagamento da ficha conta de hoje, o dia do registro, e não da data do falecimento nem de uma saída antiga que ficou aberta (shared/apagamentoSaida.js)
+    await fecharSaidas(executor, membroId, hoje);
     await rq().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje)
-      .query("DELETE FROM ApagamentoDoRol WHERE MembroId = @m; INSERT INTO ApagamentoDoRol (MembroId, ContaDe) VALUES (@m, @hoje)");
+      .query("INSERT INTO ApagamentoDoRol (MembroId, ContaDe) VALUES (@m, @hoje)");
     await credencialDb.cancelarNoDesligamento(executor, membroId, "Falecimento", quem, transacao);
     await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroId, "Encerrada pelo falecimento.", hoje);
 

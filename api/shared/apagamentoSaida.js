@@ -15,8 +15,9 @@
 // LIGADO: a linha de PoliticasRetencao que nasce ligada (migração 521). É só o freio de emergência: desligada, a rotina só conta quem entraria.
 //
 // Cada pessoa é uma transação curta com a trava da escada, e tudo se confere de novo lá dentro: a volta no mesmo instante espera, ou é ela que para o apagamento.
-// Os arquivos (a foto, a certidão, os documentos) saem depois do commit. O passo é idempotente. A pessoa que falhou não para as outras nem derruba a rotina: a Geral recebe o
-// aviso no sino (uma vez por pessoa), a trilha guarda, e a próxima rodada tenta de novo.
+// Os arquivos (a foto, a certidão, os documentos) entram na fila ApagamentoArquivos na mesma transação e saem do armazenamento depois dela: o que falhou, ou ficou porque o
+// processo caiu, é pedido de novo todo dia. A pessoa que falhou não para as outras nem derruba a rotina: a Geral recebe o aviso no sino (uma vez por pessoa), a trilha guarda, e a
+// próxima rodada tenta de novo.
 //
 // TABELAS diz o destino de cada tabela com a pessoa. O roteiro e2e-113 confere esta lista com o catálogo do banco: tabela nova sem decisão aqui o derruba.
 const { sql } = require("./db");
@@ -103,6 +104,48 @@ async function etapa1(t, membroId) {
   return [...documentos, ...(anexos.recordset || []).map((a) => a.AnexoNome).filter(Boolean)];
 }
 const id0 = (t) => () => t.executor.request();
+
+// ---------- a trilha e os arquivos ----------
+// As linhas da trilha sobre a pessoa ficam (o ato, quem fez e quando), sem os valores de antes e de depois, que traziam o endereço, as datas e os nomes. O hash não muda: a linha
+// continua a ser o elo da cadeia, e a conferência (GestaoAuditoria, recurso `cadeia`) sabe que os valores saíram por ValoresApagadosEm. Só as da pessoa: a matrícula que já foi
+// de outra ficha (juntada ou excluída) tem linhas que não são dela, e a ficha juntada nesta deixou as dela no número antigo (as mesmas contas de edicaoFichaDb.lerAlteracoes).
+// Roda antes do resto: depois, as linhas que dizem de quem é cada registro já não existem.
+async function limparTrilha(t, membroId) {
+  // a vez na fila da trilha da ficha, antes das linhas mais antigas: quem grava espera, em vez de se cruzar com este passo
+  await t.executor.request().query("SELECT TOP 1 AuditId FROM AuditLog WITH (UPDLOCK, HOLDLOCK) WHERE Tabela = N'MembroReferencia' ORDER BY AuditId DESC");
+  const daPessoa = (tabela, chave, coluna = "MembroId") => `(a.Tabela = N'${tabela}' AND a.RegistroId IN (SELECT ${chave} FROM ${tabela} WHERE ${coluna} = @m))`;
+  const linhas = (await t.executor.request().input("m", sql.Int, membroId).query(`
+    SELECT a.AuditId FROM AuditLog a WHERE (a.DadosAntes IS NOT NULL OR a.DadosDepois IS NOT NULL) AND (
+         (a.Tabela = N'MembroReferencia' AND a.RegistroId = @m
+            AND NOT EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = @m AND j.Situacao = N'FEITA' AND a.DataHora < j.JuntadaEm)
+            AND NOT EXISTS (SELECT 1 FROM FichasExcluidas x WHERE x.MembroId = @m AND a.DataHora <= x.ExcluidaEm))
+      OR (a.Tabela = N'MembroReferencia' AND EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaFica = @m AND j.Situacao = N'FEITA' AND j.MatriculaSai = a.RegistroId AND a.DataHora < j.JuntadaEm))
+      OR (a.Tabela = N'SolicitacoesEdicaoPessoa' AND a.UsuarioId = @m)
+      OR ${daPessoa("SaidasDoRol", "SaidaId")} OR ${daPessoa("ProcedimentosAbandono", "ProcedimentoId")} OR ${daPessoa("Falecimentos", "FalecimentoId")}
+      OR ${daPessoa("PreCadastros", "PreCadastroId", "MembroIdResultado")})`)).recordset || [];
+  if (!linhas.length) return;
+  await t.executor.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(linhas.map((l) => Number(l.AuditId))))
+    .query(`UPDATE a SET DadosAntes = NULL, DadosDepois = NULL, ValoresApagadosEm = SYSUTCDATETIME() FROM AuditLog a JOIN OPENJSON(@ids) j ON a.AuditId = CAST(j.value AS BIGINT)`);
+}
+
+const FOTO = "foto";   // ApagamentoArquivos.Arquivo: a foto do cadastro, que se acha pela matrícula
+const guardarArquivos = (t, membroId, arquivos, hoje) => t.executor.request().input("m", sql.Int, membroId).input("arquivos", sql.NVarChar(sql.MAX), JSON.stringify(arquivos)).input("hoje", sql.Date, hoje)
+  .query("INSERT INTO ApagamentoArquivos (Matricula, Arquivo, Desde) SELECT @m, j.value, @hoje FROM OPENJSON(@arquivos) j");
+/** os arquivos por apagar, os de hoje e os que ficaram de outro dia. FotoNova: a matrícula já tem outra foto (a pessoa voltou), e essa não se apaga */
+async function lerArquivos(pool) {
+  const r = await pool.request().input("foto", sql.NVarChar(500), FOTO).query(`
+    SELECT p.ArquivoId, p.Matricula, p.Arquivo, CASE WHEN p.Arquivo = @foto AND EXISTS (SELECT 1 FROM MembroReferencia m WHERE m.MembroId = p.Matricula AND m.FotoUrl IS NOT NULL) THEN 1 ELSE 0 END AS FotoNova
+      FROM ApagamentoArquivos p ORDER BY p.Desde DESC, p.ArquivoId`);
+  return r.recordset || [];
+}
+/** apaga um arquivo do armazenamento e tira da fila; false: não deu, fica para amanhã */
+async function apagarArquivo(pool, a) {
+  if (a.Arquivo === FOTO) {
+    if (!Number(a.FotoNova) && (await require("./storage").excluirFoto(a.Matricula)) === false) return false;
+  } else if ((await minimizacao.excluirDocumentos([a.Arquivo])).length) return false;
+  await pool.request().input("id", sql.Int, a.ArquivoId).query("DELETE FROM ApagamentoArquivos WHERE ArquivoId = @id");
+  return true;
+}
 
 // ---------- o resto: 1 ano ----------
 /** apaga tudo o que a lei deixa apagar e marca a pessoa. Devolve { arquivos, itensSoltos } (o que se faz depois do commit) */
@@ -214,7 +257,7 @@ const ORIGENS = {
 const VALE = (o) => `${o.aberta}
         AND NOT EXISTS (SELECT 1 FROM SaidasDoRol n WHERE n.MembroId = x.MembroId AND n.VoltouEm IS NULL AND n.DiaSaida > x.${o.dia})
         AND NOT EXISTS (SELECT 1 FROM ProcedimentosAbandono n WHERE n.MembroId = x.MembroId AND n.VoltouEm IS NULL AND n.Status = N'HOMOLOGADO' AND n.CienciaEm > x.${o.dia})`;
-/** as etapas que faltam de uma saída, numa transação. Devolve { etapa (a que ficou), arquivos, itensSoltos, comFoto } ou null: voltou, mudou ou a trava não veio (fica para amanhã) */
+/** as etapas que faltam de uma saída, numa transação. Devolve { etapa (a que ficou), itensSoltos } ou null: voltou, mudou ou a trava não veio (fica para amanhã) */
 async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
   const o = ORIGENS[origem];
   return emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
@@ -231,19 +274,21 @@ async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
     // a mesma trava da gravação da saúde da criança, antes de mexer nela
     if (devida === 2 && !(await require("./checkinInfantilDb").travarSaude(rq, [membroId]))) return nada();
     let arquivos = [], itensSoltos = [];
+    if (devida === 2) await limparTrilha(t, membroId);
     if (Number(s.Etapa) < 1) arquivos = await etapa1(t, membroId);
     if (devida === 2) {
       const r = await etapa2(t, membroId, hoje);
-      arquivos = [...arquivos, ...r.arquivos];
+      arquivos = [...arquivos, ...r.arquivos, FOTO];
       itensSoltos = r.itensSoltos;
     } else {
       await rq().input("id", sql.Int, id).query(`UPDATE ${o.tabela} SET EtapaApagamento = 1, Etapa1Em = COALESCE(Etapa1Em, SYSUTCDATETIME()) WHERE ${o.chave} = @id`);
     }
-    // a trilha não se apaga: com 1 ano, ela também não diz quando a pessoa saiu
+    if (arquivos.length) await guardarArquivos(t, membroId, arquivos, hoje);
+    // com 1 ano, a trilha também não diz quando a pessoa saiu
     await registrarAuditoriaNaTransacao(transacao, { tabela: o.tabela, registroId: id, usuarioId: null,
       acao: devida === 2 ? "Apagou a ficha de quem saiu: ficaram o nome e a matrícula (1 ano)" : "Apagou a primeira parte da ficha de quem saiu (30 dias)",
       dadosDepois: { membroId, etapa: devida, ...(devida === 2 ? {} : { contaDe: s.Dia }) } });
-    return { etapa: devida, arquivos, itensSoltos, comFoto: devida === 2 };
+    return { etapa: devida, itensSoltos };
   });
 }
 
@@ -315,9 +360,13 @@ const FILA = Object.entries(ORIGENS).map(([origem, o]) => `SELECT N'${origem}' A
       WHERE ${VALE(o)}
         AND (x.${o.dia} < DATEADD(YEAR, -1, @hoje)${o.soUmAno ? "" : ` OR (${o.etapa} = 0 AND x.${o.dia} < DATEADD(DAY, -30, @hoje))`})`).join("\n UNION ALL ");
 
-/** quem está fora do rol sem carta nem abandono valendo (o falecido, a exclusão, quem saiu pela ficha antiga) entra na fila contando de hoje; quem já não está fora sai dela */
+/** quem está fora do rol sem carta nem abandono valendo (o falecido, a exclusão, quem saiu pela ficha antiga) entra na fila contando de hoje; quem já não está fora sai dela, e a
+ * saída que ficou aberta (a volta gravada por um código que não a fecha) se fecha: aberta, apagaria pela data antiga quem saísse de novo */
 async function verQuemSaiu(pool, hoje) {
   await pool.request().input("hoje", sql.Date, hoje).query(`
+    UPDATE s SET VoltouEm = @hoje FROM SaidasDoRol s JOIN MembroReferencia m ON m.MembroId = s.MembroId AND m.Status NOT IN ${FORA_DO_ROL} WHERE s.VoltouEm IS NULL AND s.DiaSaida < @hoje;
+    UPDATE p SET VoltouEm = @hoje FROM ProcedimentosAbandono p JOIN MembroReferencia m ON m.MembroId = p.MembroId AND m.Status NOT IN ${FORA_DO_ROL}
+     WHERE p.Status = N'HOMOLOGADO' AND p.VoltouEm IS NULL AND ISNULL(p.CienciaEm, p.DataHomologacao) < @hoje;
     DELETE a FROM ApagamentoDoRol a JOIN MembroReferencia m ON m.MembroId = a.MembroId AND m.Status NOT IN ${FORA_DO_ROL};
     INSERT INTO ApagamentoDoRol (MembroId, ContaDe)
     SELECT m.MembroId, @hoje FROM MembroReferencia m WHERE m.Status IN ${FORA_DO_ROL}
@@ -353,7 +402,7 @@ async function avisarQueNaoApagou(pool, membroId, dadosDepois) {
   try {
     const { resolverDestinatariosPorPermissao, criarNotificacao } = require("./notificacoes");
     const daGeral = await resolverDestinatariosPorPermissao(pool, { permissao: "pessoas", nivel: "GLOBAL", soEscopoGeral: true });
-    let nova = !!dadosDepois.arquivos;   // o arquivo a apagar à mão vai sempre à trilha: é o único lugar em que ficou o nome dele
+    let nova = false;
     for (const d of daGeral) {
       const { criada } = await criarNotificacao(pool, { regraChave: "SAIDA_NAO_APAGADA", destinatarioMembroId: d.membroId, categoria: "MEMBROS", referenciaTabela: "MembroReferencia",
         referenciaId: membroId, titulo: "A ficha de quem saiu não foi apagada por inteiro",
@@ -389,16 +438,21 @@ async function rotinaDiaria(pool, { hoje, orcamentoMs = ORCAMENTO_MS } = {}) {
       const r = await apagarPessoa(pool, { ...p, hoje });
       if (!r) { saldo.adiadas++; continue; }
       saldo[r.etapa === 2 ? "etapa2" : "etapa1"]++;
-      const sobraram = await minimizacao.excluirDocumentos(r.arquivos);
-      if (r.comFoto && (await require("./storage").excluirFoto(p.membroId)) === false) sobraram.push(`membro-${p.membroId}`);
-      // o banco já não tem o endereço: a trilha guarda quais arquivos apagar à mão (o nome do arquivo é aleatório, sem dado de pessoa)
-      if (sobraram.length) await naoApagou(p.membroId, { arquivos: sobraram.map((u) => String(u).split("/").pop()) });
       if (r.itensSoltos.length) await require("./cuidadoPastoralDb").avisarItensSoltos(pool, r.itensSoltos, p.membroId);
     } catch (e) {
       console.error(`[SAIDA] apagamento, ${p.origem} ${p.id}:`, e.message);
       await naoApagou(p.membroId, { origem: p.origem, id: p.id });
     }
   }
+  // os arquivos, numa passada só: os de quem foi apagado agora e os que ficaram de outro dia
+  const sobraram = new Map();
+  for (const a of await tentar("arquivos", [], () => lerArquivos(pool))) {
+    if (Date.now() > fim) { saldo.adiadas++; break; }
+    const saiu = await apagarArquivo(pool, a).catch((e) => { console.error(`[SAIDA] apagamento, arquivo ${a.ArquivoId}:`, e.message); return false; });
+    // o nome do arquivo é aleatório, sem dado de pessoa: pode ir à trilha
+    if (!saiu) sobraram.set(a.Matricula, [...(sobraram.get(a.Matricula) || []), a.Arquivo === FOTO ? `membro-${a.Matricula}` : String(a.Arquivo).split("/").pop()]);
+  }
+  for (const [membroId, nomes] of sobraram) await naoApagou(membroId, { arquivos: nomes });
   for (const { MembroId: membroId } of await tentar("guarda", [], () => lerVencidas(pool, hoje))) {
     if (Date.now() > fim) { saldo.adiadas++; continue; }
     try {

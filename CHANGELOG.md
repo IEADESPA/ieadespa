@@ -117,14 +117,24 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 - **O dirigente entra na Câmara depois de aceitar o termo de posse (#227):** quem foi posto como dirigente pela Estrutura passa a contar
   na Câmara de Liderança e no Colégio de Dirigentes no dia em que o cargo já começou e o termo está aceito. O presbítero, o evangelista e
-  o pastor já estão na Câmara e continuam contando, com ou sem o termo, uma vez só.
+  o pastor já estão na Câmara e continuam contando, com ou sem o termo, uma vez só. Vale também para quem já tinha o cargo em Permissões:
+  sem aceitar o termo do cargo novo, ele não conta. Quando outra pessoa entra no cargo e aceita o termo, a anterior deixa de contar.
 
 - **A diretoria de 2027 com a de 2026 ainda aberta (#227):** dá para pôr o nome do ano que vem quando a cadeira antiga, em Órgãos, acaba
   antes do dia em que ele começa. A cadeira sem data de fim continua pedindo para ser encerrada antes.
 
 - **A reunião vale pelos nomes do dia dela (#227):** a reunião que passa da meia-noite continua com os membros do dia em que abriu, e a
-  reunião antiga não muda de número quando a diretoria troca. O suplente que veio no lugar de um titular e não digitou a senha aparece na
+  reunião antiga não muda de número quando a diretoria troca. Só nesta atualização, uma vez, o número da reunião antiga do Conselho Fiscal
+  e do Conselho de Ética pode mudar, porque a falta do suplente deixa de contar (de "2 de 4" para "2 de 3", por exemplo). O suplente que veio no lugar de um titular e não digitou a senha aparece na
   frequência, para a Secretaria lançar a presença. O suplente do Conselho de Ética segue a mesma regra do Conselho Fiscal.
+
+- **A reunião que não abre diz o motivo certo (#227):** quando quem está no cargo tem a ficha a completar, a mensagem traz o nome, e a
+  lista das cadeiras mostra "Ficha a completar". Complete a ficha em Membros, e a pessoa passa a contar.
+
+- **"Meus órgãos" mostra o cargo de agora (#227):** quem foi reeleito, ou mudou de cargo na diretoria, vê o cargo novo no Meu Painel, e
+  não mais o do mandato que acabou.
+
+- **As reuniões dos órgãos gerais ficam com o nível geral (#227).** As dos órgãos da congregação continuam com ela.
 
 ## 29/12/2026
 

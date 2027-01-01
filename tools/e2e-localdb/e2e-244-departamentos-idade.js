@@ -27,9 +27,10 @@ const DEPS = (token, metodo, acao, { query, corpo, id } = {}) => chamarRota("Dep
 const ESTRUTURA = (token, metodo, acao, { query, corpo, id } = {}) => chamarRota("Estrutura/index.js", { metodo, token, query, corpo, binding: { acao, ...(id ? { id: String(id) } : {}) } });
 const rotina = async () => (await chamarRota("EstruturaRotina/index.js", { metodo: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } })).body.departamentos;
 const recusa = async (fn) => { try { await fn(); return ""; } catch (e) { return String(e.message); } };
-/** os pedidos no mesmo instante, cada um num processo com a conexão dele: o corpo do "Criar" ou, com o id, o nome novo nos Catálogos */
+/** os pedidos no mesmo instante, cada um num processo com a conexão dele: o corpo do "Criar"; com o id, o nome novo nos Catálogos; `excluir`; ou `rotina` (o dia) */
 const corrida = (por, corpos) => {
-  const t0 = Date.now() + 3500, rota = (corpo) => (corpo.id ? { handler: "catalogos", catalogo: "departamentos" } : { handler: "departamentosIgreja", acao: "criar" });
+  const t0 = Date.now() + 3500, rota = (corpo) => (corpo.rotina ? { funcao: { modulo: "departamentoDaIdade", nome: "passarPelaIdade", args: [corpo.rotina] } }
+    : corpo.excluir ? { handler: "departamentosIgreja", acao: "excluir", id: corpo.excluir } : corpo.id ? { handler: "catalogos", catalogo: "departamentos" } : { handler: "departamentosIgreja", acao: "criar" });
   return Promise.all(corpos.map((corpo) => new Promise((resolve) => execFile(process.execPath, ["-r", "./shim-mssql.js", "worker.js", JSON.stringify({ ...rota(corpo), t0, token: { tipo: "GERAL", membroId: por, permissoes: ["pessoas"] }, corpo })],
     { cwd: __dirname, env: process.env, maxBuffer: 1e7 }, (e, saida) => {
       const linha = String(saida).split("\n").find((x) => x.startsWith("@@RESULTADO@@"));
@@ -196,6 +197,14 @@ async function principal() {
   ok(Number(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'MembroReferencia' AND Acao LIKE N'Voltou ao departamento%'")) === nele && /engano/.test(await escalar("SELECT DadosDepois FROM AuditLog WHERE Tabela = N'Departamentos' AND RegistroId = @d AND Acao LIKE N'Excluiu%'", { d: adol })), "cada um na trilha, e o porquê também");
   ok((await rotina()).passaram === 0, "e a rotina do dia seguinte não mexe em ninguém");
   await q("DELETE FROM MembroReferencia WHERE MembroId IN (@a, @b, @c)", { a: quinze, b: semTrilha, c: comTrilha });
+  // o Excluir no mesmo instante da rotina das 7h e de outro Excluir: ninguém fica para trás nem é passado para um departamento que sumiu
+  for (let i = 1; i <= 3; i++) {
+    const c = await DEPS(GERAL, "POST", "criar", { corpo: ADOL }), antesDaCorrida = await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE DepartamentoId = @d", { d: c.body.id });
+    const res = await corrida(secG, [{ excluir: c.body.id, ...ENGANO }, { excluir: c.body.id, ...ENGANO }, { rotina: "2027-02-28" }, { rotina: "2027-02-28" }]);
+    ok(c.status === 201 && Number(antesDaCorrida) > 0 && res.slice(0, 2).map((x) => x.status).sort().join() === "200,404" && res.slice(2).every((x) => x.status === 200)
+      && !Number(await escalar("SELECT COUNT(*) FROM Departamentos WHERE DepartamentoId = @d", { d: c.body.id })) && await onde(quatorze) === UMA && (await rotina()).passaram === 0,
+    `a corrida do excluir (${i}): um exclui, o outro não acha mais, a rotina termina, e todos no lugar`, res);
+  }
   // de novo, para o resto do roteiro (que o usa com os líderes)
   r = await DEPS(GERAL, "POST", "criar", { corpo: ADOL });
   adol = r.body.id;

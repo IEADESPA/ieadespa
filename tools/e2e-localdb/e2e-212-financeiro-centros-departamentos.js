@@ -500,7 +500,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const ls = r.body.linhas.find((x) => x.id === S1), le = r.body.linhas.find((x) => x.estornoDe === S1);
   ok(r.body.saldo === SALDO_UMA + 400000 - 30000 && ls.estornado === true && ls.estornavel === false && le.titulo === "Estorno" && le.sub === "a nota era da União de Homens"
     && le.estornavel === false, "o livro: a saída estornada, a linha do estorno e o saldo de volta", r.body.linhas);
-  r = await departamentos(geral);
+  r = await GET(HC, "departamentos", geral, { todas: "1" });   // todas: no dia 1º, as 45 da EBD são do mesmo dia e empurram a E1 para fora das 20 mais novas
   const uma2 = r.body.centros.find((x) => x.id === UMA);
   ok(uma2.entrou === 15000 && uma2.nEntradas === 1 && uma2.saiu === 0 && uma2.nSaidas === 0 && r.body.numeros[2].sub === "nenhuma saída"
     && r.body.saidas[0].estornado === true && r.body.entradas.find((x) => x.id === E1).estornado === true, "o painel: o estornado não conta no mês (e aparece marcado)", uma2);

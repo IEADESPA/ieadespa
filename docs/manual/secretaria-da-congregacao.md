@@ -58,7 +58,7 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   pílulas do alto).
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
-- **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
+- **O cadeado** quer dizer que você não muda aquele dado: toque nele e a tela diz o motivo. Exemplos: o nome (só a Secretaria
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.

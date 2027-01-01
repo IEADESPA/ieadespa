@@ -48,6 +48,8 @@ página), a 1280, 360, 390 e 412 px; quem entra de novo no módulo começa com a
 **`SO=cadastroErros`** (issue #106, 01/01/2027): no Cadastrar, o nascimento e a entrada no futuro, o CPF inválido, o celular sem o DDD e o e-mail
 incompleto são avisados na etapa em que se digitam, a 1280, 360, 390 e 412 px. Referência: **36/36**; no build de antes, 16/36.
 
+**`SO=cadeado`** (issue #106, 01/01/2027): tocar no cadeado da ficha escreve o motivo na linha, a 1280, 360, 390 e 412 px. Referência: **28/28**.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

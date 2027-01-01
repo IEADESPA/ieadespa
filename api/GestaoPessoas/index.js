@@ -262,9 +262,10 @@ module.exports = async function (context, req) {
       const busca = String(req.query.busca || "").trim().slice(0, 100);
       if (busca) {
         pedido.input("busca", sql.NVarChar(210), `%${escaparLike(busca)}%`);
+        const NOME_SEM_ACENTO = "m.Nome COLLATE Latin1_General_CI_AI";   // "josue" acha "Josué" (#106), como nas outras buscas
         const porNome = /^\d+$/.test(busca)
-          ? "m.Nome LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'"
-          : "m.Nome LIKE @busca ESCAPE '\\'";
+          ? `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'`
+          : `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\'`;
         // v10.1b — procurar pelo CPF (com ou sem pontos): só o número inteiro e certo acha (nunca um pedaço); a pessoa achada vem com o CPF mascarado
         const cpfBusca = ficha.soDigitos(busca);
         if (cpfBusca.length === 11 && ficha.cpfValido(cpfBusca)) {

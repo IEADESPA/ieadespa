@@ -45,7 +45,7 @@ async function principal() {
   const ler = await PERFIS(geral());
   // os departamentos (a 530) e as despesas (a 507) têm o roteiro deles (e2e-530 e e2e-218c): aqui, só a lista da r36, com as duas no banco ou sem elas
   const semDepartamentos = (r) => ((r.body && r.body.grupos) || []).map((g) => ({ ...g, cargos: g.cargos.filter((c) => !/ (local|de área|geral) da /.test(c.nome))
-    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => !["deptos", "despesas", "despesas_ver"].includes(m)) })) }));
+    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => !["deptos", "despesas", "despesas_ver", "fin_totais"].includes(m)) })) }));
   const grupos = semDepartamentos(ler);
   const achar = (nome) => grupos.flatMap((g) => g.cargos).find((c) => c.nome === nome);
   ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,16",

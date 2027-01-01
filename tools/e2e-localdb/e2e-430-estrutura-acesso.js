@@ -58,10 +58,10 @@ async function principal() {
 
   console.log("== o esquema da 430 ==");
   ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'EstruturaPerfis'")) === 1, "a tabela dos perfis dos cargos existe");
-  // (o módulo dos departamentos, da 530, e o das despesas, da 507, têm o roteiro deles: e2e-530 e e2e-218c)
-  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver')")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
+  // (os departamentos, da 530, as despesas, da 507, e os totais, da 517, têm o roteiro deles)
+  ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver', N'fin_totais')")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
   const perfil = async (nivel, nome) => (await q(`SELECT p.Modulo FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
-    WHERE c.Nivel = @n AND c.Nome = @c AND p.Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver') ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
+    WHERE c.Nivel = @n AND c.Nome = @c AND p.Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver', N'fin_totais') ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
   ok(await perfil("CONGREGACAO", "Dirigente") === "estrutura,membros" && await perfil("CONGREGACAO", "Secretário") === "estrutura,membros"
     && await perfil("CONGREGACAO", "Tesoureiro") === "financeiro" && await perfil("AREA", "Pastor de área") === "estrutura,membros"
     && await perfil("GERAL", "Presidente") === "estrutura,financeiro,membros" && await perfil("GERAL", "Tesoureiro Geral") === "financeiro"

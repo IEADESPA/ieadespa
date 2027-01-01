@@ -27,15 +27,39 @@ const LANCADO_A_MAO = `(m.Tipo IN ('ENTRADA', 'SAIDA') OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo IN ('ENTRADA', 'SAIDA'))))`;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
-/** a espécie de uma congregação (c: a coluna ou o parâmetro com o id), para regra.aEntregar: a lançada, a sem recibo (fora de um repasse aceito) e a entregue.
- *  Uma conta só para o saldo, o repasse e a área (#354) */
-const ESPECIE_DE = (id) => `
-           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = ${id} AND l.Forma = N'ESPECIE') AS Especie,
-           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = ${id} AND l.Forma = N'ESPECIE'
-              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.RepasseId = l.RepasseId AND r.Situacao = N'ACEITO')) AS SemRecibo,
-           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = ${id} AND r.Situacao = N'ACEITO') AS Entregue`;
-/** a linha de ESPECIE_DE: { comEla (a entregar), teto (tudo o que foi lançado e não veio: o mais que ela pode trazer) } */
-const especieDaLinha = (x) => ({ comEla: regra.aEntregar({ especie: c(x.Especie), entregue: c(x.Entregue), semRecibo: c(x.SemRecibo) }), teto: c(x.Especie) - c(x.Entregue) });
+// a espécie de um lado da correção (o JSON de FinLancamentosCorrecoes, em centavos): só o dinheiro, nunca quem deu
+const ESPECIE_DO_LADO = (lado) => `CASE WHEN JSON_VALUE(k.${lado}, '$.forma') = N'ESPECIE'
+             THEN ISNULL(CAST(JSON_VALUE(k.${lado}, '$.valor') AS BIGINT), 0) + ISNULL(CAST(JSON_VALUE(k.${lado}, '$.voluntaria') AS BIGINT), 0) ELSE 0 END`;
+
+/** a espécie de cada congregação pedida (ids): Map id → { comEla (a entregar), teto (tudo o que foi lançado e não veio: o mais que ela pode trazer), repasses
+ *  (Map do repasse aceito → { mes, ficou, aMais, falta }, regra.especieDosRepasses) }. Uma conta só para o saldo, o repasse e a área (#354). A folha
+ *  corrigida depois do recibo vem da trilha da correção, na ordem em que foi feita (#367). pedir: o pedido do pool ou o da transação */
+async function especies(pedir, ids) {
+  const [resumo, aceites, correcoes] = (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    DECLARE @c TABLE (Id INT PRIMARY KEY);
+    INSERT INTO @c SELECT DISTINCT CAST(value AS INT) FROM OPENJSON(@ids);
+    SELECT c.Id AS CongregacaoId,
+           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.Forma = N'ESPECIE') AS Especie,
+           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.Forma = N'ESPECIE'
+              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.RepasseId = l.RepasseId AND r.Situacao = N'ACEITO')) AS SemRecibo
+    FROM @c c;
+    SELECT r.CongregacaoId, r.RepasseId, r.Mes, r.AceitoEm, r.Especie, r.Entregue FROM FinRepasses r
+      WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);
+    SELECT r.CongregacaoId, r.RepasseId, k.RegistradoEm, ${ESPECIE_DO_LADO("Depois")} - ${ESPECIE_DO_LADO("Antes")} AS Muda
+      FROM FinRepasses r JOIN FinLancamentos l ON l.RepasseId = r.RepasseId JOIN FinLancamentosCorrecoes k ON k.LancamentoId = l.LancamentoId AND k.RegistradoEm > r.AceitoEm
+      WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c) ORDER BY k.CorrecaoId;`)).recordsets;
+  const porCongregacao = (lista) => Map.groupBy(lista, (y) => Number(y.CongregacaoId));
+  const aceitesDe = porCongregacao(aceites), correcoesDe = porCongregacao(correcoes);
+  return new Map(resumo.map((x) => {
+    const id = Number(x.CongregacaoId), deste = aceitesDe.get(id) || [];
+    const contas = regra.especieDosRepasses([
+      ...deste.map((r) => ({ repasse: Number(r.RepasseId), em: new Date(r.AceitoEm).getTime(), especie: c(r.Especie), entregue: c(r.Entregue) })),
+      ...(correcoesDe.get(id) || []).map((k) => ({ repasse: Number(k.RepasseId), em: new Date(k.RegistradoEm).getTime(), muda: Number(k.Muda) }))]);
+    const entregue = deste.reduce((t, r) => t + c(r.Entregue), 0);
+    return [id, { comEla: regra.aEntregar({ semRecibo: c(x.SemRecibo), repasses: [...contas.values()] }), teto: c(x.Especie) - entregue,
+      repasses: new Map(deste.map((r) => [Number(r.RepasseId), { mes: iso(r.Mes), ...contas.get(Number(r.RepasseId)) }])) }];
+  }));
+}
 
 /** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, entradas,
  *  comEla, atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
@@ -49,11 +73,11 @@ async function livros(pool, ids) {
       WHERE s.Situacao = N'VALE' AND cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c);
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
-    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.Especie, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
+    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
            r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe, r.Fixas
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
       WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);
-    SELECT c.Id AS CongregacaoId, ${ESPECIE_DE("c.Id")},
+    SELECT c.Id AS CongregacaoId,
            CASE WHEN EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.MesSoma < @agora AND l.Valor IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Mes = l.MesSoma AND r.Ultimo = 1 AND r.Situacao = N'ACEITO'))
              THEN 1 ELSE 0 END AS Atrasado
@@ -70,6 +94,7 @@ async function livros(pool, ids) {
       WHERE cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c) AND ${LANCADO_A_MAO};`);
   const [aberturas, pix, repasses, resumo, acertos, despesas, entradas] = r.recordsets;
   const de = (x) => mapa.get(Number(x.CongregacaoId));
+  const especie = await especies(() => pool.request(), ids);
   for (const x of aberturas) de(x).abertura = { valor: c(x.Valor), dia: abertura.DIA_DA_ABERTURA };
   for (const x of pix) de(x).pix.push({ dia: iso(x.Dia), valor: c(x.Valor), n: Number(x.N) });
   const porCongregacao = new Map();
@@ -78,14 +103,14 @@ async function livros(pool, ids) {
     const livro = mapa.get(id);
     const partes = regra.partesDosRepasses(deste.map((x) => ({ id: Number(x.RepasseId), mes: iso(x.Mes), numero: Number(x.Numero), trouxe: c(x.Trouxe), fixas: c(x.Fixas) })));
     for (const x of deste) {
-      const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero), ficou = Math.max(0, c(x.Especie) - c(x.Entregue));
+      const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero), { ficou } = especie.get(id).repasses.get(Number(x.RepasseId));
       if (c(x.Entregue) > 0 || ficou > 0) livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), ficou, recibo, quem: x.Quem || "" });
       livro.partes.push({ id: Number(x.RepasseId), dia: x.Dia, de: iso(x.De), ate: iso(x.Ate), recibo, parteGeral: partes.get(Number(x.RepasseId)), fixas: c(x.Fixas) });
     }
   }
   for (const x of resumo) {
     const livro = de(x);
-    livro.comEla = especieDaLinha(x).comEla;
+    livro.comEla = especie.get(Number(x.CongregacaoId)).comEla;
     livro.atrasado = Number(x.Atrasado) === 1;
   }
   for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) || 0, volta: c(x.DespesasVolta) });
@@ -249,4 +274,4 @@ async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = fal
     ...(comDespesas ? { despesas: await despesasDoMes(pool, congregacaoId, livro, e) } : {}) } };
 }
 
-module.exports = { ESPECIE_DE, especieDaLinha, livros, saldoDaCongregacao, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };
+module.exports = { especies, livros, saldoDaCongregacao, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };

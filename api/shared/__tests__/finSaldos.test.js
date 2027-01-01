@@ -222,18 +222,68 @@ describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação"
 });
 
 describe("o dinheiro que fica com a congregação (#354): fora das contas, sem somar de um mês para o outro", () => {
+  // o aceite (a espécie das folhas e a contada) e a folha corrigida depois dele, um por instante, na ordem em que se escrevem
+  let em = 0;
+  const aceite = (repasse, especie, entregue) => ({ repasse, em: em += 1, especie: c(especie), entregue: c(entregue) });
+  const corrigida = (repasse, muda) => ({ repasse, em: em += 1, muda: c(muda) });
+  const repasses = (...eventos) => [...s.especieDosRepasses(eventos).values()];
   test("a entregar: só a espécie que nenhum recibo recebeu; o que ficou num repasse aceito não volta", () => {
     // janeiro 10.000 e entregou 8.000; fevereiro 9.000 e entregou 6.300; março 1.200, ainda sem repasse (antes, o sistema dizia 5.900,00)
-    expect(s.aEntregar({ especie: c(20200), entregue: c(14300), semRecibo: c(1200) })).toBe(c(1200));
-    expect(s.aEntregar({ especie: c(19000), entregue: c(14300), semRecibo: 0 })).toBe(0);
+    const dois = repasses(aceite(1, 10000, 8000), aceite(2, 9000, 6300));
+    expect(dois.map((x) => x.ficou)).toEqual([c(2000), c(2700)]);
+    expect(s.aEntregar({ semRecibo: c(1200), repasses: dois })).toBe(c(1200));
+    expect(s.aEntregar({ semRecibo: 0, repasses: dois })).toBe(0);
   });
-  test("a entregar: quem entregou a mais (do que tinha ficado) e quem entregou tudo", () => {
-    expect(s.aEntregar({ especie: c(19000), entregue: c(18000), semRecibo: 0 })).toBe(0);
-    expect(s.aEntregar({ especie: c(1000), entregue: c(1000), semRecibo: 0 })).toBe(0);
+  test("a entregar: quem entregou a mais (do que tinha ficado, ou da folha que ainda não foi em repasse) e quem entregou tudo", () => {
+    expect(s.aEntregar({ semRecibo: 0, repasses: repasses(aceite(1, 10000, 8000), aceite(2, 9000, 10000)) })).toBe(0);
+    expect(s.aEntregar({ semRecibo: c(300), repasses: repasses(aceite(1, 1000, 1200)) })).toBe(c(100));
+    expect(s.aEntregar({ semRecibo: 0, repasses: repasses(aceite(1, 1000, 1000)) })).toBe(0);
+    expect(s.aEntregar({ semRecibo: c(70) })).toBe(c(70));
   });
   test("a entregar: a folha corrigida para menos depois de entregue é o que falta acertar (#159)", () => {
-    expect(s.aEntregar({ especie: c(4900), entregue: c(5000), semRecibo: 0 })).toBe(-c(100));
-    expect(s.aEntregar({ especie: c(5200), entregue: c(5000), semRecibo: c(300) })).toBe(c(200));
+    const r = repasses(aceite(1, 5000, 5000), corrigida(1, -100));
+    expect(s.aEntregar({ semRecibo: 0, repasses: r })).toBe(-c(100));
+    expect(s.aEntregar({ semRecibo: c(300), repasses: r })).toBe(c(200));
+  });
+  describe("a folha corrigida depois do recibo (#367)", () => {
+    const conta = (semRecibo, ...eventos) => { const r = repasses(...eventos); return [r.map((x) => x.ficou / 100), s.aEntregar({ semRecibo: c(semRecibo), repasses: r }) / 100]; };
+    test("para mais, e de Pix para espécie: a diferença ficou com a congregação", () => {
+      expect(conta(0, aceite(1, 1000, 0), corrigida(1, 200))).toEqual([[1200], 0]);
+      expect(conta(0, aceite(1, 800, 800), corrigida(1, 500))).toEqual([[500], 0]);
+    });
+    test("para menos: sai do que ficou naquele repasse; o que já tinha ido à Geral é o que falta acertar", () => {
+      expect(conta(0, aceite(1, 1000, 0), corrigida(1, -300))).toEqual([[700], 0]);
+      expect(conta(0, aceite(1, 1000, 800), corrigida(1, -300))).toEqual([[0], -100]);
+    });
+    test("o guardado noutro repasse não esconde o que falta acertar", () => {
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 800, 800), corrigida(2, -100))).toEqual([[1000, 0], -100]);
+      expect(conta(300, aceite(1, 1000, 0), aceite(2, 800, 800), corrigida(2, -100))).toEqual([[1000, 0], 200]);
+    });
+    test("o repasse seguinte, entregue a menos, acerta; acertado, não volta com outra correção", () => {
+      const ate = [aceite(1, 1000, 0), aceite(2, 800, 800), corrigida(2, -100), aceite(3, 300, 200)];
+      expect(conta(0, ...ate)).toEqual([[1000, 0, 0], 0]);
+      expect(conta(0, ...ate, corrigida(2, -50))).toEqual([[1000, 0, 0], -50]);
+      expect(conta(0, aceite(2, 800, 800), corrigida(2, -100), aceite(3, 300, 250))).toEqual([[0, 0], -50]);
+    });
+    test("a correção desfeita volta tudo como estava, também no repasse em que ela trouxe a mais", () => {
+      expect(conta(0, aceite(1, 800, 800), corrigida(1, -100), corrigida(1, 100))).toEqual([[0], 0]);
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 500, 700), corrigida(2, 100), corrigida(2, -100))).toEqual([[1000, 0], 0]);
+    });
+    test("no repasse em que ela trouxe a mais, a correção para mais só diz \"ficou\" no que passar do que foi trazido", () => {
+      // a folha de 1.000 digitada como 800, com os 1.000 trazidos: corrigida, não ficou nada
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 200))).toEqual([[0], 0]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 100))).toEqual([[0], -100]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 500))).toEqual([[300], 0]);
+      // o que ela trouxe a mais era do guardado noutro repasse, e a correção se desfaz
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 800, 1000), corrigida(2, 200))).toEqual([[1000, 0], 0]);
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 800, 1000), corrigida(2, 200), corrigida(2, -200))).toEqual([[1000, 0], 0]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 200), corrigida(1, -300))).toEqual([[0], -300]);
+    });
+    test("a ordem é a do dia, não a da lista", () => {
+      const [a, b, d] = [aceite(1, 800, 800), corrigida(1, -100), aceite(2, 300, 200)];
+      const r = s.especieDosRepasses([d, b, a]);
+      expect([r.get(1), r.get(2)]).toEqual([{ ficou: 0, aMais: 0, falta: 0 }, { ficou: 0, aMais: 0, falta: 0 }]);
+    });
   });
   test("o extrato diz quanto ficou em cada repasse, e o saldo não muda", () => {
     const entregas = [{ id: 1, dia: "2027-02-02", valor: c(8000), ficou: c(2000), recibo: "2027-0012", quem: "Rute Santos" },

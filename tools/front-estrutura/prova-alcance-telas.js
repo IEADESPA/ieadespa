@@ -41,6 +41,7 @@ async function telas(largura) {
   }
   async function ir(s, t) {
     await s.page.evaluate(({ f, nome, aba }) => {
+      localStorage.clear();   // o que o passo de antes guardou no aparelho (a turma baixada da EBD) não entra neste
       document.getElementById("modalOverlay").classList.add("escondido");
       for (const d of document.querySelectorAll("dialog[open]")) d.close();
       const modulo = Object.keys(MODULOS).find((k) => MODULOS[k].abas.includes(aba));

@@ -205,6 +205,8 @@ function estatisticas(plano, T) {
     log(`\n[${agoraTxt()}] Rodando o plano na NOVA ${remoto ? "(endereço remoto, cabeçalhos reais)" : "com a CSP estrita"} ...`);
     const TN = await rodarPlano(nav, nova, cspNova, modelo, arqs, plano, workers, "nova");
     fs.writeFileSync(path.join(saida, "nova-transcritos.json"), JSON.stringify({ transcritos: TN }));
+    // a base vai junto (#305): o relatório corta as listas compridas; com os dois arquivos se refaz a comparação inteira fora do CI
+    fs.writeFileSync(path.join(saida, "base-transcritos.json"), JSON.stringify({ transcritos: Object.fromEntries(plano.map(a => [a.id, T1[a.id]])) }));
     const r = compararRodadas(plano, T1, TN);
     log(`\nRESULTADO ORIGINAL × NOVA: ${r.iguais} ações iguais, ${r.diferentes} com divergência (${r.soEstrutura} delas só porque um controle da tela mudou de manipulador — ver o resumo); violações de CSP na nova: ${r.violacoes.length}; falhas do equipamento: ${r.falhas.length}; inconclusivas (a original falhou no equipamento): ${r.inconclusivas.length}`);
     if (r.violacoes.length) { log("VIOLAÇÕES DE CSP:"); log(r.violacoes.slice(0, 80).join("\n")); }

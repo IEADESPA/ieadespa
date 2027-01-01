@@ -15,7 +15,8 @@ module.exports = function medirAlcance() {
       if (rola === "visible") continue;
       const caixa = p.getBoundingClientRect();
       if (right <= caixa.right + 1 && left >= caixa.left - 1) continue;
-      if (rola === "hidden" || rola === "clip") return `cortado por ${nome(p)}`;
+      // de 1 px: o texto é só para o leitor de tela (o cabeçalho das cartas, que no celular vira o rótulo de cada célula)
+      if (rola === "hidden" || rola === "clip") return caixa.width <= 2 ? null : `cortado por ${nome(p)}`;
       left = caixa.left; right = caixa.right;   // rola até aparecer dentro da caixa: daqui para fora vale a caixa
     }
     return right > largura + 1 || left < -1 ? "passa da tela" : null;

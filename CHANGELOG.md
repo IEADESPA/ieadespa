@@ -6,6 +6,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **A busca do alto e os avisos voltam a responder ao toque (#379):** ao tocar num resultado da busca ou num aviso do sino, o painel só fechava. Agora
+  o resultado abre, o aviso fica marcado como lido e a tarefa abre, no notebook e no celular. Tocar fora do painel continua fechando.
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem
@@ -34,6 +36,26 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.
+- **"Membro desde" (#198):** a data de entrada que já está na ficha só a Secretaria Geral corrige, para mais cedo ou para mais tarde. Antes, a
+  secretaria da congregação e a da área ainda podiam trocar por uma data mais nova. Quem está sem a data continua podendo receber a data
+  verdadeira pela secretaria da congregação.
+- **Abrir uma ficha e voltar não perde mais a busca (#106):** em **Pessoas**, a busca, os filtros, a ordem e a página ficam como estavam quando você
+  volta da ficha. Quem entra em Pessoas pelo menu ou por um aviso do Painel começa com a lista inteira.
+- **A busca acha o nome sem o acento (#106):** em **Pessoas** e na busca do alto (Ctrl K), "josue" agora acha "Josué" e "jose" acha "José".
+- **O cadeado da ficha diz o motivo (#106):** toque no cadeado e aparece por que aquele dado não muda ali. Antes, no celular, o motivo não aparecia.
+- **Cadastro novo: o erro aparece na hora (#106):** em **Cadastrar**, o CPF errado, o celular sem o DDD, o e-mail incompleto e a data no futuro
+  são avisados na própria etapa, e não só no fim, ao salvar. E o e-mail incompleto não entra mais na ficha: sem um e-mail certo, a pessoa não
+  recebe o código para criar a senha.
+
+- **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
+  quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o
+  falecimento e vê os cargos que ficaram vagos.
+- **O que fica guardado de quem sai (#78):** 30 dias depois da saída, o sistema apaga sozinho o telefone, o endereço, a família, a função e
+  as escalas. Com 1 ano, apaga o resto, e na lista do rol ficam só o nome e a matrícula. O que a lei manda guardar, como os recibos de
+  dízimos e ofertas, fica com a tesouraria até o fim do prazo. A trilha de auditoria continua como
+  era, mas, daqui para a frente, não guarda o endereço de nenhum membro: mostra só que ele mudou.
+- **Quem volta (#78):** recebe a mesma matrícula, sem os cargos. Antes de 30 dias, a ficha volta inteira; depois, a tela mostra o que é
+  preciso preencher de novo.
 
 ## 31/12/2026
 

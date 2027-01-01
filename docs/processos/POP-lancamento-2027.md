@@ -401,7 +401,7 @@ acesso**, em **Quem tem este cargo**. Escreva o motivo e confirme em **Sim, tira
 | "... tem cargo da área ou da Geral: só a Secretaria Geral faz esta transferência." | A Geral transfere. O cargo continua, não precisa tirar |
 | Ao juntar fichas: "Esta pessoa tem cargo em ...: Ao juntar, escolha a congregação ..." | Escolha a congregação que o aviso diz. Se a certa é a outra, tire do cargo, junte e ponha no cargo de novo. As duas fichas têm cargo, em congregações diferentes? Tire um deles |
 | "As duas fichas têm datas de admissão diferentes: só a Secretaria Geral junta" | A Geral junta e escolhe a data verdadeira |
-| "Membro desde: a data de entrada já está na ficha, e só a Secretaria Geral apaga ou põe uma data anterior." | A congregação avisa a Geral, e a Geral corrige a data na ficha |
+| "Membro desde: a data de entrada que já está na ficha, só a Secretaria Geral corrige. Se está errada, avise a Secretaria Geral." | A congregação avisa a Geral, e a Geral corrige a data na ficha |
 | "A congregação desta pessoa mudou agora há pouco." | Alguém a transferiu nesse instante. Escolha a pessoa de novo |
 | O cargo foi posto com começo em dezembro | Ele acaba em 31/12. Em 01/01, ponha a pessoa de novo; ela aceita outro termo |
 | "Em Órgãos, a cadeira de ... ainda está com ... Encerre a cadeira lá antes de pôr outra pessoa." | Em **Estrutura › Órgãos**, na parte **Cadeiras (Assentos)**, toque em **Encerrar** na linha dessa pessoa e escreva o motivo. Depois ponha a de 2027. A de 2026 ainda precisa do cargo até 31/12? Deixe os dois passos para 01/01 |

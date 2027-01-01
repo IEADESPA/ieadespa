@@ -12,6 +12,8 @@ const { pedidoNoPrazo } = require("../shared/preCadastroDb");
 const auth = require("../shared/auth");
 const { criarLimitador, criarContagem, chaveDeRede } = require("../shared/limiteTaxa");
 const { minimoMs, esperarAte } = require("../shared/respostaUniforme");
+const { lerQuemSaiuComCartaViva } = require("../shared/saidaRolDb");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 // fecho da v7.5 — além do teto por matrícula (shared/codigoAcesso.js), contenção por origem (por instância): a rota é anônima e manda e-mail.
 const limitador = criarLimitador({ janelaMs: 60000, maximo: 60 });
@@ -96,7 +98,8 @@ module.exports = async function (context, req) {
     lerTetos(pool),
     pool.request().input("id", sql.Int, matricula).query(`SELECT MembroId, Nome, Email FROM MembroReferencia WHERE MembroId = @id AND Status = 'ATIVO'`)
   ]);
-  const membro = ficha.recordset[0];
+  // quem saiu do rol com a carta ainda viva também recebe o código: entra só para as cartas (D3, FASE 10 missão B). A resposta continua a mesma.
+  const membro = ficha.recordset[0] || await lerQuemSaiuComCartaViva(pool, sql, matricula, hojeBrasilia());
 
   const prazo = prazoMs();
   const respostaEm = performance.now() + prazo;

@@ -21,7 +21,23 @@ export type Rota =
   | { readonly tela: "transferencias"; readonly aba: AbaTransferencias }
   | { readonly tela: "transferir"; readonly membroId: number | null }
   | { readonly tela: "transferencia"; readonly id: number }
-  | { readonly tela: "desligamentos" }
+  // as saídas do rol (#78, r29-saida e r31): a lista do mês, o pedido da secretaria por alguém, quem pediu (a Geral) e a carta de uma saída
+  | { readonly tela: "saidas" }
+  | { readonly tela: "pedirPorAlguem"; readonly membroId: number | null }
+  | { readonly tela: "pedidas" }
+  | { readonly tela: "cartaDaSaida"; readonly id: number }
+  // o falecimento (#78, r29-falecimento): registrar, a ficha guardada de quem faleceu, e os cargos que as saídas deixaram vagos (r29-vagos)
+  | { readonly tela: "falecimento"; readonly membroId: number | null }
+  | { readonly tela: "falecido"; readonly id: number }
+  | { readonly tela: "cargosVagos" }
+  // o que fica guardado de quem saiu (r29-guardado): uma pessoa e a lista; e a volta de quem saiu, a partir da fila (r31-volta; o id é o do pré-cadastro)
+  | { readonly tela: "guardado"; readonly id: number }
+  | { readonly tela: "quemSaiu" }
+  | { readonly tela: "volta"; readonly id: number }
+  // o abandono (#78, r29-abandono e r31-abandono): os casos de cada nível, um caso e o registro da reunião da Câmara de liderança (a Geral)
+  | { readonly tela: "abandono" }
+  | { readonly tela: "casoAbandono"; readonly id: number }
+  | { readonly tela: "reuniaoCamara" }
   | { readonly tela: "repetidas"; readonly aba: AbaRepetidas }
   | { readonly tela: "juntar"; readonly a: number; readonly b: number }
   | { readonly tela: "sugestoes" }
@@ -42,7 +58,7 @@ export type Rota =
   | { readonly tela: "acesso"; readonly ids: readonly number[] };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
-const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "desligamentos", "sugestoes", "importar"] as const;
+const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "saidas", "pedidas", "abandono", "reuniaoCamara", "cargosVagos", "quemSaiu", "sugestoes", "importar"] as const;
 const SECOES: readonly SecaoFicha[] = ["resumo", "dados", "familia", "vida", "cargos", "ministerios", "assembleia", "documentos", "alteracoes"];
 /** a rota que chega de FORA (a casca, a busca do alto): só telas conhecidas, com ids inteiros; o resto é ignorado (fica a tela de agora) */
 export function lerRota(x: unknown): Rota | null {
@@ -50,12 +66,14 @@ export function lerRota(x: unknown): Rota | null {
   const o = x as Record<string, unknown>;
   const tela = o.tela;
   if ((TELAS_SIMPLES as readonly unknown[]).includes(tela)) return { tela: tela as (typeof TELAS_SIMPLES)[number] };
+  if (tela === "desligamentos") return { tela: "saidas" };   // o nome antigo da tela
+  if (tela === "pedirPorAlguem" || tela === "falecimento") return { tela, membroId: inteiro(o.membroId) };
   if (tela === "ficha") { const id = inteiro(o.id); return id ? { tela, id, secao: SECOES.includes(o.secao as SecaoFicha) ? (o.secao as SecaoFicha) : "resumo" } : null; }
   if (tela === "endereco") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "transferencias") return { tela, aba: o.aba === "saindo" || o.aba === "concluidos" || o.aba === "paradas" || o.aba === "andamento" ? o.aba : "chegando" };
   if (tela === "repetidas") return { tela, aba: ABAS_REPETIDAS.includes(o.aba as AbaRepetidas) ? (o.aba as AbaRepetidas) : "parecidas" };
   if (tela === "transferir") return { tela, membroId: inteiro(o.membroId) };
-  if (tela === "transferencia" || tela === "senha") { const id = inteiro(o.id); return id ? { tela, id } : null; }
+  if (tela === "transferencia" || tela === "senha" || tela === "cartaDaSaida" || tela === "casoAbandono" || tela === "falecido" || tela === "guardado" || tela === "volta") { const id = inteiro(o.id); return id ? { tela, id } : null; }
   if (tela === "carteirinhas") return { tela, congregacaoId: inteiro(o.congregacaoId) };
   if (tela === "editor") { const id = inteiro(o.modeloId); return id ? { tela, modeloId: id } : null; }
   if (tela === "completar") {
@@ -66,14 +84,16 @@ export function lerRota(x: unknown): Rota | null {
   return null;
 }
 
-export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "desligamentos" | "repetidas" | "sugestoes" | "carteirinhas" | "importar";
+export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transferencias" | "saidas" | "abandono" | "cargosVagos" | "repetidas" | "sugestoes" | "carteirinhas" | "importar";
 
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
     case "ficha": case "completar": case "endereco": case "senha": case "excluir": case "acesso": return "pessoas";
-    case "rapido": return "fila";
+    case "rapido": case "volta": return "fila";
     case "transferir": case "transferencia": return "transferencias";
+    case "pedirPorAlguem": case "pedidas": case "cartaDaSaida": case "falecimento": case "falecido": case "guardado": case "quemSaiu": return "saidas";
+    case "casoAbandono": case "reuniaoCamara": return "abandono";
     case "juntar": return "repetidas";
     case "editor": return "carteirinhas";
     default: return r.tela;
@@ -82,8 +102,10 @@ export function itemDoMenu(r: Rota): ChaveMenu {
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });
 
-/** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar" */
+/** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar". Entrar em Pessoas assim (o menu, as pílulas, os avisos do Painel)
+ *  começa com a lista limpa (#106) */
 export function ir(r: Rota, nova = false): void {
+  if (r.tela === "pessoas" && nav.rota.tela !== "pessoas") limparLista();
   if (nova) nav.pilha = [];
   else nav.pilha = [...nav.pilha.slice(-19), nav.rota];
   nav.rota = r;
@@ -93,7 +115,15 @@ export function ir(r: Rota, nova = false): void {
 export function voltar(padrao: Rota = { tela: "painel" }): void {
   const ant = nav.pilha[nav.pilha.length - 1];
   nav.pilha = nav.pilha.slice(0, -1);
+  if (!ant && padrao.tela === "pessoas") limparLista();
   nav.rota = ant ?? padrao;
+}
+/** volta à lista de Pessoas de uma tela aberta nela (o caminho do alto, o fim do envio ou da exclusão): com a busca e os filtros (#106), se foi dela que a
+ *  pessoa veio */
+export function voltarALista(): void {
+  const guardada = nav.pilha.some((r) => r.tela === "pessoas") ? { ...lista } : null;
+  ir({ tela: "pessoas" }, true);
+  if (guardada) Object.assign(lista, guardada);
 }
 
 export const contadores = $state({ fila: 0, transferencias: 0, repetidas: 0, sugestoes: 0, lidos: false, falhou: false });
@@ -199,6 +229,10 @@ export function cuidaDoCadastro(): boolean {
   return ponte().sessao().permissoes.includes("pessoas");
 }
 
+/** os cargos vagos vêm da Estrutura: só para quem tem essa permissão (o servidor confere de novo) */
+export function veCargosVagos(): boolean {
+  return ponte().sessao().permissoes.includes("estrutura");
+}
 // ---- #341: a exclusão rápida (só a Geral, até a data que o servidor diz): perguntada uma vez; a falha não fica guardada e só esconde os botões ----
 let exclusaoPromessa: Promise<ExclusaoRapida | null> | null = null;
 export function exclusaoRapida(): Promise<ExclusaoRapida | null> {
@@ -215,7 +249,16 @@ export function largarEscolha(): void { escolha.para = null; escolha.ids = []; }
 /** #356: até quantas pessoas recebem o acesso de uma vez (api/shared/acessoEmail.js; o servidor confere de novo) */
 export const MAXIMO_ACESSOS = 50;
 
+// ---- a lista de Pessoas: a busca, os filtros, a ordem e a página ficam ao abrir uma ficha e voltar (#106); quem entra em Pessoas de outro jeito começa da lista inteira ----
+export type OrdemPessoas = "nome" | "matricula" | "congregacao" | "area" | "situacao" | "cargo" | "departamento";
+const listaInteira = () => ({ acesso: null as string | null, busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as OrdemPessoas, desc: false });
+export const lista = $state(listaInteira());
+function limparLista(): void { Object.assign(lista, listaInteira()); }
+/** o envio do acesso acabou ou foi cancelado (#356): a lista volta a mostrar todos, desde a primeira página */
+export function largarAcesso(): void { largarEscolha(); lista.acesso = null; lista.pagina = 1; }
+
 export function zerarModulo(): void {
+  limparLista();
   nav.rota = { tela: "painel" };
   nav.pilha = [];
   depsPromessa = null;

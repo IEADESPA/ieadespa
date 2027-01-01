@@ -98,7 +98,7 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
   // o papel e as travas ANTES de qualquer outra coisa (a conferência do CPF abre caso na Geral: só para quem pode mudar o campo); a transação confere de novo
   const previa = await lerFicha(() => pool.request(), membroId);
   if (!previa || !noEscopoDaPessoa(visao, previa.congregacaoNome, previa.extensaoNome)) return { sucesso: false, status: 200, mensagem: "Matrícula não encontrada." };
-  const pp = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: previa.valores[chave], valorNovo: novo,
+  const pp = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: previa.valores[chave],
     emProcessoDeCargo: previa.emProcessoDeCargo, temExclusao: previa.temExclusao });
   if (!pp.pode) return { sucesso: false, status: 403, mensagem: pp.motivo };
   // o CPF que já está noutra ficha: a mesma conferência do cadastro (passo 4) — no escopo, a matrícula; fora dele, "já tem cadastro" e o caso vai à Geral
@@ -116,7 +116,7 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
       const ficha = await lerFicha(rq, membroId, { travar: true });
       if (!ficha || !noEscopoDaPessoa(visao, ficha.congregacaoNome, ficha.extensaoNome)) return { sucesso: false, status: 200, mensagem: "Matrícula não encontrada." };
       const atual = ficha.valores[chave];
-      const p = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: atual, valorNovo: novo,
+      const p = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: atual,
         emProcessoDeCargo: ficha.emProcessoDeCargo, temExclusao: ficha.temExclusao });
       if (!p.pode) return { sucesso: false, status: 403, mensagem: p.motivo };
       if (valorLido !== undefined && !mesmo(valorParaTela(chave, atual), valorLido === "" ? null : valorLido)) {
@@ -142,8 +142,9 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
         await rq().input("id", sql.Int, membroId).input("v", tipoSql(c), novo).query(`UPDATE MembroReferencia SET ${c.coluna} = @v WHERE MembroId = @id`);
       }
       if (chave !== "endereco" || !mesmo(atual, novo)) {
+        const [de, para] = regras.paraTrilha(chave, atual, novo);
         await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: Number(membroId), acao: `Mudou ${c.rotulo.toLowerCase()} (campo a campo)`.slice(0, 100),
-          usuarioId: visao.membroId, dadosAntes: { [chave]: regras.mascarar(chave, atual) }, dadosDepois: { [chave]: regras.mascarar(chave, novo) } });
+          usuarioId: visao.membroId, dadosAntes: { [chave]: de }, dadosDepois: { [chave]: para } });
       }
       return { sucesso: true, status: 200, mensagem: `✅ ${c.rotulo} salvo.`, valor: valorParaTela(chave, novo), emailAnterior: chave === "email" && atual ? atual : undefined };
     });
@@ -207,7 +208,7 @@ async function gravarDoMembro(pool, { membroId, valores, prepEnd, hoje }) {
         gravar.input("endereco", sql.NVarChar(300), prepEnd.endereco || null);
         territorioDb.entradasEndereco(gravar, prepEnd.partes);
         sets.push(`Endereco = @endereco, ${territorioDb.SET_ENDERECO}`);
-        if (!mesmo(ficha.valores.endereco, prepEnd.endereco || null)) { antes.endereco = ficha.valores.endereco; depois.endereco = prepEnd.endereco || null; mudou.push("endereco"); }
+        if (!mesmo(ficha.valores.endereco, prepEnd.endereco || null)) { [antes.endereco, depois.endereco] = regras.paraTrilha("endereco", ficha.valores.endereco, prepEnd.endereco); mudou.push("endereco"); }
       }
       if (!sets.length) return { sucesso: true, mensagem: "Nada mudou.", mudou: [] };
       await gravar.query(`UPDATE MembroReferencia SET ${sets.join(", ")} WHERE MembroId = @id`);
@@ -298,7 +299,7 @@ async function sugerir(pool, { membroId, campos, hoje }) {
         .query(`INSERT INTO SolicitacoesEdicaoCampos (SolicitacaoId, NomeCampo, ValorAnterior, ValorProposto) VALUES (@s, @n, @a, @p)`);
     }
     await registrarAuditoriaNaTransacao(t, { tabela: "SolicitacoesEdicaoPessoa", registroId: solicitacaoId, acao: "Solicitou edição de dados (aguardando aprovação)",
-      usuarioId: Number(membroId), dadosDepois: { campos: criar.map((x) => ({ chave: x.chave, valorAnterior: regras.mascarar(x.chave, x.anterior), valorProposto: regras.mascarar(x.chave, x.proposto) })) } });
+      usuarioId: Number(membroId), dadosDepois: { campos: criar.map((x) => { const [valorAnterior, valorProposto] = regras.paraTrilha(x.chave, x.anterior, x.proposto); return { chave: x.chave, valorAnterior, valorProposto }; }) } });
     return { sucesso: true, status: 201, mensagem: `✅ Pedido enviado — ${criar.length} campo(s) esperando a secretaria conferir.`, solicitacaoId };
   });
 }
@@ -435,7 +436,7 @@ async function listarSugestoes(pool, visao, { situacao = "PENDENTE", limite = 30
     let pode = aplica, motivoNao = aplica ? null : "A área acompanha: quem aplica ou recusa é a secretaria da congregação ou a Secretaria Geral.";
     if (aplica && l.StatusCampo === "PENDENTE") {
       const p = !regras.ehCampo(chave) || chave === "endereco" ? { pode: false, motivo: "Este campo não se aplica por aqui: recuse com o motivo." }
-        : regras.podeSecretariaMudar(chave, { papel, ehProprio: false, valorAtual: regras.valorParaTexto(l.ValorAnterior), valorNovo: l.ValorProposto, emProcessoDeCargo: !!l.EmProcessoDeCargo, temExclusao: !!l.TemExclusao });
+        : regras.podeSecretariaMudar(chave, { papel, ehProprio: false, valorAtual: regras.valorParaTexto(l.ValorAnterior), emProcessoDeCargo: !!l.EmProcessoDeCargo, temExclusao: !!l.TemExclusao });
       if (!p.pode) { pode = false; motivoNao = p.motivo; }
     }
     porSolicitacao.get(l.SolicitacaoId).campos.push({ campoId: l.CampoId, nomeCampo: chave, rotulo: regras.ehCampo(chave) ? regras.CAMPOS[chave].rotulo : chave,
@@ -475,14 +476,15 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
       if (decisao === "REJEITADO") {
         await rq().input("c", sql.Int, campoId).input("por", sql.Int, visao.membroId).input("m", sql.NVarChar(300), motivoLimpo)
           .query(`UPDATE SolicitacoesEdicaoCampos SET Status = N'REJEITADO', DecididoPor = @por, DataDecisao = SYSUTCDATETIME(), MotivoDecisao = @m WHERE CampoId = @c AND Status = N'PENDENTE'`);
+        const [de, sugerido] = regras.paraTrilha(chave, campo.ValorAnterior, campo.ValorProposto);
         await registrarAuditoriaNaTransacao(t, { tabela: "MembroReferencia", registroId: Number(campo.MembroId), acao: `Recusou a sugestão de ${rotulo}`.slice(0, 100),
-          usuarioId: visao.membroId, dadosAntes: { [chave]: regras.mascarar(chave, campo.ValorAnterior) }, dadosDepois: { [`${chave}Sugerido`]: regras.mascarar(chave, campo.ValorProposto), motivoRecusa: motivoLimpo } });
+          usuarioId: visao.membroId, dadosAntes: { [chave]: de }, dadosDepois: { [`${chave}Sugerido`]: sugerido, motivoRecusa: motivoLimpo } });
         await fecharSeDecidida(rq, solicitacaoId);
         return { sucesso: true, status: 200, mensagem: "Sugestão recusada.", aplicado: false };
       }
       if (!c || c.tipo === "endereco") return { sucesso: false, status: 422, mensagem: "Este campo não se aplica por aqui: recuse com o motivo." };
       const v = regras.validar(chave, campo.ValorProposto, hoje);
-      const p = regras.podeSecretariaMudar(chave, { papel: regras.papelNaFicha(visao), ehProprio: false, valorAtual: ficha.valores[chave], valorNovo: v.ok ? v.valor : undefined,
+      const p = regras.podeSecretariaMudar(chave, { papel: regras.papelNaFicha(visao), ehProprio: false, valorAtual: ficha.valores[chave],
         emProcessoDeCargo: ficha.emProcessoDeCargo, temExclusao: ficha.temExclusao });
       if (!p.pode) return { sucesso: false, status: 403, mensagem: p.motivo };
       if (!v.ok) return { sucesso: false, status: 200, mensagem: `${v.mensagem} Recuse a sugestão com o motivo.` };

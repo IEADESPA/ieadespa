@@ -4,7 +4,7 @@
 //      de antes do cargo; a recusa diz o cargo e o que fazer; tirado do cargo, transfere no mesmo dia;
 //   2. quem tem cargo da área ou da Geral só a Secretaria Geral transfere, e o cargo e o acesso continuam; o dirigente e o acesso sem cargo não seguram;
 //   3. a posse e a transferência no mesmo instante (processos separados): nunca as duas;
-//   4. a data de entrada: a vazia se preenche e não impede o cargo; a que já está, fora da Geral, não se apaga nem se troca por uma anterior, em nenhum caminho;
+//   4. a data de entrada: a vazia se preenche e não impede o cargo; a que já está, fora da Geral, não se apaga nem se troca, em nenhum caminho (#198);
 //   5. o membro que veio da planilha sem a data: completado, a Geral o põe no cargo no mesmo dia;
 //   6. juntar fichas: a situação sugerida é a da ficha já completada, a pendência acaba junto e o desfazer a reabre; o cargo acompanha a congregação.
 // Base cenario-prod passada pelo executor deste ramo: `BASE=cenario-242 bash rodar.sh roteiro e2e-2812-cargo-e-transferencia.js`.
@@ -131,12 +131,14 @@ async function daEntrada() {
   ok(novo.status === 409 && /32 dias|29 dias/.test(novo.body.mensagem) , "quem entrou há menos de 90 dias não é posto (a regra de sempre)", res(novo));
   const vn = () => SEC("secvn", VN);
   const [apaga, antes] = [await campo(vn(), "comdata", null), await campo(vn(), "comdata", "2015-01-10")];
+  const maisTarde = [await campo(vn(), "comdata", "2026-12-15"), await campo(L.LIDER(M.pastor, ["pessoas"], [VN, MS]), "comdata", "2026-12-15")];
+  ok(maisTarde.every((r) => r.status === 403 && /só a Secretaria Geral/.test(r.body.mensagem)) && await dataDe("comdata") === "2026-12-01", "nem por uma mais tarde, a congregação e a área: 403, e a data fica (#198)", maisTarde.map(res));
   ok([apaga, antes].every((r) => r.status === 403 && /só a Secretaria Geral/.test(r.body.mensagem)) && await dataDe("comdata") === "2026-12-01", "campo a campo, a congregação não apaga nem adianta: 403, e a data fica", [res(apaga), res(antes)]);
   // a ficha inteira (POST /api/pessoas)
   const inteira = (token, extra) => rota("GestaoPessoas", { token, metodo: "POST", corpo: { membroId: M.comdata, nome: "Pessoa comdata E2E2812", congregacaoId: cong.VN, status: "ATIVO", situacaoMembro: "EM_COMUNHAO",
     dataNascimento: "1980-01-01", sexo: "M", ...extra } });
-  const cheias = [await inteira(vn(), {}), await inteira(vn(), { dataAdmissao: null }), await inteira(vn(), { dataAdmissao: "2015-01-10" })];
-  ok(cheias.every((r) => r.status === 403 && /só a Secretaria Geral/.test(r.body.mensagem)) && await dataDe("comdata") === "2026-12-01", "a ficha inteira, sem a data, com ela vazia ou anterior: 403, e a data fica", cheias.map(res));
+  const cheias = [await inteira(vn(), {}), await inteira(vn(), { dataAdmissao: null }), await inteira(vn(), { dataAdmissao: "2015-01-10" }), await inteira(vn(), { dataAdmissao: "2026-12-15" })];
+  ok(cheias.every((r) => r.status === 403 && /só a Secretaria Geral/.test(r.body.mensagem)) && await dataDe("comdata") === "2026-12-01", "a ficha inteira, sem a data, com ela vazia, anterior ou mais tarde: 403, e a data fica", cheias.map(res));
   const igual = await inteira(vn(), { dataAdmissao: "2026-12-01" });
   ok(igual.body.sucesso === true && await dataDe("comdata") === "2026-12-01", "a ficha inteira com a mesma data grava como sempre", res(igual));
   const nova = await por("Secretário", "CONGREGACAO", cong.VN, "comdata", { token: vn() });
@@ -152,16 +154,22 @@ async function daEntrada() {
     ok(caixa && caixa.campos[0].podeAplicar === false && local.status === 403 && ficou === "2026-12-01" && geral.sucesso && await dataDe("sug") === "2015-01-10",
       "a sugestão da própria pessoa com uma data anterior: a congregação não aplica (e a caixa diz por quê); a Geral aplica", [caixa && caixa.campos[0], local, ficou, geral]);
   } else ok(false, "a sugestão não foi gravada", res(sg));
-  const [depois, preenche, daGeral] = [await campo(vn(), "comdata", "2026-12-15"), await campo(vn(), "semdata", "2010-05-02"), await campo(ADM(), "comdata", "2015-01-10")];
+  const [depois, preenche, daGeral] = [await campo(ADM(), "comdata", "2026-12-15"), await campo(vn(), "semdata", "2010-05-02"), await campo(ADM(), "comdata", "2015-01-10")];
   ok([depois, preenche, daGeral].every((r) => r.body.sucesso === true) && await dataDe("semdata") === "2010-05-02" && await dataDe("comdata") === "2015-01-10",
-    "uma data mais tarde e a vazia, a congregação grava; a Geral põe a anterior", [res(depois), res(preenche), res(daGeral)]);
+    "a vazia, a congregação preenche; a Geral põe uma mais tarde e uma anterior", [res(depois), res(preenche), res(daGeral)]);
 }
 
 async function daPlanilha() {
   console.log("== 5. o membro que veio da planilha sem a data de entrada ==");
   const cedo = await por("Tesoureiro", "CONGREGACAO", cong.VN, "planilha", { inicio: "2027-01-01" });
-  ok(cedo.status === 409 && /comunhão/.test(cedo.body.mensagem), "antes de completar, a regra de sempre: só quem está em comunhão", res(cedo));
-  const c = await rota("Arrolamento", { token: ADM(), acao: "completar", metodo: "POST", corpo: { matricula: M.planilha, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2012-03-04" } });
+  ok(cedo.status === 409 && /Falta completar a ficha/.test(cedo.body.mensagem), "antes de completar, não entra no cargo, e o aviso diz o que falta (#325)", res(cedo));
+  const completar = (token) => rota("Arrolamento", { token, acao: "completar", metodo: "POST", corpo: { matricula: M.planilha, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2012-03-04" } });
+  // #198: a que já veio com uma data, a congregação não troca ao completar
+  await q("UPDATE MembroReferencia SET DataAdmissao = '2011-01-01' WHERE MembroId = @m", { m: M.planilha });
+  const troca = await completar(SEC("secvn", VN));
+  ok(troca.status === 403 && /só a Secretaria Geral/.test(troca.body.mensagem) && await dataDe("planilha") === "2011-01-01", "completar com outra data no lugar da que já veio: a congregação não troca (403), e a data fica (#198)", res(troca));
+  await q("UPDATE MembroReferencia SET DataAdmissao = NULL WHERE MembroId = @m", { m: M.planilha });
+  const c = await completar(ADM());
   const p = await por("Tesoureiro", "CONGREGACAO", cong.VN, "planilha", { inicio: "2027-01-01" });
   ok(c.body.sucesso && p.status === 201 && await dataDe("planilha") === "2012-03-04", "completado, a Geral o põe no cargo no mesmo dia", [res(c), res(p)]);
 }

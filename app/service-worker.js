@@ -173,9 +173,11 @@
 // v190 (01/01/2027): o dinheiro que fica com a congregação e a nota antes de pagar (#354): só as telas Svelte do Financeiro.
 // v191 (01/01/2027): reabrir a congregação fechada, em Áreas e números (#277); a casca muda para as telas novas da Estrutura chegarem a todos.
 // v192 (01/01/2027): o acesso por e-mail no lugar da senha provisória (#356): a tela de entrada pelo botão, Pessoas, Senha para entrar e Enviar o acesso.
-// v196 (01/01/2027): a folha do mural com o número do recibo e a planilha com dois blocos (#322): só as telas Svelte do Financeiro. Da 193 à 195 são de
-// outros ramos.
-const CACHE_NOME = "ieadespa-app-shell-v196";
+// v193 (01/01/2027): a saída do rol com a carta, o abandono, o falecimento, o que fica guardado e a volta (#78): as telas Svelte do Membros, a página /carta e o index.html.
+// v199 (01/01/2027): o painel da busca do alto e o dos avisos recebem o toque (#379): index.html e style.css. Da 194 à 198 são de outros ramos.
+// v200 (01/01/2027): a conferência do Membros (#106): a lista guarda a busca ao voltar, o cadastro avisa o erro na etapa e o cadeado diz o motivo.
+// v201 (01/01/2027): a folha do mural com o número do recibo e a planilha com dois blocos (#322): só as telas Svelte do Financeiro.
+const CACHE_NOME = "ieadespa-app-shell-v201";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {
@@ -210,6 +212,8 @@ self.addEventListener("fetch", (evento) => {
   if (url.pathname === "/conferir.html" || url.pathname === "/conferir.js") return;
   // Estrutura F4 (04/12/2026) — a página pública do QR do termo de posse também passa direto: o endereço leva o código de conferência do termo
   if (url.pathname === "/conferir-termo.html" || url.pathname === "/conferir-termo.js") return;
+  // Membros, missão B, fatia 2 (#78) — a página pública do QR da carta de mudança também passa direto: o endereço leva o selo da carta
+  if (url.pathname === "/carta" || url.pathname === "/carta.html" || url.pathname === "/carta.js") return;
   // FASE 10, Financeiro, parte 10 (#127) — a página pública do QR do recibo do repasse e das folhas do mural também passa direto: o endereço leva o código do papel
   if (url.pathname === "/conferir-financeiro.html" || url.pathname === "/conferir-financeiro.js") return;
   // v9.5 — a página do mapa do Google (moldura com sandbox) passa direto: nunca cai no index.html nem fica guardada

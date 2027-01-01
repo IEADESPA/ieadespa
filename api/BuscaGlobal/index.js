@@ -66,7 +66,7 @@ module.exports = async function (context, req) {
         FROM MembroReferencia m
         LEFT JOIN Congregacoes cg ON cg.CongregacaoId = m.CongregacaoId
         LEFT JOIN ExtensoesTenda ex ON ex.ExtensaoId = m.ExtensaoId
-        WHERE m.Nome LIKE @q${escopo.sql}${filtroExtensao}
+        WHERE m.Nome COLLATE Latin1_General_CI_AI LIKE @q${escopo.sql}${filtroExtensao}
       `);
       // O SQL já filtrou; o JS repete a conferência (e é ele que corta quando a lista de congregações é grande demais para o SQL).
       filtrarPorEscopo(vPessoas, r.recordset, p => p.congregacao, p => p.extensao).slice(0, LIMITE_POR_FONTE)

@@ -221,7 +221,7 @@ async function carregarPoliticasRetencao(idContainer) {
       <td>${escaparHtmlEbd(p.categoria)}</td>
       <td style="max-width:360px;">${escaparHtmlEbd(p.baseLegal)}</td>
       <td>${p.diasRetencao != null ? escaparHtmlEbd(p.diasRetencao) : "Indeterminado"}</td>
-      <td><input type="checkbox" ${p.ativo ? "checked" : ""} data-on-change="atualizarPoliticaRetencao" data-args-change="${argsAttr(p.politicaId, { ativo: ARG.marcado })}" /></td>
+      <td><input type="checkbox" ${p.ativo ? "checked" : ""} data-on-change="atualizarPoliticaRetencao" data-args-change="${argsAttr(p.politicaId, { ativo: ARG.marcado }, p.categoria)}" /></td>
       <td class="acoes-inline">
         <button class="btn-link" data-on-click="editarDiasRetencaoAcao" data-args-click="${argsAttr(p.politicaId, (p.diasRetencao != null) ? Number(p.diasRetencao) : null)}">Editar dias</button>
       </td>
@@ -231,7 +231,14 @@ async function carregarPoliticasRetencao(idContainer) {
   container.innerHTML = html;
 }
 
-async function atualizarPoliticaRetencao(politicaId, alteracoes) {
+// a única política que apaga fichas inteiras: ligar pede confirmação (a categoria é a de api/shared/apagamentoSaida.js, LIGADO)
+const POLITICA_QUE_APAGA_FICHAS = "Ficha de quem saiu do rol (apagamento automático)";
+async function atualizarPoliticaRetencao(politicaId, alteracoes, categoria) {
+  if (alteracoes.ativo === true && categoria === POLITICA_QUE_APAGA_FICHAS
+    && !(await confirmarAcao("Ligar o apagamento automático? A partir da próxima madrugada, a ficha de quem saiu do rol há mais de 30 dias começa a ser apagada, e isso não se desfaz.", "Ligar"))) {
+    carregarPoliticasRetencao(idContainerPoliticasRetencaoAtual);
+    return;
+  }
   const res = await fetchProtegido(`${API_BASE}/politicas-retencao/${politicaId}`, {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alteracoes)
   });

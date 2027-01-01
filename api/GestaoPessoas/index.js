@@ -13,6 +13,7 @@ const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
 const disciplina = require("../shared/disciplina");
 const vacancia = require("../shared/vacancia");
+const voltaRol = require("../shared/voltaRol");
 const storage = require("../shared/storage");
 const { enviarEmailNotificacao } = require("../shared/notificacaoEmail");
 const { avisarAtoNaGeral, agora: agoraBrasilia } = require("../shared/avisoCargoDaGeral");
@@ -270,9 +271,10 @@ module.exports = async function (context, req) {
       const busca = String(req.query.busca || "").trim().slice(0, 100);
       if (busca) {
         pedido.input("busca", sql.NVarChar(210), `%${escaparLike(busca)}%`);
+        const NOME_SEM_ACENTO = "m.Nome COLLATE Latin1_General_CI_AI";   // "josue" acha "Josué" (#106), como nas outras buscas
         const porNome = /^\d+$/.test(busca)
-          ? "m.Nome LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'"
-          : "m.Nome LIKE @busca ESCAPE '\\'";
+          ? `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'`
+          : `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\'`;
         // v10.1b — procurar pelo CPF (com ou sem pontos): só o número inteiro e certo acha (nunca um pedaço); a pessoa achada vem com o CPF mascarado
         const cpfBusca = ficha.soDigitos(busca);
         if (cpfBusca.length === 11 && ficha.cpfValido(cpfBusca)) {
@@ -630,7 +632,14 @@ module.exports = async function (context, req) {
       return;
     }
     const telefoneGravar = celular.valor;
-    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
+    // O e-mail: a régua da ficha campo a campo (#106); o que não muda fica como está, como o celular
+    const emailLido = existia && nivelDoCargo.mesmoEmail(existente.recordset[0].EmailAnterior, email) ? { ok: true, valor: email || null } : dadosUnicos.lerEmail(email);
+    if (!emailLido.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: emailLido.mensagem } };
+      return;
+    }
+    const emailGravar = emailLido.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: emailGravar, telefone: telefoneGravar });
     const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
       congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
     if (repete.bloqueia) {
@@ -739,6 +748,7 @@ module.exports = async function (context, req) {
     if (saindoDoRolAtivo && !(await conferirSaidaDeLideranca(pool, req, context, usuario, membroId))) return;
     // a volta ao rol ativo devolve o acesso do cargo (INATIVO, AFASTADO e LICENÇA não encerram o mandato; o login só exige ATIVO): a mesma regra do nível do cargo e
     // a confirmação recente, sem a trava do último administrador. A ficha sem o campo da situação vale ATIVO: também é volta.
+    const voltandoDaSaida = existia && STATUS_TERMINAIS.includes(statusAnterior) && !STATUS_TERMINAIS.includes(statusFinal);
     const voltandoAoRolAtivo = existia && statusAnterior !== statusFinal && statusFinal === "ATIVO";
     if (voltandoAoRolAtivo && !(await nivelDoCargo.conferirVoltaDeLideranca(pool, sql, req, context, usuario, membroId))) return;
     // O e-mail e o celular de quem tem cargo (o e-mail recebe o código do "Esqueci a senha"): só a própria pessoa ou a secretaria do NÍVEL DE CIMA, com a
@@ -787,7 +797,7 @@ module.exports = async function (context, req) {
     // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
-      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca por uma anterior: a mesma régua do campo a campo
+      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca: a mesma régua do campo a campo (#198)
       if (dataDeEntradaSoDaGeral(ant.AdmissaoAnterior, dataAdmissao)) {
         context.res = { status: 403, body: { sucesso: false, mensagem: MSG_DATA_DE_ENTRADA } };
         return;
@@ -814,7 +824,7 @@ module.exports = async function (context, req) {
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
       .input("telefone", sql.NVarChar(20), telefoneGravar)
-      .input("email", sql.NVarChar(150), email || null)
+      .input("email", sql.NVarChar(150), emailGravar)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)
       .input("formaAdmissao", sql.NVarChar(30), formaAdmissao || null)
@@ -877,7 +887,7 @@ module.exports = async function (context, req) {
     const gravarNaTransacao = () => emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
       licencaEncerrada = 0;
       // (a matrícula gerada não tem ficha nem número até a trava da matrícula nova, abaixo: não há escada de outra pessoa para travar; M-1 do portão de 10/12)
-      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
+      if (!matriculaGerada && (mexeNoHistorico || entrandoEmStatusTerminal || saindoDaLicenca || voltandoDaSaida) && !(await obterTrava(rq, `escada_${membroId}`))) { await desistir(); return "OCUPADA"; }
       if (conferirLicencaFechada && ((await rq().input("id", sql.Int, membroId).query(SQL_LICENCA_ABERTA(" WITH (UPDLOCK, HOLDLOCK)"))).recordset || []).length) {
         await desistir();
         return "LICENCA_ABERTA";
@@ -905,9 +915,10 @@ module.exports = async function (context, req) {
       }
       const gravacao = await gravarPessoa(preencher(rq()), prepEnd);
       if (!gravacao.gravou) { await desistir(); return "FICHA_MUDOU"; }
+      if (voltandoDaSaida) await voltaRol.fecharSaidas(executor, membroId, hojeISO);   // a saída com carta (ou o abandono) se fecha: o apagamento para
       if (mexeNoHistorico) await escadaDb.sincronizarCadastroNaTransacao(transacao, { membroId, cargoAnterior, cargoNovo, desde: cargoDesdeFinal, por: usuario.membroId });
       if (entrandoEmStatusTerminal) {
-        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia);   // também derruba as sessões abertas da pessoa
+        await vacancia.encerrarVinculos(executor, sql, membroId, motivoDaVacancia, usuario.membroId);   // também derruba as sessões abertas da pessoa
         if (saindoDaLicenca && statusFinal === "FALECIDO") licencaEncerrada = await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroId, "Encerrada pelo falecimento.", hojeISO);
       } else if (saindoDoRolAtivo) {
         // v7.6 — saiu do rol ativo (inativo, transferido, afastado...): as sessões abertas dela caem na hora (a entrada por PIN já exige status ATIVO).
@@ -1055,7 +1066,7 @@ module.exports = async function (context, req) {
                 OUTPUT INSERTED.MembroId, DELETED.Status AS StatusAnterior
                 WHERE MembroId = @id AND Status NOT IN ('DESLIGADO', 'FALECIDO')`);
       if (!(upd.recordset || []).length) { await desistir(); return "JA_SAIU"; }
-      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO");
+      await vacancia.encerrarVinculos(executor, sql, membroDesligar, "DESLIGAMENTO", usuario.membroId);
       // desligar quem estava em licença por candidatura fecha a licença aberta (resposta do responsável, 25/11/2026)
       const licencaEncerrada = upd.recordset[0].StatusAnterior === LICENCA_CANDIDATURA
         ? await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroDesligar, "Encerrada pelo desligamento.", hojeDeslig) : 0;

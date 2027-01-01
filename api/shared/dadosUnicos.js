@@ -58,6 +58,14 @@ function lerCelular(v) {
   return n && (n.length === 10 || n.length === 11) ? { ok: true, valor: n } : { ok: false, mensagem: MSG_CELULAR_INVALIDO };
 }
 
+// O e-mail que se GRAVA, a mesma régua no cadastro completo e na ficha campo a campo (#106): sem os espaços das pontas; vazio -> null
+const MSG_EMAIL_INVALIDO = "E-mail inválido: confira se está completo (nome@exemplo.com).";
+function lerEmail(v) {
+  const s = texto(v).trim();
+  if (!s) return { ok: true, valor: null };
+  return s.length <= 150 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s) ? { ok: true, valor: s } : { ok: false, mensagem: MSG_EMAIL_INVALIDO };
+}
+
 // "  José   da  Conceição " -> "jose da conceicao" (a régua da comparação; nunca é gravada)
 function chaveNome(v) {
   const s = texto(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -108,5 +116,5 @@ function mensagemParaOMembro(campo) {
   return `${CAMPOS[campo].este} já está em outro cadastro e não pode repetir. Use outro, ou procure a secretaria da sua congregação (pode ser uma ficha sua em dobro).`;
 }
 
-module.exports = { CAMPOS, chaveEmail, chaveTelefone, lerCelular, MSG_CELULAR_INVALIDO, soDigitos, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
+module.exports = { CAMPOS, chaveEmail, chaveTelefone, lerCelular, MSG_CELULAR_INVALIDO, lerEmail, soDigitos, chaveNome, nomeParaBanco, mesmoValor, campoRepetidoDoErro, tipoDoCaso, mensagemNoEscopo, mensagemForaDoEscopo,
   mensagemParaOMembro };

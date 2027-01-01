@@ -615,6 +615,9 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   área; o saldo anterior e o estorno; a nota antes de pagar e de repor, e a fixa como era; trazer do que tinha ficado; três corridas em processos
   separados): **50/50**; no código de antes, 20/50. O `e2e-137`, o `e2e-217b` e o `e2e-218b` passaram a mandar a nota da
   despesa comum; o `e2e-207` e o `e2e-209`, a contar só a espécie sem recibo.
+- **A busca do alto acha o lançamento novo (#321, 01/01/2027; sem migração)**, sobre a `cenario-200`: `e2e-321-busca-do-lancamento` (pelo número do
+  recibo, com e sem o ponto, e pelo nome do cadastro e o digitado; o achado abre a folha na planilha com a mesma sessão; cada nível só acha o que a
+  planilha dele abre; o limite de 5 depois do alcance; o lixo): **35/35**; no código de antes, 21/35.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
   estorno, o comprovante e o mês fechado; o contador, separado; a outra entrada escrita "Saldo anterior", o aviso do saldo antigo, o estorno que deixa

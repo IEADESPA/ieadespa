@@ -89,6 +89,11 @@ corrige depois de desligar o Pix ([dizimo-por-pix.md](dizimo-por-pix.md)).
 Tesouraria Geral: as folhas desse mês mostram **Corrigir** para ela (a congregação e a área só veem). O recibo do repasse não
 muda; o relatório se refaz quando o mês fecha de novo ([fechamento-do-mes.md](fechamento-do-mes.md)).
 
+**Não sabe em que mês ou congregação a folha está?** Na busca do alto, digite o número do recibo ("70.064" ou "70064") ou o
+nome de quem deu. Aparecem até 5, com a congregação, o mês e o valor. Toque no recibo: a tela abre na folha dele. Para voltar à
+planilha de agora, toque em **Lançamentos** no menu ou no caminho do alto (no celular, na seta de voltar). Cada um só acha o que
+já pode ver no Financeiro. O nome acha mais de 5? Digite o número do recibo, que está no papel.
+
 ## 6. Com Pix esperando, a planilha não salva
 
 Se algum membro informou um dízimo por Pix e ele ainda não foi ligado a uma folha, aparece o aviso amarelo "Há 1 dízimo

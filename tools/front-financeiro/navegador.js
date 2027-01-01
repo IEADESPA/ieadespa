@@ -1700,7 +1700,7 @@ async function provarRastreioVelho() {
     }
     if (!SO || SO === "busca") {
       console.log("A busca do alto e o Financeiro novo (#317)");
-      await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela });
+      await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela, pedidos });
     }
     if (!SO || SO === "ordem") {
       console.log("O seletor das congregações na ordem do número (#332)");

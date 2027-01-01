@@ -104,7 +104,8 @@ export type Rota =
   | { readonly tela: "painel" }
   | { readonly tela: "blocos"; readonly aba: AbaBlocos; /** no livro: abre o "Registrar saída" já com esta folha (o bloco que voltou em parte) */ readonly saida?: number;
       /** o lote da gráfica, por cima das abas (#155) */ readonly lote?: TelaLote }
-  | { readonly tela: "lancamentos"; /** o Painel abre direto nesta congregação (a Geral e a área) */ readonly congregacao?: number }
+  | { readonly tela: "lancamentos"; /** o Painel abre direto nesta congregação (a Geral e a área) */ readonly congregacao?: number;
+      /** a busca do alto abre a folha achada, no mês dela ("2027-01") (#321) */ readonly mes?: string; readonly folha?: number }
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses"; readonly congregacao?: number }
   | { readonly tela: "repasses-area" }
@@ -135,7 +136,11 @@ export function lerRota(x: unknown): Rota | null {
   const o = x as Record<string, unknown>;
   if (o.tela === "painel") return { tela: "painel" };
   if (o.tela === "blocos") return { tela: "blocos", aba: o.aba === "folhas" || o.aba === "livro" ? o.aba : "blocos" };
-  if (o.tela === "lancamentos") return { tela: "lancamentos" };
+  if (o.tela === "lancamentos") {
+    const id = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0;
+    return id(o.congregacao) && id(o.folha) && typeof o.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.mes)
+      ? { tela: "lancamentos", congregacao: o.congregacao, mes: o.mes, folha: o.folha } : { tela: "lancamentos" };
+  }
   if (o.tela === "caixa") return { tela: "caixa" };
   if (o.tela === "repasses") return { tela: "repasses" };
   if (o.tela === "repasses-area") return { tela: "repasses-area" };

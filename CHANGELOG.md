@@ -20,6 +20,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   despesas fixas continuam como antes, com a nota até o fechamento do mês.
 - **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
   no repasse**.
+- **A busca do alto acha o dízimo e a oferta lançados (#321):** digite o número do recibo (70.064 ou 70064) ou o nome de quem deu. O resultado diz a
+  congregação, o mês e o valor, e abre a folha certa em **Lançamentos**. Cada um só acha o que já pode ver no Financeiro: a congregação, o dela; a área,
+  o das congregações dela; a Geral, tudo.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 - **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A

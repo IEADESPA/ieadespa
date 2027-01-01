@@ -14,6 +14,7 @@
      - O dízimo digital (incremento 4, r22 e r24): com Pix esperando, a planilha abre para ver e não se salva ("Salvar: ligue antes"); o aviso
        amarelo fica no lugar da faixa do bloco e o "Ligar agora" abre os Dízimos por Pix dos membros (Digitais), dentro de Lançamentos. A folha
        reservada para um Pix vem preenchida e vai junto ao salvar.
+     - A busca do alto (#321) abre a folha achada, no mês e na congregação dela; o caminho do topo (e o ← no celular) volta à planilha de agora.
      A regra pura está em api/shared/finLancamentos.js; os textos e o pedido, em ../lancamentos.ts. -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
@@ -26,12 +27,12 @@
   import Vazio from "../partes/Vazio.svelte";
   import { dataBr } from "../../comum/formato";
   import { comecoDosLancamentos, vazioDoLancar } from "../vazios";
-  import { barra, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
+  import { barra, nivelDaTesouraria, soVeOFinanceiro, type Rota } from "../estado.svelte";
   import { hojeBrasilia } from "../blocos";
   import type { AreaLancamentos, DestinoFolha, HistoricoFolha, HistoricoLancamento, LinhaPlanilha, PlanilhaMes } from "../tipos";
   import {
     diaComSemana, folhaDaRecusa, lerArea, mesVizinho, lerCongregacoes, lerHistoricoLancamento, lerPlanilha, nomeDoMes, paraGravar, paraSalvar, podeCorrigirFolha,
-    rascunhoNovo, rascunhoVazio, salvarLinhas, semFolhaEmBranco, totaisComRascunhos, type Rascunho
+    rascunhoNovo, rascunhoVazio, folhaTxt, salvarLinhas, semFolhaEmBranco, totaisComRascunhos, type Rascunho
   } from "../lancamentos";
   import Tira from "./lancamentos/Tira.svelte";
   import Planilha from "./lancamentos/Planilha.svelte";
@@ -44,17 +45,19 @@
   import AvisoDigital from "./lancamentos/AvisoDigital.svelte";
   import Digitais from "./lancamentos/Digitais.svelte";
 
-  /** congregacao: a que o Painel abre direto (#323); sem ela, a tela de sempre */
-  interface Props { celular: boolean; congregacao: number | null }
-  let { celular, congregacao: pedida }: Props = $props();
+  /** rota: a congregação que o Painel abre direto (#323) ou a folha que a busca do alto achou (#321); sem elas, a tela de sempre */
+  interface Props { celular: boolean; rota: Extract<Rota, { tela: "lancamentos" }> }
+  let { celular, rota }: Props = $props();
 
   const nivel = nivelDaTesouraria();
   const mesDe = (d: string): string => `${d.slice(0, 7)}-01`;
 
   let congregacoes = $state.raw<readonly CongregacaoDoSeletor[]>([]);
-  let atual = $state<number | null>(untrack(() => pedida));
+  let atual = $state<number | null>(untrack(() => rota.congregacao ?? null));
   /** o mês pedido ("AAAA-MM"); null = o de agora */
-  let mesPedido = $state<string | null>(null);
+  let mesPedido = $state<string | null>(untrack(() => rota.mes ?? null));
+  /** a folha que a busca do alto achou (#321): aberta ao chegar a planilha dela; null = a tela de sempre */
+  let achada = $state<number | null>(untrack(() => rota.folha ?? null));
   /** o bloco em que se lança (o primeiro recibo dele); null = o usado por último (o servidor diz) */
   let blocoPedido: number | null = null;
   let planilha = $state.raw<PlanilhaMes | null>(null);
@@ -167,7 +170,8 @@
   // planilha" embaixo); a área dentro de uma congregação volta para a lista
   $effect(() => {
     barra.tituloCelular = vista === "pix" ? "Dízimos por Pix" : nivel === "area" && soAcompanha ? "Lançamentos" : "Lançar";
-    barra.passo = !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); }) } : null;
+    barra.passo = vista === "planilha" && achada && nivel !== "area" ? { rotulo: `Recibo nº ${folhaTxt(achada)}`, voltar: voltarParaAgora }
+      : !(vista === "pix" && celular) && nivel === "area" && congregacao ? { rotulo: congregacao.nome, voltar: () => pedirTroca(() => { atual = null; achada = null; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); }) } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -204,7 +208,37 @@
       const r = await lerCongregacoes();
       if (r.ok) congregacoes = r.dados.congregacoes;
     })();
-    void carregar();
+    void carregar().then(abrirAchada);
+  });
+
+  /** a folha da busca: a lançada abre o quadro dela; a que veio marcada recebe o cursor; as outras só aparecem */
+  async function abrirAchada(): Promise<void> {
+    const l = achada ? planilha?.linhas?.find((x) => x.folha === achada) : null;
+    if (!l) return;
+    if (l.situacao === "lancada") await clicar(l);
+    await tick();
+    const na = document.querySelector<HTMLElement>(`.lancamentos [data-folha="${l.folha}"]`) ?? document.querySelector<HTMLElement>(`.lancamentos [data-quem="${l.folha}"]`);
+    na?.scrollIntoView({ block: "center" });
+    na?.focus({ preventScroll: true });
+  }
+  /** da folha achada para a planilha de sempre, no mês de agora */
+  function voltarParaAgora(): void {
+    pedirTroca(() => { achada = null; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); });
+  }
+  // a busca do alto com esta tela já aberta (#321), ou o menu, que volta da folha achada para a planilha de agora
+  let rotaAberta = untrack(() => rota);
+  $effect(() => {
+    const r = rota;
+    untrack(() => {
+      if (r === rotaAberta) return;
+      rotaAberta = r;
+      if (!r.folha) { if (achada) voltarParaAgora(); return; }
+      pedirTroca(() => {
+        atual = r.congregacao ?? null; mesPedido = r.mes ?? null; achada = r.folha ?? null; blocoPedido = null; diaEscolhido = null;
+        vista = "planilha"; modo = "planilha"; seletorAberto = false;
+        void carregar().then(abrirAchada);
+      });
+    });
   });
 
   /** trocar de congregação, de mês ou de bloco com folhas digitadas e não salvas: pergunta antes */
@@ -222,13 +256,13 @@
 
   function escolherCongregacao(id: number | null): void {
     if (id === atual) return;
-    pedirTroca(() => { atual = id; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); });
+    pedirTroca(() => { atual = id; achada = null; mesPedido = null; blocoPedido = null; diaEscolhido = null; void carregar(); });
   }
   function trocarBloco(primeiraFolha: number): void { pedirTroca(() => { blocoPedido = primeiraFolha; void carregar(); }); }
   function trocarDia(d: string): void {
     if (ocupado || !planilha || d < minimo || d > hoje) return;
     if (mesDe(d) === planilha.mes) { dia = diaEscolhido = d; return; }
-    pedirTroca(() => { diaEscolhido = d; mesPedido = d.slice(0, 7); void carregar(); });
+    pedirTroca(() => { diaEscolhido = d; achada = null; mesPedido = d.slice(0, 7); void carregar(); });
   }
 
   function mudar(folha: number, como: Rascunho["como"], patch: Partial<Rascunho>): void {

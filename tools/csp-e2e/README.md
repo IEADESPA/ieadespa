@@ -32,7 +32,8 @@ Só as peças especiais: `node so-especiais.js --original original/app --nova <p
 Cobertura dos atributos `on*` da original: `node cobertura.js planos/<plano>.json -v`.
 
 Saída: `resultados/relatorio.txt` (resumo + cada divergência com a identidade do controle e o caminho até ele),
-`resultados/nova-transcritos.json`. Código de saída 0 = tudo igual, zero violação de CSP e peças especiais conferidas.
+`resultados/nova-transcritos.json` e `resultados/base-transcritos.json` (tudo o que cada ação mostrou nas duas versões, sem os cortes "(+12 só na B)"
+do relatório: é com eles que se explica uma diferença até o fim). Código de saída 0 = tudo igual, zero violação de CSP e peças especiais conferidas.
 
 ## A linha de base do CI (`base/commit.txt`) e como trocá-la
 
@@ -40,9 +41,9 @@ O fluxo "Sistema - testes de tela (vD.1)" (`.github/workflows/sistema-testes-tel
 escrito em `base/commit.txt` (a ORIGINAL) e compara com o `app/` do commit que está sendo testado (a NOVA). Por isso a
 base de cada ramo tem de ser a versão de tela **aprovada** daquele ramo:
 
-- **Na `main`, a base é a versão que está na produção:** o último commit da `main` que mexeu em `app/`. Desde 16/12/2026
-  é `a555037b` (a mesclagem do PR #171, o Financeiro no celular, que já traz os PRs #166 a #174: a 2ª leva do Financeiro e o
-  Membros no celular). Assim o teste fica verde na `main` e só falha quando uma tela muda de verdade. Antes foram `0707967`
+- **Na `main`, a base é a versão que está na produção:** o último commit da `main` que mexeu em `app/`. Desde 01/01/2027
+  é `2770bf21` (a mesclagem do PR #365), com as diferenças desde a `17563c4b` explicadas uma a uma no PR da #305. Assim o teste
+  fica verde na `main` e só falha quando uma tela muda de verdade. Antes foram `a555037b` (16/12, PR #171), `0707967`
   (um estado antigo do ramo do Membros: o teste falhava em todo commit desde 25/11, issue #115) e `0e6a8ec` (a mesclagem do
   PR #112, de 01/12, preparada em 09/12 num ramo que não chegou à `main` antes de as telas mudarem de novo).
 - **No `homolog`, a base é a do próprio `homolog`** (commit direto nele, nunca levado à `main`).
@@ -83,6 +84,7 @@ Se outra mudança de tela entrar na `main` antes da sua, o `app/` da mesclagem d
 - `servidor.js` — serve a pasta (com a CSP final, se pedido); `/api/*` simulada, registrada por ação (método, rota, corpo normalizado).
   Login: `5` + `senha-simulada-geral` = líder GERAL com todas as permissões; `20` + PIN `1234` = membro. Qualquer outro par é recusado.
 - `modelo.js` — lê o script.js ORIGINAL: campos que o front lê (listas, objetos, números) e os textos comparados por tela/rota.
+  As leituras do Painel de Finanças usam os dados da prova dele (`tools/front-financeiro/dados-painel.js`).
   As rotas sem resposta própria recebem um registro "universal" com 5 linhas montado com esse modelo (idêntico nas duas versões).
 - `instrumento.js` — injetado antes da página: relógio parado em 04/10/2026, sorteio fixo, sem service worker; substitui `window.open`,
   diálogos, downloads, área de transferência, notificação; registra CSP, erros, avisos, mutações; espera a tela acalmar; localiza e aciona controles.
@@ -90,7 +92,9 @@ Se outra mudança de tela entrar na `main` antes da sua, o `app/` da mesclagem d
   navegador, a carga de script e de estilo que a página pede sozinha (o `import()` dos módulos Svelte, que o instrumento não vê): espera a que
   está em andamento e, se alguma chegou, espera a tela acalmar de novo (issue #183: antes, o retrato podia sair em "Abrindo Finanças…").
   Por isso a `VERSAO_PLANO` (`rodar.js`) e a chave do cache (`.github/workflows/sistema-testes-tela.yml`) passaram a `v4`: a 1ª rodada
-  guardada da base, feita com a espera antiga, podia ter parado nesse "Abrindo …". As duas andam juntas.
+  guardada da base, feita com a espera antiga, podia ter parado nesse "Abrindo …". As duas andam juntas. A `v5` (01/01/2027) é a da resposta
+  própria do pedido de revistas da EBD: com o registro "universal", o botão "Calcular pela matrícula" montava um JSON de centenas de MB e a
+  página travava até o "Runtime.callFunctionOn timed out", nas duas versões. Mudou uma resposta que a base usa? Suba a versão de novo.
 - `atraso-modulo.js` — a prova da #183, só no teste: atrasa a entrega de `svelte/*.js` no servidor local (uma versão ou as duas). Com a espera
   de antes, `--so geral:16,geral:17,geral:18,geral:19` diverge nas 4 ações; com a de agora, as 4 ficam iguais:
 

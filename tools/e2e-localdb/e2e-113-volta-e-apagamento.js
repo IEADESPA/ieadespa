@@ -1,16 +1,19 @@
 // e2e-113-volta-e-apagamento.js — a volta de quem saiu do rol e o apagamento do que vence (#78, 23/12/2026), contra o SQL Server de verdade. Só dados de mentira:
 //  - a volta pela fila de cadastros, com a mesma matrícula: os filhos escolhidos, o cadastro que mudou, o contato que já é de outra ficha, quem está fora do alcance;
 //  - a volta pela ficha antiga; duas confirmações juntas; a volta contra o apagamento no mesmo instante;
-//  - o apagamento desligado: só conta quem entraria; o abandono homologado antes da ciência nunca entra, nem por uma saída nova;
-//  - o apagamento: a carta com 30 dias, a primeira leva e o resto com 1 ano, o que fica para sempre, quem voltou, o recurso em aberto, a rodada repetida e a pessoa que falhou;
+//  - o apagamento nasce ligado; desligado na tela, só conta quem entraria; o abandono homologado antes da ciência nunca entra, nem por uma saída nova;
+//  - o apagamento: a carta com 30 dias, a primeira leva e, com 1 ano, tudo: só o nome e a matrícula ficam; quem voltou, o recurso em aberto, a rodada repetida, duas rodadas juntas e a
+//    pessoa que falhou; quem faleceu e quem saiu pela ficha antiga;
+//  - a guarda: o nome sai do recibo e o processo sai no dia certo, e nem um dia antes;
+//  - a exclusão que o CEI ainda não homologou: a carta sai na hora, em observação;
 //  - o catálogo: toda tabela ligada à pessoa tem a decisão dela em shared/apagamentoSaida.js (TABELAS).
-// Roda sobre a cenario-prod com a 231 (`BASE=cenario-prod-231 bash rodar.sh roteiro e2e-113-volta-e-apagamento.js`), sozinho.
+// Roda sobre uma base com a migração 521 (`BASE=cenario-saida-521 bash rodar.sh roteiro e2e-113-volta-e-apagamento.js`), sozinho.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-do-e2e-113-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
 const LOCAL = 991301, GERAL = 991302, FORA = 991303, CARLOS = 991310, BIA = 991311, CAIO = 991312, DORA = 991313, OTTO = 991314, IVO = 991315, NICO = 991316, RITA = 991320, SARA = 991321, TALES = 991322,
-  UGO = 991323, VERA = 991324, XICO = 991325, ZECA = 991326, NAIR = 991327, MILTON = 991328, LEVI = 991329, OUTRO = 991330, FALHA = 991331;
+  UGO = 991323, VERA = 991324, XICO = 991325, ZECA = 991326, NAIR = 991327, MILTON = 991328, LEVI = 991329, OUTRO = 991330, FALHA = 991331, JOSE = 991332, PAULO = 991333;
 const NOME = (n) => `${n} E2E113`;
 const dias = (hoje, n) => new Date(Date.parse(`${hoje}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const sim = (r) => !!(r.body && r.body.sucesso === true);
@@ -42,7 +45,7 @@ async function principal() {
     b: x.batismo === undefined ? "1994-08-10" : x.batismo, t: x.semContato ? null : `(91) 98000-${String(id).slice(-4)}`, e: x.semContato ? null : `e2e${id}@exemplo.test`, cpf: x.semContato ? null : `000${id}00`.padEnd(11, "0").slice(0, 11), cargo: x.cargo || null });
   for (const [id, nome, x] of [[LOCAL, "Lia Local"], [GERAL, "Gina Geral"], [FORA, "Fabio Fora"], [CARLOS, "Carlos Moreira", { cargo: "Diácono", semContato: true }], [BIA, "Beatriz Moreira", { nasc: "2014-02-01", batismo: null, sexo: "F" }],
     [CAIO, "Caio Moreira", { nasc: "2016-02-01", batismo: null }], [DORA, "Dora Volta", { sexo: "F" }], [OTTO, "Otto Duplo"], [IVO, "Ivo Instante"], [NICO, "Nico Contato", { semContato: true }], [RITA, "Rita Trinta", { sexo: "F", cargo: "Diácono" }],
-    [SARA, "Sara Um Ano", { sexo: "F" }], [TALES, "Tales Abandono"], [UGO, "Ugo Recurso"], [VERA, "Vera Voltou", { sexo: "F" }], [XICO, "Xico Limite"], [ZECA, "Zeca Atrasado"], [NAIR, "Nair Antiga", { sexo: "F" }], [MILTON, "Milton Antigo"], [LEVI, "Levi Antigo"], [FALHA, "Fausto Falha"], [OUTRO, "Olga Outra", { sexo: "F" }]]) await pessoa(id, nome, x);
+    [SARA, "Sara Um Ano", { sexo: "F" }], [TALES, "Tales Abandono"], [UGO, "Ugo Recurso"], [VERA, "Vera Voltou", { sexo: "F" }], [XICO, "Xico Limite"], [ZECA, "Zeca Atrasado"], [NAIR, "Nair Antiga", { sexo: "F" }], [MILTON, "Milton Antigo"], [LEVI, "Levi Antigo"], [FALHA, "Fausto Falha"], [OUTRO, "Olga Outra", { sexo: "F" }], [JOSE, "José Falecido"], [PAULO, "Paulo Excluído"]]) await pessoa(id, nome, x);
 
   const fator = { via: "CHAVE", em: Date.now() };
   const dados = (nome, nivel, congs, permissoes) => ({ nome: NOME(nome), via: "SENHA", fator, nivel, escopoCongregacoes: congs, permissoes });
@@ -55,8 +58,10 @@ async function principal() {
   const ver = (token, id) => pelaEntrada("PreCadastros", { token, id, acao: "volta" });
   const confirmar = (token, id, corpo) => pelaEntrada("PreCadastros", { token, id, acao: "volta", metodo: "POST", corpo });
   const sair = async (id, dia, filhos = []) => { const r = await sairDoRol(pool, { membroId: id, filhos, dia }); if (!r.ok) throw new Error("não saiu: " + JSON.stringify(r)); return r; };
+  const atrasarFila = (id, dia) => q(`UPDATE ApagamentoDoRol SET ContaDe = @d WHERE MembroId = ${id}`, { d: dia });
   const atrasar = (id, dia) => q(`UPDATE SaidasDoRol SET DiaSaida = @d WHERE MembroId = ${id}; UPDATE MembroReferencia SET DataSaida = @d WHERE MembroId = ${id}`, { d: dia });
-  const rodada = () => apagamento.rotinaDiaria(pool, { hoje });
+  const rodada = () => apagamento.rotinaDiaria(pool, { hoje, orcamentoMs: 120000 });
+  const fila = async (id) => (await um(`SELECT CONVERT(char(10), ContaDe, 23) AS Conta, CONVERT(char(10), ApagadoEm, 23) AS Apagado FROM ApagamentoDoRol WHERE MembroId = ${id}`)) || {};
 
   console.log("== a volta pela fila ==");
   await q(`INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId, ResponsavelLegal) SELECT ${CARLOS}, x.id, (SELECT TOP 1 TipoVinculoId FROM TiposVinculoFamiliar WHERE Codigo = N'PAI_FILHO'), 1
@@ -101,6 +106,7 @@ async function principal() {
   const modulo = Number((await um(`INSERT INTO TrilhaModulos (TrilhaId, Ordem, Titulo) OUTPUT INSERTED.ModuloId AS id VALUES (${trilha}, 1, N'M1')`)).id);
   const equipe = Number((await um(`INSERT INTO EscalasEquipes (Nome, CongregacaoId, LiderMembroId) OUTPUT INSERTED.EquipeId AS id VALUES (N'Equipe E2E113', ${c.id}, ${OUTRO})`)).id);
   const servico = Number((await um(`INSERT INTO EscalasServicos (CongregacaoId, DataHora) OUTPUT INSERTED.ServicoId AS id VALUES (${c.id}, '2026-01-10T19:00:00')`)).id);
+  const importacao = Number((await um(`INSERT INTO ImportacoesMembros (Situacao, HashArquivo, CriadaPor, DescartadaEm) OUTPUT INSERTED.ImportacaoId AS id VALUES (N'DESCARTADA', REPLICATE('a', 64), ${GERAL}, SYSUTCDATETIME())`)).id);
   const encher = async (id) => q(`
     INSERT INTO Consagracoes (MembroId, Assunto, Modalidade) VALUES (@m, N'Diácono', N'INDICACAO');
     DECLARE @consagracao INT = SCOPE_IDENTITY();
@@ -147,20 +153,43 @@ async function principal() {
     INSERT INTO LicencasCandidatura (MembroId, DataPleito, DataInicioLicenca, Status) VALUES (@m, '2024-10-06', '2024-04-06', N'RETORNADO');
     INSERT INTO TentativasContatoAbandono (MembroId, CanalId, DataTentativa) SELECT TOP 1 @m, CanalId, '2024-01-01' FROM CanaisOficiaisComunicacao;
     INSERT INTO Notificacoes (RegraChave, DestinatarioMembroId, Titulo, Mensagem, Categoria) SELECT TOP 1 Chave, @m, N't', N'm', N'GERAL' FROM NotificacaoRegras;
-    INSERT INTO Dizimistas (CongregacaoId, Nome, MembroId) VALUES (${c.id}, N'Dizimista', @m);`, { m: id });
+    INSERT INTO Dizimistas (CongregacaoId, Nome, MembroId) VALUES (${c.id}, N'Dizimista', @m);
+    -- os cargos, os acessos e as provas
+    INSERT INTO Lideranca (MembroId, Tipo) VALUES (@m, N'Antigo');
+    INSERT INTO DelegacoesAcesso (LiderancaId, DeleganteMembroId, DelegadoMembroId, DataInicio, DataFim, Status) VALUES (SCOPE_IDENTITY(), @m, ${OUTRO}, '2024-01-01', '2024-01-02', N'CANCELADA');
+    INSERT INTO Assentos (OrgaoId, MembroId, TipoAssento, DataInicio, DataFim) SELECT TOP 1 OrgaoId, @m, N'ELETIVO', '2020-01-01', '2021-01-01' FROM Orgaos;
+    INSERT INTO ComissaoMembros (Sigla, MembroId, DataInicio, DataFim) VALUES (N'CCJ', @m, '2020-01-01', '2021-01-01');
+    INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, EncerradoEm, Motivo) SELECT TOP 1 CargoId, 1, N'CONGREGACAO', ${c.id}, @m, '2025-01-01', '2025-12-31', '2025-06-01', N'SAIDA_DO_ROL' FROM EstruturaCargos;
+    INSERT INTO EstruturaTermos (MandatoId, Ano, Codigo) VALUES (SCOPE_IDENTITY(), 2025, RIGHT(CAST(@m AS NVARCHAR(12)), 6));
+    INSERT INTO SessoesAtivas (MembroId, Encerrada) VALUES (@m, 1);
+    INSERT INTO CpfLeituras (MembroId, LidoPor, Onde) VALUES (@m, ${OUTRO}, N'FICHA');
+    INSERT INTO CheckinInfantilSaude (MenorMembroId, Texto, Forma, RegistradoPorMembroId) VALUES (@m, N'Alergia de mentira', N'RESPONSAVEL', ${OUTRO});
+    INSERT INTO ImportacoesMembrosLinhas (ImportacaoId, Linha, Acao, Estado, NumeroNovo, MatriculaFinal, Nome, Telefone) VALUES (${importacao}, @m, N'NOVA', N'IMPORTADA', 0, @m, N'Da planilha', N'(91) 90000-0000');
+    INSERT INTO NotasPastorais (Nivel, Texto, AutorMembroId, MembroId) VALUES (N'PASTORAL', N'Nota de mentira', ${OUTRO}, @m);
+    INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status, Resultado, Motivo) VALUES (@m, '2020-01-01', N'ARQUIVADO', N'ABSOLVICAO', N'Motivo de mentira');
+    INSERT INTO MedidasCautelares (MembroId, Motivo) VALUES (@m, N'Motivo de mentira');
+    INSERT INTO ConsentimentosLGPD (MembroId, Tipo, Concedido, BaseLegal) VALUES (@m, N'FOTO', 1, N'CONSENTIMENTO');
+    INSERT INTO TermosAssinados (MembroId, TipoTermo, VersaoTermo) VALUES (@m, N'LGPD', N'1');`, { m: id });
   const naTabela = async (tabela, id) => {
-    const col = { EscalasTrocas: "SolicitadaPorMembroId", Notificacoes: "DestinatarioMembroId", CasosCadastroGeral: "MembroIdExistente", FichasPendencias: "OutroMembroId" }[tabela] || (tabela === "ApresentacoesCrianca" ? "MembroIdPai" : "MembroId");
+    const col = { EscalasTrocas: "SolicitadaPorMembroId", Notificacoes: "DestinatarioMembroId", CasosCadastroGeral: "MembroIdExistente", FichasPendencias: "OutroMembroId", CheckinInfantilSaude: "MenorMembroId", ImportacoesMembrosLinhas: "MatriculaFinal", PreCadastros: "MembroIdResultado",
+      DelegacoesAcesso: "DeleganteMembroId" }[tabela] || (tabela === "ApresentacoesCrianca" ? "MembroIdPai" : "MembroId");
     return Number(await escalar(`SELECT COUNT(*) FROM ${tabela} WHERE ${col} = ${id}`));
   };
   const T1 = ["CargosMinisteriaisHistorico", "Consagracoes", "MembrosMinisterios", "EbdTurmaProfessores", "EscalasEquipeMembros", "EscalasAlocacoes", "EscalasTrocas", "EscalasIndisponibilidades", "VinculosFamiliares", "MembroPins",
     "SenhasPessoa", "ChavesAcesso", "DesafiosWebAuthn", "CodigosAcessoMembro", "PushInscricoesMembro", "SolicitacoesEdicaoPessoa"];
   const T2 = ["MarcosMembro", "ApresentacoesCrianca", "EbdAlunos", "TrilhaMatriculas", "CertificadosEmitidos", "AFMCursoMatriculas", "CredenciaisEclesiasticas", "CarteirinhasQr", "CarteirinhasPedidos",
-    "ConquistasDesbloqueadas", "ConquistasEventos", "TransferenciasCongregacao", "FichasPendencias", "CasosCadastroGeral", "CartasTransito", "LicencasCandidatura", "TentativasContatoAbandono", "Notificacoes"];
+    "ConquistasDesbloqueadas", "ConquistasEventos", "TransferenciasCongregacao", "FichasPendencias", "CasosCadastroGeral", "CartasTransito", "LicencasCandidatura", "TentativasContatoAbandono", "Notificacoes",
+    "CandidatosBatismo", "Lideranca", "DelegacoesAcesso", "Assentos", "ComissaoMembros", "EstruturaMandatos", "SessoesAtivas", "CpfLeituras", "CheckinInfantilSaude", "ImportacoesMembrosLinhas", "NotasPastorais",
+    "PreCadastros", "SaidasDoRol"];
+  const PROVAS = ["ProcessosDisciplinares", "MedidasCautelares", "ConsentimentosLGPD", "TermosAssinados"];
   const contar = async (ts, id) => { const r = {}; for (const t of ts) r[t] = await naTabela(t, id); return r; };
   const comLinha = (r) => Object.keys(r).filter((k) => r[k] > 0), semLinha = (r) => Object.keys(r).filter((k) => r[k] === 0);
 
   for (const id of [RITA, SARA, VERA, XICO, ZECA]) { await sair(id, hoje); await atrasar(id, { [RITA]: TRINTA, [SARA]: TRINTA, [VERA]: TRINTA, [XICO]: dias(hoje, -30), [ZECA]: ANO }[id]); }
   for (const id of [RITA, SARA, VERA, XICO, ZECA]) await encher(id);
+  // Zeca e Sara têm recibos dos últimos anos; quem não tem nenhum não tem o que guardar
+  for (const [id, termo] of [[ZECA, 991300], [SARA, 991310]]) await q(`INSERT INTO LancamentosTesouraria (CongregacaoId, DizimistaId, TermoNumero, Tipo, Valor, FormaPagamento, MesReferencia, RegistradoPor)
+    SELECT CongregacaoId, DizimistaId, ${termo} + z.n, N'DIZIMO', 10, N'PIX', z.mes, ${LOCAL} FROM Dizimistas CROSS JOIN (VALUES (1, '2019-03'), (2, '2024-11')) z(n, mes) WHERE MembroId = ${id}`);
   await q(`UPDATE MembroReferencia SET Status = N'ATIVO' WHERE MembroId = ${VERA}; UPDATE SaidasDoRol SET VoltouEm = '${dias(hoje, -5)}' WHERE MembroId = ${VERA}`);
   for (const [id, recurso, resultado] of [[TALES, 1, "MANTIDO"], [UGO, 1, null]]) {
     await q(`UPDATE MembroReferencia SET Status = N'DESLIGADO', SituacaoMembro = N'SEM_COMUNHAO', DataSaida = '${TRINTA}', MotivoSaida = N'ABANDONO_MATERIAL' WHERE MembroId = ${id};
@@ -175,14 +204,16 @@ async function principal() {
   ok(semLinha(await contar([...T1, ...T2], RITA)).length === 0, "o teste encheu todas as tabelas que mede", semLinha(await contar([...T1, ...T2], RITA)));
   const veraAntes = JSON.stringify(await contar([...T1, ...T2], VERA));
 
+  ok(Number(await escalar("SELECT COUNT(*) FROM PoliticasRetencao WHERE Categoria = @l AND Ativo = 1", { l: apagamento.LIGADO })) === 1, "o apagamento nasce ligado");
+  await q("UPDATE PoliticasRetencao SET Ativo = 0 WHERE Categoria = @l", { l: apagamento.LIGADO });
   const r0 = await rodada();
   ok(r0.ligado === false && r0.falhas.length === 0 && JSON.stringify(r0.entrariam) === JSON.stringify({ cartas: 5, etapa1: 4, etapa2: 1 }) && (await ficha(RITA)).Telefone !== null && (await carta(ZECA)).Conteudo !== null,
-    "desligado (como nasce): conta quem entraria e não apaga nada", r0);
+    "desligado na tela: conta quem entraria e não apaga nada", r0);
   await q("UPDATE PoliticasRetencao SET Ativo = 1 WHERE Categoria = @l", { l: apagamento.LIGADO });
   const r1 = await rodada();
   ok(r1.ligado && r1.falhas.length === 0 && r1.naoApagadas === 0 && r1.cartas === 5 && r1.etapa1 === 4 && r1.etapa2 === 1, "a rodada: 5 cartas vencidas, 4 primeiras levas (três cartas e um abandono), 1 atrasado com as duas", r1);
   const fNair = await ficha(NAIR), fMilton = await ficha(MILTON), fLevi = await ficha(LEVI);
-  ok(fNair.Telefone !== null && fNair.Cpf !== null && fNair.EstadoCivil !== null, "o abandono antigo, sem a ciência, não apaga a ficha de quem saiu depois por outro caminho", fNair);
+  ok(fNair.Telefone !== null && fNair.Cpf !== null && fNair.EstadoCivil !== null && (await fila(NAIR)).Conta === hoje, "o abandono antigo, sem a ciência, não apaga a ficha de quem saiu depois por outro caminho", fNair);
   ok(fMilton.Telefone === null && fMilton.Cpf !== null && fMilton.EstadoCivil !== null && Number((await carta(MILTON)).EtapaApagamento) === 1, "a saída nova conta do dia dela, não do abandono antigo", fMilton);
   ok(fLevi.Telefone !== null && (await carta(LEVI)).Conteudo !== null, "com uma saída mais nova, a antiga não conta", fLevi);
   const c1 = await carta(RITA), f1 = await ficha(RITA);
@@ -204,7 +235,7 @@ async function principal() {
   ok((await guardado(local, XICO)).cartaId !== null && !(await guardado(deFora, RITA)).sucesso && !(await guardado(local, VERA)).sucesso && !(await guardado(local, OUTRO)).sucesso, "o guardado: no prazo, a carta abre; de fora, quem voltou e quem não saiu: não há");
   const nomes = async (token) => { const b = (await pelaEntrada("SaidasDoRol", { token, acao: "guardados" })).body; return (b.itens || []).map((i) => i.membroId); };
   const daqui = await nomes(local), deLa = await nomes(deFora);
-  ok([RITA, SARA, TALES, UGO, XICO, ZECA, CAIO].every((id) => daqui.includes(id)) && ![VERA, CARLOS, BIA].some((id) => daqui.includes(id)) && ![RITA, UGO].some((id) => deLa.includes(id)) && (await nomes(geral)).includes(RITA), "a lista: quem saiu daqui, sem quem voltou; a outra congregação não vê", [daqui, deLa]);
+  ok([RITA, SARA, TALES, UGO, XICO, CAIO].every((id) => daqui.includes(id)) && ![VERA, CARLOS, BIA, ZECA].some((id) => daqui.includes(id)) && ![RITA, UGO].some((id) => deLa.includes(id)) && (await nomes(geral)).includes(RITA), "a lista: quem saiu daqui no último ano, sem quem voltou nem quem já foi apagado; a outra congregação não vê", [daqui, deLa]);
   const r2 = await rodada();
   ok(r2.falhas.length === 0 && r2.cartas + r2.etapa1 + r2.etapa2 === 0, "a rodada repetida não faz nada", r2);
 
@@ -214,28 +245,70 @@ async function principal() {
   for (const [id, nome] of [[SARA, "em duas rodadas"], [ZECA, "atrasado, numa só"]]) {
     const x = await ficha(id), quem = `1 ano (${nome})`;
     ok(comLinha(await contar([...T1, ...T2], id)).length === 0, `${quem}: as duas levas inteiras`, comLinha(await contar([...T1, ...T2], id)));
-    const ficou = Object.entries(x).filter(([, val]) => val !== null).map(([k]) => k).filter((k) => !["MembroId", "Nome", "NomeChave", "EmailChave", "TelefoneChave", "CongregacaoId", "Status", "SituacaoMembro", "DataNascimento", "DataAdmissao", "DataBatismo", "Entrada", "DataSaida", "MotivoSaida", "CriadoEm", "Saida", "Nasc"].includes(k));
-    ok(ficou.length === 0 && x.EmailChave === `#${id}` && x.TelefoneChave === `#${id}` && x.Nome && x.Nasc === "1978-04-02" && x.Entrada === "2010-01-03" && x.DataBatismo && x.Saida === ANO && x.MotivoSaida === "CARTA_MUDANCA" && Number(x.CongregacaoId) === Number(c.id), `${quem}: da ficha, só o nome, a matrícula, o nascimento, a admissão, o batismo e a saída`, ficou);
-    ok((await naTabela("Casamentos", id)) === 2, `${quem}: o livro de casamentos fica`);
-    ok(arquivos.includes(`foto-${id}`) && (await naTabela("Dizimistas", id)) === 1, `${quem}: a foto saiu; os dízimos ficam para a contabilidade`);
+    const ficou = Object.entries(x).filter(([, val]) => val !== null).map(([k]) => k).filter((k) => !["MembroId", "Nome", "NomeChave", "EmailChave", "TelefoneChave", "Status", "SituacaoMembro"].includes(k));
+    ok(ficou.length === 0 && x.EmailChave === `#${id}` && x.TelefoneChave === `#${id}` && x.Nome && x.Status === "DESLIGADO" && x.SituacaoMembro === "ARROLAMENTO", `${quem}: da ficha, só o nome e a matrícula`, ficou);
+    ok(JSON.stringify(await fila(id)) === JSON.stringify({ Conta: null, Apagado: hoje }), `${quem}: a marca do apagamento, sem dizer quando saiu`, await fila(id));
+    ok((await naTabela("Casamentos", id)) === 1 && (await escalar(`SELECT COUNT(*) FROM Casamentos WHERE MembroId = ${id} AND MembroConjugeId = ${OUTRO}`)) === 1, `${quem}: o casamento fica só na ficha da esposa, que continua na igreja`);
+    ok(arquivos.includes(`foto-${id}`) && (await naTabela("Dizimistas", id)) === 1 && semLinha(await contar(PROVAS, id)).length === 0, `${quem}: a foto saiu; os recibos e as provas esperam o prazo da lei`, await contar(PROVAS, id));
   }
-  const batizada = await um(`SELECT Status, ParecerObservacao FROM CandidatosBatismo WHERE MembroId = ${SARA}`);
-  ok(batizada && batizada.Status === "BATIZADO" && batizada.ParecerObservacao === null && (await naTabela("CandidatosBatismo", ZECA)) === 0, "o livro de batismos fica, sem o parecer; quem não se batizou sai", batizada);
   ok((await escalar(`SELECT COUNT(*) FROM ApresentacoesCrianca WHERE MembroIdMae = ${OUTRO} AND MembroIdPai IS NULL`)) === 2 && (await escalar("SELECT COUNT(*) FROM EbdAlunos WHERE NomeNaoMembro LIKE N'Aluno anonimizado #%' AND Matricula LIKE N'E113-%'")) === 2,
     "a apresentação continua com a mãe, e a presença da EBD sem dizer de quem");
-  const trilhaAud = await q(`SELECT DadosDepois FROM AuditoriaGenerica WHERE Acao LIKE N'Apagou%' AND DadosDepois LIKE N'%${SARA}%'`).catch(() => null);
-  ok(trilhaAud === null || (trilhaAud.length === 2 && !/E2E113|exemplo.test/.test(JSON.stringify(trilhaAud))), "a trilha guarda os dois atos, sem os dados", trilhaAud);
+  const trilhaAud = await q(`SELECT Acao, DadosDepois FROM AuditLog WHERE Acao LIKE N'Apagou a%' AND DadosDepois LIKE N'%${SARA}%' ORDER BY AuditId`);
+  ok(trilhaAud.length === 2 && !/E2E113|exemplo.test/.test(JSON.stringify(trilhaAud)) && !/contaDe/.test(trilhaAud[1].DadosDepois), "a trilha guarda os dois atos, sem os dados; o de 1 ano não diz quando a pessoa saiu", trilhaAud);
 
-  await q(`INSERT INTO LancamentosTesouraria (CongregacaoId, DizimistaId, TermoNumero, Tipo, Valor, FormaPagamento, MesReferencia, RegistradoPor) SELECT CongregacaoId, DizimistaId, 991300 + z.n, N'DIZIMO', 10, N'PIX', z.mes, ${LOCAL}
-    FROM Dizimistas CROSS JOIN (VALUES (1, '2019-03'), (2, '2024-11')) z(n, mes) WHERE MembroId = ${ZECA}`);
-  const gz = await guardado(local, ZECA);
-  ok(gz.sucesso && gz.etapa === 2 && gz.leva1.feita && gz.leva2.feita && gz.pessoa.sexo === null && gz.pessoa.nascimento === "1978-04-02" && JSON.stringify(gz.dizimos) === JSON.stringify({ de: 2019, ate: 2024 }), "o guardado depois de 1 ano: só os anos dos dízimos", gz);
+  const gz = await guardado(geral, ZECA);
+  ok(gz.sucesso && gz.etapa === 2 && JSON.stringify(gz.pessoa) === JSON.stringify({ membroId: ZECA, nome: NOME("Zeca Atrasado") }) && JSON.stringify(gz.tesouraria) === JSON.stringify({ de: 2019, ate: 2024, nomeSaiEm: "2030-01-01" })
+    && !/Dia|leva|congregacao|nascimento/i.test(JSON.stringify(gz)), "o guardado depois de 1 ano: só o nome, a matrícula e os anos dos recibos", gz);
+  ok(!(await guardado(local, ZECA)).sucesso, "depois de 1 ano, só a Geral alcança: a congregação também saiu da ficha");
+
+  console.log("== o recurso sem resposta há mais de 1 ano ==");
+  await q(`UPDATE ProcedimentosAbandono SET CienciaEm = '${ANO}', DataHomologacao = '${ANO}' WHERE MembroId IN (${TALES}, ${UGO})`);
+  const rr = await rodada();
+  ok(rr.etapa2 === 1 && (await fila(TALES)).Apagado === hoje && (await escalar(`SELECT COUNT(*) FROM ProcedimentosAbandono WHERE MembroId = ${TALES}`)) === 0 && (await ficha(UGO)).Telefone !== null && !(await fila(UGO)).Conta,
+    "o abandono com o recurso negado sai inteiro com 1 ano; com o recurso sem resposta, nada, por mais que demore", [rr, await fila(UGO)]);
 
   console.log("== depois de anos ==");
-  const vs = (await ver(geral, await pre(SARA, { tel: "(91) 98222-0000" }))).body;
-  ok(vs.sucesso && vs.volta.etapa === 2 && vs.volta.inteira === false && vs.volta.cargos.length === 0 && vs.volta.situacao === "EM_COMUNHAO", "a volta depois do apagamento é reconhecida pelo nome e pelo nascimento", vs);
-  ok(sim(await confirmar(geral, vs.volta.preCadastroId, { filhos: [] })) && (await ficha(SARA)).Telefone === "(91) 98222-0000" && (await ficha(SARA)).EstadoCivil === "VIUVO" && (await rodada()).etapa2 === 0 && (await ficha(SARA)).Telefone !== null,
-    "volta com o que veio no cadastro, e o apagamento não a alcança mais");
+  const pSara = await pre(SARA, { tel: "(91) 98222-0000", nasc: "1978-04-02" });
+  await q(`UPDATE PreCadastros SET Cpf = N'00099132199', Sexo = N'F' WHERE PreCadastroId = ${pSara}`);
+  ok(!sim(await ver(local, pSara)) && !sim(await confirmar(local, pSara, { filhos: [] })) && (await ficha(SARA)).Status === "DESLIGADO", "a volta de quem só tem o nome: a congregação não vê nem confirma");
+  const vs = (await ver(geral, pSara)).body;
+  ok(vs.sucesso && vs.volta.etapa === 2 && vs.volta.inteira === false && vs.volta.cargos.length === 0 && vs.volta.situacao === "ARROLAMENTO" && vs.volta.pessoa.saiuEm === null && ["Nascimento", "CPF", "Telefone"].every((x) => vs.volta.vieram.includes(x)),
+    "a Geral vê que pode ser uma volta, pelo nome, e o que veio no cadastro", vs);
+  const cs = await confirmar(geral, pSara, { filhos: [] }), fs2 = await ficha(SARA);
+  ok(sim(cs) && fs2.Status === "ATIVO" && fs2.SituacaoMembro === "ARROLAMENTO" && fs2.Nasc === "1978-04-02" && fs2.Cpf === "00099132199" && fs2.Telefone === "(91) 98222-0000" && Number(fs2.CongregacaoId) === Number(c.id)
+    && (await escalar(`SELECT COUNT(*) FROM FichasPendencias WHERE MembroId = ${SARA} AND Tipo = N'ARROLAMENTO' AND Situacao = N'ABERTA'`)) === 1, "volta com a mesma matrícula, com o que veio no cadastro e a ficha a completar", [cs.body, fs2]);
+  ok((await rodada()).etapa2 === 0 && (await ficha(SARA)).Telefone !== null && JSON.stringify(await fila(SARA)) === "{}", "quem voltou sai da fila, e o apagamento não a alcança mais");
+
+  console.log("== quem faleceu e quem saiu pela ficha antiga ==");
+  await encher(JOSE);
+  const rj = await pelaEntrada("SaidasDoRol", { token: geral, acao: "falecimento", metodo: "POST", corpo: { membroId: JOSE, data: dias(hoje, -400), informadoPor: "a filha, de mentira" } });
+  ok(sim(rj), "o falecimento registrado", rj);
+  await q(`INSERT INTO AnexosGenericos (Tabela, RegistroId, NomeArquivo, Url, MimeType) VALUES (N'Falecimentos', ${Number(rj.body.falecimentoId)}, N'certidao.pdf', N'https://conta/documentos/certidao-jose', N'application/pdf')`);
+  const fj = (await pelaEntrada("SaidasDoRol", { token: local, acao: "falecido", id: JOSE })).body;
+  const umAnoDepois = `${Number(hoje.slice(0, 4)) + 1}${hoje.slice(4)}`.replace("-02-29", "-02-28");
+  ok(sim(rj) && fj.sucesso && fj.inteiraAte === umAnoDepois && fj.temCertidao, "a ficha de quem faleceu fica inteira por 1 ano, contado do registro, e não da data da morte", [rj.body, fj]);
+  await atrasarFila(JOSE, dias(hoje, -360)); await q(`UPDATE MembroReferencia SET DataSaida = '${dias(hoje, -900)}' WHERE MembroId = ${NAIR}`);
+  const rf0 = await rodada();
+  ok(rf0.etapa1 + rf0.etapa2 === 0 && (await ficha(JOSE)).Telefone !== null && (await ficha(NAIR)).Telefone !== null, "antes de 1 ano, a ficha do falecido está inteira; a data antiga na ficha de quem saiu não apaga de um dia para o outro", rf0);
+  await atrasarFila(JOSE, ANO); await atrasarFila(NAIR, ANO);
+  const juntas = await juntos([1, 2].map(() => ({ funcao: { modulo: "apagamentoSaida", nome: "rotinaDiaria", args: [{ hoje }] } })));
+  const fjose = await ficha(JOSE), fnair = await ficha(NAIR);
+  ok(comLinha(await contar([...T1, ...T2], JOSE)).length === 0 && fjose.Status === "FALECIDO" && fjose.Nome && fjose.DataNascimento === null && fjose.DataSaida === null && fnair.DataNascimento === null
+    && (await escalar(`SELECT COUNT(*) FROM Falecimentos WHERE MembroId = ${JOSE}`)) === 0 && (await escalar("SELECT COUNT(*) FROM AnexosGenericos WHERE Tabela = N'Falecimentos' AND Url LIKE N'%certidao-jose'")) === 0,
+  "com 1 ano, a ficha do falecido, o registro e a certidão saem; ficam o nome e a matrícula", [comLinha(await contar([...T1, ...T2], JOSE)), juntas]);
+  for (const id of [JOSE, NAIR]) {
+    ok((await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Acao LIKE N'Apagou a%' AND DadosDepois LIKE N'%${id}%'`)) === 1, "duas rodadas no mesmo instante: cada pessoa é apagada uma vez só");
+  }
+  ok(!(await pelaEntrada("SaidasDoRol", { token: geral, acao: "falecido", id: JOSE })).body.sucesso && (await guardado(geral, JOSE)).etapa === 2, "depois, a tela do falecido não tem mais o que mostrar: só o nome e a matrícula");
+  // José não tem recibo nenhum: a ligação com o dizimista sai na mesma rodada ou, com duas ao mesmo tempo, na seguinte
+  const rf1 = await rodada(), rf2 = await rodada();
+  ok(rf1.falhas.length === 0 && rf1.etapa1 + rf1.etapa2 === 0 && rf1.guardas <= 1 && (await naTabela("Dizimistas", JOSE)) === 0 && rf2.etapa1 + rf2.etapa2 + rf2.guardas === 0, "as rodadas seguintes não apagam ninguém de novo", [rf1, rf2]);
+
+  console.log("== a exclusão que o CEI ainda não homologou ==");
+  await q(`INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status, Resultado, DataConclusao, HomologadoPeloCEI) VALUES (${PAULO}, '${dias(hoje, -60)}', N'JULGADO', N'EXCLUSAO', '${dias(hoje, -10)}', NULL)`);
+  await sair(PAULO, hoje);
+  const sp = JSON.parse((await carta(PAULO)).Conteudo).situacao;
+  ok((await ficha(PAULO)).Status === "DESLIGADO" && sp.codigo === "OBSERVACAO" && sp.texto === "em Observação", "a carta sai na hora, em observação, sem dizer que há processo", sp);
 
   console.log("== a pessoa que falhou ==");
   const papelGeral = await escalar("SELECT TOP 1 PapelId FROM Papeis WHERE Nivel = N'GLOBAL' AND ',' + REPLACE(Permissoes, ' ', '') + ',' LIKE N'%,pessoas,%' ORDER BY PapelId");
@@ -258,6 +331,28 @@ async function principal() {
   const fi = await ficha(IVO), ci = await carta(IVO), etapa = Number(ci.EtapaApagamento);
   ok(sim(corrida[0]) && fi.Status === "ATIVO" && fi.Telefone !== null && ci.Volta === hoje && (etapa === 1 ? fi.NomeMae === null : fi.NomeMae !== null), `no mesmo instante: um espera o outro, e a ficha fica coerente (o apagamento ${etapa ? "veio antes" : "parou"})`, [corrida, etapa]);
 
+  console.log("== a guarda da lei ==");
+  // os recibos do financeiro novo e a correção de um deles; as chaves do bloco e da folha não entram nesta conta
+  await q(`ALTER TABLE FinLancamentos NOCHECK CONSTRAINT ALL;
+    INSERT INTO FinLancamentos (CongregacaoId, BlocoId, Folha, SaidaId, Dia, Referente, MesSoma, Tipo, Forma, Valor, MembroId, PelaGeral, RegistradoPor, PreenchidoPor, PreenchidoEm) VALUES
+      (${c.id}, 99113, 9911301, 99113, '2024-05-05', N'ESTE_MES', '2024-05-01', N'DIZIMO', N'PIX', 50, ${ZECA}, 0, ${LOCAL}, ${LOCAL}, SYSUTCDATETIME()),
+      (${c.id}, 99113, 9911302, 99113, '2023-05-05', N'ESTE_MES', '2023-05-01', N'OFERTA_VOLUNTARIA', N'PIX', 30, ${ZECA}, 0, ${LOCAL}, ${LOCAL}, SYSUTCDATETIME());
+    ALTER TABLE FinLancamentos WITH NOCHECK CHECK CONSTRAINT ALL;
+    INSERT INTO FinLancamentosCorrecoes (LancamentoId, Antes, Depois, Motivo, RegistradoPor) SELECT LancamentoId, N'{"valor":40,"membroId":${ZECA},"quem":"Zeca Atrasado"}', N'{"valor":50,"membroId":${ZECA},"quem":"Zeca Atrasado"}', N'engano', ${LOCAL}
+      FROM FinLancamentos WHERE Folha = 9911301;
+    INSERT INTO FinDizimosDigitais (MembroId, CongregacaoId, Valor, PixEm, Situacao) VALUES (${ZECA}, ${c.id}, 50, '2022-01-01', N'INFORMADO')`);
+  const guarda = (dia) => apagamento.encerrarGuarda(pool, { membroId: ZECA, hoje: dia });
+  const recibos = () => q("SELECT Tipo, Valor, MembroId, NomeDigitado FROM FinLancamentos WHERE Folha IN (9911301, 9911302) ORDER BY Folha");
+  ok((await guarda("2029-12-31")) === null && (await recibos()).every((x) => x.MembroId === ZECA), "na véspera do prazo, o recibo ainda diz de quem é");
+  const naHora = await guarda("2030-01-01"), semNome = await recibos(), cor = await um("SELECT x.Antes, x.Depois FROM FinLancamentosCorrecoes x JOIN FinLancamentos f ON f.LancamentoId = x.LancamentoId WHERE f.Folha = 9911301");
+  ok(naHora === true && semNome.every((x) => x.MembroId === null) && semNome[0].NomeDigitado === "(nome apagado)" && semNome[1].NomeDigitado === null && Number(semNome[0].Valor) === 50 && !/Zeca|9913/.test(cor.Antes + cor.Depois) && /"valor":50/.test(cor.Depois),
+    "em 1º de janeiro do 6º ano depois do último recibo, o nome sai e o valor fica", [naHora, semNome, cor]);
+  ok((await naTabela("Dizimistas", ZECA)) === 0 && (await escalar("SELECT COUNT(*) FROM LancamentosTesouraria WHERE TermoNumero IN (991301, 991302)")) === 2 && semLinha(await contar(PROVAS, ZECA)).length === 0, "os lançamentos antigos ficam sem dizer de quem; as provas continuam até o prazo delas");
+  const anoDaProva = Number(hoje.slice(0, 4)) + 5;
+  ok((await guarda(`${anoDaProva - 1}-12-31`)) === null && (await guarda(`${anoDaProva}-01-01`)) === true && comLinha(await contar(PROVAS, ZECA)).length === 0 && (await guarda(`${anoDaProva + 1}-01-01`)) === null,
+    "a disciplina, os consentimentos e os termos saem no 5º ano depois do apagamento, e uma vez só", await contar(PROVAS, ZECA));
+  ok((await naTabela("ProcessosDisciplinares", SARA)) === 1 && (await naTabela("ProcessosDisciplinares", OUTRO)) === 0 && (await naTabela("Dizimistas", SARA)) === 1, "de quem voltou, nada sai pela guarda");
+
   console.log("== o catálogo ==");
   const decididas = new Set(Object.values(apagamento.TABELAS).flat());
   // a pessoa de quem o registro fala; as colunas de quem registrou, decidiu ou assinou ("...Por", "...PorMembroId") são trilha
@@ -266,6 +361,16 @@ async function principal() {
     .filter((x) => !/(Por|PorId|PorMembroId)$/.test(x.c)).map((x) => x.t))].filter((t) => t !== "MembroReferencia");
   const faltam = ligadas.filter((t) => !decididas.has(t)), sobram = [...decididas].filter((t) => !ligadas.includes(t));
   ok(ligadas.length > 100 && faltam.length === 0 && sobram.length === 0, "toda tabela ligada à pessoa tem a decisão do que acontece com ela", { faltam, sobram });
+
+  console.log("== a base inteira, anos depois ==");
+  // todo mundo que está fora do rol nesta base passa pelo apagamento e pela guarda, e quem está no rol não perde nada
+  const noRol = () => escalar("SELECT CHECKSUM_AGG(BINARY_CHECKSUM(MembroId, Nome, Telefone, Email, Cpf, DataNascimento, DataBatismo, CongregacaoId, Status)) FROM MembroReferencia WHERE Status NOT IN (N'DESLIGADO', N'FALECIDO')");
+  const antes = await noRol(), futuro = `${Number(hoje.slice(0, 4)) + 12}-01-02`, somas = { etapa2: 0, guardas: 0, naoApagadas: 0, falhas: 0 };
+  for (let i = 0; i < 6; i++) { const x = await apagamento.rotinaDiaria(pool, { hoje: futuro, orcamentoMs: 300000 }); for (const k of ["etapa2", "guardas", "naoApagadas"]) somas[k] += x[k]; somas.falhas += x.falhas.length; }
+  const sobrou = Number(await escalar(`SELECT COUNT(*) FROM MembroReferencia m WHERE m.Status IN (N'DESLIGADO', N'FALECIDO') AND (m.DataNascimento IS NOT NULL OR m.Telefone IS NOT NULL OR m.Cpf IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM ProcedimentosAbandono p WHERE p.MembroId = m.MembroId AND p.RecursoInterposto = 1 AND p.ResultadoRecurso IS NULL) AND NOT EXISTS (SELECT 1 FROM ApagamentoDoRol a WHERE a.MembroId = m.MembroId AND a.ContaDe = '${futuro}')`));
+  ok(somas.naoApagadas === 0 && somas.falhas === 0 && somas.etapa2 > 5 && somas.guardas > 0 && sobrou === 0, "ninguém trava: todos os que saíram terminam só com o nome e a matrícula", [somas, sobrou]);
+  ok((await noRol()) === antes, "quem está no rol não perde nada");
 
   fim("e2e-113 a volta e o apagamento");
 }

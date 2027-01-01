@@ -2,7 +2,7 @@
 // verdade e pela rota. Só dados de mentira. O abandono: a congregação pede, a pessoa tem 15 dias, a Geral confere (quem pediu não confere) e a Câmara de
 // liderança decide; a reunião é tudo ou nada. O falecimento: a data, quem informou, a viuvez e a ficha guardada. Em cada parte: o alcance (a pessoa ou o caso de
 // fora responde igual ao que não existe), quem só vê, e os pedidos ao mesmo tempo, cada um no seu processo (worker.js).
-// Roda sobre a cenario-prod com a 229, a 230 e a 231 (`BASE=cenario-prod-231 bash rodar.sh roteiro e2e-111-abandono-e-falecimento.js`).
+// Roda sobre a cenario-prod com a 521 (`BASE=cenario-prod-521 bash rodar.sh roteiro e2e-111-abandono-e-falecimento.js`).
 const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
@@ -12,7 +12,8 @@ const TODOS = [DEBORA, PEDRO, RITA, LINO, IVO, JOSE, ZELIA, FILHO, NETO, DE_FORA
 const NOME = (n) => `${n} E2E111`;
 
 async function limpar() {
-  await q(`DELETE FROM SaidasDoRol WHERE MembroId IN (${lista});
+  await q(`DELETE FROM ApagamentoDoRol WHERE MembroId IN (${lista});
+           DELETE FROM SaidasDoRol WHERE MembroId IN (${lista});
            DELETE FROM Falecimentos WHERE MembroId IN (${lista});
            DELETE FROM ProcedimentosAbandono WHERE MembroId IN (${lista});
            DELETE FROM Notificacoes WHERE DestinatarioMembroId IN (${lista});
@@ -65,7 +66,7 @@ async function principal() {
   const abPost = (token, acao, corpo) => pelaEntrada("Abandono", { token, acao, metodo: "POST", corpo });
   const abertos = (id) => escalar(`SELECT COUNT(*) FROM ProcedimentosAbandono WHERE MembroId = ${id}`);
 
-  console.log("== a migração 231 ==");
+  console.log("== a migração 521 ==");
   ok(!!(await escalar("SELECT OBJECT_ID(N'dbo.Falecimentos', N'U')")) && (await escalar("SELECT COUNT(*) FROM NotificacaoRegras WHERE Chave LIKE N'ABANDONO[_]%' OR Chave = N'SAIDA_NAO_APAGADA'")) === 5, "a tabela do falecimento e as cinco regras de aviso, uma vez cada");
   const barrou = await q(`INSERT INTO ProcedimentosAbandono (MembroId, Tipo, Status, DataNotificacao, AbertoPor, MotivoEncerramento)
     VALUES (${PEDRO}, N'MATERIAL', N'ARQUIVADO', @h, ${DEBORA}, N'XPTO')`, { h: hoje }).then(() => false, () => true);

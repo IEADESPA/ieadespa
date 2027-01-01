@@ -297,7 +297,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   os pedidos ao mesmo tempo; o `e2e-112-saida-e-o-resto.js`, a saída com o que está em volta (a transferência que esperava, juntar fichas e desfazer, quem
   pode tirar quem); o `e2e-113-volta-e-apagamento.js`, a volta com a mesma matrícula, o apagamento em 30 dias e em 1 ano, a guarda da lei e o
   **catálogo**: toda tabela nova ligada à pessoa precisa de uma linha em `api/shared/apagamentoSaida.js` (`TABELAS`), senão o roteiro falha.
-  O 111, o 112 e o 113 rodam sozinhos na base. Resultado de referência (01/01/2027): **92/92**, **62/62**, **19/19** e **74/74**.
+  O 111, o 112 e o 113 rodam sozinhos na base. Resultado de referência (01/01/2027): **92/92**, **62/62**, **19/19** e **91/91** (o 113 pede também a 519).
 - **FASE 10, Financeiro** (migrações a partir da 200; roteiros `e2e-200` em diante). Roda numa **instância própria** do LocalDB, para não atropelar
   quem trabalha no `psc7` ao mesmo tempo: `sqllocaldb create fin` + `start fin`, copie para `bak/` a última base de Membros e use
   `E2E_INSTANCIA=fin E2E_BANCO=ieadespa_fin E2E_CS='Server=(localdb)\fin;Database=ieadespa_fin;Integrated Security=true'` em todos os comandos

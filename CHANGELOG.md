@@ -6,6 +6,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 - **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A
   congregação volta com o mesmo nome e o mesmo número, e pode voltar em outro endereço e em outra área. Ela volta sem os membros de antes,
   que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.

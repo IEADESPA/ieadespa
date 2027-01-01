@@ -21,11 +21,16 @@ module.exports = async function provarBusca(f) {
   const FOTOS = process.env.FOTOS || "";
   const buscar = async (s, titulo) => {
     await s.page.evaluate(() => { abrirPainelBusca(); if (buscaSoModulo) alternarBuscaSoModulo(); document.getElementById("campoBuscaLado").value = "teste"; return executarBuscaGlobal("teste"); });
-    const achou = await s.page.evaluate((t) => {
+    // com o mouse, no meio do resultado: o clique por código não vê o fundo escurecido, que cobria o painel
+    const onde = await s.page.evaluate((t) => {
       const el = [...document.querySelectorAll("#resultadosBuscaGlobal .item-notificacao")].find((x) => x.textContent.includes(t));
-      if (el) el.click();
-      return !!el;
+      if (!el) return null;
+      el.scrollIntoView({ block: "nearest" });
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return { x, y, livre: el.contains(document.elementFromPoint(x, y)) };
     }, titulo);
+    const achou = !!onde && onde.livre;
+    if (onde) await s.page.mouse.click(onde.x, onde.y);
     await espera(400);
     await calmo(s.page);
     return achou;
@@ -55,6 +60,19 @@ module.exports = async function provarBusca(f) {
     const r = await visiveis(s);
     ok(r.antiga && !r.nova && r.sub === "saidas", `${disp}: o fornecedor abre a lista de fornecedores da tela antiga (não há nova)`, r);
     if (FOTOS) await s.page.screenshot({ path: path.join(FOTOS, `busca-fornecedor-${disp}.png`) });
+    // o painel dos avisos é irmão do da busca: fica por cima do fundo escurecido, e tocar no fundo fecha
+    await s.page.evaluate(() => sairDoModulo()); await calmo(s.page);
+    await s.page.evaluate(() => alternarPainelNotificacoes()); await espera(400);
+    const avisos = await s.page.evaluate(() => {
+      const p = document.getElementById("painelNotificacoes"), r = p.getBoundingClientRect(), x = p.querySelector("[aria-label=Fechar]").getBoundingClientRect();
+      const em = (a, b) => document.elementFromPoint(a, b);
+      return { meio: p.contains(em(r.left + r.width / 2, r.top + r.height / 2)), fechar: p.contains(em(x.left + x.width / 2, x.top + x.height / 2)), menu: r.left > 0 ? em(20, 300).id : "fundoPainelLado",
+        alto: r.left > 0 ? em(r.left - 40, 20).id : "fundoPainelLado" };
+    });
+    ok(avisos.meio && avisos.fechar, `${disp}: o painel dos avisos recebe o toque`, avisos);
+    ok(avisos.menu === "fundoPainelLado" && avisos.alto === "fundoPainelLado", `${disp}: o fundo escurecido cobre o menu e a barra do alto`, avisos);
+    if (disp === "notebook") await s.page.mouse.click(20, 300); else await s.page.evaluate(() => fecharPaineisLado());
+    ok(await s.page.evaluate(() => document.getElementById("painelNotificacoes").style.display === "none" && !document.getElementById("fundoPainelLado").classList.contains("visivel")), `${disp}: tocar no fundo fecha o painel`);
     await fechar(s, `a busca, ${disp}`);
   }
 

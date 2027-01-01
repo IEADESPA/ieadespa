@@ -214,6 +214,11 @@ const fichaArea = (id, nivel) => ({ area: { id, nome: "Área 2", ativa: true }, 
   diretoria: { linhas: [dir(20, 1, "Pastor da área", "Pr. Elias Teste"), Object.assign(dir(21, 1, "Tesoureiro da área", null), { podePreencher: nivel === "geral" })], vagos: 1 },
   congregacoes: [cg(7, "Vila Nova", 7, "Ev. Jonas Teste"), cg(9, "Monte Sião", 9, null)].map((c) => Object.assign(c, { vagos: 0, situacao: { texto: "em dia", tom: "verde" } })),
   pontos: { total: 3, congregacoes: 2 }, pessoas: { membros: 540, congregados: 61 } });
+/** o GET estrutura-igrejas/nova (CongregacaoNova): um ponto de culto com quem deixa o cargo e o dirigente (#284) e um sem ninguém */
+const pontoQueVira = (id, nome, deixam, dirigentes = []) => ({ id, nome: `Ponto ${nome}`, bairro: nome, bairroId: null, congregacao: { id: 7, nome: "Vila Nova" }, areaId: 2, deixam, dirigentes });
+const FORM_NOVA = { hoje: HOJE, areas: [{ id: 2, nome: "Área 2", numero: 2 }], proximoNumero: 41, pontos: [
+  pontoQueVira(51, "Altamira", [{ nome: "Dc. Otávio Moreira dos Santos Teste", cargo: "2º secretário (2026)" }, { nome: "Ir. Joana Teste", cargo: "1º tesoureiro (2027)" }], ["Ev. Jonas Teste"]),
+  pontoQueVira(52, "Liberdade", [])] };
 /** o GET estrutura-igrejas/area-nova (AreaNova) */
 const AREA_NOVA = { hoje: HOJE, proximoNumero: 3, nomeSugerido: "Área 3",
   congregacoes: [{ id: 12, nome: "Cidade Jardim", numero: 12, area: null, mudancaMarcada: null }, { id: 9, nome: "Monte Sião", numero: 9, area: { id: 2, nome: "Área 2" }, mudancaMarcada: null }] };
@@ -319,8 +324,9 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }] : [] }); }
   if (p === "/estrutura-igrejas/reabrir/31") {   // #277
     registra();
-    if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 2", membrosDoPonto: 14 });
-    return json({ pontos: [{ id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" } }], hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, antes: { areaId: 1, endereco: "Rua Antiga, 10", bairroId: 31 }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
+    const pontos = [{ ...FORM_NOVA.pontos[0], bairroId: 32 }, { id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" }, deixam: [], dirigentes: [] }];   // o 51, com cargos na mãe (#284)
+    if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 2", membrosDoPonto: 14, deixaram: corpo.pontoId === 51 ? pontos[0].deixam : [], mae: "Vila Nova" });
+    return json({ pontos, hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, antes: { areaId: 1, endereco: "Rua Antiga, 10", bairroId: 31 }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
   }
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();
@@ -355,6 +361,11 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura\/areas\/(\d+)$/.exec(p);
   if (m) { registra(); return json(fichaArea(Number(m[1]), estado.nivel)); }
   if (p === "/estrutura-igrejas/area-nova" && metodo === "GET") { registra(); return json(AREA_NOVA); }
+  if (p === "/estrutura-igrejas/nova" && metodo === "GET") { registra(); return json(FORM_NOVA); }
+  // a gravação: entre o aviso e o sim, mais uma pessoa ganhou cargo (o fim diz os nomes de quem deixou)
+  if (p === "/estrutura-igrejas/nova" && metodo === "POST") { registra(); const doPonto = Number(corpo.pontoId) === 51; return json({ sucesso: true, congregacaoId: 77, nome: corpo.nome,
+    numero: 41, slug: "altamira", area: "Área 2", membrosDoPonto: corpo.pontoId ? 12 : 0, mae: corpo.pontoId ? "Vila Nova" : null,
+    deixaram: doPonto ? [...FORM_NOVA.pontos[0].deixam, { nome: "Lúcia Teste", cargo: "1º secretário (2026)" }] : [] }, 201); }
   // a agenda padrão com a prévia dos próximos meses (os domingos do mês, "Como fica nos próximos meses")
   // a agenda já mandada e sem mudança no rascunho: nada a mandar (a nota "A agenda que vale foi mandada em")
   if (p === "/estrutura-agenda/padrao" && estado.semRascunho) { const r = base.responder(estado, metodo, u, corpo); r.corpo = { ...r.corpo, rascunho: false, mudancas: [] }; return r; }

@@ -31,7 +31,7 @@ const numeroDela = (c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome
 async function formReabrir(pool, idRota, hoje) {
   const id = auth.idDeRota(idRota);
   if (!id) return NAO_ACHOU;
-  const [c, lugares] = await Promise.all([fechada(() => pool.request(), id), igrejas.areasEPontos(pool)]);
+  const [c, lugares] = await Promise.all([fechada(() => pool.request(), id), igrejas.areasEPontos(pool, hoje)]);
   if (!c) return NAO_ACHOU;
   return {
     hoje,
@@ -99,15 +99,15 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
         UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @hoje) WHERE EscopoTipo = 'CONGREGACAO' AND EscopoId = @id AND (AtivoAte IS NULL OR AtivoAte >= @hoje);`);
       await criarDaCongregacao(rq, id);
       await igrejas.garantirJai(rq, id, c.Nome);
-      const membrosDoPonto = ponto ? await igrejas.pontoVirou(rq, ponto, id, { hoje, por }) : 0;
+      const { membrosDoPonto, deixaram } = ponto ? await igrejas.pontoVirou(t, rq, ponto, id, { hoje, por }) : igrejas.SEM_PONTO;
       await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: id, acao: "CONGREGACAO_REABERTA", usuarioId: por,
         dadosAntes: { fechadaEm: iso(c.FechadaEm), juntadaAId: c.JuntadaAId || null, areaId: c.AreaId || null, endereco: c.Endereco || null, bairro: c.Bairro || null,
           cep: c.Cep || null, telefone: c.Telefone || null, horarios: c.Horarios || null, mapsUrl: c.MapsUrl || null },
         dadosDepois: { nome: c.Nome, numero, areaId: area.AreaId, em: d.em, endereco: d.endereco, bairroId: bairro.BairroId, motivo: d.motivo, via: conferida.via,
-          ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto } : {}) } });
+          ...(ponto ? { pontoId: ponto.ExtensaoId, mae: ponto.CongregacaoMaeId, membrosDoPonto, cargosEncerrados: deixaram.length } : {}) } });
       // o bilhete de cada sessão guarda os nomes das congregações do escopo: todas caem, menos a de quem reabriu (o pastor da área tem de ver a que voltou)
       await auth.revogarTodasAsSessoes({ request: rq }, sql, { exceto: visao.sid });
-      return { status: 200, body: { sucesso: true, congregacaoId: id, nome: c.Nome, numero, area: area.Nome, membrosDoPonto } };
+      return { status: 200, body: { sucesso: true, congregacaoId: id, nome: c.Nome, numero, area: area.Nome, membrosDoPonto, deixaram, mae: ponto ? ponto.MaeNome : null } };
     });
   } catch (e) {
     if (violouUnicidade(e)) return recusa(409, "Outra congregação foi cadastrada ou reaberta agora mesmo com esse número. Abra o formulário de novo.");

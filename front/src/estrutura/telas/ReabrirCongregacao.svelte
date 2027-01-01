@@ -1,7 +1,8 @@
 <!-- REABRIR UMA CONGREGAÇÃO FECHADA (#277, decisões dele de 30/12/2026; só a Geral, pelo cartão "Fechadas" de "Áreas e números"), no jeito de "Fechar ou
      juntar". Nenhuma congregação se exclui: a fechada guarda o nome e o número, e um ponto de culto novo pode adotar os dois, em outra área e outro
      endereço. Ela volta com o MESMO número e sem ninguém de antes: os membros que saíram ficam onde estão, os cargos começam vagos e o passado fica
-     como estava. "Veio de um ponto de culto?" faz o mesmo que na congregação nova: traz o bairro e a área, e os membros ligados ao ponto passam. -->
+     como estava. "Veio de um ponto de culto?" faz o mesmo que na congregação nova: traz o bairro e a área, e os membros ligados ao ponto passam.
+     Se alguém do ponto de culto tinha cargo na mãe, a tela diz os nomes antes e, no fim, fica com eles (#284), como na congregação nova. -->
 <script lang="ts">
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Cartao from "../../comum/Cartao.svelte";
@@ -10,12 +11,13 @@
   import CampoCaixa from "../partes/CampoCaixa.svelte";
   import CampoSenha from "../../comum/CampoSenha.svelte";
   import Vai from "../../comum/Vai.svelte";
+  import CaixaFeito from "../partes/CaixaFeito.svelte";
   import { pedir, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
   import type { BairroParaEscolher } from "../mapa";
-  import { comNumero, rotuloPonto, type FormReabrir, type Reaberta } from "../igrejas";
+  import { cargosDaMae, comNumero, rotuloPonto, type FormReabrir, type Reaberta } from "../igrejas";
 
   interface Props { congregacaoId: number; celular: boolean; onnome: (n: string) => void }
   let { congregacaoId, celular, onnome }: Props = $props();
@@ -78,13 +80,15 @@
       { icone: "igreja", forte: c.numero === null ? `${c.nome} volta com o mesmo nome.` : `${c.nome} volta com o mesmo número, o ${c.numero}.`, texto: "Nenhuma outra congregação muda de número." },
       ponto ? { icone: "pessoas", forte: "Os membros de antes não voltam:", texto: "continuam onde estão." }
         : { icone: "pessoas", forte: "Ela volta vazia:", texto: "os membros que saíram continuam onde estão." },
-      ...(ponto ? [{ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}, e os membros dele passam para ${c.nome}.` }] : []),
+      ...(ponto ? [{ icone: "casa", texto: `O ponto de culto de ${ponto.bairro ?? ponto.nome} sai da lista de ${ponto.congregacao.nome}, e os membros dele passam para ${c.nome}.` },
+        ...cargosDaMae(ponto.congregacao.nome, ponto.deixam, ponto.dirigentes)] : []),
       { icone: "chave", texto: `Os cargos começam vagos: o pastor da ${area?.nome ?? "área"} põe o dirigente.` },
       ...(outroLugar ? [{ icone: "mapa", texto: "O CEP, o telefone e o lugar no mapa de antes saem: ponha os novos na ficha dela." }] : []),
       { icone: "doc", texto: "O histórico e o dinheiro de antes ficam com a área e o nome daquela época." }
     ];
   });
 
+  let feito = $state<{ readonly titulo: string; readonly sub: string; readonly cargos: ReturnType<typeof cargosDaMae> } | null>(null);
   let enviando = $state(false);
   let falha = $state("");
   let erroSenha = $state("");
@@ -103,7 +107,11 @@
     }
     senha = "";
     const n = r.dados.membrosDoPonto;
-    ponte().avisar(`Pronto: ${comNumero(r.dados.nome, r.dados.numero)} reabriu na ${r.dados.area}${n ? `, com ${n === 1 ? "1 membro" : `${n} membros`} do ponto de culto` : ""}.`, "sucesso");
+    const titulo = `${comNumero(r.dados.nome, r.dados.numero)} reabriu`;
+    const sub = `na ${r.dados.area}${n ? `, com ${n === 1 ? "1 membro" : `${n} membros`} do ponto de culto` : ""}.`;
+    const cargos = cargosDaMae(r.dados.mae ?? "", r.dados.deixaram, ponto?.dirigentes ?? [], true);
+    if (cargos.length) { feito = { titulo, sub, cargos }; return; }
+    ponte().avisar(`Pronto: ${titulo} ${sub}`, "sucesso");
     ir({ tela: "ficha", congregacaoId, aba: "resumo" }, true);
   }
 </script>
@@ -154,6 +162,12 @@
 
 {#if erro}
   <Estado tipo="erro" texto={erro} ontentar={() => (tentativa += 1)} />
+{:else if feito}
+  <div class="reabrir" class:celular>
+    <CaixaFeito titulo={feito.titulo} sub={feito.sub} />
+    <Cartao titulo="Os cargos de quem veio do ponto de culto"><Vai itens={feito.cargos} {celular} /></Cartao>
+    <div><Botao tipo="ouro" icone="igreja" tam={celular ? "grande" : "normal"} largo={celular} onclick={() => ir({ tela: "ficha", congregacaoId, aba: "resumo" }, true)}>Ver a ficha dela</Botao></div>
+  </div>
 {:else if !form}
   <Estado tipo="carregando" linhas={5} />
 {:else}

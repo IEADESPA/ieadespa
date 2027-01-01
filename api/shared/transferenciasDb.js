@@ -8,9 +8,10 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const regras = require("./transferencias");
 const { condicaoSqlEscopoCongregacao, ehGeral } = require("./escopoRotas");
 const { quemTemOCargo } = require("./quemTemOCargo");
-const { rotuloDoCargo, CARGO_DIRIGENTE } = require("./estrutura");
+const { rotuloDoCargo, nomeComTitulo, CARGO_DIRIGENTE } = require("./estrutura");
 const { cargosVigentes, ordemDoCargo } = require("./nivelDoCargo");
 const { hojeBrasilia } = require("./dataBrasilia");
+const { revogarSessoesDoMembro } = require("./auth");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const erroNumero = (e) => e && (e.number || (e.originalError && e.originalError.info && e.originalError.info.number));
@@ -85,15 +86,68 @@ async function lerTransferencia(rq, id, { travar = false } = {}) {
 // Os cargos da pessoa que são só da congregação (a diretoria dela, menos o dirigente): o de hoje e o que ainda vai começar. O dirigente pode ser de outra
 // congregação, e o acesso sem cargo (um cargo fora da lista) a Geral dá a quem quiser: esses dois não seguram. Lida com a ficha já travada: a posse trava a
 // mesma ficha (shared/estruturaDb.js porNoCargo), e as duas ao mesmo tempo não passam sem se ver.
+const DA_CONGREGACAO = `em.EscopoTipo = N'CONGREGACAO' AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND ec.Ativo = 1`;
+const SO_DA_CONGREGACAO = `${DA_CONGREGACAO} AND ec.Nome <> @dirigente`;
+const rotuloComAno = (l) => `${rotuloDoCargo({ nome: l.Nome, posicoes: Number(l.Posicoes) }, Number(l.Posicao))} (${l.Ano})`;
 async function cargosSoDaCongregacao(rq, membroId, hoje) {
   const r = await rq().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje).input("dirigente", sql.NVarChar(60), CARGO_DIRIGENTE)
     .query(`IF OBJECT_ID(N'dbo.EstruturaMandatos', N'U') IS NOT NULL
       SELECT ec.Nome, ec.Posicoes, em.Posicao, em.Ano, em.EscopoId, c.Nome AS CongregacaoNome
       FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId JOIN Congregacoes c ON c.CongregacaoId = em.EscopoId
-      WHERE em.MembroId = @m AND em.EscopoTipo = N'CONGREGACAO' AND em.EncerradoEm IS NULL AND em.Fim >= @hoje AND ec.Ativo = 1 AND ec.Nome <> @dirigente
+      WHERE em.MembroId = @m AND ${SO_DA_CONGREGACAO}
       ORDER BY em.Inicio, ec.Nome`);
   return (r.recordset || []).map((l) => ({ congregacaoId: Number(l.EscopoId), congregacaoNome: l.CongregacaoNome,
-    rotulo: `${rotuloDoCargo({ nome: l.Nome, posicoes: Number(l.Posicoes) }, Number(l.Posicao))} (${l.Ano})` }));
+    rotulo: rotuloComAno(l) }));
+}
+
+// QUEM MUDA DE CONGREGAÇÃO JUNTO COM O PONTO DE CULTO (#284): o ponto que vira congregação (shared/estruturaIgrejasDb.js) e a emancipação (shared/expansaoDb.js).
+// O cargo só da congregação de origem termina; o dirigente, o da área e o da Geral continuam, como na transferência.
+// Quem deixa o cargo e quem continua dirigente da Mãe, para a tela dizer antes de confirmar: Map(extensaoId → { deixam: [{ nome, cargo }], dirigentes: [nome] }).
+// Sem `extensaoId`, todos os pontos ativos.
+const quemEoCargo = (l) => ({ nome: nomeComTitulo(l.Pessoa, l.CargoMinisterial), cargo: rotuloComAno(l) });
+async function quemDeixaOCargoPorPonto(rq, hoje, extensaoId = null) {
+  const r = await rq().input("hoje", sql.Date, hoje).input("ext", sql.Int, extensaoId).query(`
+    SELECT m.ExtensaoId, m.Nome AS Pessoa, m.CargoMinisterial, ec.Nome, ec.Posicoes, em.Posicao, em.Ano
+    FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId JOIN MembroReferencia m ON m.MembroId = em.MembroId
+    JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId AND e.Ativa = 1 AND e.CongregacaoMaeId = em.EscopoId
+    WHERE (@ext IS NULL OR m.ExtensaoId = @ext) AND ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO') AND ${DA_CONGREGACAO}
+    ORDER BY m.Nome, em.Inicio`);
+  const porPonto = new Map();
+  for (const l of r.recordset) {
+    if (!porPonto.has(l.ExtensaoId)) porPonto.set(l.ExtensaoId, { deixam: [], dirigentes: [] });
+    const ponto = porPonto.get(l.ExtensaoId), quem = quemEoCargo(l);
+    if (l.Nome !== CARGO_DIRIGENTE) ponto.deixam.push(quem);
+    else if (!ponto.dirigentes.includes(quem.nome)) ponto.dirigentes.push(quem.nome);   // o deste ano e o do que vem são a mesma pessoa
+  }
+  return porPonto;
+}
+// O cargo antigo de nível congregação (Lideranca) acaba para quem mudou, como nos outros fins: até ontem. Na transferência, também o de um ponto de culto da
+// origem (`comPontos`; no ponto que vira congregação, esse acaba à parte, com o ponto). Devolve quem o tinha.
+async function encerrarCargoAntigo(t, rq, { membros, origemId, hoje, por, porque, comPontos = false }) {
+  const daCongregacao = "(EscopoTipo = 'CONGREGACAO' AND EscopoId = @origem)";
+  const r = await rq().input("membros", sql.NVarChar(sql.MAX), JSON.stringify(membros)).input("origem", sql.Int, origemId).input("hoje", sql.Date, hoje).query(`
+    UPDATE Lideranca SET AtivoAte = DATEADD(DAY, -1, @hoje) OUTPUT INSERTED.LiderancaId, INSERTED.MembroId
+    WHERE ${comPontos ? `(${daCongregacao} OR (EscopoTipo = 'EXTENSAO' AND EscopoId IN (SELECT ExtensaoId FROM ExtensoesTenda WHERE CongregacaoMaeId = @origem)))` : daCongregacao}
+      AND (AtivoAte IS NULL OR AtivoAte >= @hoje) AND MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@membros))`);
+  for (const l of r.recordset) await registrarAuditoriaNaTransacao(t, { tabela: "Lideranca", registroId: Number(l.LiderancaId), acao: "UPDATE", usuarioId: por,
+    dadosDepois: { membroId: Number(l.MembroId), encerradoEm: hoje, porque } });
+  return r.recordset;
+}
+// Na mesma transação de quem mudou as fichas, e DEPOIS delas (a posse trava a ficha antes do cargo: a mesma ordem). As sessões quem derruba é quem chama.
+async function encerrarCargosDeQuemMudou(t, rq, { membros, origemId, hoje, por, porque }) {
+  if (!membros.length) return { deixaram: [], acessos: 0 };
+  const r = await rq().input("membros", sql.NVarChar(sql.MAX), JSON.stringify(membros)).input("origem", sql.Int, origemId).input("hoje", sql.Date, hoje)
+    .input("por", sql.Int, por).input("dirigente", sql.NVarChar(60), CARGO_DIRIGENTE).query(`
+    UPDATE em SET EncerradoEm = CASE WHEN em.Inicio > @hoje THEN em.Inicio ELSE @hoje END, Motivo = N'TIRADO', EncerradoPor = @por
+    OUTPUT INSERTED.MandatoId, INSERTED.MembroId, CONVERT(char(10), INSERTED.EncerradoEm, 23) AS EncerradoEm,
+      m.Nome AS Pessoa, m.CargoMinisterial, ec.Nome, ec.Posicoes, INSERTED.Posicao, INSERTED.Ano
+    FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId JOIN MembroReferencia m ON m.MembroId = em.MembroId
+    WHERE em.EscopoId = @origem AND em.MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@membros)) AND ${SO_DA_CONGREGACAO}`);
+  for (const l of r.recordset) await registrarAuditoriaNaTransacao(t, { tabela: "EstruturaMandatos", registroId: Number(l.MandatoId), acao: "UPDATE", usuarioId: por,
+    dadosAntes: { membroId: Number(l.MembroId), escopoTipo: "CONGREGACAO", escopoId: origemId }, dadosDepois: { encerradoEm: l.EncerradoEm, motivo: "TIRADO", porque } });
+  const antigos = await encerrarCargoAntigo(t, rq, { membros, origemId, hoje, por, porque });
+  const deixaram = [...r.recordset].sort((a, b) => String(a.Pessoa).localeCompare(String(b.Pessoa), "pt-BR")).map(quemEoCargo);
+  return { deixaram, acessos: antigos.length };
 }
 
 // A recusa por causa do cargo (shared/transferencias.js, recusaPeloCargo), dentro da transação.
@@ -106,15 +160,19 @@ async function conferirCargo(rq, { membroId, nome, origemId, origemNome, como })
 }
 
 // Muda a ficha: a congregação do destino e sai da Extensão (a Extensão é da congregação antiga). Só se a pessoa ainda está na origem. O dízimo ativo dela passa
-// para a tesouraria do destino. Devolve false se a ficha já não estava na origem.
-async function moverFicha(rq, membroId, origemId, destinoId) {
+// para a tesouraria do destino, e o cargo antigo de nível congregação (Lideranca) acaba: as sessões da pessoa caem. Devolve null se a ficha já não estava na
+// origem; senão, { acessoEncerrado }.
+async function moverFicha(t, rq, { membroId, origemId, destinoId, por }) {
   const mov = await rq().input("m", sql.Int, membroId).input("o", sql.Int, origemId).input("d", sql.Int, destinoId)
     .query(`UPDATE MembroReferencia SET CongregacaoId = @d, ExtensaoId = NULL WHERE MembroId = @m AND CongregacaoId = @o`);
-  if (!mov.rowsAffected[0]) return false;
+  if (!mov.rowsAffected[0]) return null;
   await rq().input("m", sql.Int, membroId).input("o", sql.Int, origemId).input("d", sql.Int, destinoId)
     .query(`UPDATE Dizimistas SET CongregacaoId = @d WHERE MembroId = @m AND CongregacaoId = @o AND Ativo = 1`);
-  return true;
+  const antigos = await encerrarCargoAntigo(t, rq, { membros: [membroId], origemId, hoje: hojeBrasilia(), por, porque: "A pessoa mudou de congregação.", comPontos: true });
+  if (antigos.length) await revogarSessoesDoMembro({ request: rq }, sql, membroId);
+  return { acessoEncerrado: antigos.length > 0 };
 }
+const fraseDoAcesso = (moveu, origemNome) => (moveu && moveu.acessoEncerrado ? ` O acesso que tinha em ${origemNome} acabou.` : "");
 
 // PEDIR. `pedidoComo`: GERAL | ORIGEM | PROPRIO (quem chama já conferiu que pode). `origemEsperadaId`: a congregação que a pessoa tinha quando o pedido foi
 // conferido (se mudou no meio, "mudou enquanto você olhava").
@@ -142,7 +200,8 @@ async function pedir(pool, { membroId, destinoId, motivo, pedidoComo, por, orige
                 OUTPUT inserted.TransferenciaId
                 VALUES (@m, @o, @d, @regra, @como, @por, @motivo, @sit, @dc, @dp, CASE WHEN @sit = N'CONCLUIDA' THEN SYSUTCDATETIME() ELSE NULL END)`);
       const transferenciaId = ins.recordset[0].TransferenciaId;
-      if (naHora && !(await moverFicha(rq, p.membroId, p.congregacaoId, destino.congregacaoId))) return { sucesso: false, mensagem: regras.MSG.MUDOU };
+      const moveu = naHora ? await moverFicha(t, rq, { membroId: p.membroId, origemId: p.congregacaoId, destinoId: destino.congregacaoId, por }) : null;
+      if (naHora && !moveu) return { sucesso: false, mensagem: regras.MSG.MUDOU };
       await registrarAuditoriaNaTransacao(t, { tabela: "TransferenciasCongregacao", registroId: transferenciaId, acao: naHora ? "TRANSFERENCIA_FEITA" : "TRANSFERENCIA_PEDIDA",
         usuarioId: por, dadosDepois: { membroId: p.membroId, origemId: p.congregacaoId, destinoId: destino.congregacaoId, regra, pedidoComo } });
       if (naHora) {
@@ -151,9 +210,9 @@ async function pedir(pool, { membroId, destinoId, motivo, pedidoComo, por, orige
       }
       return {
         sucesso: true, transferenciaId, regra, situacao: naHora ? "CONCLUIDA" : "PENDENTE", membroId: p.membroId, pessoaNome: p.nome, pedidoPor: por,
-        origemNome: p.congregacaoNome, destinoId: destino.congregacaoId, destinoNome: destino.nome,
+        origemNome: p.congregacaoNome, destinoId: destino.congregacaoId, destinoNome: destino.nome, ...(moveu && moveu.acessoEncerrado ? { acessoEncerrado: true } : {}),
         mensagem: naHora
-          ? `${p.nome} passou para ${destino.nome}${regra === "GERAL" ? " (pedido da Secretaria Geral: entra na hora)" : " (mesma área: entra na hora)"}.`
+          ? `${p.nome} passou para ${destino.nome}${regra === "GERAL" ? " (pedido da Secretaria Geral: entra na hora)" : " (mesma área: entra na hora)"}.${fraseDoAcesso(moveu, p.congregacaoNome)}`
           : `Pedido enviado: a secretaria de ${destino.nome} aceita ou recusa. Até lá, ${p.nome} continua em ${p.congregacaoNome}.`
       };
     });
@@ -172,6 +231,7 @@ async function decidir(pool, { transferenciaId, aceitar, motivoRecusa, decididoC
     if (!tr) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
     if (tr.situacao !== "PENDENTE") return { sucesso: false, conflito: true, mensagem: regras.MSG.NAO_PENDENTE };
     if (destinoEsperadoId != null && Number(tr.destinoId) !== Number(destinoEsperadoId)) return { sucesso: false, mensagem: regras.MSG.MUDOU };
+    let moveu = null;
     if (aceitar) {
       const destino = await lerCongregacao(rq, tr.destinoId);
       if (!destino || !destino.ativa) return { sucesso: false, mensagem: regras.MSG.DESTINO_INVALIDO };
@@ -179,7 +239,8 @@ async function decidir(pool, { transferenciaId, aceitar, motivoRecusa, decididoC
       await lerPessoa(rq, tr.membroId, { travar: true });
       const pelosCargos = await conferirCargo(rq, { membroId: tr.membroId, nome: tr.pessoaNome, origemId: tr.origemId, origemNome: tr.origemNome, como: decididoComo });
       if (pelosCargos) return pelosCargos;
-      if (!(await moverFicha(rq, tr.membroId, tr.origemId, tr.destinoId))) return { sucesso: false, mensagem: "A pessoa já não está na congregação de origem deste pedido. Cancele-o e peça de novo." };
+      moveu = await moverFicha(t, rq, { membroId: tr.membroId, origemId: tr.origemId, destinoId: tr.destinoId, por });
+      if (!moveu) return { sucesso: false, mensagem: "A pessoa já não está na congregação de origem deste pedido. Cancele-o e peça de novo." };
     }
     const up = await rq().input("id", sql.Int, tr.transferenciaId).input("sit", sql.NVarChar(20), aceitar ? "CONCLUIDA" : "RECUSADA")
       .input("dc", sql.NVarChar(20), decididoComo).input("por", sql.Int, por).input("mot", sql.NVarChar(500), aceitar ? null : motivo)
@@ -193,8 +254,8 @@ async function decidir(pool, { transferenciaId, aceitar, motivoRecusa, decididoC
         dadosAntes: { congregacaoId: tr.origemId }, dadosDepois: { congregacaoId: tr.destinoId, transferenciaId: tr.transferenciaId } });
     }
     return { sucesso: true, transferenciaId: tr.transferenciaId, situacao: aceitar ? "CONCLUIDA" : "RECUSADA", membroId: tr.membroId, pessoaNome: tr.pessoaNome,
-      pedidoPor: tr.pedidoPor, origemNome: tr.origemNome, destinoNome: tr.destinoNome,
-      mensagem: aceitar ? `${tr.pessoaNome} passou para ${tr.destinoNome}.` : `Pedido recusado. A congregação de origem (${tr.origemNome}) recebe o motivo.` };
+      pedidoPor: tr.pedidoPor, origemNome: tr.origemNome, destinoNome: tr.destinoNome, ...(moveu && moveu.acessoEncerrado ? { acessoEncerrado: true } : {}),
+      mensagem: aceitar ? `${tr.pessoaNome} passou para ${tr.destinoNome}.${fraseDoAcesso(moveu, tr.origemNome)}` : `Pedido recusado. A congregação de origem (${tr.origemNome}) recebe o motivo.` };
   });
 }
 
@@ -290,4 +351,4 @@ async function avisar(pool, criarNotificacao, evento, r) {
   } catch (_) { /* o aviso é melhor-esforço: a transferência já está gravada */ }
 }
 
-module.exports = { cargosSoDaCongregacao, lerPessoa, lerCongregacao, lerTransferencia, pedir, decidir, cancelar, listar, daPessoa, congregacoesAtivas, avisar, mapear };
+module.exports = { cargosSoDaCongregacao, quemDeixaOCargoPorPonto, encerrarCargosDeQuemMudou, lerPessoa, lerCongregacao, lerTransferencia, pedir, decidir, cancelar, listar, daPessoa, congregacoesAtivas, avisar, mapear };

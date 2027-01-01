@@ -294,6 +294,16 @@ function expRestaurarCampos(v) {
   }
 }
 
+// #284: quem vai com a Extensão deixa o cargo que tem na Mãe, e o dirigente dela continua (o servidor manda os nomes só a quem decide). Cada aviso numa linha
+// própria da pergunta, com a mesma frase da Congregação nova (front/src/estrutura/igrejas.ts, cargosDaMae).
+function expCargosDaMae(p) {
+  const { deixam = [], dirigentes = [] } = p.naMae || {};
+  const um = (nomes, singular, plural) => (new Set(nomes).size === 1 ? singular : plural);
+  return [
+    deixam.length ? `\n\n${um(deixam.map((x) => x.nome), "Deixa", "Deixam")} o cargo em ${p.maeNome}: ${deixam.map((x) => `${x.nome}, ${x.cargo}`).join("; ")}. O cargo da área ou da Geral continua.` : "",
+    dirigentes.length ? `\n\n${um(dirigentes, "Continua", "Continuam")} dirigente de ${p.maeNome}: ${dirigentes.join("; ")}, até outra pessoa ser posta no cargo.` : ""
+  ].join("");
+}
 // As especificações de cada ato. Campos: id, rotulo, tipo (texto, area, select, check, reuniaoCLI), max, desde. `confirmar(corpo)`: a pergunta do ato que não se desfaz.
 function expEspec(chave) {
   const p = expFicha || {};
@@ -316,7 +326,7 @@ function expEspec(chave) {
         conferir: (c) => (semParecer && !c.urgencia ? "Sem o parecer da CME, marque a urgência (2/3) — ou espere o parecer." : (c.resultado === "REJEITADO" && !c.motivo ? "Na recusa, escreva o motivo." : null)),
         confirmar: (c) => {
           if (c.resultado !== "APROVADO") return "Registrar a RECUSA da CLI? Isto não se desfaz.";
-          if (p.tipo === "EMANCIPACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora, os membros da Extensão passam para ela, a Extensão fica emancipada, o acesso de quem tinha o escopo dela termina e todas as sessões abertas no sistema caem (cada um entra de novo). Isto não se desfaz.`;
+          if (p.tipo === "EMANCIPACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora, os membros da Extensão passam para ela, a Extensão fica emancipada, o acesso de quem tinha o escopo dela termina e todas as sessões abertas no sistema caem (cada um entra de novo).${expCargosDaMae(p)}\n\nIsto não se desfaz.`;
           if (p.tipo === "NOVA_CONGREGACAO") return `Registrar a APROVAÇÃO? A congregação "${p.nome}" nasce agora. Isto não se desfaz.`;
           return `Registrar a APROVAÇÃO? A Extensão "${p.nome}" é aberta agora, com o Encarregado. Isto não se desfaz.`;
         } };
@@ -385,7 +395,7 @@ async function expEnviarFormAcao() {
     if (expConfirmando) return;
     expConfirmando = true;
     let sim;
-    try { sim = await confirmarAcao(pergunta, "Confirmar"); } finally { expConfirmando = false; }
+    try { sim = await confirmarAcao(pergunta, "Confirmar", true); } finally { expConfirmando = false; }
     if (!sim) return;
   }
   if (ficha !== expPedidoFicha || !expForm) return;   // trocou de ficha (ou saiu) enquanto a pergunta estava aberta

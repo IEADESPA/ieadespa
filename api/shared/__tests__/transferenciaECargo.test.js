@@ -84,7 +84,9 @@ describe("o cargo da área ou da Geral", () => {
     mockConsultas = [];
     expect(await pedir("GERAL")).toMatchObject({ sucesso: true, situacao: "CONCLUIDA" });
     expect(moveu()).toBe(true);
-    expect(mockConsultas.some((c) => /UPDATE EstruturaMandatos|DELETE FROM Lideranca|UPDATE Lideranca/.test(c.sql))).toBe(false);
+    expect(mockConsultas.some((c) => /UPDATE EstruturaMandatos|UPDATE em SET|DELETE FROM Lideranca/.test(c.sql))).toBe(false);
+    // na tabela antiga, só o cargo de nível congregação da origem pode acabar (cargoAoMudarDeCongregacao.test.js)
+    expect(mockConsultas.filter((c) => /UPDATE Lideranca/.test(c.sql)).every((c) => /EscopoTipo = 'CONGREGACAO' AND EscopoId = @origem/.test(c.sql))).toBe(true);
   });
 });
 

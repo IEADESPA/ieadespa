@@ -6,6 +6,17 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **O cargo de quem muda junto com o ponto de culto (#284):** quando um ponto de culto vira congregação, reabre uma
+  congregação fechada ou é emancipado, quem vai com ele deixa o cargo que tinha na diretoria da congregação de antes, no mesmo dia. A tela diz quem são, e qual o cargo, antes de
+  confirmar, e de novo no fim. O dirigente que vai junto continua dirigente da congregação de antes até outra pessoa ser posta no
+  cargo, e a tela também diz. O cargo da área ou da Geral continua, e quem foi já pode ter cargo na congregação nova.
+
+- **Acesso antigo e transferência:** o acesso da congregação de antes, ou de um ponto de culto dela, dado pelo jeito antigo, em
+  Permissões, acaba quando a transferência entra. O sistema avisa quem a fez entrar: quem transferiu na hora ou quem aceitou o pedido.
+
+- **Data de entrada:** quem passa a membro em comunhão, na ficha nova ou na volta, tem a data de entrada na ficha. Quem já tinha a data
+  fica com ela.
+
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem

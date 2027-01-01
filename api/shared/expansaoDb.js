@@ -14,6 +14,7 @@ const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { reunioesEncerradas, lerReuniao } = require("./entidadesVinculadasDb");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { quemDeixaOCargoPorPonto, encerrarCargosDeQuemMudou } = require("./transferenciasDb");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NAO_EXISTE = { sucesso: false, naoExiste: true, mensagem: "Não encontrado." };
@@ -168,6 +169,10 @@ async function detalharPedido(pool, { pedidoId, alcance, hoje = hojeBrasilia(), 
     decidir: emAndamento && !!alcance.geral && (pedido.status === "AGUARDANDO_CLI" || pedido.precisaCME),
     desistir: emAndamento && (ehSolicitante || !!alcance.geral)
   };
+  // #284: se a emancipação for aprovada, quem deixa o cargo na Mãe e quem continua dirigente dela (só a quem decide, antes de confirmar)
+  if (pedido.acoes.decidir && pedido.tipo === "EMANCIPACAO") {
+    pedido.naMae = (await quemDeixaOCargoPorPonto(() => pool.request(), hoje, pedido.extensaoId)).get(pedido.extensaoId) || { deixam: [], dirigentes: [] };
+  }
   return pedido;
 }
 
@@ -309,11 +314,12 @@ async function decidir(pool, { pedidoId, dados, por, hoje = hojeBrasilia(), alca
   // as sessões encerradas na transação da emancipação passam a valer já neste processo (os outros releem a lista a cada 3 s)
   const sessoesEncerradas = executado && Array.isArray(executado.sessoesEncerradas) ? executado.sessoesEncerradas.length : 0;
   if (sessoesEncerradas) auth.marcarRevogadas(executado.sessoesEncerradas);
+  const deixaram = (executado && executado.deixaram) || [];
   await avisarDecisao(pool, { pedido: r.pedido, resultado: v.dados.resultado, motivo: v.dados.motivo, deps });
   const mensagem = !r.aprovado ? "Recusa da CLI registrada."
     : r.pedido.tipo === "ABERTURA_EXTENSAO" ? "Aprovado: a Extensão da Tenda foi aberta com o Encarregado."
       : r.pedido.tipo === "NOVA_CONGREGACAO" ? "Aprovado: a nova congregação foi criada. Falta dar o acesso ao Dirigente em Liderança."
-        : `Aprovado: a congregação nasceu e ${r.membrosTransferidos} membro(s) da Extensão passaram para ela. Falta dar o acesso ao Dirigente em Liderança.`;
+        : `Aprovado: a congregação nasceu e ${r.membrosTransferidos} membro(s) da Extensão passaram para ela.${deixaram.length ? ` ${new Set(deixaram.map((x) => x.nome)).size === 1 ? "Deixou" : "Deixaram"} o cargo em ${r.pedido.maeNome}: ${deixaram.map((x) => `${x.nome}, ${x.cargo}`).join("; ")}.` : ""} Falta dar o acesso ao Dirigente em Liderança.`;
   return { sucesso: true, mensagem, extensaoCriadaId: r.extensaoCriadaId, congregacaoCriadaId: r.congregacaoCriadaId, membrosTransferidos: r.membrosTransferidos, sessoesEncerradas };
 }
 
@@ -378,6 +384,8 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
   const mov = await rq().input("ext", sql.Int, ext.extensaoId).input("nova", sql.Int, congregacaoCriadaId)
     .query(`UPDATE MembroReferencia SET CongregacaoId = @nova, ExtensaoId = NULL OUTPUT inserted.MembroId WHERE ExtensaoId = @ext AND Status NOT IN (N'DESLIGADO', N'FALECIDO')`);
   const transferidos = mov.recordset.map((l) => l.MembroId);
+  // o cargo que eles tinham na Mãe termina (#284)
+  const { deixaram } = await encerrarCargosDeQuemMudou(t, rq, { membros: transferidos, origemId: ext.congregacaoMaeId, hoje, por, porque: "A Extensão foi emancipada em congregação." });
   // o dízimo deles passa a ser registrado na tesouraria da congregação nova (antes, 100% ia à Mãe — Art. 109-A, II)
   if (transferidos.length) {
     await rq().input("nova", sql.Int, congregacaoCriadaId).input("mae", sql.Int, ext.congregacaoMaeId).input("ext", sql.Int, ext.extensaoId)
@@ -400,8 +408,8 @@ async function executar(t, rq, pool, p, { reuniao, por, hoje, sid = null }) {
             WHERE Encerrada = 0 AND CriadoEm >= DATEADD(HOUR, -14, SYSUTCDATETIME()) AND (@exceto IS NULL OR LOWER(CAST(SessaoId AS NVARCHAR(40))) <> @exceto)`);
   await registrarAuditoriaNaTransacao(t, { tabela: "ExtensoesTenda", registroId: ext.extensaoId, acao: "EXTENSAO_EMANCIPADA", usuarioId: por,
     dadosAntes: { ativa: true, congregacaoMaeId: ext.congregacaoMaeId },
-    dadosDepois: { congregacaoEmancipadaId: congregacaoCriadaId, membrosTransferidos: transferidos, acessosEncerrados: acessos.recordset.map((l) => l.LiderancaId) } });
-  return { extensaoCriadaId: null, congregacaoCriadaId, membrosTransferidos: transferidos.length, sessoesEncerradas: sessoes.recordset.map((l) => l.SessaoId) };
+    dadosDepois: { congregacaoEmancipadaId: congregacaoCriadaId, membrosTransferidos: transferidos, cargosEncerrados: deixaram.length, acessosEncerrados: acessos.recordset.map((l) => l.LiderancaId) } });
+  return { extensaoCriadaId: null, congregacaoCriadaId, membrosTransferidos: transferidos.length, deixaram, sessoesEncerradas: sessoes.recordset.map((l) => l.SessaoId) };
 }
 
 // ================================================================ extensões ================================================================

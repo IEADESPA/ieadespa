@@ -391,6 +391,32 @@ async function reabrirFechada(largura) {
   ok(p.length === 1 && JSON.stringify(p[0].corpo) === JSON.stringify({ areaId: 2, em: HOJE_DOS_DADOS, endereco: "Rua das Palmeiras, 45", bairroId: 32, pontoId: 52, motivo: "O ponto de culto novo cresceu", senha: "senha-de-mentira" }), `${rot}: o pedido que sai`, p);
   await fim(s, rot);
 }
+// #284: quem vem do ponto de culto e tinha cargo na mãe: a tela do reabrir diz os nomes antes e, no fim, fica com eles
+async function reabrirComCargos(largura) {
+  const rot = `reabrir com cargos ${largura} (Geral)`;
+  const s = await abre("geral", largura, { comFechadas: true });
+  await menu(s.page, "Áreas e números");
+  await s.page.waitForSelector('.sv.estrutura [aria-label="Reabrir Monte Belo"]', { timeout: 10000 }).catch(() => null);
+  await s.page.evaluate(() => document.querySelector('.sv.estrutura [aria-label="Reabrir Monte Belo"]').click());
+  await s.page.waitForSelector("#re-ponto", { timeout: 10000 }).catch(() => null);
+  const poe = (id, v) => s.page.evaluate((i, x) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); }, id, v);
+  await poe("re-ponto", "52");
+  ok(!limpo(await textoTela(s.page)).includes("o cargo em Vila Nova"), `${rot}: o ponto sem ninguém da diretoria não traz o aviso`);
+  for (const [id, v] of [["re-ponto", "51"], ["re-rua", "Rua das Palmeiras, 45"], ["re-motivo", "O ponto de culto novo cresceu"], ["re-senha", "senha-de-mentira"]]) await poe(id, v);
+  await calmo(s.page);
+  let t = limpo(await textoTela(s.page));
+  ok(/Deixam o cargo em Vila Nova: Dc\. Otávio/.test(t) && t.includes("Continua dirigente de Vila Nova: Ev. Jonas Teste"), `${rot}: diz, antes, quem deixa o cargo e quem continua dirigente`, t.slice(0, 1500));
+  if (largura < 700) await rolarPara(s.page, ".sv.estrutura .reabrir button", "Reabrir com a minha senha");
+  await foto(s, "reabrir-cargos");
+  await clicar(s.page, ".sv.estrutura .reabrir button", "Reabrir com a minha senha");
+  await calmo(s.page);
+  t = limpo(await textoTela(s.page));
+  ok(t.includes("Monte Belo (nº 31) reabriu") && /Deixaram o cargo em Vila Nova: Dc\. Otávio/.test(t) && t.includes("Continua dirigente de Vila Nova"), `${rot}: no fim, a tela fica com os nomes`, t.slice(0, 900));
+  await foto(s, "reabrir-cargos-feito");
+  if (largura < 700) { const c = await cortes(s.page); ok(!c.length, `${rot}: nada cortado`, c); }
+  ok(await clicar(s.page, ".sv.estrutura .reabrir button", "Ver a ficha dela"), `${rot}: dali, a ficha`);
+  await fecha(s, rot);
+}
 async function vagosGeral(largura) {
   const rot = `vagos ${largura} (Geral)`;
   const s = await abre("geral", largura);
@@ -815,6 +841,39 @@ async function fichaAreaCel(largura) {
   await s.page.waitForSelector(".sv.estrutura .ficha .lista-cel", { timeout: 10000 }).catch(() => null);
   const t = limpo(await textoTela(s.page));
   ok(t.includes("A área") && t.includes("Pontos de culto 3, em 2 congregações") && t.includes("540 membros e 61 congregados"), `${rot}: o cartão "A área" aparece`, t.slice(-500));
+  await fecha(s, rot);
+}
+// #284: a congregação nova que nasce de um ponto de culto diz, antes de confirmar, quem deixa o cargo que tem na mãe
+async function congregacaoNova(largura) {
+  const rot = `congregação nova ${largura} (Geral)`;
+  const s = await abre("geral", largura);
+  ok(await menu(s.page, "Áreas e números"), `${rot}: o menu abre as áreas e os números`);
+  ok(await clicar(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: abre a congregação nova`);
+  await s.page.waitForSelector("#nova-ponto", { timeout: 10000 }).catch(() => null);
+  const vai = async (ponto) => { await s.page.select("#nova-ponto", ponto); await calmo(s.page); return limpo(await textoTela(s.page)); };
+  const semNinguem = await vai("52");
+  ok(!semNinguem.includes("o cargo em Vila Nova") && !semNinguem.includes("dirigente de Vila Nova"), `${rot}: o ponto sem ninguém da diretoria não traz o aviso`);
+  const t = await vai("51");
+  ok(t.includes("Deixam o cargo em Vila Nova: Dc. Otávio Moreira dos Santos Teste, 2º secretário (2026); Ir. Joana Teste, 1º tesoureiro (2027). O cargo da área ou da Geral continua."),
+    `${rot}: o aviso diz quem deixa o cargo, e qual`, t.slice(-700));
+  ok(t.includes("Continua dirigente de Vila Nova: Ev. Jonas Teste, até outra pessoa ser posta no cargo."), `${rot}: e quem continua dirigente da mãe`, t.slice(-700));
+  await rolarPara(s.page, ".sv.estrutura .nova *", "Deixam o cargo");
+  await foto(s, "congregacao-nova-cargos");
+  // o caminho inteiro: cadastrar com a senha; o fim fica na tela, com os nomes de quem deixou o cargo
+  const cadastrar = async (ponto) => {
+    await s.page.select("#nova-ponto", ponto);
+    await s.page.type("#nova-nome", "Altamira Teste"); await s.page.type("#nova-senha", "senha-de-mentira");
+    return clicar(s.page, ".sv.estrutura .nova button", "Cadastrar com a minha senha");
+  };
+  ok(await cadastrar("51"), `${rot}: cadastra com a senha`);
+  const fimDaTela = limpo(await textoTela(s.page));
+  ok(fimDaTela.includes("Altamira Teste (nº 41) cadastrada") && fimDaTela.includes("Deixaram o cargo em Vila Nova: Dc. Otávio Moreira dos Santos Teste, 2º secretário (2026); Ir. Joana Teste, 1º tesoureiro (2027); Lúcia Teste, 1º secretário (2026).")
+    && fimDaTela.includes("Continua dirigente de Vila Nova: Ev. Jonas Teste"), `${rot}: o fim diz os nomes de quem deixou o cargo e do dirigente que continua`, fimDaTela.slice(-700));
+  await foto(s, "congregacao-nova-feito");
+  ok(await clicar(s.page, ".sv.estrutura .nova button", "Ver as áreas e os números") && await visivel(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: e volta às áreas`);
+  await clicar(s.page, ".sv.estrutura .areas button", "Congregação nova");
+  await s.page.waitForSelector("#nova-ponto", { timeout: 10000 }).catch(() => null);
+  ok(await cadastrar("52") && await visivel(s.page, ".sv.estrutura .areas button", "Congregação nova"), `${rot}: sem ninguém com cargo, vai direto às áreas, como antes`);
   await fecha(s, rot);
 }
 async function areaNova(largura) {
@@ -1666,6 +1725,7 @@ async function notebook() {
   await s.page.waitForSelector(".sv.estrutura .areas .dois", { timeout: 10000 }).catch(() => null);
   ok(limpo(await textoTela(s.page)).includes("Sem área · 1 congregação"), "notebook (áreas): o cartão das sem área continua");
   await fim(s, "notebook (áreas)");
+  await congregacaoNova(L);
   await enderecoPedido(L);
   await enderecoGeral(L);
   await enderecoAtalho(L);
@@ -1715,10 +1775,10 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   fimDoAno: [fimDoAno],
   anoSeguinte: [anoSeguinte, geralAnoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
-  reabrir: [reabrirFechada, async (L) => { if (L === 390) await reabrirFechada(1280); }],
+  reabrir: [reabrirFechada, async (L) => { if (L === 390) await reabrirFechada(1280); }, reabrirComCargos, async (L) => { if (L === 390) await reabrirComCargos(1280); }],
   fechadas: [fechadasSemExcluir, async (L) => { if (L === 390) await fechadasSemExcluir(1280); }],
   endereco: [enderecoPedido, enderecoGeral],
-  resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],
+  resto: [meuAcesso, fichaAreaCel, areaNova, congregacaoNova, painelInteiro, domingosMes],
   longos: [longosTermos, longosAcessos, longosOutras],
   negativos: [negAcessos, negMapa, negMenu, negAssinar, negVagos],
   antigas: [abasAntigas],

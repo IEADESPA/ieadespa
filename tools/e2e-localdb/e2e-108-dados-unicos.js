@@ -258,7 +258,7 @@ async function parteRotas() {
   console.log("== 8. o cadastro completo: criar e editar ==");
   const pessoas = (quem, corpo) => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token: tok[quem](), corpo });
   const contar = (nome) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Nome = @n", { n: nome });
-  const nova = { nome: "Nova Pessoa Teste E2E108", congregacaoId: VA, gerarMatricula: true, status: "ATIVO" };
+  const nova = { nome: "Nova Pessoa Teste E2E108", congregacaoId: VA, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" };
   r = await pessoas("va", { ...nova, email: "ana.unica@EXAMPLE.org" });
   ok(r.status === 200 && r.body.sucesso === false && r.body.campoRepetido === "email" && r.body.matricula === ID(101) && Number(await contar(nova.nome)) === 0,
     "criar com o e-mail de uma ficha da Vila A: recusa, com a ficha, e nada é gravado", corpoDe(r));
@@ -271,7 +271,7 @@ async function parteRotas() {
   ok(r.body.sucesso === true && Number(await contar(nova.nome)) === 1, "sem repetição: cria", corpoDe(r));
   r = await pessoas("va", { ...nova, email: "outra.nova@example.org" });
   ok(r.body.sucesso === false && r.body.campoRepetido === "nome" && Number(await contar(nova.nome)) === 1, "o mesmo nome de novo, logo depois: recusa (a ficha que acabou de nascer)", corpoDe(r));
-  r = await pessoas("va", { membroId: ID(105), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "91981080105" });
+  r = await pessoas("va", { membroId: ID(105), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "91981080105", situacaoMembro: "CONGREGADO" });
   ok(r.body.sucesso === true && (await escalar(`SELECT Telefone FROM MembroReferencia WHERE MembroId = ${ID(105)}`)) === "91981080105",
     "a ficha antiga de nome repetido continua editável no resto (o nome que não muda não trava)", corpoDe(r));
   r = await pessoas("va", { membroId: ID(103), nome: "Ana Unica Teste E2E108", congregacaoId: VA, status: "ATIVO" });
@@ -279,7 +279,7 @@ async function parteRotas() {
     "editar pondo o nome de outra ficha: recusa e a ficha fica como estava", corpoDe(r));
   // reconferência de 09/12/2026 (N-1): o celular com uma palavra ou com um espaço especial gravava como veio e ganhava no banco a chave "#matrícula", que nunca
   // colide; depois, o mesmo número limpo entrava em outra ficha. Agora todos os caminhos gravam só os números com o DDD (shared/dadosUnicos.js, lerCelular).
-  const novaCom = (nome, telefone) => pessoas("va", { nome, telefone, congregacaoId: VA, gerarMatricula: true, status: "ATIVO" });
+  const novaCom = (nome, telefone) => pessoas("va", { nome, telefone, congregacaoId: VA, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" });
   const telDe = (nome) => escalar("SELECT Telefone FROM MembroReferencia WHERE Nome = @n", { n: nome });
   r = await novaCom("Zeca Zap Teste E2E108", "91 98108-0557 zap");
   ok(r.body.sucesso === true && (await telDe("Zeca Zap Teste E2E108")) === "91981080557", "o celular com uma palavra: grava só os números com o DDD", corpoDe(r));
@@ -296,7 +296,7 @@ async function parteRotas() {
   const chavesIguais = await escalar(`SELECT COUNT(*) FROM MembroReferencia WHERE Nome IN (N'Zeca Zap Teste E2E108', N'Nina Espaco Teste E2E108') AND TelefoneChave = Telefone`);
   ok(Number(chavesIguais) === 2, "o que se grava é a própria chave do banco (TelefoneChave = Telefone)", chavesIguais);
   await q(`UPDATE MembroReferencia SET Telefone = N'ramal 22' WHERE MembroId = ${ID(106)}`);   // um celular de antes da régua
-  r = await pessoas("va", { membroId: ID(106), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "ramal 22", estadoCivil: "CASADO" });
+  r = await pessoas("va", { membroId: ID(106), nome: "Elias Antigo Teste E2E108", congregacaoId: VA, status: "ATIVO", telefone: "ramal 22", situacaoMembro: "CONGREGADO", estadoCivil: "CASADO" });
   ok(r.body.sucesso === true && (await escalar(`SELECT CONCAT(Telefone, '/', EstadoCivil) FROM MembroReferencia WHERE MembroId = ${ID(106)}`)) === "ramal 22/CASADO",
     "a tela antiga reenvia o celular de antes da régua com o mesmo texto: não impede de salvar o resto", corpoDe(r));
 

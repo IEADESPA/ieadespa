@@ -25,6 +25,7 @@ export interface AreasDaGeral {
   readonly fechadas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null; readonly fechadaEm: string | null }[];
 }
 
+export interface QuemEoCargo { readonly nome: string; readonly cargo: string }
 export interface PontoQuePodeVirar {
   readonly id: number;
   readonly nome: string;
@@ -32,6 +33,10 @@ export interface PontoQuePodeVirar {
   readonly bairroId: number | null;
   readonly congregacao: { readonly id: number; readonly nome: string };
   readonly areaId: number | null;
+  /** #284: quem vai com o ponto de culto e deixa o cargo que tem na congregação dele ("Dc. José", "2º secretário (2026)") */
+  readonly deixam: readonly QuemEoCargo[];
+  /** e quem vai com ele e continua dirigente da congregação dele (só o nome) */
+  readonly dirigentes: readonly string[];
 }
 /** o ponto na lista do "Veio de um ponto de culto?" (a congregação nova e a que reabre) */
 export const rotuloPonto = (p: PontoQuePodeVirar) => `Sim: o de ${p.bairro ?? p.nome}, de ${p.congregacao.nome}`;
@@ -48,6 +53,7 @@ export interface NovaCadastrada {
   readonly slug: string;
   readonly area: string;
   readonly membrosDoPonto: number;
+  readonly deixaram: readonly QuemEoCargo[];
   readonly mae: string | null;
 }
 
@@ -83,6 +89,17 @@ export interface AvisosDaArea {
   readonly novas: readonly NovaNaArea[];
   /** a que chega numa mudança de área marcada (r35MuArea, F10b) */
   readonly chegando?: readonly Chegando[];
+}
+
+/** #284: as linhas de quem vai com o ponto de culto que vira congregação e tinha cargo na Mãe: quem deixa o cargo e quem continua dirigente dela. `feito` = depois
+ *  de cadastrar. A pergunta da Expansão diz o mesmo (app/modulos/expansao.js, expCargosDaMae). */
+export function cargosDaMae(mae: string, deixam: readonly QuemEoCargo[], dirigentes: readonly string[], feito = false): { icone: string; forte: string; texto: string }[] {
+  const um = (nomes: readonly string[], singular: string, plural: string) => (new Set(nomes).size === 1 ? singular : plural);
+  const itens = [];
+  if (deixam.length) itens.push({ icone: "pessoas", forte: `${um(deixam.map((x) => x.nome), feito ? "Deixou" : "Deixa", feito ? "Deixaram" : "Deixam")} o cargo em ${mae}:`,
+    texto: `${deixam.map((x) => `${x.nome}, ${x.cargo}`).join("; ")}. O cargo da área ou da Geral continua.` });
+  if (dirigentes.length) itens.push({ icone: "pessoa", forte: `${um(dirigentes, "Continua", "Continuam")} dirigente de ${mae}:`, texto: `${dirigentes.join("; ")}, até outra pessoa ser posta no cargo.` });
+  return itens;
 }
 
 /** "1 congregação" / "12 congregações" */
@@ -194,7 +211,8 @@ export interface FormReabrir {
   /** o lugar de antes, para vir preenchido (a área, só se continua aberta) */
   readonly antes: { readonly areaId: number | null; readonly endereco: string; readonly bairroId: number | null };
 }
-export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string; readonly membrosDoPonto: number }
+export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string; readonly membrosDoPonto: number;
+  readonly deixaram: readonly QuemEoCargo[]; readonly mae: string | null }
 export interface MudancaFeita {
   readonly mudancaId: number;
   readonly aplicada: boolean;

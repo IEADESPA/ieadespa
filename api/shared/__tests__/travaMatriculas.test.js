@@ -87,7 +87,7 @@ describe("a trava em si (shared/matriculaNova.js)", () => {
 });
 
 describe("o \"Cadastrar\" (GestaoPessoas)", () => {
-  const novo = (extra = {}) => ({ nome: "Pessoa Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", gerarMatricula: true, ...extra });
+  const novo = (extra = {}) => ({ nome: "Pessoa Nova", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", dataAdmissao: "2020-01-01", gerarMatricula: true, ...extra });
   beforeEach(() => {
     // a situação no rol conferida no catálogo (acesso parte 3): ATIVO existe e está ativa
     quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));
@@ -316,7 +316,7 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
   });
 
   describe("o \"Cadastrar\" (GestaoPessoas)", () => {
-    const novo = (extra = {}) => ({ nome: "Pessoa Nova Corrida", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", gerarMatricula: true, ...extra });
+    const novo = (extra = {}) => ({ nome: "Pessoa Nova Corrida", congregacaoId: 2, status: "ATIVO", dataNascimento: "2000-01-01", dataAdmissao: "2020-01-01", gerarMatricula: true, ...extra });
     beforeEach(() => {
       mockLiberadas = true;
       quando(/FROM StatusMembro WHERE Sigla = @sigla/, (i) => (i.sigla === "ATIVO" ? [{ Sigla: "ATIVO", Ativa: 1 }] : []));

@@ -645,7 +645,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **Reabrir a congregação fechada (#277, sem migração)**, sobre a base com todas as migrações: `e2e-277-reabrir-congregacao` (quem pode e o lixo; volta com o
   mesmo nome e número, em outra área e outro endereço, sem ninguém de antes; o ponto de culto de onde vem; a inativa de antes da tela de fechar; o
   número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova; duas congregações e uma nova no mesmo instante, seis vezes, sem nenhum
-  500; nunca duas áreas no mesmo dia; nos Totais da área, o dinheiro de antes com a área daquele mês): **308/308**.
+  500; nunca duas áreas no mesmo dia; nos Totais da área, o dinheiro de antes com a área daquele mês; e, desde a #284, o cargo que quem veio do ponto de culto
+  tinha na mãe, que acaba com a trilha, dito antes e na resposta): **312/312**.
+- **O cargo de quem muda com o ponto de culto (#284, sem migração)**, sobre a base com todas as migrações, com e sem o READ_COMMITTED_SNAPSHOT:
+  `e2e-284-cargo-ao-mudar` (o ponto que vira congregação, a emancipação, a transferência com o acesso antigo e a data de entrada): **24/24**.
 - **O acesso por e-mail (#356, migração 519)**, sobre a `cenario-509`: `e2e-356-acesso-por-email` (quem pode enviar, pessoa por pessoa; o que vai no e-mail e o
   que fica no banco; abrir não gasta, criar a senha gasta uma vez; quem fica de fora e por quê; o envio novo cancela o anterior só quando sai; o botão vencido e o e-mail
   trocado; quem tem cargo; a fila, com o limite do minuto, o da hora e o dos comunicados; o que não saiu, com o aviso no sino a quem pediu; o pedido que

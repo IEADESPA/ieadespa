@@ -66,7 +66,8 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.
 - **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral apaga
-  ou troca por uma anterior; se está errada, avise a Geral.
+  ou troca por uma anterior; se está errada, avise a Geral. Quem volta a ser membro em comunhão também precisa da data na
+  ficha: se ela já está lá, continua a mesma; se está vazia, preencha ao mudar a situação.
 - **Transferir de congregação** é em **Membros › Transferências**. Quem está na diretoria da congregação (o vice, os
   secretários e os tesoureiros, também quem começa em 01/01) sai do cargo primeiro: a tela diz qual é o cargo, e quem tira
   é quem cuida da Estrutura. Quem tem cargo da área ou da Geral, só a Secretaria Geral transfere.
@@ -82,7 +83,8 @@ Depois da importação, em **Membros › Cadastrar**, são 5 etapas: **Dados pes
 Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você preenche.
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
-  Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada.
+  Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada. Se não souber a
+  data, confira com a pessoa ou na carta.
 - **O departamento** vem sugerido pela idade; dá para trocar.
 - **O CPF** é conferido enquanto você digita. Se ele já está em outra ficha, o cadastro não segue: abra a ficha que já
   existe. Se aparecer "Parece com quem já tem ficha", confira antes de continuar.

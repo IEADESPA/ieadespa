@@ -120,6 +120,7 @@ async function prova() {
   semAtaque(amb, "o pedido novo");
 
   console.log("== a ficha e a decisão da CLI ==");
+  AGUARDANDO.naMae = { deixam: [{ nome: `Dc. José Teste ${ATAQUE}`, cargo: "2º secretário (2027)" }, { nome: "Ana Teste", cargo: "1º tesoureiro (2027)" }], dirigentes: ["Ev. Caio Teste"] };
   await abrirFicha(amb);
   const ficha = amb.e("expFicha").textContent;
   ok(ficha.includes(APROVADO.nome) && /Parecer da CME: Favorável/.test(ficha), "a ficha: o nome e o parecer da CME", ficha.slice(0, 200));
@@ -138,6 +139,8 @@ async function prova() {
   amb.limparRegistro();
   let pend = amb.g("expEnviarFormAcao")();
   let modal = await amb.responderModal(false);
+  ok(/Deixam o cargo em .*: Dc\. José Teste .*, 2º secretário \(2027\); Ana Teste, 1º tesoureiro \(2027\)\./.test(modal.texto) && /Continua dirigente de .*: Ev\. Caio Teste, até outra pessoa ser posta no cargo\./.test(modal.texto),
+    "a pergunta diz quem deixa o cargo na Mãe e quem continua dirigente dela (#284)", modal.texto.slice(-500));
   await pend; await amb.ocioso();
   ok(modal.aberto && /membros da Extensão passam/.test(modal.texto) && /sessões abertas/.test(modal.texto) && posts(amb, "expansao/decidir").length === 0, "aprovar a emancipação pede confirmação dizendo a consequência — cancelado, nada vai", modal);
   pend = amb.g("expEnviarFormAcao")();
@@ -344,7 +347,7 @@ const MUTACOES = [
   ["deixar o duplo clique gravar duas vezes", ["  if (expOcupado) { expMensagem(alvoMsg, \"Aguarde: a gravação anterior ainda está em andamento.\"); return null; }", ""]],
   ["esquecer o pedido no ato", ["const corpo = { pedidoId: Number(expFicha.pedidoId) };", "const corpo = {};"]],
   ["mandar a urgência como texto", ["corpo[c.id] = c.tipo === \"check\" ? !!el.checked : String(el.value || \"\").trim();", "corpo[c.id] = String(el.value || \"\").trim();"]],
-  ["atos sem volta sem confirmar", ["    try { sim = await confirmarAcao(pergunta, \"Confirmar\"); } finally { expConfirmando = false; }", "    try { sim = true; } finally { expConfirmando = false; }"]],
+  ["atos sem volta sem confirmar", ["    try { sim = await confirmarAcao(pergunta, \"Confirmar\", true); } finally { expConfirmando = false; }", "    try { sim = true; } finally { expConfirmando = false; }"]],
   ["mostrar todas as reuniões", ["const validas = expReunioes.filter((s) => !desde || s.data >= desde);", "const validas = expReunioes;"]],
   ["recusa fora do formulário", ["expMensagem(\"expMsgForm\", msg);\n    const el = expEl(\"expMsgForm\");", "expMensagem(\"expMsgFicha\", msg);\n    const el = expEl(\"expMsgForm\");"]],
   ["a resposta da ficha anterior na nova", ["  if (ficha !== expPedidoFicha) {\n    // trocou", "  if (false) {\n    // trocou"]],

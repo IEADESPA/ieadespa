@@ -212,8 +212,20 @@ async function principal() {
   await q("UPDATE Congregacoes SET Cep = N'68515-111', Telefone = N'(94) 98888-0000', Horarios = N'Dom 19h' WHERE CongregacaoId = @c", { c: c[AC] });
   r = await I("geral", "POST", "juntar", c[AC], { recebeId: c[RC], em: hoje, senha: SENHA });
   ok(r.status === 201 && r.body.aplicada === true, "fecha de novo", JSON.stringify(r.body));
+  // #284: quem vem do ponto tem cargo na mãe; quem é dela e não vem do ponto também tem
+  const VICE = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Vice-dirigente'"), SECR = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = N'Secretário'");
+  for (const [cg, m] of [[VICE, M.ponto], [SECR, M.paulo]]) await q("INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@d, 1, N'CONGREGACAO', @e, @m, @i, @f)",
+    { d: cg, e: c[RC], m, i: `${ano}-01-01`, f: `${ano}-12-31` });
+  r = await I("geral", "GET", "reabrir", c[AC]);
+  const noForm = (r.body.pontos || []).find((p) => p.id === ponto);
+  ok(noForm && noForm.deixam.length === 1 && /Pedro do Ponto E2E277/.test(noForm.deixam[0].nome) && /^Vice-dirigente/.test(noForm.deixam[0].cargo), "o formulário diz quem deixa o cargo na mãe (#284)", JSON.stringify(noForm || r.body));
   r = await I("geral", "POST", "reabrir", c[AC], { ...pedido, pontoId: ponto });
   ok(r.status === 200 && r.body.numero === n[AC] && r.body.membrosDoPonto === 1, "reabre com o ponto de culto: 1 membro", JSON.stringify(r.body));
+  ok(r.body.mae === RC && r.body.deixaram.length === 1 && /Pedro do Ponto E2E277/.test(r.body.deixaram[0].nome), "a resposta diz quem deixou o cargo, e onde (#284)", JSON.stringify(r.body));
+  const fimDe = (m) => um("SELECT MandatoId, CONVERT(char(10), EncerradoEm, 23) AS Fim, Motivo, EncerradoPor FROM EstruturaMandatos WHERE MembroId = @m AND EscopoTipo = N'CONGREGACAO' AND EscopoId = @e", { m, e: c[RC] });
+  const saiuDele = await fimDe(M.ponto), ficouDele = await fimDe(M.paulo);
+  ok(saiuDele.Fim === hoje && saiuDele.Motivo === "TIRADO" && saiuDele.EncerradoPor === M.joao && ficouDele.Fim === null, "o cargo na mãe acaba só para quem veio do ponto (#284)", JSON.stringify([saiuDele, ficouDele]));
+  ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'EstruturaMandatos' AND RegistroId = CAST(@i AS NVARCHAR(40)) AND DadosDepois LIKE N'%ponto de culto%'", { i: saiuDele.MandatoId }) === 1, "com a trilha e o porquê");
   g = await um("SELECT Cep, Telefone, Horarios FROM Congregacoes WHERE CongregacaoId = @c", { c: c[AC] });
   ok(g.Cep === "68515-111" && g.Telefone === "(94) 98888-0000" && g.Horarios === "Dom 19h", "no mesmo endereço, o CEP, o telefone e o horário ficam", JSON.stringify(g));
   const pt = await um("SELECT CAST(Ativa AS INT) AS Ativa, CongregacaoEmancipadaId AS Virou FROM ExtensoesTenda WHERE ExtensaoId = @p", { p: ponto });

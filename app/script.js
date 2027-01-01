@@ -150,12 +150,12 @@ function fecharModal() {
   document.getElementById("modalCaixa").innerHTML = "";
 }
 
-// Promise<boolean> — true se confirmou.
-function confirmarAcao(mensagem, tituloBotao) {
+// Promise<boolean> — true se confirmou. `emParagrafos`: a pergunta tem quebras de linha que valem.
+function confirmarAcao(mensagem, tituloBotao, emParagrafos) {
   return new Promise(resolve => {
     const caixa = document.getElementById("modalCaixa");
     caixa.innerHTML = `
-      <p>${escaparHtmlEbd(mensagem)}</p>
+      <p${emParagrafos ? ' class="modal-paragrafos"' : ""}>${escaparHtmlEbd(mensagem)}</p>
       <div class="modal-acoes">
         <button class="btn-confirmar btn-secundario" id="modalCancelar">Cancelar</button>
         <button class="btn-confirmar btn-perigo" id="modalConfirmar">${escaparHtmlEbd(tituloBotao || "Confirmar")}</button>

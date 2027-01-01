@@ -211,7 +211,7 @@ async function principal() {
   const tDir = await entrar(ID.dirigente);
   let n = 0;
   const cadastrar = (token, congregacaoId) => chamarRota("GestaoPessoas/index.js", { metodo: "POST", token,
-    corpo: { nome: `Pessoa Nova ${++n} E2E303`, congregacaoId, gerarMatricula: true, status: "ATIVO" } });
+    corpo: { nome: `Pessoa Nova ${++n} E2E303`, congregacaoId, gerarMatricula: true, status: "ATIVO", dataAdmissao: "2020-01-01" } });
   for (const [quem, token] of [["o dirigente", tDir]]) {
     const r = await cadastrar(token, cong);
     ok((r.status === 200 || r.status === 201) && r.body && r.body.sucesso !== false, `${quem} da congregação cadastra uma pessoa nela`, `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);

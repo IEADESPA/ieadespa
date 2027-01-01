@@ -22,6 +22,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   no repasse**.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+- **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A
+  congregação volta com o mesmo nome e o mesmo número, e pode voltar em outro endereço e em outra área. Ela volta sem os membros de antes,
+  que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.
+- **Totais da área pelo mês (#277):** quando uma congregação reabre em outra área ou muda de área, o dinheiro dos meses de antes continua
+  com a área em que ela estava. O pastor da área nova vê só a partir do mês em que ela chegou.
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.

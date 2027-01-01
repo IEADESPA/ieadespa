@@ -58,8 +58,9 @@ function partesDosRepasses(repasses) {
 /** a espécie de cada repasse aceito de UMA congregação, com as folhas como estão hoje (#367; centavos). eventos: [{ repasse, em, especie, entregue }] (o
  *  aceite: a espécie das folhas no recibo e a contada) e [{ repasse, em, muda }] (a folha dele corrigida depois: quanto a espécie mudou, com o sinal).
  *  Devolve Map repasse → { ficou, aMais, falta }:
- *  - ficou: a que ela guardou. A correção para mais (ou de Pix para espécie) aumenta: esse dinheiro não chegou à Geral;
- *  - aMais: a que ela trouxe além das folhas dele (do que tinha ficado antes);
+ *  - ficou: a que ela guardou. A correção para mais (ou de Pix para espécie) aumenta: esse dinheiro não chegou à Geral, a não ser o que ela já tinha
+ *    trazido a mais nele;
+ *  - aMais: a que ela trouxe além das folhas dele (do que tinha ficado antes). Um repasse nunca tem os dois;
  *  - falta: a que a Geral recebeu e as folhas já não dizem (a correção para menos, depois de tirar do que ficou no MESMO repasse). O guardado noutro
  *    repasse não a esconde; quem a acerta é um repasse aceito depois dela, em que ela entrega a menos */
 function especieDosRepasses(eventos) {
@@ -76,6 +77,8 @@ function especieDosRepasses(eventos) {
     if (e.muda > 0) x.ficou += tirar(x, "falta", e.muda);
     else x.falta += tirar(x, "ficou", -e.muda);
   }
+  // o que ela trouxe a mais cobre a correção para mais do mesmo repasse; só no fim, para a correção desfeita voltar tudo como estava
+  for (const x of mapa.values()) { const trazido = Math.min(x.ficou, x.aMais); x.ficou -= trazido; x.aMais -= trazido; }
   return mapa;
 }
 

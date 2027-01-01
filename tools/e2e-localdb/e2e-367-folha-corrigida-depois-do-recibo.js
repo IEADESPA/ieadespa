@@ -4,7 +4,8 @@
 // O Conselho Fiscal fecha janeiro, reabre, a Tesouraria Geral corrige as folhas que já tinham recibo e o Conselho fecha de novo: tudo pela porta da frente,
 // nenhum UPDATE na tabela. A cada correção, "ficou na congregação" (no extrato) e "a entregar" batem com as folhas novas, em todas as telas.
 // Janeiro de Vila Nova: o 1º repasse, R$ 1.000,00 em espécie, tudo guardado com ela; o 2º, R$ 800,00 em espécie, tudo entregue, e um Pix de R$ 1.500,00.
-//   caixa dela na Geral: 1.500,00 + 800,00 − 60% de 3.300,00 = 320,00. Dados de mentira.
+//   caixa dela na Geral: 1.500,00 + 800,00 − 60% de 3.300,00 = 320,00.
+// A Central trouxe a mais no 2º repasse (a folha de 100,00 digitada como 80,00, com os 100,00 trazidos): corrigida, não "ficou" nada nele. Dados de mentira.
 const RELOGIO = require("./relogio");
 RELOGIO.fixar("2026-12-30T15:00:00Z");
 const L = require("./lib");
@@ -50,21 +51,21 @@ async function reabrirJaneiro(motivo) {
   return certo(await POST(HF, "ministerio", paulo, { id, data: hojeBr().split("-").reverse().join("/") }), 201);
 }
 const ficouDaLinha = (l) => { const m = /ficou na congregação R\$\s([\d.]+),(\d\d)/.exec(l.detalhe); return m ? Number(m[1].replace(/\./g, "")) * 100 + Number(m[2]) : 0; };
-/** os números de Vila Nova em todas as telas, quanto ficou em cada recibo (o extrato) e a conta inteira direto do banco: o que as folhas dizem em espécie é
- *  o que foi entregue, mais o que ficou, mais o que falta entregar */
-async function numeros(onde, { caixa, aEntregar, ficou }) {
-  const e = certo(await GET(HS, "", local, {})).congregacao, g = certo(await GET(HS, "", geral, { congregacao: VILA_NOVA })).congregacao;
-  const daArea = certo(await GET(HS, "", area, {})).lista.find((x) => x.id === VILA_NOVA), p = certo(await GET(HR, "", local));
-  const r = certo(await GET(HR, "area", area)).congregacoes.find((x) => x.id === VILA_NOVA);
+/** os números da congregação (Vila Nova, se não disser) em todas as telas, quanto ficou em cada recibo (o extrato) e a conta inteira direto do banco: o que as folhas dizem em espécie é
+ *  o que foi entregue, mais o que ficou, mais o que falta entregar (menos o que ela trouxe a mais) */
+async function numeros(onde, { caixa, aEntregar, ficou, aMais = 0 }, [id, quem] = [VILA_NOVA, local]) {
+  const e = certo(await GET(HS, "", quem, {})).congregacao, g = certo(await GET(HS, "", geral, { congregacao: id })).congregacao;
+  const daArea = certo(await GET(HS, "", area, {})).lista.find((x) => x.id === id), p = certo(await GET(HR, "", quem));
+  const r = certo(await GET(HR, "area", area)).congregacoes.find((x) => x.id === id);
   const vistos = { caixa: [e.naGeral, g.naGeral, daArea.naGeral, p.naGeral], aEntregar: [e.comEla, g.comEla, daArea.comEla, p.comEla, r.comEla],
     ficou: [e, g].map((x) => x.linhas.filter((l) => l.tipo === "especie").map(ficouDaLinha)) };
   const esperado = ficou.map(c).join();
   ok(vistos.caixa.every((x) => x === c(caixa)) && vistos.aEntregar.every((x) => x === c(aEntregar)) && vistos.ficou.every((x) => x.join() === esperado),
     `${onde}: caixa ${caixa.toFixed(2)}, a entregar ${aEntregar.toFixed(2)}, ficou ${ficou.map((x) => x.toFixed(2)).join(" e ")}`, vistos);
-  const banco = await um(`SELECT (SELECT SUM(Valor + ISNULL(Voluntaria, 0)) FROM FinLancamentos WHERE CongregacaoId = ${VILA_NOVA} AND Forma = 'ESPECIE') AS Folhas,
-    (SELECT SUM(Entregue) FROM FinRepasses WHERE CongregacaoId = ${VILA_NOVA} AND Situacao = 'ACEITO') AS Entregue`);
+  const banco = await um(`SELECT (SELECT SUM(Valor + ISNULL(Voluntaria, 0)) FROM FinLancamentos WHERE CongregacaoId = ${id} AND Forma = 'ESPECIE') AS Folhas,
+    (SELECT SUM(Entregue) FROM FinRepasses WHERE CongregacaoId = ${id} AND Situacao = 'ACEITO') AS Entregue`);
   const somaFicou = vistos.ficou[0].reduce((t, x) => t + x, 0);
-  ok(c(banco.Folhas) === c(banco.Entregue) + somaFicou + e.comEla, `   e a conta fecha com as folhas: ${Number(banco.Folhas).toFixed(2)} em espécie`, { banco, somaFicou, aEntregar: e.comEla });
+  ok(c(banco.Folhas) === c(banco.Entregue) + somaFicou + e.comEla - c(aMais), `   e a conta fecha com as folhas: ${Number(banco.Folhas).toFixed(2)} em espécie`, { banco, somaFicou, aEntregar: e.comEla });
 }
 const recibos = async () => JSON.stringify(await q("SELECT * FROM FinRepasses ORDER BY RepasseId"));
 
@@ -90,9 +91,12 @@ const recibos = async () => JSON.stringify(await q("SELECT * FROM FinRepasses OR
   await repasse(local, VILA_NOVA, "2027-01-10", [folhaNova(70051, "1.000,00")], { leva: "0,00", ultimo: false });
   irPara("2027-01-31T15:00:00Z", "31/01: o 2º, tudo entregue, e a Central");
   await repasse(local, VILA_NOVA, "2027-01-31", [folhaNova(70052, "800,00"), folhaNova(70053, "1.500,00", "PIX")], { leva: "800,00", ultimo: true });
-  await repasse(central, CENTRAL, "2027-01-31", [folhaNova(70101, "300,00")], { leva: "200,00", ultimo: true });
+  await repasse(central, CENTRAL, "2027-01-31", [folhaNova(70101, "300,00")], { leva: "200,00", ultimo: false });
+  await repasse(central, CENTRAL, "2027-01-31", [folhaNova(70102, "80,00")], { leva: "100,00", ultimo: true });
   const antes = { caixa: 320, aEntregar: 0, ficou: [1000, 0] };
   await numeros("janeiro com os dois recibos", antes);
+  // 200,00 + 100,00 − 60% de 380,00
+  await numeros("a Central, que trouxe 20,00 a mais no 2º", { caixa: 72, aEntregar: 0, ficou: [100, 0], aMais: 20 }, [CENTRAL, central]);
 
   irPara("2027-02-17T15:00:00Z", "17/02: o Conselho confere e fecha janeiro");
   const fechou = await fecharJaneiro(true);
@@ -129,6 +133,14 @@ const recibos = async () => JSON.stringify(await q("SELECT * FROM FinRepasses OR
   await numeros("trocar o tipo e o nome, sem mexer no dinheiro: nada muda", { caixa: 320, aEntregar: -100, ficou: [900, 0] });
   await corrigir(70052, "650,00", "ESPECIE", { tipo: "DIZIMO", voluntaria: "50,00", pessoa: { nome: "Fulano Teste" } });
   await numeros("650,00 do dízimo e 50,00 da voluntária são os mesmos 700,00", { caixa: 320, aEntregar: -100, ficou: [900, 0] });
+
+  console.log("== para mais, no repasse em que ela trouxe a mais ==");
+  await corrigir(70102, "90,00");
+  await numeros("a Central: a folha de 80,00 era de 90,00, e ela trouxe 100,00: não ficou nada", { caixa: 72, aEntregar: 0, ficou: [100, 0], aMais: 10 }, [CENTRAL, central]);
+  await corrigir(70102, "130,00");
+  await numeros("a Central: era de 130,00, ficaram 30,00", { caixa: 72, aEntregar: 0, ficou: [100, 30] }, [CENTRAL, central]);
+  await corrigir(70102, "100,00");
+  await numeros("a Central: era de 100,00, o que ela trouxe", { caixa: 72, aEntregar: 0, ficou: [100, 0] }, [CENTRAL, central]);
   ok((await recibos()) === dados, "nenhum recibo dado mudou");
 
   console.log("== o novo fechamento: a parte da Geral se acerta, os dois números não mudam ==");
@@ -160,7 +172,6 @@ const recibos = async () => JSON.stringify(await q("SELECT * FROM FinRepasses OR
   // 900,00 + 800,00 + 1.500,00 = 3.200,00; 60% = 1.920,00: saem 60,00
   await numeros("no fim", { caixa: 400, aEntregar: 0, ficou: [900, 100, 0] });
 
-  const outra = certo(await GET(HS, "", geral, { congregacao: CENTRAL })).congregacao;
-  ok(outra.naGeral === c(20) && outra.comEla === 0 && ficouDaLinha(outra.linhas.find((l) => l.tipo === "especie")) === c(100), "a Central não mudou: 200,00 − 180,00, com 100,00 que ficaram", outra);
+  await numeros("a Central no fim: 300,00 − 60% de 400,00, com os 100,00 do 1º repasse", { caixa: 60, aEntregar: 0, ficou: [100, 0] }, [CENTRAL, central]);
   fim("e2e-367 (a folha corrigida depois do recibo)");
 })().catch((erro) => { console.error("ERRO", erro); ok(false, "o roteiro parou no meio", erro.message); fim("e2e-367 (a folha corrigida depois do recibo)"); });

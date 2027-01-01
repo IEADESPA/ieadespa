@@ -269,6 +269,16 @@ describe("o dinheiro que fica com a congregação (#354): fora das contas, sem s
       expect(conta(0, aceite(1, 800, 800), corrigida(1, -100), corrigida(1, 100))).toEqual([[0], 0]);
       expect(conta(0, aceite(1, 1000, 0), aceite(2, 500, 700), corrigida(2, 100), corrigida(2, -100))).toEqual([[1000, 0], 0]);
     });
+    test("no repasse em que ela trouxe a mais, a correção para mais só diz \"ficou\" no que passar do que foi trazido", () => {
+      // a folha de 1.000 digitada como 800, com os 1.000 trazidos: corrigida, não ficou nada
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 200))).toEqual([[0], 0]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 100))).toEqual([[0], -100]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 500))).toEqual([[300], 0]);
+      // o que ela trouxe a mais era do guardado noutro repasse, e a correção se desfaz
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 800, 1000), corrigida(2, 200))).toEqual([[1000, 0], 0]);
+      expect(conta(0, aceite(1, 1000, 0), aceite(2, 800, 1000), corrigida(2, 200), corrigida(2, -200))).toEqual([[1000, 0], 0]);
+      expect(conta(0, aceite(1, 800, 1000), corrigida(1, 200), corrigida(1, -300))).toEqual([[0], -300]);
+    });
     test("a ordem é a do dia, não a da lista", () => {
       const [a, b, d] = [aceite(1, 800, 800), corrigida(1, -100), aceite(2, 300, 200)];
       const r = s.especieDosRepasses([d, b, a]);

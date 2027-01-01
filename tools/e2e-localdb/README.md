@@ -617,8 +617,8 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   despesa comum; o `e2e-207` e o `e2e-209`, a contar só a espécie sem recibo.
 - **A folha corrigida depois do recibo (#367, 01/01/2027; sem migração)**, sobre a `cenario-200`: `e2e-367-folha-corrigida-depois-do-recibo` (tudo pelas
   rotas: o mês fecha, o Conselho Fiscal o reabre, a Geral corrige para mais, para menos e entre Pix e espécie, e o mês fecha de novo, duas vezes; o dinheiro
-  guardado de outro repasse não esconde o "falta acertar"; o repasse seguinte acerta; em cinco telas e na conta direta das folhas): **43/43**; no código de
-  antes, 11/43.
+  guardado de outro repasse não esconde o "falta acertar"; o repasse seguinte acerta; em cinco telas e na conta direta das folhas; no repasse em que ela trouxe a mais, só
+  "fica" o que passar do que foi trazido): **52/52**.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
   estorno, o comprovante e o mês fechado; o contador, separado; a outra entrada escrita "Saldo anterior", o aviso do saldo antigo, o estorno que deixa

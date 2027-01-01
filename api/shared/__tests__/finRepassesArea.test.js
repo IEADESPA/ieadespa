@@ -52,4 +52,8 @@ test("#354: quanto ficou com ela nos repasses do mês (só informação) e quant
   // #367: a folha de Betel corrigida para mais depois do recibo aumenta o que ficou com ela naquele mês
   const mais = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }], { ...especie, correcoes: [{ CongregacaoId: 1, RepasseId: 12, RegistradoEm: d("2027-02-05"), Muda: 20000 }] });
   expect((await area(mais, {})).congregacoes.map((x) => [x.ficouNoMes, x.comEla])).toEqual([[290000, 120000], [0, 0]]);
+  // e a do repasse em que ela trouxe a mais (900,00 nas folhas, 950,00 no recibo), corrigida para 950,00, não diz que ficou
+  const trouxeAMais = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }], { resumo: especie.resumo, aceites: [aceite(2, 21, "2027-01-01", 900, 950)],
+    correcoes: [{ CongregacaoId: 2, RepasseId: 21, RegistradoEm: d("2027-02-05"), Muda: 5000 }] });
+  expect((await area(trouxeAMais, {})).congregacoes[1]).toMatchObject({ ficouNoMes: 0, comEla: 0 });
 });

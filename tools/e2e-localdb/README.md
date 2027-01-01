@@ -639,4 +639,5 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   valendo; o aviso no sino, um por mês; a volta): **30/30**. No código de antes, 6 falham e o roteiro para no aviso, que não existe.
 - **Reabrir a congregação fechada (#277, sem migração)**, sobre a base com todas as migrações: `e2e-277-reabrir-congregacao` (quem pode e o lixo; volta com o
   mesmo nome e número, em outra área e outro endereço, sem ninguém de antes; o ponto de culto de onde vem; a inativa de antes da tela de fechar; o
-  número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova): **290/290**.
+  número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova; duas congregações e uma nova no mesmo instante, seis vezes, sem nenhum
+  500; nunca duas áreas no mesmo dia; nos Totais da área, o dinheiro de antes com a área daquele mês): **308/308**.

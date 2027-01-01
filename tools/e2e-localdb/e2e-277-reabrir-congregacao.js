@@ -253,11 +253,11 @@ async function principal() {
   const cargoPastor = await escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = N'AREA' AND Nome = N'Pastor de área' AND Ativo = 1");
   for (const [m, a] of [[M.pastor1, R1], [M.pastor2, R2]]) await q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@c, 1, N'AREA', @a, @m, '2027-01-01', '2027-12-31');
     INSERT INTO EstruturaTermos (MandatoId, Ano, Codigo, AceitoEm, AceitoComo, Texto, Resumo) VALUES (SCOPE_IDENTITY(), 2027, @k, '2027-01-01T12:00:00', N'PESSOA', N'termo', REPLICATE('0', 64))`,
-  { c: cargoPastor, a, m, k: `E2E277-${m}` });
+  { c: cargoPastor, a, m, k: `R${m}` });
   const tipo = await escalar("SELECT TOP 1 TipoId FROM FinDespesaTipos WHERE Ativo = 1 ORDER BY TipoId");
   const paga = (valor, mes) => q(`INSERT INTO FinDespesas (CongregacaoId, TipoId, Detalhe, Valor, Dia, Mes, QuemPaga, CriadoPor, Situacao, Jeito, DecididoPor, DecididoEm, PagoPor, PagoEm, PagoDia, PagoDe)
-    VALUES (@c, @t, N'Conta E2E277', @v, DATEADD(DAY, 9, @mes), @mes, N'GERAL', @m, N'PAGA', N'COMUM', @m, SYSUTCDATETIME(), @m, SYSUTCDATETIME(), DATEADD(DAY, 9, @mes), N'CONTA_GERAL')`,
-  { c: c[TO], t: tipo, v: valor, mes, m: M.joao });
+    VALUES (@c, @t, N'Conta E2E277', CAST(@v AS DECIMAL(12, 2)), DATEADD(DAY, 9, @mes), @mes, N'GERAL', @m, N'PAGA', N'COMUM', @m, SYSUTCDATETIME(), @m, SYSUTCDATETIME(), DATEADD(DAY, 9, @mes), N'CONTA_GERAL')`,
+  { c: c[TO], t: tipo, v: String(valor), mes, m: M.joao });
   const { lerAcessoDoCargo } = require(path.join(L.API, "shared/acessoPeloCargo.js"));
   // a linha dela nos Totais da área do pastor: o que saiu, em centavos; undefined: não aparece
   const totais = async (m, mes) => {

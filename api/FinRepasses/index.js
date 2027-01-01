@@ -1,9 +1,9 @@
 // FinRepasses (FASE 10, Financeiro, parte 5, 02/12/2026) — O REPASSE E O RECIBO DO REPASSE (migração 207; regra em shared/finRepasses.js, consultas
 // em shared/finRepassesDb.js). Tela aprovada: rodada 27, "r27-repasse", opção 1 (versão única).
 //  GET  financeiro/repasses?congregacaoId=            (financeiro, no escopo) os repasses do mês da congregação, o que espera a Geral (com os passos)
-//                                                     ou o próximo a mandar, o saldo na Geral e a espécie com ela; a de quem tem uma só vem sozinha
+//                                                     ou o próximo a mandar, o saldo na Geral e a espécie a entregar; a de quem tem uma só vem sozinha
 //  GET  financeiro/repasses/area                      (financeiro, no escopo) a área acompanha: cada congregação, como repassa, quantos repasses, o
-//                                                     relatório do mês, o recebido no mês e a espécie com ela
+//                                                     relatório do mês, o recebido no mês, quanto ficou com ela e a espécie a entregar
 //  GET  financeiro/repasses/recibo?id=                (financeiro, no escopo) o recibo do repasse aceito, com o QR
 //  POST financeiro/repasses/mandar  {congregacaoId, vaiLevar, ultimo}   (a congregação, ou a Geral por ela) manda o repasse para a Geral conferir
 //  POST financeiro/repasses/aceitar {id, entregue}    (só a Tesouraria Geral) aceita, com a espécie contada na hora, e dá o recibo; o último do mês

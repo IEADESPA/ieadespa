@@ -88,7 +88,7 @@
       <h2>{C} · {R.periodo}</h2>
       <div class="lc"><Bola n={1} estado="ok" tam={22} /><div class="lc-txt"><strong>Lançado</strong><span>Pix {reais(R.pix)} · espécie {reais(R.especie)}</span></div><span class="v">{emReais(R.lancado)}</span></div>
       <div class="lc"><Bola n={2} estado="ok" tam={22} /><div class="lc-txt"><strong>Pix: {R.nPix} {R.nPix === 1 ? "lançado" : "lançados"}</strong><span>confira no extrato da conta geral</span></div><span class="v verde">{reais(R.pix)}</span></div>
-      <div class="lc"><Bola n={3} estado="ok" tam={22} /><div class="lc-txt"><strong>Espécie: {quemTrouxe ? `${quemTrouxe} entregou` : "entregue"}</strong><span>{esp.bate ? "bate com o lançado" : `ficam ${reais(esp.fica)} com ${C}`}</span></div>{@render campoEspecie(92, false)}</div>
+      <div class="lc"><Bola n={3} estado="ok" tam={22} /><div class="lc-txt"><strong>Espécie: {quemTrouxe ? `${quemTrouxe} entregou` : "entregue"}</strong><span>{esp.bate ? "bate com o lançado" : esp.fica < 0 ? `${reais(-esp.fica)} a mais, do que tinha ficado` : `ficam ${reais(esp.fica)} com ${C}`}</span></div>{@render campoEspecie(92, false)}</div>
       <div class="lc"><Bola n={4} estado="agora" tam={22} /><div class="lc-txt"><strong>Recebido neste repasse</strong><span>recibo {reciboCurto(R.reciboPrevisto)} · uma via, com o QR</span></div><span class="v grande">{emReais(rec)}</span></div>
     </section>
     {#if f}
@@ -130,7 +130,8 @@
         <Passo n={3} estado="ok" titulo="A espécie: contada na hora" sub="o caixa conta o que {R.mandadoPor ?? C} trouxe e digita">
           <Conta alt={esp.fica ? 28 : 30} linhas={[{ op: "", rotulo: "Lançado em espécie", valor: R.especie },
             { op: "−", rotulo: `${quemTrouxe || C} entregou (contado agora)`, campo: campoGrande },
-            { op: "=", rotulo: esp.bate ? `Bate: nada fica com ${C}` : `Fica com ${C}, em espécie`, valor: esp.fica, cor: esp.bate ? "verde" : "ouro" }]} />
+            { op: "=", rotulo: esp.bate ? `Bate: nada fica com ${C}` : esp.fica < 0 ? `A mais: do que tinha ficado com ${C}` : `Fica com ${C}, em espécie`, valor: Math.abs(esp.fica), cor: esp.bate ? "verde" : "ouro" }]} />
+          {#if ent !== null && esp.fica > 0}<span class="nota">O recibo diz quanto ficou. Não é dívida: o gasto desse dinheiro não se lança, e a parte da Geral continua sobre tudo o que entrou.</span>{/if}
         </Passo>
       </div>
       <div class="col">

@@ -144,7 +144,7 @@ describe("os números do alto", () => {
       { nome: "Canaã", naGeral: c(32682), comEla: c(1910) }];
     expect(s.numerosDaArea(itens, "As 12")).toEqual([
       { valor: c(41660), rotulo: "É das 12, na Geral", sub: "o que cada uma tem lá", tom: "" },
-      { valor: c(2700), rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
+      { valor: c(2700), rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
       { valor: -c(320), rotulo: "Falta cobrir", sub: "Bela Vista · cobre com a espécie", tom: "verm" }
     ]);
   });
@@ -218,5 +218,29 @@ describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação"
   test("sem despesa (a chamada de antes, sem a lista): o extrato não muda", () => {
     const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [] });
     expect(e.saldo).toBe(c(150));
+  });
+});
+
+describe("o dinheiro que fica com a congregação (#354): fora das contas, sem somar de um mês para o outro", () => {
+  test("a entregar: só a espécie que nenhum recibo recebeu; o que ficou num repasse aceito não volta", () => {
+    // janeiro 10.000 e entregou 8.000; fevereiro 9.000 e entregou 6.300; março 1.200, ainda sem repasse (antes, o sistema dizia 5.900,00)
+    expect(s.aEntregar({ especie: c(20200), entregue: c(14300), semRecibo: c(1200) })).toBe(c(1200));
+    expect(s.aEntregar({ especie: c(19000), entregue: c(14300), semRecibo: 0 })).toBe(0);
+  });
+  test("a entregar: quem entregou a mais (do que tinha ficado) e quem entregou tudo", () => {
+    expect(s.aEntregar({ especie: c(19000), entregue: c(18000), semRecibo: 0 })).toBe(0);
+    expect(s.aEntregar({ especie: c(1000), entregue: c(1000), semRecibo: 0 })).toBe(0);
+  });
+  test("a entregar: a folha corrigida para menos depois de entregue é o que falta acertar (#159)", () => {
+    expect(s.aEntregar({ especie: c(4900), entregue: c(5000), semRecibo: 0 })).toBe(-c(100));
+    expect(s.aEntregar({ especie: c(5200), entregue: c(5000), semRecibo: c(300) })).toBe(c(200));
+  });
+  test("o extrato diz quanto ficou em cada repasse, e o saldo não muda", () => {
+    const entregas = [{ id: 1, dia: "2027-02-02", valor: c(8000), ficou: c(2000), recibo: "2027-0012", quem: "Rute Santos" },
+      { id: 2, dia: "2027-03-02", valor: c(6300), ficou: 0, recibo: "2027-0041", quem: "" }];
+    const e = s.extrato({ pix: [], entregas, partes: [] });
+    expect(e.linhas.map((l) => [l.detalhe, l.detalheLocal, l.saldo])).toEqual([
+      ["recibo 2027-0012 · ficou na congregação R$\u00a02.000,00", "Rute Santos · recibo 2027-0012 · ficou na congregação R$\u00a02.000,00", c(8000)],
+      ["recibo 2027-0041", "recibo 2027-0041", c(14300)]]);
   });
 });

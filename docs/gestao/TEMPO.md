@@ -121,4 +121,6 @@
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
+| 31/12/2026 | #336 | Fechar ou juntar: só entra de novo quem alcança a que fechou, e espera a importação; o cadastro do site confere a congregação ao gravar (a construção e as provas no banco; falta o portão) | 4,0 | ~1,0 | −3,0 |
+| 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |
 | 01/01/2027 | #277 | Reabrir a congregação fechada, com o mesmo número: a tela (30/12) e o servidor com as provas, com os acertos do portão | 4,0 | ~2,2 | −1,8 |

@@ -35,6 +35,16 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.
+- **"Membro desde" (#198):** a data de entrada que já está na ficha só a Secretaria Geral corrige, para mais cedo ou para mais tarde. Antes, a
+  secretaria da congregação e a da área ainda podiam trocar por uma data mais nova. Quem está sem a data continua podendo receber a data
+  verdadeira pela secretaria da congregação.
+- **Abrir uma ficha e voltar não perde mais a busca (#106):** em **Pessoas**, a busca, os filtros, a ordem e a página ficam como estavam quando você
+  volta da ficha. Quem entra em Pessoas pelo menu ou por um aviso do Painel começa com a lista inteira.
+- **A busca acha o nome sem o acento (#106):** em **Pessoas** e na busca do alto (Ctrl K), "josue" agora acha "Josué" e "jose" acha "José".
+- **O cadeado da ficha diz o motivo (#106):** toque no cadeado e aparece por que aquele dado não muda ali. Antes, no celular, o motivo não aparecia.
+- **Cadastro novo: o erro aparece na hora (#106):** em **Cadastrar**, o CPF errado, o celular sem o DDD, o e-mail incompleto e a data no futuro
+  são avisados na própria etapa, e não só no fim, ao salvar. E o e-mail incompleto não entra mais na ficha: sem um e-mail certo, a pessoa não
+  recebe o código para criar a senha.
 
 - **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
   quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o

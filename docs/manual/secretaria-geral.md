@@ -41,7 +41,8 @@ ministério", a sua senha, e pronto.
   e transfira no mesmo dia. Quem tem cargo da área ou da Geral, só a Geral transfere, e o cargo continua.
 - **O pedido de antes do cargo:** se a pessoa ganhou cargo depois do pedido, o aceite também avisa. Tire do cargo e
   aceite, ou recuse o pedido.
-- **"Membro desde":** só a Geral apaga a data que já está na ficha ou põe uma anterior. A vazia, a secretaria preenche.
+- **"Membro desde":** a data que já está na ficha só a Geral corrige ou apaga. A vazia, a secretaria preenche. A carta de mudança
+  sai com a data da ficha: se a data está errada, corrija na ficha antes.
 
 ## Os meses do batismo
 

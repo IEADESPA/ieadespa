@@ -8,11 +8,15 @@ const auth = require("./auth");
 const { ehGeral } = require("./escopoRotas");
 const { secretariaLocalDe } = require("./transferencias");
 const { escolaridadeValida, ESCOLARIDADES, lerCpf, mascararCpf, lerNomeFiliacao } = require("./fichaMembro");
-const { lerCelular } = require("./dadosUnicos");
+const { lerCelular, lerEmail } = require("./dadosUnicos");
 
 const ESTADOS_CIVIS = ["SOLTEIRO", "CASADO", "VIUVO", "DIVORCIADO", "UNIAO_ESTAVEL"];
 const FORMAS_ADMISSAO = ["BATISMO", "CARTA_MUDANCA", "RECONCILIACAO", "ACLAMACAO"];
 const SEXOS = ["M", "F"];
+
+// A data de entrada que já está na ficha: só a Secretaria Geral muda, em toda ficha (#198, decisão dele de 30/12/2026: a data em que a pessoa chegou é um fato;
+// a carta sai com o que está na ficha). A vazia, a secretaria preenche.
+const MSG_DATA_DE_ENTRADA = "Membro desde: a data de entrada que já está na ficha, só a Secretaria Geral corrige. Se está errada, avise a Secretaria Geral.";
 
 // O catálogo dos campos que mudam por aqui. tipo: texto | data | lista | cpf | email | telefone | departamento | endereco.
 // membro: DIRETO (sempre muda sozinho), VAZIO (muda sozinho só se estiver vazio; preenchido = sugere), SUGERIR (sempre sugere), NAO (não é dele mudar).
@@ -31,7 +35,8 @@ const CAMPOS = {
   email: { coluna: "Email", rotulo: "E-mail", tipo: "email", grupo: "Contato", membro: "DIRETO" },
   endereco: { coluna: "Endereco", rotulo: "Endereço", tipo: "endereco", grupo: "Contato", membro: "DIRETO" },
   departamentoId: { coluna: "DepartamentoId", rotulo: "Departamento", tipo: "departamento", grupo: "Na igreja", membro: "NAO" },
-  dataAdmissao: { coluna: "DataAdmissao", rotulo: "Membro desde (admissão)", tipo: "data", grupo: "Na igreja", membro: "SUGERIR", escada: true, proprioNao: true, readmissao: true },
+  dataAdmissao: { coluna: "DataAdmissao", rotulo: "Membro desde (admissão)", tipo: "data", grupo: "Na igreja", membro: "SUGERIR", escada: true, proprioNao: true, readmissao: true,
+    soGeralSePreenchido: true, motivoPreenchido: MSG_DATA_DE_ENTRADA },
   formaAdmissao: { coluna: "FormaAdmissao", rotulo: "Como entrou", tipo: "lista", lista: FORMAS_ADMISSAO, grupo: "Na igreja", membro: "SUGERIR" },
   dataBatismo: { coluna: "DataBatismo", rotulo: "Batismo nas águas", tipo: "data", grupo: "Vida espiritual", membro: "SUGERIR" },
   origem: { coluna: "Origem", rotulo: "Procedência", tipo: "texto", max: 150, grupo: "Vida espiritual", membro: "SUGERIR" },
@@ -72,12 +77,10 @@ function podeAplicarSugestao(visao, congregacaoNome) {
 
 const vazio = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
-// A data de entrada que já está na ficha: fora da Geral, ninguém a apaga nem põe uma anterior (28/12/2026). Preencher a vazia e pôr uma mais tarde, sim.
-const MSG_DATA_DE_ENTRADA = "Membro desde: a data de entrada já está na ficha, e só a Secretaria Geral apaga ou põe uma data anterior.";
-const dataDeEntradaSoDaGeral = (atual, nova) => !vazio(atual) && (vazio(nova) || String(nova).slice(0, 10) < String(atual).slice(0, 10));
+// A mesma régua da data de entrada para quem grava a ficha por inteiro (GestaoPessoas) ou completa o arrolamento: a que já está lá mudou ou sumiu do pedido?
+const dataDeEntradaSoDaGeral = (atual, nova) => !vazio(atual) && (vazio(nova) || String(nova).slice(0, 10) !== String(atual).slice(0, 10));
 
-// A secretaria pode mudar este campo desta pessoa? ctx: { papel, ehProprio, valorAtual, valorNovo, emProcessoDeCargo, temExclusao }. Sem o `valorNovo`, a
-// resposta é se o campo abre. Devolve { pode, motivo }.
+// A secretaria pode mudar este campo desta pessoa? ctx: { papel, ehProprio, valorAtual, emProcessoDeCargo, temExclusao }. Devolve { pode, motivo }.
 function podeSecretariaMudar(chave, ctx) {
   if (!ehCampo(chave)) return { pode: false, motivo: OUTRO_CAMINHO[chave] || "Este campo não muda por aqui." };
   const c = CAMPOS[chave];
@@ -85,9 +88,8 @@ function podeSecretariaMudar(chave, ctx) {
   if (!ctx.papel) return { pode: false, motivo: "Sem acesso a esta ficha." };
   if (c.proprioNao && ctx.ehProprio) return { pode: false, motivo: `Ninguém altera ${c.rotulo.toLowerCase()} do próprio cadastro: peça a outra pessoa da Secretaria.` };
   if (c.soGeral && !geral) return { pode: false, motivo: `${c.rotulo}: só a Secretaria Geral muda.` };
-  if (c.soGeralSePreenchido && !geral && !vazio(ctx.valorAtual)) return { pode: false, motivo: `${c.rotulo} já gravado: só a Secretaria Geral troca.` };
+  if (c.soGeralSePreenchido && !geral && !vazio(ctx.valorAtual)) return { pode: false, motivo: c.motivoPreenchido || `${c.rotulo} já gravado: só a Secretaria Geral troca.` };
   if (c.escada && ctx.emProcessoDeCargo && !geral) return { pode: false, motivo: `Esta pessoa tem um processo de cargo em andamento: ${c.rotulo.toLowerCase()} só a Secretaria Geral altera.` };
-  if (chave === "dataAdmissao" && !geral && ctx.valorNovo !== undefined && dataDeEntradaSoDaGeral(ctx.valorAtual, ctx.valorNovo)) return { pode: false, motivo: MSG_DATA_DE_ENTRADA };
   // (a mensagem não diz "exclusão": quem vê a ficha sem a permissão "disciplina" não fica sabendo do processo por aqui)
   if (c.readmissao && ctx.temExclusao && !geral) return { pode: false, motivo: `${c.rotulo}: nesta ficha, só a Secretaria Geral altera.` };
   return { pode: true, motivo: null };
@@ -109,7 +111,6 @@ function tabelaDePapeis() {
     const travas = [];
     if (c.proprioNao) travas.push("Ninguém muda no próprio cadastro.");
     if (c.escada) travas.push("Com processo de cargo em andamento, só a Secretaria Geral.");
-    if (chave === "dataAdmissao") travas.push("A data que já está na ficha: só a Secretaria Geral apaga ou põe uma anterior.");
     if (c.readmissao) travas.push("Com exclusão julgada, a admissão nova é a readmissão: só a Secretaria Geral.");
     return {
       chave, rotulo: c.rotulo, grupo: c.grupo,
@@ -151,11 +152,7 @@ function validar(chave, valor, hoje) {
     if (chave === "escolaridade" ? !escolaridadeValida(txt) : !c.lista.includes(txt)) return { ok: false, mensagem: `${c.rotulo}: escolha uma opção da lista.` };
     return { ok: true, valor: txt };
   }
-  if (c.tipo === "email") {
-    if (txt === null) return { ok: true, valor: null };
-    if (txt.length > 150 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(txt)) return { ok: false, mensagem: "E-mail inválido." };
-    return { ok: true, valor: txt };
-  }
+  if (c.tipo === "email") return lerEmail(txt);
   // o celular: a régua de todos os caminhos (shared/dadosUnicos.js, lerCelular; reconferência de 09/12/2026): só os números com o DDD, sem o +55 e sem o 0
   if (c.tipo === "telefone") return lerCelular(txt);
   // texto

@@ -907,12 +907,21 @@ async function acessoEmail(largura) {
   await clicar(s.page, botao, "Enviar o acesso a");
   t = await plano(s);
   ok(/Enviado para 2 pessoas/.test(t) && /1 pessoa na fila/.test(t) && /Não saiu 1 pessoa Davi/.test(t) && await visivel(s.page, botao, "Tentar de novo") && await s.page.evaluate(() => document.querySelector(".conteudo").scrollTop) === 0 && posts(s).length === 1 && !posts(s)[0].corpo.matriculas.includes(4103), `${rot}: diz quantos saíram e quantos esperam na fila`, t.slice(0, 500));
-  await foto(s, "8-varias-resultado", largura); await fim(s, `${rot}, várias`);
+  await foto(s, "8-varias-resultado", largura);
+  // o filtro do acesso fica guardado com a lista (#106), mas o do envio sai com ele: a volta mostra todos
+  ok(await clicar(s.page, "#membrosRaiz button", "Voltar para Pessoas"), `${rot}: volta para Pessoas`); await calmo(s.page); await pausa(300);
+  ok(!/acesso=/.test(s.estado.pedidos.filter((p) => p.caminho === "/pessoas" && p.busca.includes("porPagina")).pop().busca) && !(await visivel(s.page, ".pessoas .esc button.botao", "Acesso: ")), `${rot}: depois do envio, a lista volta a mostrar todos`, (await plano(s)).slice(0, 400));
+  await fim(s, `${rot}, várias`);
   s = await abrir("geral", largura, { tela: "pessoas" }, comGente);
   await clicar(s.page, botao, "Enviar o acesso"); await clicar(s.page, ".pessoas .esc button[aria-label]", ""); await pausa(200);
   s.estado.gente = GENTE(); await clicar(s.page, botao, "Cancelar");
   await clicar(s.page, ".pessoas .esc button.botao", "Acesso"); await clicar(s.page, ".pessoas .esc li button, .pessoas .esc [role=option]", "Enviado");
-  ok(/enviado em 02\/10/.test(await plano(s)), `${rot}: o filtro "Enviado" diz o dia`); await foto(s, "9-lista-enviado", largura); await fim(s, `${rot}, o filtro`);
+  ok(/enviado em 02\/10/.test(await plano(s)), `${rot}: o filtro "Enviado" diz o dia`); await foto(s, "9-lista-enviado", largura);
+  ok(await clicar(s.page, largura < 700 ? ".pessoas .cartoes button" : ".pessoas td button.nome", "~Teste"), `${rot}: abre uma ficha com o filtro posto`);
+  if (largura < 700) await s.page.click("#btnVoltarCelular"); else await clicar(s.page, "#trilhaCasca button, #trilhaCasca a", "Pessoas");
+  await calmo(s.page); await pausa(300);
+  ok(/enviado em 02\/10/.test(await plano(s)) && await visivel(s.page, ".pessoas .esc button.botao", "Acesso: "), `${rot}: o filtro do acesso continua ao voltar da ficha (#106)`, (await plano(s)).slice(0, 400));
+  await fim(s, `${rot}, o filtro`);
   // o e-mail que chega (o texto de verdade: api/shared/acessoEmail.js) e o botão dele
   const token = regrasAcesso.gerarToken();
   const email = regrasAcesso.montarEmail({ nome: "Sueli Teste Rocha", matricula: 4104, token, ate: "2026-10-11T15:00:00Z" });
@@ -991,6 +1000,147 @@ async function digitado() {
   }
 }
 
+// ---------------------------------------------------------------- abrir uma ficha e voltar: a lista como estava (#106)
+async function voltarLista(largura) {
+  const rot = `voltar à lista ${largura} (Geral)`, cel = largura < 700;
+  const s = await abrir("geral", largura, { tela: "pessoas" });
+  const campo = "#membrosRaiz .pessoas input[type=search]";
+  const agora = () => s.page.evaluate((c) => ({ busca: (document.querySelector(c) || {}).value, chips: [...document.querySelectorAll("#membrosRaiz .pessoas .esc button.botao")].map((b) => (b.textContent || "").replace(/\s+/g, " ").trim()) }), campo);
+  const ultimo = () => s.estado.pedidos.filter((p) => p.caminho === "/pessoas" && p.busca.includes("porPagina")).pop()?.busca || "";
+  await s.page.type(campo, "Teste"); await pausa(400); await calmo(s.page);
+  await clicar(s.page, ".pessoas .esc button.botao", "Situação"); await clicar(s.page, ".pessoas .esc li button", "Em comunhão");
+  await clicar(s.page, ".pessoas .esc button.botao", "Sede administrativa"); await clicar(s.page, ".pessoas .esc li button", "Vila Nova");
+  const antes = await agora(), pedido = ultimo();
+  ok(antes.busca === "Teste" && /busca=Teste/.test(pedido) && /congregacaoId=7/.test(pedido) && /situacao=EM_COMUNHAO/.test(pedido), `${rot}: a busca e os filtros valem`, [antes, pedido]);
+  ok(await clicar(s.page, cel ? ".pessoas .cartoes button" : ".pessoas td button.nome", "~Bruno"), `${rot}: abre a ficha`);
+  ok(!(await s.page.$(campo)), `${rot}: está na ficha`);
+  if (cel) await s.page.click("#btnVoltarCelular"); else ok(await clicar(s.page, "#trilhaCasca button, #trilhaCasca a", "Pessoas"), `${rot}: toca em Pessoas no caminho do alto`);
+  await calmo(s.page); await pausa(400); await calmo(s.page);
+  const depois = await agora();
+  ok(JSON.stringify(depois) === JSON.stringify(antes), `${rot}: a busca e os filtros continuam na tela`, [antes, depois]);
+  ok(ultimo() === pedido, `${rot}: e a lista pedida é a mesma`, [pedido, ultimo()]);
+  await foto(s, "voltar-lista", largura);
+  // sair do módulo e entrar de novo: a lista inteira
+  await s.page.evaluate(() => entrarModulo("eventos")); await calmo(s.page);
+  await s.page.evaluate(() => entrarModulo("membresia")); await calmo(s.page);
+  await s.page.evaluate(() => abrirMembrosCasca({ tela: "pessoas" })); await calmo(s.page); await pausa(300);
+  ok((await agora()).busca === "" && !/busca=|situacao=/.test(ultimo()), `${rot}: quem entra de novo em Membros começa com a lista inteira`, [await agora(), ultimo()]);
+  await fim(s, rot);
+}
+
+// ---------------------------------------------------------------- a busca guardada vale só ao voltar: pelo menu, pelas pílulas e pelos avisos, a lista começa limpa (#106)
+async function listaLimpa(largura) {
+  const rot = `lista limpa ${largura} (Geral)`, cel = largura < 700, campo = "#membrosRaiz .pessoas input[type=search]", ficha = cel ? ".pessoas .cartoes button" : ".pessoas td button.nome";
+  let s = await abrir("geral", largura, { tela: "pessoas" });
+  const pedidos = (n = 0) => s.estado.pedidos.slice(n).filter((p) => p.caminho === "/pessoas" && p.busca.includes("porPagina")).map((p) => p.busca);
+  const valor = () => s.page.evaluate((c) => (document.querySelector(c) || {}).value, campo);
+  const assenta = async () => { await calmo(s.page); await pausa(400); await calmo(s.page); };
+  const procurar = async () => {
+    await s.page.click(campo, { clickCount: 3 }); await s.page.type(campo, "Bruno"); await assenta();
+    await clicar(s.page, ".pessoas .esc button.botao", "Situação"); await clicar(s.page, ".pessoas .esc li button", "Em comunhão"); await assenta();
+    ok(/busca=Bruno/.test(pedidos().pop()) && /situacao=EM_COMUNHAO/.test(pedidos().pop()), `${rot}: a busca e a situação valem`, pedidos().pop());
+  };
+  const pilulaOuMenu = (nome) => clicar(s.page, cel ? ".pilulas-topo button" : "#membrosMenuRaiz button.item", nome);
+  const limpa = async (n, como) => { await assenta(); const v = pedidos(n), c = await valor(); ok(v.length > 0 && v.every((b) => !/busca=|situacao=|congregacaoId=|acesso=/.test(b) && /pagina=1&/.test(b)) && c === "", `${rot}: ${como}: a lista começa limpa`, [v, c]); };
+  for (const aviso of ["sem CPF no rol", "sem departamento", "no rol este mês"]) {
+    await procurar();
+    ok(await pilulaOuMenu("Painel"), `${rot}: vai ao Painel`); await assenta();
+    if (await visivel(s.page, ".painel button", "Ver todos os avisos")) await clicar(s.page, ".painel button", "Ver todos os avisos");
+    if (await visivel(s.page, ".painel button", "Tudo da Igreja")) await clicar(s.page, ".painel button", "Tudo da Igreja");
+    const n = s.estado.pedidos.length;
+    ok(await clicar(s.page, ".painel button", "~" + aviso), `${rot}: toca no aviso "${aviso}"`);
+    await limpa(n, `pelo aviso "${aviso}"`);
+  }
+  await foto(s, "lista-limpa-aviso", largura);
+  await procurar(); await pilulaOuMenu("Painel"); await assenta();
+  let n = s.estado.pedidos.length;
+  ok(await pilulaOuMenu("Pessoas"), `${rot}: toca em Pessoas`); await limpa(n, cel ? "pela pílula" : "pelo menu");
+  // ir às Saídas (#78) e voltar a Pessoas: a tela delas abre, e a lista começa limpa
+  await procurar();
+  if (cel) await s.page.evaluate(() => abrirMembrosCasca({ tela: "saidas" })); else ok(await pilulaOuMenu("Saídas"), `${rot}: toca em Saídas no menu`);
+  await assenta();
+  ok(pediu(s.estado, "/saidas-do-rol") && !(await s.page.$(campo)) && /saídas (· out|em outubro)/.test(await textoTela(s.page)), `${rot}: as Saídas abrem`, (await textoTela(s.page)).slice(0, 300)); await foto(s, "lista-limpa-saidas", largura);
+  if (cel) { await s.page.click("#btnVoltarCelular"); await assenta(); }
+  n = s.estado.pedidos.length;
+  ok(await pilulaOuMenu("Pessoas"), `${rot}: volta a Pessoas`); await limpa(n, "depois das Saídas");
+  // da ficha: o caminho do alto (ou o ←) volta com a busca; o menu começa de novo; a ficha aberta pela busca do alto não traz a busca velha
+  await procurar(); await clicar(s.page, ficha, "~Bruno"); await assenta();
+  if (!cel) {
+    n = s.estado.pedidos.length; await pilulaOuMenu("Pessoas"); await limpa(n, "da ficha, pelo menu");
+    await procurar(); await clicar(s.page, ficha, "~Bruno"); await assenta();
+  }
+  n = s.estado.pedidos.length;
+  if (cel) await s.page.click("#btnVoltarCelular"); else await clicar(s.page, "#trilhaCasca button, #trilhaCasca a", "Pessoas");
+  await assenta();
+  ok(/busca=Bruno/.test(pedidos(n).pop() || "") && await valor() === "Bruno", `${rot}: ao voltar da ficha, a busca continua`, [pedidos(n), await valor()]);
+  if (!cel) {
+    await pilulaOuMenu("Painel"); await assenta();
+    await s.page.evaluate(() => abrirMembrosCasca({ tela: "ficha", id: 4102 })); await assenta();
+    n = s.estado.pedidos.length; await clicar(s.page, "#trilhaCasca button, #trilhaCasca a", "Pessoas"); await limpa(n, "da ficha que não veio da lista");
+  }
+  await fim(s, rot);
+  // outra pessoa no mesmo aparelho, sem recarregar a página
+  s = await abrir("geral", largura, { tela: "pessoas" });
+  await procurar(); await s.page.type(campo, "xyz");   // sai antes de a busca valer
+  await s.page.evaluate(() => limparSessao()); await pausa(700);
+  n = s.estado.pedidos.length;
+  const outra = PERFIS.local;
+  await s.page.evaluate((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, { authToken: "tok-local-simulado", authNome: outra.authNome, authPermissoes: JSON.stringify(outra.authPermissoes), authMatricula: outra.authMatricula, authNivel: outra.authNivel || "", authGeral: outra.authGeral || "0" });
+  await s.page.evaluate(() => entrarModulo("membresia")); await assenta(); await s.page.evaluate(() => abrirMembrosCasca({ tela: "pessoas" }));
+  await limpa(n, "outra pessoa no mesmo aparelho"); await s.ctx.close();
+  // o envio do acesso cancelado na página 2: a lista de todos volta à página 1
+  s = await abrir("geral", largura, { tela: "pessoas" }, (e) => { e.gente = Array.from({ length: 45 }, (_, i) => pessoa(5001 + i, "Pessoa Teste " + (i + 1))); });
+  await clicar(s.page, ".pessoas button.botao, .pessoas button", "Enviar o acesso"); await assenta();
+  ok(await s.page.evaluate(() => { const b = [...document.querySelectorAll("#membrosRaiz .pessoas button")].find((x) => x.offsetParent && (x.getAttribute("aria-label") === "Próxima página" || x.textContent.trim() === "Próximas")); if (b) b.click(); return !!b; }), `${rot}: vai à página 2 do envio`); await assenta();
+  ok(/pagina=2&/.test(pedidos().pop()) && /acesso=sem/.test(pedidos().pop()), `${rot}: está na página 2 de quem não tem acesso`, pedidos().pop());
+  n = s.estado.pedidos.length; await clicar(s.page, ".pessoas button", "Cancelar"); await limpa(n, "o envio cancelado");
+  await fim(s, `${rot}, o envio`);
+}
+
+// ---------------------------------------------------------------- o cadastro novo: o erro aparece na etapa em que se digita (#106)
+async function cadastroErros(largura) {
+  const rot = `cadastro novo ${largura} (local)`;
+  const s = await abrir("local", largura, { tela: "cadastrar" }, (e) => { e.congs = e.congs.slice(0, 1); });
+  const campo = async (rotulo, valor) => {
+    const h = await s.page.evaluateHandle((t) => [...document.querySelectorAll("#membrosRaiz .cad label")].find((l) => l.textContent.trim().startsWith(t)).control, rotulo);
+    if (/^\d{4}-/.test(valor)) await h.evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, valor);
+    else { await h.evaluate((e) => { e.focus(); e.select(); }); await s.page.keyboard.press("Backspace"); if (valor) await h.type(valor); await h.evaluate((e) => e.blur()); }
+    await pausa(600); await calmo(s.page);
+  };
+  const proximo = () => clicar(s.page, "#membrosRaiz .cad button", "Próximo");
+  const estado = () => s.page.evaluate(() => ({ erro: (document.querySelector("#membrosRaiz .cad .erro[role=alert]") || {}).textContent || "", rotulos: [...document.querySelectorAll("#membrosRaiz .cad label")].map((l) => l.textContent.trim()).join("|") }));
+  const para = async (oQue, frase, etapa) => { await proximo(); const e = await estado(); ok(frase.test(e.erro) && e.rotulos.includes(etapa), `${rot}: ${oQue}: avisa na própria etapa`, e); if (!e.rotulos.includes(etapa)) await clicar(s.page, "#membrosRaiz .cad button", "Voltar"); };
+  await campo("Nome completo", "Lucas Teste Modelo"); await clicar(s.page, "#membrosRaiz .cad button", "Masculino");
+  await campo("Nascimento", "2030-01-01"); await para("nascimento no futuro", /nascimento não pode ser no futuro/, "Nascimento");
+  await campo("Nascimento", "2001-04-09"); await campo("CPF", "111.111.111-11"); await para("CPF inválido", /CPF inválido/, "CPF");
+  await foto(s, "cadastro-cpf", largura);
+  await campo("CPF", ""); await proximo(); await proximo();
+  await campo("Celular", "91 98877"); await para("celular incompleto", /Celular incompleto/, "Celular");
+  await foto(s, "cadastro-celular", largura);
+  await campo("Celular", "91 98877-6655"); await campo("E-mail", "lucas@"); await para("e-mail incompleto", /E-mail incompleto/, "E-mail");
+  await campo("E-mail", "lucas@exemplo.test"); await proximo();
+  await campo("Data de entrada", "2030-01-01"); await para("entrada no futuro", /entrada não pode ser depois de hoje/, "Data de entrada");
+  await campo("Data de entrada", "2020-05-03"); await proximo();
+  ok(await visivel(s.page, "#membrosRaiz .cad button", "Salvar o cadastro"), `${rot}: com tudo certo, chega em Conferir`, await estado());
+  await fim(s, rot);
+}
+
+// ---------------------------------------------------------------- o cadeado da ficha diz o motivo ao tocar (#106): no celular não há o passar o mouse
+async function cadeado(largura) {
+  const rot = `cadeado ${largura} (local)`, MOTIVO = "só a Secretaria Geral muda";
+  const s = await abrir("local", largura, { tela: "ficha", id: 4101, secao: "dados" }, dadosDoMenu);
+  const aVista = () => s.page.evaluate((m) => [...document.querySelectorAll("#membrosRaiz *")].some((x) => !x.children.length && x.offsetParent !== null && x.textContent.trim() === m), MOTIVO);
+  const tocar = () => s.page.evaluate(() => { const b = document.querySelector("#membrosRaiz .trava"); if (b) { b.scrollIntoView({ block: "center" }); b.click(); } return !!b; });
+  ok(await tocar(), `${rot}: o cadeado está na linha do CPF`);
+  await pausa(200);
+  ok(await aVista(), `${rot}: tocar mostra o motivo escrito`);
+  ok(await s.page.evaluate(() => { const r = document.querySelector("#membrosRaiz .trava").getBoundingClientRect(); return r.width >= 36 && r.height >= 36; }), `${rot}: o alvo tem o tamanho do lápis`);
+  await foto(s, "cadeado", largura);
+  await tocar(); await pausa(200);
+  ok(!(await aVista()), `${rot}: tocar de novo esconde`);
+  await fim(s, rot, /conceicao\.teste@exemplo/);   // o e-mail comprido de mentira quebra, e já quebrava
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -998,9 +1148,9 @@ async function digitado() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, acessoEmail };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, acessoEmail, voltarLista, listaLimpa, cadastroErros, cadeado };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista, listaLimpa, cadastroErros, cadeado })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }

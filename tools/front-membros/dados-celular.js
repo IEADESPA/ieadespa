@@ -108,6 +108,7 @@ function responder(estado, metodo, u, corpo) {
       const id = q("congregacaoId");
       return json({ resumo: resumo(id ? estado.congs.filter((c) => String(c.congregacaoId) === id) : estado.congs) });
     }
+    if (q("lista") === "congregacoes") return json({ sucesso: true, congregacoes: estado.congs, matriculasLiberadas: true });
     const mat = q("matricula");
     const PESSOAS_AGORA = PESSOAS.filter((x) => !(estado.excluidas || []).includes(x.membroId));
     const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS_AGORA;
@@ -155,6 +156,8 @@ function responder(estado, metodo, u, corpo) {
       : json({ sucesso: false, mensagem: "Este botão já foi usado ou venceu. Se você já criou a sua senha, entre aqui com a matrícula e a senha. Se não, peça um novo à secretaria." });
   }
   if (p === "/auth/criar-senha") { registra(); return json({ sucesso: true, token: "tok-membro-simulado", nome: "Sueli Teste Rocha", permissoes: [], nivel: null, escopo: null, geral: false, matricula: 4104, termosPendentes: [] }); }
+  // a conferência ao digitar do cadastro novo: o CPF só pela forma (aqui, o de números repetidos é o inválido)
+  if (p === "/cadastro/conferir") { registra(); return json({ sucesso: true, cpf: { situacao: !corpo.cpf ? "SEM_CPF" : /^(\d)\1{10}$/.test(corpo.cpf) ? "INVALIDO" : "LIVRE" }, parecidos: [], repetidos: [], bloqueia: false }); }
   // #341: excluir a ficha que não devia ter entrado (a rota de verdade só responde à Geral; com `semExclusao`, o prazo já passou)
   if (p === "/excluir-fichas") {
     registra();

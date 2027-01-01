@@ -271,9 +271,10 @@ module.exports = async function (context, req) {
       const busca = String(req.query.busca || "").trim().slice(0, 100);
       if (busca) {
         pedido.input("busca", sql.NVarChar(210), `%${escaparLike(busca)}%`);
+        const NOME_SEM_ACENTO = "m.Nome COLLATE Latin1_General_CI_AI";   // "josue" acha "Josué" (#106), como nas outras buscas
         const porNome = /^\d+$/.test(busca)
-          ? "m.Nome LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'"
-          : "m.Nome LIKE @busca ESCAPE '\\'";
+          ? `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\' OR CAST(m.MembroId AS NVARCHAR(12)) LIKE @busca ESCAPE '\\'`
+          : `${NOME_SEM_ACENTO} LIKE @busca ESCAPE '\\'`;
         // v10.1b — procurar pelo CPF (com ou sem pontos): só o número inteiro e certo acha (nunca um pedaço); a pessoa achada vem com o CPF mascarado
         const cpfBusca = ficha.soDigitos(busca);
         if (cpfBusca.length === 11 && ficha.cpfValido(cpfBusca)) {
@@ -631,7 +632,14 @@ module.exports = async function (context, req) {
       return;
     }
     const telefoneGravar = celular.valor;
-    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: email || null, telefone: telefoneGravar });
+    // O e-mail: a régua da ficha campo a campo (#106); o que não muda fica como está, como o celular
+    const emailLido = existia && nivelDoCargo.mesmoEmail(existente.recordset[0].EmailAnterior, email) ? { ok: true, valor: email || null } : dadosUnicos.lerEmail(email);
+    if (!emailLido.ok) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: emailLido.mensagem } };
+      return;
+    }
+    const emailGravar = emailLido.valor;
+    const unicosQueMudam = await dadosUnicosDb.soOQueMuda(() => pool.request(), existia ? membroId : null, { nome, email: emailGravar, telefone: telefoneGravar });
     const repete = await dadosUnicosDb.conferir(pool, usuario, unicosQueMudam, { excluirMembroId: existia ? Number(membroId) : null,
       congregacaoId: auth.idDeRota(congregacaoId) || null, nomeInformado: nome, nascimento: dataNascimento || null });
     if (repete.bloqueia) {
@@ -789,7 +797,7 @@ module.exports = async function (context, req) {
     // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
-      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca por uma anterior: a mesma régua do campo a campo
+      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca: a mesma régua do campo a campo (#198)
       if (dataDeEntradaSoDaGeral(ant.AdmissaoAnterior, dataAdmissao)) {
         context.res = { status: 403, body: { sucesso: false, mensagem: MSG_DATA_DE_ENTRADA } };
         return;
@@ -816,7 +824,7 @@ module.exports = async function (context, req) {
       .input("departamentoId", sql.Int, departamentoId || null)
       .input("cargoMinisterial", sql.NVarChar(30), cargoMinisterial || null)
       .input("telefone", sql.NVarChar(20), telefoneGravar)
-      .input("email", sql.NVarChar(150), email || null)
+      .input("email", sql.NVarChar(150), emailGravar)
       .input("extensaoId", sql.Int, extensaoId || null)
       .input("dataBatismo", sql.Date, dataBatismo || null)
       .input("formaAdmissao", sql.NVarChar(30), formaAdmissao || null)

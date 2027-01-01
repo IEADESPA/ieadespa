@@ -215,7 +215,8 @@ self.addEventListener("fetch", (evento) => {
     fetch(evento.request)
       .then((resposta) => {
         const copia = resposta.clone();
-        caches.open(CACHE_NOME).then((cache) => cache.put(evento.request, copia));
+        // a cópia fica com o endereço sem o que vem depois do "#": essa parte é só da tela
+        caches.open(CACHE_NOME).then((cache) => cache.put(evento.request.url.includes("#") ? evento.request.url.split("#")[0] : evento.request, copia));
         return resposta;
       })
       // v6.10 — só uma NAVEGAÇÃO cai no index.html quando offline; um script ou

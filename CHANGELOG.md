@@ -6,6 +6,12 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
+  **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
+  e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem
+  ficou de fora e por quê, e o filtro **Acesso** mostra quem já recebeu, quem já criou a senha e para quem não saiu. O botão vale 7 dias e uma
+  vez só. Quem já tem senha não perde a sua. A senha provisória continua, para quem não tem e-mail. Saem até 40 por hora: o que passa disso
+  espera na fila e sai sozinho, e, se algum não sair, quem enviou recebe um aviso no sino.
 - **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
   não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
   dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.
@@ -16,6 +22,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   no repasse**.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+- **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A
+  congregação volta com o mesmo nome e o mesmo número, e pode voltar em outro endereço e em outra área. Ela volta sem os membros de antes,
+  que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.
+- **Totais da área pelo mês (#277):** quando uma congregação reabre em outra área ou muda de área, o dinheiro dos meses de antes continua
+  com a área em que ela estava. O pastor da área nova vê só a partir do mês em que ela chegou.
+- **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
+  liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
+  andamento, o fechamento espera ela terminar.
 
 ## 31/12/2026
 
@@ -23,6 +37,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
   revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
+
 - **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
   ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
   o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso

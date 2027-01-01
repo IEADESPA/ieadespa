@@ -13,7 +13,7 @@ function carregar() {
   const guardados = [];
   const self = { addEventListener: (n, f) => { ouvintes[n] = f; }, location: { origin: "https://app.exemplo" }, skipWaiting() {}, clients: { claim() {} }, registration: {} };
   const caches = {
-    open: async () => ({ put: async (req) => { guardados.push(req.url); }, addAll: async () => {}, match: async () => null }),
+    open: async () => ({ put: async (req) => { guardados.push(typeof req === "string" ? req : req.url); }, addAll: async () => {}, match: async () => null }),
     keys: async () => [], match: async () => null, delete: async () => true
   };
   const fetch = async () => ({ clone: () => ({}) });
@@ -29,6 +29,16 @@ function carregar() {
   }
   return { pedir, guardados };
 }
+
+describe("o service worker e o endereço com \"#\"", () => {
+  test("a cópia guardada fica com o endereço sem o que vem depois do \"#\"", async () => {
+    const sw = carregar();
+    await sw.pedir("/index.html#parte=da-tela");
+    await sw.pedir("/?aba=inicio#parte=da-tela");
+    await sw.pedir("/estilos.css");
+    expect(sw.guardados).toEqual(["https://app.exemplo/index.html", "https://app.exemplo/?aba=inicio", "https://app.exemplo/estilos.css"]);
+  });
+});
 
 describe("o service worker e as páginas públicas com código no endereço", () => {
   test.each([

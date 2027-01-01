@@ -108,5 +108,5 @@ test("a página guarda o nível em toda resposta de entrada (a senha, o aparelho
   const pagina = fs.readFileSync(path.join(RAIZ, "app", "script.js"), "utf8");
   const chamadas = pagina.match(/^\s*salvarSessao\(.*\);$/gm) || [];
   expect(chamadas).toHaveLength(3);
-  for (const c of chamadas) expect(c).toMatch(/data\.permissoesGerais, data\.nivelFinanceiro\);$/);
+  for (const c of chamadas) expect(c).toMatch(/data\.permissoesGerais, data\.nivelFinanceiro(, data\.restrita)?\);$/);
 });

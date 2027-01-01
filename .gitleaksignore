@@ -21,3 +21,10 @@ c92409def21850aaad6cfdadbc1d6b4f38652768:tools/csp-e2e/servidor.js:generic-api-k
 # navegador do visitante) e restrita por referenciador a ieadespa.org.br. A linha de hoje (site/src/config/site.ts)
 # está liberada pelo conteúdo no .gitleaks.toml.
 c91bb24a55e054a7b46afcdf99ef55bfceafed38:src/config/site.ts:gcp-api-key:30
+
+# O sha256 de um arquivo público do próprio site no app/svelte/carimbo.json (#78): a regra genérica viu "Secret" no nome da
+# tela "PedidasPelaSecretaria". Conferidos em 23/12/2026: cada valor é o hash do arquivo daquele commit. A tela mudou de nome.
+7c70c1df63b29557b9434ea40fe582d450bc02a2:app/svelte/carimbo.json:generic-api-key:35
+0824e0260de37b24bf7d7a9bc99cf2cbc37fc354:app/svelte/carimbo.json:generic-api-key:33
+f60c3555abfeb9e174fa00615b06e43c8c6f494e:app/svelte/carimbo.json:generic-api-key:27
+5034f37bd5729b99bbfae5472b25fb1d7ed00d12:app/svelte/carimbo.json:generic-api-key:23

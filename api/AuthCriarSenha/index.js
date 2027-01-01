@@ -65,10 +65,10 @@ async function comOAcesso(context, req, corpo) {
   const criada = await emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
     if (!(await gastarBotao(rq, corpo.acesso, membroId))) { await desistir(); return false; }
     await senhas.gravarSenha(executor, membroId, corpo.senha);
-    await auth.revogarSessoesDoMembro(executor, sql, membroId);
     await registrarAuditoriaNaTransacao(transacao, { tabela: "SenhasPessoa", registroId: membroId, acao: "SENHA_CRIADA", usuarioId: membroId, dadosDepois: { motivo: "ACESSO" } });
     return true;
   });
   if (!criada) { recusar(context, 401, MENSAGEM_BOTAO); return; }
+  await auth.revogarSessoesDoMembro(pool, sql, membroId);   // depois do commit, como no caminho do bilhete: a transação fica curta e só com as linhas dela
   entrada.responder(context, await entrada.aposSenha(pool, req, { membroId, nome: membro.Nome }, { lembrar: corpo.lembrar === true }));
 }

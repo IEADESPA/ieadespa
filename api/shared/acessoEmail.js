@@ -2,7 +2,7 @@
 // e um botão, e cria a senha dela. As regras puras; o banco e a fila em shared/acessoEmailDb.js.
 //  - no e-mail nunca vai senha: vai um endereço com um número sorteado de 32 bytes, depois do # (o navegador não manda essa parte a servidor nenhum: não entra
 //    em log). O banco guarda só o hash dele;
-//  - vale VALIDADE_DIAS e uma vez; um envio novo cancela o anterior; abrir não gasta (há e-mail que abre os endereços sozinho), só criar a senha gasta;
+//  - vale VALIDADE_DIAS e uma vez; um envio novo cancela o anterior quando sai; abrir não gasta (há e-mail que abre os endereços sozinho), só criar a senha gasta;
 //  - quem já tem senha própria não recebe: usa o "Esqueci a senha".
 const crypto = require("crypto");
 const { escaparHtml } = require("./comunicacao");
@@ -81,6 +81,9 @@ const TEM_SENHA = (m = "m") => `(EXISTS (SELECT 1 FROM SenhasPessoa sp WHERE sp.
 const TEM_EMAIL = (m = "m") => `${m}.EmailChave LIKE N'%_@_%'`;
 // o e-mail da ficha de agora, em hash: o acesso mandado para outro endereço não vale mais
 const HASH_DO_EMAIL = (m = "m") => `HASHBYTES('SHA2_256', CAST(${m}.EmailChave AS NVARCHAR(160)))`;
+// Para GRAVAR nas linhas de uma pessoa (ou das pessoas de um pedido): o índice pelo nome. Com a tabela pequena o banco prefere lê-la inteira, e cada
+// gravação esperaria a linha de quem está criando a senha no mesmo instante: duas pessoas se travavam, e uma caía (o erro 1205).
+const SO_DA_PESSOA = "WITH (INDEX (IX_AcessosPorEmail_Membro))";
 const ULTIMO_ACESSO = (m = "m") => `OUTER APPLY (SELECT TOP 1 x.Situacao, x.CriadoEm, x.EnviadoEm, x.ExpiraEm, x.EmailHash FROM AcessosPorEmail x
   WHERE x.MembroId = ${m}.MembroId AND x.Situacao NOT IN ('CANCELADO', 'USADO') ORDER BY x.AcessoId DESC) ac`;
 // CRIOU | NA_FILA | NAO_SAIU | ENVIADO | VENCEU | SEM_ACESSO (pede o ULTIMO_ACESSO na mesma consulta)
@@ -91,4 +94,4 @@ const DIA_DO_ENVIO = diaBrasiliaSql("ac.EnviadoEm");
 const FILTROS = Object.freeze({ sem: ["SEM_ACESSO", "VENCEU"], enviado: ["ENVIADO", "NA_FILA"], falhou: ["NAO_SAIU"], criou: ["CRIOU"] });
 
 module.exports = { VALIDADE_DIAS, MAXIMO, POR_MINUTO, POR_HORA, gerarToken, tokenBemFeito, hashDoToken, enderecoDoAcesso, diaBr, emailCurto, montarEmail,
-  TEM_SENHA, TEM_EMAIL, HASH_DO_EMAIL, ULTIMO_ACESSO, ESTADO, DIA_DO_ENVIO, FILTROS, MENSAGEM_BOTAO };
+  TEM_SENHA, TEM_EMAIL, HASH_DO_EMAIL, SO_DA_PESSOA, ULTIMO_ACESSO, ESTADO, DIA_DO_ENVIO, FILTROS, MENSAGEM_BOTAO };

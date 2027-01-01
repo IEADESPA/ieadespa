@@ -19,6 +19,7 @@ const crypto = require("crypto");
 const { sql } = require("./db");
 const auth = require("./auth");
 const pinMembro = require("./pinMembro");
+const { SO_DA_PESSOA } = require("./acessoEmail");
 const { hojeBrasilia } = require("./dataBrasilia");
 
 const PEPPER = require("./segredoSessao").resolverSegredo();
@@ -135,7 +136,7 @@ async function gravarSenha(executor, membroId, senha, { provisoriaPor = null } =
               INSERT INTO SenhasPessoa (MembroId, SenhaHash, Provisoria, ProvisoriaExpiraEm, DefinidaPorMembroId)
               VALUES (@m, @h, @prov, CASE WHEN @prov = 1 THEN DATEADD(DAY, @dias, SYSUTCDATETIME()) ELSE NULL END, @por);
             DELETE FROM MembroPins WHERE MembroId = @m;
-            UPDATE AcessosPorEmail SET Situacao = N'CANCELADO', TokenHash = NULL WHERE MembroId = @m AND Situacao NOT IN (N'USADO', N'CANCELADO');
+            UPDATE a SET Situacao = N'CANCELADO', TokenHash = NULL FROM AcessosPorEmail a ${SO_DA_PESSOA} WHERE a.MembroId = @m AND Situacao NOT IN (N'USADO', N'CANCELADO');
             COMMIT;`);
   await pinMembro.limparTentativas(executor, membroId, CANAL);
   await pinMembro.limparTentativas(executor, membroId, "PIN");

@@ -1,10 +1,11 @@
 // e2e-356-acesso-por-email.js — O ACESSO POR E-MAIL (issue #356, migração 519, 31/12/2026) contra o SQL Server de verdade: a secretaria envia, a pessoa sem
 // senha recebe a matrícula e um botão, e cria a senha dela. Roda sobre a base cenario-509 (`BASE=cenario-509 bash rodar.sh roteiro e2e-356-acesso-por-email.js`).
 // Cobre: quem pode enviar (a mesma régua da senha provisória, pessoa por pessoa); o que vai no e-mail e o que fica no banco, na trilha e na resposta (nunca o
-// número do botão); abrir não gasta; a senha recusada não gasta; a senha criada gasta, uma vez; quem fica de fora e por quê; o envio novo cancela o anterior; o
+// número do botão); abrir não gasta; a senha recusada não gasta; a senha criada gasta, uma vez; quem fica de fora e por quê; o envio novo cancela o anterior só quando sai; o
 // botão vencido, o e-mail trocado, a saída do rol e a senha por outro caminho; quem tem cargo (o nível de cima, a confirmação recente, o aviso ao Presidente);
-// a fila (o limite do minuto, o da hora e o dos comunicados, a recusa por excesso, a falha, a função que caiu, a madrugada); a lista de Pessoas; lixo em cada
-// campo; e as corridas com vários processos (o mesmo botão por quatro, dois pedidos iguais, o botão com a senha provisória no mesmo instante).
+// a fila (o limite do minuto, o da hora e o dos comunicados, a recusa por excesso, a falha, o pedido que cai no meio, a madrugada); a lista de Pessoas; lixo em cada
+// campo; e as corridas com vários processos (o mesmo botão por quatro, dois pedidos iguais, o botão com a senha provisória no mesmo instante, e muita gente criando a senha junto: E2E_VEZES
+// repete essa parte).
 process.env.AUTH_SECRET = "segredo-do-acesso-por-email-" + "x".repeat(24);
 process.env.APP_BASE_URL = "https://app.exemplo.org";
 const { spawn } = require("child_process");
@@ -15,6 +16,11 @@ delete process.env.AZURE_STORAGE_CONNECTION_STRING;   // a marca da fila no Stor
 // o serviço de e-mail de mentira: nenhum e-mail sai daqui; `responde` diz o que ele devolve
 const caixa = [];
 let responde = async () => ({ ok: true });
+// o Storage em memória, para a marca da fila (só vale na parte que põe AZURE_STORAGE_CONNECTION_STRING)
+const guardado = {}, storage = require(path.join(API, "shared/storage"));
+storage.lerJsonPrivado = async (n) => (guardado[n] ? JSON.parse(guardado[n]) : null);
+storage.lerJsonPrivadoComVersao = async (n) => (guardado[n] ? { dados: JSON.parse(guardado[n]), etag: "1" } : null);
+storage.salvarJsonPrivadoSe = storage.salvarJsonPrivado = async (n, o) => { guardado[n] = JSON.stringify(o); };
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true,
   enviarEmailComunicado: async (m) => { const r = await responde(m); if (r.ok) caixa.push(m); return r; } } };
 const senhas = require(path.join(API, "shared/senhaPessoa"));
@@ -57,12 +63,14 @@ async function filho() {
   await obterPool();
   const espera = spec.t0 - Date.now();
   if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+  if (spec.espera) await new Promise((r) => setTimeout(r, spec.espera));
   let res;
+  const inicio = Date.now();
   try {
     const r = spec.tipo === "criar" ? await criar(spec.token, spec.senha) : spec.tipo === "enviar" ? await enviar(spec.quem, spec.ids)
       : await chamarRota("GestaoPinMembro/index.js", { metodo: "POST", token: tok[spec.quem](), corpo: { membroId: spec.id } });
     res = { status: r.status, token: !!(r.body && r.body.token), enviados: ids(r.body && r.body.enviados), ficam: ids(r.body && r.body.ficam), provisoria: r.body && r.body.senhaProvisoria,
-      emails: caixa.length, mensagem: r.body && r.body.mensagem };
+      emails: caixa.length, mensagem: r.body && r.body.mensagem, ms: Date.now() - inicio };
   } catch (e) { res = { status: 500, mensagem: String(e.message).slice(0, 160) }; }
   process.stdout.write("@@RESULTADO@@" + JSON.stringify(res) + "\n");
   L.shimEncerrar();
@@ -79,9 +87,14 @@ const disparar = (specs) => {
 async function principal() {
   const pool = await obterPool();
   if (process.env.E2E_RCSI === "1") await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
+  const indices = async () => (await q("SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AcessosPorEmail') AND is_primary_key = 0 ORDER BY name")).map((i) => i.name).join();
+  const CERTOS = "IX_AcessosPorEmail_Envio,IX_AcessosPorEmail_Membro,UX_AcessosPorEmail_NaFila,UX_AcessosPorEmail_Token";
+  await L.aplicarMigracao(519); await L.aplicarMigracao(519);
+  ok(await indices() === CERTOS, "a 519 roda de novo sem erro (idempotente)", await indices());
+  // a base de teste que rodou a primeira versão da 519
+  await q("DROP INDEX IX_AcessosPorEmail_Membro ON AcessosPorEmail; DROP INDEX UX_AcessosPorEmail_NaFila ON AcessosPorEmail; CREATE UNIQUE INDEX UX_AcessosPorEmail_Vivo ON AcessosPorEmail (MembroId) WHERE Situacao IN (N'PENDENTE', N'ENVIANDO', N'ENVIADO', N'FALHOU')");
   await L.aplicarMigracao(519);
-  ok(await escalar("SELECT COUNT(*) FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.AcessosPorEmail') AND name IN (N'UX_AcessosPorEmail_Vivo', N'UX_AcessosPorEmail_Token', N'IX_AcessosPorEmail_Envio')") === 3,
-    "a 519 roda de novo sem erro (idempotente)");
+  ok(await indices() === CERTOS, "e acerta a base que rodou a primeira versão dela", await indices());
   const area = await escalar("INSERT INTO Areas (Nome) VALUES (N'Área E2E356'); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id");
   const cong = await escalar("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: CONG, a: area });
   const outra = await escalar("INSERT INTO Congregacoes (Nome, AreaId) VALUES (@n, @a); SELECT CAST(SCOPE_IDENTITY() AS INT) AS id", { n: OUTRA, a: area });
@@ -152,8 +165,17 @@ async function principal() {
   const duplo = await enviar("local", [ID.bruno]);
   ok(duplo.body.enviados.length === 0 && /acabou de ser pedido/.test(duplo.body.ficam[0].impede) && (await abrir(tb1)).body.sucesso, "o segundo pedido no mesmo minuto não manda outro e-mail", resumo(duplo));
   await passa(3);
+  responde = async () => ({ limite: true });
+  const cheia = await enviar("local", [ID.bruno]);
+  ok(ids(cheia.body.naFila).join() === String(ID.bruno) && (await abrir(tb1)).body.sucesso, "a hora está cheia e o novo espera na fila: o botão que ela já tem continua valendo", resumo(cheia));
+  await passa(3);
+  responde = async () => ({ ok: false });
+  const falho = await enviar("local", [ID.bruno]);
+  ok(ids(falho.body.naoSairam).join() === String(ID.bruno) && (await abrir(tb1)).body.sucesso && await quantas("MembroId = @m AND Situacao IN (N'PENDENTE', N'ENVIANDO')", { m: ID.bruno }) === 0, "o novo não saiu: o botão que ela já tem continua valendo", resumo(falho));
+  responde = async () => ({ ok: true });
   await enviar("local", [ID.bruno]);
   const tb2 = doEmail(caixa.at(-1));
+  ok(await quantas("MembroId = @m AND TokenHash IS NOT NULL", { m: ID.bruno }) === 1, "o novo saiu: um botão só");
   ok(tb2 !== tb1 && !(await abrir(tb1)).body.sucesso && (await criar(tb1, NOVA)).status === 401 && (await abrir(tb2)).body.sucesso, "o botão antigo para de valer, e o novo vale");
 
   console.log("== quando o botão deixa de valer ==");
@@ -247,11 +269,15 @@ async function principal() {
   ok(ids(denovo.body.enviados).join() === String(p2), "\"Tentar de novo\" vale na mesma hora", resumo(denovo));
   await q("UPDATE AcessosPorEmail SET Situacao = N'ENVIANDO', EnviadoEm = DATEADD(MINUTE, -31, SYSUTCDATETIME()) WHERE MembroId = @m AND Situacao = N'PENDENTE'", { m: p3 });
   await db.mandar(pool);
-  ok((await linha(p3)).Situacao === "FALHOU", "a função que caiu no meio: depois de 30 minutos vira \"não saiu\"");
+  ok((await linha(p3)).Situacao === "ENVIADO" && caixa.filter((m) => m.texto.includes(String(p3))).length === 1, "a função que caiu no meio: depois de 30 minutos o que nem foi tentado volta à fila e sai");
+  await q("UPDATE AcessosPorEmail SET Situacao = N'ENVIANDO', EnviadoEm = DATEADD(MINUTE, -31, SYSUTCDATETIME()) WHERE MembroId = @m AND Situacao = N'ENVIADO'", { m: p3 });
+  const antesDoPreso = caixa.length;
+  await db.mandar(pool);
+  ok((await linha(p3)).Situacao === "FALHOU" && caixa.length === antesDoPreso, "e o que pode ter saído vira \"não saiu\", sem mandar em dobro");
   const sino = (quem) => q("SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_EMAIL_NAO_SAIU' AND DestinatarioMembroId = @m ORDER BY NotificacaoId", { m: quem });
   const s1 = await sino(ID.geral);
-  ok(s1.length === 1 && s1[0].Mensagem.includes(String(p3)) && !s1[0].Mensagem.includes(String(p2)), "quem pediu recebe no sino o que não saiu depois de fechar a tela (o que a tela já disse, não)", s1);
-  // a fila falha na rodada da rotina: um aviso por quem pediu, com as pessoas dele
+  ok(s1.length === 1 && /para 1 pessoa\./.test(s1[0].Mensagem), "quem pediu recebe no sino o que não saiu depois de fechar a tela (o que a tela já disse, não)", s1);
+  // a fila falha na rodada da rotina: um aviso por quem pediu, com quantas são
   const w1 = FILA0 + 310, w2 = FILA0 + 311, w3 = FILA0 + 312;
   for (const id of [w1, w2, w3]) await ficha(id, `Rodada ${id - FILA0}`);
   await passa(61);
@@ -261,9 +287,9 @@ async function principal() {
   responde = async () => ({ ok: false });
   await rotina();
   const sg = await sino(ID.geral), sl = await sino(ID.secLocal);
-  ok(sg.length === 2 && /2 pessoas/.test(sg[1].Titulo) && [w1, w2].every((id) => sg[1].Mensagem.includes(String(id))) && !sg[1].Mensagem.includes(String(w3)), "a rodada que falha avisa quem pediu, num aviso só, com as pessoas dele", sg);
-  ok(sl.length === 1 && sl[0].Mensagem.includes(String(w3)) && !sl[0].Mensagem.includes(String(w1)), "e cada um recebe só o que pediu", sl);
-  ok(![...sg, ...sl].some((x) => /@|#acesso|https?:/.test(x.Mensagem)), "o aviso não leva e-mail nem o endereço do botão");
+  ok(sg.length === 2 && /2 pessoas/.test(sg[1].Titulo) && /para 2 pessoas\./.test(sg[1].Mensagem), "a rodada que falha avisa quem pediu, num aviso só, com quantas são", sg);
+  ok(sl.length === 1 && /para 1 pessoa\./.test(sl[0].Mensagem), "e cada um recebe só o que pediu", sl);
+  ok(![...sg, ...sl].some((x) => /@|#acesso|https?:|E2E356|\d{4}/.test(x.Titulo + x.Mensagem)), "o aviso não leva nome, matrícula, e-mail nem o endereço do botão (a pessoa pode já ser de outra congregação)");
   responde = async () => { throw new Error("rede"); };
   await passa(61);
   const erro = await enviar("geral", [p3]);
@@ -282,6 +308,32 @@ async function principal() {
   ok(semParametro.status === 200 && semParametro.body.itens.every((p) => !("acesso" in p)), "sem o filtro, a lista é a de sempre");
   ok((await lista("localSoVe", "todos")).status === 403 && (await lista("geral", "x' OR 1=1 --")).status === 400 && (await lista("geral", "constructor")).status === 400, "quem só vê não recebe o acesso das pessoas; filtro inventado é recusado");
   ok(!ids((await lista("local", "todos")).body.itens).includes(ID.deOutra), "e a lista respeita a congregação");
+
+  // o banco falha no terceiro envio de 15: o primeiro e o segundo saíram, o terceiro saiu sem que se gravasse, e os outros esperam
+  console.log("== o pedido que cai no meio ==");
+  await passa(61);
+  process.env.AZURE_STORAGE_CONNECTION_STRING = "em-memoria";
+  const marca = require(path.join(API, "shared/comunicacaoFilaMarca"));
+  await marca.gravar(0, 0, {}, 0);
+  while (await quantas("Situacao = N'PENDENTE'")) { await passa(61); await db.mandar(pool); }
+  await passa(61); await db.mandar(pool);
+  ok((await rotina({ "x-somente-se-pendente": "1" })).body.ocioso === true, "antes: as duas marcas em zero, a rotina nem abre o banco");
+  const caem = Array.from({ length: 15 }, (_, i) => FILA0 + 400 + i);
+  for (const id of caem) await ficha(id, `Cai ${id - FILA0}`);
+  let envios = 0; c0 = caixa.length;
+  responde = async () => { if (++envios === 3) await q("ALTER TABLE AcessosPorEmail WITH NOCHECK ADD CONSTRAINT CK_E2E356_cai CHECK (Situacao <> N'ENVIADO')"); return { ok: true }; };
+  const caiu = await enviar("geral", caem).catch((e) => ({ status: 500, body: { mensagem: e.message } }));
+  await q("ALTER TABLE AcessosPorEmail DROP CONSTRAINT CK_E2E356_cai");
+  responde = async () => ({ ok: true });
+  ok(caiu.status === 200 && ids(caiu.body.naFila).length === 15 && caixa.length - c0 === 3, "a resposta diz que estão na fila, e não um erro", resumo(caiu));
+  ok((await marca.lerGuardada(db.FILA)).pendentes === 15, "a marca diz que há gente esperando", guardado);
+  for (let i = 0; i < 3; i++) { await passa(31); await rotina({ "x-somente-se-pendente": "1" }); }
+  const vezes = caem.map((id) => caixa.filter((m) => m.texto.includes(String(id))).length);
+  ok(vezes.every((n) => n === 1), "a rotina retoma sozinha: os 15 recebem, e ninguém em dobro", vezes);
+  ok(await quantas("MembroId BETWEEN @a AND @b AND Situacao = N'ENVIADO'", { a: caem[0], b: caem[14] }) === 14 && (await linha(caem[2])).Situacao === "FALHOU" && (await abrir(doEmail(caixa[c0 + 2]))).body.sucesso,
+    "o que saiu sem que se gravasse aparece como \"não saiu\", e o botão dele vale");
+  ok((await rotina({ "x-somente-se-pendente": "1" })).body.ocioso === true, "e a rotina volta a dormir");
+  delete process.env.AZURE_STORAGE_CONNECTION_STRING;
 
   console.log("== lixo em cada campo ==");
   const conta = async () => JSON.stringify([await quantas(), await escalar("SELECT COUNT(*) FROM SenhasPessoa"), await escalar("SELECT COUNT(*) FROM SessoesAtivas")]);
@@ -325,6 +377,36 @@ async function principal() {
   ok(juntos.every((r) => [200, 401].includes(r.status)), "criar a senha, gerar a provisória e enviar de novo no mesmo instante: ninguém quebra nem trava", JSON.stringify(juntos.map(({ provisoria, ...r }) => r)));
   const s3 = await um("SELECT Provisoria FROM SenhasPessoa WHERE MembroId = @m", { m: ID.corrida3 });
   ok(!!s3 && await quantas("MembroId = @m AND TokenHash IS NOT NULL", { m: ID.corrida3 }) <= 1, "e sobra uma senha só, com no máximo um botão valendo");
+
+  // No treinamento, muita gente cria a senha na mesma hora: uma pessoa nunca derruba a outra. O banco da produção lê com o RCSI ligado; as matrículas são
+  // vizinhas e sem senha (o pior caso das travas), e cada uma tem uma sessão aberta para encerrar.
+  console.log("== muita gente criando a senha ao mesmo tempo ==");
+  await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
+  let proxima = FILA0 + 1000;
+  const levas = Array.from({ length: Number(process.env.E2E_VEZES) || 1 }, () => [[10, 1000], [10, 1000], [10, 1000], [40, 0], [10, 0, true]]).flat();
+  for (const [quantos, janela, comSecretaria] of levas) {
+    const gente = Array.from({ length: quantos }, () => proxima++), botoes = [];
+    for (const id of gente) {
+      await ficha(id, `Turma ${id}`);
+      await q("INSERT INTO SessoesAtivas (MembroId) VALUES (@m)", { m: id });
+      const token = A.gerarToken();
+      await q(`INSERT INTO AcessosPorEmail (MembroId, EnviadoPor, Situacao, TokenHash, EmailHash, CriadoEm, EnviadoEm, ExpiraEm) SELECT m.MembroId, @p, N'ENVIADO', @h, ${A.HASH_DO_EMAIL()},
+        DATEADD(HOUR, -3, SYSUTCDATETIME()), DATEADD(HOUR, -3, SYSUTCDATETIME()), DATEADD(DAY, 6, SYSUTCDATETIME()) FROM MembroReferencia m WHERE m.MembroId = @m`, { p: ID.geral, h: A.hashDoToken(token), m: id });
+      botoes.push(token);
+    }
+    // na última leva, a secretaria envia a outras dez (a fila anda) e gera uma provisória no mesmo instante
+    const outras = Array.from({ length: comSecretaria ? 11 : 0 }, () => proxima++), daSecretaria = [];
+    for (const id of outras) await ficha(id, `Turma ${id}`);
+    if (comSecretaria) { await passa(61); daSecretaria.push({ tipo: "enviar", quem: "geral", ids: outras.slice(1) }, { tipo: "provisoria", quem: "local", id: outras[0] }); }
+    const tudo = await disparar([...botoes.map((token) => ({ tipo: "criar", token, senha: NOVA, espera: Math.random() * janela })), ...daSecretaria]);
+    const r = tudo.slice(0, quantos), [enviou, gerou] = tudo.slice(quantos);
+    if (comSecretaria) ok(enviou.status === 200 && enviou.enviados.length === 10 && gerou.status === 200, "a secretaria envia a dez e gera uma provisória enquanto dez pessoas criam a senha", JSON.stringify([enviou, { ...gerou, provisoria: "<oculta>" }]));
+    const ruins = r.filter((x) => x.status !== 200 || !x.token), maior = Math.max(...r.map((x) => x.ms || 0)), quando = janela ? "em 1 segundo" : "no mesmo instante";
+    console.log(`  ${quantos} pessoas ${quando}: ${quantos - ruins.length} criaram; a que mais esperou, ${(maior / 1000).toFixed(1).replace(".", ",")} s`);
+    ok(!ruins.length && maior < 15000, `${quantos} pessoas ${quando}: todas criam a senha, em menos de 15 s`, JSON.stringify(ruins.slice(0, 4)));
+    ok(await escalar("SELECT COUNT(*) FROM SenhasPessoa WHERE Provisoria = 0 AND MembroId BETWEEN @a AND @b", { a: gente[0], b: gente.at(-1) }) === quantos
+      && await quantas("Situacao = N'USADO' AND TokenHash IS NULL AND MembroId BETWEEN @a AND @b", { a: gente[0], b: gente.at(-1) }) === quantos, "  com a senha gravada e o botão gasto, cada uma a sua");
+  }
 
   fim("e2e-356 acesso por e-mail");
 }

@@ -3,8 +3,10 @@
 //
 // A FILA: o pedido grava a linha PENDENTE e manda na hora o que couber no limite do serviço; o resto sai pela rotina dos comunicados, a cada 15 minutos. O
 // número do botão só é sorteado na vez do envio: a fila não guarda nada que abra a conta de alguém.
-// A ORDEM DAS TRAVAS é sempre SenhasPessoa e depois AcessosPorEmail (aqui, em senhaPessoa.gravarSenha e no uso do botão): sem impasse entre quem pede um envio
-// novo e quem cria a senha no mesmo instante.
+// O REENVIO: o botão que a pessoa já tem vale até o novo sair; só aí é cancelado (`saiuOnovo`). Uma pessoa pode ter várias linhas com número, e uma só na fila.
+// A ORDEM DAS TRAVAS é sempre SenhasPessoa e depois AcessosPorEmail (aqui, em senhaPessoa.gravarSenha e no uso do botão), e quem grava nas linhas de uma pessoa
+// chega a elas pelo índice (A.SO_DA_PESSOA): sem impasse, nem da mesma pessoa consigo, nem entre pessoas diferentes. A fila, que olha a tabela toda, pula as
+// linhas travadas (READPAST): a rodada seguinte as pega.
 const { sql } = require("./db");
 const nivelDoCargo = require("./nivelDoCargo");
 const { noEscopoDaPessoa } = require("./escopoRotas");
@@ -59,7 +61,7 @@ async function classificar(pool, visao, ids) {
     }
     if (!impede) impede = m.Status !== "ATIVO" ? IMPEDE.situacao : m.TemSenha ? IMPEDE.temSenha : !m.TemEmail ? IMPEDE.semEmail : null;
     pessoas.push({ membroId: m.MembroId, nome: m.Nome, congregacao: m.Congregacao || null, email: A.emailCurto(m.Email), acesso: { estado: m.Estado, em: m.Em || null },
-      impede, temCargo: !!m.TemCargo, cargoDaGeral });
+      impede, soFaltaEmail: impede === IMPEDE.semEmail, temCargo: !!m.TemCargo, cargoDaGeral });
   }
   return { pessoas, naoAchadas: ids.filter((id) => !pessoas.some((p) => p.membroId === id)) };
 }
@@ -74,7 +76,8 @@ async function formulario(pool, visao, idsPedidos) {
 }
 
 // ---------- o pedido ----------
-const VIVOS = "N'PENDENTE', N'ENVIANDO', N'ENVIADO', N'FALHOU'";
+const NA_FILA = "N'PENDENTE', N'ENVIANDO'";
+const DE_AGORA = "CriadoEm >= DATEADD(MINUTE, -1, SYSUTCDATETIME())";
 const PODE_RECEBER = `m.Status = 'ATIVO' AND ${A.TEM_EMAIL()} AND NOT ${A.TEM_SENHA()}`;
 
 /** `confirmado()`: a confirmação recente de quem pede (428), só quando alguém da lista tem cargo; false = a resposta já foi dada. */
@@ -94,16 +97,20 @@ async function pedir(pool, visao, corpo, { confirmado, log, deps = {} }) {
       const com = () => rq().input("ids", sql.NVarChar(sql.MAX), lista).input("por", sql.Int, visao.membroId);
       await com().query(`SELECT COUNT(*) AS n FROM SenhasPessoa WITH (UPDLOCK, HOLDLOCK) WHERE MembroId IN ${DOS_IDS}`);
       // o clique duplo não manda dois e-mails: o pedido de menos de um minuto que ainda pode sair (ou já saiu) fica; o que falhou é pedido de novo na hora
-      await com().query(`UPDATE AcessosPorEmail SET Situacao = N'CANCELADO', TokenHash = NULL
-        WHERE MembroId IN ${DOS_IDS} AND Situacao IN (${VIVOS}) AND (Situacao = N'FALHOU' OR CriadoEm < DATEADD(MINUTE, -1, SYSUTCDATETIME()))`);
+      // o de antes que ainda esperava na fila dá lugar ao novo; o interrompido no meio do envio fica como "não saiu" (o e-mail pode estar com a pessoa)
+      await com().query(`UPDATE a SET Situacao = CASE WHEN a.TokenHash IS NULL THEN N'CANCELADO' ELSE N'FALHOU' END 
+        FROM (SELECT DISTINCT CAST(value AS INT) AS MembroId FROM OPENJSON(@ids)) i JOIN AcessosPorEmail a ${A.SO_DA_PESSOA} ON a.MembroId = i.MembroId
+        WHERE a.Situacao IN (${NA_FILA}) AND NOT (a.${DE_AGORA}) OPTION (LOOP JOIN, FORCE ORDER)`);
       const feitos = (await com().query(`INSERT INTO AcessosPorEmail (MembroId, EnviadoPor) OUTPUT INSERTED.MembroId
         SELECT m.MembroId, @por FROM MembroReferencia m WHERE m.MembroId IN ${DOS_IDS} AND ${PODE_RECEBER}
-          AND NOT EXISTS (SELECT 1 FROM AcessosPorEmail x WHERE x.MembroId = m.MembroId AND x.Situacao IN (${VIVOS}))`)).recordset.map((l) => l.MembroId);
+          AND NOT EXISTS (SELECT 1 FROM AcessosPorEmail x WHERE x.MembroId = m.MembroId AND (x.Situacao IN (${NA_FILA}) OR (x.Situacao = N'ENVIADO' AND x.${DE_AGORA})))`)).recordset.map((l) => l.MembroId);
       await registrarAuditoriaEmLoteNaTransacao(transacao, "SenhasPessoa", feitos.map((id) => ({ registroId: id, acao: "ACESSO_POR_EMAIL_PEDIDO", usuarioId: visao.membroId,
         dadosAntes: null, dadosDepois: { validadeDias: A.VALIDADE_DIAS } })));
       return feitos;
     });
     if (!novos) return recusa(409, OCUPADO);
+    // já, e não só no fim: se este pedido cair daqui em diante, a rotina sabe que há gente na fila
+    if (novos.length) await regravarMarca(pool);
   }
   // cargo da Geral: o aviso ao Presidente no sino, como na senha provisória (a regra é a mesma, migração 503)
   for (const p of podem.filter((x) => x.cargoDaGeral && novos.includes(x.membroId))) {
@@ -111,7 +118,11 @@ async function pedir(pool, visao, corpo, { confirmado, log, deps = {} }) {
       trilha: { tabela: "SenhasPessoa", registroId: p.membroId, acao: "ACESSO_POR_EMAIL_PEDIDO" },
       mensagem: `${visao.nome || "A Secretaria Geral"} (matrícula ${visao.membroId}) enviou por e-mail o acesso ao sistema para ${p.nome} (matrícula ${p.membroId}), que tem cargo da Geral, em ${agora()}. Se não foi combinado, procure a Secretaria Geral.` });
   }
-  const r = novos.length ? await mandar(pool, { ids: novos, deps }) : { enviados: [], falharam: [], deixaram: [] };
+  let r = { enviados: [], falharam: [], deixaram: [] };
+  if (novos.length) {
+    // o pedido está gravado: o erro no envio não o perde (a rotina continua de onde parou)
+    try { r = await mandar(pool, { ids: novos, deps }); } catch (e) { console.error("[ACESSO POR E-MAIL] o envio na hora do pedido:", (e && (e.code || e.name)) || "erro"); }
+  }
 
   const aqui = (lista) => podem.filter((p) => lista.includes(p.membroId)).map(paraTela);
   const deFora = (lista, impede) => aqui(lista).map((p) => ({ ...p, impede }));
@@ -124,7 +135,7 @@ async function pedir(pool, visao, corpo, { confirmado, log, deps = {} }) {
 }
 async function comPedidoVivo(pool, ids) {
   return (await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
-    .query(`SELECT MembroId FROM AcessosPorEmail WHERE MembroId IN ${DOS_IDS} AND Situacao IN (${VIVOS})`)).recordset.map((l) => l.MembroId);
+    .query(`SELECT DISTINCT MembroId FROM AcessosPorEmail WHERE MembroId IN ${DOS_IDS} AND (Situacao IN (${NA_FILA}) OR (Situacao = N'ENVIADO' AND ${DE_AGORA}))`)).recordset.map((l) => l.MembroId);
 }
 
 // ---------- a fila ----------
@@ -139,20 +150,18 @@ async function cabem(rq, porHoraDeTodos) {
   return Math.max(0, Math.min(A.POR_MINUTO - n.noMinuto, A.POR_HORA - n.naHora, porHoraDeTodos - n.naHora - n.dosOutros));
 }
 
-// O que não saiu depois que a tela do pedido fechou (a rodada da fila e o envio interrompido): quem pediu recebe um aviso no sino, um por rodada, com as pessoas
-// dele. Nunca derruba a rodada: a lista de Pessoas ("Acesso: Não saiu") mostra de qualquer jeito.
-const NOMES_NO_AVISO = 5;
+// O que não saiu depois que a tela do pedido fechou (a rodada da fila e o envio interrompido): quem pediu recebe um aviso no sino, um por rodada, com
+// quantas pessoas são e sem o nome delas: na espera a pessoa pode ter mudado de congregação, e quem pediu, de cargo. Quem são está no filtro, pelo alcance de
+// hoje. Nunca derruba a rodada: a lista de Pessoas ("Acesso: Não saiu") mostra de qualquer jeito.
 async function avisarQuemPediu(pool, linhas) {
   const porQuem = new Map();
   for (const l of linhas) porQuem.set(l.EnviadoPor, [...(porQuem.get(l.EnviadoPor) || []), l]);
   for (const [quem, dele] of porQuem) {
     try {
-      const nomes = (await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(dele.slice(0, NOMES_NO_AVISO).map((l) => l.MembroId)))
-        .query(`SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId IN ${DOS_IDS} ORDER BY Nome, MembroId`)).recordset.map((m) => `${String(m.Nome).trim().slice(0, 80)} (matrícula ${m.MembroId})`);
-      const mais = dele.length - nomes.length;
+      const uma = dele.length === 1;
       await criarNotificacao(pool, { regraChave: "ACESSO_EMAIL_NAO_SAIU", destinatarioMembroId: quem, categoria: "ADMINISTRACAO",
-        titulo: dele.length === 1 ? "O e-mail do acesso não saiu" : `O e-mail do acesso não saiu para ${dele.length} pessoas`,
-        mensagem: `Não saiu para: ${nomes.join(", ")}${mais > 0 ? ` e mais ${mais}` : ""}. Confira o e-mail na ficha e envie de novo. Em Pessoas, o filtro "Acesso: Não saiu" mostra todas.`,
+        titulo: uma ? "O e-mail do acesso não saiu" : `O e-mail do acesso não saiu para ${dele.length} pessoas`,
+        mensagem: `O e-mail com o acesso que você pediu não saiu para ${uma ? "1 pessoa" : `${dele.length} pessoas`}. Em Pessoas, o filtro "Acesso: Não saiu" mostra ${uma ? "quem é" : "quem são"}. Confira o e-mail na ficha e envie de novo.`,
         referenciaTabela: "AcessosPorEmail", referenciaId: Math.max(...dele.map((l) => l.AcessoId)) });
     } catch (e) {
       console.error("[ACESSO POR E-MAIL] o aviso a quem pediu não saiu:", (e && (e.code || e.name)) || "erro");
@@ -169,14 +178,17 @@ async function mandar(pool, { ids = null, deps = {}, orcamentoMs = 20000 } = {})
   const semTela = [];   // o que não saiu sem ninguém com a tela do pedido aberta
   const lote = await emTransacao(pool, async ({ rq, desistir }) => {
     if (!(await obterTrava(rq, TRAVA, 5000))) { await desistir(); return []; }
-    // a função que caiu no meio: o e-mail pode ter saído ou não, e a tela oferece mandar de novo
-    semTela.push(...(await rq().input("min", sql.Int, PRESO_MINUTOS).query(`UPDATE AcessosPorEmail SET Situacao = N'FALHOU' OUTPUT INSERTED.AcessoId, INSERTED.MembroId, INSERTED.EnviadoPor
-      WHERE Situacao = N'ENVIANDO' AND EnviadoEm < DATEADD(MINUTE, -@min, SYSUTCDATETIME())`)).recordset);
+    // a função que caiu no meio. Sem número sorteado, o e-mail nem foi tentado: volta à fila. Com número, pode ter saído ou não: não se manda em dobro, a tela
+    // diz "não saiu" e oferece mandar de novo
+    const presos = (await rq().input("min", sql.Int, PRESO_MINUTOS).query(`UPDATE AcessosPorEmail WITH (READPAST) SET Situacao = CASE WHEN TokenHash IS NULL THEN N'PENDENTE' ELSE N'FALHOU' END,
+        EnviadoEm = CASE WHEN TokenHash IS NULL THEN NULL ELSE EnviadoEm END
+      OUTPUT INSERTED.AcessoId, INSERTED.MembroId, INSERTED.EnviadoPor, INSERTED.Situacao WHERE Situacao = N'ENVIANDO' AND EnviadoEm < DATEADD(MINUTE, -@min, SYSUTCDATETIME())`)).recordset;
+    semTela.push(...presos.filter((l) => l.Situacao === "FALHOU"));
     const n = await cabem(rq, porHoraDeTodos);
     if (!n) return [];
     return (await rq().input("n", sql.Int, n).input("ids", sql.NVarChar(sql.MAX), ids ? JSON.stringify(ids) : null).query(`
       UPDATE a SET Situacao = N'ENVIANDO', EnviadoEm = SYSUTCDATETIME() OUTPUT INSERTED.AcessoId, INSERTED.MembroId, INSERTED.EnviadoPor
-      FROM AcessosPorEmail a JOIN (SELECT TOP (@n) AcessoId FROM AcessosPorEmail WHERE Situacao = N'PENDENTE' AND (@ids IS NULL OR MembroId IN ${DOS_IDS}) ORDER BY AcessoId) f
+      FROM AcessosPorEmail a WITH (READPAST) JOIN (SELECT TOP (@n) AcessoId FROM AcessosPorEmail WITH (READPAST, UPDLOCK) WHERE Situacao = N'PENDENTE' AND (@ids IS NULL OR MembroId IN ${DOS_IDS}) ORDER BY AcessoId) f
         ON f.AcessoId = a.AcessoId`)).recordset.sort((x, y) => x.AcessoId - y.AcessoId);
   });
   const deste = (x) => pool.request().input("a", sql.Int, x.AcessoId);
@@ -199,10 +211,11 @@ async function mandar(pool, { ids = null, deps = {}, orcamentoMs = 20000 } = {})
     try { saiu = await enviar({ email: String(p.Email).trim(), ...A.montarEmail({ nome: p.Nome, matricula: p.MembroId, token, ate: p.ExpiraEm }) }); } catch (e) { saiu = { ok: false }; }
     if (saiu && saiu.limite) { await devolver(pool, lote.slice(i)); break; }
     const ok = !!(saiu && saiu.ok);
-    // só o que ainda está ENVIANDO: a pessoa pode ter aberto o e-mail e criado a senha antes desta linha
-    await deste(x).input("s", sql.NVarChar(10), ok ? "ENVIADO" : "FALHOU").query("UPDATE AcessosPorEmail SET Situacao = @s WHERE AcessoId = @a AND Situacao = N'ENVIANDO'");
-    if (ok) r.enviados.push(x.MembroId);
-    else {
+    if (ok) {
+      await saiuOnovo(pool, x);
+      r.enviados.push(x.MembroId);
+    } else {
+      await deste(x).query("UPDATE AcessosPorEmail SET Situacao = N'FALHOU' WHERE AcessoId = @a AND Situacao = N'ENVIANDO'");
       r.falharam.push(x.MembroId);
       if (!ids) semTela.push(x);
       await registrarAuditoria({ tabela: "SenhasPessoa", registroId: x.MembroId, acao: "E-mail do acesso não saiu", usuarioId: x.EnviadoPor });
@@ -212,6 +225,19 @@ async function mandar(pool, { ids = null, deps = {}, orcamentoMs = 20000 } = {})
   await regravarMarca(pool);
   return r;
 }
+// O e-mail novo saiu: só agora o botão dos envios anteriores deixa de valer. Só o que ainda está ENVIANDO vira ENVIADO: a pessoa pode ter criado a senha antes desta
+// linha, e aí tudo dela já está gasto ou cancelado.
+async function saiuOnovo(pool, { AcessoId, MembroId }) {
+  await emTransacao(pool, async ({ rq }) => {
+    await travarSenha(rq, MembroId);
+    await rq().input("a", sql.Int, AcessoId).input("m", sql.Int, MembroId).query(`UPDATE a SET Situacao = CASE WHEN a.AcessoId = @a THEN N'ENVIADO' ELSE N'CANCELADO' END,
+        TokenHash = CASE WHEN a.AcessoId = @a THEN a.TokenHash END
+      FROM AcessosPorEmail a ${A.SO_DA_PESSOA} WHERE a.MembroId = @m AND ((a.AcessoId = @a AND a.Situacao = N'ENVIANDO') OR (a.AcessoId < @a AND a.Situacao IN (N'ENVIADO', N'FALHOU')))`);
+  });
+}
+// a linha da senha da pessoa (ou o lugar dela), travada até o fim da transação: o primeiro passo de tudo o que mexe nas linhas dela
+const travarSenha = (rq, membroId) => rq().input("m", sql.Int, membroId).query("SELECT COUNT(*) AS n FROM SenhasPessoa WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @m");
+
 // o que não foi tentado (ou o serviço recusou por excesso) volta à fila, sem número valendo e sem contar no limite
 async function devolver(pool, linhas) {
   await pool.request().input("lista", sql.NVarChar(sql.MAX), JSON.stringify(linhas.map((l) => l.AcessoId))).query(`UPDATE AcessosPorEmail
@@ -240,10 +266,10 @@ async function lerBotao(pool, token) {
 }
 /** Gasta o botão, uma vez só, dentro da transação que grava a senha. false = não vale mais (outro pedido chegou antes). */
 async function gastarBotao(rq, token, membroId) {
-  await rq().input("m", sql.Int, membroId).query("SELECT COUNT(*) AS n FROM SenhasPessoa WITH (UPDLOCK, HOLDLOCK) WHERE MembroId = @m");
+  await travarSenha(rq, membroId);
   const l = await rq().input("h", sql.Char(64), A.hashDoToken(token)).input("m", sql.Int, membroId).query(`
     UPDATE a SET Situacao = N'USADO', UsadoEm = SYSUTCDATETIME(), TokenHash = NULL OUTPUT INSERTED.AcessoId
-    FROM AcessosPorEmail a JOIN MembroReferencia m ON m.MembroId = a.MembroId WHERE a.MembroId = @m AND ${VALE}`);
+    FROM AcessosPorEmail a ${A.SO_DA_PESSOA} JOIN MembroReferencia m ON m.MembroId = a.MembroId WHERE a.MembroId = @m AND ${VALE}`);
   return l.recordset.length === 1;
 }
 

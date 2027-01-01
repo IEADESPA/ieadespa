@@ -847,7 +847,7 @@ export interface PainelTesouro {
 
 // ===== a folha do mural (parte 10, issue #127; rodada 26, "r26-folha-mural", opção 1) =====
 /** uma linha do mural: o bloco, a folha e o nome (nunca o valor); a marca diz como se desenha */
-export interface LinhaDoMural { readonly bloco: string; readonly folha: string; readonly texto: string; readonly marca: "nome" | "semNome" | "posterior" | "anterior" | "folha" }
+export interface LinhaDoMural { readonly folha: string; readonly texto: string; readonly marca: "nome" | "semNome" | "posterior" | "anterior" | "folha" }
 /** uma folha do papel: 50 linhas no máximo; o código (o do recibo que fechou o mês com o número da folha) e o QR da conferência pública */
 export interface FolhaDoMural {
   readonly n: number; readonly codigo: string; readonly linhas: readonly LinhaDoMural[]; readonly quantas: number; readonly primeira: string | null; readonly ultima: string | null;

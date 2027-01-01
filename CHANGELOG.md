@@ -14,6 +14,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   despesas fixas continuam como antes, com a nota até o fechamento do mês.
 - **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
   no repasse**.
+- **A folha do mural com o número do recibo (#322):** saiu o número do bloco, que era só do sistema e não está em papel nenhum. Agora a folha mostra
+  o número do recibo e o nome, sem valor.
+- **Dois blocos em uso na mesma planilha (#322):** em **Lançamentos**, a próxima folha aparece junto das linhas do mesmo bloco, e não mais no fim, depois
+  das linhas do outro. O Enter continua no mesmo bloco.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 

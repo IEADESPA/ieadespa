@@ -127,7 +127,7 @@
     for (let f = p.folha; f <= fim; f++) lista.push(f);
     return lista;
   });
-  /** as folhas que se digitam, na ordem da tela */
+  /** as folhas que se digitam: as que esperam no mês e, depois, as novas (na planilha, cada uma no lugar do número: veja proximaLinha) */
   const ordem = $derived.by((): { folha: number; como: Rascunho["como"] }[] => [
     ...(lancavel ? (planilha?.linhas ?? []).filter((l) => l.situacao === "preencher" || l.situacao === "pendente").map((l) => ({ folha: l.folha, como: (l.situacao === "preencher" ? "preencher" : "nova") as Rascunho["como"] })) : []),
     ...novas.map((f) => ({ folha: f, como: "nova" as const }))
@@ -240,14 +240,11 @@
 
   /** Enter numa linha: a próxima folha que se digita (a vazia do fim abre a seguinte) */
   async function proximaLinha(folha: number): Promise<void> {
-    const i = ordem.findIndex((o) => o.folha === folha);
-    if (ocupado || i < 0) return;
-    let seguinte = ordem[i + 1]?.folha;
-    if (seguinte === undefined) {
-      if (folha + 1 > limite) return;
-      ate = folha + 1;
-      seguinte = folha + 1;
-    }
+    if (ocupado || !ordem.some((o) => o.folha === folha)) return;
+    let seguinte: number | undefined;
+    if (folha === novas[novas.length - 1] && folha < limite) seguinte = ate = folha + 1;
+    else seguinte = ordem.map((o) => o.folha).filter((f) => f > folha).sort((a, b) => a - b)[0];
+    if (seguinte === undefined) return;
     await tick();
     document.querySelector<HTMLElement>(`.lancamentos [data-quem="${seguinte}"]`)?.focus();
   }

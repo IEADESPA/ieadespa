@@ -43,13 +43,13 @@ module.exports = async function provarMural(f) {
   const abas = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(`#financeiroRaiz ${s} button`)].map((b) => (b.classList.contains("ativa") ? "*" : "") + b.textContent.trim()), sel);
   const papeis = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz [role=document]")].map((d) => d.getAttribute("aria-label")));
   const papel = (page, n) => page.evaluate((n) => { const d = document.querySelectorAll("#financeiroRaiz [role=document]")[n]; return d ? d.innerText : ""; }, n).then(limpo);
-  // as linhas da lista de um papel: "bloco folha texto [tarja]"
+  // as linhas da lista de um papel: "recibo texto [tarja]"
   const linhas = (page, n) => page.evaluate((n) => {
     const d = document.querySelectorAll("#financeiroRaiz [role=document]")[n];
     if (!d) return [];
     const c = [...d.querySelectorAll(".lista > span:not(.h)")];
     const r = [];
-    for (let i = 0; i + 2 < c.length; i += 3) r.push(`${c[i].textContent} ${c[i + 1].textContent} ${c[i + 2].textContent}${c[i + 2].classList.contains("tarja") ? " [tarja]" : ""}${c[i + 2].classList.contains("apagado") ? " [cinza]" : ""}`);
+    for (let i = 0; i + 1 < c.length; i += 2) r.push(`${c[i].textContent} ${c[i + 1].textContent}${c[i + 1].classList.contains("tarja") ? " [tarja]" : ""}${c[i + 1].classList.contains("apagado") ? " [cinza]" : ""}`);
     return r;
   }, n);
   const qrs = (page) => page.evaluate(() => [...document.querySelectorAll("#financeiroRaiz [role=document] .qr svg")].map((s) => ({ rotulo: s.getAttribute("aria-label"), tam: s.getAttribute("width"), traco: (s.querySelector("path")?.getAttribute("d") || "").length })));
@@ -106,15 +106,15 @@ module.exports = async function provarMural(f) {
   let ps = await papeis(s.page);
   ok(JSON.stringify(ps) === JSON.stringify(["Folha do mural 1 de 3", "Folha do mural 2 de 3", "Folha do mural 3 de 3"]), "geral: as 3 folhas lado a lado", ps);
   let p1 = await papel(s.page, 0);
-  ok(p1.startsWith("Congregação Vila Nova · relatório de novembro de 2026 blocos 1.401 a 1.403 · folhas 70.063 a 70.164 folha 1 de 3 Bloco Folha Nome do dizimista (sem valor)"),
-    "geral: o alto da folha 1 (a congregação, o mês, os blocos, as folhas e o \"folha 1 de 3\")", p1.slice(0, 220));
+  ok(p1.startsWith("Congregação Vila Nova · relatório de novembro de 2026 recibos 70.063 a 70.164 folha 1 de 3 Recibo Nome do dizimista (sem valor)"),
+    "geral: o alto da folha 1 (a congregação, o mês, os recibos, sem o número do bloco, e o \"folha 1 de 3\")", p1.slice(0, 220));
   let l1 = await linhas(s.page, 0);
-  ok(l1.length === 50 && l1[0] === "1.401 70.063 Samuel Teixeira" && l1[1] === "1.401 70.064 Rebeca Lima" && l1[2] === "1.401 70.065 referente ao mês anterior [tarja]"
-    && l1[5] === "1.401 70.068 Oferta de culto (sem nome) [cinza]" && l1[11] === "1.401 70.074 folha cancelada [cinza]" && l1[49] === "1.402 70.112 folha arrancada [cinza]",
+  ok(l1.length === 50 && l1[0] === "70.063 Samuel Teixeira" && l1[1] === "70.064 Rebeca Lima" && l1[2] === "70.065 referente ao mês anterior [tarja]"
+    && l1[5] === "70.068 Oferta de culto (sem nome) [cinza]" && l1[11] === "70.074 folha cancelada [cinza]" && l1[49] === "70.112 folha arrancada [cinza]",
     "geral: a lista da folha 1 (50 linhas; os nomes, a tarja do mês anterior, a oferta sem nome e as folhas cancelada e arrancada)", l1.slice(0, 12));
   const l2 = await linhas(s.page, 1), l3 = await linhas(s.page, 2);
-  ok(l2.length === 50 && l2[48] === "1.403 70.161 referente ao mês posterior [tarja]" && l2[49] === "1.403 70.162 referente ao mês posterior [tarja]" && l3.length === 2
-    && l3[0] === "1.403 70.163 Isaque Martins" && l3[1] === "1.403 70.164 Joana Pereira", "geral: a folha 2 termina nas 2 de dezembro (a tarja) e a 3 tem as 2 últimas", { l2: l2.slice(-2), l3 });
+  ok(l2.length === 50 && l2[48] === "70.161 referente ao mês posterior [tarja]" && l2[49] === "70.162 referente ao mês posterior [tarja]" && l3.length === 2
+    && l3[0] === "70.163 Isaque Martins" && l3[1] === "70.164 Joana Pereira", "geral: a folha 2 termina nas 2 de dezembro (a tarja) e a 3 tem as 2 últimas", { l2: l2.slice(-2), l3 });
   ok(p1.endsWith(`Folha 1 de 3 · 50 linhas, de 70.063 a 70.112. Esta folha é verdadeira? Aponte a câmera ou abra ${ENDERECO} e digite V3NB-H2NV-1. As contas e as assinaturas estão na folha 3.`),
     "geral: o pé da folha 1 (o código V3NB-H2NV-1 e onde estão as contas)", p1.slice(-260));
   let p3 = await papel(s.page, 2);
@@ -162,8 +162,8 @@ module.exports = async function provarMural(f) {
   ps = await papeis(s.page);
   ok(JSON.stringify(ps) === JSON.stringify(["Folha do mural 1 de 2", "Folha do mural 2 de 2"]) && !(await quadro(s.page, ".quadro-baixo")), "dezembro: as 2 folhas, sem o quadro de baixo", ps);
   l1 = await linhas(s.page, 0);
-  ok(l1[0] === "1.403 70.161 Carlos Eduardo Souza" && l1[1] === "1.403 70.162 Lídia Martins" && l1[2] === "1.403 70.163 referente ao mês anterior [tarja]" && l1[3] === "1.403 70.164 referente ao mês anterior [tarja]"
-    && l1[5] === "1.403 70.166 Oferta de culto (sem nome) [cinza]" && l1[7] === "1.403 70.168 folha arrancada [cinza]" && (await linhas(s.page, 1)).length === 14,
+  ok(l1[0] === "70.161 Carlos Eduardo Souza" && l1[1] === "70.162 Lídia Martins" && l1[2] === "70.163 referente ao mês anterior [tarja]" && l1[3] === "70.164 referente ao mês anterior [tarja]"
+    && l1[5] === "70.166 Oferta de culto (sem nome) [cinza]" && l1[7] === "70.168 folha arrancada [cinza]" && (await linhas(s.page, 1)).length === 14,
     "dezembro: a 70.161 e a 70.162 com o nome, a 70.163 e a 70.164 com a tarja; a folha 2 com 14 linhas", l1.slice(0, 8));
   q = await quadro(s.page, "section[aria-label=\"Antes de imprimir\"]");
   ok(q === "Antes de imprimir dezembro · 2 folhas · retrato referente ao mês posterior referente ao mês anterior Começa na 70.161, a 1ª folha marcada “mês posterior” em novembro "
@@ -185,7 +185,7 @@ module.exports = async function provarMural(f) {
   ps = await papeis(s.page);
   ok(JSON.stringify(ps) === JSON.stringify(["Folha do mural 1 de 1"]), "área: uma folha só", ps);
   p1 = await papel(s.page, 0);
-  ok(p1.startsWith("Congregação Boa Esperança · relatório de novembro de 2026 bloco 1.398 · folhas 69.913 a 69.924 folha 1 de 1") && (await linhas(s.page, 0)).length === 12
+  ok(p1.startsWith("Congregação Boa Esperança · relatório de novembro de 2026 recibos 69.913 a 69.924 folha 1 de 1") && (await linhas(s.page, 0)).length === 12
     && p1.includes("As contas de novembro Total arrecadado (dízimos e ofertas) R$ 2.460,00 (−) Despesas congregacionais: nenhuma neste mês R$ 0,00 (=) Líquido, para dividir R$ 2.460,00 Geral (60%) R$ 1.476,00 Congregação (40%): vai para o centro de custo de Boa Esperança R$ 984,00")
     && p1.includes("João da Silva Tesoureiro Geral Marta Silva tesoureira · Boa Esperança Pb. Natanael Costa dirigente · Boa Esperança")
     && p1.endsWith(`Folha 1 de 1. Este relatório é verdadeiro? Aponte a câmera do celular para o código. Ou abra ${ENDERECO} e digite B5ES-H2ON-1.`),

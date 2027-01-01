@@ -1,6 +1,6 @@
 // FASE 10, Financeiro, parte 10 (issue #127): a regra pura da FOLHA DO MURAL (shared/finMural.js). Depois que a Tesouraria Geral aceita o último
-// repasse do mês, a congregação imprime a folha que vai para o mural: a lista contínua das folhas do mês (bloco, folha e o nome do dizimista, sem
-// valor), 50 por folha, e na última as contas do mês, as 3 assinaturas e o QR. Cada folha tem o seu código, que se confere na página pública.
+// repasse do mês, a congregação imprime a folha que vai para o mural: a lista contínua das folhas do mês (o número do recibo e o nome do dizimista,
+// sem valor), 50 por folha, e na última as contas do mês, as 3 assinaturas e o QR. Cada folha tem o seu código, que se confere na página pública.
 // Tela aprovada: rodada 26, "r26-folha-mural", opção 1 (versão única). Dados de mentira.
 const m = require("../finMural");
 
@@ -13,37 +13,37 @@ const FECHAMENTO = { arrecadado: c(16520), despesas: c(1250), liquido: c(15270),
 const ASSINATURAS = { tesoureiroGeral: { nome: "João da Silva" }, tesourariaLocal: { nome: "Rute Santos", sexo: "F" }, dirigente: { nome: "Daniel Matos", cargoMinisterial: "PASTOR" } };
 
 describe("cada linha do mural", () => {
-  test("a folha lançada: o bloco, a folha e o nome do dizimista (do cadastro ou digitado), sem valor", () => {
-    expect(m.linhaDoMural(lancada(70063, 1401, "Samuel Teixeira"))).toEqual({ bloco: "1.401", folha: "70.063", texto: "Samuel Teixeira", marca: "nome" });
+  test("a folha lançada: o número do recibo e o nome do dizimista (do cadastro ou digitado), sem valor e sem o número do bloco (#322)", () => {
+    expect(m.linhaDoMural(lancada(70063, 1401, "Samuel Teixeira"))).toEqual({ folha: "70.063", texto: "Samuel Teixeira", marca: "nome" });
     expect(m.linhaDoMural({ folha: 70064, bloco: 1401, situacao: "lancada", tipo: "DIZIMO", membroId: null, membro: null, nome: "Rebeca Lima" }))
-      .toEqual({ bloco: "1.401", folha: "70.064", texto: "Rebeca Lima", marca: "nome" });
+      .toEqual({ folha: "70.064", texto: "Rebeca Lima", marca: "nome" });
     expect(m.linhaDoMural({ folha: 70064, bloco: 1401, situacao: "lancada", valor: c(250) }).valor).toBeUndefined();
   });
   test("a oferta sem nome: \"Oferta de culto (sem nome)\" e \"Oferta voluntária (sem nome)\"", () => {
     expect(m.linhaDoMural({ folha: 70068, bloco: 1401, situacao: "lancada", tipo: "OFERTA_CULTO", membro: null, nome: null }))
-      .toEqual({ bloco: "1.401", folha: "70.068", texto: "Oferta de culto (sem nome)", marca: "semNome" });
+      .toEqual({ folha: "70.068", texto: "Oferta de culto (sem nome)", marca: "semNome" });
     expect(m.linhaDoMural({ folha: 70069, bloco: 1401, situacao: "lancada", tipo: "OFERTA_VOLUNTARIA", membro: null, nome: "" }).texto).toBe("Oferta voluntária (sem nome)");
     expect(m.linhaDoMural({ folha: 70069, bloco: 1401, situacao: "lancada", tipo: "DIZIMO", membro: null, nome: null }).texto).toBe("sem nome");
   });
   test("a folha marcada \"mês posterior\" no mês anterior tem o nome, como as outras (r25: sem \"marcada em outubro\")", () => {
     expect(m.linhaDoMural({ folha: 70161, bloco: 1403, situacao: "lancada", tipo: "DIZIMO", membro: "Carlos Eduardo Souza", veioDoMesAnterior: true }))
-      .toEqual({ bloco: "1.403", folha: "70.161", texto: "Carlos Eduardo Souza", marca: "nome" });
+      .toEqual({ folha: "70.161", texto: "Carlos Eduardo Souza", marca: "nome" });
     expect(m.linhaDoMural({ folha: 70161, bloco: 1403, situacao: "preencher", tipo: "DIZIMO", membro: "Carlos Eduardo Souza" }).texto).toBe("Carlos Eduardo Souza");
   });
   test("a folha de outro mês: só a linha, sem nome (\"referente ao mês posterior\" ou \"anterior\")", () => {
     expect(m.linhaDoMural({ folha: 70161, bloco: 1403, situacao: "posterior", membro: "Carlos Eduardo Souza" }))
-      .toEqual({ bloco: "1.403", folha: "70.161", texto: "referente ao mês posterior", marca: "posterior" });
+      .toEqual({ folha: "70.161", texto: "referente ao mês posterior", marca: "posterior" });
     expect(m.linhaDoMural({ folha: 70162, bloco: 1403, situacao: "depois", membro: "Lídia Martins" }).texto).toBe("referente ao mês posterior");
     expect(m.linhaDoMural({ folha: 70065, bloco: 1401, situacao: "anterior", membro: "Joana Pereira" }))
-      .toEqual({ bloco: "1.401", folha: "70.065", texto: "referente ao mês anterior", marca: "anterior" });
+      .toEqual({ folha: "70.065", texto: "referente ao mês anterior", marca: "anterior" });
   });
   test("a folha que não virou lançamento: cancelada, arrancada, extraviada ou inexistente", () => {
     expect(m.linhaDoMural({ folha: 70074, bloco: 1401, situacao: "excecao", destino: "CANCELADA" }))
-      .toEqual({ bloco: "1.401", folha: "70.074", texto: "folha cancelada", marca: "folha" });
+      .toEqual({ folha: "70.074", texto: "folha cancelada", marca: "folha" });
     expect(m.linhaDoMural({ folha: 70112, bloco: 1402, situacao: "excecao", destino: "ARRANCADA" }).texto).toBe("folha arrancada");
     expect(m.linhaDoMural({ folha: 70113, bloco: 1402, situacao: "excecao", destino: "EXTRAVIADA" }).texto).toBe("folha extraviada");
     expect(m.linhaDoMural({ folha: 70114, bloco: 1402, situacao: "excecao", destino: "INEXISTENTE" }).texto).toBe("folha inexistente");
-    expect(m.linhaDoMural({ folha: 70115, bloco: 1402, situacao: "pendente" })).toEqual({ bloco: "1.402", folha: "70.115", texto: "folha sem lançamento", marca: "folha" });
+    expect(m.linhaDoMural({ folha: 70115, bloco: 1402, situacao: "pendente" })).toEqual({ folha: "70.115", texto: "folha sem lançamento", marca: "folha" });
   });
 });
 
@@ -74,19 +74,13 @@ describe("o cabeçalho", () => {
     expect(m.faixasTexto([70090])).toBe("70.090");
     expect(m.faixasTexto([70066, 70063, 70064, 70070, 70071])).toBe("70.063 a 70.064, 70.066 e 70.070 a 70.071");
   });
-  test("os blocos: um, dois, seguidos ou não", () => {
-    expect(m.blocosTexto([1398, 1398])).toBe("bloco 1.398");
-    expect(m.blocosTexto([1403, 1404])).toBe("blocos 1.403 e 1.404");
-    expect(m.blocosTexto([1401, 1402, 1403])).toBe("blocos 1.401 a 1.403");
-    expect(m.blocosTexto([1404, 1401, 1403])).toBe("blocos 1.401, 1.403 e 1.404");
-  });
   test("o título e a linha de baixo (o r26: \"Congregação Vila Nova · relatório de novembro de 2026\")", () => {
     const linhas = linhasDe(70063, 102, (f) => (f < 70101 ? 1401 : f < 70151 ? 1402 : 1403));
     expect(m.cabecalho({ congregacao: "Vila Nova", mes: "2026-11-01", linhas })).toEqual({
-      titulo: "Congregação Vila Nova · relatório de novembro de 2026", sub: "blocos 1.401 a 1.403 · folhas 70.063 a 70.164"
+      titulo: "Congregação Vila Nova · relatório de novembro de 2026", sub: "recibos 70.063 a 70.164"
     });
     expect(m.cabecalho({ congregacao: "Congregação Sede", mes: "2026-12-01", linhas: [lancada(70161, 1403)] }).titulo).toBe("Congregação Sede · relatório de dezembro de 2026");
-    expect(m.cabecalho({ congregacao: "Boa Esperança", mes: "2026-11-01", linhas: [] }).sub).toBe("nenhuma folha neste mês");
+    expect(m.cabecalho({ congregacao: "Boa Esperança", mes: "2026-11-01", linhas: [] }).sub).toBe("nenhum recibo neste mês");
   });
   test("o nome da congregação no papel", () => {
     expect(m.nomeNoPapel("Vila Nova")).toBe("Congregação Vila Nova");
@@ -152,8 +146,8 @@ describe("o mural inteiro", () => {
     expect(mural.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima])).toEqual([
       [1, "V3NB-K7NV-1", 50, "70.063", "70.112"], [2, "V3NB-K7NV-2", 50, "70.113", "70.162"], [3, "V3NB-K7NV-3", 2, "70.163", "70.164"]
     ]);
-    expect(mural.folhas[0].linhas[0]).toEqual({ bloco: "1.401", folha: "70.063", texto: NOMES[70063 % NOMES.length], marca: "nome" });
-    expect(mural.cabecalho.sub).toBe("blocos 1.401 a 1.403 · folhas 70.063 a 70.164");
+    expect(mural.folhas[0].linhas[0]).toEqual({ folha: "70.063", texto: NOMES[70063 % NOMES.length], marca: "nome" });
+    expect(mural.cabecalho.sub).toBe("recibos 70.063 a 70.164");
     expect(mural.contas.titulo).toBe("As contas de novembro");
     expect(mural.mesNome).toBe("novembro");
   });

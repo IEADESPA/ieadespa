@@ -21,7 +21,8 @@
     pedidas: () => import("./telas/CartasPedidas.svelte"), cartaDaSaida: () => import("./telas/CartaDaSaida.svelte"),
     abandono: () => import("./telas/Abandono.svelte"), casoAbandono: () => import("./telas/CasoAbandono.svelte"), reuniaoCamara: () => import("./telas/ReuniaoCamara.svelte"),
     falecimento: () => import("./telas/Falecimento.svelte"), falecido: () => import("./telas/Falecido.svelte"), cargosVagos: () => import("./telas/CargosVagos.svelte"),
-    guardado: () => import("./telas/Guardado.svelte"), quemSaiu: () => import("./telas/QuemSaiu.svelte"), volta: () => import("./telas/Volta.svelte")
+    guardado: () => import("./telas/Guardado.svelte"), quemSaiu: () => import("./telas/QuemSaiu.svelte"), volta: () => import("./telas/Volta.svelte"),
+    acesso: () => import("./telas/EnviarAcesso.svelte")
   };
   onMount(() => {
     // logo depois do painel: a lista e a ficha (as próximas telas de quase todo mundo) já ficam no aparelho
@@ -61,6 +62,7 @@
       case "endereco": partes.push({ rotulo: nomeDaTela || "Ficha", ir: () => voltar({ tela: "ficha", id: r.id, secao: "dados" }) }, { rotulo: "Endereço" }); titulo = nomeDaTela ? `Endereço · ${nomeDaTela.split(" ").slice(0, 2).join(" ")}` : "Endereço"; break;
       case "senha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "A senha para entrar" }); titulo = nomeDaTela || "A senha para entrar"; break;
       case "excluir": titulo = r.ids.length === 1 ? "Excluir a ficha" : "Excluir fichas"; partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: titulo }); break;
+      case "acesso": titulo = "Enviar o acesso"; partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: "Enviar o acesso por e-mail" }); break;
       case "cadastrar": partes.push({ rotulo: "Cadastrar" }); titulo = "Cadastrar pessoa"; break;
       case "fila": partes.push({ rotulo: "Fila de cadastros" }); titulo = "Fila de cadastros"; break;
       case "rapido": partes.push(m("Fila de cadastros", { tela: "fila" }), { rotulo: "Cadastro rápido" }); titulo = "Cadastro rápido"; break;
@@ -126,6 +128,7 @@
       {:else if nav.rota.tela === "transferencia"}{@const r = nav.rota}{#await telas.transferencia()}{@render esperando()}{:then m}<m.default id={r.id} celular={apertada} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "senha"}{@const r = nav.rota}{#await telas.senha()}{@render esperando()}{:then m}<m.default id={r.id} celular={apertada} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "excluir"}{@const r = nav.rota}{#await telas.excluir()}{@render esperando()}{:then m}<m.default ids={r.ids} celular={apertada} />{:catch e}{registrar(e)}{@render falhou()}{/await}
+      {:else if nav.rota.tela === "acesso"}{@const r = nav.rota}{#await telas.acesso()}{@render esperando()}{:then m}<m.default ids={r.ids} celular={apertada} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "sugestoes"}{#await telas.sugestoes()}{@render esperando()}{:then m}<m.default celular={apertada} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "importar"}{#await telas.importar()}{@render esperando()}{:then m}<m.default celular={apertada} />{:catch e}{registrar(e)}{@render falhou()}{/await}
       {:else if nav.rota.tela === "completar"}{@const r = nav.rota}{#await telas.completar()}{@render esperando()}{:then m}<m.default matricula={r.matricula} congregacaoId={r.congregacaoId} celular={apertada} onnome={(n: string) => (nomeDaTela = n)} />{:catch e}{registrar(e)}{@render falhou()}{/await}

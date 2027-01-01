@@ -10,6 +10,8 @@
 - **Entradas (documentos/dados necessários):** o pedido da própria pessoa e a matrícula dela.
 - **Passo a passo:**
   1. Confira que quem pede é a própria pessoa.
+     Se ela ainda não tem senha e tem e-mail, **não gere**: na ficha, em **Senha para entrar**, use **Enviar o acesso por e-mail**
+     (sem e-mail na ficha, cadastre ali o que ela informar). Ela recebe a matrícula e um botão, e cria a senha dela.
   2. Se a ficha tem e-mail e a pessoa consegue usá-lo, **não gere**: oriente o **Esqueci a senha** na tela de entrar (o
      código chega no e-mail e vale 10 minutos).
   3. Abra a ficha da pessoa, toque em **Senha para entrar**, depois em **Gerar a senha provisória** e confirme em **Gerar
@@ -24,6 +26,6 @@
   provisória foi gerada; ninguém gera a própria senha; a provisória vence em 7 dias e serve uma vez só.
 - **Indicador:** quantas pessoas voltam a pedir porque a provisória venceu sem uso. Se acontece muito, a entrega ou a
   explicação precisa mudar.
-- **Última revisão:** 09/12/2026.
+- **Última revisão:** 31/12/2026 (o acesso por e-mail passou a ser o jeito principal, #356).
 
 Detalhes da tela no [manual curto da secretaria](../manual/secretaria-da-congregacao.md), seções 1 e 6.

@@ -31,6 +31,7 @@ const PUBLICAS = {
   VerificarContaMembro: "chamada servidor a servidor do site; só devolve um booleano; limitador por origem + chave combinada com o site (CHAVE_SITE_SISTEMA, ver chaveSiteSistema.test.js)",
   AuthEntrar: "login novo (#120): a porta única do membro e da liderança (matrícula + senha própria; limitador, freio da conexão e bloqueio por pessoa; a mesma resposta para quem existe e quem não existe)",
   AuthCriarSenha: "login novo (#120): criar a senha própria, só com o bilhete assinado (5 min, fase \"senha\") que a credencial certa abriu; limitador",
+  AuthAcesso: "o acesso por e-mail (#356): só lê de quem é o botão, pelo número sorteado de 32 bytes que veio no e-mail; a mesma resposta para o que não vale; limitador",
   AuthRenovar: "login novo (#120): o aparelho lembrado, só com o cookie HttpOnly/SameSite=Strict de segredo rotativo (shared/aparelhoLembrado.js); limitador",
   LoginSecretaria: "aposentada pelo login novo (#120): responde 410 \"o jeito de entrar mudou\" a qualquer pedido, sem tocar o banco (shared/rotaAposentada.js)",
   SegundoFator: "aposentada (#320, 29/12/2026: a senha basta): responde 410, sem tocar o banco (shared/rotaAposentada.js)",

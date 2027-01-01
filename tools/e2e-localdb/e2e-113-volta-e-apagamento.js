@@ -6,6 +6,7 @@
 //    pessoa que falhou; quem faleceu e quem saiu pela ficha antiga;
 //  - o falecimento de quem tinha uma saída antiga aberta conta do registro; o arquivo que o armazenamento não apagou, ou que ficou porque o processo caiu, sai no dia seguinte;
 //  - a trilha: o endereço não entra nela, e o apagamento não mexe nas linhas que já existem;
+//  - o acesso por e-mail (#356): quem saiu não cria a senha pelo botão antigo, não recebe acesso novo nem o que estava na fila, e com 30 dias os envios saem;
 //  - a guarda: o nome sai do recibo e o processo sai no dia certo, e nem um dia antes;
 //  - a exclusão que o CEI ainda não homologou: a carta sai na hora, em observação;
 //  - o catálogo: toda tabela ligada à pessoa tem a decisão dela em shared/apagamentoSaida.js (TABELAS).
@@ -16,7 +17,7 @@ const { ok, fim, q, escalar, um, pelaEntrada } = L;
 
 const LOCAL = 991301, GERAL = 991302, FORA = 991303, CARLOS = 991310, BIA = 991311, CAIO = 991312, DORA = 991313, OTTO = 991314, IVO = 991315, NICO = 991316, RITA = 991320, SARA = 991321, TALES = 991322,
   UGO = 991323, VERA = 991324, XICO = 991325, ZECA = 991326, NAIR = 991327, MILTON = 991328, LEVI = 991329, OUTRO = 991330, FALHA = 991331, JOSE = 991332, PAULO = 991333,
-  MARTA = 991334, NEUSA = 991335, OLAVO = 991336, QUITO = 991337;
+  MARTA = 991334, NEUSA = 991335, OLAVO = 991336, QUITO = 991337, RUTE = 991338;
 const NOME = (n) => `${n} E2E113`;
 const dias = (hoje, n) => new Date(Date.parse(`${hoje}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const sim = (r) => !!(r.body && r.body.sucesso === true);
@@ -49,7 +50,7 @@ async function principal() {
   for (const [id, nome, x] of [[LOCAL, "Lia Local"], [GERAL, "Gina Geral"], [FORA, "Fabio Fora"], [CARLOS, "Carlos Moreira", { cargo: "Diácono", semContato: true }], [BIA, "Beatriz Moreira", { nasc: "2014-02-01", batismo: null, sexo: "F" }],
     [CAIO, "Caio Moreira", { nasc: "2016-02-01", batismo: null }], [DORA, "Dora Volta", { sexo: "F" }], [OTTO, "Otto Duplo"], [IVO, "Ivo Instante"], [NICO, "Nico Contato", { semContato: true }], [RITA, "Rita Trinta", { sexo: "F", cargo: "Diácono" }],
     [SARA, "Sara Um Ano", { sexo: "F" }], [TALES, "Tales Abandono"], [UGO, "Ugo Recurso"], [VERA, "Vera Voltou", { sexo: "F" }], [XICO, "Xico Limite"], [ZECA, "Zeca Atrasado"], [NAIR, "Nair Antiga", { sexo: "F" }], [MILTON, "Milton Antigo"], [LEVI, "Levi Antigo"], [FALHA, "Fausto Falha"], [OUTRO, "Olga Outra", { sexo: "F" }], [JOSE, "José Falecido"], [PAULO, "Paulo Excluído"],
-    [MARTA, "Marta Reativada", { sexo: "F" }], [NEUSA, "Neusa Reativada", { sexo: "F" }], [OLAVO, "Olavo Arquivo"], [QUITO, "Quito Queda"]]) await pessoa(id, nome, x);
+    [MARTA, "Marta Reativada", { sexo: "F" }], [NEUSA, "Neusa Reativada", { sexo: "F" }], [OLAVO, "Olavo Arquivo"], [QUITO, "Quito Queda"], [RUTE, "Rute Botão", { sexo: "F" }]]) await pessoa(id, nome, x);
 
   const fator = { via: "CHAVE", em: Date.now() };
   const dados = (nome, nivel, congs, permissoes) => ({ nome: NOME(nome), via: "SENHA", fator, nivel, escopoCongregacoes: congs, permissoes });
@@ -127,6 +128,7 @@ async function principal() {
     INSERT INTO VinculosFamiliares (MembroId, MembroParenteId, TipoVinculoId) SELECT TOP 1 ${OUTRO}, @m, TipoVinculoId FROM TiposVinculoFamiliar;
     INSERT INTO MembroPins (MembroId, PinHash) VALUES (@m, N'mentira');
     INSERT INTO SenhasPessoa (MembroId, SenhaHash) VALUES (@m, N'mentira');
+    INSERT INTO AcessosPorEmail (MembroId, EnviadoPor) VALUES (@m, ${OUTRO});
     INSERT INTO ChavesAcesso (MembroId, CredencialId, ChavePublica) VALUES (@m, N'cred-' + CAST(@m AS NVARCHAR(12)), N'mentira');
     INSERT INTO DesafiosWebAuthn (MembroId, Tipo, Desafio, ExpiraEm) VALUES (@m, N'LOGIN', N'd', SYSUTCDATETIME());
     INSERT INTO CodigosAcessoMembro (MembroId, CodigoHash, ExpiraEm) VALUES (@m, N'h', SYSUTCDATETIME());
@@ -180,7 +182,7 @@ async function principal() {
     return Number(await escalar(`SELECT COUNT(*) FROM ${tabela} WHERE ${col} = ${id}`));
   };
   const T1 = ["CargosMinisteriaisHistorico", "Consagracoes", "MembrosMinisterios", "EbdTurmaProfessores", "EscalasEquipeMembros", "EscalasAlocacoes", "EscalasTrocas", "EscalasIndisponibilidades", "VinculosFamiliares", "MembroPins",
-    "SenhasPessoa", "ChavesAcesso", "DesafiosWebAuthn", "CodigosAcessoMembro", "PushInscricoesMembro", "SolicitacoesEdicaoPessoa"];
+    "SenhasPessoa", "AcessosPorEmail", "ChavesAcesso", "DesafiosWebAuthn", "CodigosAcessoMembro", "PushInscricoesMembro", "SolicitacoesEdicaoPessoa"];
   const T2 = ["MarcosMembro", "ApresentacoesCrianca", "EbdAlunos", "TrilhaMatriculas", "CertificadosEmitidos", "AFMCursoMatriculas", "CredenciaisEclesiasticas", "CarteirinhasQr", "CarteirinhasPedidos",
     "ConquistasDesbloqueadas", "ConquistasEventos", "TransferenciasCongregacao", "FichasPendencias", "CasosCadastroGeral", "CartasTransito", "LicencasCandidatura", "TentativasContatoAbandono", "Notificacoes",
     "CandidatosBatismo", "Lideranca", "DelegacoesAcesso", "Assentos", "ComissaoMembros", "EstruturaMandatos", "SessoesAtivas", "CpfLeituras", "CheckinInfantilSaude", "ImportacoesMembrosLinhas", "NotasPastorais",
@@ -334,6 +336,27 @@ async function principal() {
   ok((await carta(NEUSA)).Volta === hoje && (await escalar(`SELECT COUNT(*) FROM ProcedimentosAbandono WHERE MembroId = ${NEUSA} AND VoltouEm = '${hoje}'`)) === 1, "a rodada fecha a saída que ficou aberta em quem está no rol");
   await sair(NEUSA, hoje);
   ok((await rodada()).etapa1 === 0 && (await ficha(NEUSA)).Telefone !== null, "saindo de novo, a conta é a da saída nova");
+
+  console.log("== o acesso por e-mail de quem saiu ==");
+  const acesso = api("acessoEmail.js"), acessoDb = api("acessoEmailDb.js"), botao = acesso.gerarToken(), doBotao = { acesso: botao, senha: "Castanha do Pará no quintal" };
+  await q(`INSERT INTO AcessosPorEmail (MembroId, EnviadoPor, Situacao, TokenHash, EmailHash, CriadoEm, EnviadoEm, ExpiraEm) SELECT m.MembroId, ${GERAL}, N'ENVIADO', @h, ${acesso.HASH_DO_EMAIL()}, DATEADD(DAY, -1, SYSUTCDATETIME()),
+    DATEADD(DAY, -1, SYSUTCDATETIME()), DATEADD(DAY, 6, SYSUTCDATETIME()) FROM MembroReferencia m WHERE m.MembroId = ${RUTE}; INSERT INTO AcessosPorEmail (MembroId, EnviadoPor) VALUES (${RUTE}, ${GERAL})`, { h: acesso.hashDoToken(botao) });
+  const abrir = () => pelaEntrada("AuthAcesso", { metodo: "POST", corpo: { acesso: botao } });
+  ok(sim(await abrir()), "antes de sair, o botão vale");
+  await sair(RUTE, hoje);
+  const semSenha = async () => (await naTabela("SenhasPessoa", RUTE)) === 0 && (await naTabela("SessoesAtivas", RUTE)) === 0;
+  const criada = await pelaEntrada("AuthCriarSenha", { metodo: "POST", corpo: doBotao });
+  ok(!sim(await abrir()) && criada.status === 401 && !criada.body.token && (await semSenha()), "saiu com a carta viva: o botão antigo não abre, não cria a senha e não dá sessão", criada);
+  const mandados = [], fila0 = await acessoDb.mandar(pool, { ids: [RUTE], deps: { enviarEmail: async (m) => { mandados.push(m); return { ok: true }; } } });
+  ok(mandados.length === 0 && fila0.enviados.length === 0 && (await escalar(`SELECT COUNT(*) FROM AcessosPorEmail WHERE MembroId = ${RUTE} AND Situacao IN (N'PENDENTE', N'ENVIANDO')`)) === 0, "o que esperava na fila não sai", fila0);
+  const novo = await pelaEntrada("AcessoPorEmail", { token: geral, metodo: "POST", corpo: { matriculas: [RUTE] } });
+  ok(sim(novo) && novo.body.enviados.length === 0 && novo.body.naFila.length === 0 && novo.body.ficam.length === 1 && novo.body.ficam[0].impede === acessoDb.IMPEDE.situacao && (await naTabela("AcessosPorEmail", RUTE)) === 2,
+    "a secretaria não consegue mandar acesso novo a quem saiu", novo.body);
+  // quem saiu entra pela senha dela ou pelo código, só para as cartas: o bilhete continua a dar a sessão restrita
+  const entrada = api("entradaPessoa.js"), peloBilhete = await pelaEntrada("AuthCriarSenha", { metodo: "POST", corpo: { bilhete: entrada.bilheteDeCriarSenha(RUTE, null, "ESQUECI"), senha: doBotao.senha } });
+  ok(sim(peloBilhete) && peloBilhete.body.restrita === "CARTAS" && peloBilhete.body.tipo === entrada.TIPO_CARTAS && peloBilhete.body.permissoes.length === 0, "pelo bilhete do código, a sessão é só das cartas", peloBilhete.body);
+  await atrasar(RUTE, TRINTA); await rodada();
+  ok((await naTabela("AcessosPorEmail", RUTE)) === 0 && (await naTabela("SenhasPessoa", RUTE)) === 0 && (await ficha(RUTE)).Email === null, "com 30 dias, os envios do acesso saem com a senha e os contatos");
 
   console.log("== a exclusão que o CEI ainda não homologou ==");
   await q(`INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status, Resultado, DataConclusao, HomologadoPeloCEI) VALUES (${PAULO}, '${dias(hoje, -60)}', N'JULGADO', N'EXCLUSAO', '${dias(hoje, -10)}', NULL)`);

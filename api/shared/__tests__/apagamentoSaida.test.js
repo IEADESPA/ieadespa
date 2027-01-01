@@ -82,6 +82,12 @@ describe("quando apaga", () => {
     expect(onde(/DELETE FROM CargosMinisteriaisHistorico/)).toBeGreaterThan(-1);
     expect(onde(/DELETE FROM CargosMinisteriaisHistorico/)).toBeLessThan(onde(/DELETE FROM Consagracoes/));
   });
+  test("o acesso por e-mail sai depois da senha, e pelo índice da pessoa: a ordem de travas de quem cria a senha", async () => {
+    await apagamento.apagarPessoa(banco(), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
+    const t = consultas.find((c) => /DELETE FROM SenhasPessoa/.test(c.t)).t;
+    const ordem = [/DELETE FROM SenhasPessoa/, /DELETE FROM MembroPins/, /DELETE a FROM AcessosPorEmail a WITH \(INDEX \(IX_AcessosPorEmail_Membro\)\)/].map((rx) => t.search(rx));
+    expect(ordem.every((x) => x > -1) && ordem[0] < ordem[1] && ordem[1] < ordem[2]).toBe(true);
+  });
   test("com 1 ano, só o nome, a matrícula e a condição de fora do rol ficam na ficha; o registro da saída, os cargos e os livros saem", async () => {
     await apagamento.apagarPessoa(banco({ saida: { Etapa: 0, Dia: "2025-12-20" } }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
     const ficha = consultas.filter((c) => /UPDATE MembroReferencia/.test(c.t)).map((c) => c.t).join("\n");

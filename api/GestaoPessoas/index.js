@@ -29,6 +29,7 @@ const { escaparLike } = require("../shared/ebdLgpd");
 // FASE 10, v10.1b (migração 174) — o CPF (conferido, mascarado; inteiro só para a Secretaria Geral, com a leitura registrada), a filiação, a escolaridade e a matrícula
 // gerada pelo sistema para a pessoa nova (primeiro um número liberado ao juntar fichas, senão a maior + 1)
 const ficha = require("../shared/fichaMembro");
+const acessoEmail = require("../shared/acessoEmail");
 const { dataDeEntradaSoDaGeral, MSG_DATA_DE_ENTRADA } = require("../shared/edicaoFicha");
 // A matrícula da pessoa nova (uma regra só, com a fila de cadastros do passo 4): o menor número liberado ao juntar fichas que ninguém usa, senão a maior + 1.
 const matriculaNova = require("../shared/matriculaNova");
@@ -164,8 +165,15 @@ function ordemDaLista(query) {
 }
 
 module.exports = async function (context, req) {
-  const usuario = auth.exigirPermissao(req, context, "pessoas");
+  // ?acesso=todos|sem|enviado|falhou|criou (#356, só na lista em páginas): em que pé está o acesso de cada pessoa ao sistema. É de quem CUIDA do cadastro
+  // (quem envia o acesso), no escopo dessa permissão; quem só vê ("pessoas_ver") não recebe.
+  const verAcesso = req.method === "GET" && req.query && req.query.acesso !== undefined ? String(req.query.acesso) : null;
+  const usuario = verAcesso === null ? auth.exigirPermissao(req, context, "pessoas") : auth.exigirPermissaoParaAgir(req, context, "pessoas");
   if (!usuario) return;
+  if (verAcesso !== null && verAcesso !== "todos" && !Object.prototype.hasOwnProperty.call(acessoEmail.FILTROS, verAcesso)) {
+    context.res = { status: 400, body: { sucesso: false, mensagem: "Filtro inválido." } };
+    return;
+  }
 
   const method = req.method;
   const membroIdRota = context.bindingData.membroId;
@@ -308,6 +316,10 @@ module.exports = async function (context, req) {
         if (!Object.prototype.hasOwnProperty.call(FALTAS, falta)) { context.res = { status: 400, body: { sucesso: false, mensagem: "Filtro inválido." } }; return; }
         condicoes.push(`(${FALTAS[falta]})`);
       }
+      if (verAcesso !== null && verAcesso !== "todos") {
+        condicoes.push(`${acessoEmail.ESTADO()} IN (${acessoEmail.FILTROS[verAcesso].map((x) => `'${x}'`).join(", ")})`);
+        if (verAcesso === "sem") condicoes.push("m.Status = 'ATIVO'");   // só quem pode receber: quem não está ativo no rol não entra no sistema
+      }
       // passo 7a — ?rol=1: só o ROL (quem está na Igreja hoje); ?rol=saidas: só quem saiu (desligado ou falecido); sem ?rol: todos, como antes
       if (req.query.rol === "1") condicoes.push("ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')");
       else if (req.query.rol === "saidas") condicoes.push("ISNULL(m.Status, N'ATIVO') IN (N'DESLIGADO', N'FALECIDO')");
@@ -321,11 +333,13 @@ module.exports = async function (context, req) {
     let linhas;
     if (paginada) {
       pedido.input("pular", sql.Int, (pagina - 1) * porPagina).input("trazer", sql.Int, porPagina);
+      const juntaAcesso = verAcesso === null ? "" : ` ${acessoEmail.ULTIMO_ACESSO()}`;
       const r = await pedido.query(`
-        SELECT COUNT(*) AS total FROM MembroReferencia m LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId${onde};
-        ${SELECT_MEMBRO}${onde} ORDER BY ${ordemDaLista(req.query)} OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
+        SELECT COUNT(*) AS total FROM MembroReferencia m LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId${juntaAcesso}${onde};
+        ${verAcesso === null ? SELECT_MEMBRO : SELECT_MEMBRO.replace(" AS areaNome", ` AS areaNome, ${acessoEmail.ESTADO()} AS acessoEstado, ${acessoEmail.DIA_DO_ENVIO} AS acessoEm`)}${juntaAcesso}${onde} ORDER BY ${ordemDaLista(req.query)} OFFSET @pular ROWS FETCH NEXT @trazer ROWS ONLY`);
       total = r.recordsets && r.recordsets[0] && r.recordsets[0][0] ? Number(r.recordsets[0][0].total) || 0 : 0;
       linhas = (r.recordsets && r.recordsets[1]) || [];
+      if (verAcesso !== null) linhas = linhas.map(({ acessoEstado, acessoEm, ...m }) => ({ ...m, acesso: { estado: acessoEstado, em: acessoEm || null } }));
     } else {
       linhas = (await pedido.query(`${SELECT_MEMBRO}${onde} ORDER BY m.Nome`)).recordset;
     }

@@ -53,7 +53,9 @@ export type Rota =
   // r37-senha (#120): "Sueli Rocha · a senha para entrar", a senha provisória que a secretaria gera na ficha
   | { readonly tela: "senha"; readonly id: number }
   // #341: excluir a ficha que não devia ter entrado, uma (da ficha) ou várias (escolhidas na lista de Pessoas)
-  | { readonly tela: "excluir"; readonly ids: readonly number[] };
+  | { readonly tela: "excluir"; readonly ids: readonly number[] }
+  // #356: enviar o acesso por e-mail a várias (escolhidas na lista de Pessoas)
+  | { readonly tela: "acesso"; readonly ids: readonly number[] };
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
 const TELAS_SIMPLES = ["painel", "pessoas", "fila", "cadastrar", "rapido", "saidas", "pedidas", "abandono", "reuniaoCamara", "cargosVagos", "quemSaiu", "sugestoes", "importar"] as const;
@@ -87,7 +89,7 @@ export type ChaveMenu = "painel" | "pessoas" | "fila" | "cadastrar" | "transfere
 /** a qual item do menu cada tela pertence (o item marcado e o caminho do topo) */
 export function itemDoMenu(r: Rota): ChaveMenu {
   switch (r.tela) {
-    case "ficha": case "completar": case "endereco": case "senha": case "excluir": return "pessoas";
+    case "ficha": case "completar": case "endereco": case "senha": case "excluir": case "acesso": return "pessoas";
     case "rapido": case "volta": return "fila";
     case "transferir": case "transferencia": return "transferencias";
     case "pedirPorAlguem": case "pedidas": case "cartaDaSaida": case "falecimento": case "falecido": case "guardado": case "quemSaiu": return "saidas";
@@ -232,8 +234,10 @@ export function exclusaoRapida(): Promise<ExclusaoRapida | null> {
   return exclusaoPromessa;
 }
 /** as escolhidas na lista: ficam ao ir para a confirmação e voltar, e ao trocar de página ou de filtro */
-export const escolha = $state<{ ligada: boolean; ids: number[] }>({ ligada: false, ids: [] });
-export function largarEscolha(): void { escolha.ligada = false; escolha.ids = []; }
+export const escolha = $state<{ para: "excluir" | "acesso" | null; ids: number[] }>({ para: null, ids: [] });
+export function largarEscolha(): void { escolha.para = null; escolha.ids = []; }
+/** #356: até quantas pessoas recebem o acesso de uma vez (api/shared/acessoEmail.js; o servidor confere de novo) */
+export const MAXIMO_ACESSOS = 50;
 
 export function zerarModulo(): void {
   nav.rota = { tela: "painel" };

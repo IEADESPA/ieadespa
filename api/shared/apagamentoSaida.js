@@ -26,6 +26,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { LIMPAR_ENDERECO_LINHAS } = require("./territorio");
 const { etapaDevida } = require("./saidaMembro");
+const { SO_DA_PESSOA } = require("./acessoEmail");
 const minimizacao = require("./minimizacaoLgpd");
 const { nomeAnonimizadoAluno } = require("./ebdLgpd");
 
@@ -37,7 +38,7 @@ const TABELAS = Object.freeze({
   // a primeira leva
   ETAPA_1: ["CargosMinisteriaisHistorico", "Consagracoes", "MembrosMinisterios", "EbdTurmaProfessores", "EscalasTrocas", "EscalasAlocacoes", "EscalasEquipeMembros", "EscalasRodizioGrupoMembros",
     "EscalasIndisponibilidades", "VinculosFamiliares", "ComunicacaoConsentimentos", "ComunicacaoEntregas", "NotificacaoPreferencias", "PushInscricoesMembro", "CodigosAcessoMembro", "MembroPins",
-    "SenhasPessoa", "SolicitacoesEdicaoPessoa", "PreCadastros"],
+    "SenhasPessoa", "AcessosPorEmail", "SolicitacoesEdicaoPessoa", "PreCadastros"],
   // o resto, com 1 ano
   ETAPA_2: ["MarcosMembro", "ApresentacoesCrianca", "EbdAlunos", "TrilhaMatriculas", "CertificadosEmitidos", "AFMReciclagemResultados", "AFMExameResultados",
     "AFMTurmaAlunos", "AFMAproveitamentos", "AFMCursoMatriculas", "TransferenciasCongregacao", "CartasTransito", "LicencasCandidatura", "CredenciaisEclesiasticas", "CarteirinhasQr",
@@ -92,8 +93,10 @@ async function etapa1(t, membroId) {
   await require("./juntarFichasDb").apagarArquivosDaPessoa(id0(t), membroId);
   const anexos = await id().query(`
     DELETE FROM CodigosAcessoMembro WHERE MembroId = @m;
-    DELETE FROM MembroPins WHERE MembroId = @m;
+    -- na ordem de travas do acesso por e-mail (shared/acessoEmailDb.js): a senha primeiro, e as linhas do acesso pelo índice da pessoa
     DELETE FROM SenhasPessoa WHERE MembroId = @m;
+    DELETE FROM MembroPins WHERE MembroId = @m;
+    DELETE a FROM AcessosPorEmail a ${SO_DA_PESSOA} WHERE a.MembroId = @m;
     DELETE FROM ChavesAcesso WHERE MembroId = @m;
     DELETE FROM DesafiosWebAuthn WHERE MembroId = @m;
     UPDATE PreCadastros SET Cpf = NULL, Email = NULL, Telefone = NULL, EstadoCivil = NULL, AtualizadoEm = SYSUTCDATETIME() WHERE MembroIdResultado = @m;

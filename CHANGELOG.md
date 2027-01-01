@@ -4,7 +4,7 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
-## 31/12/2026
+## 01/01/2027
 
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
@@ -12,6 +12,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   ficou de fora e por quê, e o filtro **Acesso** mostra quem já recebeu, quem já criou a senha e para quem não saiu. O botão vale 7 dias e uma
   vez só. Quem já tem senha não perde a sua. A senha provisória continua, para quem não tem e-mail. Saem até 40 por hora: o que passa disso
   espera na fila e sai sozinho, e, se algum não sair, quem enviou recebe um aviso no sino.
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+
+## 31/12/2026
+
 - **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa

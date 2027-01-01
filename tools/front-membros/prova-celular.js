@@ -1059,7 +1059,7 @@ async function listaLimpa(largura) {
   await procurar();
   if (cel) await s.page.evaluate(() => abrirMembrosCasca({ tela: "saidas" })); else ok(await pilulaOuMenu("Saídas"), `${rot}: toca em Saídas no menu`);
   await assenta();
-  ok(pediu(s.estado, "/saidas-do-rol") && !(await s.page.$(campo)) && /saídas · out/.test(await textoTela(s.page)), `${rot}: as Saídas abrem`, (await textoTela(s.page)).slice(0, 300)); await foto(s, "lista-limpa-saidas", largura);
+  ok(pediu(s.estado, "/saidas-do-rol") && !(await s.page.$(campo)) && /saídas (· out|em outubro)/.test(await textoTela(s.page)), `${rot}: as Saídas abrem`, (await textoTela(s.page)).slice(0, 300)); await foto(s, "lista-limpa-saidas", largura);
   if (cel) { await s.page.click("#btnVoltarCelular"); await assenta(); }
   n = s.estado.pedidos.length;
   ok(await pilulaOuMenu("Pessoas"), `${rot}: volta a Pessoas`); await limpa(n, "depois das Saídas");

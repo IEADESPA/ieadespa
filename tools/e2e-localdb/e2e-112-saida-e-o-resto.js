@@ -3,7 +3,7 @@
 //    reunião da Câmara); quem pede por si sai em qualquer situação;
 //  - a transferência que esperava o destino: a saída a cancela, e ninguém a aceita depois;
 //  - juntar duas fichas quando uma já saiu, e desfazer a junção.
-// Roda sobre a cenario-prod com a 231 (`BASE=cenario-prod-231 bash rodar.sh roteiro e2e-112-saida-e-o-resto.js`), sozinho: encerra o acesso dos outros administradores.
+// Roda sobre a cenario-prod com a 521 (`BASE=cenario-prod-521 bash rodar.sh roteiro e2e-112-saida-e-o-resto.js`), sozinho: encerra o acesso dos outros administradores.
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-do-e2e-112-" + "x".repeat(24);
 const L = require("./lib");
 const { ok, fim, q, escalar, um, pelaEntrada } = L;

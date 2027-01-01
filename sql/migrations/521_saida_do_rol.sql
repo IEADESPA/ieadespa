@@ -1,6 +1,6 @@
 -- ============================================================
--- Migração 231 — a saída do rol sem carta (#78, 23/12/2026): o abandono com a conferência da Geral e a aprovação da Câmara de liderança (telas r29-abandono e
--- r31-abandono) e o falecimento com quem informou (tela r29-falecimento).
+-- Migração 521 — a saída do rol sem carta (#78, 23/12/2026): o abandono com a conferência da Geral e a aprovação da Câmara de liderança (telas r29-abandono e
+-- r31-abandono), o falecimento com quem informou (tela r29-falecimento) e o apagamento automático de quem saiu (decisão do responsável de 30/12/2026).
 --
 -- ---- O abandono ----
 -- A regra do responsável (24/11/2026): a congregação pede, a pessoa tem 15 dias para se manifestar, a Geral confere e o caso só vale depois de aprovado na
@@ -30,22 +30,26 @@
 -- é um anexo (AnexosGenericos, Tabela = N'Falecimentos'). Sem unicidade por pessoa: o registro desfeito e refeito deixa as duas linhas, e vale a última.
 --
 -- ---- A volta e o apagamento ----
--- O apagamento de quem saiu (30 dias e 1 ano, decidido em 02/12/2026) já tem as colunas em SaidasDoRol (189). A saída por abandono não tem carta nem linha lá:
--- as mesmas quatro colunas entram em ProcedimentosAbandono, e mais uma, de onde a conta começa:
+-- A decisão do responsável (30/12/2026): 1 ano depois da saída apaga-se TUDO o que a lei deixa apagar, e ficam só o nome e a matrícula, para a lista do rol. O apagamento é
+-- automático (a rotina diária, shared/apagamentoSaida.js). A saída por carta já tem as colunas em SaidasDoRol (189). A do abandono ganha as mesmas quatro, e mais uma:
 --   CienciaEm                             o dia em que a aprovação foi registrada no sistema e a pessoa, avisada (Estatuto, art. 11, § 3º, IV: o recurso conta da
---                                         ciência da decisão). Vazia nos homologados de antes: esses nunca entram no apagamento. Com recurso à espera, não começa.
---   EtapaApagamento, Etapa1Em, Etapa2Em   0 = nada apagado; 1 = a primeira leva (30 dias); 2 = o resto (1 ano)
+--                                         ciência da decisão): é de onde a conta começa. Com recurso à espera, não começa.
+--   EtapaApagamento, Etapa1Em, Etapa2Em   0 = nada apagado; 1 = a primeira leva (30 dias); 2 = o resto (1 ano; hoje a linha sai inteira)
 --   VoltouEm                              o dia em que a pessoa voltou ao rol (nada mais se apaga)
+-- dbo.ApagamentoDoRol: a fila de quem não tem carta nem abandono (o falecido; quem saiu pela ficha antiga) e a marca de quem já foi apagado:
+--   ContaDe     o dia do registro do falecimento ou o dia em que a rotina viu a pessoa fora do rol (nunca a data antiga da saída): 1 ano depois, apaga
+--   ApagadoEm   o dia em que a ficha foi apagada: a pessoa nunca mais entra na fila. Um ou outro, nunca os dois: a marca não diz quando a pessoa saiu
+-- Quem volta ao rol sai da tabela. Apagar os dados não tem volta: a volta desta migração não devolve o que a rotina já apagou (só a cópia do banco).
 --
--- O apagamento nasce DESLIGADO: a linha de dbo.PoliticasRetencao "Ficha de quem saiu do rol (apagamento automático)" entra com Ativo = 0, e a rotina diária só conta
--- quem entraria (shared/apagamentoSaida.js). Liga-se em Proteção de Dados > Políticas de retenção, por decisão do responsável. As outras três linhas são o registro
--- do que fica guardado e por quê.
+-- O apagamento nasce LIGADO: a linha de dbo.PoliticasRetencao "Ficha de quem saiu do rol (apagamento automático)". Desligar em Proteção de Dados > Políticas de retenção é o
+-- freio de emergência: a rotina só conta quem entraria. As outras três linhas são o registro do que fica guardado, por quê e até quando.
 -- E mais duas regras de aviso: a aprovação à pessoa, com o prazo do recurso, e à Geral, a ficha que o apagamento não conseguiu apagar.
 --
 -- O código de antes funciona com as colunas e a tabela criadas: não as lê, e grava os estados que já gravava.
--- VOLTA-231 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
---   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO').
--- Número 231: a faixa reservada ao Membros para este lote (230 a 234). Idempotente: seguro para reexecutar sem apagar dados.
+-- VOLTA-521 (rodar uma vez, DEPOIS da volta do código; as colunas podem também simplesmente ficar): UPDATE dbo.ProcedimentosAbandono SET Status =
+--   N'NOTIFICADO' WHERE Status = N'CONFERIDO'; e SET Status = N'ARQUIVADO' WHERE Status IN (N'DEVOLVIDO', N'NAO_APROVADO'). A tabela ApagamentoDoRol também pode
+--   ficar: o código de antes não a lê.
+-- Número 521: a faixa reservada à saída do rol (521 a 524). Idempotente: seguro para reexecutar sem apagar dados.
 -- ============================================================
 
 IF COL_LENGTH(N'dbo.ProcedimentosAbandono', N'ConferidoPor') IS NULL
@@ -93,6 +97,15 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Falecimentos_Registra
     CREATE INDEX IX_Falecimentos_RegistradoPor ON dbo.Falecimentos (RegistradoPor);
 GO
 
+IF OBJECT_ID(N'dbo.ApagamentoDoRol', N'U') IS NULL
+    CREATE TABLE dbo.ApagamentoDoRol (
+        MembroId   INT NOT NULL CONSTRAINT PK_ApagamentoDoRol PRIMARY KEY CONSTRAINT FK_ApagamentoDoRol_Membro REFERENCES dbo.MembroReferencia(MembroId),
+        ContaDe    DATE NULL,
+        ApagadoEm  DATE NULL,
+        CONSTRAINT CK_ApagamentoDoRol_UmDosDois CHECK ((ContaDe IS NULL AND ApagadoEm IS NOT NULL) OR (ContaDe IS NOT NULL AND ApagadoEm IS NULL))
+    );
+GO
+
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_AVISO')
     INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
     VALUES (N'ABANDONO_AVISO', N'O aviso à pessoa: 15 dias para se manifestar', N'MEMBROS', NULL, NULL, 1, 0, 1);
@@ -113,13 +126,13 @@ GO
 INSERT INTO dbo.PoliticasRetencao (Categoria, BaseLegal, DiasRetencao, Ativo)
 SELECT v.Categoria, v.BaseLegal, v.DiasRetencao, v.Ativo FROM (VALUES
     (N'Ficha de quem saiu do rol (apagamento automático)',
-     N'Regimento, art. 132, §§ 2º e 3º; LGPD, arts. 15 e 16. Carta e abandono: contatos, escalas, consagração e família em 30 dias; o resto em 1 ano. Os prazos são fixos no sistema: esta linha só liga ou desliga o apagamento.', 30, 0),
-    (N'Quem saiu do rol: o registro que fica',
-     N'Regimento, art. 132, § 2º, II; LGPD, art. 16, I. Matrícula, nome, nascimento, admissão, data e motivo da saída, os livros de batismo e casamento (a certidão é do próprio titular) e os cargos que ocupou. Sem prazo.', NULL, 1),
-    (N'Abandono: o procedimento e a ata',
-     N'Estatuto, art. 11; Regimento, art. 132, § 3º; LGPD, art. 16, I. O pedido, o aviso, a conferência, a reunião, a ata e o recurso. As tentativas de contato saem com o resto da ficha, em 1 ano.', NULL, 1),
-    (N'Falecimento: o registro e a certidão',
-     N'LGPD, art. 16, I (o registro da saída do rol). A data, quem informou e a certidão de óbito, quando a família entrega. A ficha de quem faleceu fica guardada inteira.', NULL, 1)
+     N'Decisão de 30/12/2026; LGPD, arts. 15 e 16. Com 30 dias: contatos, escalas, consagração e família. Com 1 ano: todo o resto; ficam só o nome e a matrícula. Os prazos são fixos no sistema: esta linha só liga ou desliga o apagamento.', 365, 1),
+    (N'Quem saiu do rol: o nome e a matrícula',
+     N'Regimento, art. 132, § 2º, II; LGPD, art. 16, I. Ficam para a lista do rol de membros não perder a conta. Sem prazo.', NULL, 1),
+    (N'Quem saiu do rol: o nome nos recibos',
+     N'CTN, arts. 14, III, e 173, I. O recibo de dízimo ou oferta guarda o nome até 1º de janeiro do 6º ano depois do último; depois, fica só o valor. Prazo fixo no sistema.', NULL, 1),
+    (N'Quem saiu do rol: a disciplina e os termos',
+     N'LGPD, art. 16, I. O processo disciplinar, os consentimentos e os termos aceitos saem em 1º de janeiro do 5º ano depois do apagamento da ficha. Prazo fixo no sistema.', NULL, 1)
 ) AS v(Categoria, BaseLegal, DiasRetencao, Ativo)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PoliticasRetencao p WHERE p.Categoria = v.Categoria);
 GO

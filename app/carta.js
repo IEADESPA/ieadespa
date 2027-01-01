@@ -74,7 +74,7 @@
     $("titDados").textContent = "Os dados da carta";
     fatos($("dados"), r.dados);
     fatos($("historico"), r.historico);
-    $("ate").textContent = "Até " + r.ate + " a página mostra os dados da carta. Depois, eles são apagados, e a página diz só se a carta é verdadeira.";
+    $("ate").textContent = "Até " + r.ate + " a página mostra os dados da carta. Depois, eles são apagados, e a página diz só se a carta é verdadeira, até 1 ano depois da saída.";
     $("ateCel").textContent = "Até " + r.ate + ". Depois, os dados são apagados.";
   }
   function apagada(r, peloCodigo) {
@@ -113,7 +113,8 @@
       }
       if (r.situacao === "NAO_ENCONTRADA") {
         return peloCodigo ? pedirCodigo("Nenhum documento tem o código " + pedido.c + ". Confira as letras e os números no rodapé do papel.", "Nenhum documento tem esse código. Confira no rodapé.")
-          : naoConfere("Nenhuma carta da IEADESPA tem o protocolo deste QR.");
+          : naoConfere("Nenhuma carta guardada tem o protocolo deste QR. As cartas com mais de 1 ano já saíram do sistema: se esta é mais antiga, pergunte à Secretaria Geral da IEADESPA.",
+            "Nenhuma carta guardada tem este protocolo. Com mais de 1 ano, a carta já saiu do sistema: pergunte à Secretaria Geral.");
       }
       naoDeu("Não foi possível conferir agora", r.mensagem || "Tente de novo em instantes.");
     } catch (e) {

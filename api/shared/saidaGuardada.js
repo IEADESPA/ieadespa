@@ -1,10 +1,12 @@
 // shared/saidaGuardada.js (FASE 10, Membros, missão B, #78, r29-guardado) — o que fica guardado de quem saiu do rol e quando cada leva do apagamento acontece
-// (shared/apagamentoSaida.js): a ficha de uma pessoa e a lista do escopo. Só leitura: o apagamento é sozinho, quando está ligado. Só entra quem tem a saída aberta (a carta nova ou o
-// abandono aprovado e avisado à pessoa); os dízimos aparecem só pelos anos, nunca pelos valores (decisão dele: só a tesouraria vê).
+// (shared/apagamentoSaida.js): a ficha de uma pessoa e a lista do escopo. Só leitura: o apagamento é sozinho. Só entra quem tem a saída aberta (a carta nova ou o abandono aprovado e
+// avisado à pessoa) e, depois de 1 ano, quem só tem o nome e a matrícula, que só a Geral alcança (a congregação também saiu da ficha). Os recibos da tesouraria aparecem só pelos anos,
+// nunca pelos valores (decisão dele: só a tesouraria vê).
 const { sql } = require("./db");
 const { condicaoSqlEscopoPessoa } = require("./escopoRotas");
 const { diaBrasiliaSql } = require("./dataBrasilia");
 const { cartaVencida, prazosDoApagamento } = require("./saidaMembro");
+const { ANOS_DOS_RECIBOS, nomeSaiDoReciboEm } = require("./apagamentoSaida");
 
 const POR_PAGINA = 50, PAGINAS = 10000;
 const DIA = (coluna) => `CONVERT(char(10), ${coluna}, 23)`;
@@ -31,19 +33,22 @@ function levasDe(l) {
 
 /** a ficha de quem saiu (a pessoa já conferida no escopo de quem olha), ou null: não saiu, voltou ou é de antes da saída nova */
 async function lerGuardado(pool, { membroId, hoje }) {
+  const RECIBOS = `(SELECT MIN(y.Ano) AS AnoDe, MAX(y.Ano) AS AnoAte FROM (${ANOS_DOS_RECIBOS("@m")}) y) d`;
   const r = await pool.request().input("m", sql.Int, membroId).query(`
-    SELECT TOP 1 ${COLUNAS}, ${DIA("m.DataNascimento")} AS Nascimento, (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = x.SaidaId) AS Filhos, d.AnoDe, d.AnoAte
-      FROM ${ABERTAS}
-      OUTER APPLY (SELECT MIN(y.Ano) AS AnoDe, MAX(y.Ano) AS AnoAte FROM (
-        SELECT YEAR(f.Dia) AS Ano FROM FinLancamentos f WHERE f.MembroId = x.MembroId
-        UNION ALL SELECT CAST(LEFT(t.MesReferencia, 4) AS INT) FROM LancamentosTesouraria t JOIN Dizimistas z ON z.DizimistaId = t.DizimistaId WHERE z.MembroId = x.MembroId) y) d
-     WHERE x.MembroId = @m ORDER BY x.Dia DESC`);
+    IF EXISTS (SELECT 1 FROM ApagamentoDoRol WHERE MembroId = @m AND ApagadoEm IS NOT NULL)
+      SELECT 1 AS Apagada, m.MembroId, m.Nome, d.AnoDe, d.AnoAte FROM MembroReferencia m OUTER APPLY ${RECIBOS} WHERE m.MembroId = @m AND m.Status IN (N'DESLIGADO', N'FALECIDO')
+    ELSE
+      SELECT TOP 1 0 AS Apagada, ${COLUNAS}, (SELECT COUNT(*) FROM SaidasDoRol f WHERE f.JuntoComSaidaId = x.SaidaId) AS Filhos, d.AnoDe, d.AnoAte
+        FROM ${ABERTAS} OUTER APPLY ${RECIBOS}
+       WHERE x.MembroId = @m ORDER BY x.Dia DESC`);
   const l = (r.recordset || [])[0];
   if (!l) return null;
+  const tesouraria = (fichaSaiEm) => (l.AnoDe ? { de: Number(l.AnoDe), ate: Number(l.AnoAte), nomeSaiEm: nomeSaiDoReciboEm(l.AnoAte, fichaSaiEm) } : null);
+  if (Number(l.Apagada) === 1) return { etapa: 2, pessoa: { membroId: l.MembroId, nome: l.Nome }, tesouraria: tesouraria(null) };
   return {
-    pessoa: { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo ? String(l.Sexo).trim() : null, nascimento: l.Nascimento || null }, congregacao: l.Congregacao || null, area: l.Area || null,
+    pessoa: { membroId: l.MembroId, nome: l.Nome, sexo: l.Sexo ? String(l.Sexo).trim() : null }, congregacao: l.Congregacao || null, area: l.Area || null,
     saiuEm: l.SaiuEm, como: l.Como, filhos: Number(l.Filhos) || 0, etapa: Number(l.Etapa), esperaRecurso: Number(l.EsperaRecurso) === 1, ...levasDe(l),
-    cartaId: Number(l.TemCarta) === 1 && !cartaVencida(l.Dia, hoje) ? l.SaidaId : null, dizimos: l.AnoDe ? { de: Number(l.AnoDe), ate: Number(l.AnoAte) } : null
+    cartaId: Number(l.TemCarta) === 1 && !cartaVencida(l.Dia, hoje) ? l.SaidaId : null, tesouraria: tesouraria(prazosDoApagamento(l.Dia).umAno)
   };
 }
 

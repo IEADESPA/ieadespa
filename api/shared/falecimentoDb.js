@@ -11,7 +11,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { diaBrasiliaSql } = require("./dataBrasilia");
 const { noEscopoDaPessoa } = require("./escopoRotas");
-const { idadeNoDia, situacaoDaCarta } = require("./saidaMembro");
+const { idadeNoDia, situacaoDaCarta, prazosDoApagamento } = require("./saidaMembro");
 const { rotuloDaSituacao } = require("./saidaRol");
 const { lerCargos, arquivarPelaSaida } = require("./abandonoDb");
 const saidaRolDb = require("./saidaRolDb");
@@ -81,6 +81,9 @@ async function registrar(pool, visao, { membroId, data, informadoPor, viuvez, ho
     await vacancia.encerrarVinculos(executor, sql, membroId, MOTIVO, quem);
     await rq().input("m", sql.Int, membroId).input("data", sql.Date, valido.data).input("motivo", sql.NVarChar(200), MOTIVO)
       .query("UPDATE MembroReferencia SET Status = N'FALECIDO', DataSaida = @data, MotivoSaida = @motivo WHERE MembroId = @m");
+    // o apagamento da ficha conta de hoje, o dia do registro, e não da data do falecimento (shared/apagamentoSaida.js)
+    await rq().input("m", sql.Int, membroId).input("hoje", sql.Date, hoje)
+      .query("DELETE FROM ApagamentoDoRol WHERE MembroId = @m; INSERT INTO ApagamentoDoRol (MembroId, ContaDe) VALUES (@m, @hoje)");
     await credencialDb.cancelarNoDesligamento(executor, membroId, "Falecimento", quem, transacao);
     await licencaCandidatura.encerrarLicencaAberta(executor, sql, membroId, "Encerrada pelo falecimento.", hoje);
 
@@ -101,7 +104,7 @@ async function registrar(pool, visao, { membroId, data, informadoPor, viuvez, ho
 /** a ficha de quem faleceu (falecimento.montarFicha), com o registro e se tem a certidão; null: não existe ou não faleceu */
 async function lerFichaGuardada(pool, visao, { membroId, hoje }) {
   const r = await pool.request().input("id", sql.Int, membroId).query(`
-    SELECT Status, ${DIA("DataSaida")} AS DataSaida FROM MembroReferencia WHERE MembroId = @id;
+    SELECT m.Status, ${DIA("m.DataSaida")} AS DataSaida, ${DIA("a.ContaDe")} AS ContaDe FROM MembroReferencia m LEFT JOIN ApagamentoDoRol a ON a.MembroId = m.MembroId WHERE m.MembroId = @id;
     SELECT TOP 1 f.FalecimentoId, f.InformadoPor, ${diaBrasiliaSql("f.RegistradoEm")} AS RegistradoEm,
            (SELECT COUNT(*) FROM AnexosGenericos a WHERE a.Tabela = N'Falecimentos' AND a.RegistroId = f.FalecimentoId) AS Certidoes
       FROM Falecimentos f WHERE f.MembroId = @id ORDER BY f.FalecimentoId DESC;
@@ -118,7 +121,8 @@ async function lerFichaGuardada(pool, visao, { membroId, hoje }) {
       familia: { filhos: familia.Filhos, netos: familia.Netos,
         conjuge: conjuge && noEscopoDaPessoa(visao, conjuge.Congregacao, conjuge.Extensao) ? { nome: conjuge.Nome, sexo: conjuge.Sexo || null, viuvo: conjuge.EstadoCivil === "VIUVO" } : null },
       registro: registro ? { informadoPor: registro.InformadoPor, registradoEm: registro.RegistradoEm } : null }),
-    falecimentoId: registro ? registro.FalecimentoId : null, temCertidao: !!registro && registro.Certidoes > 0, hoje
+    falecimentoId: registro ? registro.FalecimentoId : null, temCertidao: !!registro && registro.Certidoes > 0, hoje,
+    inteiraAte: prazosDoApagamento(ficha.ContaDe || hoje).umAno   // a ficha antiga que a rotina ainda não viu começa a contar hoje
   };
 }
 

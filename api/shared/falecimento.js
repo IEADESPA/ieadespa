@@ -1,5 +1,6 @@
 // shared/falecimento.js (FASE 10, Membros, missão B, fatia 5, #78; r29-falecimento) — as regras puras do falecimento: a data e quem informou bastam (a certidão
-// é opcional, porque a família nem sempre entrega); o que "a ficha de quem faleceu" mostra. A ficha fica inteira: não entra no apagamento aos poucos.
+// é opcional, porque a família nem sempre entrega); o que "a ficha de quem faleceu" mostra. A ficha fica inteira por 1 ano, contado do registro; depois se apaga de uma vez
+// (shared/apagamentoSaida.js), e ficam só o nome e a matrícula.
 // As consultas e a transação: shared/falecimentoDb.js. A rota: api/SaidasDoRol.
 const { idadeNoDia, dataBr } = require("./saidaMembro");
 

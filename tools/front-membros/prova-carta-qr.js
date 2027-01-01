@@ -62,7 +62,7 @@ const CASOS = [
       "25/11/2026, a pedido do próprio membro", "Carlos Moreira", "2.317", "Congregação Vila Nova · Área 2", "Marabá - PA", "Comunhão", "O histórico da carta", "12/03/2009, por batismo",
       "nas águas em 12/03/2009", "no Espírito Santo em 20/09/2010", "auxiliar em 16/04/2014", "diácono em 10/12/2017", "secretário da Mocidade, de 2012 a 2015",
       "professor dos Jovens, de 2016 a 2026", "tesoureiro de Vila Nova, de 2021 a 2026", "Se algo no papel estiver diferente destes dados, a carta foi alterada: não a aceite.",
-      "Até 25/12/2026 a página mostra os dados da carta. Depois, eles são apagados, e a página diz só se a carta é verdadeira."],
+      "Até 25/12/2026 a página mostra os dados da carta. Depois, eles são apagados, e a página diz só se a carta é verdadeira, até 1 ano depois da saída."],
     ["Esta carta é verdadeira", "Confira se os dados são os mesmos do papel.", "Carlos Moreira", "Marabá - PA", "Comunhão", "águas em 2009 · Espírito Santo em 2010",
       "auxiliar em 2014 · diácono em 2017", "secretário da Mocidade, 2012 a 2015", "tesoureiro de Vila Nova, 2021 a 2026", "Algo diferente no papel? A carta foi alterada: não a aceite.",
       "Até 25/12/2026. Depois, os dados são apagados."], null],
@@ -86,7 +86,7 @@ const CASOS = [
     ["Esta carta não confere", "O protocolo CARTA-2026-0318 existe, mas a impressão digital deste QR não é a da carta guardada.", "O que fazer",
       "Não aceite a carta: o papel pode ter sido alterado", "Peça à pessoa a carta original, em PDF ou impressa", "Na dúvida, fale com a Secretaria Geral da IEADESPA"],
     ["Esta carta não confere", "A impressão digital deste QR não é a da carta.", "O que fazer", "Não aceite a carta: o papel pode ter sido alterado"], NOMES],
-  ["sem-protocolo", doQr(SELO, "CARTA-2026-9999"), "2026-12-02", null, ["Esta carta não confere", "Nenhuma carta da IEADESPA tem o protocolo deste QR."], ["Esta carta não confere"], NOMES]
+  ["sem-protocolo", doQr(SELO, "CARTA-2026-9999"), "2026-12-02", null, ["Esta carta não confere", "Nenhuma carta guardada tem o protocolo deste QR. As cartas com mais de 1 ano já saíram do sistema: se esta é mais antiga, pergunte à Secretaria Geral da IEADESPA."], ["Esta carta não confere"], NOMES]
 ];
 
 (async () => {

@@ -277,19 +277,25 @@ describe("o que fica guardado", () => {
     Como: "CARTA", Filhos: 2, EsperaRecurso: 0, TemCarta: 1, AnoDe: 2015, AnoAte: 2026 };
   const guardado = (linhaDele, opcoes = {}) => {
     mockRegras.unshift([/WHERE m\.MembroId = @id/, (i) => (i.id === 2317 ? [{ MembroId: 2317, Nome: "Carlos Moreira", Status: "DESLIGADO", CongregacaoNome: "Vila Nova", ExtensaoNome: null }] : [])],
-      [/AS EsperaRecurso[\s\S]*x\.MembroId = @m/, linhaDele ? [linhaDele] : []]);
+      [/AS Apagada/, linhaDele ? [linhaDele] : []]);
     return chamar({ acao: "guardado", id: "2317", ...opcoes });
   };
   test("dentro dos 30 dias: a ficha inteira, com as datas das duas levas e a carta", async () => {
     const r = await guardado(CARLOS);
     expect(r).toMatchObject({ status: 200, body: { sucesso: true, etapa: 0, saiuEm: "2026-11-25", como: "CARTA", filhos: 2, cartaId: 11, esperaRecurso: false,
       pessoa: { membroId: 2317, nome: "Carlos Moreira", sexo: "M" }, congregacao: "Vila Nova", leva1: { feita: false, dia: "2026-12-25" }, leva2: { feita: false, dia: "2027-11-25" } } });
-    expect(r.body.dizimos).toEqual({ de: 2015, ate: 2026 });
+    expect(r.body.tesouraria).toEqual({ de: 2015, ate: 2026, nomeSaiEm: "2032-01-01" });
+    expect(JSON.stringify(r.body)).not.toMatch(/1978/);   // o nascimento não vai à tela
     expect(JSON.stringify(r.body)).not.toMatch(/valor/i);
   });
-  test("depois das levas: o dia em que cada uma foi feita, sem a carta", async () => {
-    const r = await guardado({ ...CARLOS, Dia: "2025-10-03", Etapa: 2, Etapa1Em: "2025-11-03", Etapa2Em: "2026-10-04", TemCarta: 0, AnoDe: null, AnoAte: null });
-    expect(r.body).toMatchObject({ etapa: 2, cartaId: null, dizimos: null, leva1: { feita: true, dia: "2025-11-03" }, leva2: { feita: true, dia: "2026-10-04" } });
+  test("depois da primeira leva: o dia em que foi feita, sem a carta; o nome nunca sai do recibo antes da ficha", async () => {
+    const r = await guardado({ ...CARLOS, Dia: "2026-10-03", Etapa: 1, Etapa1Em: "2026-11-03", TemCarta: 0, AnoDe: 2012, AnoAte: 2014 });
+    expect(r.body).toMatchObject({ etapa: 1, cartaId: null, leva1: { feita: true, dia: "2026-11-03" }, leva2: { feita: false, dia: "2027-10-03" }, tesouraria: { de: 2012, ate: 2014, nomeSaiEm: "2027-10-03" } });
+  });
+  test("depois de 1 ano: só o nome e a matrícula, e os recibos da contabilidade, se houver", async () => {
+    const APAGADA = { MembroId: 2317, Nome: "Carlos Moreira", Apagada: 1, AnoDe: 2024, AnoAte: 2026 };
+    expect((await guardado(APAGADA)).body).toEqual({ sucesso: true, hoje: "2026-11-25", etapa: 2, pessoa: { membroId: 2317, nome: "Carlos Moreira" }, tesouraria: { de: 2024, ate: 2026, nomeSaiEm: "2032-01-01" } });
+    expect((await guardado({ ...APAGADA, AnoDe: null, AnoAte: null })).body.tesouraria).toBeNull();
   });
   test("no abandono, a conta é do dia em que a pessoa foi avisada, e a saída continua sendo a da reunião", async () => {
     const r = await guardado({ ...CARLOS, Como: "ABANDONO", SaidaId: null, TemCarta: 0, Dia: "2026-11-20", SaiuEm: "2026-10-01" });

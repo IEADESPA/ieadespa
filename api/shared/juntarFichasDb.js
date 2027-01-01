@@ -591,6 +591,8 @@ async function juntarUmaVez(pool, usuario, corpo) {
       await fecharSaidas({ request: rq }, fica, hojeBrasilia());
       for (const l of reabrir) especiais.push({ e: l.e, id: l.id });
     }
+    // a ficha que já tinha só o nome e recebeu os dados da outra volta a contar: a marca sai, e a rotina diária a vê de novo (shared/apagamentoSaida.js)
+    await p().query("DELETE FROM ApagamentoDoRol WHERE MembroId = @f AND ApagadoEm IS NOT NULL");
     // a saída que continua aberta com o apagamento já feito: a outra ficha trouxe de volta o que ele tinha tirado, então ele passa de novo (shared/apagamentoSaida.js)
     for (const [e, tabela, chave] of SAIDAS_COM_ETAPA) {
       const r = await p().query(`UPDATE ${tabela} SET EtapaApagamento = 0 OUTPUT INSERTED.${chave} AS id, DELETED.EtapaApagamento AS etapa WHERE MembroId = @f AND VoltouEm IS NULL AND EtapaApagamento > 0`);

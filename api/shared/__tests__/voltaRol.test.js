@@ -10,6 +10,13 @@ describe("quem o sistema reconhece na fila", () => {
     expect(volta.reconhece(base)).toBe(true);
     expect(volta.reconhece({ ...base, Pendencias: "CPF_REPETIDO", RepetidoNascimento: null })).toBe(true);
   });
+  test("depois de 1 ano só o nome ficou: o mesmo nome basta para perguntar; sem o apagamento, a ficha sem nascimento não", () => {
+    const apagada = { ...base, RepetidoNascimento: null, RepetidoApagado: 1 };
+    expect(volta.reconhece(apagada)).toBe(true);
+    expect(volta.reconhece({ ...apagada, RepetidoApagado: 0 })).toBe(false);
+    expect(volta.reconhece({ ...apagada, Pendencias: "EMAIL_REPETIDO" })).toBe(false);
+    expect(volta.reconhece({ ...apagada, RepetidoStatus: "FALECIDO" })).toBe(false);
+  });
   test("não reconhece o homônimo, o e-mail da família, quem está no rol, quem faleceu e o já resolvido", () => {
     expect(volta.reconhece({ ...base, RepetidoNascimento: "1999-01-01" })).toBe(false);
     expect(volta.reconhece({ ...base, RepetidoNascimento: null, DataNascimento: null })).toBe(false);
@@ -22,12 +29,11 @@ describe("quem o sistema reconhece na fila", () => {
 });
 
 describe("a situação de quem volta", () => {
-  test("com o batismo na ficha, em comunhão; sem ele, congregado; o mesmo depois de anos", () => {
+  test("com o batismo na ficha, em comunhão; sem ele, congregado; depois de 1 ano, a completar", () => {
     expect(volta.situacaoDaVolta({ dataBatismo: "1994-08-10", etapa: 0 })).toBe("EM_COMUNHAO");
     expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 1 })).toBe("CONGREGADO");
-    // o batismo não se apaga: depois de anos, a regra é a mesma
-    expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 2 })).toBe("CONGREGADO");
-    expect(volta.situacaoDaVolta({ dataBatismo: "1994-08-10", etapa: 2 })).toBe("EM_COMUNHAO");
+    // depois de 1 ano o batismo também saiu: a secretaria completa a ficha
+    expect(volta.situacaoDaVolta({ dataBatismo: null, etapa: 2 })).toBe("ARROLAMENTO");
   });
 });
 
@@ -40,9 +46,11 @@ describe("o que a tela mostra", () => {
     expect(v.pessoa).toEqual({ membroId: 2317, nome: "Carlos Moreira", sexo: "M", idade: 48, saiuEm: "2026-11-25" });
     expect(v.filhos).toEqual([{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 12, situacao: "congregada" }]);
   });
-  test("depois do apagamento: sem cargos, sem filhos, só o que fica para sempre", () => {
-    const v = volta.montarVolta({ pre, ficha: { ...ficha, dataSaida: "2019-05-01" }, saida: { saidaId: 1, dia: "2019-05-01", etapa: 2 }, cargos: [], filhos: [], hoje: "2026-12-05" });
-    expect(v).toMatchObject({ etapa: 2, inteira: false, cargos: [], filhos: [], situacao: "EM_COMUNHAO" });
+  test("depois de 1 ano: só o nome e a matrícula; o nascimento e o CPF vêm do cadastro de agora", () => {
+    const v = volta.montarVolta({ pre: { ...pre, nascimento: "1978-04-02", temCpf: true }, ficha: { membroId: 2317, nome: "Carlos Moreira", sexo: null, nascimento: null, dataSaida: null, motivoSaida: null, dataBatismo: null },
+      saida: { saidaId: null, dia: null, etapa: 2 }, cargos: [], filhos: [], hoje: "2026-12-05" });
+    expect(v).toMatchObject({ etapa: 2, inteira: false, cargos: [], filhos: [], situacao: "ARROLAMENTO", dias: null, como: null, vieram: ["Nascimento", "CPF", "Telefone"] });
+    expect(v.pessoa).toEqual({ membroId: 2317, nome: "Carlos Moreira", sexo: null, idade: null, saiuEm: null });
   });
   test("a saída antiga, sem a carta nova: diz só que saiu; o abandono diz por abandono", () => {
     expect(volta.montarVolta({ pre, ficha: { ...ficha, motivoSaida: "DESLIGAMENTO" }, saida: null, cargos: [], filhos: [], hoje: "2026-12-05" })).toMatchObject({ como: null, etapa: 0, inteira: true });
@@ -59,5 +67,6 @@ describe("a volta fecha a saída aberta", () => {
     expect(pedidos[0].v).toEqual({ m: 2317, dia: "2026-12-05" });
     expect(pedidos[0].t).toMatch(/UPDATE SaidasDoRol SET VoltouEm[\s\S]*VoltouEm IS NULL/);
     expect(pedidos[0].t).toMatch(/UPDATE ProcedimentosAbandono SET VoltouEm[\s\S]*HOMOLOGADO/);
+    expect(pedidos[0].t).toMatch(/DELETE FROM ApagamentoDoRol WHERE MembroId = @m/);   // sai da fila do apagamento
   });
 });

@@ -2,7 +2,9 @@
 // volta, com a mesma matrícula, a data de entrada nova, por reconciliação e sem os cargos (decidido em 24/11 e 02/12/2026). O apagamento da saída para na hora.
 //
 // O sistema reconhece na Fila de cadastros: o pré-cadastro parado por repetição cuja ficha está fora do rol, com o mesmo CPF ou com o mesmo nome e o mesmo
-// nascimento (o que fica para sempre). Quem confirma é quem resolve o pré-cadastro (a secretaria da congregação ou a Geral) e alcança a ficha.
+// nascimento. Quem confirma é quem resolve o pré-cadastro (a secretaria da congregação ou a Geral) e alcança a ficha.
+// Depois de 1 ano só o nome e a matrícula ficaram (shared/apagamentoSaida.js): o mesmo nome basta para perguntar, e quem confere com a pessoa e confirma é a Geral, a
+// única que alcança a ficha sem congregação. A pessoa volta com a ficha a completar (ARROLAMENTO), com o que veio no cadastro.
 //
 // A saída por decisão disciplinar, ou com um processo que ainda vale, não volta por aqui: é a readmissão, da Secretaria Geral, pela ficha. A resposta não diz a causa.
 // Travas, sempre nesta ordem: o pré-cadastro, a escada de cada pessoa (em ordem de matrícula, como na saída), a ficha e, por último, a saída.
@@ -30,19 +32,19 @@ const MSG = Object.freeze({
 function reconhece(l) {
   if (!l || l.Situacao !== "CORRECAO" || !l.MembroIdRepetido || l.RepetidoStatus !== "DESLIGADO") return false;
   const pendencias = String(l.Pendencias || "").split(",");
-  return pendencias.includes("CPF_REPETIDO") || (pendencias.includes("NOME_REPETIDO") && !!l.DataNascimento && l.DataNascimento === l.RepetidoNascimento);
+  return pendencias.includes("CPF_REPETIDO") || (pendencias.includes("NOME_REPETIDO") && (Number(l.RepetidoApagado) === 1 || (!!l.DataNascimento && l.DataNascimento === l.RepetidoNascimento)));
 }
-/** o batismo fica guardado para sempre (shared/apagamentoSaida.js): quem é batizado volta em comunhão, em qualquer tempo */
-const situacaoDaVolta = ({ dataBatismo }) => (dataBatismo ? "EM_COMUNHAO" : "CONGREGADO");
+/** quem é batizado volta em comunhão; depois de 1 ano o batismo saiu da ficha, e a secretaria a completa */
+const situacaoDaVolta = ({ dataBatismo, etapa = 0 }) => (etapa === 2 ? "ARROLAMENTO" : dataBatismo ? "EM_COMUNHAO" : "CONGREGADO");
 const comoSaiu = (motivo) => (/^CARTA_MUDANCA$/.test(motivo || "") ? "com carta" : /^ABANDONO/.test(motivo || "") ? "por abandono" : null);
 function montarVolta({ pre, ficha, saida, cargos, filhos, hoje }) {
   const etapa = saida ? saida.etapa : 0;
-  const veio = [["Telefone", pre.telefone], ["E-mail", pre.email], ["Estado civil", pre.estadoCivil]];
+  const veio = [["Nascimento", etapa === 2 && pre.nascimento], ["CPF", etapa === 2 && pre.temCpf], ["Telefone", pre.telefone], ["E-mail", pre.email], ["Estado civil", pre.estadoCivil]];
   return {
     preCadastroId: pre.preCadastroId, versao: pre.versao, congregacao: pre.congregacao, origem: pre.origem, criadoEm: pre.criadoEm,
     pessoa: { membroId: ficha.membroId, nome: ficha.nome, sexo: ficha.sexo, idade: idadeNoDia(ficha.nascimento, hoje), saiuEm: ficha.dataSaida },
     dias: ficha.dataSaida ? diasDesde(ficha.dataSaida, hoje) : null, como: comoSaiu(ficha.motivoSaida), etapa, inteira: etapa === 0,
-    situacao: situacaoDaVolta(ficha), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
+    situacao: situacaoDaVolta({ ...ficha, etapa }), entrada: hoje, cargos, vieram: veio.filter(([, v]) => v).map(([nome]) => nome),
     filhos: filhos.map((f) => ({ membroId: f.membroId, nome: f.nome, sexo: f.sexo, idade: idadeNoDia(f.nascimento, hoje),
       situacao: situacaoDaVolta(f) === "CONGREGADO" ? (f.sexo === "F" ? "congregada" : "congregado") : null }))
   };
@@ -54,16 +56,17 @@ function cargosDaCarta(json) {
 }
 
 // ---------- o que as duas portas usam (a fila e a edição da ficha) ----------
-/** fecha a saída aberta (a carta e o abandono aprovado): nada mais se apaga. `executor`: a transação que muda a ficha */
+/** fecha a saída aberta (a carta e o abandono aprovado) e tira a pessoa da fila do apagamento: nada mais se apaga. `executor`: a transação que muda a ficha */
 async function fecharSaidas(executor, membroId, dia) {
   await executor.request().input("m", sql.Int, Number(membroId)).input("dia", sql.Date, dia)
     .query(`UPDATE SaidasDoRol SET VoltouEm = CASE WHEN DiaSaida > @dia THEN DiaSaida ELSE @dia END WHERE MembroId = @m AND VoltouEm IS NULL;
             UPDATE ProcedimentosAbandono SET VoltouEm = CASE WHEN DataHomologacao > @dia THEN DataHomologacao ELSE @dia END
-             WHERE MembroId = @m AND Status = N'HOMOLOGADO' AND VoltouEm IS NULL`);
+             WHERE MembroId = @m AND Status = N'HOMOLOGADO' AND VoltouEm IS NULL;
+            DELETE FROM ApagamentoDoRol WHERE MembroId = @m`);
 }
 
 // ---------- a leitura ----------
-// a ficha, a disciplina que ainda vale, a saída aberta (a carta ou o abandono) e os filhos que saíram junto e continuam fora, com a ficha inteira
+// a ficha, a disciplina que ainda vale, a saída aberta (a carta ou o abandono; depois de 1 ano, só a marca do apagamento) e os filhos que saíram junto e continuam fora, com a ficha inteira
 async function lerFontes(executor, membroId, { travar = false } = {}) {
   const r = await executor.request().input("m", sql.Int, Number(membroId)).query(`
     SELECT m.MembroId, m.Nome, m.Sexo, m.Status, ${DIA("m.DataNascimento")} AS DataNascimento, ${DIA("m.DataSaida")} AS DataSaida, m.MotivoSaida, ${DIA("m.DataBatismo")} AS DataBatismo,
@@ -72,7 +75,9 @@ async function lerFontes(executor, membroId, { travar = false } = {}) {
     SELECT TOP 1 x.SaidaId, x.Dia, x.Etapa, x.Conteudo, x.Cargos FROM (
       SELECT s.SaidaId, ${DIA("s.DiaSaida")} AS Dia, s.EtapaApagamento AS Etapa, s.Conteudo, CAST(NULL AS NVARCHAR(MAX)) AS Cargos FROM SaidasDoRol s WHERE s.MembroId = @m AND s.VoltouEm IS NULL
       UNION ALL
-      SELECT NULL, ${DIA("a.DataHomologacao")}, a.EtapaApagamento, NULL, a.CargosNaSaida FROM ProcedimentosAbandono a WHERE a.MembroId = @m AND a.Status = N'HOMOLOGADO' AND a.VoltouEm IS NULL) x
+      SELECT NULL, ${DIA("a.DataHomologacao")}, a.EtapaApagamento, NULL, a.CargosNaSaida FROM ProcedimentosAbandono a WHERE a.MembroId = @m AND a.Status = N'HOMOLOGADO' AND a.VoltouEm IS NULL
+      UNION ALL
+      SELECT NULL, NULL, 2, NULL, NULL FROM ApagamentoDoRol p WHERE p.MembroId = @m AND p.ApagadoEm IS NOT NULL) x
      ORDER BY x.Dia DESC;
     SELECT f.MembroId, f.Nome, f.Sexo, ${DIA("f.DataNascimento")} AS DataNascimento, ${DIA("f.DataBatismo")} AS DataBatismo, c.Nome AS Congregacao, e.Nome AS Extensao
       FROM SaidasDoRol p JOIN SaidasDoRol s ON s.JuntoComSaidaId = p.SaidaId AND s.VoltouEm IS NULL AND s.EtapaApagamento = 0
@@ -101,7 +106,7 @@ async function lerVolta(pool, visao, l, hoje) {
   if (!f || f.ficha.status !== "DESLIGADO") return { ok: false, mensagem: MSG.NAO_E_VOLTA };
   if (f.soGeral) return { ok: false, mensagem: MSG.SO_GERAL };
   const pre = { preCadastroId: Number(l.PreCadastroId), versao: l.Versao, congregacao: l.CongregacaoNome, origem: l.Origem, criadoEm: l.CriadoEm, telefone: l.Telefone, email: l.Email,
-    estadoCivil: l.EstadoCivil };
+    estadoCivil: l.EstadoCivil, nascimento: l.DataNascimento, temCpf: !!l.CpfMascarado };
   return { ok: true, volta: montarVolta({ pre, ficha: f.ficha, saida: f.saida, cargos: f.cargos, filhos: f.filhos.filter(aoAlcance(visao)), hoje }) };
 }
 
@@ -139,11 +144,16 @@ async function voltar(pool, visao, { id, versao, filhos = [], papel, por, hoje, 
                     CargoMinisterial = NULL, DepartamentoId = NULL, Funcao = NULL,
                     ExtensaoId = CASE WHEN m.CongregacaoId = @c THEN m.ExtensaoId END, CongregacaoId = @c,
                     Telefone = COALESCE(m.Telefone, p.Telefone), Email = COALESCE(m.Email, p.Email), Cpf = COALESCE(m.Cpf, p.Cpf),
-                    Sexo = COALESCE(m.Sexo, p.Sexo), EstadoCivil = COALESCE(m.EstadoCivil, p.EstadoCivil)
+                    DataNascimento = COALESCE(m.DataNascimento, p.DataNascimento), Sexo = COALESCE(m.Sexo, p.Sexo), EstadoCivil = COALESCE(m.EstadoCivil, p.EstadoCivil)
                   FROM MembroReferencia m LEFT JOIN PreCadastros p ON p.PreCadastroId = @pre
                   WHERE m.MembroId = @m AND m.Status = N'DESLIGADO'`);
         if (!u.rowsAffected || !u.rowsAffected[u.rowsAffected.length - 1]) return nao(MSG.MUDOU, true);
         await fecharSaidas(executor, p.membroId, hoje);
+        // a ficha que só tinha o nome e a matrícula entra na lista das que faltam completar
+        if (p.etapa === 2) {
+          await rq().input("m", sql.Int, p.membroId).input("por", sql.Int, por)
+            .query("INSERT INTO FichasPendencias (MembroId, Tipo, Origem, Situacao, AbertaPor) VALUES (@m, N'ARROLAMENTO', N'CADASTRO', N'ABERTA', @por)");
+        }
         await registrarAuditoriaNaTransacao(transacao, { tabela: "MembroReferencia", registroId: p.membroId, acao: "Voltou ao rol de membros", usuarioId: por,
           dadosDepois: { preCadastroId: id, congregacaoId: Number(l.CongregacaoId), saiuEm: f.ficha.dataSaida, etapaApagamento: p.etapa, ...(eTitular ? {} : { juntoCom: matricula }) } });
       }

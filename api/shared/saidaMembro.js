@@ -85,7 +85,7 @@ function situacaoDaCarta({ situacaoMembro, disciplina = null, semComunhaoDesde =
   if (disciplina) {
     // o processo ainda não julgado, ou no afastamento cautelar (Art. 100): só "em Observação", sem dizer que há processo (resposta de 22/12, como na Carta de
     // Recomendação; a igreja que recebe a carta é que averigua)
-    // A exclusão votada de quem ainda está no rol sai igual (à espera do CEI, ela não vale: A CONFIRMAR PELO RESPONSÁVEL a forma deste caso).
+    // A exclusão votada de quem ainda está no rol sai igual: à espera da homologação do CEI ela não vale, e a pessoa leva a carta com a observação (decisão dele, 30/12/2026).
     if (!disciplina.julgado || disciplina.exclusao) return observacao(null);
     if (!disciplina.ate) return observacao("em disciplina, sem data para terminar");
     if (!disciplina.inicio) return observacao(`em disciplina, até ${dataBr(disciplina.ate)}`);

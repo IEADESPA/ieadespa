@@ -116,7 +116,8 @@ async function origemDeQuemLanca(pool, usuario, congregacao) {
 
 const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome AS CongregacaoNome, p.Nome, ${ficha.sqlCpfMascarado("p.Cpf")} AS CpfMascarado,
   p.Email, p.Telefone, CONVERT(varchar(10), p.DataNascimento, 120) AS DataNascimento, p.Sexo, p.EstadoCivil, p.Situacao, p.Pendencias, p.MembroIdResultado,
-  p.MembroIdRepetido, mr.Nome AS RepetidoNome, mr.Status AS RepetidoStatus, CONVERT(varchar(10), mr.DataNascimento, 120) AS RepetidoNascimento, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
+  p.MembroIdRepetido, mr.Nome AS RepetidoNome, mr.Status AS RepetidoStatus, CONVERT(varchar(10), mr.DataNascimento, 120) AS RepetidoNascimento,
+  CASE WHEN EXISTS (SELECT 1 FROM ApagamentoDoRol ar WHERE ar.MembroId = mr.MembroId AND ar.ApagadoEm IS NOT NULL) THEN 1 ELSE 0 END AS RepetidoApagado, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
   p.RepeticaoConferida, p.ConferirAtencao, p.CriadoEm, p.AtualizadoEm, p.DecididoEm, p.DecididoComo, p.MotivoDescarte, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS Versao,
   dp.Nome AS DecididoPorNome, p.PedidoPessoaEm, p.PedidoPessoaExpiraEm, p.PedidoPessoaRespondidoEm, CASE WHEN p.PedidoPessoaExpiraEm < SYSUTCDATETIME() THEN 1 ELSE 0 END AS PedidoPessoaVencido`;
 const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.CongregacaoId

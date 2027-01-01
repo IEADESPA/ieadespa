@@ -12,6 +12,10 @@ jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => {}), 
 jest.mock("../comunicacaoDb", () => ({ exclusaoLgpd: jest.fn(async () => ({})) }));
 jest.mock("../estruturaTermoDb", () => ({ exclusaoLgpd: jest.fn(async () => ({})) }));
 jest.mock("../juntarFichasDb", () => ({ apagarArquivosDaPessoa: jest.fn(async () => {}) }));
+jest.mock("../checkinInfantilDb", () => ({ travarSaude: jest.fn(async () => true) }));
+jest.mock("../cuidadoPastoralDb", () => ({ exclusaoLgpd: jest.fn(async () => ({ itensSoltos: [{ eventoId: 1 }] })), avisarItensSoltos: jest.fn(async () => {}) }));
+jest.mock("../identidadeVisualDb", () => ({ exclusaoLgpd: jest.fn(async () => ({ arquivos: ["arte-1"] })) }));
+jest.mock("../criseSegurancaDb", () => ({ exclusaoLgpd: jest.fn(async () => ({})) }));
 jest.mock("../notificacoes", () => ({ resolverDestinatariosPorPermissao: jest.fn(async () => [{ membroId: 60 }]), criarNotificacao: jest.fn(async () => ({ criada: true, notificacaoId: 1 })) }));
 jest.mock("../storage", () => ({ excluirFoto: jest.fn(async () => true), excluirDocumento: jest.fn(async () => true) }));
 
@@ -23,7 +27,7 @@ const { resolverDestinatariosPorPermissao, criarNotificacao } = require("../noti
 
 let consultas;
 /** o banco de mentira: a fila da rodada, a ficha e a saída */
-function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {} } = {}) {
+function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {}, guarda = [], certidoes = [] } = {}) {
   consultas = [];
   const responder = async (t, v) => {
     consultas.push({ t, v });
@@ -31,9 +35,11 @@ function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026
     if (/FROM PoliticasRetencao/.test(t)) return { recordset: ligado ? [{ Ativo: true }] : [] };
     if (/AS Cartas/.test(t)) return { recordset: [contagem] };
     if (/ConteudoApagadoEm = SYSUTCDATETIME/.test(t)) return { recordset: [{ n: cartas }] };
+    if (/AS NaGuarda/.test(t)) return { recordset: guarda };
     if (/UNION ALL/.test(t)) return { recordset: fila };
+    if (/OUTPUT DELETED.Url FROM AnexosGenericos/.test(t) && /Falecimentos/.test(t)) return { recordset: certidoes };
     if (/SELECT Status FROM MembroReferencia/.test(t)) return { recordset: status ? [{ Status: status }] : [] };
-    if (/SELECT x\.EtapaApagamento AS Etapa/.test(t)) return { recordset: saida ? [saida] : [] };
+    if (/AS Etapa, CONVERT/.test(t)) return { recordset: saida ? [saida] : [] };
     if (/OUTPUT DELETED.AnexoNome/.test(t)) return { recordset: anexos };
     return { recordset: [] };
   };
@@ -71,17 +77,31 @@ describe("quando apaga", () => {
     expect(onde(/DELETE FROM CargosMinisteriaisHistorico/)).toBeGreaterThan(-1);
     expect(onde(/DELETE FROM CargosMinisteriaisHistorico/)).toBeLessThan(onde(/DELETE FROM Consagracoes/));
   });
-  test("o nome, o nascimento, a data, a causa e a congregação da saída nunca são zerados", async () => {
+  test("com 1 ano, só o nome, a matrícula e a condição de fora do rol ficam na ficha; o registro da saída, os cargos e os livros saem", async () => {
     await apagamento.apagarPessoa(banco({ saida: { Etapa: 0, Dia: "2025-12-20" } }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
     const ficha = consultas.filter((c) => /UPDATE MembroReferencia/.test(c.t)).map((c) => c.t).join("\n");
-    expect(ficha).toMatch(/Cpf = NULL/);
-    expect(ficha).not.toMatch(/\b(Nome|DataNascimento|DataSaida|MotivoSaida|CongregacaoId|Status) = NULL/);
-    // o Regimento (art. 132, § 2º, II): a data de admissão fica, e os livros de batismo e de casamento também
-    expect(ficha).not.toMatch(/\b(DataAdmissao|DataBatismo) = NULL/);
-    expect(correu(/(DELETE FROM|UPDATE \w+ SET .* FROM) Casamentos/)).toBe(false);
-    expect(correu(/DELETE FROM CandidatosBatismo WHERE MembroId = @m AND Status <> N'BATIZADO'/)).toBe(true);
-    expect(correu(/UPDATE CandidatosBatismo SET ParecerVidaPregressa = NULL/)).toBe(true);
-    expect(correu(/(DELETE FROM|UPDATE) (Dizimistas|FinLancamentos|EstruturaMandatos|ProcessosDisciplinares|TermosAssinados)/)).toBe(false);
+    for (const c of ["Cpf", "DataNascimento", "DataAdmissao", "DataBatismo", "DataSaida", "MotivoSaida", "CongregacaoId", "Telefone", "NomeMae", "FotoUrl", "PontoLat", "CriadoEm"]) expect(ficha).toMatch(new RegExp(`\\b${c} = NULL`));
+    expect(ficha).not.toMatch(/\b(Nome|Status) = /);
+    for (const t of ["SaidasDoRol", "ProcedimentosAbandono", "Falecimentos", "CandidatosBatismo", "Casamentos", "Lideranca", "Assentos", "ImportacoesMembrosLinhas", "PreCadastros"]) expect(correu(new RegExp(`DELETE (\\w+ )?FROM ${t}\\b`))).toBe(true);
+    // a contabilidade e o que tem guarda própria não saem agora
+    expect(correu(/(DELETE FROM|UPDATE) (Dizimistas|FinLancamentos|FinDizimosDigitais|ProcessosDisciplinares|TermosAssinados|ConsentimentosLGPD|VoluntariadoAdesoes)/)).toBe(false);
+    // a marca: quem já foi apagado nunca mais entra, e a data da saída não sobra nela
+    const marca = consultas.find((c) => /ApagadoEm = @hoje/.test(c.t));
+    expect(marca.t).toMatch(/ContaDe = NULL/);
+    expect(marca.v).toMatchObject({ m: 2317, hoje: "2026-12-21" });
+  });
+  test("a certidão, a arte e os documentos saem do armazenamento depois; o cuidado que ficou sem responsável é avisado", async () => {
+    const r = await apagamento.rotinaDiaria(banco({ fila: UM, saida: { Etapa: 1, Dia: "2025-12-20" }, certidoes: [{ Url: "certidao-1" }] }), { hoje: "2026-12-21" });
+    expect(r).toMatchObject({ etapa2: 1, falhas: [] });
+    expect(storage.excluirDocumento.mock.calls.map((x) => x[0]).sort()).toEqual(["arte-1", "certidao-1"]);
+    expect(require("../cuidadoPastoralDb").avisarItensSoltos).toHaveBeenCalledTimes(1);
+  });
+  test("quem faleceu ou saiu pela ficha antiga (o registro): nada com 30 dias; com 1 ano, tudo de uma vez", async () => {
+    const r = { origem: "REGISTRO", id: 2317, membroId: 2317 };
+    expect(await apagamento.apagarPessoa(banco({ status: "FALECIDO" }), { ...r, hoje: "2026-12-21" })).toBeNull();
+    expect(correu(/^\s*(DELETE|UPDATE)/m)).toBe(false);
+    expect(await apagamento.apagarPessoa(banco({ status: "FALECIDO", saida: { Etapa: 0, Dia: "2025-12-20" } }), { ...r, hoje: "2026-12-21" })).toMatchObject({ etapa: 2 });
+    expect(correu(/DELETE FROM VinculosFamiliares/) && correu(/DataNascimento = NULL/)).toBe(true);
   });
 });
 
@@ -118,14 +138,49 @@ describe("o que para tudo", () => {
   });
   test("com duas saídas abertas, vale a mais nova", async () => {
     await apagamento.apagarPessoa(banco(), params);
-    const t = consultas.find((c) => /SELECT x\.EtapaApagamento AS Etapa/.test(c.t)).t;
+    const t = consultas.find((c) => /AS Etapa, CONVERT/.test(c.t)).t;
     expect(t).toMatch(/NOT EXISTS \(SELECT 1 FROM SaidasDoRol n WHERE n\.MembroId = x\.MembroId AND n\.VoltouEm IS NULL AND n\.DiaSaida > x\.DiaSaida\)/);
     expect(t).toMatch(/NOT EXISTS \(SELECT 1 FROM ProcedimentosAbandono n WHERE .*n\.CienciaEm > x\.DiaSaida\)/);
   });
 });
 
+describe("a guarda do que a lei manda guardar", () => {
+  const doGuarda = (x) => banco({ guarda: [{ MembroId: 2317, NaGuarda: 1, Recibos: 0, Provas: 0, ...x }] });
+  test("a fila: só quem já foi apagado; o recibo no 6º ano depois do último, e o processo no 5º depois do apagamento", async () => {
+    await apagamento.rotinaDiaria(banco(), { hoje: "2033-01-01" });
+    const t = consultas.find((c) => /AS NaGuarda/.test(c.t)).t;
+    expect(t).toMatch(/ApagadoEm IS NOT NULL/);
+    expect(t).toMatch(/YEAR\(@hoje\) - 6/);
+    expect(t).toMatch(/YEAR\(a\.ApagadoEm\) <= YEAR\(@hoje\) - 5/);
+  });
+  test("vencidos os recibos, sai o nome e fica o valor; o processo continua até o prazo dele", async () => {
+    expect(await apagamento.rotinaDiaria(doGuarda({ Recibos: 1 }), { hoje: "2033-01-01" })).toMatchObject({ guardas: 1, falhas: [] });
+    const t = consultas.find((c) => /UPDATE FinLancamentos /.test(c.t)).t;
+    expect(t).toMatch(/NomeDigitado = CASE WHEN Tipo = 'DIZIMO' THEN N'\(nome apagado\)' END/);
+    expect(t).not.toMatch(/Valor|DELETE FROM FinLancamentos/);
+    expect(correu(/DELETE FROM ProcessosDisciplinares/)).toBe(false);
+  });
+  test("vencido o processo, ele sai, com as ligações soltas; os recibos no prazo ficam", async () => {
+    await apagamento.rotinaDiaria(doGuarda({ Provas: 1 }), { hoje: "2033-01-01" });
+    expect(correu(/DELETE FROM ProcessosDisciplinares WHERE MembroId = @m/)).toBe(true);
+    expect(correu(/UPDATE FinLancamentos/)).toBe(false);
+  });
+  test("a guarda que falhou: a Geral é avisada, e a rotina segue", async () => {
+    const pool = banco({ guarda: [{ MembroId: 2317, NaGuarda: 1, Recibos: 1, Provas: 0 }], quebrarEm: /UPDATE FinLancamentos/ });
+    expect(await apagamento.rotinaDiaria(pool, { hoje: "2033-01-01" })).toMatchObject({ guardas: 0, naoApagadas: 1, falhas: [] });
+  });
+});
+
 describe("a rotina diária", () => {
-  test("desligada (o padrão): só conta quem entraria, sem apagar nada", async () => {
+  test("primeiro vê quem saiu sem carta nem abandono: a conta é de hoje; quem voltou sai da fila", async () => {
+    await apagamento.rotinaDiaria(banco(), { hoje: "2026-12-21" });
+    const t = consultas.find((c) => /INSERT INTO ApagamentoDoRol \(MembroId, ContaDe\)/.test(c.t));
+    expect(t.t).toMatch(/DELETE a FROM ApagamentoDoRol a JOIN MembroReferencia m ON m\.MembroId = a\.MembroId AND m\.Status NOT IN \(N'DESLIGADO', N'FALECIDO'\)/);
+    expect(t.t).toMatch(/NOT EXISTS \(SELECT 1 FROM SaidasDoRol s WHERE s\.MembroId = m\.MembroId AND s\.VoltouEm IS NULL\)/);
+    expect(t.v).toEqual({ hoje: "2026-12-21" });
+    expect(consultas.indexOf(t)).toBeLessThan(consultas.findIndex((c) => /UNION ALL/.test(c.t)));
+  });
+  test("desligada na tela: só conta quem entraria, sem apagar nada", async () => {
     const pool = banco({ ligado: false, fila: UM, contagem: { Cartas: 4, Etapa1: 3, Etapa2: 1 } });
     expect(await apagamento.rotinaDiaria(pool, { hoje: "2027-02-21" })).toEqual({ ligado: false, entrariam: { cartas: 4, etapa1: 3, etapa2: 1 }, falhas: [] });
     expect(correu(/^\s*(DELETE|UPDATE|INSERT)/m)).toBe(false);
@@ -138,10 +193,10 @@ describe("a rotina diária", () => {
   });
   test("a carta de todos vence; a fila vem do banco com o limite; a foto e os anexos saem depois", async () => {
     const pool = banco({ fila: UM, cartas: 3, saida: { Etapa: 0, Dia: "2025-12-20" }, anexos: [{ AnexoNome: "sug-1" }, { AnexoNome: null }] });
-    expect(await apagamento.rotinaDiaria(pool, { hoje: "2026-12-21" })).toEqual({ ligado: true, cartas: 3, etapa1: 0, etapa2: 1, adiadas: 0, naoApagadas: 0, falhas: [] });
+    expect(await apagamento.rotinaDiaria(pool, { hoje: "2026-12-21" })).toEqual({ ligado: true, cartas: 3, etapa1: 0, etapa2: 1, guardas: 0, adiadas: 0, naoApagadas: 0, falhas: [] });
     expect(consultas.find((c) => /UNION ALL/.test(c.t)).t).toMatch(/TOP \(200\)/);
     expect(storage.excluirFoto).toHaveBeenCalledWith(2317);
-    expect(storage.excluirDocumento.mock.calls).toEqual([["sug-1"]]);
+    expect(storage.excluirDocumento.mock.calls).toEqual([["sug-1"], ["arte-1"]]);
   });
   test("uma pessoa que falha não para as outras nem derruba a rotina: é contada, e a Geral recebe o aviso", async () => {
     const rx = /DELETE FROM VinculosFamiliares/; rx.so = 1;
@@ -161,7 +216,7 @@ describe("a rotina diária", () => {
     expect(await apagamento.rotinaDiaria(banco({ fila: UM, quebrarEm: rx }), { hoje: "2026-12-21" })).toMatchObject({ naoApagadas: 1, falhas: ["aviso"] });
   });
   test("a leitura das cartas ou da fila falhou: diz qual, sem derrubar a rotina", async () => {
-    expect(await apagamento.rotinaDiaria(banco({ quebrarEm: /ConteudoApagadoEm|UNION ALL/ }), { hoje: "2026-12-21" })).toMatchObject({ falhas: ["cartas", "fila"] });
+    expect(await apagamento.rotinaDiaria(banco({ quebrarEm: /ConteudoApagadoEm|UNION ALL/ }), { hoje: "2026-12-21" })).toMatchObject({ falhas: ["cartas", "fila", "guarda"] });
   });
   test("o arquivo que o armazenamento não apagou vai para a trilha, só com o nome dele", async () => {
     storage.excluirDocumento.mockResolvedValue(false);

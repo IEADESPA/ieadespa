@@ -81,6 +81,11 @@
     if (semEmail && !email) { erroEnvio = `Escreva o e-mail ${daNome}.`; return; }
     enviando = true;
     if (semEmail) {
+      // confere de novo antes de gravar: se a pessoa ganhou um cargo ou saiu do rol com esta tela aberta, o e-mail não entra na ficha à toa
+      const a = await pedir<{ pessoas: readonly PessoaAcesso[] }>("/acesso-email" + qs({ ids: id }));
+      if (!a.ok) { enviando = false; erroEnvio = a.mensagem; return; }
+      acesso = a.dados.pessoas[0] ?? acesso;
+      if (acesso?.impede && !acesso.soFaltaEmail) { enviando = false; return; }
       const g = await pedir<{ valor?: string | null }>(`/pessoas/${id}/ficha/campo`, { metodo: "POST", corpo: { campo: "email", valor: email, valorLido: pessoa.email } });
       if (!g.ok) { enviando = false; erroEnvio = g.mensagem; return; }
       pessoa = { ...pessoa, email: g.dados.valor ?? email };
@@ -135,7 +140,7 @@
         {:else}<strong>Enviado para {emailCurto}.</strong> {ela ? "Ela" : "Ele"} toca no botão do e-mail e cria a senha {dela}. Vale até {dataBr(saiu.ate)}. Se não achar, olhe a caixa de spam.{/if}</Aviso>
     {:else if temSenha}
       <Aviso tom="ok"><strong>{`${ela ? "A" : "O"} ${curto} já tem senha.`}</strong> Se esqueceu, usa o "Esqueci a senha" na entrada: o código vai para o e-mail {dela}.</Aviso>
-    {:else if acesso?.impede && !semEmail}
+    {:else if acesso?.impede && !acesso.soFaltaEmail}
       <Aviso tom="alerta">Não dá para enviar: {acesso.impede}.</Aviso>
     {:else}
       {#if semEmail}

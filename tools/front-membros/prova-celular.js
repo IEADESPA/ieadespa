@@ -878,6 +878,14 @@ async function acessoEmail(largura) {
   ok(/Enviado para bru•••/.test(await plano(s)) && posts(s).length === 2, `${rot}: e dá para tentar de novo`); await fim(s, `${rot}, a falha`);
   s = await abrir("local", largura, { tela: "senha", id: 4105 }, (e) => { comGente(e); e.impedem = { 4105: "tem cargo: quem envia é a secretaria do nível de cima" }; });
   ok(/Não dá para enviar: tem cargo/.test(await plano(s)) && !(await visivel(s.page, botao, "Enviar")), `${rot}: quem tem cargo de cima: a tela diz quem envia`); await fim(s, `${rot}, o cargo`);
+  // sem e-mail E com outro impedimento: nem o campo aparece; se o impedimento chega com a tela aberta, o e-mail não é gravado
+  const NIVEL = { 4103: "tem cargo: quem envia é a secretaria do nível de cima" };
+  s = await abrir("local", largura, { tela: "senha", id: 4103 }, (e) => { comGente(e); e.impedem = NIVEL; });
+  ok(/Não dá para enviar: tem cargo/.test(await plano(s)) && !(await s.page.$(campo)) && !(await visivel(s.page, botao, "Cadastrar")), `${rot}: sem e-mail e com cargo de cima: diz quem envia e não pede o e-mail`); await fim(s, `${rot}, o cargo sem e-mail`);
+  s = await abrir("local", largura, { tela: "senha", id: 4103 }, comGente);
+  await s.page.type(campo, "carla.teste@exemplo.com"); s.estado.impedem = NIVEL;
+  await clicar(s.page, botao, "Cadastrar o e-mail e enviar o acesso");
+  ok(/Não dá para enviar: tem cargo/.test(await plano(s)) && !posts(s, "/pessoas/4103/ficha/campo").length && !posts(s).length, `${rot}: o cargo veio com a tela aberta: o e-mail não é gravado nem o acesso enviado`); await fim(s, `${rot}, o cargo que chegou`);
   // várias, pela lista
   s = await abrir("sover", largura, { tela: "pessoas" }, comGente);
   ok(!(await visivel(s.page, botao, "Enviar o acesso")) && !(await visivel(s.page, ".pessoas .esc button.botao", "Acesso")), `${rot}: quem só vê não tem o envio nem o filtro`); await fim(s, `${rot}, só ver`);

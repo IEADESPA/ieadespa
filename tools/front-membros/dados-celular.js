@@ -125,8 +125,9 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/acesso-email") {
     registra();
     const quem = (id) => { const x = (estado.gente || PESSOAS).find((y) => y.membroId === id) || pessoa(id, "Pessoa Teste " + id); const a = acessoDaPessoa(estado, id);
+      const outro = (estado.impedem || {})[id] || (a.estado === "CRIOU" ? "já tem senha; se esqueceu, use \"Esqueci a senha\"" : null);
       return { membroId: id, nome: x.nome, congregacao: x.congregacao, email: regrasAcesso.emailCurto(x.email), acesso: a,
-        impede: (estado.impedem || {})[id] || (a.estado === "CRIOU" ? "já tem senha; se esqueceu, use \"Esqueci a senha\"" : x.email ? null : "não tem e-mail na ficha") }; };
+        impede: outro || (x.email ? null : "não tem e-mail na ficha"), soFaltaEmail: !outro && !x.email }; };
     const ids = metodo === "GET" ? regrasExcluir.lerMatriculas(q("ids")) : corpo.matriculas;
     if (metodo === "GET") return json({ sucesso: true, pessoas: ids.map(quem), naoAchadas: [] });
     const r = { sucesso: true, enviados: [], naFila: [], naoSairam: [], ficam: [], naoAchadas: [], ate: "2026-10-11" };

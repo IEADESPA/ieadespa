@@ -89,7 +89,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   const depId = Number(await escalar(`SELECT TOP 1 CentroCustoId FROM FinCentrosCusto WHERE DepartamentoId IS NOT NULL ORDER BY CentroCustoId`)) || null;
   const movs = [await movimento(tesouroId, "SAIDA", -45.5, "2027-01-20", "Conta de luz da Sede E2E")];
   if (depId) movs.push(await movimento(depId, "ENTRADA", 30, "2027-01-15", "Culto da mocidade E2E", "OFERTA_CULTO"));
-  await movimento(tesouroId, "ABERTURA", 1000, "2027-01-01", "Saldo de abertura");
+  await movimento(tesouroId, "ABERTURA", 1000, "2027-01-01", "Saldo de abertura (31/12/2026)");   // o dado antigo: sai como "Saldo anterior" (#339)
 
   console.log("== a porta, o escopo e o lixo ==");
   ok((await ver(null)).status === 401, "sem sessão: 401");
@@ -144,12 +144,12 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   const pc = await ver(geral, { ano: "2027" }, "pacote");
   const texto = JSON.stringify(pc.body);
   ok(pc.status === 200 && pc.body.diario.filter((x) => x.tipo === "Repasse").length === 2 && pc.body.diario.some((x) => x.tipo === "Despesas congregacionais" && x.saida === 2500)
-    && pc.body.diario.some((x) => x.tipo === "Saída" && x.saida === 4550) && !pc.body.diario.some((x) => x.tipo === "Saldo de abertura"),
+    && pc.body.diario.some((x) => x.tipo === "Saída" && x.saida === 4550) && !pc.body.diario.some((x) => x.tipo === "Saldo anterior"),
     "o diário: os 2 repasses de Vila Nova, as despesas congregacionais e a saída; o saldo de abertura fica no razão", pc.body.diario);
   ok(!pc.body.diario.some((x) => x.onde === "Central E2E"), "A7: o repasse de Central (janeiro não fechou; conferido com fevereiro) fica fora do pacote até fevereiro fechar",
     pc.body.diario.filter((x) => x.onde === "Central E2E"));
   const tz = pc.body.razao.find((x) => x.centro === "Tesouro Geral");
-  ok(tz && tz.linhas[0].tipo === "Saldo de abertura" && tz.saldoFinal === tz.saldoInicial + 100000 - 4550, "o razão do Tesouro Geral: o saldo de abertura primeiro e o saldo final", tz);
+  ok(tz && tz.linhas[0].tipo === "Saldo anterior" && tz.linhas[0].historico === "Saldo anterior" && tz.saldoFinal === tz.saldoInicial + 100000 - 4550, "o razão do Tesouro Geral: o saldo de abertura primeiro e o saldo final", tz);
   ok(pc.body.balancetes.length === 1 && pc.body.balancetes[0].mes === "2027-01", "um balancete: janeiro");
   ok(!texto.includes("Fulano") && !texto.includes("Ana Lúcia") && !texto.includes(`"${TESOUREIRA_LOCAL}"`), "o pacote não tem nome de membro");
 

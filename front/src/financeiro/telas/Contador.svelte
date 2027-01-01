@@ -21,7 +21,7 @@
   import { ABA_DO_RESULTADO, ABAS_DO_RESUMO, AVISO_DO_RESUMO, abaAindaNao, anotarEntrega, anotarMandado, baixarPlanilha, barraDoMes, botaoMandar,
     etiquetaDoPacote, guardarEscritorio, ITENS_DO_PACOTE, lerContador, lerPacote, lerResumo, linhasDoAnoPassado, mandadoTexto,
     marcosDoAno, notaDosRefeitos, subDaDemonstracao, subDoAno, subDoPacote, subDoResumo, textoDoEscritorio, tituloDoAno, tituloDoResultadoCelular,
-    totalDoResultado, type TomDoContador } from "../contador";
+    linhaDoSaldoAnterior, totalDoResultado, type TomDoContador } from "../contador";
   import { emReais } from "../lancamentos";
   import type { AnoDoContador, ContadorDaGeral, ItemEntregue, ResultadoDoPeriodo, ResumoDoContador, SituacaoDoPacote } from "../tipos";
 
@@ -264,11 +264,13 @@
 
 {#snippet demonstracao(r: ResultadoDoPeriodo)}
   {@const t = totalDoResultado(r)}
+  {@const anterior = linhaDoSaldoAnterior(r)}
   <div class="cab-grupo">RECEITAS</div>
   {#each r.receitas as x (x.rotulo)}{@render linhaDoResultado(x.rotulo, x.valor)}{:else}<p class="peq">Nenhuma receita nos meses fechados.</p>{/each}
   <div class="cab-grupo">DESPESAS</div>
   {#each r.despesas as x (x.rotulo)}{@render linhaDoResultado(x.rotulo, x.valor)}{:else}<p class="peq">Nenhuma despesa nos meses fechados.</p>{/each}
   <div class="res total"><span class="r">{t.rotulo}</span><span class="v">{t.valor}</span></div>
+  {#if anterior}{@render linhaDoResultado(anterior.rotulo, anterior.valor)}{/if}
 {/snippet}
 
 {#snippet refeitos(r: ResumoDoContador)}

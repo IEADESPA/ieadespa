@@ -237,7 +237,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok((await lancar(geralSemFator, { centro: TESOURO, valor: "1,00", sinal: "POSITIVO", comprovante: PDF })).status === 428, "sem a confirmação recente: 428");
   a = await lancar(local, { centro: TESOURO, valor: "1,00", sinal: "POSITIVO", comprovante: PDF });
   b = await lancar(ana, { centro: TESOURO, valor: "1,00", sinal: "POSITIVO", comprovante: PDF });
-  ok(a.status === 403 && igual(a, b) && a.body.mensagem === "Quem lança e estorna o saldo de abertura é a Tesouraria Geral.", "a congregação e o conselheiro: o mesmo 403", [a, b]);
+  ok(a.status === 403 && igual(a, b) && a.body.mensagem === "Quem lança e estorna o saldo anterior é a Tesouraria Geral.", "a congregação e o conselheiro: o mesmo 403", [a, b]);
   r = await lancar(geral, { centro: TESOURO, valor: "48.320,00", sinal: "POSITIVO" });
   ok(r.status === 422 && r.body.mensagem === "Anexe o comprovante (o extrato ou a planilha do fechamento de 2026).", "sem o comprovante: 422", r.body);
   ok((await lancar(geral, { centro: TESOURO, valor: "48.320,00", sinal: "POSITIVO", comprovante: { tipo: "image/jpeg", base64: PNG, nome: "x.jpg" } })).status === 422,
@@ -259,7 +259,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   "a linha: o valor, já vale, com o movimento, o comprovante guardado com o nome do arquivo (sem a pasta) e quem lançou", sTes);
   ok(Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'FinSaldosAbertura' AND RegistroId = ${sTes.SaldoAberturaId} AND Acao = 'FIN_ABERTURA_LANCADA'`)) === 1, "a auditoria do lançamento");
   r = await lancar(geral, { centro: TESOURO, valor: "1,00", sinal: "POSITIVO", comprovante: PDF });
-  ok(r.status === 409 && r.body.mensagem === "Este centro de custo já tem o saldo de abertura lançado." && guardadas.length === 1, "o 2º saldo do Tesouro: 409 (e nada sobe)", r.body);
+  ok(r.status === 409 && r.body.mensagem === "Este centro de custo já tem o saldo anterior lançado." && guardadas.length === 1, "o 2º saldo do Tesouro: 409 (e nada sobe)", r.body);
   antes = await retrato();
   const lixo = [];
   for (const v of LIXO) {
@@ -286,7 +286,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     FROM FinSaldosAbertura s LEFT JOIN FinMovimentosCentro m ON m.MovimentoId = s.MovimentoId LEFT JOIN FinMovimentosCentro e ON e.EstornoDeId = s.MovimentoId WHERE s.SaldoAberturaId = ${id}`);
   const valeu = await doLivro(ID_TES);
   ok(Number(valeu.CentroCustoId) === TESOURO && valeu.Tipo === "ABERTURA" && Math.round(Number(valeu.Valor) * 100) === 4832000 && valeu.Dia === "2027-01-01"
-    && Number(valeu.CriadoPor) === TESOUREIRO_GERAL && valeu.Descricao === "Saldo de abertura (31/12/2026)", "o movimento ABERTURA no livro do Tesouro, em 01/01/2027", valeu);
+    && Number(valeu.CriadoPor) === TESOUREIRO_GERAL && valeu.Descricao === "Saldo anterior (31/12/2026)", "o movimento ABERTURA no livro do Tesouro, em 01/01/2027", valeu);
   const zero = await doLivro(ID_PRES);
   ok(zero.Situacao === "VALE" && zero.MovimentoId === null, "o Presidente (zero) vale sem movimento no livro", zero);
 
@@ -302,7 +302,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok((await estornar(null, { id: ID_TES, motivo: "x" })).status === 401, "sem sessão: 401");
   ok((await estornar(geralSemFator, { id: ID_TES, motivo: "x" })).status === 428, "sem a confirmação recente: 428");
   a = await estornar(paulo, { id: ID_TES, motivo: "x" });
-  ok(a.status === 403 && a.body.mensagem === "Quem lança e estorna o saldo de abertura é a Tesouraria Geral.", "o conselheiro: 403", a.body);
+  ok(a.status === 403 && a.body.mensagem === "Quem lança e estorna o saldo anterior é a Tesouraria Geral.", "o conselheiro: 403", a.body);
   for (const [rot, tok] of [["o conselheiro", paulo], ["o suplente", suplente], ["o mandato encerrado", antigo], ["a área", area], ["a congregação", local]]) {
     ok(igual(a, await estornar(tok, { id: ID_TES, motivo: "x" })) && igual(a, await estornar(tok, { id: 999999 })), `${rot}: o MESMO 403, exista o saldo ou não`);
   }
@@ -332,7 +332,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   "nada se apaga: a linha e o ABERTURA ficam, e o estorno entra no livro com o valor contrário, hoje, com o motivo", est);
   ok(Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'FinSaldosAbertura' AND RegistroId = ${ID_CONV} AND Acao = 'FIN_ABERTURA_ESTORNADA'`)) === 1, "a auditoria do estorno");
   r = await estornar(geral, { id: ID_CONV, motivo: "de novo" });
-  ok(r.status === 409 && r.body.mensagem === "Este saldo de abertura já não vale.", "estornar de novo: 409", r.body);
+  ok(r.status === 409 && r.body.mensagem === "Este saldo anterior já não vale.", "estornar de novo: 409", r.body);
   ok((await estornar(geral, { id: ID_PRES, motivo: "tinha um valor" })).status === 200 && (await doLivro(ID_PRES)).EstornoId === null, "o zero se estorna sem movimento");
   ok((await lancar(geral, { centro: PRESIDENTE, valor: "0,00", sinal: "POSITIVO", comprovante: arq("declaracao.pdf") })).status === 201, "e o zero se lança de novo");
   r = await aberturas(geral);
@@ -365,8 +365,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(r.body.congregacoes.length === 2 && r.body.congregacoes.every((x) => typeof x.id === "number" && x.area === r.body.area) && typeof r.body.area === "string"
     && !("area" in r.body.lista[0]), "a área: o nome dela (o título) e as congregações do seletor", { area: r.body.area, c: r.body.congregacoes });
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
-    { valor: "2 de 2", rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
-    { valor: "0", rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }]), "os 2 números da área", r.body.numeros);
+    { valor: "2 de 2", rotulo: "Com saldo anterior", sub: "lançado pela Tesouraria Geral" },
+    { valor: "0", rotulo: "Sem saldo anterior", sub: "entra quando o valor chegar" }]), "os 2 números da área", r.body.numeros);
   r = await aberturas(local);
   ok(r.body.nivel === "area" && r.body.lista.length === 1 && r.body.lista[0].nome === "Vila Nova E2E", "a congregação vê só a dela");
 
@@ -375,7 +375,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   cg = r.body.congregacao;
   // o extrato vai do mais antigo ao mais novo: na produção nada de 2026 entra, então o saldo de abertura (01/01/2027) é a 1ª linha
   const pri = cg.linhas[0];
-  ok(cg.linhas.length === 4 && pri.tipo === "abertura" && pri.dia === "01/01" && pri.titulo === "Saldo de abertura" && pri.detalhe === "lançado pela Tesouraria Geral"
+  ok(cg.linhas.length === 4 && pri.tipo === "abertura" && pri.dia === "01/01" && pri.titulo === "Saldo anterior" && pri.detalhe === "lançado pela Tesouraria Geral"
     && pri.valor === 245000 && cg.naGeral === 244000, "a 1ª linha é o saldo de abertura (01/01/2027); o saldo: R$ 2.440,00", cg.linhas);
   ok(cg.abertura && cg.abertura.situacao === "VALE" && cg.abertura.valor === 245000 && cg.abertura.arquivo === "planilha-2026-vila-nova.pdf"
     && cg.abertura.lancadoEm === hoje && cg.abertura.estornadoEm === null && cg.abertura.etiqueta === "Vale" && cg.abertura.tom === "verde", "o cartão do saldo de abertura", cg.abertura);

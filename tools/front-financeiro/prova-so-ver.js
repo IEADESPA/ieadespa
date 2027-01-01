@@ -8,6 +8,7 @@ const { AGORA_DEPARTAMENTOS } = require("./dados-departamentos.js");
 const { AGORA_RATEIO } = require("./dados-rateio.js");
 const { AGORA_FECHAMENTO } = require("./dados-fechamento.js");
 const { AGORA_CAIXA } = require("./dados-caixa.js");
+const { AGORA_SALDOS } = require("./dados-saldos.js");
 
 module.exports = async function provarSoVer(f) {
   const { abrir, fechar, ok, calmo, espera, textoTela } = f;
@@ -86,6 +87,8 @@ module.exports = async function provarSoVer(f) {
     { nome: "Deptos. e secretarias (o livro de um centro)", opcoes: { agora: AGORA_DEPARTAMENTOS },
       ir: async (s) => { await irItem(s, "Contas e bancos", "Deptos. e secretarias"); await abrirCentro(s, "União de Mocidade"); },
       grava: [/^Lançar a entrada$/, /^estornar$/], soVer: ["Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral."] },
+    { nome: "Saldo das congregações (#339)", opcoes: { saldos: "r339", agora: AGORA_SALDOS.r339, entradas: [{ id: 8001, congregacao: 12, tipo: "ENTRADA", categoria: "ANTERIOR", dia: "2027-01-25", titulo: "Saldo anterior", valor: 85000 }] },
+      ir: (s) => irItem(s, "Contas e bancos", "Saldo das congregações"), grava: [/^Lançar uma entrada$/, /^estornar$/], geral: ["Saldo anterior"], soVer: ["Saldo anterior"] },
     { nome: "Caixa único", opcoes: { caixa: "p3", agora: AGORA_CAIXA.p3 }, ir: (s) => irItem(s, "Pessoas e repasses", "Caixa único"),
       grava: [/^Anotar: virou Pix$/], soVer: ["O fim do dia"] },
     { nome: "Repasses", opcoes: { repasse: "fim", agora: "2026-12-03T13:20:00Z" }, ir: async (s) => { await irItem(s, "Pessoas e repasses", "Repasses"); await escolherVilaNova(s, REP); },

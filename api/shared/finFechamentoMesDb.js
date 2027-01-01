@@ -103,9 +103,10 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
     .filter((n) => regra.mesDaAuditoria(n, fechados) === mes && (!congregacoes || congregacoes.has(Number(n.x.CongregacaoId))));
   const movs = movimentos ? (await pedir().input("ini", sql.Date, ini).query(`
     SELECT m.MovimentoId, m.Tipo, m.Valor, m.DataMovimento, m.Descricao, m.Categoria, m.ComprovanteNome, m.ComprovanteArquivo, m.CriadoPor, cp.Nome AS CriadoNome,
-           COALESCE(d.Nome, cc.Nome) AS Centro, o.Tipo AS TipoOriginal,
+           COALESCE(d.Nome, g.Nome, cc.Nome) AS Centro, o.Tipo AS TipoOriginal,
            CASE WHEN EXISTS (SELECT 1 FROM FinMovimentosCentro e WHERE e.EstornoDeId = m.MovimentoId) THEN 1 ELSE 0 END AS Estornada
     FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId
     JOIN MembroReferencia cp ON cp.MembroId = m.CriadoPor LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
     WHERE m.DataMovimento >= @ini AND m.DataMovimento < DATEADD(MONTH, 1, @ini)
       AND (m.Tipo IN (N'ENTRADA', N'SAIDA') OR (m.Tipo = N'ESTORNO' AND o.Tipo IN (N'ENTRADA', N'SAIDA')))`)).recordset : [];
@@ -150,7 +151,7 @@ async function lerNotas(pedir, { mes, fechados, congregacoes = null, movimentos 
   ];
   return notas.sort((a, b) => (b.dia || "").localeCompare(a.dia || "") || b.id.localeCompare(a.id));
 }
-const CATEGORIA = { OFERTA_CULTO: "oferta de culto", MENSALIDADES: "mensalidades", OUTRA: "outra entrada" };
+const CATEGORIA = { OFERTA_CULTO: "oferta de culto", MENSALIDADES: "mensalidades", OUTRA: "outra entrada", ANTERIOR: "saldo anterior" };
 const VAZIA = { notaId: null, rodada: 1, votos: [], todosVotos: [], respostas: [], correcoes: [], estado: "conferencia", confere: 0, travadaEm: null, problema: null };
 
 /** o estado de cada nota (a rodada, os votos, as respostas e os pedidos de correção): Map "R12"/"M34"/"D5" → {...}. ids: { r, m, d } */

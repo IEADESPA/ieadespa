@@ -28,7 +28,7 @@ describe("lançar um saldo de abertura (a Tesouraria Geral)", () => {
     expect(v({ ...ok, sinal: "x" })).toEqual({ ok: false, mensagem: "Diga se o saldo é positivo (tinha) ou negativo (devia)." });
   });
   test("o centro que já tem o saldo lançado não ganha outro", () => {
-    expect(v(ok, { comAbertura: new Set([10]) })).toEqual({ ok: false, conflito: true, mensagem: "Este centro de custo já tem o saldo de abertura lançado." });
+    expect(v(ok, { comAbertura: new Set([10]) })).toEqual({ ok: false, conflito: true, mensagem: "Este centro de custo já tem o saldo anterior lançado." });
   });
 });
 
@@ -41,7 +41,7 @@ describe("estornar o saldo de abertura (#313: o valor errado se corrige sem apag
   });
   test("o que não existe; e o que já não vale", () => {
     expect(v({ motivo: "x" }, null)).toEqual({ naoExiste: true });
-    for (const s of ["ESTORNADO", "DEVOLVIDO", "CONSELHO"]) expect(v({ motivo: "x" }, s)).toEqual({ ok: false, conflito: true, mensagem: "Este saldo de abertura já não vale." });
+    for (const s of ["ESTORNADO", "DEVOLVIDO", "CONSELHO"]) expect(v({ motivo: "x" }, s)).toEqual({ ok: false, conflito: true, mensagem: "Este saldo anterior já não vale." });
   });
   test("o centro sem saldo pode receber um: nunca teve, foi devolvido (antes da #313) ou estornado", () => {
     expect([null, { situacao: "DEVOLVIDO" }, { situacao: "ESTORNADO" }, { situacao: "VALE" }, { situacao: "CONSELHO" }].map(a.semSaldo)).toEqual([true, true, true, false, false]);
@@ -59,14 +59,14 @@ describe("os textos da tela", () => {
     expect(a.situacaoTexto({ situacao: "DEVOLVIDO", devolvidoEm: "2027-01-05", lancadoEm: "2027-01-03", motivo: "a planilha é de 2025" }))
       .toEqual({ etiqueta: "Devolvido", tom: "verm", detalhe: "devolvido em 05/01: a planilha é de 2025" });
     expect(a.situacaoTexto({ situacao: "CONSELHO", lancadoEm: "2027-01-03" })).toEqual({ etiqueta: "Ainda não vale", tom: "ouro", detalhe: "lançado em 03/01" });
-    expect(a.situacaoTexto(null)).toEqual({ etiqueta: "Sem saldo de abertura", tom: "cinza", detalhe: "" });
+    expect(a.situacaoTexto(null)).toEqual({ etiqueta: "Sem saldo anterior", tom: "cinza", detalhe: "" });
   });
   test("os números da área: o estornado e o devolvido voltam a faltar", () => {
     const L = [{ nome: "Vila Nova", situacao: "VALE" }, { nome: "Monte Sião", situacao: "VALE" }, { nome: "Jardim das Oliveiras", situacao: "ESTORNADO" },
       { nome: "Cidade Jardim", situacao: null }, { nome: "Bela Vista", situacao: "DEVOLVIDO" }];
     expect(a.numerosDaArea(L)).toEqual([
-      { valor: "2 de 5", rotulo: "Com saldo de abertura", sub: "lançado pela Tesouraria Geral" },
-      { valor: "3", rotulo: "Sem saldo de abertura", sub: "entra quando o valor chegar" }
+      { valor: "2 de 5", rotulo: "Com saldo anterior", sub: "lançado pela Tesouraria Geral" },
+      { valor: "3", rotulo: "Sem saldo anterior", sub: "entra quando o valor chegar" }
     ]);
   });
 });

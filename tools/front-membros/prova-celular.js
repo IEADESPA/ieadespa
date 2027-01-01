@@ -933,6 +933,22 @@ async function cadastroErros(largura) {
   await fim(s, rot);
 }
 
+// ---------------------------------------------------------------- o cadeado da ficha diz o motivo ao tocar (#106): no celular não há o passar o mouse
+async function cadeado(largura) {
+  const rot = `cadeado ${largura} (local)`, MOTIVO = "só a Secretaria Geral muda";
+  const s = await abrir("local", largura, { tela: "ficha", id: 4101, secao: "dados" }, dadosDoMenu);
+  const aVista = () => s.page.evaluate((m) => [...document.querySelectorAll("#membrosRaiz *")].some((x) => !x.children.length && x.offsetParent !== null && x.textContent.trim() === m), MOTIVO);
+  const tocar = () => s.page.evaluate(() => { const b = document.querySelector("#membrosRaiz .trava"); if (b) { b.scrollIntoView({ block: "center" }); b.click(); } return !!b; });
+  ok(await tocar(), `${rot}: o cadeado está na linha do CPF`);
+  await pausa(200);
+  ok(await aVista(), `${rot}: tocar mostra o motivo escrito`);
+  ok(await s.page.evaluate(() => { const r = document.querySelector("#membrosRaiz .trava").getBoundingClientRect(); return r.width >= 36 && r.height >= 36; }), `${rot}: o alvo tem o tamanho do lápis`);
+  await foto(s, "cadeado", largura);
+  await tocar(); await pausa(200);
+  ok(!(await aVista()), `${rot}: tocar de novo esconde`);
+  await fim(s, rot, /conceicao\.teste@exemplo/);   // o e-mail comprido de mentira quebra, e já quebrava
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -940,9 +956,9 @@ async function cadastroErros(largura) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, voltarLista, cadastroErros };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, voltarLista, cadastroErros, cadeado };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista, cadastroErros })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista, cadastroErros, cadeado })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }

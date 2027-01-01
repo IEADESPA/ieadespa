@@ -13,7 +13,7 @@ async function main() {
   const tel = () => "9499" + String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
 
   const slug = "teste-blindagem-" + Date.now();
-  const g = await dx("POST", "/items/camiseta_grupos", { slug, nome: "TESTE DE BLINDAGEM (apagar)", ativo: true, limite_uma_por_pessoa: true, tamanhos: ["M"], modelos: ["Unico"], pedidos_ate: "2026-12-31" });
+  const g = await dx("POST", "/items/camiseta_grupos", { slug, nome: "TESTE DE BLINDAGEM (apagar)", ativo: true, limite_uma_por_pessoa: true, tamanhos: ["M"], modelos: ["Unico"], pedidos_ate: "2030-12-31" });
   if (!g.ok) { console.log("não criou grupo:", g.status, g.erro); process.exit(1); }
   const G = g.data.id; console.log(`[${SITE}] grupo de teste: ${G}`);
   try {
@@ -71,7 +71,7 @@ async function main() {
     await esperar(11000);
     r = await site("POST", "/api/criar-pedido-camiseta", { grupoId: G, nome: "Fulano", telefone: tel(), itens: [{ tamanho: "M", modelo: "Unico", quantidade: 1 }] });
     v.ok("prazo vencido → 403", r.status === 403 && r.j.motivo === "prazo", `${r.ms} ms ${r.j.erro}`);
-    await dx("PATCH", `/items/camiseta_grupos/${G}`, { pedidos_ate: "2027-01-01", ativo: false });
+    await dx("PATCH", `/items/camiseta_grupos/${G}`, { pedidos_ate: "2030-12-31", ativo: false });
     await esperar(11000);
     r = await site("POST", "/api/criar-pedido-camiseta", { grupoId: G, nome: "Fulano", telefone: tel(), itens: [{ tamanho: "M", modelo: "Unico", quantidade: 1 }] });
     v.ok("inativo com prazo no futuro → 403 (ativo manda)", r.status === 403 && r.j.motivo === "inativo", `${r.ms} ms`);

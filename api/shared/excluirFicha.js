@@ -31,7 +31,7 @@ function lerMatriculas(v) {
 
 // O que sai com a ficha, na ordem de apagar: [tabela, colunas de quem é a linha]. A entrega de um comunicado não se apaga (o gatilho da 150): perde o nome.
 const SAI_JUNTO = [
-  ["SenhasPessoa", ["MembroId"]], ["MembroPins", ["MembroId"]], ["AcessoTentativas", ["MembroId"]], ["CodigosAcessoMembro", ["MembroId"]],
+  ["SenhasPessoa", ["MembroId"]], ["MembroPins", ["MembroId"]], ["AcessoTentativas", ["MembroId"]], ["CodigosAcessoMembro", ["MembroId"]], ["AcessosPorEmail", ["MembroId"]],
   ["ChavesAcesso", ["MembroId"]], ["DesafiosWebAuthn", ["MembroId"]], ["SessoesAtivas", ["MembroId"]],
   ["Notificacoes", ["DestinatarioMembroId"]], ["NotificacaoPreferencias", ["MembroId"]], ["PushInscricoesMembro", ["MembroId"]], ["ComunicacaoEntregas", ["MembroId"]],
   ["FichasPendencias", ["MembroId", "OutroMembroId"]], ["VinculosFamiliares", ["MembroId", "MembroParenteId"]],

@@ -637,8 +637,22 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.
 - **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
   da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
-  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite; e a congregação que fecha no mesmo instante do envio, #336): **37/37**. O `rodar.sh` põe
   a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.
 - **A revisão dos acessos avulsos (#352, migração 520)**, sobre a `cenario-509`: `e2e-352-revisao-de-acesso` (a 518 e a 520 a cada deploy, sem andar nem
   encurtar prazo; o prazo vencido que não tira o acesso na lista, na entrada, nos avisos nem na delegação; a data de fim de verdade, que continua
   valendo; o aviso no sino, um por mês; a volta): **30/30**. No código de antes, 6 falham e o roteiro para no aviso, que não existe.
+- **Reabrir a congregação fechada (#277, sem migração)**, sobre a base com todas as migrações: `e2e-277-reabrir-congregacao` (quem pode e o lixo; volta com o
+  mesmo nome e número, em outra área e outro endereço, sem ninguém de antes; o ponto de culto de onde vem; a inativa de antes da tela de fechar; o
+  número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova; duas congregações e uma nova no mesmo instante, seis vezes, sem nenhum
+  500; nunca duas áreas no mesmo dia; nos Totais da área, o dinheiro de antes com a área daquele mês): **308/308**.
+- **O acesso por e-mail (#356, migração 519)**, sobre a `cenario-509`: `e2e-356-acesso-por-email` (quem pode enviar, pessoa por pessoa; o que vai no e-mail e o
+  que fica no banco; abrir não gasta, criar a senha gasta uma vez; quem fica de fora e por quê; o envio novo cancela o anterior só quando sai; o botão vencido e o e-mail
+  trocado; quem tem cargo; a fila, com o limite do minuto, o da hora e o dos comunicados; o que não saiu, com o aviso no sino a quem pediu; o pedido que
+  cai no meio, retomado pela rotina sem mandar em dobro; a lista de Pessoas; lixo em cada campo; as corridas com vários processos; e muita gente criando a
+  senha junto: 10 pessoas em 1 segundo, três vezes, 40 no mesmo instante, e 10 com a secretaria enviando a outras): **97/97**, e **97/97** com
+  `E2E_RCSI=1`. `E2E_VEZES=3` repete a parte de muita gente. Nenhum e-mail sai dele: o serviço é de mentira.
+  No código de antes do índice por pessoa, 2 de cada 10 caem (o erro 1205). Com defeitos plantados (nos 75 casos da primeira versão) ele cai: gastar o botão sem conferir de novo, 73/75; o teto sem contar os outros e-mails, 74/75; o botão que vale com o e-mail da
+  ficha trocado, 74/75; sem o aviso no sino, 71/75;
+  o que o serviço recusa por excesso dado como perdido, 69/75; sem o limite da hora, 72/75.
+  O `rodar.sh` aplica a 519 em qualquer base, porque criar a senha cancela o acesso por e-mail.

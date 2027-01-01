@@ -38,6 +38,8 @@ export interface PontoQuePodeVirar {
   /** e quem vai com ele e continua dirigente da congregação dele (só o nome) */
   readonly dirigentes: readonly string[];
 }
+/** o ponto na lista do "Veio de um ponto de culto?" (a congregação nova e a que reabre) */
+export const rotuloPonto = (p: PontoQuePodeVirar) => `Sim: o de ${p.bairro ?? p.nome}, de ${p.congregacao.nome}`;
 export interface FormNova {
   readonly hoje: string;
   readonly areas: readonly { readonly id: number; readonly nome: string; readonly numero: number | null }[];
@@ -200,6 +202,17 @@ export interface FormJuntar {
   readonly marcada: MudancaMarcada | null;
   readonly vaiReceber: { readonly nome: string; readonly em: string } | null;
 }
+/** reabrir uma congregação fechada (#277): ela volta com o mesmo número, vazia, na área e no endereço escolhidos */
+export interface FormReabrir {
+  readonly hoje: string;
+  readonly congregacao: LugarCurto & { readonly numero: number | null; readonly fechadaEm: string | null };
+  readonly areas: FormNova["areas"];
+  readonly pontos: FormNova["pontos"];
+  /** o lugar de antes, para vir preenchido (a área, só se continua aberta) */
+  readonly antes: { readonly areaId: number | null; readonly endereco: string; readonly bairroId: number | null };
+}
+export interface Reaberta { readonly nome: string; readonly numero: number | null; readonly area: string; readonly membrosDoPonto: number;
+  readonly deixaram: readonly QuemEoCargo[]; readonly mae: string | null }
 export interface MudancaFeita {
   readonly mudancaId: number;
   readonly aplicada: boolean;

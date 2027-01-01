@@ -641,7 +641,7 @@ async function postJsonSemSessao(url, corpo) {
 // "Lembrar este aparelho": o servidor põe um cookie só dele (HttpOnly), e a entrada se renova sozinha (renovarEntrada).
 const CHAVE_LEMBRADO = "ieadespaAparelhoLembrado";   // só um "sim" para saber se vale tentar renovar: o segredo do aparelho mora no cookie, que a página não lê
 let entradaPendente = null;   // { matricula, senha, lembrar } — até a entrada terminar (no fim, o navegador guarda a senha certa: a nova, se foi criada)
-let criarSenhaPendente = null;   // { bilhete, matricula }
+let criarSenhaPendente = null;   // { bilhete, matricula } ou { acesso, matricula } (o botão do e-mail, #356)
 // Um número sorteado que só diz "é o mesmo navegador de antes": sem ele nas entradas passadas da pessoa, o servidor avisa no sino que a conta entrou num
 // aparelho novo (api/shared/aparelhoNovo.js). Não leva dado da pessoa nem abre nada.
 const CHAVE_ID_APARELHO = "ieadespaAparelhoId";
@@ -706,7 +706,25 @@ async function entrarPeloAparelhoLembrado() {
   if (data.termosPendentes && data.termosPendentes.length > 0) { await mostrarModalTermos(data.termosPendentes); return; }
   mostrarTelaPainelInicial();
 }
-document.addEventListener("DOMContentLoaded", entrarPeloAparelhoLembrado);
+
+// ---- O ACESSO POR E-MAIL (#356, 31/12/2026): o botão do e-mail abre o endereço com "#acesso=...". O que vem depois do # não vai a servidor nenhum sozinho;
+// a página o lê, tira do endereço (não fica no histórico) e pergunta se ainda vale. Abrir não gasta: só "Salvar a senha" gasta. ----
+async function abrirAcessoDoEmail() {
+  const m = /^#acesso=([\w-]{1,100})$/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  if (authToken) { mostrarToast("Há uma conta aberta neste aparelho. Toque em Sair e depois abra de novo o botão do e-mail.", "erro"); return false; }
+  mostrarTelaPainelInicial();
+  const msg = document.getElementById("resultadoLogin");
+  msg.textContent = "Abrindo o seu acesso…";
+  const data = await postJsonSemSessao(`${API_BASE}/auth/acesso`, { acesso: m[1] });
+  if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível abrir o acesso. Toque de novo no botão do e-mail."; return true; }
+  msg.textContent = "";
+  mostrarCriarSenha({ ...data, acesso: m[1] }, data.matricula);
+  return true;
+}
+document.addEventListener("DOMContentLoaded", async () => { if (!(await abrirAcessoDoEmail())) await entrarPeloAparelhoLembrado(); });
+window.addEventListener("hashchange", abrirAcessoDoEmail);
 
 // O passo seguinte de qualquer resposta de entrada (auth/entrar, auth/criar-senha): a sessão ou "crie a sua senha".
 async function seguirEntrada(data) {
@@ -748,7 +766,8 @@ const TEXTO_CRIAR_SENHA = {
   PIN: "O PIN de 4 números acabou: agora cada pessoa entra com a sua senha. Crie a sua (uma vez só) e entre.",
   PROVISORIA: "Você entrou com a senha provisória da secretaria. Crie agora a sua senha, que só você sabe: ela vale para tudo no sistema.",
   FRACA: "A sua senha antiga é fácil de adivinhar. Crie uma nova: ela vale para tudo no sistema.",
-  ESQUECI: "Código confirmado. Crie a sua nova senha."
+  ESQUECI: "Código confirmado. Crie a sua nova senha.",
+  ACESSO: "Este é o seu acesso ao sistema da igreja. Crie a sua senha, que só você sabe: ela vale para tudo aqui."
 };
 // as boas-vindas sobre a foto (notebook): a de sempre e a de quem está criando a senha
 const FRASES_DA_ENTRADA = {
@@ -782,7 +801,7 @@ function conferirNovaSenhaAcao() {
 }
 function mostrarCriarSenha(data, matricula) {
   const lembrar = entradaPendente ? !!entradaPendente.lembrar : document.getElementById("lembrarAparelho").checked;
-  criarSenhaPendente = { bilhete: data.bilhete, matricula: String(matricula || "") };
+  criarSenhaPendente = { bilhete: data.bilhete, acesso: data.acesso, matricula: String(matricula || "") };
   entradaPendente = { matricula: criarSenhaPendente.matricula, senha: null, lembrar };   // a senha antiga (o PIN, a provisória) nunca vai para o navegador
   document.getElementById("cxLoginPainel").style.display = "none";
   document.getElementById("cxPainelConteudo").style.display = "none";
@@ -813,7 +832,7 @@ async function criarSenhaAcao() {
   p.enviando = true;
   msg.textContent = "Salvando…";
   const lembrar = document.getElementById("criarLembrar").checked;
-  const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { bilhete: p.bilhete, senha, lembrar, aparelho: idDoAparelho() });
+  const data = await postJsonSemSessao(`${API_BASE}/auth/criar-senha`, { ...(p.acesso ? { acesso: p.acesso } : { bilhete: p.bilhete }), senha, lembrar, aparelho: idDoAparelho() });
   p.enviando = false;
   if (!data.sucesso) { msg.textContent = data.mensagem || "Não foi possível salvar a senha."; return; }
   msg.textContent = "";

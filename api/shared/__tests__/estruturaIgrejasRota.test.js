@@ -39,10 +39,17 @@ jest.mock("../estruturaMudancasDb", () => {
   };
 });
 
+jest.mock("../estruturaReabrirDb", () => ({
+  formReabrir: jest.fn(async (pool, id) => (String(id) === "31" ? { congregacao: { id: 31, nome: "Monte Belo", numero: 31 }, areas: [], pontos: [] }
+    : { erro: { status: 404, body: { sucesso: false, mensagem: "Não encontrado." } } })),
+  reabrir: jest.fn(async () => ({ status: 200, body: { sucesso: true, nome: "Monte Belo", numero: 31 } }))
+}));
+
 const auth = require("../auth");
 const db = require("../estruturaIgrejasDb");
 const dbAreas = require("../estruturaAreasDb");
 const dbMud = require("../estruturaMudancasDb");
+const dbReabrir = require("../estruturaReabrirDb");
 const handler = require("../../EstruturaIgrejas/index.js");
 
 const fator = () => ({ via: "CHAVE", em: Date.now() });
@@ -57,7 +64,7 @@ async function chamar({ metodo = "GET", acao = "", id, token, corpo, query = {} 
   await handler(context, { method: metodo, query, body: corpo, headers: token ? { "x-auth-token": token } : {} });
   return context;
 }
-const chamadas = () => [...Object.values(db), ...Object.values(dbAreas), ...Object.values(dbMud)].reduce((n, f) => n + f.mock.calls.length, 0);
+const chamadas = () => [...Object.values(db), ...Object.values(dbAreas), ...Object.values(dbMud), ...Object.values(dbReabrir)].reduce((n, f) => n + f.mock.calls.length, 0);
 beforeEach(() => jest.clearAllMocks());
 
 describe("quem pode", () => {
@@ -204,6 +211,33 @@ describe("a área nova e trocar o pastor de área (r36-area)", () => {
       expect((await chamar({ metodo: "POST", acao: "area-nova", token: tok.geral(), corpo })).res.status).toBe(400);
       expect((await chamar({ metodo: "POST", acao: "trocar-pastor", id: "5", token: tok.geral(), corpo })).res.status).toBe(400);
     }
+    expect(chamadas()).toBe(0);
+  });
+});
+
+describe("reabrir a congregação fechada (#277)", () => {
+  const corpo = { areaId: 2, em: "2027-01-01", endereco: "Rua A, 1", bairroId: 4, motivo: "Voltou", senha: "x" };
+  test("só a Geral: sem sessão 401; a área, o local e quem não tem a permissão, 403, sem ir ao banco", async () => {
+    for (const metodo of ["GET", "POST"]) {
+      expect((await chamar({ metodo, acao: "reabrir", id: "31", corpo })).res.status).toBe(401);
+      for (const token of [tok.local(), tok.area(), tok.semEstrutura()]) expect((await chamar({ metodo, acao: "reabrir", id: "31", token, corpo })).res.status).toBe(403);
+    }
+    expect(chamadas()).toBe(0);
+  });
+  test("a Geral: o formulário (sem cache), o ato com quem faz, o id e o corpo; a que não está fechada, 404", async () => {
+    const f = await chamar({ acao: "reabrir", id: "31", token: tok.geral() });
+    expect(f.res.status).toBe(200);
+    expect(f.res.headers["Cache-Control"]).toBe("no-store");
+    expect(f.res.body).toMatchObject({ sucesso: true, congregacao: { numero: 31 } });
+    expect((await chamar({ acao: "reabrir", id: "8", token: tok.geral() })).res.status).toBe(404);
+    const r = await chamar({ metodo: "POST", acao: "reabrir", id: "31", token: tok.geral(), corpo });
+    expect(r.res.status).toBe(200);
+    expect(dbReabrir.reabrir.mock.calls[0][1].membroId).toBe(100);
+    expect(dbReabrir.reabrir.mock.calls[0].slice(2, 4)).toEqual([31, corpo]);
+  });
+  test("o lixo: id malformado e corpo que não é objeto, 400 sem ir ao banco", async () => {
+    for (const id of ["abc", "1;DROP TABLE Congregacoes", "-1", "0", "99999999999"]) expect((await chamar({ metodo: "POST", acao: "reabrir", id, token: tok.geral(), corpo })).res.status).toBe(400);
+    for (const ruim of [undefined, null, "x", 5, []]) expect((await chamar({ metodo: "POST", acao: "reabrir", id: "31", token: tok.geral(), corpo: ruim })).res.status).toBe(400);
     expect(chamadas()).toBe(0);
   });
 });

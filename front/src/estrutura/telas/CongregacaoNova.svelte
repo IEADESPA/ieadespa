@@ -16,7 +16,7 @@
   import { ir, voltar } from "../estado.svelte";
   import { dataBr } from "../agenda";
   import type { BairroParaEscolher } from "../mapa";
-  import { cargosDaMae, type FormNova, type NovaCadastrada } from "../igrejas";
+  import { cargosDaMae, rotuloPonto, type FormNova, type NovaCadastrada } from "../igrejas";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
@@ -60,7 +60,6 @@
     if (bairroId === null && p.bairroId !== null) bairroId = p.bairroId;
     if (areaId === null && p.areaId !== null) areaId = p.areaId;
   }
-  const rotuloPonto = (p: FormNova["pontos"][number]) => `Sim: o de ${p.bairro ?? p.nome}, de ${p.congregacao.nome}`;
   const cepOk = $derived(!cepNumero.trim() || /^\d{5}-?\d{3}(\s*[,;]?\s*\S.{0,19})?$/.test(cepNumero.trim()));
   const pronto = $derived(nome.trim().length >= 2 && areaId !== null && /^\d{4}-\d{2}-\d{2}$/.test(abertaEm) && cepOk && senha.length > 0);
 

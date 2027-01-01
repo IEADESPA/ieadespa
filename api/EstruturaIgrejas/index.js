@@ -24,6 +24,8 @@
 // GET  /api/estrutura-igrejas/juntar/{id}        -> o formulário de fechar e juntar: as que podem receber e o número, que continua dela
 // POST /api/estrutura-igrejas/juntar/{id}        -> marca { recebeId, em, senha }: os membros, o dízimo e os pontos passam; os cargos acabam e as sessões caem
 // POST /api/estrutura-igrejas/desmarcar/{id}     -> desmarca a mudança ou o fechamento que ainda não valeu
+// GET  /api/estrutura-igrejas/reabrir/{id}       -> o formulário de reabrir a fechada (#277): o número dela, as áreas, os pontos e o lugar de antes
+// POST /api/estrutura-igrejas/reabrir/{id}       -> reabre { areaId, em, endereco, bairroId, pontoId?, motivo, senha }: o mesmo nome e número, sem ninguém de antes
 // Congregação não se exclui (decisão dele de 30/12/2026: o registro das filiais fica); a que deixou de funcionar se fecha.
 // A congregação (e quem a alcança):
 // GET  /api/estrutura-igrejas/troca/{id}         -> a troca do pastor de área marcada (r36AreaLocal), ou nada
@@ -37,15 +39,16 @@ const { hojeBrasilia } = require("../shared/dataBrasilia");
 const db = require("../shared/estruturaIgrejasDb");
 const dbAreas = require("../shared/estruturaAreasDb");
 const dbMud = require("../shared/estruturaMudancasDb");
+const dbReabrir = require("../shared/estruturaReabrirDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const ROTAS = {
-  GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca", "mudar", "juntar", "chegaram"],
-  POST: ["nova", "ponto", "ponto-encerrar", "area-nova", "trocar-pastor", "mudar", "juntar", "desmarcar"]
+  GET: ["areas", "nova", "ponto", "responsavel", "area", "pastor", "area-nova", "trocar-pastor", "troca", "mudar", "juntar", "reabrir", "chegaram"],
+  POST: ["nova", "ponto", "ponto-encerrar", "area-nova", "trocar-pastor", "mudar", "juntar", "desmarcar", "reabrir"]
 };
 const SO_GERAL = new Set(["GET areas", "GET nova", "POST nova", "GET pastor", "GET area-nova", "POST area-nova", "GET trocar-pastor", "POST trocar-pastor",
-  "GET mudar", "POST mudar", "GET juntar", "POST juntar", "POST desmarcar"]);
-const COM_ID = new Set(["ponto", "ponto-encerrar", "responsavel", "area", "trocar-pastor", "troca", "mudar", "juntar", "desmarcar", "chegaram"]);
+  "GET mudar", "POST mudar", "GET juntar", "POST juntar", "POST desmarcar", "GET reabrir", "POST reabrir"]);
+const COM_ID = new Set(["ponto", "ponto-encerrar", "responsavel", "area", "trocar-pastor", "troca", "mudar", "juntar", "desmarcar", "reabrir", "chegaram"]);
 const objeto = (b) => !!b && typeof b === "object" && !Array.isArray(b);
 
 module.exports = async function (context, req) {
@@ -94,6 +97,8 @@ module.exports = async function (context, req) {
       "GET juntar": () => dbMud.formJuntar(pool, id, hoje),
       "POST juntar": () => dbMud.marcarFechamento(pool, visao, id, corpo, hoje),
       "POST desmarcar": () => dbMud.desmarcar(pool, visao, id),
+      "GET reabrir": () => dbReabrir.formReabrir(pool, id, hoje),
+      "POST reabrir": () => dbReabrir.reabrir(pool, visao, id, corpo, hoje),
       "GET chegaram": () => dbMud.chegaram(pool, visao, id, hoje)
     };
     const r = await ATOS[`${metodo} ${acao}`]();

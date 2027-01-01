@@ -143,9 +143,9 @@ async function aplicarMigracao(numero) {
 // nada de 2026 entra. Os roteiros do Financeiro andam com o relógio fixo em março de 2027 (relogio.js, a issue #152).
 
 // A rota de verdade, passando pela entrada única (shared/entrada.js): a sessão, a trava das cartas e o cabeçalho de quem chama.
-async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao, id } = {}) {
+async function pelaEntrada(pasta, { metodo = "GET", token, corpo, query = {}, acao, id, recurso } = {}) {
   const entrada = require(path.join(API, "shared/entrada.js"));
-  const ctx = { bindingData: { ...(acao ? { acao } : {}), ...(id !== undefined ? { id: String(id) } : {}) }, executionContext: { functionDirectory: path.join(API, pasta), functionName: pasta },
+  const ctx = { bindingData: { ...(acao ? { acao } : {}), ...(recurso ? { recurso } : {}), ...(id !== undefined ? { id: String(id) } : {}) }, executionContext: { functionDirectory: path.join(API, pasta), functionName: pasta },
     log: Object.assign(() => { }, { error() { }, info() { }, warn() { }, verbose() { } }) };
   const hs = { ...IP_PUBLICO }; if (token) hs["x-auth-token"] = token;
   const qs = {}; for (const [k, v] of Object.entries(query)) qs[k] = String(v);

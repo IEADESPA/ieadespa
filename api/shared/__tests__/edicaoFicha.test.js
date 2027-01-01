@@ -71,23 +71,23 @@ describe("a data de entrada pelas rotas (28/12/2026)", () => {
   const LOCAL_V = visao("CONGREGACAO", ["Central"]), GERAL_V = visao("GLOBAL", "TODAS");
   const gravar = (v, valor) => db.gravarCampoSecretaria({ request: () => new (require("../db").sql.Request)() }, { visao: v, membroId: 10, chave: "dataAdmissao", valor, hoje: "2026-12-28" });
   const gravouAData = () => rodou(/UPDATE MembroReferencia SET DataAdmissao/).length;
-  test("campo a campo: a secretaria da congregação não apaga nem adianta; a Geral, sim; mais tarde, sim", async () => {
-    for (const valor of [null, "2001-01-01"]) {
-      const r = await gravar(LOCAL_V, valor);
+  test("campo a campo: a secretaria da congregação e a da área não apagam nem trocam, por data nenhuma; a Geral, sim (#198)", async () => {
+    for (const v of [LOCAL_V, visao("AREA", ["Central", "Vila Nova"])]) for (const valor of [null, "2001-01-01", "2016-01-01"]) {
+      const r = await gravar(v, valor);
       expect(r).toMatchObject({ sucesso: false, status: 403 });
       expect(r.mensagem).toMatch(/só a Secretaria Geral/);
     }
     expect(gravouAData()).toBe(0);
-    expect(await gravar(LOCAL_V, "2016-01-01")).toMatchObject({ sucesso: true });
     expect(await gravar(GERAL_V, "2001-01-01")).toMatchObject({ sucesso: true });
+    expect(await gravar(GERAL_V, "2016-01-01")).toMatchObject({ sucesso: true });
     expect(gravouAData()).toBe(2);
   });
   test("a data vazia: a secretaria da congregação preenche, com qualquer data", async () => {
     FICHAS[10] = fichaBase({ DataAdmissao: null });
     expect(await gravar(LOCAL_V, "2001-01-01")).toMatchObject({ sucesso: true });
   });
-  test("a sugestão da própria pessoa com uma data anterior: a secretaria da congregação não aplica; a Geral aplica", async () => {
-    quando(/FROM SolicitacoesEdicaoCampos c WITH/, [{ CampoId: 3, NomeCampo: "dataAdmissao", ValorAnterior: "2015-04-12", ValorProposto: "2001-01-01", Status: "PENDENTE", MembroId: 10 }]);
+  test.each(["2001-01-01", "2016-01-01"])("a sugestão da própria pessoa com a data %s: a secretaria da congregação não aplica; a Geral aplica", async (proposta) => {
+    quando(/FROM SolicitacoesEdicaoCampos c WITH/, [{ CampoId: 3, NomeCampo: "dataAdmissao", ValorAnterior: "2015-04-12", ValorProposto: proposta, Status: "PENDENTE", MembroId: 10 }]);
     const decidir = (v) => db.decidirCampo({ request: () => new (require("../db").sql.Request)() }, { visao: v, solicitacaoId: 1, campoId: 3, decisao: "APROVADO", hoje: "2026-12-28" });
     expect(await decidir(LOCAL_V)).toMatchObject({ sucesso: false, status: 403 });
     expect(gravouAData()).toBe(0);
@@ -106,23 +106,25 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.podeSecretariaMudar("cpf", ctx({ valorAtual: "52998224725" })).pode).toBe(false);
     expect(regras.podeSecretariaMudar("cpf", ctx({ papel: "GERAL", valorAtual: "52998224725" })).pode).toBe(true);
   });
-  test("a data de entrada que já está na ficha: fora da Geral, não se apaga nem se põe uma anterior; preencher a vazia e pôr uma mais tarde continuam podendo", () => {
+  test("a data de entrada que já está na ficha: só a Geral muda, em toda ficha; a vazia, a secretaria preenche (#198, decisão dele de 30/12/2026)", () => {
     const muda = (valorAtual, valorNovo, papel) => regras.podeSecretariaMudar("dataAdmissao", ctx({ valorAtual, valorNovo, ...(papel ? { papel } : {}) })).pode;
     expect(muda("2026-12-01", null)).toBe(false);
     expect(muda("2026-12-01", "2010-05-02")).toBe(false);
-    expect(muda("2026-12-01", "2026-12-01")).toBe(true);
-    expect(muda("2026-12-01", "2026-12-20")).toBe(true);
+    expect(muda("2026-12-01", "2026-12-20")).toBe(false);
     expect(muda(null, "2010-05-02")).toBe(true);
     expect(muda("2026-12-01", null, "GERAL")).toBe(true);
     expect(muda("2026-12-01", "2010-05-02", "GERAL")).toBe(true);
-    // sem o valor novo (a tela só pergunta se o campo abre): abre
-    expect(muda("2026-12-01", undefined)).toBe(true);
+    // sem o valor novo (a tela só pergunta se o campo abre): o cadeado, e não um lápis que falha ao salvar
+    expect(muda("2026-12-01", undefined)).toBe(false);
+    expect(muda(null, undefined)).toBe(true);
+    expect(muda("2026-12-01", undefined, "GERAL")).toBe(true);
+    expect(regras.tabelaDePapeis().find((c) => c.chave === "dataAdmissao").secretaria).toBe("SE_VAZIO");
     // a mesma resposta com e sem exclusão julgada, para a data recusada
-    const r = (temExclusao) => regras.podeSecretariaMudar("dataAdmissao", ctx({ valorAtual: "2026-12-01", valorNovo: null, temExclusao }));
+    const r = (temExclusao) => regras.podeSecretariaMudar("dataAdmissao", ctx({ valorAtual: "2026-12-01", temExclusao }));
     expect(r(true)).toEqual(r(false));
     // a mesma data já apagada ou o nascimento: a regra é só da data de entrada
     expect(muda(null, null)).toBe(true);
-    expect(regras.podeSecretariaMudar("dataNascimento", ctx({ valorAtual: "1990-01-01", valorNovo: null })).pode).toBe(true);
+    expect(regras.podeSecretariaMudar("dataNascimento", ctx({ valorAtual: "1990-01-01" })).pode).toBe(true);
   });
   test("ninguém muda nascimento, sexo, estado civil e admissão no próprio cadastro — nem a Geral", () => {
     for (const k of ["dataNascimento", "sexo", "estadoCivil", "dataAdmissao"]) {

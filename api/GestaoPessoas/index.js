@@ -773,7 +773,7 @@ module.exports = async function (context, req) {
     // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
-      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca por uma anterior: a mesma régua do campo a campo
+      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca: a mesma régua do campo a campo (#198)
       if (dataDeEntradaSoDaGeral(ant.AdmissaoAnterior, dataAdmissao)) {
         context.res = { status: 403, body: { sucesso: false, mensagem: MSG_DATA_DE_ENTRADA } };
         return;

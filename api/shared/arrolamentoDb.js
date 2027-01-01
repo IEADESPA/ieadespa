@@ -13,6 +13,7 @@ const { ehGeral, condicaoSqlEscopoPessoa, carregarPessoa, noEscopoDaPessoa } = r
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const escadaDb = require("./escadaDb");
 const regras = require("./arrolamento");
+const { dataDeEntradaSoDaGeral, MSG_DATA_DE_ENTRADA } = require("./edicaoFicha");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { porNumero } = require("./ordemCongregacoes");
 
@@ -196,6 +197,8 @@ async function completar(pool, usuario, corpo, hoje) {
   const pode = regras.podeCompletar({ propria: membroId === Number(usuario.membroId), temCongregacao: congLida !== null });
   if (!pode.pode) return { sucesso: false, status: pode.status, mensagem: pode.mensagem };
   const congregado = d.situacao === "CONGREGADO";
+  // #198: a data que já veio na ficha, só a Geral troca também aqui (o congregado não grava data)
+  if (!congregado && !ehGeral(usuario) && dataDeEntradaSoDaGeral(l.DataAdmissao, d.dataAdmissao)) return { sucesso: false, status: 403, mensagem: MSG_DATA_DE_ENTRADA };
   const por = Number(usuario.membroId);
   const feito = await escadaDb.comTravaDaPessoa(pool, membroId, async (t) => {
     const rq = () => new sql.Request(t);

@@ -11,6 +11,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A
   congregação volta com o mesmo nome e o mesmo número, e pode voltar em outro endereço e em outra área. Ela volta sem os membros de antes,
   que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.
+- **Totais da área pelo mês (#277):** quando uma congregação reabre em outra área ou muda de área, o dinheiro dos meses de antes continua
+  com a área em que ela estava. O pastor da área nova vê só a partir do mês em que ela chegou.
 
 ## 31/12/2026
 

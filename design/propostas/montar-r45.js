@@ -9,7 +9,7 @@ const FONTES = ['r42-base.js', 'r45-base.js', 'r45-caixa.js', 'r45-contas.js', '
 const pasta = __dirname, ler = f => fs.readFileSync(path.join(pasta, f), 'utf8');
 let html = ler('propostas-r41/index.html');
 const t = (a, b, todos) => { if (!html.includes(a)) throw new Error('não achei: ' + a.slice(0, 90)); html = todos ? html.split(a).join(b) : html.replace(a, () => b); };
-const fontes = FONTES.map(ler).join('\n');
+const fontes = FONTES.map(ler).join('\n').replace(/R\$ (?=\d)/g, 'R$\u00a0'); // nbsp: o valor nunca se separa do R$
 
 // 1. as telas da 42 no lugar da lista da 41
 { const i = html.indexOf('TELAS.unshift(...TELAS_R41'); if (i < 0) throw new Error('não achei a lista da 41'); const j = html.indexOf('\n', i); html = html.slice(0, i) + fontes + html.slice(j); }

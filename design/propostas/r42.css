@@ -132,7 +132,7 @@
 .d42.cel .cp > div { min-height: 44px; font-size: 16px; }
 .d42 .nf { display: grid; gap: 9px 10px; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); align-items: end; }
 .d42.cel .nf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.d42 .nf .cp > span { align-items: flex-end; line-height: 1.2; } .d42 .nf .cp > div { min-height: 34px; justify-content: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 10px; } .d42 .nf .cp.fixo > div { background: #fff; border-style: dashed; } .d42 .nf .cp.fixo > div > svg { margin: 0 auto 0 0; }
+.d42 .nf .cp > span { align-items: flex-end; line-height: 1.2; } .d42 .nf .cp > div { min-height: 34px; justify-content: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 9px; gap: 5px; white-space: nowrap; } .d42 .nf .cp.fixo > div { background: #fff; border-style: dashed; } .d42 .nf .cp > div > .or { margin-right: auto; padding: 0 5px; }
 .d42.cel .nf .cp > div { min-height: 40px; }
 .d42 .chave { width: 38px; height: 22px; border-radius: 11px; background: #0F766E; position: relative; flex: none; display: inline-block; } .d42 .chave::after { content: ""; position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 9px; background: #fff; } .d42 .chave.nao { background: #9AA5B4; } .d42 .chave.nao::after { right: auto; left: 2px; }
 /* a tabela (no celular, r42Tab já devolve linhas) */
@@ -165,3 +165,17 @@
 .d42.cel .cal > span { min-height: 38px; padding: 2px; align-items: center; } .d42.cel .cal i { width: 8px; height: 8px; border-radius: 4px; padding: 0; font-size: 0; background: #BE185D; } .d42.cel .cal i.a { background: #2563EB; } .d42.cel .cal i.g { background: #6D28D9; }
 .d42.cel .so-note, .d42:not(.cel) .so-cel { display: none !important; }
 .d42 h3.sub { margin: 2px 0 -4px; font-size: 14px; font-weight: 700; color: var(--ti); }
+.d42.cel .ps { padding: 5px 0; } .d42.cel .car > h3 { flex-wrap: wrap; row-gap: 0; }
+.d42 .sobe, .d42 small .cai { white-space: nowrap; }
+/* os relatórios */
+.d42 .car > .car { border: 0; padding: 0; border-radius: 0; }
+.d42 .parte { border: 1px dashed var(--cb); border-radius: 10px; padding: 7px 11px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; font-size: 12.5px; font-weight: 600; color: var(--ti); } .d42 .parte > span { display: flex; justify-content: space-between; gap: 6px; } .d42 .parte > b { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.d42 .orig { display: flex; flex-direction: column; gap: 6px; } .d42 .orig > div { display: flex; align-items: center; gap: 7px; line-height: 1.2; } .d42 .orig.deitado { flex-direction: row; flex-wrap: wrap; gap: 6px 18px; }
+.d42:not(.cel) .form .ps { min-height: 29px; } .d42:not(.cel) .form > .col { gap: 10px; } .d42:not(.cel) .form .car { padding: 10px 14px; gap: 6px; }
+.d42 .le { border-top: 1px solid var(--l); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; } .d42 h3 + .le { border-top: 0; padding-top: 0; } .d42 .le p { margin: 0; display: flex; justify-content: space-between; } .d42 .le p b { font-size: 13px; } .d42 .gr small { font-size: 11.5px; } .d42 .gr .cor { display: inline; color: #BE185D; font-size: 15px; } .d42 s { color: var(--su); font-weight: 500; }
+.d42:not(.cel) .densa { gap: 0; } .d42 .densa > h3 { margin-bottom: 4px; } .d42.cel .densa .lin:nth-of-type(n+4) { display: none; } .d42.cel .densa > .mais { display: none; } .d42:not(.cel) .densa .lin { min-height: 41px; padding: 2px 0; } .d42:not(.cel) .densa .lin.sel { padding: 2px 14px; }
+.d42 .certo { display: flex; gap: 9px; align-items: flex-start; line-height: 1.4; }
+.d42 .falta { display: grid; grid-template-columns: 34px 110px minmax(0,1fr) 26px 56px; gap: 10px; align-items: center; min-height: 42px; border-top: 1px solid var(--l); } .d42 h3 + .falta { border-top: 0; } .d42 .falta .qt { text-align: right; } .d42.cel .falta { grid-template-columns: 34px 92px minmax(0,1fr) 24px 54px; gap: 8px; min-height: 48px; }
+.d42 .msg { background: var(--fundo); border-radius: 4px 12px 12px 12px; padding: 11px 13px; line-height: 1.45; }
+.d42 .folha { width: 720px; max-width: 100%; margin: 0 auto; flex: 1; min-height: 0; } .d42.cel .folha { flex: none; }
+.d42 .mat > div { min-height: 31px; padding-top: 1px; padding-bottom: 1px; } .d42 .mat > div > span:first-child { font-size: 12px; } .d42 .mat .gru { border-top: 1.5px solid var(--cb); } .d42 .mat > div:first-child { border-top: 0; }

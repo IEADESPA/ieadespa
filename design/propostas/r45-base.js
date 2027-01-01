@@ -7,10 +7,13 @@
 
 /* ---------------- quem mais aparece ---------------- */
 Object.assign(R42_V, {
-  helio: { u: r42P('HN', 'Hélio Nunes', 'Tesoureiro geral'), casas: [['mis', 'tesoureiro geral']], nivel: 'geral', onde: 'a Igreja toda' },
-  rosa: { u: r42P('RL', 'Ir. Rosa Lima', 'Líder local'), casas: [['fe', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
-  carlos: { u: r42P('CB', 'Ev. Carlos Bastos', 'Superintendente geral'), casas: [['ebd', 'superintendente geral']], nivel: 'geral', onde: 'a Igreja toda' },
-  otavio: { u: r42P('OM', 'Pb. Otávio Melo', 'Líder geral'), casas: [['fam', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' }
+  silas: { u: r42P('SR', 'Dc. Silas Rocha', 'Tesoureiro geral'), casas: [['mis', 'tesoureiro geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  tereza: { u: r42P('TM', 'Ir. Tereza Melo', 'Líder local'), casas: [['fe', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
+  rui: { u: r42P('RM', 'Ev. Rui Magalhães', 'Líder geral'), casas: [['mis', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  debora: { u: r42P('DC', 'Ir. Débora Cunha', 'Tesoureira da EBD'), casas: [['ebd', 'tesoureira local']], nivel: 'local', onde: 'Vila Nova' },
+  antunes: { u: r42P('SA', 'Pb. Silas Antunes', 'Superintendente geral'), casas: [['ebd', 'superintendente geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  marilda: { u: r42P('MR', 'Ir. Marilda Reis', 'Tesoureira geral'), casas: [['fam', 'tesoureira geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  elton: { u: r42P('ED', 'Pr. Elton Dias', 'Líder geral'), casas: [['fam', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' }
 });
 const R45_TES = r42P('JM', 'João Martins', 'Tesouraria Geral'), R45_CF = r42P('RS', 'Dc. Renato Sales', 'Conselho Fiscal');
 
@@ -72,7 +75,7 @@ const R45_G = [
 ];
 const R45_GH = R45_G0 + R45_G.reduce((a, x) => a + x[4], 0), R45_LOC = r45TS(R45_AR);
 // os 8 em Finanças: [casa, caixa da Geral, caixas dos locais somados, saídas que faltam validar, quanto]
-const R45_8 = [['cri', 312040, 524000, 9, 104230], ['moc', 1248000, 1091230, 17, 321580], ['sen', R45_GH, R45_LOC, 14, 248690], ['hom', 421570, 610400, 6, 79000], ['mis', 1590200, 431050, 8, 412000], ['fe', 214000, 842575, 12, 196540], ['ebd', 961400, 321890, 5, 648000], ['fam', 187030, 294460, 3, 41500]];
+const R45_8 = [['cri', 312040, 524000, 9, 104230], ['moc', 1248000, 1091230, 17, 321580], ['sen', R45_GH, R45_LOC, 14, 248690], ['hom', 421570, 610400, 6, 79000], ['mis', 1130000, 431050, 8, 412000], ['fe', 645000, 842575, 12, 196540], ['ebd', 4110250, 321890, 5, 648000], ['fam', 187030, 294460, 3, 41500]];
 const R45_NFALTA = r45T(R45_8, 3), R45_VFALTA = r45T(R45_8, 4), R45_TOT = r45T(R45_8, 1) + r45T(R45_8, 2);
 // o rateio de cada um, o exemplo já aprovado: [casa, mensalidade, a regra, de R$ 200,00 com 12 contribuintes vai para a Geral]
 const R45_RAT = [['cri', 'R$ 5,00', '50% do total', 10000], ['moc', 'R$ 10,00', '25% do total', 5000], ['sen', 'R$ 10,00', 'R$ 5,00 por contribuinte', 6000], ['hom', 'R$ 10,00', '50% do total', 10000], ['mis', 'não tem', '30% do total', 6000], ['fe', 'não tem', 'tudo fica no local', 0], ['ebd', 'não tem', 'tudo fica no local', 0], ['fam', 'R$ 5,00', '25% do total', 5000]];

@@ -64,7 +64,7 @@ const CATALOGOS = {
     tabela: "Departamentos", chave: "DepartamentoId", idField: "departamentoId",
     campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
     // #244: o departamento novo nasce, com a idade e o porquê, em Configurações (api/DepartamentosIgreja); aqui, só o nome
-    soEdita: ["nome"], caminho: "O departamento ou a secretaria se cria, e se exclui enquanto está vazio, em Configurações › Departamentos. Aqui só se muda o nome.",
+    soEdita: ["nome"], caminho: "O departamento ou a secretaria se cria e se exclui em Configurações › Departamentos. Aqui só se muda o nome.",
     trava: TRAVA, aposAtualizar: (pool, antes, depois) => levarONome(pool, depois.departamentoId, depois.nome)
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de

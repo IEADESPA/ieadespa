@@ -110,10 +110,10 @@ function lerEscolha(v, lista, rotulo) {
   if (typeof v !== "string" || !lista.includes(v.trim().toUpperCase())) return { ok: false, mensagem: `${rotulo} inválido.` };
   return { ok: true, valor: v.trim().toUpperCase() };
 }
-function lerInteiro(v) {
+function lerCongregacaoId(v) {
   if (v === null || v === undefined || v === "") return { ok: true, valor: null };
   const n = typeof v === "number" ? v : typeof v === "string" && /^\d{1,9}$/.test(v.trim()) ? Number(v.trim()) : NaN;
-  if (!Number.isInteger(n) || n <= 0) return { ok: false, mensagem: "Congregação inválida." };
+  if (!Number.isInteger(n) || n <= 0 || n > 2147483647) return { ok: false, mensagem: "Congregação inválida." };
   return { ok: true, valor: n };
 }
 
@@ -129,7 +129,7 @@ function lerEntrada(corpo, { exigirTudo = false, hojeISO } = {}) {
   const nascimento = lerNascimento(c.dataNascimento, hoje); if (!nascimento.ok) return nascimento;
   const sexo = lerEscolha(c.sexo, SEXOS, "Sexo"); if (!sexo.ok) return sexo;
   const estadoCivil = lerEscolha(c.estadoCivil, ESTADOS_CIVIS, "Estado civil"); if (!estadoCivil.ok) return estadoCivil;
-  const congregacaoId = lerInteiro(c.congregacaoId); if (!congregacaoId.ok) return congregacaoId;
+  const congregacaoId = lerCongregacaoId(c.congregacaoId); if (!congregacaoId.ok) return congregacaoId;
   const dados = { nome: nome.valor, cpf: cpf.cpf, email: email.valor, telefone: telefone.valor, dataNascimento: nascimento.valor, sexo: sexo.valor,
     estadoCivil: estadoCivil.valor, congregacaoId: congregacaoId.valor };
   if (!dados.nome) return { ok: false, mensagem: "Informe o nome completo." };
@@ -194,5 +194,5 @@ function motivoLimpo(v) {
   return t ? t.slice(0, MOTIVO_MAX) : null;
 }
 
-module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
+module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, lerCongregacaoId, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
   nomesParecidos, lerPendencias, pendenciasComRotulo, janelaDosSozinhos, motivoLimpo, MOTIVO_FALSO, lerNome, lerEmail, lerTelefone };

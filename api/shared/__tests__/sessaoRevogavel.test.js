@@ -184,6 +184,7 @@ describe("eventos que derrubam sessões", () => {
       quando(/SELECT PapelId, Nivel FROM Papeis WHERE PapelId = @id/, (i) => (NIVEL[i.id] ? [{ PapelId: i.id, Nivel: NIVEL[i.id] }] : []));
       quando(/SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id/, lideranca);
       quando(/SELECT 1 AS ok FROM Congregacoes WHERE/, [{ ok: 1 }]);
+      quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 7, Nome: "Congregação de Teste" }]);   // aberta (#370)
       quando(/SELECT DISTINCT d\.DelegadoMembroId FROM DelegacoesAcesso/, delegados.map((d) => ({ DelegadoMembroId: d })));
       quando(REVOGA_DO_MEMBRO, abertasPorMembro({ 20: [SID.alvo], 77: [SID.delegado] }));
     }

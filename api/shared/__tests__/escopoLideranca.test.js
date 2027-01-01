@@ -2,14 +2,17 @@
 // nível do papel (nunca mais largo), exigir a unidade e a unidade precisa existir; nada de "escopo omitido vira Global".
 let mockRegras = [];
 let mockConsultas = [];
-jest.mock("../db", () => ({
-  getPool: async () => ({ request: () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => {
+jest.mock("../db", () => {
+  const request = () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (completo) => {
+    const texto = completo.replace("SET XACT_ABORT ON;\n", "");
     mockConsultas.push({ sql: texto, inputs: { ...inputs } });
     for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [1] };
     return { recordset: [], rowsAffected: [0] };
-  } }; return r; } }),
-  sql: new Proxy({}, { get: () => () => undefined })
-}));
+  } }; return r; };
+  class Transaction { async begin() {} async commit() {} async rollback() {} }
+  class Request { constructor() { return request(); } }
+  return { getPool: async () => ({ request }), sql: new Proxy({ Transaction, Request }, { get: (alvo, prop) => (prop in alvo ? alvo[prop] : () => undefined) }) };
+});
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../trilhas", () => ({ avaliarRequisitos: jest.fn(async () => ({ bloqueado: false })) }));
 jest.mock("../canaisDb", () => ({ sincronizarSucessoes: jest.fn(async () => ({})) }));
@@ -32,6 +35,7 @@ function banco({ lideranca = [] } = {}) {
   quando(/SELECT PapelId, Nivel FROM Papeis WHERE PapelId = @id/, (i) => (NIVEL[i.id] ? [{ PapelId: i.id, Nivel: NIVEL[i.id] }] : []));
   quando(/SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id/, lideranca);
   quando(/SELECT 1 AS ok FROM (Congregacoes|Areas|Regioes|Quadrantes|Distritos|ExtensoesTenda|Departamentos) WHERE/, (i) => (i.id === 7 ? [{ ok: 1 }] : []));
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 7, Nome: "Congregação de Teste" }]);   // aberta (#370)
 }
 const concede = (extra) => ({ membroId: 20, papelId: 2, senha: "Senha#2026", escopoTipo: "CONGREGACAO", escopoId: 7, ...extra });
 beforeEach(() => { mockRegras = []; mockConsultas = []; });

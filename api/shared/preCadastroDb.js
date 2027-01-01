@@ -412,8 +412,8 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
 async function completar(pool, { id, campos, papel, por, versaoLida, naoERepeticao = false, responsavelConfirmado = false }) {
   const r = await emTransacao(pool, async (t, rq) => {
     // a congregação nova é travada antes do cadastro, como em toda a fila
-    const pedida = regras.lerEntrada({ congregacaoId: campos.congregacaoId }, { hojeISO: hojeBrasilia() });
-    const destino = pedida.ok && papel === "GERAL" ? await lerCongregacao(rq, pedida.dados.congregacaoId) : null;
+    const pedida = regras.lerCongregacaoId(campos.congregacaoId);
+    const destino = pedida.ok && papel === "GERAL" ? await lerCongregacao(rq, pedida.valor) : null;
     const l = (await rq().input("id", sql.Int, id).query(`SELECT *, CONVERT(varchar(20), CONVERT(bigint, Versao)) AS VersaoTexto FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PreCadastroId = @id`)).recordset[0];
     if (!l) return { sucesso: false, mensagem: regras.MSG.NAO_EXISTE };
     if (!["PENDENTE", "CORRECAO"].includes(l.Situacao)) return { sucesso: false, conflito: true, mensagem: regras.MSG.JA_RESOLVIDO };

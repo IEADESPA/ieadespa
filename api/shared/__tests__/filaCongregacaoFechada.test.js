@@ -84,7 +84,7 @@ describe("o fechamento", () => {
     const r = await mudancas.marcarFechamento(pool, { membroId: 9, sid: "s" }, "7", { recebeId: 8, em: HOJE, senha: "senha-de-mentira" }, HOJE);
     expect(r.body).toMatchObject({ aplicada: true });
     const lote = mockConsultas[achar(/DECLARE @movidos/)].sql;
-    const passa = lote.search(/UPDATE PreCadastros SET CongregacaoId = @y[\s\S]{0,200}WHERE CongregacaoId = @x AND Situacao IN \(N'PENDENTE', N'CORRECAO'\)/);
+    const passa = lote.search(/UPDATE p SET CongregacaoId = @y[\s\S]{0,200}FROM PreCadastros p [^\n]*WHERE p\.CongregacaoId = @x AND p\.Situacao IN \(N'PENDENTE', N'CORRECAO'\)/);
     expect(passa).toBeGreaterThan(-1);
     expect(passa).toBeLessThan(lote.indexOf("UPDATE m SET CongregacaoId = @y"));
     const trilha = require("../auditoria").registrarAuditoriaNaTransacao.mock.calls.map((c) => c[1]).find((a) => a.acao === "CONGREGACAO_FECHADA");

@@ -42,6 +42,7 @@ const pessoa = (id) => ({ MembroId: id, Nome: id === 30 ? "Secretário da Área"
   Status: "ATIVO", Sexo: id === 30 ? "M" : "F", DataAdmissao: "2020-01-10", CongregacaoId: 2, CongregacaoNome: "Monte Sião", NoAlcance: 1 });
 function bancoDaPosse() {
   quando(/FROM EstruturaCargos WHERE CargoId = @id AND Ativo = 1/, (i) => (CARGOS[i.id] ? [CARGOS[i.id]] : []));
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Congregação de Teste" }]);   // aberta (#370)
   quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Monte Sião" }]);
   quando(/FROM Areas WHERE AreaId = @id AND Ativa = 1/, [{ AreaId: 3, Nome: "Área 2" }]);
   quando(/FROM Congregacoes WHERE AreaId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Monte Sião", Numero: 12 }]);
@@ -133,7 +134,8 @@ describe("\"O 2º passa a 1º\": ninguém sobe a si mesmo", () => {
 describe("o acesso sem cargo: a Geral não dá a si mesma", () => {
   function bancoDoSemCargo() {
     quando(/FROM EstruturaCargos c WHERE c.CargoId = @id AND c.Ativo = 1/, [{ CargoId: 7, Nome: "Tesoureiro", Nivel: "CONGREGACAO", Posicoes: 2, Modulos: 1 }]);
-    quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ Id: 2, Nome: "Monte Sião" }]);
+    quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Congregação de Teste" }]);   // aberta (#370)
+  quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ Id: 2, Nome: "Monte Sião" }]);
     quando(/FROM MembroReferencia m WHERE m.MembroId = @m/, (i) => [{ ...pessoa(Number(i.m)) }]);
   }
   const pedido = (membroId) => ({ membroId, perfilCargoId: 7, lugarTipo: "CONGREGACAO", lugarId: 2, fim: "2026-12-31", motivo: "Ajuda na tesouraria" });

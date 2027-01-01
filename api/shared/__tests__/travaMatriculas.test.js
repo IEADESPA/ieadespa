@@ -187,7 +187,7 @@ describe("a fila: o aceite (preCadastroDb.processar)", () => {
     DataNascimento: new Date("1990-05-10T00:00:00Z"), Sexo: "F", EstadoCivil: "SOLTEIRO", CongregacaoId: 2, CriadoPor: null, Origem: "SECRETARIA", ResponsavelConfirmado: false,
     RepeticaoConferida: false, ...extra });
   beforeEach(() => {
-    quando(/SELECT Cpf FROM PreCadastros/, [{ Cpf: "52998224725" }]);
+    quando(/SELECT Cpf, CongregacaoId FROM PreCadastros/, [{ Cpf: "52998224725", CongregacaoId: 2 }]);
     quando(/SELECT p\.\*/, [preCadastro()]);
   });
   test("TRAVADA, sem pendência: não cria a ficha; devolve a trava com a mensagem e desfaz", async () => {
@@ -200,7 +200,7 @@ describe("a fila: o aceite (preCadastroDb.processar)", () => {
   });
   test("TRAVADA, com pendência: as pendências continuam gravadas como sempre (nada de número)", async () => {
     mockRegras = [];
-    quando(/SELECT Cpf FROM PreCadastros/, [{ Cpf: "52998224725" }]);
+    quando(/SELECT Cpf, CongregacaoId FROM PreCadastros/, [{ Cpf: "52998224725", CongregacaoId: 2 }]);
     quando(/SELECT p\.\*/, [preCadastro({ Email: null })]);
     const pool = await require("../db").getPool();
     const r = await pdb.processar(pool, 501);
@@ -413,7 +413,7 @@ describe("#143: a matrícula nova sai debaixo da trava (vários cadastros no mes
       ResponsavelConfirmado: false, RepeticaoConferida: false, ...extra });
     beforeEach(() => {
       mockLiberadas = true;
-      quando(/SELECT Cpf FROM PreCadastros/, [{ Cpf: "52998224725" }]);
+      quando(/SELECT Cpf, CongregacaoId FROM PreCadastros/, [{ Cpf: "52998224725", CongregacaoId: 2 }]);
       numerosEmSequencia();
     });
     test("sem pendência: a trava vem depois da do nome e antes do número; a ficha nasce com ele", async () => {

@@ -56,6 +56,7 @@ function banco({ lideranca = [] } = {}) {
   quando(/SELECT Nivel FROM Papeis WHERE PapelId = @id/, (i) => (NIVEL[i.id] ? [{ Nivel: NIVEL[i.id] }] : []));
   quando(/SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id/, lideranca);
   quando(/SELECT 1 AS ok FROM (Congregacoes|Areas) WHERE/, [{ ok: 1 }]);
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 7, Nome: "Congregação de Teste" }]);   // aberta (#370)
 }
 const conceder = (extra) => ({ membroId: 20, papelId: 2, escopoTipo: "CONGREGACAO", escopoId: 7, ...extra });
 const DERRUBA = /UPDATE SessoesAtivas SET Encerrada = 1/;
@@ -106,6 +107,7 @@ const VISAO_GERAL = { membroId: 5, nome: "Secretária Geral", nivel: "GLOBAL", e
 const CARGOS_DA_ESTRUTURA = { 4: { CargoId: 4, Nome: "Dirigente", Nivel: "CONGREGACAO", Posicoes: 1 }, 6: { CargoId: 6, Nome: "Pastor de área", Nivel: "AREA", Posicoes: 1 } };
 function bancoDaPosse({ cargosDeAntes = [] } = {}) {
   quando(/FROM EstruturaCargos WHERE CargoId = @id AND Ativo = 1/, (i) => (CARGOS_DA_ESTRUTURA[i.id] ? [CARGOS_DA_ESTRUTURA[i.id]] : []));
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Congregação de Teste" }]);   // aberta (#370)
   quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Bela Vista" }]);
   quando(/FROM Areas WHERE AreaId = @id AND Ativa = 1/, [{ AreaId: 3, Nome: "Área 3" }]);
   quando(/FROM Congregacoes WHERE AreaId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Bela Vista", Numero: 12 }]);

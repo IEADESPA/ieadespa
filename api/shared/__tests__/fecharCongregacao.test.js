@@ -38,7 +38,7 @@ test("fechar hoje: cai só a sessão de quem alcança a que fechou, lido antes d
   const quem = achar(/WITH alcances/), fim = achar(/DECLARE @movidos/), queda = mockConsultas.filter((c) => /UPDATE SessoesAtivas/.test(c.sql));
   expect(quem).toBeGreaterThan(-1);
   expect(quem).toBeLessThan(fim);
-  expect(mockConsultas[quem].inputs).toEqual({ c: 7 });
+  expect(mockConsultas[quem].inputs).toEqual({ c: 7, hoje: HOJE });
   expect(queda).toHaveLength(1);
   expect(queda[0].inputs).toMatchObject({ ids: "[31,32]", exceto: GERAL.sid });
 });

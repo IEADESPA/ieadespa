@@ -36,7 +36,7 @@ const darAcesso = (m, papel, c, extra = {}) => chamarRota("GestaoLideranca/index
 // ---------- os processos filhos: cada um com a conexão dele ----------
 const ATOS = {
   fechar: async (p, { x, y, segura }) => {
-    // `segura`: o fechamento demora a confirmar, depois de derrubar as sessões
+    // `segura`: o fechamento demora a confirmar
     if (segura) { const auth = L.auth, de = auth.revogarSessoesDosMembros; auth.revogarSessoesDosMembros = async (...a) => { const r = await de(...a); await dorme(segura); return r; }; }
     return (await fechar(p, x, y, L.hojeBr())).status;
   },
@@ -46,12 +46,12 @@ const ATOS = {
     const pdb = A("preCadastroDb"), itens = [];
     for (const i of ids) itens.push({ id: i, versao: (await pdb.lerPreCadastro(() => p.request(), i)).Versao });
     const r = await pdb.descartarVarios(p, { membroId: GERAL, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] }, { itens, por: GERAL, motivo: "Cadastro falso" });
-    return r.sucesso ? ["descartados", r.descartados] : r.mensagem;
+    return r.sucesso ? `${r.descartados} descartados` : r.mensagem;
   },
   completar: async (_p, { id, c }) => { const r = await daFila("completar", id, { campos: { congregacaoId: c } }, L.GERAL(GERAL, ["pessoas"])); return [r.status, r.body.situacao || r.body.mensagem]; },
   acesso: async (_p, { m, papel, c }) => { const r = await darAcesso(m, papel, c); return [r.status, r.body.mensagem]; },
   entrar: async (p, { m, demora }) => {
-    // `demora`: a entrada leu o cargo e demora a abrir a sessão
+    // `demora`: a entrada demora
     if (demora) { const de = L.auth.criarSessao; let ja = false; L.auth.criarSessao = async (...a) => { if (!ja) { ja = true; await dorme(demora); } return de(...a); }; }
     const s = await entrar(p, m); return { sid: s.sid, escopo: s.escopoCongregacoes };
   }

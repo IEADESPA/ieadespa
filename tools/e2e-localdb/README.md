@@ -605,12 +605,12 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   com a volta, com e sem as despesas na regra do banco; a posse por quem é da esfera; sem o termo, nada; cada cargo só no alcance dele, e o resto é o mesmo
   404, em todas as rotas; o líder local envia, o de área confirma, o pastor de área só vê; o lembrete e o nome no painel; o perfil desligado, o acesso sem
   cargo e o mandato que acaba; e o líder GERAL, um cargo da Geral: quem não põe, a entrada só com a senha, só o departamento dele, não aceita, os avisos e o
-  tirar; a 507 e a 517 antes da 530; nas telas de antes de 2027, cada um vê o consolidado do seu departamento, e os cargos novos só leem): **81/81**. Deixa a
+  tirar; a 507 e a 517 antes da 530; nas telas de antes de 2027, cada um vê o consolidado do seu departamento, e os cargos novos só leem): **83/83**. Deixa a
   530 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com ela. O `e2e-434` não roda no mesmo banco depois
   do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).
 - **Os departamentos pela idade e quem lidera (#244, migração 233)**, sobre a `cenario-prod`: `e2e-244-departamentos-idade` (a 233 duas vezes, a volta e a ida;
   cada idade de borda, o dia 29/02, casado, viúvo, sem nascimento e sem sexo; a rotina das 7h, que não repete; a sugestão do cadastro; a prévia, o criar e o excluir, só
-  da Geral; o excluir, que devolve cada pessoa ao departamento da idade, também no mesmo instante da rotina; quatro processos criando no mesmo instante; o nome mudado nos Catálogos, que não repete (nem com dois mudando juntos) e vai para o centro de custo; quem lidera na congregação, na área e na Geral, e o que cada um pode pôr; lixo e injeção): **136/136**. Com a regra quebrada de propósito, 14 falhas.
+  da Geral; o excluir, que devolve cada pessoa ao departamento da idade, também no mesmo instante da rotina; quatro processos criando no mesmo instante; o nome mudado nos Catálogos, que não repete (nem com dois mudando juntos) e vai para o centro de custo; quem lidera na congregação, na área e na Geral, e o que cada um pode pôr; lixo e injeção): **152/152**. Com a regra quebrada de propósito, 14 falhas.
 - **Os vínculos de família até o 2º grau (#245, migração 232)**, sobre a `cenario-prod` (ou a `cenario-242`): `e2e-245-vinculos-ate-2-grau` (a 232 duas vezes, com
   ligações já gravadas, que ficam idênticas; os 8 vínculos com o grau; o nome que a Geral mudou fica; a lista das Configurações, só da Geral; "neto dela" e
   "avó dele", nos dois sentidos gravados, com e sem nascimento, na ficha, na lista do membro e no "Meus dados"; a volta da 232 e a ida de novo; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **47/47**. O `e2e-109` e o `e2e-144` aplicam a 232.

@@ -172,7 +172,7 @@ async function principal() {
       await rota("Estrutura", "diretoria-do-ano", ADM(), "GET", undefined, {}, vn), await rota("Estrutura", "vagos", ADM()), await rota("Estrutura", "painel", ADM())];
     const doTes = (l) => l.cargoId === cedoCargo && l.posicao === 1;
     return { ficha: ficha.body.diretoria.linhas.find(doTes), acessos: acessos.body.linhas.find(doTes), ano: ano.body.linhas.find(doTes),
-      pres: vagos.body.linhas.find((l) => l.lugarTipo === "GLOBAL" && l.cargo === "Presidente"), painel: painel.body.precisa.find((a) => a.titulo === "Presidente vago") };
+      pres: vagos.body.linhas.find((l) => l.lugarTipo === "GLOBAL" && l.cargo === "Presidente"), painel: painel.body.precisa.find((a) => a.titulo === "Presidente: já posto") };
   };
   const cedoCargo = await cargo("CONGREGACAO", "Tesoureiro");
   const naVespera = async (dia) => {

@@ -66,7 +66,7 @@ async function janeiro() {
 }
 
 (async () => {
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await L.aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 235, 236, 237]) await L.aplicarMigracao(n);
 
   irPara("2026-12-30T15:00:00Z", "30/12/2026: o bloco entregue e o Conselho Fiscal");
   let r = await POST(HB, "lote", geral, { serie: 2027, primeiraFolha: 70001, totalFolhas: 10000 });
@@ -143,34 +143,33 @@ async function janeiro() {
   await valer(CC_VILA, "2.450,00", "POSITIVO", "Vila Nova");
   await valer(TESOURO, "48.320,00", "POSITIVO", "o Tesouro Geral");
   ok((await q("SELECT DISTINCT CONVERT(char(10), DataMovimento, 23) AS D FROM FinMovimentosCentro WHERE Tipo = 'ABERTURA'")).map((x) => x.D).join() === "2027-01-01", "os saldos que valem entram no livro em 01/01/2027");
-  // o que se cria pela tela (Catálogos) ganha o centro na hora, sem esperar a publicação seguinte, e uma vez só
-  const HCat = rota("GestaoCatalogos"), geralDosCatalogos = GERAL(TESOUREIRO_GERAL, ["pessoas"]);
-  const catalogar = (corpo) => L.chamar(HCat, { catalogo: "departamentos", metodo: "POST", token: geralDosCatalogos, corpo });
+  // o que nasce depois ganha o centro na hora (criarDoDepartamento, a função que Configurações › Departamentos chama; a tela e a corrida estão no e2e-244), e uma vez só
+  const { criarDoDepartamento } = require(path.join(API, "shared/finCentrosDb.js"));
+  const pool = await L.obterPool(), pedir = () => pool.request();
+  const nascer = async (sigla, nome, tipo) => {
+    await q(`INSERT INTO Departamentos (Sigla, Nome, Ativo, Tipo) VALUES (N'${sigla}', N'${nome}', 1, N'${tipo}')`);
+    const id = Number(await escalar(`SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'${sigla}'`));
+    await criarDoDepartamento(pedir, id);
+    return id;
+  };
   const centrosDo = async (sigla) => (await q(`SELECT cc.Codigo, cc.Tipo, d.DepartamentoId AS Dep FROM Departamentos d JOIN FinCentrosCusto cc ON cc.DepartamentoId = d.DepartamentoId WHERE d.Sigla = N'${sigla}'`))
     .map((x) => (x.Codigo === `DEP_${x.Dep}` ? x.Tipo : `código errado: ${x.Codigo}`)).join();
-  r = await catalogar({ sigla: "SEC_313", nome: "Secretaria Nova 313", numero: null, tipo: "SECRETARIA_ADJUNTA" });   // o pedido da tela
-  const sec = r.body.registro && r.body.registro.departamentoId;
-  ok(r.status === 200 && r.body.sucesso && (await centrosDo("SEC_313")) === "SECRETARIA", "a secretaria criada pela tela já tem o centro", r.body);
-  await valer(await centroDe("SEC_313"), "10,00", "POSITIVO", "a secretaria criada pela tela");
-  r = await catalogar({ sigla: "DEP_313", nome: "Departamento Novo 313", tipo: "DEPARTAMENTO", ativo: false });
-  const dep = r.body.registro && r.body.registro.departamentoId;
-  ok(r.body.sucesso && (await centrosDo("DEP_313")) === "", "o que nasce desativado ainda não tem centro", r.body);
-  r = await catalogar({ id: dep, ativo: true });
-  ok(r.body.sucesso && (await centrosDo("DEP_313")) === "DEPARTAMENTO", "reativado: o centro nasce na hora", r.body);
-  r = await catalogar({ sigla: "MIN_313", nome: "Ministério Novo 313", tipo: "MINISTERIO", ativo: true });
-  const min = r.body.registro && r.body.registro.departamentoId;
-  ok(r.body.sucesso && (await centrosDo("MIN_313")) === "", "o ministério não tem caixa: sem centro", r.body);
-  r = await catalogar({ id: min, tipo: "SECRETARIA_ADJUNTA" });
-  ok(r.body.sucesso && (await centrosDo("MIN_313")) === "SECRETARIA", "virou secretaria: o centro nasce na hora", r.body);
-  await catalogar({ id: dep, nome: "Departamento Novo 313, outro nome" });
-  for (const id of [sec, dep, min]) await catalogar({ id, ativo: false });
-  await catalogar({ id: dep, ativo: true });
+  const sec = await nascer("SEC_313", "Secretaria Nova 313", "SECRETARIA_ADJUNTA"), dep = await nascer("DEP_313", "Departamento Novo 313", "DEPARTAMENTO");
+  await nascer("MIN_313", "Ministério Novo 313", "MINISTERIO");
+  ok((await centrosDo("SEC_313")) === "SECRETARIA" && (await centrosDo("DEP_313")) === "DEPARTAMENTO" && (await centrosDo("MIN_313")) === "",
+    "a secretaria e o departamento novos já têm o centro; o ministério não tem caixa, e fica sem");
+  await valer(await centroDe("SEC_313"), "10,00", "POSITIVO", "a secretaria nova");
+  // desde a #244, os Catálogos só mudam o nome: criar, desativar e trocar o tipo é 409, e nada muda
+  const HCat = rota("GestaoCatalogos"), geralDosCatalogos = GERAL(TESOUREIRO_GERAL, ["pessoas"]);
+  const catalogar = (corpo) => L.chamar(HCat, { catalogo: "departamentos", metodo: "POST", token: geralDosCatalogos, corpo });
+  const retrato = async () => JSON.stringify(await q("SELECT DepartamentoId, Sigla, Nome, Ativo, Tipo FROM Departamentos ORDER BY DepartamentoId"));
+  const eram = await retrato(), recusas = [];
+  for (const corpo of [{ sigla: "OUT_313", nome: "Outra", tipo: "SECRETARIA_ADJUNTA", ativo: true }, { id: dep, ativo: false }, { id: sec, tipo: "MINISTERIO" }]) recusas.push((await catalogar(corpo)).status);
+  ok(recusas.join() === "409,409,409" && (await retrato()) === eram, "pelos Catálogos não se cria, não se desativa nem se troca o tipo: 409, e nada muda", recusas);
+  for (const id of [sec, dep]) await criarDoDepartamento(pedir, id);
   await L.aplicarMigracao(212);
-  ok((await centrosDo("SEC_313")) === "SECRETARIA" && (await centrosDo("DEP_313")) === "DEPARTAMENTO" && (await centrosDo("MIN_313")) === "SECRETARIA",
-    "mudar o nome, desativar, reativar e a 212 de novo: um centro só para cada um");
-  r = await catalogar({ sigla: "SEC_313", nome: "Outra", tipo: "SECRETARIA_ADJUNTA", ativo: true });
-  ok(r.status === 409 && Number(await escalar("SELECT COUNT(*) FROM Departamentos WHERE Nome = N'Outra'")) === 0, "a sigla repetida: 409, e nada fica", r);
-  await catalogar({ id: dep, ativo: false });
+  ok((await centrosDo("SEC_313")) === "SECRETARIA" && (await centrosDo("DEP_313")) === "DEPARTAMENTO", "de novo, e com a 212 de novo: um centro só para cada um");
+  await q(`UPDATE Departamentos SET Ativo = 0 WHERE Sigla IN (N'SEC_313', N'DEP_313', N'MIN_313')`);
 
   console.log("== janeiro, já fechado, não muda ==");
   const depois = await janeiro();

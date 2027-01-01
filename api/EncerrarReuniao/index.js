@@ -12,11 +12,7 @@ const { universoDoOrgao } = require("../shared/universo");
 const { membroAutorizadoNoOrgaoLocal } = require("../shared/escopo");
 const { violouUnicidade } = require("../shared/violacaoUnica");
 const afmDb = require("../shared/afmDb");
-const { ehGeral } = require("../shared/escopoRotas");
-// v8.1 (revisão independente): o que tem efeito nas 3 faltas da CLI (abrir e encerrar a reunião, justificar, corrigir presença) é do nível GERAL nas permissões de reuniões
-// — antes um Dirigente (que tem "reunioes" na congregação) podia abrir e encerrar 3 reuniões da CLI em minutos e excluir todo mundo.
-const geralEmReunioes = (usuario) => ehGeral(auth.visaoDaPermissao(usuario, ["reunioes", "assembleia", "cli"]));
-const SO_GERAL_CLI = { sucesso: false, mensagem: "A reunião da CLI conta falta para as 3 faltas do Estatuto (Art. 27): só a Secretaria Geral abre, encerra, justifica e corrige presença nela." };
+const { recusaDaReuniaoGeral } = require("../shared/reunioesDaGeral");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirAlgumaPermissao(req, context, ["reunioes", "assembleia", "cli"]);
@@ -44,10 +40,8 @@ module.exports = async function (context, req) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Esta reunião já está encerrada." } };
     return;
   }
-  if (sessao.sigla === "CLI" && !geralEmReunioes(usuario)) {
-    context.res = { status: 403, body: SO_GERAL_CLI };
-    return;
-  }
+  const naoE = recusaDaReuniaoGeral(usuario, sessao);
+  if (naoE) { context.res = naoE; return; }
   if (sessao.orgaoLocalId && !(await membroAutorizadoNoOrgaoLocal(pool, sql, usuarioId, sessao.orgaoLocalId))) {
     context.res = { status: 200, body: { sucesso: false, mensagem: "Você não tem vínculo com o órgão territorial desta reunião." } };
     return;

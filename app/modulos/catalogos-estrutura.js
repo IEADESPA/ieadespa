@@ -338,7 +338,7 @@ function selecionarOrgaoReunioes(chave) {
   // Assembleia Geral não abre na hora (Art. 20) — troca o formulário instantâneo
   // pelo par Convocar (com antecedência) / Iniciar (no dia previsto).
   document.getElementById("blocoConvocarAssembleia").style.display = ehAssembleia ? "block" : "none";
-  document.getElementById("blocoAbrirReuniaoSimples").style.display = ehAssembleia ? "none" : "block";
+  document.getElementById("blocoAbrirReuniaoSimples").style.display = ehAssembleia || !cuidaDaReuniao(orgao.orgaoLocalId) ? "none" : "block";
   orgaos.forEach(o => {
     const btn = document.getElementById(`btnSubReunioes${o.chave.replace(":", "_")}`);
     if (btn) btn.classList.toggle("ativo", o.chave === chave);
@@ -409,7 +409,7 @@ async function carregarAssentosCLI() {
       <td>${escaparHtmlEbd(a.cargoOuFuncao) || "-"}</td>
       <td>${escaparHtmlEbd(a.dataInicio)}</td>
       <td>${escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo"}</td>
-      <td>${badgeSituacaoAssento(a.situacaoEfetiva)}</td>
+      <td>${badgeSituacaoAssento(a.situacaoEfetiva, a.fichaACompletar)}</td>
       <td class="acoes-inline">${authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoCLIAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });

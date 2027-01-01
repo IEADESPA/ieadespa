@@ -121,7 +121,7 @@ async function carregarAssentosDiretoria() {
       <td>${a ? escaparHtmlEbd(a.nome) : "<span class='subtitle'>vago</span>"}</td>
       <td>${a ? escaparHtmlEbd(a.dataInicio) : "-"}</td>
       <td>${a ? (escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo") : "-"}</td>
-      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva) : "-"}</td>
+      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva, a.fichaACompletar) : "-"}</td>
       <td>${a && a.pelaEstrutura ? PELA_ESTRUTURA : a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoDiretoriaAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });
@@ -221,7 +221,7 @@ async function carregarAssentosConselhoFiscal() {
       <td>${a ? escaparHtmlEbd(a.nome) : "<span class='subtitle'>vago</span>"}</td>
       <td>${a ? escaparHtmlEbd(a.dataInicio) : "-"}</td>
       <td>${a ? (escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo") : "-"}</td>
-      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva) : "-"}</td>
+      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva, a.fichaACompletar) : "-"}</td>
       <td>${a && a.pelaEstrutura ? PELA_ESTRUTURA : a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoConselhoFiscalAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });
@@ -299,7 +299,7 @@ async function carregarAssentosCEI() {
       <td>${a ? escaparHtmlEbd(a.nome) : "<span class='subtitle'>vago</span>"}</td>
       <td>${a ? escaparHtmlEbd(a.dataInicio) : "-"}</td>
       <td>${a ? (escaparHtmlEbd(a.dataTerminoPrevisao) || "sem prazo") : "-"}</td>
-      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva) : "-"}</td>
+      <td>${a ? badgeSituacaoAssento(a.situacaoEfetiva, a.fichaACompletar) : "-"}</td>
       <td>${a && authGeral ? `<button class="btn-link btn-link-perigo" data-on-click="encerrarAssentoCEIAcao" data-args-click="${argsAttr(a.assentoId)}">Encerrar</button>` : ""}</td>
     </tr>`;
   });
@@ -449,7 +449,7 @@ async function carregarConvocacoesPendentes() {
       <strong>${TITULOS_TIPO_SESSAO[c.tipoSessao] || escaparHtmlEbd(c.tipoSessao)}</strong> — prevista para ${escaparHtmlEbd(c.dataPrevista)} (${contagem})<br/>
       <span class="subtitle">Matérias: ${escaparHtmlEbd(materiasRotulo)}${c.reformaNucleoFundamental ? " (Núcleo Fundamental)" : ""}</span><br/>
       <span class="subtitle">Pauta: ${escaparHtmlEbd(c.pauta)}</span><br/>
-      <button class="btn-confirmar" style="width:auto;margin-top:6px;" ${podeIniciar ? "" : "disabled"} data-on-click="iniciarSessaoConvocadaAcao" data-args-click="${argsAttr(c.sessaoId)}">▶️ Iniciar Sessão</button>
+      ${cuidaDaReuniao(null) ? `<button class="btn-confirmar" style="width:auto;margin-top:6px;" ${podeIniciar ? "" : "disabled"} data-on-click="iniciarSessaoConvocadaAcao" data-args-click="${argsAttr(c.sessaoId)}">▶️ Iniciar Sessão</button>` : ""}
       ${authGeral ? `<button class="btn-link" style="margin-left:10px;" data-on-click="editarConvocacaoAcao" data-args-click="${argsAttr(c.sessaoId)}">✏️ Editar</button>
       <button class="btn-link btn-link-perigo" data-on-click="excluirConvocacaoAcao" data-args-click="${argsAttr(c.sessaoId)}">🗑️ Cancelar</button>` : ""}
     </div>`;
@@ -570,6 +570,9 @@ function reconvocarAssembleiaAcao(sessaoId, materiasCsv) {
   document.getElementById("convocacaoTitulo").textContent = "📋 Reconvocar (Art. 21, II, \"c\")";
   mostrarToast("Preencha a nova data (mín. 15 dias) e envie — isso reconvoca a sessão anterior.", "sucesso");
 }
+
+// A reunião de um órgão geral (sem órgão local) é do nível geral: fora dele, a tela mostra a reunião sem os botões de quem cuida dela (api/shared/reunioesDaGeral.js).
+function cuidaDaReuniao(orgaoLocalId) { return !!orgaoLocalId || ["reunioes", "assembleia", "cli"].some(geralPara); }
 
 async function iniciarSessaoConvocadaAcao(sessaoId) {
   const senhaAcesso = await pedirTexto("Senha para a Portaria", "Ex: 1234");
@@ -692,7 +695,7 @@ async function carregarReunioes() {
       <td>${escaparHtmlEbd(r.totalJustificadas)}</td>
       <td>
         <button class="btn-link" data-on-click="verFrequencia" data-args-click="${argsAttr(r.sessaoId, String(r.descricao ?? ""))}">Ver frequência</button>
-        ${r.status === "ABERTA" ? `<button class="btn-link" data-on-click="encerrarReuniaoAcao" data-args-click="${argsAttr(r.sessaoId)}">Encerrar</button>` : ""}
+        ${r.status === "ABERTA" && cuidaDaReuniao(r.orgaoLocalId) ? `<button class="btn-link" data-on-click="encerrarReuniaoAcao" data-args-click="${argsAttr(r.sessaoId)}">Encerrar</button>` : ""}
         <button class="btn-link" data-on-click="baixarMinutaAta" data-args-click="${argsAttr(r.sessaoId)}">📝 Minuta (.docx)</button>
         ${botaoNaoConta}
         ${r.orgaoSigla === "ASSEMBLEIA_GERAL" ? `<button class="btn-link" data-on-click="abrirCredenciamentoAssembleia" data-args-click="${argsAttr(r.sessaoId)}">🪪 Credenciamento</button>` : ""}
@@ -886,6 +889,7 @@ async function verFrequencia(sessaoId, descricao) {
   if (sessaoFrequenciaAberta !== aberta) return;
   // #227 — o suplente do Conselho Fiscal ou do CEI não leva falta: quem não registrou a presença vai no fim, para lançar se veio no lugar de um titular
   const linhas = data.frequencia.concat((data.suplentes || []).map(s => ({ ...s, suplente: true, semRegistro: true })));
+  const cuida = cuidaDaReuniao(data.sessao && data.sessao.orgaoLocalId);
   linhas.forEach(item => {
     const podeJustificar = !item.semRegistro && !item.presente && !item.faltaJustificada;
     const botaoCorrigir = item.presente
@@ -902,7 +906,7 @@ async function verFrequencia(sessaoId, descricao) {
       <td>${escaparHtmlEbd(item.nome)}</td>
       <td>${escaparHtmlEbd(item.funcao) || "-"}</td>
       <td>${statusFrequencia(item)}</td>
-      <td>${podeJustificar ? `<button class="btn-link" data-on-click="justificarFalta" data-args-click="${argsAttr(sessaoId, item.membroId, ehCLI, !!item.esperadoAFM)}">Justificar</button>` : ""} ${botaoCorrigir}${pendenteHtml}</td>
+      <td>${!cuida ? "" : `${podeJustificar ? `<button class="btn-link" data-on-click="justificarFalta" data-args-click="${argsAttr(sessaoId, item.membroId, ehCLI, !!item.esperadoAFM)}">Justificar</button>` : ""} ${botaoCorrigir}${pendenteHtml}`}</td>
     </tr>`;
   });
 

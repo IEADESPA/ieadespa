@@ -13,3 +13,6 @@
 /* a página do site, aberta pelo link, sem entrar no sistema */
 .d42.site { flex-direction: column; } .d42.site .cabs { height: 60px; flex: none; background: #0A2342; color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 28px; font-weight: 700; font-size: 16px; border-bottom: 4px solid #FFB800; } .d42.site .corpo { padding-inline: 190px; } .d42.site.cel .cabs { padding: 0 14px; font-size: 15px; } .d42.site.cel .corpo { padding-inline: 14px; }
 .d42.cel .lin > .dir { flex-wrap: wrap; justify-content: flex-end; row-gap: 5px; }
+
+/* no celular, a tabela dentro de um cartão não vira cartão dentro de cartão */
+.d42.cel .car .car { border: 0; padding: 0; box-shadow: none; background: none; }

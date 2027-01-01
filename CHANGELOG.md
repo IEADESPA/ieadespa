@@ -22,6 +22,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   despesas fixas continuam como antes, com a nota até o fechamento do mês.
 - **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
   no repasse**.
+- **A folha corrigida depois do recibo acerta a conta da espécie (#367):** quando a Geral corrige um dízimo de um mês reaberto, o que "ficou com a
+  congregação" naquele repasse e o que falta acertar passam a acompanhar a correção, para mais e para menos. O recibo continua como foi aceito, e a
+  divisão 60/40 não mudou.
 - **A folha do mural com o número do recibo (#322):** saiu o número do bloco, que era só do sistema e não está em papel nenhum. Agora a folha mostra
   o número do recibo e o nome, sem valor.
 - **Dois blocos em uso na mesma planilha (#322):** em **Lançamentos**, a próxima folha aparece junto das linhas do mesmo bloco, e não mais no fim, depois

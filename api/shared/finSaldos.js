@@ -13,7 +13,8 @@
 // - A entrada que a Geral lança à mão no caixa da congregação (#339, 31/12/2026): o saldo anterior ou outra. Soma no caixa e fica fora da folha, do
 //   relatório do mês e da divisão 60/40. O estorno é a linha contrária, no dia dele, com o motivo.
 // - "A entregar" (comEla; #354, a regra dele de 31/12/2026): a espécie lançada que nenhum recibo recebeu ainda. O que a congregação guardou num repasse
-//   aceito fica fora das contas da igreja: é só a informação de quanto ficou, na linha da espécie dele, sem somar de um mês para o outro.
+//   aceito fica fora das contas da igreja: é só a informação de quanto ficou, na linha da espécie dele, sem somar de um mês para o outro. A folha corrigida
+//   depois do recibo (o mês reaberto, #159) acerta os dois números (especieDosRepasses, #367).
 // - A conta geral e o caixa são a soma dos livros: o que é das congregações (a Geral não pode gastar) mais o que é da Geral (as aberturas dos
 //   centros gerais e as partes da Geral dos repasses conferidos).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília).
@@ -54,14 +55,44 @@ function partesDosRepasses(repasses) {
   return partes;
 }
 
+/** a espécie de cada repasse aceito de UMA congregação, com as folhas como estão hoje (#367; centavos). eventos: [{ repasse, em, especie, entregue }] (o
+ *  aceite: a espécie das folhas no recibo e a contada) e [{ repasse, em, muda }] (a folha dele corrigida depois: quanto a espécie mudou, com o sinal).
+ *  Devolve Map repasse → { ficou, aMais, falta }:
+ *  - ficou: a que ela guardou. A correção para mais (ou de Pix para espécie) aumenta: esse dinheiro não chegou à Geral, a não ser o que ela já tinha
+ *    trazido a mais nele;
+ *  - aMais: a que ela trouxe além das folhas dele (do que tinha ficado antes). Um repasse nunca tem os dois;
+ *  - falta: a que a Geral recebeu e as folhas já não dizem (a correção para menos, depois de tirar do que ficou no MESMO repasse). O guardado noutro
+ *    repasse não a esconde; quem a acerta é um repasse aceito depois dela, em que ela entrega a menos */
+function especieDosRepasses(eventos) {
+  const mapa = new Map();
+  const tirar = (x, campo, v) => { const t = Math.min(x[campo], v); x[campo] -= t; return v - t; };
+  for (const e of [...eventos].sort((a, b) => a.em - b.em)) {
+    if (e.muda === undefined) {
+      let ficou = Math.max(0, e.especie - e.entregue);
+      for (const x of mapa.values()) ficou = tirar(x, "falta", ficou);
+      mapa.set(e.repasse, { ficou, aMais: Math.max(0, e.entregue - e.especie), falta: 0 });
+      continue;
+    }
+    const x = mapa.get(e.repasse);
+    if (e.muda > 0) x.ficou += tirar(x, "falta", e.muda);
+    else x.falta += tirar(x, "ficou", -e.muda);
+  }
+  // o que ela trouxe a mais cobre a correção para mais do mesmo repasse; só no fim, para a correção desfeita voltar tudo como estava
+  for (const x of mapa.values()) { const trazido = Math.min(x.ficou, x.aMais); x.ficou -= trazido; x.aMais -= trazido; }
+  return mapa;
+}
+
 /** a espécie que a congregação ainda vai entregar (#354, centavos): a lançada sem recibo (semRecibo: fora de um repasse aceito), nunca mais do que ela tem
- *  (a lançada menos a entregue: quem entregou a mais, do que tinha ficado antes, tem menos). Negativa: a folha corrigida para menos que já tinha ido à
- *  Geral, o que falta acertar (#159). especie e entregue: de sempre */
-const aEntregar = ({ especie, entregue, semRecibo }) => Math.min(especie - entregue, semRecibo);
+ *  (quem trouxe a mais do que tinha ficado antes tem menos). Negativa: a folha corrigida para menos que já tinha ido à Geral, o que falta acertar
+ *  (#159). repasses: os de especieDosRepasses */
+function aEntregar({ semRecibo, repasses = [] }) {
+  const soma = (campo) => repasses.reduce((t, x) => t + x[campo], 0);
+  return semRecibo + Math.min(0, soma("ficou") - soma("aMais")) - soma("falta");
+}
 
 /** o extrato de uma congregação: as linhas em ordem de dia (no mesmo dia: a abertura, o Pix, a espécie, a parte da Geral) com o saldo depois de
  *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, ficou, recibo, quem }]
- *  (ficou: a espécie que ela guardou naquele repasse, só informação, #354);
+ *  (ficou: a espécie que ela guardou naquele repasse, só informação, #354, com as folhas como estão hoje, #367);
  *  partes: [{ id, dia, de, ate, recibo, parteGeral, fixas }] (uma por repasse conferido; a de R$ 0,00 não faz linha; as fixas que ele cobriu, #217,
  *  fazem a linha delas); acertos (#159): [{ id, dia, mes,
  *  valor, volta }] (o acerto da reabertura: a diferença da parte da Geral que volta à congregação, +, ou sai dela, −, no dia do novo fechamento; a
@@ -220,4 +251,4 @@ function numerosDaArea(itens, quantas) {
   ];
 }
 
-module.exports = { diaTexto, partesDosRepasses, aEntregar, extrato, despesasNoMes, itemDaLista, ordenarLista, fixasNaConta, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };
+module.exports = { diaTexto, partesDosRepasses, especieDosRepasses, aEntregar, extrato, despesasNoMes, itemDaLista, ordenarLista, fixasNaConta, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };

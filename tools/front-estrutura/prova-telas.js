@@ -347,6 +347,31 @@ async function fechadasSemExcluir(largura) {
   ok(!limpo(await textoTela(v.page)).includes("Fechadas"), `${rot}: sem nenhuma fechada, o cartão não aparece`);
   await fim(v, rot);
 }
+// #370: quem espera na Fila de cadastros passa para a que recebe, e a tela diz quantos; sem ninguém na Fila, a tela é a de sempre
+async function juntarComFila(largura) {
+  for (const [naFila, fato, vai] of [[3, "3 esperando, todos passam", "Os 3 cadastros que esperam na Fila de Cidade Jardim passam para a Fila de"],
+    [1, "1 esperando, que passa", "O cadastro que espera na Fila de Cidade Jardim passa para a Fila de"], [0, null, null]]) {
+    const rot = `juntar com ${naFila} na Fila, ${largura}`;
+    const s = await abre("geral", largura, { naFila });
+    await menu(s.page, "Áreas e números");
+    await s.page.waitForSelector(".sv.estrutura .areas", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, ".sv.estrutura .areas button", "~Cidade Jardim");
+    await s.page.waitForSelector(".sv.estrutura .ficha", { timeout: 10000 }).catch(() => null);
+    await clicar(s.page, ".sv.estrutura .ficha button", "~Fechar ou juntar");
+    await calmo(s.page);
+    const t = limpo(await textoTela(s.page));
+    if (vai) {
+      ok(t.includes(`${vai} a congregação que recebe.`), `${rot}: diz o que vai acontecer`, t.slice(0, 900));
+      if (largura >= 1000) ok(t.includes(`Fila de cadastros ${fato}`), `${rot}: e quantos são, em "hoje"`, t.slice(0, 900));
+      await s.page.select("#ju-recebe", "200");
+      await calmo(s.page);
+      ok(limpo(await textoTela(s.page)).includes(`${vai} Peniel.`), `${rot}: com o nome da que recebe`);
+    } else ok(t.includes("Nenhuma outra congregação muda de número.") && !/Fila/.test(t), `${rot}: nada sobre a Fila`, t.slice(0, 900));
+    await s.page.evaluate(() => { const c = [...document.querySelectorAll(".sv.estrutura .juntar *")].find((x) => /^\s*O que vai acontecer\s*$/.test(x.textContent)); if (c) c.scrollIntoView({ block: "center" }); });
+    await foto(s, `juntar-fila-${naFila}`);
+    await fim(s, rot);
+  }
+}
 // #277: reabrir a fechada, com o mesmo número e vazia; só com tudo preenchido e a senha
 async function reabrirFechada(largura) {
   const rot = `reabrir ${largura} (Geral)`, U = "/estrutura-igrejas/reabrir/31";
@@ -1716,6 +1741,7 @@ rodar("prova-telas (a 2ª passada da Estrutura no celular, #163)", {
   anoSeguinte: [anoSeguinte, geralAnoSeguinte, termosDosDoisAnos],
   outras: [areasNumeros, vagosGeral, mapaLocal, mapaConta, pedidosAgenda],
   reabrir: [reabrirFechada, async (L) => { if (L === 390) await reabrirFechada(1280); }],
+  juntar: [juntarComFila, async (L) => { if (L === 390) await juntarComFila(1280); }],
   fechadas: [fechadasSemExcluir, async (L) => { if (L === 390) await fechadasSemExcluir(1280); }],
   endereco: [enderecoPedido, enderecoGeral],
   resto: [meuAcesso, fichaAreaCel, areaNova, painelInteiro, domingosMes],

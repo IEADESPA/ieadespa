@@ -14,6 +14,9 @@ gravado; o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e
   novo manda a versão **nova** da lista e entra no rol (o aviso da matrícula).
 - Nenhum erro de script da fila em diante.
 
+**`SO=fechada`** (#370): só o cadastro de uma congregação que fechou: o campo para a Geral escolher outra, o recado e o pedido que sai. Referência:
+**24/24**.
+
 ## O `prova-celular.js` (o Membros no celular, issue #163)
 
 Prova cada caminho que o celular ganhou para fazer o que o notebook faz (a regra de 11/12/2026), a 360, 390 e 412 px, nos perfis

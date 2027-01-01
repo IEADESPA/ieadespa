@@ -15,6 +15,7 @@ const regras = require("./estrutura");
 const estruturaDb = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { porNumero } = require("./ordemCongregacoes");
+const { congregacaoAberta, FECHOU } = require("./congregacaoAberta");
 
 const CARGO_DO_ACESSO_SEM_CARGO = "Outras funções com acesso"; // migração 432: um na congregação e um na área
 const NIVEIS = ["CONGREGACAO", "AREA"];
@@ -102,6 +103,7 @@ async function dar(pool, visao, pedido, hoje) {
   try {
     const rq = () => new sql.Request(t).input("m", sql.Int, membroId).input("tipo", sql.NVarChar(12), lugarTipo).input("lugar", sql.Int, lugarId)
       .input("hoje", sql.Date, hoje).input("fim", sql.Date, fim).input("ano", sql.SmallInt, Number(hoje.slice(0, 4))).input("por", sql.Int, visao.membroId || null);
+    if (lugarTipo === "CONGREGACAO" && !(await congregacaoAberta(() => new sql.Request(t), lugarId, { travar: true }))) { await desfazer(); return recusa(409, FECHOU); }   // #370
     // a trava da pessoa naquele lugar (dois "Dar" ao mesmo tempo: o segundo espera e vê o primeiro): um cargo ou outro acesso sem cargo no período
     const ja = (await rq().query(`SELECT TOP 1 em.Posicao, em.Fim, em.PerfilCargoId, ec.Nome, ec.Posicoes FROM EstruturaMandatos em WITH (UPDLOCK, HOLDLOCK)
       JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId

@@ -38,6 +38,7 @@ const pessoa = (id) => ({ MembroId: id, Nome: "Joana Exemplo", CargoMinisterial:
   DataAdmissao: "2020-01-10", CongregacaoId: 2, CongregacaoNome: "Monte Sião", NoAlcance: 1 });
 function banco({ suspensa }) {
   quando(/FROM EstruturaCargos WHERE CargoId = @id AND Ativo = 1/, (i) => (CARGOS[i.id] ? [CARGOS[i.id]] : []));
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 2, Nome: "Congregação de Teste" }]);   // aberta (#370)
   quando(/FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1/, [{ CongregacaoId: 2, Nome: "Monte Sião" }]);
   quando(/SELECT TOP 1 1 AS Tem FROM EstruturaMandatos/, [{ Tem: 1 }]);   // Monte Sião tem dirigente hoje
   quando(/FROM MembroReferencia m JOIN Congregacoes c/, (i) => [pessoa(Number(i.m))]);

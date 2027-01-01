@@ -61,6 +61,7 @@ function apiFila(estado) {
       if (caixa === "fila") return { corpo: { itens: estado.fila.slice(0, n), total: estado.fila.length } };
       return { corpo: caixa === "sozinhos" ? { ...dentro, itens: dentro.itens.slice(0, n) } : { itens: dentro.itens, total: dentro.total } };
     }
+    if (u.pathname === "/api/transferencias") return { corpo: { congregacoes: [{ congregacaoId: 8, nome: "Monte Sião Teste", areaNome: "Área 1" }, { congregacaoId: 9, nome: "Peniel Teste", areaNome: "Área 2" }] } };   // as abertas
     if (metodo === "GET" && u.pathname === "/api/pessoas") return { corpo: { sucesso: true, congregacoes: [{ congregacaoId: 7, nome: "Vila Nova" }], matriculasLiberadas: true } };
     if (metodo === "POST" && u.pathname === "/api/pre-cadastros") {
       const pendencias = regras.pendenciasComRotulo(regras.pendenciasSemBanco(regras.lerEntrada(corpo).dados, { hojeISO: "2026-12-28" }));
@@ -88,7 +89,7 @@ async function abrir(disp, estado) {
   await page.setRequestInterception(true);
   page.on("request", (req) => {
     const u = new URL(req.url());
-    const daTela = u.pathname.startsWith("/api/pre-cadastros") || (u.pathname === "/api/pessoas" && u.searchParams.get("lista") === "congregacoes");
+    const daTela = u.pathname.startsWith("/api/pre-cadastros") || (u.pathname === "/api/pessoas" && u.searchParams.get("lista") === "congregacoes") || (u.pathname === "/api/transferencias" && u.searchParams.has("destinos"));
     if (!daTela) { req.continue(); return; }
     let corpo = null;
     try { corpo = req.postData() ? JSON.parse(req.postData()) : null; } catch (_) { corpo = req.postData(); }
@@ -357,6 +358,41 @@ async function provarMuitos(disp, perfil, n) {
   await s.ctx.close();
 }
 
+// #370: a congregação do cadastro fechou; a Geral escolhe outra antes de aceitar
+async function provarFechada(disp) {
+  const rot = `congregação fechada, ${disp}`;
+  const estado = { pedidos: [], fila: [{ ...cartao(801, "Alice Teste da Fechada", "1"), origem: "SITE", congregacao: "Vila Nova Teste", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", estadoCivil: "SOLTEIRO",
+    pendencias: regras.pendenciasComRotulo(["CONGREGACAO_FECHADA"]) }] };
+  estado.completar = () => { estado.fila = []; return { corpo: { sucesso: true, situacao: "ACEITO", matricula: 5301 } }; };
+  const s = await abrir(disp, estado);
+  const foto = async (nome) => { if (process.env.FOTOS) await s.page.screenshot({ path: path.join(process.env.FOTOS, `fila-fechada-${nome}-${disp.replace(/ /g, "-")}.png`) }); };
+  const painel = () => s.page.evaluate(() => { const p = document.querySelector("section.resolver"); return p ? p.innerText.replace(/\s+/g, " ").trim() : ""; });
+  const enviados = () => estado.pedidos.filter((p) => p.metodo === "POST");
+  await clicarTexto(s.page, "Alice Teste da Fechada", ".fila");
+  ok((await painel()).includes("A congregação fechou: escolha outra") && (await painel()).includes("Escolha a congregação"), `${rot}: o cartão diz o que houve e mostra o campo`, await painel());
+  await foto("aberto");
+  await clicarTexto(s.page, "Completar e aceitar", "section.resolver");
+  ok(!enviados().length && (await painel()).includes(MSG.CONGREGACAO_FECHADA.split(". ")[1]), `${rot}: sem escolher, nada se envia, e o recado aparece`, await painel());
+  await foto("recado");
+  await clicarTexto(s.page, "Escolha a congregação", "section.resolver");
+  await foto("lista");
+  ok(await s.page.evaluate(() => { const o = [...document.querySelectorAll("section.resolver [role=option], section.resolver li button")].find((x) => x.innerText.includes("Peniel Teste")); if (o) (o.querySelector("button") || o).click(); return !!o; }), `${rot}: a lista tem as congregações abertas`);
+  await calmo(s.page);
+  ok(!(await painel()).includes(MSG.CONGREGACAO_FECHADA), `${rot}: escolhida a congregação, o recado some`, await painel());
+  await foto("escolhida");
+  ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${rot}: a página não rola para o lado`);
+  await clicarTexto(s.page, "Completar e aceitar", "section.resolver");
+  ok(JSON.stringify(enviados().map((p) => [p.caminho, p.corpo])) === JSON.stringify([["/api/pre-cadastros/801/completar", { campos: { congregacaoId: 9 }, versao: "1" }]]), `${rot}: vai com a congregação escolhida`, enviados());
+  ok((await texto(s.page)).includes("matrícula 5301"), `${rot}: entra, com a matrícula`);
+  ok(!s.erros.length, `${rot}: nenhum erro de script`, s.erros);
+  await s.ctx.close();
+}
+
+function conta() {
+  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, os descartados, a fila com mais de 50, quem vem pelo site e o descarte de vários): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
+  process.exitCode = falhas ? 1 : 0;
+}
+
 async function provarDoSite(disp, perfil) {
   const rot = `do site, ${perfil}, ${disp}`, daArea = perfil === "area";
   const doSite = (id, nome, codigos, extra = {}) => ({ ...cartao(id, nome, "1"), origem: "SITE", email: "pessoa.teste@example.org", telefone: "91988881234", dataNascimento: "1988-04-12", sexo: "F", estadoCivil: "SOLTEIRO",
@@ -520,6 +556,11 @@ async function provarVarios(disp, perfil) {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   try {
+    for (const disp of ["notebook", "celular", "celular de 360"]) {
+      console.log(`O cadastro de uma congregação que fechou (${disp})`);
+      await provarFechada(disp);
+    }
+    if (process.env.SO === "fechada") return;
     for (const disp of ["notebook", "celular"]) {
       console.log(`A fila de cadastros depois do 409 (${disp})`);
       await provarJaResolvido(disp);
@@ -557,7 +598,6 @@ async function provarVarios(disp, perfil) {
   } finally {
     await nav.close();
     await srv.fechar();
+    conta();
   }
-  console.log(`\nprova-fila (a fila de cadastros depois do 409, o Cadastro rápido, quem entrou sozinho, os descartados, a fila com mais de 50, quem vem pelo site e o descarte de vários): ${total - falhas}/${total} casos ok${falhas ? ` — ${falhas} FALHA(S)` : ""}`);
-  process.exitCode = falhas ? 1 : 0;
 })();

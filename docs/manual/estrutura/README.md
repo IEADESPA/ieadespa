@@ -191,6 +191,10 @@ outra usa esse número, e nenhuma outra congregação muda de número. Sai a 12,
 As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão só aparece quando
 há alguma.
 
+**Fechar ou juntar.** A tela diz, antes de você confirmar, o que passa para a congregação que recebe: os membros, os pontos de culto e os cadastros que
+esperam na **Fila de cadastros** dela (#370). Quem já foi aceito ou descartado fica no histórico da que fechou. Com a congregação fechada, ninguém mais entra
+nela, nem pela Fila, nem pela importação, nem com acesso de cargo.
+
 **Reabrir uma congregação que fechou.** No cartão **Fechadas**, toque em **Reabrir**. Ela volta com o **mesmo nome e o mesmo
 número**, e nenhuma outra muda. Confira a área, o endereço e o bairro (vêm os de antes, e podem ser outros), escreva o motivo e
 ponha a sua senha. Por exemplo: Monte Belo, a 31, fechou em dezembro; em junho ela reabre em outro bairro e outra área, e

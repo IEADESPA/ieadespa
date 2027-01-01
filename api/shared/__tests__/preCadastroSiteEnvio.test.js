@@ -41,7 +41,7 @@ const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, daOrigemNoDia
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
   if (/WHERE EnvioId = @e/.test(texto)) return envio ? [envio] : [];
   if (/AS total/.test(texto)) return [{ total, daOrigem, doDia, daOrigemNoDia }];
-  if (/FROM Congregacoes WITH \(HOLDLOCK, ROWLOCK\)/.test(texto)) return [{ CongregacaoId: 2, Nome: "Vila Nova Teste", AreaId: 1, Ativa: ativa }];
+  if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\)/.test(texto)) return [{ CongregacaoId: 2, Nome: "Vila Nova Teste", AreaId: 1, Ativa: ativa }];
   if (/INSERT INTO PreCadastros/.test(texto)) return [{ PreCadastroId: 501 }];
   return [];
 };
@@ -249,7 +249,7 @@ describe("quem vem pelo site fica na fila até a secretaria aceitar (28/12/2026)
   const linha = (extra = {}) => ({ PreCadastroId: 501, Origem: "SITE", Nome: "Maria Nova Teste", Cpf: "52998224725", Email: "maria@example.org", Telefone: null, DataNascimento: "1990-05-10",
     Sexo: "F", EstadoCivil: "SOLTEIRO", CongregacaoId: 2, Situacao: "PENDENTE", Pendencias: null, VersaoTexto: "1", ...extra });
   const semRepetido = (l) => (texto) => {
-    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: l.Cpf }];
+    if (/SELECT Cpf, CongregacaoId FROM PreCadastros/.test(texto)) return [{ Cpf: l.Cpf, CongregacaoId: 2 }];
     if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
     if (/SELECT p\.\*/.test(texto)) return [l];
     if (/INSERT INTO MembroReferencia/.test(texto)) throw new Error("ficha nova");   // chegou a criar a ficha
@@ -284,7 +284,7 @@ describe("quem vem pelo site fica na fila até a secretaria aceitar (28/12/2026)
 
 describe("(a) o processamento do site com PRAZO (banco lento, decisão de 22/11/2026: o que não couber é desfeito e fica na fila)", () => {
   const processado = (texto) => {
-    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: "52998224725" }];
+    if (/SELECT Cpf, CongregacaoId FROM PreCadastros/.test(texto)) return [{ Cpf: "52998224725", CongregacaoId: 2 }];
     if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
     if (/SELECT p\.\*/.test(texto)) return [{ Cpf: "52998224725", Situacao: "ACEITO", MembroIdResultado: 700001, VersaoTexto: "1" }];
     return [];
@@ -398,7 +398,7 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
     RepeticaoConferida: false, CriadoEm: new Date(), Versao: "1" };
   const naFila = (trava) => (texto) => {
     if (/WHERE p\.PreCadastroId = @id/.test(texto)) return [linha];
-    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: "52998224725" }];
+    if (/SELECT Cpf, CongregacaoId FROM PreCadastros/.test(texto)) return [{ Cpf: "52998224725", CongregacaoId: 2 }];
     if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
     return [];
   };
@@ -437,7 +437,7 @@ describe("(d) o aceitar da fila sem a trava: 409 \"tente de novo\", nada gravado
   // I-1 do portão de 10/12/2026: o corte de OUTRA consulta (aqui, a leitura do CPF, antes da trava) não é "outro cadastro gravando": continua erro, no log
   test("o corte de outra consulta do aceitar (não a da trava) continua erro, registrado no log", async () => {
     mockResponder = naFila(0);
-    mockFalhar = Object.assign((t) => /SELECT Cpf FROM PreCadastros/.test(t), { erro: corte });
+    mockFalhar = Object.assign((t) => /SELECT Cpf, CongregacaoId FROM PreCadastros/.test(t), { erro: corte });
     await expect(aceitar()).rejects.toThrow(/Timeout/);
     expect(logDeErro.some((l) => /PreCadastros/.test(l) && /Timeout/.test(l))).toBe(true);
     expect(gravacoes()).toHaveLength(0);
@@ -475,7 +475,7 @@ describe("(e) o completar da fila sem a trava: 409, os dados guardados e o aceit
   const naFila = (trava) => (texto) => {
     if (/FROM PreCadastros WITH \(UPDLOCK, HOLDLOCK\) WHERE PreCadastroId = @id/.test(texto)) return [linha];
     if (/WHERE p\.PreCadastroId = @id/.test(texto)) return [linha];
-    if (/SELECT Cpf FROM PreCadastros/.test(texto)) return [{ Cpf: linha.Cpf }];
+    if (/SELECT Cpf, CongregacaoId FROM PreCadastros/.test(texto)) return [{ Cpf: linha.Cpf, CongregacaoId: 2 }];
     if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
     return [];
   };
@@ -514,7 +514,7 @@ describe("(e) o completar da fila sem a trava: 409, os dados guardados e o aceit
   });
   test("outro erro do banco no aceite continua erro, registrado no log (não vira 'tente de novo')", async () => {
     mockResponder = naFila(0);
-    mockFalhar = Object.assign((t) => /SELECT Cpf FROM PreCadastros/.test(t), { erro: corte });
+    mockFalhar = Object.assign((t) => /SELECT Cpf, CongregacaoId FROM PreCadastros/.test(t), { erro: corte });
     await expect(completar()).rejects.toThrow(/Timeout/);
     expect(logDeErro.some((l) => /PreCadastros/.test(l) && /completar/.test(l) && /Timeout/.test(l))).toBe(true);
   });

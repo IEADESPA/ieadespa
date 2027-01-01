@@ -325,7 +325,7 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();
     return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, numero: 12, marcada: null, vaiReceber: null,
-      fatos: { membros: 12, congregados: 0, pessoas: 12, pontos: [], cargos: 1, semDirigente: false }, recebem: [{ id: 200, nome: "Peniel", numero: 13, area: null, fecha: null }] });
+      fatos: { membros: 12, congregados: 0, pessoas: 12, pontos: [], cargos: 1, semDirigente: false, cadastros: estado.naFila || 0 }, recebem: [{ id: 200, nome: "Peniel", numero: 13, area: null, fecha: null }] });
   }
   if (p === "/estrutura/vagos" && estado.nivel === "geral") { registra(); return json(estado.daGeral ? VAGOS_DA_GERAL : estado.importado ? VAGOS_IMPORTADOS : VAGOS_GERAL); }
   // a área vê os mesmos vagos, sem as pílulas da causa (só a Geral as tem): o caso negativo da prova

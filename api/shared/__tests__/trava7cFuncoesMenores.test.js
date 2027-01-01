@@ -38,7 +38,7 @@ const hMenores = require("../../GestaoMinisterioMenores/index.js");
 const hLideranca = require("../../GestaoLideranca/index.js");
 
 const quando = (padrao, valor, afetadas) => mockRegras.push([padrao, valor, afetadas]);
-const escritas = () => mockConsultas.filter((c) => /^\s*(INSERT|UPDATE|DELETE|MERGE)\b/i.test(c.sql));
+const escritas = () => mockConsultas.filter((c) => /^\s*(SET XACT_ABORT ON;\s*)?(INSERT|UPDATE|DELETE|MERGE)\b/i.test(c.sql));
 const COM_FATOR = { via: "CHAVE", em: Date.now() };
 const tokenDe = (membroId, extra = {}) => auth.reassinarSessao({ membroId, permissoes: [], escopoCongregacoes: [], termosPendentes: [], via: "SENHA", fator: COM_FATOR, ...extra });
 const GERAL = (permissoes, id = 1, extra = {}) => tokenDe(id, { nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes, ...extra });
@@ -244,6 +244,7 @@ describe("a nomeação (GestaoLideranca): avisa, não impede", () => {
     quando(/CongregacaoId FROM MembroReferencia WHERE MembroId = @id/, () => [{ CongregacaoId: 7 }]);
     quando(/SELECT PapelId, Nivel FROM Papeis WHERE PapelId = @id/, (i) => [{ PapelId: i.id, Nivel: "CONGREGACAO" }]);
     quando(/SELECT 1 AS ok FROM Congregacoes WHERE/, [{ ok: 1 }]);
+    quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 7, Nome: "Congregação de Teste" }]);   // aberta (#370)
   }
   test("nomeado sem aptidão para cargo marcado: grava, avisa (texto genérico) e a trilha registra que houve o aviso", async () => {
     bancoLideranca();

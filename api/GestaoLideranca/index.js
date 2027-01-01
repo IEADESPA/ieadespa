@@ -39,6 +39,7 @@ const { lerPrazo } = require("../shared/prazoAcesso");
 const { HOJE_BRASILIA_SQL } = require("../shared/dataBrasilia");
 const { temMedidaQueVale, marcarReposicao } = require("../shared/medidaCautelar");
 const { emTransacao } = require("../shared/transacaoCurta");
+const { congregacaoAberta, FECHOU } = require("../shared/congregacaoAberta");
 
 // v7.3 — quem sai da liderança de uma congregação/Área/departamento obriga a troca de senha dos canais
 // oficiais dele (Regimento Art. 160, §4º, I). Falha aqui nunca derruba a operação de liderança: a próxima
@@ -128,11 +129,17 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = f
   }
   const comMedida = await temMedidaQueVale(pool, membroId);
   if (emLote && comMedida) return { sucesso: false, mensagem: NO_LOTE_COM_MEDIDA };
-  // grava o cargo; com a medida, numa transação só com a marca da reposição (se o cargo passou a valer)
-  const gravarCargo = (gravar) => (!comMedida ? gravar(pool) : emTransacao(pool, async ({ executor, transacao }) => {
-    await gravar(executor);
-    if (await distritosDb.linhaVigente(executor, membroId)) await marcarReposicao(transacao, membroId, usuarioId);
-  }));
+  // Grava o cargo; com a medida, numa transação só com a marca da reposição (se o cargo passou a valer). Na congregação (#370), com ela travada e aberta: quem a
+  // fecha no mesmo instante espera e encerra este acesso também. false = ela fechou, e nada se gravou (nem a renovação de um acesso antigo).
+  const gravarCargo = async (gravar) => {
+    if (!comMedida && escopoTipo !== "CONGREGACAO") { await gravar(pool); return true; }
+    return emTransacao(pool, async ({ rq, executor, transacao, desistir }) => {
+      if (escopoTipo === "CONGREGACAO" && !(await congregacaoAberta(rq, auth.idDeRota(escopoId), { travar: true }))) { await desistir(); return false; }
+      await gravar(executor);
+      if (comMedida && await distritosDb.linhaVigente(executor, membroId)) await marcarReposicao(transacao, membroId, usuarioId);
+      return true;
+    });
+  };
   const existente = await pool.request().input("id", sql.Int, membroId).query(`SELECT LiderancaId, PapelId, EscopoTipo, EscopoId FROM Lideranca WHERE MembroId = @id`);
   const jaTemAcesso = existente.recordset.length > 0;
 
@@ -176,7 +183,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = f
 
   if (jaTemAcesso) {
     const delegados = await delegadosAtivosDoMembro(pool, membroId);
-    await gravarCargo((executor) => {
+    const gravou = await gravarCargo((executor) => {
       const request = executor.request()
         .input("id", sql.Int, membroId)
         .input("papelId", sql.Int, papelId)
@@ -192,6 +199,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = f
       }
       return request.query(`${query} WHERE MembroId = @id`);
     });
+    if (!gravou) return { sucesso: false, mensagem: FECHOU };
     if (mudaPapelOuEscopo && delegados.length > 0) {
       await pool.request().input("id", sql.Int, membroId).query(`
         UPDATE DelegacoesAcesso SET Status = 'CANCELADA'
@@ -201,7 +209,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = f
     await derrubarAcessos(pool, membroId, { delegados });
   } else {
     try {
-      await gravarCargo((executor) => executor.request()
+      const gravou = await gravarCargo((executor) => executor.request()
         .input("membroId", sql.Int, membroId)
         .input("papelId", sql.Int, papelId)
         .input("escopoTipo", sql.NVarChar(30), escopoTipo)
@@ -213,6 +221,7 @@ async function concederOuAtualizarLideranca(pool, dados, usuarioId, { emLote = f
         VALUES (@membroId, @papelId, @escopoTipo, @escopoId,
                 CASE WHEN @ativoAte IS NOT NULL THEN @ativoAte WHEN @duracaoMeses IS NULL THEN NULL ELSE DATEADD(month, @duracaoMeses, ${HOJE_BRASILIA_SQL}) END)
       `));
+      if (!gravou) return { sucesso: false, mensagem: FECHOU };
     } catch (erro) {
       // UX_Lideranca_Membro (migração 124): outro pedido concedeu acesso à MESMA pessoa entre a conferência acima e a gravação. Num lote, só esta pessoa é recusada.
       if (!violouUnicidade(erro)) throw erro;

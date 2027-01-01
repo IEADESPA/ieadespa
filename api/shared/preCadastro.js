@@ -35,6 +35,7 @@ const PENDENCIAS = {
   FALTA_SEXO: { rotulo: "Falta o sexo", quem: "a secretaria local" },
   FALTA_ESTADO_CIVIL: { rotulo: "Falta o estado civil", quem: "a secretaria local" },
   FALTA_CONGREGACAO: { rotulo: "Falta a congregação", quem: "a Secretaria Geral" },
+  CONGREGACAO_FECHADA: { rotulo: "A congregação fechou: escolha outra", quem: "a Secretaria Geral" },   // #370
   MENOR_DE_IDADE: { rotulo: "Menor de 18 anos: confirmar o consentimento do responsável", quem: "a secretaria local" },
   POSSIVEL_REPETICAO: { rotulo: "Nome e nascimento parecidos com uma ficha que já existe: conferir se é a mesma pessoa", quem: "a secretaria local" },
   CPF_REPETIDO: { rotulo: "Este CPF já está numa ficha: corrigir junto com o cadastro mais antigo", quem: "a secretaria local ou a Secretaria Geral" },
@@ -66,6 +67,7 @@ const MSG = {
   MOTIVO_DESCARTE: "Diga o motivo do descarte.",
   CPF_FORA_DO_ESCOPO: "Este CPF já tem cadastro. O caso foi enviado à Secretaria Geral, que confere e corrige.",
   SEM_PENDENCIA_PARA_ACEITAR: "Ainda há pendências: complete antes de aceitar.",
+  CONGREGACAO_FECHADA: "A congregação deste cadastro fechou, e ele não entrou. Escolha outra congregação.",
   OCUPADA: "Outro cadastro está sendo gravado agora: nada foi aceito. Tente de novo em instantes.",
   // #156: o completar grava os campos antes de aceitar (numa transação própria); sem a trava, os campos ficaram e só o aceite volta
   GUARDADO_OCUPADA: "Os dados foram guardados, mas outro cadastro está sendo gravado agora: ainda não entrou no rol. Tente de novo em instantes."
@@ -108,10 +110,10 @@ function lerEscolha(v, lista, rotulo) {
   if (typeof v !== "string" || !lista.includes(v.trim().toUpperCase())) return { ok: false, mensagem: `${rotulo} inválido.` };
   return { ok: true, valor: v.trim().toUpperCase() };
 }
-function lerInteiro(v) {
+function lerCongregacaoId(v) {
   if (v === null || v === undefined || v === "") return { ok: true, valor: null };
   const n = typeof v === "number" ? v : typeof v === "string" && /^\d{1,9}$/.test(v.trim()) ? Number(v.trim()) : NaN;
-  if (!Number.isInteger(n) || n <= 0) return { ok: false, mensagem: "Congregação inválida." };
+  if (!Number.isInteger(n) || n <= 0 || n > 2147483647) return { ok: false, mensagem: "Congregação inválida." };
   return { ok: true, valor: n };
 }
 
@@ -127,7 +129,7 @@ function lerEntrada(corpo, { exigirTudo = false, hojeISO } = {}) {
   const nascimento = lerNascimento(c.dataNascimento, hoje); if (!nascimento.ok) return nascimento;
   const sexo = lerEscolha(c.sexo, SEXOS, "Sexo"); if (!sexo.ok) return sexo;
   const estadoCivil = lerEscolha(c.estadoCivil, ESTADOS_CIVIS, "Estado civil"); if (!estadoCivil.ok) return estadoCivil;
-  const congregacaoId = lerInteiro(c.congregacaoId); if (!congregacaoId.ok) return congregacaoId;
+  const congregacaoId = lerCongregacaoId(c.congregacaoId); if (!congregacaoId.ok) return congregacaoId;
   const dados = { nome: nome.valor, cpf: cpf.cpf, email: email.valor, telefone: telefone.valor, dataNascimento: nascimento.valor, sexo: sexo.valor,
     estadoCivil: estadoCivil.valor, congregacaoId: congregacaoId.valor };
   if (!dados.nome) return { ok: false, mensagem: "Informe o nome completo." };
@@ -192,5 +194,5 @@ function motivoLimpo(v) {
   return t ? t.slice(0, MOTIVO_MAX) : null;
 }
 
-module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
+module.exports = { ORIGENS, ESTADOS_CIVIS, SEXOS, CONSENTIMENTO, PENDENCIAS, MSG, lerEntrada, lerCongregacaoId, dataNoCalendario, pendenciasDeCampo, pendenciasSemBanco, idadeEm, normalizarNome,
   nomesParecidos, lerPendencias, pendenciasComRotulo, janelaDosSozinhos, motivoLimpo, MOTIVO_FALSO, lerNome, lerEmail, lerTelefone };

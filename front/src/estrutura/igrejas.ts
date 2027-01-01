@@ -178,7 +178,9 @@ export interface FormJuntar {
   readonly hoje: string;
   readonly congregacao: CongregacaoDaMudanca;
   readonly fatos: { readonly membros: number; readonly congregados: number; readonly pessoas: number; readonly pontos: readonly LugarCurto[];
-    readonly cargos: number; readonly semDirigente: boolean };
+    readonly cargos: number; readonly semDirigente: boolean;
+    /** quantos esperam na Fila de cadastros dela (#370) */
+    readonly cadastros: number };
   readonly recebem: readonly (CongregacaoDaMudanca & { readonly fecha: string | null })[];
   /** o número que ela continua guardando (da coluna ou do nome) */
   readonly numero: number | null;

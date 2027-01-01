@@ -32,6 +32,7 @@ function banco({ vale = true } = {}) {
   quando(/FROM MedidasCautelares WHERE MembroId = @m AND SuspenderAcessoSistema = 1 AND RepostaEm IS NULL/, (i) => (i.m === COM_MEDIDA ? [{ Tem: 1 }] : []));
   quando(/SELECT TOP 1 1 AS ok FROM Lideranca WHERE MembroId = @m/, vale ? [{ ok: 1 }] : []);
   quando(MARCA, [{ MedidaId: 9 }]);
+  quando(/FROM Congregacoes c WITH \(UPDLOCK, ROWLOCK\)/, [{ CongregacaoId: 7, Nome: "Congregação de Teste" }]);   // aberta (#370)
 }
 async function chamar(corpo, ligado = {}, sessao = {}) {
   const token = auth.reassinarSessao({ membroId: 5, termosPendentes: [], via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, permissoes: ["permissoes"], nivel: "GLOBAL",

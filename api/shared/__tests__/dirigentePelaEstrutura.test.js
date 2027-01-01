@@ -1,19 +1,22 @@
 // #227, decisão do responsável de 30/12/2026 — o dirigente posto pela Estrutura entra na Câmara (CLI) só depois de aceitar o termo de posse; quem já está nela
 // por outro caminho (o obreiro) conta com ou sem o termo, e uma vez só. O Colégio de Dirigentes segue a mesma regra (Estatuto, Art. 57; Regimento, Art. 116-A, IV).
 // O banco é simulado pelo texto da consulta, com as datas filtradas como lá (no SQL Server: tools/e2e-localdb/e2e-227-dirigentes.js).
-let mockMandatos = [], mockOrdenados = [], mockAntigos = [];
-const mockPedidos = [];
+let mockMandatos = [], mockOrdenados = [], mockAntigos = [], mockNaoValem = [];
+const mockPedidos = [], mockPerguntas = [];
 jest.mock("../db", () => {
   const responder = (t, i) => {
+    // as linhas antigas que não valem mais (a regra está na consulta; a prova dela é o e2e)
+    if (/AS NaoVale/.test(t)) { mockPerguntas.push(i); return mockNaoValem.map((NaoVale) => ({ NaoVale })); }
+    const antigos = () => mockAntigos.filter((m) => !JSON.parse(i.naoValem).includes(m.linha));
     if (/FROM EstruturaMandatos em JOIN EstruturaCargos ec[\s\S]*LEFT JOIN EstruturaTermos/.test(t)) {
       mockPedidos.push(i);
       const cargos = JSON.parse(i.cargos);
       return mockMandatos.filter((x) => cargos.includes(x.Cargo) && x.Inicio <= i.dia && x.Fim >= i.dia && (!x.EncerradoEm || x.EncerradoEm > i.dia) && (i.membro == null || x.MembroId === i.membro));
     }
     if (/AS via/.test(t)) return mockOrdenados.filter((m) => m.membroId === i.id).map(() => ({ via: "ORDENACAO", orgaoSigla: null, cargo: "Presbítero" }))
-      .concat(mockAntigos.filter((m) => m.membroId === i.id).map((m) => ({ via: "LIDERANCA", orgaoSigla: "CONGREGACAO", cargo: m.cargoOuFuncao })));
+      .concat(antigos().filter((m) => m.membroId === i.id).map((m) => ({ via: "LIDERANCA", orgaoSigla: "CONGREGACAO", cargo: m.cargoOuFuncao })));
     if (/CargoMinisterial IN \('PRESBITERO'/.test(t)) return mockOrdenados;
-    if (/FROM Lideranca l/.test(t)) return mockAntigos;
+    if (/FROM Lideranca l/.test(t)) return antigos();
     return [];
   };
   const pool = { request: () => { const i = {}; return { input(n, _t, v) { i[n] = v; return this; }, query: async (t) => ({ recordset: responder(t, i), rowsAffected: [1] }) }; } };
@@ -24,6 +27,7 @@ jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true)
 const { getPool } = require("../db");
 const universo = require("../universo");
 const afmDb = require("../afmDb");
+const { hojeBrasilia } = require("../dataBrasilia");
 
 const DIA = "2027-03-10";
 const posto = (MembroId, mais = {}) => ({ MembroId, Nome: `Posto ${MembroId}`, Cargo: "Dirigente", Congregacao: "Vila Exemplo", SituacaoMembro: "EM_COMUNHAO", DataAdmissao: "2020-01-01",
@@ -32,7 +36,7 @@ const pessoa = (membroId, mais = {}) => ({ membroId, nome: `Posto ${membroId}`, 
 const reuniao = async (sigla, dia = DIA) => (await universo.universoDoOrgao(await getPool(), { orgaoId: 2, sigla }, { dia })).map((m) => m.membroId);
 
 beforeEach(() => {
-  mockMandatos = []; mockOrdenados = []; mockAntigos = []; mockPedidos.length = 0;
+  mockMandatos = []; mockOrdenados = []; mockAntigos = []; mockNaoValem = []; mockPedidos.length = 0; mockPerguntas.length = 0;
   jest.spyOn(afmDb, "idsComCredencialEmDia").mockImplementation(async (_p, ids) => new Set(ids.map(Number)));
   jest.spyOn(afmDb, "idsExcluidosCLI").mockResolvedValue(new Set());
 });
@@ -65,10 +69,17 @@ describe.each(["CLI", "COLEGIO_DIRIGENTES"])("%s: o dirigente posto pela Estrutu
     mockAntigos = [pessoa(61, { cargoOuFuncao: "Dirigente de Congregação" }), pessoa(64, { cargoOuFuncao: "Dirigente de Congregação" }), pessoa(64, { cargoOuFuncao: "Dirigente de Congregação", congregacao: "Vila Modelo" })];
     expect((await reuniao(sigla)).sort()).toEqual([61, 62, 64]);
   });
-  test("em Permissões, sem o termo na Estrutura: continua contando", async () => {
-    mockMandatos = [posto(61, { Aceito: null })];
-    mockAntigos = [pessoa(61, { cargoOuFuncao: "Dirigente de Congregação" })];
-    expect(await reuniao(sigla)).toEqual([61]);
+  test("a linha antiga que não vale mais (quem saiu, ou quem a Estrutura já pôs no cargo) não conta; as outras, sim", async () => {
+    mockMandatos = [posto(61), posto(62, { Aceito: null })];
+    mockAntigos = [pessoa(60, { linha: 600 }), pessoa(62, { linha: 620 }), pessoa(64, { linha: 640 })].map((m) => ({ ...m, cargoOuFuncao: "Dirigente de Congregação" }));
+    expect((await reuniao(sigla)).sort()).toEqual([60, 61, 62, 64]);
+    mockNaoValem = [600, 620];
+    expect((await reuniao(sigla)).sort()).toEqual([61, 64]);
+  });
+  test("a linha antiga se confere no dia da reunião; sem ele, hoje", async () => {
+    await reuniao(sigla);
+    await universo.universoDoOrgao(await getPool(), { orgaoId: 2, sigla });
+    expect(mockPerguntas.map((i) => i.dia)).toEqual([DIA, hojeBrasilia()]);
   });
 });
 
@@ -100,5 +111,10 @@ describe("a Câmara", () => {
     expect(await caminhos(62)).toEqual([]);
     mockAntigos = [pessoa(61, { cargoOuFuncao: "Dirigente de Congregação" })];
     expect(await caminhos(61)).toEqual([DIRIGENTE]);
+    mockAntigos = [pessoa(62, { linha: 620, cargoOuFuncao: "Dirigente de Congregação" })];
+    expect(await caminhos(62)).toEqual([DIRIGENTE]);
+    mockNaoValem = [620];
+    expect(await caminhos(62)).toEqual([]);
+    expect(mockPerguntas.at(-1)).toMatchObject({ dia: hojeBrasilia(), membro: 62 });
   });
 });

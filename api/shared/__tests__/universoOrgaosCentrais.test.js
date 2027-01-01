@@ -102,6 +102,13 @@ describe("AbrirReuniao", () => {
     resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao, sigla: "CEI", nome: "CEI" });
     expect((await abrir()).body.mensagem).toBe("A reunião não abre: nenhum titular tem cadeira valendo hoje no órgão CEI. Ponha os nomes em Órgãos, na parte \"Cadeiras (Assentos)\", e tente de novo.");
   });
+  test("quem está no cargo com a ficha a completar não conta, e a mensagem diz isso, com o nome", async () => {
+    mockCadeiras = [{ ...CADEIRA, situacaoMembro: "ARROLAMENTO" }];
+    const r = await abrir();
+    expect(r.body).toEqual({ sucesso: false, mensagem: "A reunião não abre: quem está no cargo no órgão Conselho Fiscal ainda não conta. A ficha está a completar: Conselheiro De Mentira. Complete em Membros e tente de novo." });
+    mockCadeiras = [{ ...CADEIRA, situacaoMembro: "SEM_COMUNHAO" }];
+    expect((await abrir()).body.mensagem).toBe("A reunião não abre: quem está no cargo no órgão Conselho Fiscal não conta na reunião hoje. Confira em Membros a situação de cada um.");
+  });
   test("com uma cadeira valendo, abre", async () => {
     mockCadeiras = [CADEIRA];
     expect((await abrir()).status).toBe(201);
@@ -123,6 +130,12 @@ describe("AbrirReuniao", () => {
     resolverOrgao.mockResolvedValue({ valido: true, ...mockOrgao, orgaoId: null, orgaoLocalId: 3, sigla: "JAI", nivel: 2, referenciaId: 9 });
     expect((await abrir()).status).toBe(201);
   });
+});
+
+test("o conselho do distrito (CDE) também vale pelo dia da reunião", async () => {
+  const cde = jest.spyOn(require("../distritosDb"), "composicaoCDE").mockResolvedValue({ pastor: [], interventor: [], vices: [], superintendentes: [] });
+  await universo.universoDoOrgao(await getPool(), { orgaoLocalId: 8, sigla: "CDE", nivel: 5, referenciaId: 2 }, { dia: "2027-01-10" });
+  expect(cde.mock.calls[0][2]).toBe("2027-01-10");
 });
 
 describe("a reunião que já estava aberta num órgão que ficou sem ninguém", () => {

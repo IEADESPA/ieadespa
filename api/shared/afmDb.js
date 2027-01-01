@@ -15,7 +15,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { registrarAuditoria } = require("./auditoria");
 const { hojeBrasilia, acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 const cargosDaGeral = require("./cargosDaGeral");
-const { investidosNoDia } = require("./quemTemOCargo");
+const { investidosNoDia, linhasQueNaoValem } = require("./quemTemOCargo");
 const { CARGO_DIRIGENTE } = require("./estrutura");
 const escada = require("./escada");
 const escadaDb = require("./escadaDb");
@@ -126,7 +126,8 @@ async function idsExcluidosCLI(pool) {
 // Por onde a pessoa compõe a CLI (todos os caminhos, não só o que a composição exibe): para o retrato da exclusão e as providências do Art. 27 §2º.
 async function caminhosNaCLI(pool, membroId) {
   const id = Number(membroId);
-  const r = await pool.request().input("id", sql.Int, id).query(`
+  const naoValem = await linhasQueNaoValem(pool.request(), { membroId: id });   // #227: a mesma regra da composição (universo.js)
+  const r = await pool.request().input("id", sql.Int, id).input("naoValem", sql.NVarChar(sql.MAX), naoValem).query(`
     SELECT N'ORDENACAO' AS via, NULL AS orgaoSigla, cm.Nome AS cargo
     FROM MembroReferencia m LEFT JOIN CargosMinisteriais cm ON cm.Sigla = m.CargoMinisterial
     WHERE m.MembroId = @id AND m.Status = N'ATIVO' AND m.CargoMinisterial IN (${ORDENACAO_SQL})
@@ -139,7 +140,7 @@ async function caminhosNaCLI(pool, membroId) {
     UNION ALL
     SELECT N'LIDERANCA', p.Nivel, p.Nome
     FROM Lideranca l JOIN Papeis p ON p.PapelId = l.PapelId
-    WHERE l.MembroId = @id AND ${acessoVigente("l")}
+    WHERE l.MembroId = @id AND ${acessoVigente("l")} AND l.LiderancaId NOT IN (SELECT value FROM OPENJSON(@naoValem))
       AND ((p.Nivel = N'CONGREGACAO' AND l.EscopoTipo = N'CONGREGACAO') OR (p.Nivel = N'DEPARTAMENTO' AND l.EscopoTipo = N'DEPARTAMENTO'))`);
   const caminhos = r.recordset.map((l) => ({ via: l.via, orgaoSigla: l.via === "LIDERANCA" ? null : l.orgaoSigla, cargo: l.cargo || null }));
   // #227 — a cadeira também vem do cargo posto na Estrutura (quem está nos dois lugares, uma vez); o suplente não é titular (Estatuto Art. 15 §1º, II)

@@ -19,32 +19,39 @@ const { permissoesDosModulos } = require("./acessoPeloCargo");
 // O nome é comparado inteiro: "Secretária de Jovens" e "Secretário de Reuniões" não são a secretaria da congregação. O papel da secretaria é criado pela
 // Geral na tela; com um nome fora desta lista, a pessoa continua aparecendo até ser tirada em Permissões.
 const PAPEIS_DA_SECRETARIA = ["Secretário", "Secretária", ...["Secretário", "Secretária", "Secretaria"].flatMap((s) => [`${s} Local`, `${s} da Congregação`, `${s} de Congregação`])];
-const CARGO_DO_PAPEL = `CASE WHEN p.Nome = N'Dirigente de Congregação' THEN N'${regras.CARGO_DIRIGENTE}' WHEN p.Nome IN (N'Tesoureiro Local', N'Tesoureiro') THEN N'Tesoureiro'
+const CARGO_DO_PAPEL = `CASE WHEN p.Nome = N'Dirigente de Congregação' THEN N'${regras.CARGO_DIRIGENTE}' WHEN p.Nome = N'Pastor de Área' THEN N'${regras.CARGO_PASTOR_DE_AREA}'
+      WHEN p.Nome IN (N'Tesoureiro Local', N'Tesoureiro') THEN N'Tesoureiro'
       WHEN p.Nome IN (${PAPEIS_DA_SECRETARIA.map((n) => `N'${n}'`).join(", ")}) THEN N'Secretário' END`;
 const LUGARES = "(N'CONGREGACAO', N'AREA')";
 
-const ANTIGOS = `SELECT l.LiderancaId, l.EscopoTipo, l.EscopoId, l.MembroId, ISNULL(${diaBrasiliaSql("l.CriadoEm")}, '') AS DadaEm, p.Nome AS Papel, p.Permissoes, ${CARGO_DO_PAPEL} AS Cargo
-    FROM Lideranca l LEFT JOIN Papeis p ON p.PapelId = l.PapelId WHERE l.EscopoTipo IN ${LUGARES} AND ${acessoVigente("l")}`;
+// As regras valem para um dia: hoje (as listas) ou o dia da reunião (@dia), que pode já ter passado. Nele, o mandato ainda não encerrado (`aberto`), o termo já
+// aceito (`aceito`) e o mandato que já tinha vencido ou sido trocado (`venceuAte`, `trocouAte`).
+const HOJE = { hoje: HOJE_BRASILIA_SQL, aberto: "em.EncerradoEm IS NULL", aceito: "t.AceitoEm IS NOT NULL", venceuAte: "", trocouAte: "" };
+const NO_DIA = { hoje: "@dia", aberto: "(em.EncerradoEm IS NULL OR em.EncerradoEm > @dia)", aceito: `${diaBrasiliaSql("t.AceitoEm")} <= CONVERT(varchar(10), @dia, 120)`,
+  venceuAte: " AND em.Fim < @dia", trocouAte: " AND em.EncerradoEm <= @dia" };
+
+const antigos = (d) => `SELECT l.LiderancaId, l.EscopoTipo, l.EscopoId, l.MembroId, ISNULL(${diaBrasiliaSql("l.CriadoEm")}, '') AS DadaEm, p.Nome AS Papel, p.Permissoes, ${CARGO_DO_PAPEL} AS Cargo
+    FROM Lideranca l LEFT JOIN Papeis p ON p.PapelId = l.PapelId WHERE l.EscopoTipo IN ${LUGARES} AND ${acessoVigente("l", d.hoje)}`;
 const LINHAS_ANTIGAS = `SELECT 0 AS DaEstrutura, a.EscopoTipo, a.EscopoId, a.MembroId, a.Cargo, NULL AS Posicao, NULL AS Posicoes, NULL AS Ordem, NULL AS Perfil, NULL AS Modulos,
       a.Papel, a.Permissoes, a.LiderancaId AS Id FROM antigos a`;
 
-const DONOS = `SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, em.MembroId, em.Posicao, ec.Nome AS Cargo, ec.Posicoes, ec.Ordem, pc.Nome AS Perfil,
+const donos = (d) => `SELECT em.MandatoId, em.EscopoTipo, em.EscopoId, em.MembroId, em.Posicao, ec.Nome AS Cargo, ec.Posicoes, ec.Ordem, pc.Nome AS Perfil,
       (SELECT STRING_AGG(ep.Modulo, N',') FROM EstruturaPerfis ep WHERE ep.CargoId = ISNULL(em.PerfilCargoId, em.CargoId)) AS Modulos
     FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId JOIN MembroReferencia m ON m.MembroId = em.MembroId
     LEFT JOIN EstruturaCargos pc ON pc.CargoId = em.PerfilCargoId
-    WHERE em.EscopoTipo IN ${LUGARES} AND em.EncerradoEm IS NULL AND em.Inicio <= ${HOJE_BRASILIA_SQL} AND em.Fim >= ${HOJE_BRASILIA_SQL}
-      AND m.Status = N'ATIVO' AND (m.DataAdmissao IS NULL OR m.DataAdmissao <= DATEADD(DAY, -${regras.DIAS_DE_MEMBRO_PARA_O_CARGO}, ${HOJE_BRASILIA_SQL}))
-      AND EXISTS (SELECT 1 FROM EstruturaTermos t WHERE t.AceitoEm IS NOT NULL AND t.MandatoId IN (em.MandatoId, em.SubiuDeMandatoId))`;
+    WHERE em.EscopoTipo IN ${LUGARES} AND ${d.aberto} AND em.Inicio <= ${d.hoje} AND em.Fim >= ${d.hoje}
+      AND m.Status = N'ATIVO' AND (m.DataAdmissao IS NULL OR m.DataAdmissao <= DATEADD(DAY, -${regras.DIAS_DE_MEMBRO_PARA_O_CARGO}, ${d.hoje}))
+      AND EXISTS (SELECT 1 FROM EstruturaTermos t WHERE ${d.aceito} AND t.MandatoId IN (em.MandatoId, em.SubiuDeMandatoId))`;
 const LINHAS_DA_ESTRUTURA = `SELECT 1 AS DaEstrutura, d.EscopoTipo, d.EscopoId, d.MembroId, d.Cargo, d.Posicao, d.Posicoes, d.Ordem, d.Perfil, d.Modulos,
       NULL AS Papel, NULL AS Permissoes, d.MandatoId AS Id FROM donos d`;
 // os mandatos da pessoa da linha antiga, no mesmo cargo e no mesmo lugar
 const O_MESMO_CARGO = `FROM EstruturaMandatos em JOIN EstruturaCargos ec ON ec.CargoId = em.CargoId
       WHERE em.MembroId = a.MembroId AND em.EscopoTipo = a.EscopoTipo AND em.EscopoId = a.EscopoId AND ec.Nome = a.Cargo`;
 // a saída só vale para a linha dada até ela: até o último dia do mandato que venceu, ou até o dia da troca
-const SAIU_DEPOIS_DE_RECEBER = `(((em.EncerradoEm IS NULL AND em.Fim < ${HOJE_BRASILIA_SQL}) OR em.Motivo = N'VENCIDO') AND a.DadaEm <= CONVERT(varchar(10), em.Fim, 120))
-        OR (em.Motivo = N'TROCA' AND a.DadaEm <= CONVERT(varchar(10), em.EncerradoEm, 120))`;
-const QUEM_NAO_SAIU = `NOT (EXISTS (SELECT 1 ${O_MESMO_CARGO} AND (${SAIU_DEPOIS_DE_RECEBER}))
-        AND NOT EXISTS (SELECT 1 ${O_MESMO_CARGO} AND em.EncerradoEm IS NULL AND em.Fim >= ${HOJE_BRASILIA_SQL}))
+const saiuDepoisDeReceber = (d) => `(((${d.aberto} AND em.Fim < ${d.hoje}) OR (em.Motivo = N'VENCIDO'${d.venceuAte})) AND a.DadaEm <= CONVERT(varchar(10), em.Fim, 120))
+        OR (em.Motivo = N'TROCA'${d.trocouAte} AND a.DadaEm <= CONVERT(varchar(10), em.EncerradoEm, 120))`;
+const quemNaoSaiu = (d) => `NOT (EXISTS (SELECT 1 ${O_MESMO_CARGO} AND (${saiuDepoisDeReceber(d)}))
+        AND NOT EXISTS (SELECT 1 ${O_MESMO_CARGO} AND ${d.aberto} AND em.Fim >= ${d.hoje}))
       AND NOT EXISTS (SELECT 1 FROM donos d WHERE d.EscopoTipo = a.EscopoTipo AND d.EscopoId = a.EscopoId AND d.Cargo = a.Cargo AND d.MembroId <> a.MembroId
         GROUP BY d.Posicoes HAVING COUNT(DISTINCT d.MembroId) >= d.Posicoes)`;
 
@@ -60,11 +67,19 @@ const consulta = (partes, linhas) => `WITH ${partes}
 // Num banco sem as tabelas da Estrutura até a 433 (as bases antigas dos roteiros), só o cadastro antigo. Vai por sp_executesql, compilada só quando roda,
 // pelo mesmo motivo do acessoPeloCargo: a coluna que não existe recusaria o lote inteiro.
 const texto = (s) => `N'${s.replace(/'/g, "''")}'`;
-const QUEM_TEM = `DECLARE @consulta NVARCHAR(MAX) = CASE WHEN OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL
-    AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL AND COL_LENGTH(N'dbo.EstruturaMandatos', N'SubiuDeMandatoId') IS NOT NULL
-  THEN ${texto(consulta(`donos AS (${DONOS}), antigos AS (${ANTIGOS})`, `${LINHAS_DA_ESTRUTURA} UNION ALL ${LINHAS_ANTIGAS} WHERE ${QUEM_NAO_SAIU}`))}
-  ELSE ${texto(consulta(`antigos AS (${ANTIGOS})`, LINHAS_ANTIGAS))} END;
+const COM_A_ESTRUTURA = `OBJECT_ID(N'dbo.EstruturaPerfis', N'U') IS NOT NULL
+    AND COL_LENGTH(N'dbo.EstruturaMandatos', N'PerfilCargoId') IS NOT NULL AND COL_LENGTH(N'dbo.EstruturaMandatos', N'SubiuDeMandatoId') IS NOT NULL`;
+const QUEM_TEM = `DECLARE @consulta NVARCHAR(MAX) = CASE WHEN ${COM_A_ESTRUTURA}
+  THEN ${texto(consulta(`donos AS (${donos(HOJE)}), antigos AS (${antigos(HOJE)})`, `${LINHAS_DA_ESTRUTURA} UNION ALL ${LINHAS_ANTIGAS} WHERE ${quemNaoSaiu(HOJE)}`))}
+  ELSE ${texto(consulta(`antigos AS (${antigos(HOJE)})`, LINHAS_ANTIGAS))} END;
   EXEC sp_executesql @consulta, N'@tipo NVARCHAR(12), @lugar INT, @membro INT, @cargo NVARCHAR(80)', @tipo = @tipo, @lugar = @lugar, @membro = @membro, @cargo = @cargo;`;
+
+// As linhas antigas que não valem no dia para a Câmara e o Colégio: a de quem saiu (a mesma regra das listas) e a da pessoa que a Estrutura já pôs no mesmo cargo
+// e lugar, com o mandato começado. Essa conta só pela Estrutura, com o termo aceito (investidosNoDia): a linha antiga não dispensa o termo.
+const POSTA_PELA_ESTRUTURA = `EXISTS (SELECT 1 ${O_MESMO_CARGO} AND ${NO_DIA.aberto} AND em.Inicio <= @dia AND em.Fim >= @dia)`;
+const NAO_VALEM = `IF ${COM_A_ESTRUTURA} EXEC sp_executesql ${texto(`WITH donos AS (${donos(NO_DIA)}), antigos AS (${antigos(NO_DIA)})
+  SELECT a.LiderancaId AS NaoVale FROM antigos a WHERE (@membro IS NULL OR a.MembroId = @membro) AND (${POSTA_PELA_ESTRUTURA} OR NOT (${quemNaoSaiu(NO_DIA)}))`)},
+  N'@dia DATE, @membro INT', @dia = @dia, @membro = @membro;`;
 
 function permissoesDaLinha(l) {
   if (!l.DaEstrutura) return String(l.Permissoes || "").split(",").map((p) => p.trim()).filter(Boolean);
@@ -123,4 +138,11 @@ async function investidosNoDia(pedido, { cargos, dia, membroId = null }) {
     .map((x) => ({ membroId: Number(x.MembroId), nome: x.Nome, congregacao: x.Congregacao, situacaoMembro: x.SituacaoMembro, cargoOuFuncao: NOME_NO_ORGAO[x.Cargo] || x.Cargo }));
 }
 
-module.exports = { quemTemOCargo, dirigentesDeHoje, investidosNoDia };
+/** As linhas de Permissões (LiderancaId) que não contam na Câmara nem no Colégio no `dia` (hoje, sem ele), como a lista em JSON que a consulta de quem chama
+ *  recebe: `l.LiderancaId NOT IN (SELECT value FROM OPENJSON(@naoValem))`. `pedido`: um pedido novo. `membroId`: uma pessoa só. */
+async function linhasQueNaoValem(pedido, { dia, membroId = null } = {}) {
+  const r = await pedido.input("dia", sql.Date, dia || hojeBrasilia()).input("membro", sql.Int, membroId).query(NAO_VALEM);
+  return JSON.stringify((r.recordset || []).filter((x) => x.NaoVale != null).map((x) => Number(x.NaoVale)));
+}
+
+module.exports = { quemTemOCargo, dirigentesDeHoje, investidosNoDia, linhasQueNaoValem };

@@ -27,9 +27,9 @@ const disciplina = require("./disciplina");
 const escopo = require("./escopo");
 const afmDb = require("./afmDb");
 const cargosDaGeral = require("./cargosDaGeral");
-const { investidosNoDia } = require("./quemTemOCargo");
+const { investidosNoDia, linhasQueNaoValem } = require("./quemTemOCargo");
 const { CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA } = require("./estrutura");
-const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const { acessoVigente, cadeiraComecou, hojeBrasilia, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // #282 — a cadeira (Assentos a) que vale hoje, no dia de Belém: aberta, já começada e com o mandato por vencer.
 // Com o dia (o da reunião), conta também a cadeira encerrada depois dele.
@@ -38,6 +38,9 @@ const cadeiraValendo = (dia) => `${dia ? "(a.DataFim IS NULL OR a.DataFim > @dia
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${noDia(dia)})`;
 const umaVez = (lista) => [...new Map(lista.map((m) => [Number(m.membroId), m])).values()];   // cada pessoa uma vez (fica a última linha dela)
 const pedirNoDia = (pool, dia) => (dia ? pool.request().input("dia", sql.Date, dia) : pool.request());
+// #227 — o pedido de quem lê o cadastro antigo (Lideranca l), com as linhas que não valem mais no dia
+const pedirAntigos = async (pool, dia) => pedirNoDia(pool, dia).input("naoValem", sql.NVarChar(sql.MAX), await linhasQueNaoValem(pool.request(), { dia }));
+const LINHA_QUE_VALE = "l.LiderancaId NOT IN (SELECT value FROM OPENJSON(@naoValem))";
 
 // #227 — O SUPLENTE DO CONSELHO FISCAL E O DO CEI NA REUNIÃO, a regra num ponto só. `false`: ele só conta quando substitui um titular (pode registrar a presença e entra
 // no quórum no lugar de quem faltou, mas não é esperado nem leva falta). `true`: é esperado em toda reunião, como o titular. O padrão vem do Estatuto, Art. 43
@@ -150,7 +153,8 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
   // aparecendo na composição da CLI.
   // v9.3 — Regimento Art. 6-A, III e IV: os Pastores Distritais, os Vice-Presidentes de Quadrante e os Superintendentes Regionais em exercício também são membros
   // natos (Cadeira Cativa), pelo papel com o escopo do próprio nível (o Interventor Distrital não: ele não é o Pastor Distrital). A "congregação" desses é a da pessoa.
-  const porLiderancaEscopo = await pedirNoDia(pool, dia).query(`
+  // #227 — a linha de quem saiu do cargo pela Estrutura, ou de quem ela já pôs no mesmo cargo, não conta (shared/quemTemOCargo.js).
+  const porLiderancaEscopo = await (await pedirAntigos(pool, dia)).query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome,
            COALESCE(cg.Nome, dep.Nome, propria.Nome) AS congregacao,
            m.SituacaoMembro AS situacaoMembro, p.Nome AS cargoOuFuncao,
@@ -166,7 +170,7 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
       OR (p.Nivel = 'DEPARTAMENTO' AND l.EscopoTipo = 'DEPARTAMENTO')
       OR (p.Nome IN (N'Pastor Distrital', N'Vice-Presidente de Quadrante', N'Superintendente Regional') AND l.EscopoTipo = p.Nivel)
     )
-    AND ${acessoVigente("l", noDia(dia))}
+    AND ${acessoVigente("l", noDia(dia))} AND ${LINHA_QUE_VALE}
   `);
   const dirigentes = (await investidosNoDia(pool.request(), { cargos: [CARGO_DIRIGENTE], dia })).map(m => ({ ...m, orgaoOrigemNome: null, orgaoOrigemId: null }));
   const comLiderancaPorEscopo = umaVez(dirigentes.concat(porLiderancaEscopo.recordset))
@@ -193,7 +197,7 @@ async function composicaoCLI(pool, orgaoIdCLI, dia) {
 // da investidura (Estatuto, Art. 57); o Regimento não fala do termo do pastor de
 // área, e a mesma regra para ele é escolha nossa (30/12/2026, #227).
 async function composicaoColegioDirigentes(pool, dia) {
-  const result = await pedirNoDia(pool, dia).query(`
+  const result = await (await pedirAntigos(pool, dia)).query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome,
            COALESCE(cg.Nome, ar.Nome) AS congregacao, m.SituacaoMembro AS situacaoMembro,
            p.Nome AS cargoOuFuncao
@@ -206,7 +210,7 @@ async function composicaoColegioDirigentes(pool, dia) {
       (p.Nivel = 'CONGREGACAO' AND l.EscopoTipo = 'CONGREGACAO')
       OR (p.Nivel = 'AREA' AND l.EscopoTipo = 'AREA')
     )
-    AND ${acessoVigente("l", noDia(dia))}
+    AND ${acessoVigente("l", noDia(dia))} AND ${LINHA_QUE_VALE}
   `);
   return umaVez((await investidosNoDia(pool.request(), { cargos: [CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA], dia })).concat(result.recordset));
 }
@@ -271,7 +275,7 @@ async function universoDoOrgao(pool, orgao, opcoes = {}) {
   // Regiões do Distrito — não todos os membros do território (antes a reunião do CDE esperava a metrópole inteira).
   if (orgao.orgaoLocalId && Number(orgao.nivel) === 5 && orgao.sigla === "CDE") {
     const { composicaoCDE } = require("./distritosDb");
-    const cde = await composicaoCDE(() => pool.request(), Number(orgao.referenciaId), require("./dataBrasilia").hojeBrasilia());
+    const cde = await composicaoCDE(() => pool.request(), Number(orgao.referenciaId), opcoes.dia || hojeBrasilia());
     const ids = [...new Set([...cde.pastor, ...cde.interventor, ...cde.vices, ...cde.superintendentes].map((p) => Number(p.membroId)))].filter((n) => Number.isInteger(n) && n > 0);
     if (!ids.length) return [];
     const result = await pool.request().query(`
@@ -343,4 +347,4 @@ async function quorumDaReuniao(pool, orgao, { status, dia, presencas }) {
   return { esperados, presentes: comSuplentes > titulares ? Math.max(titulares, Math.min(comSuplentes, esperados)) : titulares, suplentes };
 }
 
-module.exports = { REGRAS, pelaEstrutura, universoDoOrgao, suplentesDaReuniao, quorumDaReuniao, membrosComCartaMudancaEmitida, composicaoCLI, composicaoColegioDirigentes };
+module.exports = { REGRAS, pelaEstrutura, universoDoOrgao, lugaresDoOrgao, suplentesDaReuniao, quorumDaReuniao, membrosComCartaMudancaEmitida, composicaoCLI, composicaoColegioDirigentes };

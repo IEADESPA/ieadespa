@@ -145,7 +145,7 @@ const TOK_LOCAL = { tipo: "LIDER", membroId: TESOUREIRA_LOCAL, permissoes: ["fin
 
   console.log("== o saldo anterior e o estorno dele não mexem no a entregar ==");
   const CENTRO = Number(await escalar(`SELECT CentroCustoId FROM FinCentrosCusto WHERE Tipo = 'CONGREGACAO' AND CongregacaoId = ${VILA_NOVA}`));
-  r = await POST(HS, "entrada", geral, { centro: CENTRO, dia: "2027-03-01", categoria: "SALDO_ANTERIOR", valor: "300,00", descricao: "o que já havia" });
+  r = await POST(HS, "entrada", geral, { centro: CENTRO, dia: "2027-03-01", categoria: "ANTERIOR", valor: "300,00" });
   ok(r.status === 201, "a Geral lança R$ 300,00 de saldo anterior", r.body);
   await numeros("com o saldo anterior", 3200, 1200);
   const mov = Number(await escalar(`SELECT MAX(MovimentoId) FROM FinMovimentosCentro WHERE CentroCustoId = ${CENTRO}`));

@@ -176,11 +176,11 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const periodoVila = require(path.join(API, "shared/finSaldos.js")).diaTexto(pv.De, pv.Ate);
   r = await saldo(local);
   let cg = r.body.congregacao;
-  ok(r.status === 200 && r.body.nivel === "local" && cg.id === VILA_NOVA && cg.naGeral === -1000 && cg.comEla === 9000 && cg.abertura === null,
-    "a congregação: o extrato dela, − R$ 10,00 na Geral (faltou), R$ 90,00 com ela, sem saldo de abertura", r.body);
+  ok(r.status === 200 && r.body.nivel === "local" && cg.id === VILA_NOVA && cg.naGeral === -1000 && cg.comEla === 0 && cg.abertura === null,
+    "a congregação: o extrato dela, − R$ 10,00 na Geral (faltou), nada a entregar (os R$ 90,00 que ficaram com ela são só informação, #354), sem saldo de abertura", r.body);
   ok(JSON.stringify(cg.linhas) === JSON.stringify([
     { tipo: "pix", de: diaAnt("05"), ate: diaAnt("05"), titulo: "Pix na conta geral", valor: 5000, saldo: 5000, dia: dm(diaAnt("05")), detalhe: "1 Pix lançado", detalheLocal: "1 Pix lançado" },
-    { tipo: "especie", de: hoje, ate: hoje, titulo: "Espécie entregue", detalhe: `recibo ${ano}-0001`, detalheLocal: `${quemVila} · recibo ${ano}-0001`, valor: 6000, saldo: 11000, dia: dm(hoje) },
+    { tipo: "especie", de: hoje, ate: hoje, titulo: "Espécie entregue", detalhe: `recibo ${ano}-0001 · ficou na congregação R$\u00a090,00`, detalheLocal: `${quemVila} · recibo ${ano}-0001 · ficou na congregação R$\u00a090,00`, valor: 6000, saldo: 11000, dia: dm(hoje) },
     { tipo: "parte", de: hoje, ate: hoje, titulo: `Parte da Geral · repasse ${periodoVila}`, detalhe: `recibo nº ${ano}-0001`, detalheLocal: `recibo nº ${ano}-0001`,
       valor: -12000, saldo: -1000, dia: dm(hoje) }]),
   "as 3 linhas: o Pix pelo dia lançado, a espécie e a parte da Geral do repasse no dia do aceite (a decisão de 11/12/2026: no lugar do relatório do mês)", cg.linhas);
@@ -193,13 +193,13 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   ok(r.status === 200 && r.body.nivel === "area" && r.body.quantas === "As 2" && r.body.lista.length === 2
     && r.body.congregacoes.map((x) => `${x.nome}/${x.area}`).join() === "Central E2E/Área Alfa E2E,Vila Nova E2E/Área Alfa E2E", "a área: as 2 dela (e o seletor)", r.body);
   const vila = r.body.lista.find((x) => x.id === VILA_NOVA), central = r.body.lista.find((x) => x.id === CENTRAL);
-  ok(vila && vila.naGeral === -1000 && vila.comEla === 9000 && vila.falta === true && vila.sub === "faltou: cobre com a espécie" && vila.obs === "faltou: cobre com a espécie"
+  ok(vila && vila.naGeral === -1000 && vila.comEla === 0 && vila.falta === true && vila.sub === "faltou: cobre com a espécie" && vila.obs === "faltou: cobre com a espécie"
     && vila.ultimo === `${dm(hoje)} · parte da Geral: − R$ 120,00`, "Vila Nova: faltou, o último movimento é a parte da Geral do repasse", vila);
   ok(central && central.naGeral === 2800 && central.comEla === 0 && central.sub === `parte da Geral em ${dm(hoje)}` && central.obs === ""
     && central.ultimo === `${dm(hoje)} · parte da Geral: − R$ 42,00`, "a Central: R$ 70,00 de Pix hoje, menos a parte da Geral do repasse conferido (R$ 42,00)", central);
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
     { valor: 1800, rotulo: "É das 2, na Geral", sub: "o que cada uma tem lá", tom: "" },
-    { valor: 9000, rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
+    { valor: 0, rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
     { valor: -1000, rotulo: "Falta cobrir", sub: "Vila Nova E2E · cobre com a espécie", tom: "verm" }]), "os 3 números da área", r.body.numeros);
   ok((await saldo(area, { congregacao: VILA_NOVA })).body.congregacao.naGeral === -1000, "a área abre o extrato de uma das suas");
   a = await saldo(area, { congregacao: BETA });

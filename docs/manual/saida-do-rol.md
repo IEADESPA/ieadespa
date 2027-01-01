@@ -78,7 +78,11 @@ Depois de 1 ano ficam **só o nome e a matrícula**, porque a lista do rol preci
 
 Com mais de 1 ano, o QR da carta não confere mais: a página manda perguntar à Secretaria Geral.
 
-Se a data passar e nada for apagado, a lista mostra **venceu em**, e a Geral recebe um aviso. O sistema tenta de novo todo dia.
+Na **trilha de auditoria** continua escrito o que foi feito na ficha, quem fez e quando, mas, depois de 1 ano, sem os dados da
+pessoa. O endereço não é mais escrito na trilha de ninguém: ela diz só que ele mudou.
+
+Se a data passar e nada for apagado, a lista mostra **venceu em**, e a Geral recebe um aviso. O sistema tenta de novo todo dia,
+também quando só faltou apagar um arquivo, como a foto ou a certidão.
 Numa emergência, a Geral pode parar o apagamento em **Políticas de Retenção**, na linha **Ficha de quem saiu do rol (apagamento
 automático)**.
 

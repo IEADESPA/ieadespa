@@ -30,7 +30,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   falecimento e vê os cargos que ficaram vagos.
 - **O que fica guardado de quem sai (#78):** 30 dias depois da saída, o sistema apaga sozinho o telefone, o endereço, a família, a função e
   as escalas. Com 1 ano, apaga o resto, e na lista do rol ficam só o nome e a matrícula. O que a lei manda guardar, como os recibos de
-  dízimos e ofertas, fica com a tesouraria até o fim do prazo.
+  dízimos e ofertas, fica com a tesouraria até o fim do prazo. A trilha de auditoria continua dizendo o que foi feito, sem os dados da
+  pessoa, e deixa de guardar o endereço de qualquer membro: mostra só que ele mudou.
 - **Quem volta (#78):** recebe a mesma matrícula, sem os cargos. Antes de 30 dias, a ficha volta inteira; depois, a tela mostra o que é
   preciso preencher de novo.
 

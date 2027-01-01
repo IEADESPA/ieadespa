@@ -91,7 +91,6 @@ describe("o formulário do site (PreCadastroSite)", () => {
   // gravado: o que a gravação do site devolve (o pré-cadastro novo; o mesmo envio repetido; o limite)
   const preparar = (resultado, gravado = { id: 501, repetido: false, avaliado: false }) => {
     const chamadas = { inserir: 0, processar: 0, opcoesGravar: null, opcoesProcessar: null };
-    mockPdb.lerCongregacao = async () => ({ congregacaoId: 2, nome: "Vila Nova", areaId: 1, ativa: true });
     mockPdb.inserirDoSite = async (_pool, _dados, opcoes) => { chamadas.inserir++; chamadas.opcoesGravar = opcoes; return gravado; };
     mockPdb.processar = async (_pool, _id, opcoes) => { chamadas.processar++; chamadas.opcoesProcessar = opcoes; return resultado; };
     return chamadas;
@@ -218,19 +217,18 @@ describe("o formulário do site (PreCadastroSite)", () => {
       expect(a.ms).toBe(300);
       expect(ch.processar).toBe(0);
       preparar({ sucesso: true, situacao: "ACEITO" });
-      mockPdb.lerCongregacao = async () => { throw Object.assign(new Error("Timeout: Request failed"), { code: "ETIMEOUT" }); };
+      mockPdb.inserirDoSite = async () => { throw Object.assign(new Error("Timeout: Request failed"), { code: "ETIMEOUT" }); };
       const b = await noRelogio(() => chamarMedindo(h));
       expect(b.res.status).toBe(503);
       expect(b.ms).toBe(300);
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
-  test("o PRAZO do trabalho (chegada + tempo fixo − 300 ms de folga) vai à congregação, à gravação e ao processamento; o que cabe termina ANTES da resposta", async () => {
+  test("o PRAZO do trabalho (chegada + tempo fixo − 300 ms de folga) vai à gravação e ao processamento; o que cabe termina ANTES da resposta", async () => {
     const h = comChave();
     process.env.PRE_CADASTRO_SITE_MIN_MS = "1000";
     try {
-      let terminou = false, limiteDaCongregacao = null;
+      let terminou = false;
       const ch = preparar(null);
-      mockPdb.lerCongregacao = async (rq) => { limiteDaCongregacao = rq; return { congregacaoId: 2, nome: "Vila Nova", areaId: 1, ativa: true }; };
       mockPdb.processar = async (_p, _id, opcoes) => { ch.opcoesProcessar = opcoes; await dormir(50); terminou = true; return { sucesso: true, situacao: "ACEITO" }; };
       const t0 = Date.now();
       await chamar(hSite, { corpo: valido(), headers: h });
@@ -243,7 +241,6 @@ describe("o formulário do site (PreCadastroSite)", () => {
         expect(ate - t0).toBeLessThan(750);
       }
       expect(ch.opcoesProcessar.esperaMaxMs).toBeUndefined();
-      expect(typeof limiteDaCongregacao).toBe("function");
     } finally { process.env.PRE_CADASTRO_SITE_MIN_MS = "0"; }
   });
   test("sem o tempo fixo (0, os testes): sem prazo — o trabalho inteiro, a resposta logo depois", async () => {
@@ -271,9 +268,11 @@ describe("o formulário do site (PreCadastroSite)", () => {
     expect((await chamar(hSite, { corpo: valido({ consentimento: undefined }), headers: h })).body.mensagem).toMatch(/concorda/);
     expect((await chamar(hSite, { corpo: valido({ consentimento: { aceito: true, versao: "2020-01" } }), headers: h })).body.mensagem).toMatch(/recarregue/);
     expect((await chamar(hSite, { corpo: valido({ origemVisitante: "x".repeat(200) }), headers: h })).status).toBe(400);
-    mockPdb.lerCongregacao = async () => ({ congregacaoId: 2, nome: "Fechada", ativa: false });
-    expect((await chamar(hSite, { corpo: valido(), headers: h })).body.mensagem).toMatch(/congregação da lista/);
     expect(ch.inserir).toBe(0);
+    mockPdb.inserirDoSite = async () => ({ congregacaoInvalida: true });   // a que fechou: quem confere é a própria gravação (#336)
+    const r = await chamar(hSite, { corpo: valido(), headers: h });
+    expect([r.status, r.body.mensagem]).toEqual([400, "Escolha uma congregação da lista."]);
+    expect(ch.processar).toBe(0);
   });
   test("(c) sem o identificador do envio, ou fora do formato: 400 'recarregue', sem chegar ao banco", async () => {
     const h = comChave();

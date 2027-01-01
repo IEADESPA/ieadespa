@@ -334,14 +334,16 @@ const TRAVA_DO_SITE = "precad-site:limites";
 //  1. o mesmo envio já gravado (EnvioId)? devolve ele, sem contar nem gravar de novo (o reenvio depois de um prazo esgotado não duplica);
 //  2. a contagem da última hora e a do dia de Belém (#338), da conexão e no total — o limite mora no banco e vale para todas as instâncias. A da conexão no
 //     dia vem antes: quem passa dela espera sozinho. O descartado como cadastro falso sai do total do dia, e continua contando para a conexão;
-//  3. a gravação.
+//  3. a congregação, travada até o fim (#336): quem a fecha no mesmo instante espera; se ela já fechou, nada se grava;
+//  4. a gravação.
 // Revisão de 20/11/2026: a contagem e a gravação andavam separadas e uma rajada passava dos limites. A trava serializa só os envios do site (alguns
 // milissegundos cada; o limite é de 600 por hora): a fila, a secretaria e o líder não esperam por ela, e a tabela não fica travada. O índice único
 // UX_PreCadastros_Envio (migração 184) é a última trava do envio repetido.
 // ate: o PRAZO (o fim do tempo fixo da resposta menos a folga). A gravação que não couber nele é desfeita e sai PrazoEsgotado: nada gravado, e a rota
 // responde "envie de novo" no mesmo tempo fixo (o reenvio do mesmo envio não duplica, se a confirmação tiver chegado ao banco no último instante).
 // Devolve { id, repetido, avaliado, doDia } (avaliado: o processamento já passou por ele — não está PENDENTE sem pendência; doDia: quantos contam hoje,
-// com este; não vem no repetido) ou { limite: true, e daConexaoNoDia ou doDia: true se foi um dos do dia }.
+// com este; não vem no repetido) ou { limite: true, e daConexaoNoDia ou doDia: true se foi um dos do dia }
+// ou { congregacaoInvalida: true } (não existe ou fechou).
 async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash = null, conferirAtencao = false, porConexaoHora, porConexaoDia, totalHora, tetoDia, esperaMs = 10000, ate = null }) {
   if (typeof envioId !== "string" || !ENVIO_ID.test(envioId)) throw new Error("inserirDoSite: envioId inválido");
   const lerRepetido = async (rq) => {
@@ -363,6 +365,8 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
       if (origemHash && Number(c.daOrigemNoDia || 0) >= porConexaoDia) return { limite: true, daConexaoNoDia: true };
       if (Number(c.doDia || 0) >= tetoDia) return { limite: true, doDia: true };
       if (Number(c.total || 0) >= totalHora || (origemHash && Number(c.daOrigem || 0) >= porConexaoHora)) return { limite: true };
+      const cong = await lerCongregacao(rq, dados.congregacaoId);
+      if (!cong || !cong.ativa) return { congregacaoInvalida: true };
       const r = await rq().input("c", sql.Int, dados.congregacaoId)
         .input("nome", sql.NVarChar(200), dados.nome).input("cpf", sql.Char(11), dados.cpf).input("email", sql.NVarChar(150), dados.email)
         .input("tel", sql.NVarChar(20), dados.telefone).input("nasc", sql.Date, dados.dataNascimento).input("sexo", sql.NChar(1), dados.sexo)

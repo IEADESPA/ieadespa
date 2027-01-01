@@ -28,7 +28,7 @@
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.";
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. O que ficou com ela em cada repasse é só informação: não entra neste saldo. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.";
   // a despesa comum paga pela Geral (ou reposta) sai daqui desde a #137 (a rodada 38: no menu, "Caixa da congregação"; a linha "despesa" do extrato)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
@@ -176,9 +176,9 @@
       <span class="rot"><Icone nome="banco" tam={15} traco={2} />{nosso ? "É nosso, na Geral" : "É dela, na Geral"}</span>
       <strong class:verm={e.naGeral < 0}>{saldoTexto(e.naGeral)}</strong><span class="sub">{curto ? "a Geral não gasta" : "a Geral não pode gastar"}</span>
     </section>
-    <section class="cx ela-cx" aria-label="Com a congregação">
-      <span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />Com a congregação</span>
-      <strong class:verm={e.comEla < 0}>{comElaTexto(e.comEla)}</strong><span class="sub">{curto ? "espécie não entregue" : "espécie lançada e não entregue"}</span>
+    <section class="cx ela-cx" aria-label="A entregar à Geral">
+      <span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />A entregar à Geral</span>
+      <strong class:verm={e.comEla < 0}>{comElaTexto(e.comEla)}</strong><span class="sub">{curto ? "espécie, sem recibo" : "espécie lançada, ainda sem recibo"}</span>
     </section>
   </div>
 {/snippet}
@@ -208,7 +208,7 @@
     <div class="tab" role="table" aria-label="O que aconteceu">
       <div class="fila g cab" role="row"><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou/saiu</span><span role="columnheader" class="dir">Saldo</span></div>
       {#each e.linhas as l (chaveDaLinha(l))}
-        <div class="fila g {destaqueDaLinha(l)}" class:com-acao={!!l.movimento} class:riscada={l.movimento?.estornado} role="row">
+        <div class="fila g {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado} role="row">
           <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "geral")}{@render acoes(l)}</span></span>
           <span role="cell" class="dir val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
           <span role="cell" class="dir val">{saldoTexto(l.saldo)}</span>
@@ -225,7 +225,7 @@
     <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
       <div class="ex-cab"><h2>{e.nome} · o extrato</h2></div>
       {#each e.linhas as l (chaveDaLinha(l))}
-        <div class="lc-ex {destaqueDaLinha(l)}" class:com-acao={!!l.movimento} class:riscada={l.movimento?.estornado}>
+        <div class="lc-ex {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado}>
           <span class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "local")}{@render acoes(l)}</span></span>
           <span class="val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
         </div>
@@ -238,7 +238,7 @@
       <div class="tab" role="table" aria-label="O que aconteceu">
         <div class="fila l cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>
         {#each e.linhas as l (chaveDaLinha(l))}
-          <div class="fila l {destaqueDaLinha(l)}" class:com-acao={!!l.movimento} class:riscada={l.movimento?.estornado} role="row">
+          <div class="fila l {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado} role="row">
             <span role="cell" class="dia">{l.dia}</span>
             <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "tabela")}</span></span>
             <span role="cell" class="dir val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
@@ -269,7 +269,7 @@
 <!-- a lista das congregações: a tabela da Geral (no notebook) e a lista do celular -->
 {#snippet listaGeral(lista: readonly ItemSaldo[])}
   <section class="cartao lista" aria-label="As congregações">
-    <div class="fila lg cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">Com ela</span><span></span></div>
+    <div class="fila lg cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">A entregar</span><span></span></div>
     {#each lista as x (x.id)}
       <button type="button" class="fila lg linha" class:sel={x.id === escolhida} aria-current={x.id === escolhida ? "true" : undefined} onclick={() => verNaLista(x.id)}>
         <span class="oq"><span class="t">{x.nome}</span><span class="s" class:falta={x.falta}>{x.sub}</span></span>
@@ -359,7 +359,7 @@
         </header>
         {@render numeros3(area.numeros)}
         <section class="cartao tabela-area" aria-label="As congregações da área">
-          <div class="fila a cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">Com ela</span><span>Último movimento</span><span>Observação</span></div>
+          <div class="fila a cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">A entregar</span><span>Último movimento</span><span>Observação</span></div>
           {#each dividida.vistas as x (x.id)}
             <div class="fila a" role="row">
               <span class="t">{x.nome}</span>
@@ -454,8 +454,9 @@
   .ex-cab h2 { flex: 1; }
   .ex-cab span { font-size: 12px; color: var(--sv-suave); }
   .ex-caixas { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 10px; }
-  .com-acao { padding-top: 4px; padding-bottom: 4px; }
-  .com-acao .oq .s { white-space: normal; }
+  /* a linha de baixo quebra: "ficou com ela R$ 2.700,00" (#354) não pode sumir em reticências */
+  .extrato .fila:not(.cab), .extrato .lc-ex { padding-top: 5px; padding-bottom: 5px; }
+  .extrato .oq .s { white-space: normal; text-wrap: pretty; }
   .riscada .t, .riscada .val:not(.dir:last-child) { text-decoration: line-through; color: var(--sv-suave); }
   .link { border: 0; background: none; padding: 0; color: var(--sv-link); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13.5px;

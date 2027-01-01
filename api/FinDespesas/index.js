@@ -10,7 +10,8 @@
 //  POST financeiro/despesas/cadastrar {congregacaoId?, tipoId, detalhe, valor, dia, quemPaga, repete, nota?}    (a congregação, ou a área por ela)
 //  POST financeiro/despesas/conferir  {serieId, valor, dia?, repete?, nota?}   (a congregação, ou a área) a que nasceu, conferida e mandada
 //  POST financeiro/despesas/nao-houve {serieId}  ·  anexar-nota {id, nota}  ·  tirar-repeticao {id}            (a congregação, ou a área)
-//  POST financeiro/despesas/aceitar {id, jeito} · nao-aceitar {id, motivo} · pagar {id, dia?, de, comprovante?} (só a Tesouraria Geral; quem autorizou não paga)
+//  POST financeiro/despesas/aceitar {id, jeito} · nao-aceitar {id, motivo} · pagar {id, dia?, de, comprovante?, nota?} (só a Tesouraria Geral; quem autorizou
+//                                                     não paga; a comum sem a nota não se paga, #354: a nota vai junto quando a congregação não anexou)
 //  POST financeiro/despesas/autorizar {id} (com a confirmação reforçada) · nao-autorizar {id, motivo}          (só o Presidente)
 //  GET  financeiro/despesas/tipos                     (despesas, ou a Geral) a lista para escolher (a Geral: todos, com o uso no ano)
 //  POST financeiro/despesas/tipo-novo {nome, exemplo?} · tipo-desligar {id, motivo} · tipo-ligar {id}          (só a Tesouraria Geral)
@@ -191,9 +192,10 @@ module.exports = comConflito(async function (context, req) {
     if (!id) return erro(context, 404, "Registro não encontrado.");
     if (acao === "aceitar") return responder(context, await db.aceitar(await getPool(), { id, dados: corpo, por }));
     if (acao === "nao-aceitar") return responder(context, await db.naoAceitar(await getPool(), { id, dados: corpo, por }));
-    const a = lerAnexo(corpo.comprovante, false);
-    if (a.recusa) return erro(context, 422, a.recusa);
-    return responder(context, await db.pagar(await getPool(), { id, dados: corpo, por, comprovante: a.anexo, arquivo: a.arquivo, ...guardarComprovante() }));
+    const a = lerAnexo(corpo.comprovante, false), n = lerAnexo(corpo.nota, false);
+    if (a.recusa || n.recusa) return erro(context, 422, a.recusa || n.recusa);
+    return responder(context, await db.pagar(await getPool(), { id, dados: corpo, por, comprovante: a.anexo, arquivo: a.arquivo, nota: n.anexo, notaArquivo: n.arquivo,
+      ...guardarComprovante(), guardarNota: guardarNota().guardar }));
   }
   if (["tipo-novo", "tipo-desligar", "tipo-ligar"].includes(acao)) {
     if (!geral) return erro(context, 403, MSG.SO_GERAL);

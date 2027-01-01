@@ -71,12 +71,12 @@ async function retrato() {
 const painel = (token, query = {}) => GET(HF, "", token, { mes: "2027-02", ...query });
 const conferir = (token, id, voto = "CONFERE", motivo) => POST(HF, "conferir", token, { nota: `D${id}`, voto, motivo });
 const anexo = (token, id, qual) => GET(HF, "comprovante", token, { id, qual });
-/** a despesa de Vila Nova, cadastrada pela tesoureira, aceita como comum e paga (ou reposta) por quem é da Geral */
+/** a despesa de Vila Nova, cadastrada pela tesoureira, aceita e paga (ou reposta) por quem é da Geral: a comum com a nota; sem ela, só a fixa se paga (#354) */
 async function paga({ tipo, detalhe, valor, quemPaga = "GERAL", nota, quem = "geral", pagar = true }) {
   let r = await POST(HD, "cadastrar", S.vila, { tipoId: tipo, detalhe, valor, dia: "2027-02-08", quemPaga, nota });
   if (r.status !== 201) throw new Error(`cadastrar: ${JSON.stringify(r.body)}`);
   const id = r.body.id;
-  r = await POST(HD, "aceitar", S[quem], { id, jeito: "COMUM" });
+  r = await POST(HD, "aceitar", S[quem], { id, jeito: nota ? "COMUM" : "FIXA" });
   if (r.status !== 200) throw new Error(`aceitar: ${JSON.stringify(r.body)}`);
   if (!pagar) return id;
   r = await POST(HD, "pagar", S[quem], { id, de: "CONTA_GERAL", dia: "2027-02-12", comprovante: PDF });

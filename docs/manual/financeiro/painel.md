@@ -16,7 +16,7 @@ Para voltar ao Painel, toque em **Finanças** no caminho do alto ou em **Painel 
 
 | Quem | Os números | O que falta fazer |
 | --- | --- | --- |
-| A tesouraria da congregação | o caixa da congregação, o que falta mandar no próximo repasse, o dinheiro com a congregação e os recibos em branco | o que falta nos lançamentos, o repasse a mandar, o mês anterior a fechar, o bloco acabando (10 recibos ou menos) ou nenhum bloco |
+| A tesouraria da congregação | o caixa da congregação, o que falta mandar no próximo repasse, o dinheiro a entregar à Geral e os recibos em branco | o que falta nos lançamentos, o repasse a mandar, o mês anterior a fechar, o bloco acabando (10 recibos ou menos) ou nenhum bloco |
 | A área | o lançado no mês, quantas congregações já lançaram, quantas estão sem bloco e os repasses que esperam a Geral | cada congregação com o que está pendente; **Ver as congregações** mostra também as que estão em dia |
 | A Tesouraria Geral | o lançado no mês, quantas congregações já lançaram, os repasses para conferir e as despesas para aceitar | cada repasse para conferir, as despesas para aceitar e pagar, as congregações sem bloco |
 | O Conselho Fiscal | as notas do mês, as travadas, as que esperam por você e os pedidos de correção | as notas para conferir, os pedidos para votar e o voto do fechamento |

@@ -8,7 +8,9 @@
 // - A COMUM sai do CAIXA DA CONGREGAÇÃO (o saldo dela na Geral, o extrato de shared/finSaldos.js), antes do repasse. Com algum saldo, paga-se a
 //   conta inteira e o caixa fica negativo, "a recompor" com o que entrar; com o caixa zerado ou negativo, a comum espera entrar dinheiro.
 // - A FIXA (o aluguel, o lote) sai do repasse, antes de dividir os 60% e os 40% (#217, shared/finRepasses.js): o caixa não a segura.
-// - A nota (ou o boleto) pode vir depois, até o fechamento do mês; sem ela, "falta a nota" (o mês fecha assim mesmo, com advertência).
+// - A nota (ou o boleto) pode vir depois do cadastro; sem ela, "falta a nota". A COMUM só se paga (ou se repõe) com a nota, porque o dinheiro sai do caixa
+//   da igreja (a regra dele de 31/12/2026, #354): a congregação anexa, ou a Geral anexa a que recebeu no pagamento. A da FIXA vem até o fechamento do mês
+//   (o mês fecha assim mesmo, com advertência).
 // - O mês: o da data, salvo o prazo do dia 5 do mês seguinte (r27): passou, cai no primeiro mês com o prazo aberto, com advertência.
 // - "Repete todo mês": a do mês seguinte nasce no dia 1º com o último valor, para a congregação conferir e mandar (ou dizer "não houve").
 // Valores em centavos; dias "AAAA-MM-DD".
@@ -162,6 +164,11 @@ function caixaPermite({ jeito, caixa }) {
   if (jeito === "FIXA" || caixa > 0) return { ok: true };
   return { ok: false, mensagem: caixa === 0 ? MSG.CAIXA_ZERADO : MSG.CAIXA_NEGATIVO };
 }
+/** a comum só sai do caixa da igreja com a nota (#354). temNota: a guardada ou a que a Geral anexa no pagamento */
+function notaPermite({ jeito, quemPaga, temNota }) {
+  if (jeito === "FIXA" || temNota) return { ok: true };
+  return { ok: false, mensagem: `Falta a nota: o dinheiro sai do caixa da igreja, e sem ela a Geral não ${quemPaga === "CONGREGACAO" ? "repõe" : "paga"}. Anexe a nota aqui ou espere a congregação anexar.` };
+}
 /** em espécie, do caixa único da Geral (a resposta de 18/12/2026): só com a espécie que está lá agora (centavos) */
 function especiePermite({ especie, valor }) {
   if (especie >= valor) return { ok: true };
@@ -266,5 +273,5 @@ function validarLimite(dados) {
 module.exports = {
   SITUACOES, QUEM_PAGA, JEITOS, PAGO_DE, MAX_DETALHE, MAX_MOTIVO, MAX_TIPO, MAX_EXEMPLO, DIA_DO_PRAZO, MSG,
   prazoDoMes, mesDaDespesa, validarCadastro, proximaDaSerie, validarConferir, validarAceite, vaiAoPresidente, situacaoDoAceite, lerMotivo, podePagar,
-  caixaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, caixaDoExtrato, validarTipoNovo, validarLimite
+  caixaPermite, notaPermite, especiePermite, contaDoCaixa, validarPagamento, podeNaSituacao, faltaNota, situacaoTexto, pagasInteiras, tituloNoCaixa, caixaDoExtrato, validarTipoNovo, validarLimite
 };

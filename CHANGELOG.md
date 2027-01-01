@@ -6,8 +6,19 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
+  não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
+  dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.
+- **Sem a nota, a Geral não paga a despesa da congregação (#354):** o que sobra do que a congregação entregou é dela e fica no caixa dela na
+  Geral. Para gastar esse dinheiro, a nota é obrigatória: a congregação anexa, ou a Geral anexa a que recebeu na hora de pagar. O aluguel e as outras
+  despesas fixas continuam como antes, com a nota até o fechamento do mês.
+- **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
+  no repasse**.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+- **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
+  liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
+  andamento, o fechamento espera ela terminar.
 
 - **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
   quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o
@@ -24,6 +35,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
   revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
+
 - **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
   ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
   o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso

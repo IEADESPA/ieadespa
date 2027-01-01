@@ -42,7 +42,7 @@ async function filho() {
     vezes.push({ status: res.status, body: res.body });
     if (spec.vezes && spec.id) {
       await new Promise((r) => setTimeout(r, 1500));
-      await L.q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId = @c AND Ativa = 1", { h: L.hojeBr(), c: Number(spec.id) });
+      await L.q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h, JuntadaAId = @r WHERE CongregacaoId = @c AND Ativa = 1", { h: L.hojeBr(), r: spec.recebe, c: Number(spec.id) });
     }
   }
   process.stdout.write("@@RESULTADO@@" + JSON.stringify(spec.vezes ? vezes : vezes[0]) + "\n");
@@ -241,8 +241,8 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Acao = N'CONGREGACAO_REABERTA' AND RegistroId = @c", { c: c[CO] }) === 1, "uma só linha na trilha");
 
   console.log("== duas congregações reabrem e uma nova nasce, no mesmo instante, seis vezes ==");
-  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId IN (@a, @b)", { h: hoje, a: c[CO], b: c[C2] });
-  const varias = await disparar([{ acao: "reabrir", id: String(c[CO]), corpo: pedido, vezes: 6 }, { acao: "reabrir", id: String(c[C2]), corpo: pedido, vezes: 6 },
+  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h, JuntadaAId = @r WHERE CongregacaoId IN (@a, @b)", { h: hoje, r: c[RC], a: c[CO], b: c[C2] });
+  const varias = await disparar([{ acao: "reabrir", id: String(c[CO]), corpo: pedido, vezes: 6, recebe: c[RC] }, { acao: "reabrir", id: String(c[C2]), corpo: pedido, vezes: 6, recebe: c[RC] },
     { acao: "nova", corpo: { nome: "Nova Junto E2E277", areaId: R2, abertaEm: hoje, senha: SENHA }, vezes: 6 }]);
   const estados = varias.map((x) => (Array.isArray(x) ? x.map((y) => y.status).join() : JSON.stringify(x)));
   ok(estados[0] === "200,200,200,200,200,200" && estados[1] === estados[0] && estados[2] === "201,201,201,201,201,201", "os 18 pedidos passam, sem nenhum 500", JSON.stringify(estados));

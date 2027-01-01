@@ -8,6 +8,7 @@ const L = require(path.join(api, "finLancamentos"));
 const D = require(path.join(api, "depDinheiro"));
 const R = require(path.join(api, "depRelatorios"));
 const C = require(path.join(api, "depConsolidado"));
+const { respostasDoPainel } = require("../front-financeiro/dados-painel.js");
 
 // ---- a igreja de mentira: 4 áreas, 45 congregações e os 8 ----
 const NOMES = ["Sede", "Alvorada", "Betel", "Campo Belo", "Esperança", "Filadélfia", "Galileia", "Hebrom", "Itamaraty", "Jordão", "Lírio dos Vales",
@@ -355,7 +356,9 @@ function responder(e, metodo, url, corpo) {
     e.pedidos.push({ metodo, caminho: `comprovantes/${t[1] || ""}`, q, corpo });
     return e.falhar === "comprovantes" ? nao("Não deu para ler agora.", 500) : tesouraria(e, metodo, t[1] || "", q, corpo || {}, q.mes || "2027-02");
   }
-  // o módulo Financeiro abre nos blocos de recibo: nenhum
+  // o módulo Financeiro abre no Painel: as leituras dele, zeradas, e nenhum bloco de recibo
+  const doPainel = respostasDoPainel("geral", "zerado")[url.pathname];
+  if (doPainel) return doPainel;
   if (url.pathname === "/api/financeiro/blocos") return { corpo: { sucesso: true, blocos: [], total: 0, pagina: 1, porPagina: 50, resumo: { tipo: "lote", lote: null }, escopo: { geral: true, congregacoes: CONGS.length, area: null, congregacao: null } } };
   const m = /^\/api\/departamentos\/([a-z-]+)$/.exec(url.pathname);
   if (!m) return null;

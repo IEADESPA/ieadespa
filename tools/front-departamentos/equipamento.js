@@ -28,7 +28,7 @@ const calmo = (page) => page.evaluate(() => window.__reg.esperarCalmo(6000, 80))
 const NIVEIS = { LOCAL: ["CONGREGACAO", false], AREA: ["AREA", false], GERAL: ["DEPARTAMENTO", true], SECRETARIA: ["GLOBAL", true] };
 function sessao(perfil) {
   const p = mentira.PERFIS[perfil], [nivel, geral] = NIVEIS[p.cargo];
-  return { authToken: `tok-${perfil}-simulado`, authNome: p.nome, authPermissoes: JSON.stringify(perfil === "joao" ? modelo.permissoes : ["relatorios_departamentais"]), authMatricula: "700194", authNivel: nivel, authGeral: geral ? "1" : "0", authPermissoesGerais: "[]" };
+  return { authToken: `tok-${perfil}-simulado`, authNome: p.nome, authPermissoes: JSON.stringify(perfil === "joao" ? modelo.permissoes : ["relatorios_departamentais"]), authMatricula: "700194", authNivel: nivel, authGeral: geral ? "1" : "0", authPermissoesGerais: JSON.stringify(perfil === "joao" ? modelo.permissoes : []) };
 }
 
 /** abre o módulo como `perfil`, com o estado já montado (`e.hoje` é o dia da página) */

@@ -20,6 +20,7 @@ const fs = require("fs");
 const { execFile } = require("child_process");
 const { chamarRota } = require("./lib-afm");
 
+const ENGANO = { porQue: "Criado por engano, de mentira." };
 const IPE = "Ipê E2E244", JATOBA = "Jatobá E2E244", CEDRO = "Cedro E2E244";
 const resumo = (r) => `${r && r.status} ${JSON.stringify((r && r.body) || {}).slice(0, 300)}`;
 const DEPS = (token, metodo, acao, { query, corpo, id } = {}) => chamarRota("DepartamentosIgreja/index.js", { metodo, token, query, corpo, binding: { ...(acao ? { acao } : {}), ...(id ? { id: String(id) } : {}) } });
@@ -153,7 +154,7 @@ async function principal() {
   for (const [t, st] of [[null, 401], [SECRETARIA, 403], [L.LIDER(997902, ["pessoas", "estrutura"], [IPE, JATOBA], "AREA"), 403], [L.GERAL(997903, ["financeiro"]), 403]])
     for (const [m, a] of [["GET", ""], ["GET", "previa"], ["POST", "criar"], ["POST", "excluir"]]) { const r = await DEPS(t, m, a, { corpo: ADOL, id: a === "excluir" ? UMA : undefined }); ok(r.status === st, `${m} ${a || "lista"}: ${st}`, resumo(r)); }
   let r = await DEPS(GERAL, "POST", "criar", { corpo: ADOL });
-  const adol = r.body.id;
+  let adol = r.body.id;
   ok(r.status === 201 && r.body.passaram === p.total && p.total >= 2, "criado: passam exatamente os que a prévia disse", [resumo(r), p.total]);
   ok(await onde(quatorze) === adol && await onde(dezesseis) === adol && await onde(casado17) === UHA && await onde(fichas.find((f) => f.nome.startsWith("Menina de 11")).id) === UMA
     && Number(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Status = N'ATIVO' AND DepartamentoId = @d", { d: UMA })) === naMocidade - p.total, "os de 12 a 17 mudam; o casado fica nos Homens, e a de 11 que a secretaria adiantou, na Mocidade");
@@ -166,9 +167,40 @@ async function principal() {
     && (await um("SELECT Codigo, Tipo FROM FinCentrosCusto WHERE DepartamentoId = @d", { d: adol })).Codigo === `DEP_${adol}`, "com os três cargos de quem lidera e o centro de custo", cargosDele);
   const ficou = await um("SELECT PorQue, CriadoPor, CriadoEm FROM Departamentos WHERE DepartamentoId = @d", { d: adol });
   ok(ficou.PorQue === ADOL.porQue && Number(ficou.CriadoPor) === secG && !!ficou.CriadoEm && Number(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Departamentos' AND RegistroId = @d AND Acao LIKE N'Criou%'", { d: adol })) === 1, "o porquê, quem criou e quando, também na trilha", ficou);
-  r = await DEPS(GERAL, "POST", "excluir", { id: adol });
-  ok(r.status === 409 && /Já tem gente/.test(r.body.mensagem) && (await doNome("União de Adolescentes")).podeExcluir === false, "com gente, não se exclui (409)", resumo(r));
-  ok((await DEPS(GERAL, "POST", "excluir", { id: UMA })).status === 409 && (await DEPS(GERAL, "POST", "excluir", { id: 999999 })).status === 404, "um dos 8 não se exclui (409); o que não existe, 404");
+  // o Excluir (30/12/2026): as pessoas não seguram; voltam ao departamento da idade de hoje
+  const fotoDasPessoas = () => q("SELECT MembroId AS id, DepartamentoId AS d, Status AS s FROM MembroReferencia WHERE MembroId >= 997000 ORDER BY MembroId");
+  const depois = Object.fromEntries((await fotoDasPessoas()).map((x) => [x.id, x.d]));
+  // três que a idade não explica: sem a data, com a trilha de antes; sem a data e sem a trilha; e quem já saiu do rol
+  const quinze = await pessoa("Quinze que saiu do rol", { nasc: "2011-06-01", em: adol, status: "DESLIGADO" }), semTrilha = await pessoa("Sem data e sem trilha", { em: adol });
+  const comTrilha = await pessoa("Com data, que depois sumiu", { nasc: "2012-06-01", em: UMA });
+  ok((await rotina()).passaram === 1 && await onde(comTrilha) === adol, "a rotina põe no criado quem tem a idade dele");
+  await q("UPDATE MembroReferencia SET DataNascimento = NULL WHERE MembroId = @id", { id: comTrilha });
+  ok((await doNome("União de Adolescentes")).podeExcluir === true, "com gente e sem história, a lista mostra o Excluir");
+  const pv = await DEPS(GERAL, "GET", "previa-excluir", { id: adol }), nele = Number(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE DepartamentoId = @d", { d: adol }));
+  ok(pv.status === 200 && pv.body.total === nele && pv.body.semDepartamento === 1 && pv.body.destinos.reduce((s, x) => s + x.pessoas, 0) === nele - 1
+    && JSON.stringify(pv.body.voltam) === JSON.stringify([{ nome: "União de Mocidade", curto: "Mocidade", fica: "de 12 a 30 anos" }]), "a prévia: para onde vai cada um, 1 sem departamento, e a Mocidade volta a ser de 12 a 30", resumo(pv));
+  ok((await doNome("União de Mocidade")).quem === "de 18 a 30 anos" && Number(await escalar("SELECT COUNT(*) FROM MembroReferencia WHERE DepartamentoId = @d", { d: adol })) === nele, "a prévia não muda nada");
+  for (const porQue of [undefined, "engano", "x".repeat(501)]) ok((await DEPS(GERAL, "POST", "excluir", { id: adol, corpo: { porQue } })).status === 400, "sem o porquê (ou curto, ou comprido), 400");
+  for (const t of [L.LIDER(997901, ["pessoas", "estrutura"], [IPE]), SECRETARIA]) ok((await DEPS(t, "GET", "previa-excluir", { id: adol })).status === 403 && (await DEPS(t, "POST", "excluir", { id: adol, corpo: ENGANO })).status === 403, "só a Secretaria Geral: 403");
+  // com um líder posto, nem a prévia nem o Excluir: e ninguém sai do lugar
+  const kAdol = Number(await escalar("SELECT CargoId FROM EstruturaCargos WHERE DepartamentoId = @d AND Nivel = N'CONGREGACAO'", { d: adol }));
+  await q("INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim) VALUES (@k, 1, N'CONGREGACAO', @c, @m, '2027-01-01', '2027-12-31')", { k: kAdol, c: ipe, m: quatorze });
+  const antesDoLider = JSON.stringify(await fotoDasPessoas()), rl = await DEPS(GERAL, "POST", "excluir", { id: adol, corpo: ENGANO });
+  ok(rl.status === 409 && /já tem líder/.test(rl.body.mensagem) && JSON.stringify(await fotoDasPessoas()) === antesDoLider && (await doNome("União de Mocidade")).quem === "de 18 a 30 anos", "com líder posto: 409, e tudo fica como estava", resumo(rl));
+  await q("DELETE FROM EstruturaMandatos WHERE CargoId = @k", { k: kAdol });
+  r = await DEPS(GERAL, "POST", "excluir", { id: adol, corpo: ENGANO });
+  ok(r.status === 200 && r.body.voltaram === nele && !(await doNome("União de Adolescentes")) && (await doNome("União de Mocidade")).quem === "de 12 a 30 anos", "excluído: todos saem dele, e a Mocidade volta a ser de 12 a 30", resumo(r));
+  ok(await onde(quatorze) === UMA && await onde(quinze) === UMA && await onde(comTrilha) === UMA && !(await onde(semTrilha)), "o de 14, o que saiu do rol e o sem data (pela trilha) na Mocidade; o sem data e sem trilha, sem departamento",
+    [await onde(quatorze), await onde(quinze), await onde(comTrilha), await onde(semTrilha)]);
+  ok((await fotoDasPessoas()).every((x) => [quinze, semTrilha, comTrilha].includes(Number(x.id)) || (depois[x.id] === adol ? x.d !== adol : x.d === depois[x.id])), "quem não era dele não se mexe");
+  ok(Number(await escalar("SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'MembroReferencia' AND Acao LIKE N'Voltou ao departamento%'")) === nele && /engano/.test(await escalar("SELECT DadosDepois FROM AuditLog WHERE Tabela = N'Departamentos' AND RegistroId = @d AND Acao LIKE N'Excluiu%'", { d: adol })), "cada um na trilha, e o porquê também");
+  ok((await rotina()).passaram === 0, "e a rotina do dia seguinte não mexe em ninguém");
+  await q("DELETE FROM MembroReferencia WHERE MembroId IN (@a, @b, @c)", { a: quinze, b: semTrilha, c: comTrilha });
+  // de novo, para o resto do roteiro (que o usa com os líderes)
+  r = await DEPS(GERAL, "POST", "criar", { corpo: ADOL });
+  adol = r.body.id;
+  ok(r.status === 201, "criar de novo com o mesmo nome, depois de excluído", resumo(r));
+  ok((await DEPS(GERAL, "POST", "excluir", { id: UMA, corpo: ENGANO })).status === 409 && (await DEPS(GERAL, "POST", "excluir", { id: 999999, corpo: ENGANO })).status === 404 && (await DEPS(GERAL, "GET", "previa-excluir", { id: UMA })).status === 409, "um dos 8 não se exclui (409); o que não existe, 404");
   ok(/50233|criado pela tela/.test(await recusa(voltar)), "a volta da 233 se recusa quando já há departamento criado");
   r = await DEPS(GERAL, "POST", "criar", { corpo: { tipo: "SECRETARIA_ADJUNTA", nome: "Capelania", servico: "visitas ao hospital", porQue: "Já visitamos o hospital toda semana." } });
   const capelania = r.body.id;
@@ -187,18 +219,17 @@ async function principal() {
   // o "Excluir" da lista é o que o servidor faria: cada uso que a contagem de pessoas não vê
   const podeExcluir = async () => (await doNome("Capelania Hospitalar")).podeExcluir;
   for (const [uso, por, tirar] of [
-    ["uma pessoa desligada do rol, na ficha", "UPDATE MembroReferencia SET Status = N'DESLIGADO', DepartamentoId = @d WHERE MembroId = @m", "UPDATE MembroReferencia SET Status = N'ATIVO', DepartamentoId = NULL WHERE MembroId = @m"],
     ["quem já serviu nela", "INSERT INTO MembrosMinisterios (MembroId, DepartamentoId, EncerradoEm) VALUES (@m, @d, SYSUTCDATETIME())", "DELETE FROM MembrosMinisterios WHERE MembroId = @m AND DepartamentoId = @d"],
     ["dinheiro no centro de custo", "INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, CriadoPor) SELECT CentroCustoId, 'ABERTURA', 10, '2027-02-28', @m FROM FinCentrosCusto WHERE DepartamentoId = @d", "DELETE m FROM FinMovimentosCentro m JOIN FinCentrosCusto f ON f.CentroCustoId = m.CentroCustoId WHERE f.DepartamentoId = @d AND @m = @m"]]) {
     await q(por, { d: capelania, m: secG });
-    const mostra = await podeExcluir(), y = await DEPS(GERAL, "POST", "excluir", { id: capelania });
+    const mostra = await podeExcluir(), y = await DEPS(GERAL, "POST", "excluir", { id: capelania, corpo: ENGANO });
     ok(y.status === 409 && mostra === false && (await doNome("Capelania Hospitalar")).pessoas === 0, `com ${uso}: a lista não mostra Excluir, e o servidor recusa`, [mostra, resumo(y)]);
     await q(tirar, { d: capelania, m: secG });
     ok(await podeExcluir() === true, "tirado o uso, volta a mostrar");
   }
   await q("UPDATE MembroReferencia SET DepartamentoId = @d WHERE MembroId = @m", { d: UHA, m: secG });
   ok((await catalogo({ nome: "Outro", sigla: "OUTRO" })).status === 409 && (await catalogo(undefined, "DELETE", capelania)).status === 409 && (await catalogo({ id: capelania, tipo: "DEPARTAMENTO" })).status === 409, "pelo catálogo antigo não se cria, não se exclui e não se muda o tipo (409)");
-  r = await DEPS(GERAL, "POST", "excluir", { id: capelania });
+  r = await DEPS(GERAL, "POST", "excluir", { id: capelania, corpo: ENGANO });
   ok(r.status === 200 && !Number(await escalar("SELECT (SELECT COUNT(*) FROM EstruturaCargos WHERE DepartamentoId = @d) + (SELECT COUNT(*) FROM FinCentrosCusto WHERE DepartamentoId = @d) + (SELECT COUNT(*) FROM Departamentos WHERE DepartamentoId = @d)", { d: capelania })), "excluída, com os cargos e o centro de custo", resumo(r));
 
   console.log("== a corrida do criar: quatro processos no mesmo instante ==");
@@ -210,7 +241,7 @@ async function principal() {
       FROM Departamentos d WHERE d.Nome LIKE N'Centenários%'`);
     ok(res.map((x) => x.status).sort().join() === "201,409,409,409" && await quantosDeps() === nAntes + 1 && nasceram.length === 1 && Number(nasceram[0].cargos) === 3 && Number(nasceram[0].centros) === 1,
       `${caso}: um criado, com 3 cargos e 1 centro de custo, e três recusados (409)`, [res, nasceram]);
-    for (const x of nasceram) ok((await DEPS(GERAL, "POST", "excluir", { id: x.id })).status === 200, "e ele se exclui");
+    for (const x of nasceram) ok((await DEPS(GERAL, "POST", "excluir", { id: x.id, corpo: ENGANO })).status === 200, "e ele se exclui");
   }
   // o mesmo nome no mesmo instante: dois departamentos mudando de nome, e um mudando enquanto outro nasce com ele
   const SEC = { tipo: "SECRETARIA_ADJUNTA", servico: "de mentira", porQue: "Para a prova da corrida dos nomes." };
@@ -228,9 +259,9 @@ async function principal() {
     const nome = `Nome Disputado ${i} E2E244`, res = await corrida(secG, [{ id: par[0], nome }, { ...SEC, nome }]);
     const deles = await q("SELECT DepartamentoId AS id FROM Departamentos WHERE Nome = @nome", { nome });
     ok(deles.length === 1 && res.filter((x) => x.status === 409).length === 1, `mudar o nome e criar com o mesmo nome (${i}): só um fica com ele`, res);
-    for (const x of deles) if (Number(x.id) !== par[0]) await DEPS(GERAL, "POST", "excluir", { id: x.id });
+    for (const x of deles) if (Number(x.id) !== par[0]) await DEPS(GERAL, "POST", "excluir", { id: x.id, corpo: ENGANO });
   }
-  for (const id of par) ok((await DEPS(GERAL, "POST", "excluir", { id })).status === 200, "a secretaria da prova se exclui");
+  for (const id of par) ok((await DEPS(GERAL, "POST", "excluir", { id, corpo: ENGANO })).status === 200, "a secretaria da prova se exclui");
 
   console.log("== quem lidera, em cada nível ==");
   const hoje = L.hojeBr();
@@ -279,7 +310,7 @@ async function principal() {
     const antesDoLixo = await quantosDeps(), y = await DEPS(GERAL, "POST", "criar", { corpo: { ...ADOL, nome: "Lixo de mentira", de: "60", ate: "120", [campo]: lixo } });
     if (![400, 409].includes(y.status) && !(y.status === 201 && ["nome", "ate", "porQue", "paraQuem", "de"].includes(campo))) ok(false, `lixo em ${campo}: ${JSON.stringify(lixo)}`, resumo(y));
     if (y.status !== 201 && await quantosDeps() !== antesDoLixo) ok(false, `o lixo em ${campo} gravou`, resumo(y));
-    if (y.status === 201) { await q("UPDATE MembroReferencia SET DepartamentoId = NULL WHERE DepartamentoId = @d", { d: y.body.id }); await DEPS(GERAL, "POST", "excluir", { id: y.body.id }); }
+    if (y.status === 201) await DEPS(GERAL, "POST", "excluir", { id: y.body.id, corpo: ENGANO });
   }
   ok(true, "lixo em cada campo do criar: nenhum 500");
 }

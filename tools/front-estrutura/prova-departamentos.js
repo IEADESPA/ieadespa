@@ -51,7 +51,7 @@ function responder(estado, metodo, u, corpo) {
     estado.criado = true; return json({ sucesso: true, id: 9, nome: corpo.nome, passaram: 268 }, 201);
   }
   if (p === "/departamentos-igreja/previa-excluir/9") return json({ sucesso: true, nome: "União de Adolescentes", tipo: "DEPARTAMENTO", total: 268, semDepartamento: 3,
-    destinos: [{ nome: "União de Crianças", curto: "Crianças", pessoas: 4 }, { nome: "União de Mocidade", curto: "Mocidade", pessoas: 261 }], voltam: [{ nome: "União de Mocidade", curto: "Mocidade", fica: "de 12 a 30 anos" }] });
+    destinos: [{ nome: "União de Mocidade", curto: "Mocidade", pessoas: 261 }, { nome: "União de Homens", curto: "Homens", pessoas: 4 }], voltam: [{ nome: "União de Mocidade", curto: "Mocidade", fica: "de 12 a 30 anos" }] });
   if (p === "/departamentos-igreja/excluir/9") {
     if (String(corpo.porQue || "").length < 10) return json({ sucesso: false, mensagem: "Escreva por que excluir, com 10 a 500 letras (fica guardado)." }, 400);
     estado.criado = false; return json({ sucesso: true, nome: "União de Adolescentes", voltaram: 268 });
@@ -170,7 +170,7 @@ async function criar(largura) {
   await clicar(s.page, `${CONF} button`, "Excluir");
   await pausa(300); await calmo(s.page);
   t = await texto(s.page, CONF);
-  tem(t, rot, "Excluir União de Adolescentes", "União de Crianças", "4 pessoas", "União de Mocidade volta a ser de 12 a 30 anos 261 pessoas", "Sem departamento falta a data de nascimento ou o sexo na ficha 3 pessoas",
+  tem(t, rot, "Excluir União de Adolescentes", "União de Homens", "4 pessoas", "União de Mocidade volta a ser de 12 a 30 anos 261 pessoas", "Sem departamento falta a data de nascimento ou o sexo na ficha 3 pessoas",
     "Cada pessoa volta para o departamento da idade dela.", "O centro de custo dele sai do Financeiro.", "O porquê fica guardado, com a data e quem excluiu.");
   await foto(s, "construido-excluir");
   await clicar(s.page, `${CONF} button`, "Excluir e devolver as pessoas"); await pausa(300);

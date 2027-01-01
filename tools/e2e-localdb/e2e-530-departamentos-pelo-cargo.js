@@ -75,8 +75,17 @@ async function principal() {
   const depoisDaVolta = await regraDoBanco();
   ok(["deptos", "'despesas'", "despesas_ver", "membros"].every((m) => comDespesas.includes(m)) && depoisDaVolta.includes("despesas_ver") && !depoisDaVolta.includes("deptos"),
     "com as despesas já na regra, elas continuam (na ida e na volta)", { comDespesas, depoisDaVolta });
-  for (const n of [507, 530, 507, 530]) await aplicarMigracao(n);   // e as duas em ordem, duas vezes, como o deploy faz
-  ok(Number(await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo IN (N'despesas', N'despesas_ver')")) === 4 && (await regraDoBanco()) === comDespesas, "a 507 e a 530 em ordem, duas vezes: as marcas das despesas não se repetem nem somem");
+  // e com a 517 (os totais do pastor de área), que já está na produção: a ida, a volta e de novo
+  await aplicarMigracao(517);
+  const com517 = await retrato(), TOTAIS = "SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo = N'fin_totais'", quantosTotais = Number(await escalar(TOTAIS));
+  ok(quantosTotais > 0 && com517 !== com507, "a 517 marca os totais do pastor de área", quantosTotais);
+  await aplicarMigracao(530);
+  const comTotais = await regraDoBanco();
+  ok(["deptos", "'despesas'", "despesas_ver", "fin_totais", "membros"].every((m) => comTotais.includes(m)) && Number(await escalar(TOTAIS)) === quantosTotais, "a 530 depois da 517: os totais continuam na regra e nas marcas", comTotais);
+  await voltar();
+  ok(await retrato() === com517, "e a volta da 530 deixa o banco como a 517 o deixou");
+  for (const n of [507, 517, 530, 507, 517, 530]) await aplicarMigracao(n);   // e as duas em ordem, duas vezes, como o deploy faz
+  ok(Number(await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo IN (N'despesas', N'despesas_ver')")) === 4 && (await regraDoBanco()) === comTotais && Number(await escalar(TOTAIS)) === quantosTotais, "a 507, a 517 e a 530 em ordem, duas vezes: as marcas das despesas não se repetem nem somem");
 
   // ---- o cenário: a Área Alfa (Ipê e Jatobá) e a Beta (Cedro) ----
   const novo = async (t, p) => Number((await um(`${t}; SELECT CAST(SCOPE_IDENTITY() AS INT) AS id`, p)).id);

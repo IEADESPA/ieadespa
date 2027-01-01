@@ -18,6 +18,7 @@ const mockResponder = (texto, i) => {
     if (/CargoOuFuncao = 'PRESIDENTE'/.test(texto)) return mockAssentos.filter((a) => a.cargo === "PRESIDENTE");
     if (/CargoOuFuncao = @cargo/.test(texto)) return mockAssentos.filter((a) => a.cargo === i.cargo);
     if (/VICE_PRESIDENTE_1/.test(texto)) return mockAssentos.filter((a) => /^VICE/.test(a.cargo) && a.membroId !== i.alvo).map((a) => ({ ...a, MembroId: a.membroId, CargoOuFuncao: a.cargo }));
+    if (/a\.DataTerminoPrevisao >= @de/.test(texto)) return mockAssentos.filter((a) => !a.ate || a.ate >= i.de);
     return mockAssentos;
   }
   return [];
@@ -65,6 +66,12 @@ describe("o Presidente pelo mandato", () => {
   test("a cadeira dada em Órgãos continua valendo", async () => {
     mockAssentos = [assento("DIRETORIA_EXECUTIVA", "PRESIDENTE", 10, "Presidente Exemplo")];
     expect(await diretoria.ehPresidenteAtual(pool, sql, 10)).toBe(true);
+  });
+  test("a cadeira do Presidente anterior, vencida e ainda aberta em Órgãos, não faz dois Presidentes: vale o da Estrutura", async () => {
+    mockAssentos = [assento("DIRETORIA_EXECUTIVA", "PRESIDENTE", 10, "Presidente Antigo")];
+    mockMandatos = [mandato("Presidente", 11, "Presidente Novo")];
+    expect(await diretoria.ehPresidenteAtual(pool, sql, 11)).toBe(true);
+    expect(await diretoria.ehPresidenteAtual(pool, sql, 10)).toBe(false);
   });
   test("a sucessão: com o Presidente posto na Estrutura não há vacância; sem ele, assume o 1º vice da Estrutura", async () => {
     mockMandatos = [mandato("Presidente", 10, "Presidente Exemplo"), mandato("2º Vice-Presidente", 12, "Vice Dois"), mandato("1º Vice-Presidente", 11, "Vice Um")];
@@ -134,6 +141,19 @@ describe("entrar numa cadeira pela Estrutura (recusaDaCadeira)", () => {
     expect(await pode("Presidente", 11)).toBe("Em Órgãos, a cadeira de Presidente ainda está com Presidente Antigo. Encerre a cadeira lá antes de pôr outra pessoa.");
     expect(await pode("Presidente", 10)).toBeNull();
     expect(await pode("1º Vice-Presidente", 11)).toBeNull();
+  });
+  test("a cadeira de Órgãos que acaba antes do começo do novo não impede: nem a cadeira, nem o acúmulo, nem o parente", async () => {
+    const ANO_QUE_VEM = { de: DEPOIS, ate: `${DEPOIS.slice(0, 4)}-12-31` };
+    mockVinculos = [{ a: 10, b: 12 }];
+    const ate = (dia) => { mockAssentos = [{ ...assento("DIRETORIA_EXECUTIVA", "PRESIDENTE", 10, "Presidente Antigo"), ate: dia }]; };
+    const casos = [["Presidente", 11], ["1º Titular do Conselho Fiscal", 10], ["1º Titular do Conselho Fiscal", 12]];
+    ate(FIM);                                                                  // o último dia é a véspera do começo do novo
+    for (const [cargo, quem] of casos) expect(await pode(cargo, quem, ANO_QUE_VEM)).toBeNull();
+    for (const [cargo, quem] of casos) expect(await pode(cargo, quem)).not.toBeNull();   // no mesmo período, impede
+    for (const dia of [DEPOIS, null]) {                                        // acaba no dia do começo do novo, ou não tem fim: impede
+      ate(dia);
+      for (const [cargo, quem] of casos) expect(await pode(cargo, quem, ANO_QUE_VEM)).not.toBeNull();
+    }
   });
   test.each([["a cadeira", () => { mockAssentos = [assento("CONSELHO_FISCAL", "SUPLENTE_1", 10, "Pessoa Exemplo")]; }],
     ["o mandato", () => { mockMandatos = [mandato("1º Suplente do Conselho Fiscal", 10, "Pessoa Exemplo")]; }]])(

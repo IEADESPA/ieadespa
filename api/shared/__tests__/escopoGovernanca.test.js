@@ -26,6 +26,8 @@ jest.mock("../storage", () => ({
 // (v7.14) o voto confere o público só da pessoa (membroElegivel): aqui ele segue a mesma lista simulada de membrosElegiveis
 jest.mock("../enquetes", () => { const membrosElegiveis = jest.fn(); return { ...jest.requireActual("../enquetes"), membrosElegiveis, membroElegivel: jest.fn(async (p, s, e, m) => (await membrosElegiveis(p, s, e)).has(Number(m))) }; });
 jest.mock("../universo", () => ({
+  quorumDaReuniao: jest.fn(async () => ({ esperados: 0, presentes: 0, suplentes: [] })),
+  suplentesDaReuniao: jest.fn(async () => []),
   composicaoCLI: jest.fn(),
   membrosComCartaMudancaEmitida: jest.fn(async () => new Set()),
   universoDoOrgao: jest.fn(async () => [])
@@ -346,10 +348,13 @@ describe("GestaoAssentos", () => {
         mockRegras = [];
         quando(/FROM Assentos a\s+JOIN MembroReferencia[\s\S]*ORDER BY/, [
           { assentoId: 8, dataTerminoPrevisao: "2026-10-04", dataFim: null },
-          { assentoId: 9, dataTerminoPrevisao: "2026-10-03", dataFim: null }
+          { assentoId: 9, dataTerminoPrevisao: "2026-10-03", dataFim: null },
+          { assentoId: 10, dataInicio: "2026-10-04", dataFim: null },
+          { assentoId: 11, dataInicio: "2026-10-05", dataFim: null },
+          { assentoId: 12, dataInicio: "2026-10-05", dataFim: "2026-10-04" }
         ]);
         const lista = await chamar(hAssentos, { token: GERAL(["pessoas"]) });
-        expect(lista.body.map((a) => a.situacaoEfetiva)).toEqual(["ATIVA", "MANDATO_VENCIDO"]);
+        expect(lista.body.map((a) => a.situacaoEfetiva)).toEqual(["ATIVA", "MANDATO_VENCIDO", "ATIVA", "A_COMECAR", "ENCERRADA"]);
 
         mockRegras = [];
         mockConsultas = [];

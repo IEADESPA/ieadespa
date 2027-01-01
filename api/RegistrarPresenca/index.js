@@ -54,7 +54,8 @@ module.exports = comConflito(async function (context, req) {
 
   const abertasResult = await pool.request().query(`
     SELECT s.SessaoId AS sessaoId, s.OrgaoId AS orgaoId, s.OrgaoLocalId AS orgaoLocalId, s.Descricao AS descricao, s.SenhaAcesso AS senhaAcesso,
-           COALESCE(o.Sigla, ol.Sigla) AS orgaoSigla, COALESCE(o.Nome, ol.Nome) AS orgaoNome, ol.Nivel AS nivel, ol.ReferenciaId AS referenciaId, s.TipoSessao AS tipoSessao
+           COALESCE(o.Sigla, ol.Sigla) AS orgaoSigla, COALESCE(o.Nome, ol.Nome) AS orgaoNome, ol.Nivel AS nivel, ol.ReferenciaId AS referenciaId, s.TipoSessao AS tipoSessao,
+           CONVERT(varchar(10), s.DataSessao, 120) AS dataSessao
     FROM Sessoes s
     LEFT JOIN Orgaos o ON o.OrgaoId = s.OrgaoId
     LEFT JOIN OrgaosLocais ol ON ol.OrgaoLocalId = s.OrgaoLocalId
@@ -84,7 +85,7 @@ module.exports = comConflito(async function (context, req) {
   for (const sessao of candidatasSenha) {
     // v8.1 — na Sessão Magna da AFM a turma da Academia também bate ponto (Regimento Art. 69); a marca de quem era esperado por quem vai junto com a presença.
     const universo = await universoLembrado(pool, sessao, () => universoDoOrgao(pool, { orgaoId: sessao.orgaoId, orgaoLocalId: sessao.orgaoLocalId, sigla: sessao.orgaoSigla, nivel: sessao.nivel, referenciaId: sessao.referenciaId },
-      { magnaAFM: sessao.orgaoSigla === "CLI" && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessao.tipoSessao) }));
+      { dia: sessao.dataSessao, magnaAFM: sessao.orgaoSigla === "CLI" && ["MAGNA_AFM", "SEMINARIO_AFM"].includes(sessao.tipoSessao), comSuplentes: true }));   // #227: o suplente pode vir no lugar do titular
     const noUniverso = universo.find(m => String(m.membroId) === String(membro.membroId));
     if (!noUniverso) continue;
     sessao.esperado = sessao.orgaoSigla === "CLI" ? { cli: !!noUniverso.esperadoCLI, afm: !!noUniverso.esperadoAFM } : null;

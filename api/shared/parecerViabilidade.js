@@ -6,6 +6,7 @@
 // zero ocorrência no código), documentado como gap no README, não fabricado
 // aqui. O travamento é real onde o ato é real.
 const { sql } = require("./db");
+const { cadeiraComecou } = require("./dataBrasilia");
 
 async function limiteParecerViabilidade(pool) {
   const r = await pool.request().query(`SELECT ValorLimite FROM ParametrosParecerViabilidade WHERE ParametroId = 1`);
@@ -17,7 +18,7 @@ async function limiteParecerViabilidade(pool) {
 async function membroNoConselhoConsultivo(pool, membroId) {
   const r = await pool.request().input("membroId", sql.Int, membroId).query(`
     SELECT 1 FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-    WHERE o.Sigla = 'CONSELHO_CONSULTIVO_TECNICO' AND a.MembroId = @membroId AND a.DataFim IS NULL
+    WHERE o.Sigla = 'CONSELHO_CONSULTIVO_TECNICO' AND a.MembroId = @membroId AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
   `);
   return r.recordset.length > 0;
 }

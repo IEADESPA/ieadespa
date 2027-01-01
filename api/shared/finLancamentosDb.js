@@ -12,7 +12,7 @@ const { sql } = require("./db");
 const auth = require("./auth");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql, relogioBrasiliaSql } = require("./dataBrasilia");
 const ambiente = require("./ambiente");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao, marcarExcecaoNaTransacao, recusaUsadaAntes } = require("./finBlocosDb");
 const regraBlocos = require("./finBlocos");
@@ -49,8 +49,6 @@ const EXCLUIDO_LGPD = "EXISTS (SELECT 1 FROM SolicitacoesTitularLGPD s WHERE s.M
 // dele de 09/12/2026: a congregação acha só os membros dela; a Geral, a Igreja inteira; o visitante e quem é de fora vão pelo nome digitado). A mesma
 // régua vale para quem se escolhe ao gravar. O escopo é o do resto do Financeiro (auth.estaNoEscopo, pelo nome da congregação do membro).
 const PROCURAVEL = `m.Status = 'ATIVO' AND NOT ${EXCLUIDO_LGPD}`;
-// o dia em Belém de um carimbo gravado em UTC (a hora do registro)
-const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
 // As entregas às congregações (cada saída do livro), com a faixa de folhas: a fechada pela devolução parcial vai até a folha antes da primeira em
 // branco; a que voltou sem uso (a primeira em branco na primeira folha da entrega) fica de fora. "Aberta" = ainda não voltou. "Uso" (#316) = o
@@ -129,9 +127,9 @@ async function planilha(pool, { congregacaoId, mes, bloco = null, podeLancar, ge
     WHERE fx.Aberta = 1 OR u.Usadas < fx.Ate - fx.De + 1
        OR EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.SaidaId = fx.SaidaId AND (l.MesSoma = @mes OR (l.Dia >= @mes AND l.Dia < @seg)))
        OR EXISTS (SELECT 1 FROM FinFolhas f WHERE f.Folha BETWEEN fx.De AND fx.Ate AND f.Destino <> 'LANCADA'
-                  AND DATEADD(HOUR, -3, f.RegistradoEm) >= @mes AND DATEADD(HOUR, -3, f.RegistradoEm) < @seg)`)).recordset.map(faixaDaLinha);
+                  AND ${relogioBrasiliaSql("f.RegistradoEm")} >= @mes AND ${relogioBrasiliaSql("f.RegistradoEm")} < @seg)`)).recordset.map(faixaDaLinha);
   const lidas = faixas.length ? (await pool.request().input("fx", sql.NVarChar(sql.MAX), JSON.stringify(faixas.map((f) => ({ de: f.de, ate: f.ate })))).query(`
-    SELECT f.Folha, f.Destino, f.Observacao, ${DIA_BRASILIA("f.RegistradoEm")} AS Marcada,
+    SELECT f.Folha, f.Destino, f.Observacao, ${diaBrasiliaSql("f.RegistradoEm")} AS Marcada,
            l.LancamentoId, l.Dia, l.Referente, l.MesSoma, l.Tipo, l.Forma, l.Valor, l.Voluntaria, l.MembroId, m.Nome AS Membro, l.NomeDigitado, l.PelaGeral, l.CorrigidoEm
     FROM OPENJSON(@fx) WITH (De INT '$.de', Ate INT '$.ate') x
     JOIN FinFolhas f ON f.Folha BETWEEN x.De AND x.Ate
@@ -153,7 +151,7 @@ async function planilha(pool, { congregacaoId, mes, bloco = null, podeLancar, ge
     const fx = faixas.find((f) => f.blocoId === blocoDaTira);
     // com os usados antes do sistema (#316), que são do bloco: valem também para a congregação que o recebeu depois
     const [doBloco, [antes]] = (await pool.request().input("b", sql.Int, blocoDaTira).query(`
-      SELECT f.Folha, f.Destino, ${DIA_BRASILIA("f.RegistradoEm")} AS Marcada, l.LancamentoId, l.Dia, l.Referente, l.MesSoma, l.Valor
+      SELECT f.Folha, f.Destino, ${diaBrasiliaSql("f.RegistradoEm")} AS Marcada, l.LancamentoId, l.Dia, l.Referente, l.MesSoma, l.Valor
       FROM FinFolhas f LEFT JOIN FinLancamentos l ON l.Folha = f.Folha WHERE f.BlocoId = @b;
       SELECT MAX(PrimeiraFolha) AS ComecaEm FROM FinLivroBlocos WHERE BlocoId = @b AND JaEstava = 1`)).recordsets;
     tira = regra.tiraDoBloco({
@@ -512,7 +510,7 @@ async function area(pool, usuario, { mes }) {
     OUTER APPLY (SELECT MAX(l.RegistradoEm) AS Ultimo FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId) ul
     OUTER APPLY (SELECT COUNT(*) AS Esperando FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.Valor IS NULL AND l.MesSoma <= @agora) es
     OUTER APPLY (SELECT COUNT(*) AS ParaLigar FROM FinDizimosDigitais d WHERE d.CongregacaoId = c.CongregacaoId AND d.Situacao = 'INFORMADO') pl
-    OUTER APPLY (SELECT COUNT(*) AS NMes, MAX(CASE WHEN r.Ultimo = 1 THEN ${DIA_BRASILIA("r.MandadoEm")} END) AS UltimoDia
+    OUTER APPLY (SELECT COUNT(*) AS NMes, MAX(CASE WHEN r.Ultimo = 1 THEN ${diaBrasiliaSql("r.MandadoEm")} END) AS UltimoDia
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = @mes) rm
     OUTER APPLY (SELECT COUNT(*) AS NAnterior FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = DATEADD(MONTH, -1, @mes)) ra
     WHERE ${onde}

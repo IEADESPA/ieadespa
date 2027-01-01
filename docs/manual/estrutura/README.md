@@ -198,6 +198,35 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
 
 - **Órgãos:** o cadastro dos órgãos gerais (o quórum e as faltas) e as cadeiras de quem participa deles. O Conselho
   Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
+  - **A lista das cadeiras** mostra também quem está na Diretoria e no Conselho pela Estrutura, com "pela Estrutura" no lugar do
+    "Encerrar". Os titulares entram sozinhos na Câmara de Liderança (CLI) e, os do Conselho e os tesoureiros, na Comissão de
+    Finanças; os suplentes, não.
+  - **O dirigente da congregação** entra na Câmara e no Colégio de Dirigentes depois de aceitar o termo de posse, a partir do dia em
+    que o cargo começa. Quem é presbítero, evangelista ou pastor já está na Câmara e conta com ou sem o termo, uma vez só. Exemplo: o
+    irmão João, que não é obreiro, foi posto como dirigente para 01/01 e aceitou o termo em 05/01: ele conta na Câmara a partir de
+    05/01. O pastor de área entra no Colégio do mesmo jeito. O termo é de cada ano: sem aceitar
+    o novo, o dirigente que não é obreiro deixa de contar em 01/01, mesmo que ainda tenha o acesso antigo em Permissões. Quem saiu do
+    cargo deixa de contar quando o novo aceita o termo.
+  - **A reunião da Diretoria e do Conselho Fiscal** conta quem está no cargo pelos dois lugares, cada pessoa uma vez. Quem foi
+    posto com "Começa em 01/01" conta a partir desse dia; quem espera a confirmação ainda não conta.
+  - **O suplente do Conselho Fiscal ou do Conselho de Ética** só conta quando vem no lugar de um titular: ele registra a presença
+    e entra no quórum, mas não leva falta quando não é chamado. Se veio e não digitou a senha, a Secretaria abre a frequência da
+    reunião e toca em "Marcar presente" na linha dele. Exemplo: dos 3 titulares vieram 2, e a suplente Ana veio no lugar do que faltou: são
+    3 de 3, e a falta é só do titular.
+  - **A reunião vale pelos nomes do dia em que abriu,** mesmo que acabe depois da meia-noite, e não muda quando a diretoria troca.
+  - **Se a reunião não abre,** ninguém conta nela hoje, e a mensagem diz o motivo. Se não há ninguém no cargo, ela diz onde pôr os
+    nomes. Se a ficha de quem está no cargo está **a completar**, ela diz de quem é: complete em Membros e tente de novo. Na lista das
+    cadeiras, essa pessoa aparece com a etiqueta "Ficha a completar".
+  - **Quem cuida das reuniões dos órgãos gerais** (a Diretoria, o Conselho Fiscal, o Conselho de Ética, a Câmara e os outros da Geral) é
+    só quem tem as reuniões na Geral: abrir, encerrar, corrigir a presença e aceitar ou recusar a justificativa. A reunião de um órgão
+    da congregação continua com a congregação.
+  - **A própria presença,** depois de encerrada a reunião, quem corrige é outra pessoa. A própria falta se justifica pelo Meu Painel.
+  - **A cadeira posta em Órgãos começa no mesmo dia:** a pessoa já conta na reunião e no voto. Por isso, ponha no dia em que
+    ela começa. Exemplo: a irmã Ana começa no Conselho de Ética em 01/01; ponha a cadeira dela em 01/01, não em dezembro.
+  - **Ao trocar quem tem cargo fixo** (o Conselho de Ética, por exemplo), encerre a cadeira antiga e ponha a nova no mesmo
+    dia, para o cargo não ficar sem ninguém.
+  - **A diretoria do ano que vem** pode ser posta na Estrutura com a cadeira antiga ainda aberta em Órgãos, se ela acaba antes do
+    dia em que a nova começa. Se a antiga não tem data de fim, ou acaba no mesmo dia, encerre-a primeiro.
 - **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
   uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
 

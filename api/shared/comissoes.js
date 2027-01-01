@@ -1,16 +1,17 @@
 // shared/comissoes.js
 // Comissões Permanentes (Regimento, Art. 19-23) — CFO e CEP são 100%
-// calculadas a partir de Assentos (mesmo princípio de composicaoCLI: nunca
+// calculadas a partir das cadeiras (mesmo princípio de composicaoCLI: nunca
 // marcação manual quando dá pra derivar de outro dado real). CCJ é a única
 // eleita pelo Plenário (Art. 19, I) — não deriva de nada, precisa de
 // ComissaoMembros (migração 028).
 const { sql } = require("./db");
-const { acessoVigente, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
+const cargosDaGeral = require("./cargosDaGeral");
+const { acessoVigente, cadeiraComecou, HOJE_BRASILIA_SQL } = require("./dataBrasilia");
 
 // Art. 20 — Comissão de Finanças e Orçamento: titulares do Conselho Fiscal +
-// 1º/2º Tesoureiro da Diretoria Executiva. "Tesoureiro" ainda é texto livre em
-// Assentos.CargoOuFuncao (Diretoria não tem tela/catálogo próprio ainda — v2.5),
-// por isso o match é por LIKE.
+// 1º/2º Tesoureiro da Diretoria Executiva, pelas cadeiras de Órgãos e pelos
+// cargos postos na Estrutura (#227), cada pessoa uma vez. O LIKE pega também o
+// "Tesoureiro" escrito à mão antes do catálogo de cargos (v2.5).
 async function composicaoCFO(pool) {
   const result = await pool.request().query(`
     SELECT DISTINCT m.MembroId AS membroId, m.Nome AS nome, a.CargoOuFuncao AS cargoOuFuncao, o.Sigla AS origemSigla
@@ -18,13 +19,17 @@ async function composicaoCFO(pool) {
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE a.DataFim IS NULL
+      AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
       AND (
         o.Sigla = 'CONSELHO_FISCAL'
         OR (o.Sigla = 'DIRETORIA_EXECUTIVA' AND a.CargoOuFuncao LIKE '%Tesoureiro%')
       )
   `);
-  return result.recordset;
+  const postos = (await cargosDaGeral.ocupantes(() => pool.request())).filter((p) => p.orgao === cargosDaGeral.CONSELHO || p.cadeira.startsWith("TESOUREIRO"))
+    .map((p) => ({ membroId: p.membroId, nome: p.nome, cargoOuFuncao: p.cadeira, origemSigla: p.orgao }));
+  const titulares = result.recordset.concat(postos).filter((m) => !cargosDaGeral.ehSuplente(m.origemSigla, m.cargoOuFuncao));
+  return [...new Map(titulares.map((m) => [Number(m.membroId), m])).values()];
 }
 
 // Art. 21 — Comissão de Ética Parlamentar e Decoro: membros do CEI.
@@ -36,6 +41,7 @@ async function composicaoCEP(pool) {
     JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
     WHERE o.Sigla = 'CEI'
       AND a.DataFim IS NULL
+      AND ${cadeiraComecou("a")}
       AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= ${HOJE_BRASILIA_SQL})
   `);
   return result.recordset;
@@ -48,7 +54,7 @@ async function composicaoCCJ(pool) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = 'CCJ' AND c.DataFim IS NULL
+    WHERE c.Sigla = 'CCJ' AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   return result.recordset;
@@ -64,7 +70,7 @@ async function composicaoPorSiglaEleita(pool, sigla) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = @sigla AND c.DataFim IS NULL
+    WHERE c.Sigla = @sigla AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   return result.recordset;
@@ -80,7 +86,7 @@ async function composicaoCDER(pool, hojeIso, idsNaCLI) {
            CONVERT(varchar(10), c.DataInicio, 120) AS dataInicio
     FROM ComissaoMembros c
     JOIN MembroReferencia m ON m.MembroId = c.MembroId
-    WHERE c.Sigla = 'CDER' AND c.DataFim IS NULL
+    WHERE c.Sigla = 'CDER' AND c.DataFim IS NULL AND ${cadeiraComecou("c")}
     ORDER BY c.DataInicio
   `);
   const mestres = result.recordset.map(m => Object.assign({}, m, { foraDaCLI: !!idsNaCLI && !idsNaCLI.has(Number(m.membroId)) }));

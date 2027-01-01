@@ -10,7 +10,7 @@
 //   movimento; a congregação vê o próprio extrato. Fora do escopo e o que não existe têm a mesma resposta (a rota confere).
 const { sql } = require("./db");
 const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, diaBrasiliaSql } = require("./dataBrasilia");
 const L = require("./finLancamentos");
 const regra = require("./finSaldos");
 const { linhaDoLivro } = require("./finCentros");
@@ -25,7 +25,6 @@ const c = (v) => L.centavosDoBanco(v) || 0;
 // #339: o que a Geral lança à mão no livro de um centro (a entrada, a saída) e o estorno disso; o saldo de abertura, o rateio e o acerto, não
 const LANCADO_A_MAO = `(m.Tipo IN ('ENTRADA', 'SAIDA') OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo IN ('ENTRADA', 'SAIDA'))))`;
-const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
 /** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, entradas,
  *  comEla, atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
@@ -39,7 +38,7 @@ async function livros(pool, ids) {
       WHERE s.Situacao = N'VALE' AND cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c);
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
-    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
+    SELECT r.RepasseId, r.CongregacaoId, ${diaBrasiliaSql("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
            r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe, r.Fixas
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
       WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);

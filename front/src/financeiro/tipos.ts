@@ -275,6 +275,8 @@ export interface LinhaPlanilha {
   readonly folha: number;
   readonly bloco: number;
   readonly situacao: SituacaoLinha;
+  /** #211: a folha em branco ("pendente") de um bloco que já voltou à Geral: ainda se lança, mas a congregação não está mais com o bloco */
+  readonly voltou?: boolean;
   /** a marcada: o destino como o banco guarda (CANCELADA, ARRANCADA...) e o motivo */
   readonly destino?: string;
   readonly observacao?: string | null;

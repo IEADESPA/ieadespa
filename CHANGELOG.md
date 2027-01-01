@@ -111,6 +111,31 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
   congregação dela; quem cuida de várias escolhe em qual.
 
+- **Órgãos reconhece quem foi posto na Estrutura (#227):** quem está na Diretoria ou é titular do Conselho Fiscal pela Estrutura entra
+  sozinho na Câmara de Liderança e na Comissão de Finanças, e aparece na lista das cadeiras e em "Meus órgãos". Na lista, no lugar do
+  "Encerrar", vem escrito "pela Estrutura": o cargo se tira lá. O suplente não entra na Câmara, como diz o Estatuto.
+
+- **O dirigente entra na Câmara depois de aceitar o termo de posse (#227):** quem foi posto como dirigente pela Estrutura passa a contar
+  na Câmara de Liderança e no Colégio de Dirigentes no dia em que o cargo já começou e o termo está aceito. O presbítero, o evangelista e
+  o pastor já estão na Câmara e continuam contando, com ou sem o termo, uma vez só. Vale também para quem já tinha o cargo em Permissões:
+  sem aceitar o termo do cargo novo, ele não conta. Quando outra pessoa entra no cargo e aceita o termo, a anterior deixa de contar.
+
+- **A diretoria de 2027 com a de 2026 ainda aberta (#227):** dá para pôr o nome do ano que vem quando a cadeira antiga, em Órgãos, acaba
+  antes do dia em que ele começa. A cadeira sem data de fim continua pedindo para ser encerrada antes.
+
+- **A reunião vale pelos nomes do dia dela (#227):** a reunião que passa da meia-noite continua com os membros do dia em que abriu, e a
+  reunião antiga não muda de número quando a diretoria troca. Só nesta atualização, uma vez, o número da reunião antiga do Conselho Fiscal
+  e do Conselho de Ética pode mudar, porque a falta do suplente deixa de contar (de "2 de 4" para "2 de 3", por exemplo). O suplente que veio no lugar de um titular e não digitou a senha aparece na
+  frequência, para a Secretaria lançar a presença. O suplente do Conselho de Ética segue a mesma regra do Conselho Fiscal.
+
+- **A reunião que não abre diz o motivo certo (#227):** quando quem está no cargo tem a ficha a completar, a mensagem traz o nome, e a
+  lista das cadeiras mostra "Ficha a completar". Complete a ficha em Membros, e a pessoa passa a contar.
+
+- **"Meus órgãos" mostra o cargo de agora (#227):** quem foi reeleito, ou mudou de cargo na diretoria, vê o cargo novo no Meu Painel, e
+  não mais o do mandato que acabou.
+
+- **As reuniões dos órgãos gerais ficam com o nível geral (#227).** As dos órgãos da congregação continuam com ela.
+
 ## 29/12/2026
 
 - **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
@@ -144,6 +169,11 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   calculado. Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**; vem aberto o usado por
   último.
 
+- **A reunião da Diretoria e do Conselho Fiscal reconhece quem foi posto na Estrutura (#227):** quem está no cargo pela Estrutura entra na
+  lista da reunião, no quórum e nas faltas, sem precisar ser posto de novo em Órgãos. Quem está nos dois lugares conta uma vez, e quem
+  começa em 01/01 só conta nesse dia. O suplente do Conselho Fiscal conta quando vem no lugar de um titular, e não leva falta quando não é
+  chamado.
+
 - **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
   dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
   Expansão. No computador nada muda.
@@ -152,6 +182,21 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   spam, tentar mais tarde ou pedir a senha provisória à secretaria.
 
 ## 28/12/2026
+
+- **O aviso de que falta bloco (#211):** quando o bloco de recibo já voltou para a Tesouraria Geral e a congregação ficou sem outro, a
+  tela de lançar volta a dizer "está sem bloco de recibo agora", com o caminho para receber um novo, no computador e no celular. A
+  folha em branco que tenha sobrado do bloco devolvido continua podendo ser lançada.
+
+- **A reunião conta só quem é do órgão (#282):** a reunião da Diretoria, do Conselho Fiscal, do Conselho de Ética e do Conselho Consultivo
+  conta, na presença e nas faltas, só quem tem cadeira valendo naquele dia. Se ninguém estiver valendo, a reunião não abre, e o
+  sistema diz onde pôr os nomes.
+
+- **A cadeira conta a partir do dia em que começa (#295):** a regra das reuniões vale também no voto do Conselho Fiscal, nos pareceres das
+  comissões e do Conselho Consultivo e no cargo de Presidente. A cadeira posta em Órgãos começa no mesmo dia, como antes, e para quem já
+  está no cargo nada muda. Quem é posto numa comissão à noite conta no mesmo dia.
+
+- **A noite do último dia do mandato (#167):** quem tem cadeira num órgão continua na composição da CLI e do órgão até a meia-noite do
+  último dia, e não só até as 21h.
 
 - **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na
   ordem do número, e só aparecem no site quando o cadastro for aberto. Quem se cadastra pelo site espera na fila até a secretaria da

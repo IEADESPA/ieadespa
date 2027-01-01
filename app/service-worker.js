@@ -143,19 +143,21 @@
 // v131 (23/12/2026): a Estrutura no menu de quem tem o acesso do cargo (#264) e as telas do Financeiro de quem tem dois cargos (#265). Sobre a v130 da Estrutura (#242).
 // v132 (23/12/2026): o "Tirar do cargo" na Estrutura (#271), sobre a v131 do acesso (#264, #265).
 // v134 (28/12/2026): as despesas da congregação (#137): o ícone do clipe (modulos/casca.js) e o script.js. Sobre a v132; a 133 é de outro ramo.
+// v139 (28/12/2026): o recado "sem bloco de recibo agora" com o bloco devolvido (#211), nas telas do Financeiro. Sobre a v134 das despesas; as do meio são de outros ramos.
 // v140 (28/12/2026): os textos do Cadastro rápido (#278), sobre a v132 do "Tirar do cargo" (#271). Da 133 à 139 são de outros ramos.
 // v142 (28/12/2026): a fila de cadastros sem promessa de e-mail e com os 7 dias de quem entrou sozinho (#281), sobre a v140 (#278). A 141 é de outro ramo.
 // v143 (28/12/2026): a fila de cadastros com mais de 50, com o "Ver mais" (o I-2 do portão da #281), sobre a v142 (#281).
 // v145 (28/12/2026): na fila, os dados de quem vem pelo site para conferir e aceitar (#100), sobre a v143. A 144 é de outro ramo.
 // v147 (28/12/2026): a publicação do PR #239.
 // v148 (28/12/2026): na fila, os 7 dias também com quem veio pelo site, os descartados e o aviso lido em voz alta (#100), sobre a v145. A 146 e a 147 são de outros ramos.
+// v151 (29/12/2026): a cadeira que ainda não começou, na lista e em "Meus órgãos" (#295): o reunioes.js e o meu-painel.js. Da 140 à 150 são de outros ramos.
 // v152 (29/12/2026): as tabelas antigas voltam a rolar de lado no celular (#305), só o style.css. Da 133 à 151 são de outros ramos.
 // v153 (29/12/2026): o menu da esquerda não encolhe mais sozinho (#312): casca.js, meus-dados.js e as telas Svelte.
-// v160 (29/12/2026): a senha sempre basta (#320): o index.html, o script.js e os módulos que falam da confirmação. Da 153 à 159 são de outros ramos.
-// v159 (29/12/2026): com o menu aberto no tablet e no notebook com zoom, as telas do Membros e a Minha vida cabem no espaço (#319): style.css e as telas Svelte. Da 154 à 158 são de outros ramos.
-// v157 (29/12/2026): a busca do alto abre o Financeiro novo (#317): o script.js e o casca.js. Da 153 à 156 são de outros ramos.
 // v155 (29/12/2026): os saldos de abertura, um centro de custo por vez e valendo na hora (#313), sobre a v152. A 153 e a 154 são de outros ramos.
 // v156 (29/12/2026): os blocos de recibo que já estavam com as congregações (#316), a tela nova e os textos dos blocos (svelte/). A 153 à 155 são de outros ramos.
+// v157 (29/12/2026): a busca do alto abre o Financeiro novo (#317): o script.js e o casca.js. Da 153 à 156 são de outros ramos.
+// v159 (29/12/2026): com o menu aberto no tablet e no notebook com zoom, as telas do Membros e a Minha vida cabem no espaço (#319): style.css e as telas Svelte. Da 154 à 158 são de outros ramos.
+// v160 (29/12/2026): a senha sempre basta (#320): o index.html, o script.js e os módulos que falam da confirmação. Da 153 à 159 são de outros ramos.
 // v164 (30/12/2026): o Painel de Finanças (#323), com os saldos de abertura (#313, a v155). A 154 e da 156 à 163 são de outros ramos e da homologação.
 // v165 (30/12/2026): o Conselho Fiscal no Financeiro abre a parte dele (#327) e o Relatório do mês com o mês em curso (#328); Minhas contribuições sem o número do bloco (#322): casca.js e as telas Svelte. Da 154 à 164 são de outros ramos.
 // v166 (30/12/2026): completar a ficha na hora de pôr no cargo (#325): só as telas Svelte. Da 154 à 165 são de outros ramos.
@@ -170,7 +172,8 @@
 // v187 (31/12/2026): a hora de Belém em Minhas Sessões e nas outras telas que liam a hora em UTC (#348): script.js e módulos. Da 182 à 186 são de outros ramos.
 // v188 (31/12/2026): o saldo anterior como entrada em todo centro (#339): só as telas Svelte do Financeiro. Da 182 à 187 são de outros ramos.
 // v189 (31/12/2026): a revisão do acesso avulso de 1 em 1 ano, que só avisa (#352): os textos da Conformidade, no index.html.
-const CACHE_NOME = "ieadespa-app-shell-v189";
+// v190 (31/12/2026): a reunião da Diretoria e do Conselho com quem está no cargo pela Estrutura (#227), com a #211, a #282 e a #295. Da 185 à 189 são de outros ramos.
+const CACHE_NOME = "ieadespa-app-shell-v190";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

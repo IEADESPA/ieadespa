@@ -306,6 +306,10 @@ describe("a planilha do mês (o exemplo do desenho: dezembro começa na 70.161)"
     expect(q.linhas.filter((x) => x.situacao === "pendente").length).toBe(18);
     expect(q.linhas.some((x) => x.folha >= 70151 && x.folha <= 70160)).toBe(false);
     expect(q.linhas[0]).toMatchObject({ blocoId: 2, saidaId: 4 });
+    // #211: a em branco da entrega que já voltou vem marcada (a congregação não tem mais o bloco); a que ficou para trás no bloco em curso, não
+    expect(q.linhas.filter((x) => x.situacao === "pendente").every((x) => x.voltou === true)).toBe(true);
+    expect(q.linhas.filter((x) => x.situacao !== "pendente").some((x) => "voltou" in x)).toBe(false);
+    expect("voltou" in p.linhas.find((x) => x.folha === 70166)).toBe(false);
   });
 
   test("sem nada lançado antes: começa na primeira folha do bloco", () => {

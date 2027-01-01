@@ -12,7 +12,7 @@
 //   o rateio de hoje (sem o mês a mês, como o desenho; ele, 11/12/2026).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília); instantes "AAAA-MM-DDTHH:MM" (a hora de Brasília).
 const { sql } = require("./db");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, minutoBrasilia, instanteDeBrasilia } = require("./dataBrasilia");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlocosDb");
 const { obterTrava } = require("./financeiroSeguro");
@@ -27,10 +27,8 @@ const c = (v) => L.centavosDoBanco(v) || 0;
 const dec = (centavos) => L.decimalDoBanco(centavos);
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const somarDias = (dia, n) => new Date(Date.parse(`${dia}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
-/** o instante na hora de Brasília (UTC−3, sem horário de verão): "AAAA-MM-DDTHH:MM" */
-const emBrasilia = (d) => (d ? new Date(new Date(d).getTime() - 3 * 3600000).toISOString().slice(0, 16) : null);
-/** o começo do dia de Brasília, em UTC (03h00) */
-const inicioDoDia = (dia) => new Date(`${dia}T03:00:00Z`);
+/** o começo do dia de Brasília, em UTC */
+const inicioDoDia = (dia) => instanteDeBrasilia(`${dia}T00:00`);
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const MSG_TRAVA = "Outro rateio está saindo agora. Tente de novo.";
 const numeroDe = (x) => regra.numeroDoRateio(Number(x.Ano), Number(x.Numero));
@@ -48,7 +46,7 @@ const IDS = (p) => `(SELECT CAST(value AS INT) FROM OPENJSON(@${p}))`;
 
 const candidatoDaLinha = (x) => ({
   id: Number(x.RepasseId), congregacao: x.Congregacao, mes: iso(x.Mes), periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),
-  conferidoEm: emBrasilia(x.AceitoEm), recibo: RP.numeroDoRecibo(Number(x.ReciboAno), Number(x.ReciboNumero)), parteGeral: sessentaDoRepasse(x)
+  conferidoEm: minutoBrasilia(x.AceitoEm), recibo: RP.numeroDoRecibo(Number(x.ReciboAno), Number(x.ReciboNumero)), parteGeral: sessentaDoRepasse(x)
 });
 
 /** a página 1: o período já conferido pela rota (regra.lerPeriodo) */
@@ -140,7 +138,7 @@ const linhaDoRateio = (x) => {
   return {
     id: Number(x.RateioRepasseId), repasse: Number(x.RepasseId), congregacao: x.Congregacao, mes: iso(x.Mes), periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),
     recibo: RP.numeroDoRecibo(Number(x.ReciboAno), Number(x.ReciboNumero)), ...d, convencao: d.fundo + d.dizimoPastor,
-    estornado: !!x.EstornadoEm, estornadoEm: emBrasilia(x.EstornadoEm), estornadoPor: x.EstornadoPorNome || null, motivo: x.MotivoEstorno || null
+    estornado: !!x.EstornadoEm, estornadoEm: minutoBrasilia(x.EstornadoEm), estornadoPor: x.EstornadoPorNome || null, motivo: x.MotivoEstorno || null
   };
 };
 
@@ -163,10 +161,10 @@ async function ver(pool, id) {
   const ativas = linhas.filter((x) => !x.estornado);
   return {
     sucesso: true, hoje: hojeBrasilia(),
-    rateio: { id: Number(ra.RateioId), numero: numeroDe(ra), dia: iso(ra.Dia), feitoEm: emBrasilia(ra.FeitoEm), feitoPor: ra.FeitoPorNome || null,
+    rateio: { id: Number(ra.RateioId), numero: numeroDe(ra), dia: iso(ra.Dia), feitoEm: minutoBrasilia(ra.FeitoEm), feitoPor: ra.FeitoPorNome || null,
       percentuais: { presidente: Number(ra.PctPresidente), tesouro: Number(ra.PctTesouro), convencao: Number(ra.PctConvencao), dizimoPastor: Number(ra.PctDizimoPastor) } },
     total: regra.somar(ativas), ativas: ativas.length, linhas,
-    ultimoEstorno: ue ? { rateio: Number(ue.RateioId), texto: regra.ultimoEstornoTexto({ dia: emBrasilia(ue.EstornadoEm).slice(0, 10), congregacao: ue.Congregacao,
+    ultimoEstorno: ue ? { rateio: Number(ue.RateioId), texto: regra.ultimoEstornoTexto({ dia: minutoBrasilia(ue.EstornadoEm).slice(0, 10), congregacao: ue.Congregacao,
       motivo: ue.MotivoEstorno, quem: ue.Quem || null }) } : null
   };
 }
@@ -227,9 +225,9 @@ async function daCongregacoes(pool, usuario, { congregacaoId = null, hoje: soHoj
   const linhas = r.recordset.map((x) => {
     const d = { parteGeral: c(x.ParteGeral), presidente: c(x.Presidente), dizimoPastor: c(x.DizimoPastor), tesouro: c(x.Tesouro), fundo: c(x.Fundo) };
     return { id: Number(x.RateioRepasseId), congregacao: x.Congregacao, periodo: RP.periodoTexto(iso(x.De), iso(x.Ate)),
-      conferido: (emBrasilia(x.AceitoEm) || "").slice(0, 10) || null, rateio: numeroDe(x), rateioDia: iso(x.Dia), ...d, convencao: d.fundo + d.dizimoPastor };
+      conferido: (minutoBrasilia(x.AceitoEm) || "").slice(0, 10) || null, rateio: numeroDe(x), rateioDia: iso(x.Dia), ...d, convencao: d.fundo + d.dizimoPastor };
   });
   return { sucesso: true, hoje, mes: agora, total: regra.somar(linhas), linhas };
 }
 
-module.exports = { paginaUm, ratear, ver, estornar, daCongregacoes, emBrasilia };
+module.exports = { paginaUm, ratear, ver, estornar, daCongregacoes };

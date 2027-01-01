@@ -7,8 +7,8 @@
 // de data da FASE 6 passa a perguntar o dia aqui.
 // Desde a #161 (15/12/2026), também o dia e a hora de Belém de um instante
 // gravado e o instante da hora que a tela manda: nenhum outro arquivo da api
-// refaz a conta, fora o Financeiro (shared/fin*.js, na #167); a guarda, com
-// maiúscula ou minúscula, está em __tests__/dataBrasilia.test.js.
+// refaz a conta, nem o Financeiro (#167, 28/12/2026); a guarda, com maiúscula
+// ou minúscula, está em __tests__/dataBrasilia.test.js.
 const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 const HORAS = DESLOCAMENTO_BRASILIA_MS / 3600000;
 
@@ -55,10 +55,15 @@ const HOJE_BRASILIA_SQL = `CAST(${relogioBrasiliaSql("SYSUTCDATETIME()")} AS DAT
 const diaBrasiliaSql = (coluna) => `CONVERT(varchar(10), ${relogioBrasiliaSql(coluna)}, 120)`;
 
 // O fim do acesso (Lideranca.AtivoAte) vale até o dia, inclusive, no dia de Belém, o mesmo do login (shared/sessaoLideranca.js).
-// Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157).
-function acessoVigente(apelido) {
+// Toda consulta que pergunta "o acesso ainda vale?" usa esta condição; nenhuma calcula o dia por conta própria (issue #157). `hoje`: como em cadeiraComecou.
+function acessoVigente(apelido, hoje = HOJE_BRASILIA_SQL) {
   const coluna = apelido ? `${apelido}.AtivoAte` : "AtivoAte";
-  return `(${coluna} IS NULL OR ${coluna} >= ${HOJE_BRASILIA_SQL})`;
+  return `(${coluna} IS NULL OR ${coluna} >= ${hoje})`;
 }
 
-module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, relogioBrasiliaSql, acessoVigente };
+// A cadeira num órgão (Assentos) e a vaga numa comissão (ComissaoMembros) contam a partir do dia do início, inclusive, no dia de Belém (#295). `hoje`: a
+// expressão do dia na consulta, para quem já o recebe por parâmetro. As conferências de antes de pôr alguém (o cargo ocupado, o acúmulo, o parentesco) não
+// usam esta condição: quem já foi escolhido para começar depois também impede.
+const cadeiraComecou = (apelido, hoje = HOJE_BRASILIA_SQL) => `(${apelido}.DataInicio IS NULL OR ${apelido}.DataInicio <= ${hoje})`;
+
+module.exports = { hojeBrasilia, diaBrasilia, minutoBrasilia, instanteDeBrasilia, HOJE_BRASILIA_SQL, diaBrasiliaSql, relogioBrasiliaSql, acessoVigente, cadeiraComecou };

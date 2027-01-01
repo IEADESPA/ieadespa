@@ -371,7 +371,26 @@ Cada versão parte da base da anterior (`BASE=...`):
   referência (15/12/2026): **20/20**. No código de antes (sem a parte 3), 11/17: o menor recebia o aviso às 21h e às 23h59 e o mandato andava um
   dia (início em 01/01, fim em 01/01/2029, vencido às 21h e às 23h59, encerrado em 01/01). Desde o portão de 15/12, a parte 4: quem lê a cadeira
   (a Comissão de Ética em `comissoes.js` e os caminhos na CLI em `afmDb.js`) conta o mandato que termina em 31/12 até as 23h59 e o tira à 00h00:
-  **28/28**; sem essa correção, 24/28.
+  **28/28**; sem essa correção, 24/28. Desde a #167 (28/12/2026), a parte 5: a composição da CLI e o universo do órgão (`universo.js`), do mesmo
+  jeito: **41/41**; sem essa correção, 37/41 (às 21h e às 23h59).
+- **A reunião do órgão central conta só quem é do órgão** (#282, 28/12/2026; sem migração), base `cenario-prod-membros`:
+  `e2e-282-universo-orgaos`, pelas rotas, na virada de 31/12/2027. A cadeira de início futuro só conta à 00h00 de 01/01, na CLI e no órgão; a
+  reunião do Conselho Fiscal que passou da virada aberta encerra sem falta; sem ninguém valendo, não abre e diz onde pôr os nomes; com os nomes
+  postos, a falta é só dos conselheiros; a CLI, o Colégio e a Assembleia, como estavam. **38/38**; no código de antes, 22/37.
+- **A cadeira com início no futuro não conta antes do dia** (#295, 28/12/2026; sem migração), base `cenario-prod`:
+  `e2e-295-cadeira-inicio-futuro`, na mesma virada. As comissões, o caminho na CLI, o voto do Conselho Fiscal, os Distritos, o parecer do
+  Conselho Consultivo, o Presidente, a sucessão e "Meus órgãos": quem começa em 01/01 só conta à 00h00, e quem já estava conta sempre; a vaga
+  posta às 22h conta na mesma noite; a cadeira de quem começa depois já está tomada. **63/63**; no código de
+  antes, 25 das primeiras 59.
+- **A reunião com quem está no cargo pela Estrutura** (#227, 29/12/2026; sem migração), base `cenario-prod` passada pelo executor
+  (`cenario-242`): `e2e-227-reunioes-pelos-cargos`, pelas rotas, de 30/12/2026 a 02/01/2028. A Diretoria e o Conselho Fiscal com gente só na
+  Estrutura, só em Órgãos, nos dois (uma vez), esperando a confirmação e com início futuro; o quórum, a presença, as faltas, a ata e a votação; o
+  suplente nos dois caminhos da regra; sem ninguém no cargo, não abre. **53/53**; no código de antes, 38/53. O `e2e-227-camara-e-virada` (30/12/2026) prova as correções do
+  portão: a Câmara, a Comissão de Finanças, a lista das cadeiras e "Meus órgãos" com quem está na Estrutura; o nome de 2027 com a cadeira de
+  2026 aberta; a reunião que passa da meia-noite de 31/12; a presença do suplente lançada à mão; o suplente do CEI; e a reunião relida um ano
+  depois. **47/47**; no código de antes, 15 falhas e o roteiro para no meio.
+  O `e2e-227-dirigentes` prova o dirigente e o pastor de área: a Câmara e o Colégio só depois do termo aceito, o obreiro uma vez só, e a
+  reunião pelo dia dela. O cadastro antigo fica aberto (01/01/2027): quem saiu não conta, e quem está nos dois lugares só conta com o termo. **32/32**.
 - **FASE 10, as pendências do Membros antes da produção** (#113, #114 e #118, 04/12/2026; sem migração), base `cenario-189`. O
   `e2e-107-pendencias-membros.js` prova a lista de onde se cadastra (`GET /api/pessoas?lista=congregacoes`: a secretaria local de uma congregação
   vazia recebe a dela e cadastra a primeira pessoa; área e Geral recebem as ativas do alcance, com ou sem gente; a inativa e a de outra área ficam

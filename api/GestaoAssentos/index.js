@@ -23,7 +23,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { CATALOGOS_CARGOS_POR_ORGAO, ORGAOS_INCOMPATIVEIS, ARTIGOS_VEDACAO_PARENTESCO_DIRETORIA, validarIncompatibilidadeExecutiva, cargoJaOcupado, idsDaDiretoria } = require("../shared/diretoria");
 const { existeParentescoAte2Grau } = require("../shared/parentesco");
-const { TRAVA } = require("../shared/cargosDaGeral");
+const { TRAVA, SEM_FIM, ocupantes, orgaosDosCargos } = require("../shared/cargosDaGeral");
 const { obterTrava } = require("../shared/financeiroSeguro");
 const { fecharTransacao } = require("../shared/transacao");
 const { comConflito } = require("../shared/violacaoUnica");
@@ -37,7 +37,8 @@ const SELECT_ASSENTO = `
          a.OrgaoId AS orgaoId, o.Nome AS orgaoNome, a.TipoAssento AS tipoAssento,
          a.CargoOuFuncao AS cargoOuFuncao, CONVERT(varchar(10), a.DataInicio, 120) AS dataInicio,
          CONVERT(varchar(10), a.DataTerminoPrevisao, 120) AS dataTerminoPrevisao,
-         CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.MotivoEncerramento AS motivoEncerramento
+         CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.MotivoEncerramento AS motivoEncerramento,
+         CAST(CASE WHEN m.SituacaoMembro = 'ARROLAMENTO' THEN 1 ELSE 0 END AS BIT) AS fichaACompletar   -- ainda não conta na reunião
   FROM Assentos a
   JOIN MembroReferencia m ON m.MembroId = a.MembroId
   JOIN Orgaos o ON o.OrgaoId = a.OrgaoId`;
@@ -45,8 +46,23 @@ const SELECT_ASSENTO = `
 function comSituacaoEfetiva(assento, hoje) {
   let situacaoEfetiva = "ATIVA";
   if (assento.dataFim) situacaoEfetiva = "ENCERRADA";
+  else if (assento.dataInicio && assento.dataInicio > hoje) situacaoEfetiva = "A_COMECAR";   // #295: ainda não conta
   else if (assento.dataTerminoPrevisao && assento.dataTerminoPrevisao < hoje) situacaoEfetiva = "MANDATO_VENCIDO";
   return Object.assign({}, assento, { situacaoEfetiva });
+}
+
+// #227 — quem foi posto na Diretoria ou no Conselho Fiscal pela Estrutura também ocupa a cadeira: entra na lista, sem `assentoId` (o cargo se tira na Estrutura,
+// não aqui). Os mandatos abertos que não acabaram, também o que ainda vai começar e o que espera a confirmação de quem dá os acessos.
+async function cadeirasDaEstrutura(pool, hoje, { orgaoId, membroId }) {
+  const pedirSql = () => pool.request();
+  const postos = (await ocupantes(pedirSql, { de: hoje, ate: SEM_FIM, todos: true })).filter((p) => !membroId || p.membroId === membroId);
+  if (!postos.length) return [];
+  const orgaos = await orgaosDosCargos(pedirSql);
+  return postos.filter((p) => orgaos.has(p.orgao) && (!orgaoId || orgaos.get(p.orgao).orgaoId === orgaoId)).map((p) => ({
+    assentoId: null, pelaEstrutura: true, membroId: p.membroId, nome: p.nome, orgaoId: orgaos.get(p.orgao).orgaoId, orgaoNome: orgaos.get(p.orgao).nome,
+    tipoAssento: "FUNCAO", cargoOuFuncao: p.cadeira, dataInicio: p.inicio, dataTerminoPrevisao: p.fim, dataFim: null, motivoEncerramento: null, fichaACompletar: p.fichaACompletar,
+    situacaoEfetiva: !p.confirmado ? "ESPERA_CONFIRMACAO" : p.inicio > hoje ? "A_COMECAR" : "ATIVA"
+  }));
 }
 
 // As regras da cadeira e a gravação. `executor`: o pool ou, nos órgãos de cargo fixo, a transação com a trava. { assentoId } ou { recusa: a mensagem }.
@@ -143,7 +159,10 @@ module.exports = comConflito(async function (context, req) {
     const where = condicoes.length ? `WHERE ${condicoes.join(" AND ")}` : "";
     const result = await request.query(`${SELECT_ASSENTO} ${where} ORDER BY o.Nome, m.Nome`);
     const hoje = hojeBrasilia();
-    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: result.recordset.map(a => comSituacaoEfetiva(a, hoje)) };
+    const daEstrutura = await cadeirasDaEstrutura(pool, hoje, { orgaoId: auth.idDeRota(orgaoId), membroId: auth.idDeRota(membroId) });
+    const lista = result.recordset.map(a => comSituacaoEfetiva(a, hoje)).concat(daEstrutura);
+    if (daEstrutura.length) lista.sort((a, b) => a.orgaoNome.localeCompare(b.orgaoNome, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+    context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: lista };
     return;
   }
 

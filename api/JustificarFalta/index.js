@@ -11,11 +11,7 @@ const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const afm = require("../shared/afm");
 const afmDb = require("../shared/afmDb");
-const { ehGeral } = require("../shared/escopoRotas");
-// v8.1 (revisão independente): o que tem efeito nas 3 faltas da CLI (abrir e encerrar a reunião, justificar, corrigir presença) é do nível GERAL nas permissões de reuniões
-// — antes um Dirigente (que tem "reunioes" na congregação) podia abrir e encerrar 3 reuniões da CLI em minutos e excluir todo mundo.
-const geralEmReunioes = (usuario) => ehGeral(auth.visaoDaPermissao(usuario, ["reunioes", "assembleia", "cli"]));
-const SO_GERAL_CLI = { sucesso: false, mensagem: "A reunião da CLI conta falta para as 3 faltas do Estatuto (Art. 27): só a Secretaria Geral abre, encerra, justifica e corrige presença nela." };
+const { recusaDaReuniaoGeral, recusaDaPropriaFalta } = require("../shared/reunioesDaGeral");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirAlgumaPermissao(req, context, ["reunioes", "assembleia", "cli"]);
@@ -48,14 +44,11 @@ module.exports = async function (context, req) {
   }
 
   const sessao = (await pool.request().input("id", sql.Int, sessaoId).input("m", sql.Int, membroId).query(`
-    SELECT s.TipoSessao AS tipoSessao, s.ContaFaltasCLI AS contaFaltasCLI, o.Sigla AS sigla, p.EsperadoAFM AS esperadoAFM
+    SELECT s.OrgaoLocalId AS orgaoLocalId, s.TipoSessao AS tipoSessao, s.ContaFaltasCLI AS contaFaltasCLI, o.Sigla AS sigla, p.EsperadoAFM AS esperadoAFM
     FROM Sessoes s LEFT JOIN Orgaos o ON o.OrgaoId = s.OrgaoId LEFT JOIN Presencas p ON p.SessaoId = s.SessaoId AND p.MembroId = @m WHERE s.SessaoId = @id`)).recordset[0];
   const ehCLI = !!sessao && sessao.sigla === "CLI";
-  if (ehCLI && !geralEmReunioes(usuario)) { context.res = { status: 403, body: SO_GERAL_CLI }; return; }
-  if (ehCLI && Number(membroId) === Number(usuarioId)) {
-    context.res = { status: 403, body: { sucesso: false, mensagem: "Ninguém justifica a própria falta na CLI: peça pelo Meu Painel e outra pessoa da Secretaria decide (Estatuto, Art. 27 §1º)." } };
-    return;
-  }
+  const naoE = sessao && (recusaDaReuniaoGeral(usuario, sessao) || recusaDaPropriaFalta(usuario, membroId, sessao));
+  if (naoE) { context.res = naoE; return; }
 
   let texto = motivo || null;
   let codigo = null;

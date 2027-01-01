@@ -10,6 +10,7 @@
 // Valores em centavos.
 const L = require("./finLancamentos");
 const { motivoDoEstorno } = require("./finCentros");
+const { minutoBrasilia } = require("./dataBrasilia");
 
 const SALDO_EM = "31/12/2026";
 /** o dia em que o saldo de abertura entra no extrato (o 1º do ano novo): o da virada, em shared/finLancamentos.js */
@@ -72,10 +73,9 @@ function noSistemaTexto(x) {
   return !semSaldo(x) ? `lançado em ${dm(x.lancadoEm)}` : "ainda não";
 }
 
-const DESLOCAMENTO_BRASILIA_MS = 3 * 3600 * 1000;
 /** o dia e a hora de Brasília de um instante em UTC: { dia: "2027-01-05", hora: "10h05" } */
 function diaEHora(em) {
-  const d = new Date(new Date(em).getTime() - DESLOCAMENTO_BRASILIA_MS);
-  return { dia: d.toISOString().slice(0, 10), hora: `${String(d.getUTCHours()).padStart(2, "0")}h${String(d.getUTCMinutes()).padStart(2, "0")}` };
+  const [dia, hora] = minutoBrasilia(em).split("T");
+  return { dia, hora: hora.replace(":", "h") };
 }
 module.exports = { SALDO_EM, DIA_DA_ABERTURA, semSaldo, validarLancamento, validarEstorno, situacaoTexto, numerosDaArea, nomeDoArquivo, diaEHora, noSistemaTexto };

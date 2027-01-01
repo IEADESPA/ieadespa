@@ -3,8 +3,10 @@
 // Art. 38 §3º, II (incompatibilidade com CEI/Conselho Fiscal). Reaproveita
 // Assentos (mandato via duracaoMeses já calculado — Art. 30) e o padrão de
 // prazo calculado na leitura (estatuto.diasDesde), sem tabela nova.
+const { sql } = require("./db");
 const estatuto = require("./estatuto");
 const cargosDaGeral = require("./cargosDaGeral");
+const { cadeiraComecou } = require("./dataBrasilia");
 const { existeParentescoAte2Grau } = require("./parentesco");
 
 // Art. 29 — 10 cargos de preenchimento obrigatório, 1 ocupante ativo por vez
@@ -121,18 +123,18 @@ async function cargoJaOcupado(pool, sql, orgaoIdDiretoria, cargoSigla, orgaoSigl
   return !!orgaoSigla && (await mandatosAbertos(pool, orgaoSigla)).some((x) => x.cadeira === cargoSigla);
 }
 
-// #242 — pôr alguém num cargo da Geral pela Estrutura é ocupar uma cadeira: valem as regras das cadeiras, contra os dois cadastros (as abertas em Órgãos e os
-// mandatos que se cruzam com o período de `de` a `ate`): uma pessoa por cadeira; ninguém acumula a Diretoria, o Conselho Fiscal e o CEI; e o parente até o 2º
+// #242 — pôr alguém num cargo da Geral pela Estrutura é ocupar uma cadeira: valem as regras das cadeiras, contra os dois cadastros (as abertas em Órgãos que
+// não acabam antes de `de` e os mandatos que se cruzam com o período de `de` a `ate`): uma pessoa por cadeira; ninguém acumula a Diretoria, o Conselho Fiscal e o CEI; e o parente até o 2º
 // grau de quem está na Diretoria não entra no Conselho (nem o contrário: a ordem em que os dois são postos não muda a regra). Devolve a frase da recusa, ou
 // null. Roda dentro da transação da posse, com a trava dos cargos da Geral (`pedirSql` dá um pedido novo dela).
 const ROTULO_DO_ORGAO = { DIRETORIA_EXECUTIVA: "na Diretoria", CONSELHO_FISCAL: "no Conselho Fiscal", CEI: "no Conselho de Ética e Integridade", CONSELHO_CONSULTIVO_TECNICO: "no Conselho Consultivo Técnico" };
 async function recusaDaCadeira(pedirSql, { cargo, membroId, nome, de, ate }) {
   const alvo = cargosDaGeral.doCargo(cargo);
   if (!alvo) return null;
-  const abertas = (await pedirSql().query(`
+  const abertas = (await pedirSql().input("de", sql.Date, de).query(`
     SELECT a.MembroId AS membroId, m.Nome AS nome, o.Sigla AS sigla, a.CargoOuFuncao AS cargo
     FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.DataFim IS NULL AND o.Sigla IN ('${Object.keys(ROTULO_DO_ORGAO).join("','")}')`)).recordset.map((x) => ({ ...x, membroId: Number(x.membroId) }));
+    WHERE a.DataFim IS NULL AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @de) AND o.Sigla IN ('${Object.keys(ROTULO_DO_ORGAO).join("','")}')`)).recordset.map((x) => ({ ...x, membroId: Number(x.membroId) }));
   const naCadeira = abertas.find((x) => x.sigla === alvo.orgao && x.cargo === alvo.cadeira && x.membroId !== membroId);
   if (naCadeira) return `Em Órgãos, a cadeira de ${CATALOGOS_CARGOS_POR_ORGAO[alvo.orgao][alvo.cadeira].rotulo} ainda está com ${naCadeira.nome}. Encerre a cadeira lá antes de pôr outra pessoa.`;
 
@@ -171,7 +173,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
     SELECT TOP 1 a.AssentoId AS assentoId, a.MembroId AS membroId, m.Nome AS nome,
            CONVERT(varchar(10), a.DataFim, 120) AS dataFim, a.DataFim AS dataFimRaw
     FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.OrgaoId = @orgaoId AND a.CargoOuFuncao = 'PRESIDENTE'
+    WHERE a.OrgaoId = @orgaoId AND a.CargoOuFuncao = 'PRESIDENTE' AND ${cadeiraComecou("a")}
     ORDER BY a.DataInicio DESC
   `);
   const presidente = presidenteResult.recordset[0];
@@ -184,7 +186,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
   const vicesResult = await pool.request().input("orgaoId", sql.Int, orgaoIdDiretoria).query(`
     SELECT a.CargoOuFuncao AS cargo, a.MembroId AS membroId, m.Nome AS nome
     FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
+    WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
       AND a.CargoOuFuncao IN ('VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE_PRESIDENTE_4')
   `);
   const vicesPorOrdem = [...vicesResult.recordset, ...peloMandato.filter((x) => /^VICE_/.test(x.cadeira)).map((x) => ({ cargo: x.cadeira, membroId: x.membroId, nome: x.nome }))]
@@ -197,7 +199,7 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
     const ceiResult = await pool.request().input("orgaoId", sql.Int, orgaoIdCEI).query(`
       SELECT TOP 1 a.MembroId AS membroId, m.Nome AS nome
       FROM Assentos a JOIN MembroReferencia m ON m.MembroId = a.MembroId
-      WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL
+      WHERE a.OrgaoId = @orgaoId AND a.DataFim IS NULL AND ${cadeiraComecou("a")}
       ORDER BY a.DataInicio
     `);
     interino = ceiResult.recordset[0] || null;
@@ -227,11 +229,14 @@ async function calcularSucessaoPresidencial(pool, sql, orgaoIdDiretoria, orgaoId
 // só o próprio Presidente pode tomar.
 async function ehPresidenteAtual(pool, sql, membroId) {
   const daEstrutura = await cargosDaGeral.ocupantes(() => pool.request(), { orgao: cargosDaGeral.DIRETORIA });
-  if (daEstrutura.some((x) => x.cadeira === "PRESIDENTE" && x.membroId === Number(membroId))) return true;
+  // com um Presidente pela Estrutura, é só ele: a cadeira do anterior pode continuar aberta em Órgãos depois do fim do mandato
+  const posto = daEstrutura.find((x) => x.cadeira === "PRESIDENTE");
+  if (posto) return posto.membroId === Number(membroId);
   const orgao = await pool.request().query(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'DIRETORIA_EXECUTIVA'`);
   if (!orgao.recordset[0]) return false;
   const result = await pool.request().input("orgaoId", sql.Int, orgao.recordset[0].OrgaoId).input("membroId", sql.Int, membroId).query(`
     SELECT TOP 1 AssentoId FROM Assentos WHERE OrgaoId = @orgaoId AND CargoOuFuncao = 'PRESIDENTE' AND MembroId = @membroId AND DataFim IS NULL
+      AND ${cadeiraComecou("Assentos")}
   `);
   return result.recordset.length > 0;
 }

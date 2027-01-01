@@ -34,7 +34,7 @@ async function carregarPainelPessoal(matricula) {
 
   const orgaosContainer = document.getElementById("cartaoMeusOrgaos");
   orgaosContainer.innerHTML = (data.assentos && data.assentos.length)
-    ? `<div class="cartao-perfil"><p class="linha-perfil"><strong>Meus órgãos:</strong> ${data.assentos.map(a => `${escaparHtmlEbd(a.orgao)}${a.cargoOuFuncao ? " — " + escaparHtmlEbd(a.cargoOuFuncao) : ""}`).join(" · ")}</p></div>`
+    ? `<div class="cartao-perfil"><p class="linha-perfil"><strong>Meus órgãos:</strong> ${data.assentos.map(a => `${escaparHtmlEbd(a.orgao)}${a.cargoOuFuncao ? " — " + escaparHtmlEbd(a.cargoOuFuncao) : ""}${a.aComecar ? ` (a partir de ${escaparHtmlEbd(formatarDataEbd(a.dataInicio))})` : ""}`).join(" · ")}</p></div>`
     : "";
 
   const r = data.resumo;

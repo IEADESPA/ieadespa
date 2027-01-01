@@ -388,9 +388,9 @@ if (typeof describe === "function") {
         expect(codigo.slice(i, i + 900)).toContain('jsonDaTela(res, c, "objeto")');
       }
     });
-    test("service-worker: cache novo (v189, a revisão do acesso de 1 em 1 ano, #352; antes, a v188, o saldo anterior como entrada em todo centro, #339, a v187, a hora de Belém em Minhas Sessões, #348, a v186, a ordem da pesquisa do cargo, #335, a v184, #330, os Totais da área, a v183, a Fila de cadastros com o descarte de vários do site, #338, a v182, a exclusão da ficha, #341, a v181, o bloco pela metade na entrega, #316, e a saída do Excluir congregação, #333, a v178, a importação com a situação e o endereço, #340, a v175, sem a tela dos Saldos de abertura, e a v173, o pacote de 30/12: #326, #329, #332, #333, #334, #325, #319, #317, #313, #316, #323, #327, #328 e #322), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v190, a reunião da Diretoria e do Conselho com quem está no cargo pela Estrutura, #227; antes, a v189, a revisão do acesso de 1 em 1 ano, #352, a v188, o saldo anterior como entrada em todo centro, #339, a v187, a hora de Belém em Minhas Sessões, #348, a v186, a ordem da pesquisa do cargo, #335, a v184, #330, os Totais da área, a v183, a Fila de cadastros com o descarte de vários do site, #338, a v182, a exclusão da ficha, #341, a v181, o bloco pela metade na entrega, #316, e a saída do Excluir congregação, #333, a v178, a importação com a situação e o endereço, #340, a v175, sem a tela dos Saldos de abertura, e a v173, o pacote de 30/12: #326, #329, #332, #333, #334, #325, #319, #317, #313, #316, #323, #327, #328 e #322), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
-      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v189";/);
+      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v190";/);
       expect(sw).not.toMatch(/"\/svelte\//);
       const casca = JSON.parse(/const ARQUIVOS_SHELL = (\[[^\]]*\]);/.exec(sw)[1]);
       expect(casca).toEqual(expect.arrayContaining(["/index.html", "/eventos.js", "/script.js", "/style.css", ...MODULOS.map(m => "/" + m)]));

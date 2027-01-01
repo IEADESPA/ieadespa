@@ -5,7 +5,7 @@ const { desfazerTransacao } = require("./transacao");
 const ev = require("./entidadesVinculadas");
 const { registrarAuditoria, registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, cadeiraComecou } = require("./dataBrasilia");
 const { existeParentescoAte2Grau } = require("./parentesco");
 const { ehPresidenteAtual } = require("./diretoria");
 
@@ -904,7 +904,8 @@ async function verificacaoConselhoFiscal(pool, { prestacaoId, dados, por, hoje =
   // Trava 9-A — quem registra a verificação é um conselheiro com assento vigente no Conselho Fiscal (a mesma régua do balanço do Distrito, v9.3)
   const conselheiro = await pool.request().input("m", sql.Int, por).input("h", sql.Date, hoje).query(`
     SELECT TOP 1 1 AS ok FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.MembroId = @m AND a.DataFim IS NULL AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)`);
+    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.MembroId = @m AND a.DataFim IS NULL AND ${cadeiraComecou("a", "@h")}
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)`);
   if (!conselheiro.recordset.length) return { sucesso: false, proibido: true, mensagem: "A verificação anual é do Conselho Fiscal (Estatuto, Art. 66 §3º): quem registra precisa ter assento vigente nele." };
   const resultado = typeof dados.resultado === "string" ? dados.resultado.trim().toUpperCase() : "";
   if (!ev.RESULTADOS_CF[resultado]) return { sucesso: false, mensagem: "Informe o resultado da verificação do Conselho Fiscal." };

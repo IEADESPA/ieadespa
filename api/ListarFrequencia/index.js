@@ -7,7 +7,7 @@
 const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const estatuto = require("../shared/estatuto");
-const { universoDoOrgao } = require("../shared/universo");
+const { quorumDaReuniao } = require("../shared/universo");
 
 module.exports = async function (context, req) {
   const usuario = auth.exigirAlgumaPermissao(req, context, ["reunioes", "assembleia", "cli"]);
@@ -59,10 +59,13 @@ module.exports = async function (context, req) {
   const orgao = orgaoResult.recordset[0] || null;
   sessao.orgaoSigla = orgao ? orgao.sigla : null;   // v8.1 — a tela usa o catálogo de justificativa nas reuniões da CLI
 
-  const universo = await universoDoOrgao(pool, orgao);
-  const totalAtivos = universo.length;
   // v8.1 (revisão): na Sessão Magna a turma da Academia também bate ponto; o quórum da CLI conta só quem a CLI esperava (EsperadoCLI; nulo = reunião antiga ou outro órgão)
-  const totalPresentesGeral = presencasResult.recordset.filter(f => f.presente && f.esperadoCLI !== false).length;
+  const contagem = await quorumDaReuniao(pool, orgao, { status: sessao.status, dia: sessao.dataSessao, presencas: presencasResult.recordset });
+  const totalAtivos = contagem.esperados, totalPresentesGeral = contagem.presentes;
+  // #227 — o suplente não leva falta: a linha dele vai marcada, e o que não registrou a presença vai à parte, para a Secretaria lançar se ele veio
+  const idsSuplentes = new Set(contagem.suplentes.map(s => s.membroId)), comRegistro = new Set(presencasResult.recordset.map(p => Number(p.membroId)));
+  for (const item of frequencia) if (idsSuplentes.has(Number(item.membroId))) item.suplente = true;
+  const suplentes = contagem.suplentes.filter(s => s.podeVir && !comRegistro.has(s.membroId) && auth.estaNoEscopo(usuario, s.congregacao)).map(s => ({ membroId: s.membroId, nome: s.nome }));
   const percentualPresenca = totalAtivos > 0 ? Math.round((totalPresentesGeral / totalAtivos) * 100) : 0;
 
   // v2.2 — o quórum aplicável agora vem do QuorumTipo gravado na própria sessão
@@ -103,6 +106,6 @@ module.exports = async function (context, req) {
   context.res = {
     status: 200,
     headers: { "Content-Type": "application/json" },
-    body: { sucesso: true, sessao, frequencia, quorum }
+    body: { sucesso: true, sessao, frequencia, suplentes, quorum }
   };
 };

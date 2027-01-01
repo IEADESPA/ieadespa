@@ -6,6 +6,7 @@
 // trilha registra o ato de qualquer jeito).
 const { sql } = require("./db");
 const cargosDaGeral = require("./cargosDaGeral");
+const { cadeiraComecou } = require("./dataBrasilia");
 
 const CATEGORIA = "ADMINISTRACAO";
 const VICES = "'VICE_PRESIDENTE_1','VICE_PRESIDENTE_2','VICE_PRESIDENTE_3','VICE_PRESIDENTE_4'";
@@ -17,7 +18,7 @@ async function destinatarios(pool, alvoMembroId) {
     .filter((x) => /^VICE_/.test(x.cadeira) && x.membroId !== Number(alvoMembroId));
   const emOrgaos = (await pool.request().input("alvo", sql.Int, alvoMembroId).query(`SELECT TOP 1 a.MembroId, a.CargoOuFuncao FROM Assentos a
     JOIN MembroReferencia m ON m.MembroId = a.MembroId
-    WHERE a.DataFim IS NULL AND a.CargoOuFuncao IN (${VICES}) AND m.Status = 'ATIVO' AND a.MembroId <> @alvo
+    WHERE a.DataFim IS NULL AND ${cadeiraComecou("a")} AND a.CargoOuFuncao IN (${VICES}) AND m.Status = 'ATIVO' AND a.MembroId <> @alvo
     ORDER BY a.CargoOuFuncao`)).recordset[0];
   const vices = [...daEstrutura, ...(emOrgaos ? [{ membroId: emOrgaos.MembroId, cadeira: emOrgaos.CargoOuFuncao }] : [])].sort((a, b) => String(a.cadeira).localeCompare(String(b.cadeira)));
   return vices.length ? [vices[0].membroId] : [];

@@ -10,7 +10,7 @@ const { desfazerTransacao } = require("./transacao");
 const di = require("./distritos");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { violouUnicidade } = require("./violacaoUnica");
-const { hojeBrasilia } = require("./dataBrasilia");
+const { hojeBrasilia, cadeiraComecou } = require("./dataBrasilia");
 const { membrosSobDisciplina } = require("./disciplina");
 const { membroEmComunhao } = require("./estatuto");
 const { lerReuniao, reunioesEncerradas } = require("./entidadesVinculadasDb");
@@ -59,7 +59,8 @@ async function distritosDoMembro(pool, membroId, hoje) {
 async function ehDoNIF(pool, membroId, hoje) {
   const r = await pool.request().input("m", sql.Int, membroId).input("h", sql.Date, hoje).query(`
     SELECT TOP 1 1 AS ok FROM Assentos a JOIN Orgaos o ON o.OrgaoId = a.OrgaoId
-    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.MembroId = @m AND a.DataFim IS NULL AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)`);
+    WHERE o.Sigla = N'CONSELHO_FISCAL' AND a.MembroId = @m AND a.DataFim IS NULL AND ${cadeiraComecou("a", "@h")}
+      AND (a.DataTerminoPrevisao IS NULL OR a.DataTerminoPrevisao >= @h)`);
   return r.recordset.length > 0;
 }
 async function montarAlcance(pool, { membroId, geral, hoje = hojeBrasilia() }) {

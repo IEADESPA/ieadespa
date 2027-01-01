@@ -121,3 +121,8 @@
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
+| 29/12/2026 | #227 | Só o pedaço das reuniões: a Diretoria e o Conselho Fiscal contam quem está no cargo pela Estrutura; publica depois da abertura (a #227 inteira foi estimada em 8 h) | — | ~0,4 | — |
+| 28/12/2026 | #282 | A reunião conta só quem é do órgão naquele dia (com o portão de 30/12, junto da #227); entra com ela | 2,0 | ~0,3 | −1,7 |
+| 30/12/2026 | #227 | As correções do portão: a Câmara, a Comissão de Finanças, as cadeiras e a reunião pelo dia dela | — | ~1,0 | — |
+| 30/12/2026 | #227 | O dirigente posto pela Estrutura entra na Câmara e no Colégio de Dirigentes com o termo aceito | — | ~0,4 | — |
+| 01/01/2027 | #227 | Os acertos do portão: quem saiu, o termo com o acesso antigo, a ficha a completar e Meus órgãos (sem a espera do banco de teste) | — | ~1,5 | — |

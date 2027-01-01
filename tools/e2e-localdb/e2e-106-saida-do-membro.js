@@ -24,6 +24,7 @@ async function limpar() {
   await q(`DELETE FROM SaidasDoRol WHERE MembroId IN (${lista}) AND JuntoComSaidaId IS NOT NULL;
            DELETE FROM SaidasDoRol WHERE MembroId IN (${lista});
            DELETE FROM CartasTransito WHERE MembroId IN (${lista});
+           DELETE FROM Notificacoes WHERE DestinatarioMembroId IN (${lista});
            DELETE FROM ApresentacoesCrianca WHERE MembroIdPai IN (${lista}) OR MembroIdMae IN (${lista});
            DELETE FROM VinculosFamiliares WHERE MembroId IN (${lista}) OR MembroParenteId IN (${lista});
            DELETE FROM Lideranca WHERE MembroId IN (${lista});

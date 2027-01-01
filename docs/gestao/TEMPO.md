@@ -121,3 +121,4 @@
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
+| 01/01/2027 | #78 | A saída do rol inteira: a carta, o abandono, o falecimento, o que fica guardado, o apagamento automático, a volta e as provas (~6,5 h até 23/12, ~1,5 h em 28/12, ~1 h em 31/12 e ~2 h em 01/01, pelas horas dos commits, com a espera do banco de teste; falta o portão) | 16,0 | ~11,0 | −5,0 |

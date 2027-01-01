@@ -6,6 +6,7 @@
 //  - o ponto de culto guarda o bairro (da lista), o dia e a hora, o responsável e o endereço da casa (só a liderança vê).
 // O banco em shared/estruturaIgrejasDb.js; a rota em api/EstruturaIgrejas.
 const { dataValida } = require("./estrutura");
+const { validarEndereco } = require("./estruturaAgenda");
 const { numeroDe } = require("./ordemCongregacoes");
 
 // o id vai a uma coluna INT do banco: maior que 2.147.483.647 é recusado aqui (no banco, viraria erro 500)
@@ -121,6 +122,25 @@ function conferirFechamento({ id, recebe, fechaTambem = null, vaiReceber = null 
   return null;
 }
 
+/** reabrir a fechada (#277): a área, o endereço (a mesma regra da ficha), o ponto de culto de onde vem (opcional), o motivo e a data, do dia em que fechou
+ *  até hoje (reabrir vale na hora) */
+function validarReabrir(corpo, { hoje, fechadaEm, areaAte = null }) {
+  const areaId = inteiro(corpo.areaId);
+  if (!areaId) return recusa("Escolha a área da congregação.");
+  const em = corpo.em;
+  // a inativa sem a data do fechamento: a partir do dia em que a área de antes acabou (`areaAte`), para o histórico não ter duas áreas no mesmo período
+  if (!dataValida(em) || em < (fechadaEm || areaAte || "1900-01-01") || em > hoje) {
+    return recusa(fechadaEm ? `A data vai do dia em que fechou (${dataBr(fechadaEm)}) até hoje.`
+      : areaAte ? `A data vai do último dia dela na área de antes (${dataBr(areaAte)}) até hoje.` : "A data vai até hoje.");
+  }
+  const e = validarEndereco({ endereco: corpo.endereco, bairroId: corpo.bairroId });
+  if (e.erro) return recusa(e.erro);
+  if (!opcional(corpo.pontoId) && !inteiro(corpo.pontoId)) return recusa("Escolha o ponto de culto da lista.");
+  const motivo = texto(corpo.motivo);
+  if (!motivo || motivo.length > 300 || CONTROLE.test(corpo.motivo)) return recusa("Escreva o motivo (até 300 letras).");
+  return { ok: true, dados: { areaId, em, endereco: e.endereco, bairroId: e.bairroId, pontoId: inteiro(corpo.pontoId), motivo } };
+}
+
 /** o nome que o histórico e o dinheiro de antes guardam: "Monte Sião (nº 12, fechada em 28/02/2027)" */
 function nomeDoPassado({ nome, numero, fechadaEm }) {
   if (!fechadaEm) return nome;
@@ -168,4 +188,4 @@ function trocaMarcada(pastores, hoje) {
     proximo: { membroId: proximo.membroId, nome: proximo.nome, desde: proximo.inicio } };
 }
 
-module.exports = { numeroDaCongregacao, numeroDoNome, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, validarMudanca, validarJuntar, nomeDoPassado, somaDias, dataBr };
+module.exports = { numeroDaCongregacao, numeroDoNome, nomeSemNumero, semMarcaDeSaida, conferirFechamento, validarAreaNova, validarTroca, planoDaTroca, trocaMarcada, proximoNumero, slugDe, lerCepENumero, validarNova, validarPonto, validarMudanca, validarJuntar, validarReabrir, nomeDoPassado, somaDias, dataBr };

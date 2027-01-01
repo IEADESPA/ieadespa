@@ -65,7 +65,7 @@
     { icone: "pessoas", texto: secretaria ? "Ninguém muda de departamento: a secretaria cuida de um serviço." : "Cada pessoa vai para o departamento da idade dela. Ninguém fica em dois." },
     { icone: "dinheiro", texto: `No Financeiro, ${secretaria ? "ela ganha o centro de custo dela" : "ele ganha o centro de custo dele"}, com saldo zero.` },
     { icone: "relogio", texto: "O porquê fica guardado, com a data e quem criou." },
-    { icone: "pasta", texto: "Enquanto não tiver ninguém, dá para excluir." }
+    { icone: "pasta", texto: "Criou por engano? Enquanto não tiver líder nem relatório, dá para excluir, e as pessoas voltam." }
   ]);
 </script>
 

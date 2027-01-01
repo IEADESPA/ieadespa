@@ -6,6 +6,7 @@
   import { nav, ir } from "./estado.svelte";
   import CriarDepartamento from "./telas/CriarDepartamento.svelte";
   import Departamentos from "./telas/Departamentos.svelte";
+  import ExcluirDepartamento from "./telas/ExcluirDepartamento.svelte";
   import VinculosFamilia from "./telas/VinculosFamilia.svelte";
 
   const p = ponte();
@@ -14,6 +15,7 @@
   $effect(() => {
     const raiz = [{ rotulo: "Configurações" }, { rotulo: "Listas do sistema" }], sair = () => p.sairDoModulo();
     if (nav.tela === "criar") p.trilha([...raiz, { rotulo: "Departamentos", ir: lista }, { rotulo: "Criar outro" }], "Criar outro", lista);
+    else if (nav.tela === "excluir") p.trilha([...raiz, { rotulo: "Departamentos", ir: lista }, { rotulo: "Excluir" }], "Excluir", lista);
     else if (nav.tela === "departamentos") p.trilha([...raiz, { rotulo: "Departamentos" }], "Departamentos", sair);
     else p.trilha([...raiz, { rotulo: "Vínculos de família" }], "Vínculos de família", sair);
   });
@@ -23,6 +25,7 @@
   {#key nav.tela}
     <div class="tela">
       {#if nav.tela === "criar"}<CriarDepartamento celular={tela.celular} />
+      {:else if nav.tela === "excluir"}<ExcluirDepartamento celular={tela.celular} />
       {:else if nav.tela === "departamentos"}<Departamentos celular={tela.celular} />
       {:else}<VinculosFamilia celular={tela.celular} />{/if}
     </div>

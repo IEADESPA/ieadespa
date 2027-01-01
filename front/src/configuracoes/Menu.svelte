@@ -10,5 +10,5 @@
   ] }];
 </script>
 
-<MenuModulo rotulo="Menu das Configurações" chaveGuardada="ieadespaConfiguracoesGruposFechados" {grupos} ativo={nav.tela === "criar" ? "departamentos" : nav.tela}
+<MenuModulo rotulo="Menu das Configurações" chaveGuardada="ieadespaConfiguracoesGruposFechados" {grupos} ativo={nav.tela === "criar" || nav.tela === "excluir" ? "departamentos" : nav.tela}
   onescolher={(k) => { ir(k); ponte().fecharGavetaCelular(); }} />

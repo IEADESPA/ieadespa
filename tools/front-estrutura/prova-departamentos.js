@@ -39,7 +39,7 @@ function porNivel(estado, q) {
 function responder(estado, metodo, u, corpo) {
   const p = u.pathname.replace(/^\/api/, ""), json = (c, status = 200) => { estado.pedidos.push({ metodo, caminho: p, busca: decodeURIComponent(u.search), corpo }); return { status, corpo: c }; };
   if (p === "/departamentos-igreja") {
-    const criado = { id: 9, nome: "União de Adolescentes", sigla: "União de Adolescentes", curto: "União de Adolescentes", tipo: "DEPARTAMENTO", quem: "de 12 a 17 anos", pessoas: 0, lider: null, cargo: "Líder geral", podeExcluir: true };
+    const criado = { id: 9, nome: "União de Adolescentes", sigla: "União de Adolescentes", curto: "União de Adolescentes", tipo: "DEPARTAMENTO", quem: "de 12 a 17 anos", pessoas: 268, lider: null, cargo: "Líder geral", podeExcluir: true };
     return json({ sucesso: true, departamentos: [...DEPS.map((d) => ({ ...curta(d), sigla: d.sigla, quem: d.quem, pessoas: d.pessoas, lider: d.lider, cargo: chefe(d, "geral"), podeExcluir: false })), ...(estado.criado ? [criado] : [])] });
   }
   if (p === "/departamentos-igreja/previa") {
@@ -50,7 +50,12 @@ function responder(estado, metodo, u, corpo) {
     if (/casais/i.test(corpo.nome)) return json({ sucesso: false, mensagem: "Casais, coral, louvor, banda e coreografia são \"Equipes\", não departamento nem secretaria." }, 400);
     estado.criado = true; return json({ sucesso: true, id: 9, nome: corpo.nome, passaram: 268 }, 201);
   }
-  if (p === "/departamentos-igreja/excluir/9") { estado.criado = false; return json({ sucesso: true }); }
+  if (p === "/departamentos-igreja/previa-excluir/9") return json({ sucesso: true, nome: "União de Adolescentes", tipo: "DEPARTAMENTO", total: 268, semDepartamento: 3,
+    destinos: [{ nome: "União de Crianças", curto: "Crianças", pessoas: 4 }, { nome: "União de Mocidade", curto: "Mocidade", pessoas: 261 }], voltam: [{ nome: "União de Mocidade", curto: "Mocidade", fica: "de 12 a 30 anos" }] });
+  if (p === "/departamentos-igreja/excluir/9") {
+    if (String(corpo.porQue || "").length < 10) return json({ sucesso: false, mensagem: "Escreva por que excluir, com 10 a 500 letras (fica guardado)." }, 400);
+    estado.criado = false; return json({ sucesso: true, nome: "União de Adolescentes", voltaram: 268 });
+  }
   if (p === "/vinculos-tipos") return json({ sucesso: true, tipos: [] });   // a primeira tela de Configurações
   if (p === "/estrutura/departamentos") return estado.falha ? json({ sucesso: false, mensagem: "Não encontrado." }, 404) : json({ sucesso: true, ...porNivel(estado, u.searchParams) });
   return base.responder(estado, metodo, u, corpo);
@@ -135,7 +140,7 @@ async function criar(largura) {
   tem(t, rot, "De 12 a 17 anos já é da Mocidade.", ...(cel ? ["268 pessoas mudariam de departamento.", "Departamento é sempre por idade. Para casais, coral ou banda, use “Equipes”."]
     : ["Se criar, 268 pessoas saem da União de Mocidade e passam para o novo. A Mocidade fica de 18 a 30 anos.", "Criar outro departamento ou secretaria", "só a Secretaria Geral · 04/10/2026", "“Departamento de casais”?", "fica guardado",
       "Se for secretaria, no lugar da idade o sistema pergunta: “Que serviço ela vai fazer?”"]),
-  "O que acontece se criar", "Cada pessoa vai para o departamento da idade dela. Ninguém fica em dois.", "No Financeiro, ele ganha o centro de custo dele, com saldo zero.", "O porquê fica guardado, com a data e quem criou.", "Enquanto não tiver ninguém, dá para excluir.");
+  "O que acontece se criar", "Cada pessoa vai para o departamento da idade dela. Ninguém fica em dois.", "No Financeiro, ele ganha o centro de custo dele, com saldo zero.", "O porquê fica guardado, com a data e quem criou.", "Criou por engano? Enquanto não tiver líder nem relatório, dá para excluir, e as pessoas voltam.");
   ok(await s.page.evaluate(() => !!document.getElementById("depQuem").offsetParent), `${rot}: "Para quem" aparece`);
   await s.page.evaluate(() => { document.activeElement.blur(); document.querySelector(".conteudo").scrollTop = 0; });
   await foto(s, "construido-novo");
@@ -163,9 +168,17 @@ async function criar(largura) {
   ok(t.includes("União de Adolescentes") && t.includes("Excluir"), `${rot}: volta à lista, com o novo e o Excluir`, t.slice(0, 300));
   await foto(s, "construido-lista-com-novo");
   await clicar(s.page, `${CONF} button`, "Excluir");
-  ok(s.estado.criado && (await visivel(s.page, `${CONF} button`, "Excluir mesmo?")), `${rot}: o 1º toque pergunta`);
-  await clicar(s.page, `${CONF} button`, "Excluir mesmo?"); await pausa(300);
-  ok(!(await texto(s.page, CONF)).includes("União de Adolescentes"), `${rot}: o 2º toque exclui`);
+  await pausa(300); await calmo(s.page);
+  t = await texto(s.page, CONF);
+  tem(t, rot, "Excluir União de Adolescentes", "União de Crianças", "4 pessoas", "União de Mocidade volta a ser de 12 a 30 anos 261 pessoas", "Sem departamento falta a data de nascimento ou o sexo na ficha 3 pessoas",
+    "Cada pessoa volta para o departamento da idade dela.", "O centro de custo dele sai do Financeiro.", "O porquê fica guardado, com a data e quem excluiu.");
+  await foto(s, "construido-excluir");
+  await clicar(s.page, `${CONF} button`, "Excluir e devolver as pessoas"); await pausa(300);
+  ok(s.estado.criado && (await texto(s.page, CONF)).includes("Escreva por que excluir"), `${rot}: sem o porquê, não exclui e diz`);
+  await s.page.type("#depPorQueExcluir", "Foi criado por engano, de mentira.");
+  await clicar(s.page, `${CONF} button`, "Excluir e devolver as pessoas"); await pausa(400);
+  t = await texto(s.page, CONF);
+  ok(!s.estado.criado && t.includes("União de Mocidade") && !t.includes("União de Adolescentes"), `${rot}: exclui e volta à lista, sem ele`, t.slice(0, 300));
   await acabar(s, rot, CONF);
 }
 async function aGeral(largura) {

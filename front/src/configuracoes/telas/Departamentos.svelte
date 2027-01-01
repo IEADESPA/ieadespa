@@ -1,6 +1,6 @@
 <!-- OS DEPARTAMENTOS E AS SECRETARIAS (r41-deptos "lista", aprovada em 22/12/2026): os departamentos, por idade, e as secretarias, por serviço, com as pessoas de
      cada um e quem lidera na Geral. "Abrir ›" leva à Estrutura, onde se põe quem lidera (a resposta dele: é lá que a pessoa aceita o termo). O que se criou pela
-     tela tem "Excluir" enquanto ninguém o usa (o aviso do "Criar outro"). -->
+     tela tem "Excluir" enquanto não tem história (líder, quem serve, relatório, dinheiro); as pessoas voltam (ExcluirDepartamento.svelte). -->
 <script lang="ts">
   import Botao from "../../comum/Botao.svelte";
   import Cabecalho from "../../comum/Cabecalho.svelte";
@@ -35,23 +35,10 @@
   ]);
   const abrir = (d: Dep) => ponte().abrirEstrutura?.({ tela: "departamentos", departamentoId: d.id });
 
-  // o 1º toque pergunta, o 2º exclui
-  let perguntando = $state<number | null>(null);
-  let enviando = $state(false);
-  async function excluir(d: Dep) {
-    if (perguntando !== d.id) { perguntando = d.id; return; }
-    if (enviando) return;
-    enviando = true;
-    const r = await pedir(`/departamentos-igreja/excluir/${d.id}`, { metodo: "POST" });
-    enviando = false; perguntando = null;
-    if (r.ok) ponte().avisar(`${d.nome}: excluído.`, "sucesso");
-    else if (!r.jaAvisado) ponte().avisar(r.mensagem, "erro");
-    await ler();
-  }
 </script>
 
 {#snippet tirar(d: Dep)}
-  {#if d.podeExcluir}<Mais onclick={() => void excluir(d)} rotulo={`Excluir ${d.nome}`}>{perguntando === d.id ? "Excluir mesmo?" : "Excluir"}</Mais>{/if}
+  {#if d.podeExcluir}<Mais onclick={() => ir("excluir", d.id)} rotulo={`Excluir ${d.nome}`}>Excluir</Mais>{/if}
 {/snippet}
 
 {#if !celular}

@@ -71,6 +71,19 @@ describe("a recusa e o Excluir dizem a verdade", () => {
     expect(await recusa(12, 30, null)).toMatch(/sem ninguém/);
     expect(await recusa(40, 50, "F")).toMatch(/União de Senhoras é mulheres, de 31 anos em diante e ficaria sem ninguém ou partida/);
   });
+  test("as pessoas da ficha não seguram o Excluir: a pergunta ao banco deixa a ficha de fora", async () => {
+    const perguntas = [], b = banco();
+    await D.listar({ request: () => { const r = b.request(), q = r.query; r.query = (t) => { perguntas.push(t); return q(t); }; return r; } }, "2027-02-28");
+    expect(perguntas.find((t) => /sys\.foreign_keys/.test(t))).toMatch(/NOT IN \([^;]*dbo\.MembroReferencia/);
+  });
+  test("a prévia do excluir: para onde vai cada um, quem fica sem, e a faixa com que o outro volta", async () => {
+    const criado = { DepartamentoId: 9, Sigla: "ADOL", Nome: "União de Adolescentes", Tipo: "DEPARTAMENTO", IdadeDe: 12, IdadeAte: 17, Sexo: null, CriadoEm: "2027-01-01" }, linhas = [...LINHAS.slice(0, 4), criado];
+    const com9 = (usos = []) => ({ request: () => { const r = { input: () => r, query: async (t) => ({ recordset: /AS N FROM MembroReferencia m CROSS APPLY/.test(t) ? [{ DepartamentoId: 2, N: 261 }, { DepartamentoId: null, N: 3 }]
+      : /UPDLOCK/.test(t) ? [criado] : /sys\.foreign_keys/.test(t) ? usos : /FROM Departamentos/.test(t) ? linhas : [] }) }; return r; } });
+    expect((await D.previaDeExcluir(com9(), 9, "2027-02-28")).body).toEqual({ sucesso: true, nome: "União de Adolescentes", tipo: "DEPARTAMENTO", total: 264, semDepartamento: 3,
+      destinos: [{ nome: "União de Mocidade", curto: "Mocidade", pessoas: 261 }], voltam: [{ nome: "União de Mocidade", curto: "Mocidade", fica: "de 12 a 30 anos" }] });
+    expect(await D.previaDeExcluir(com9([{ DepartamentoId: 9 }]), 9, "2027-02-28")).toMatchObject({ status: 409, body: { mensagem: expect.stringMatching(/já tem líder, quem serve, relatório ou dinheiro/) } });
+  });
   test("o Excluir só aparece quando nada no banco aponta para o criado, mesmo que a contagem dê zero", async () => {
     const da = async (usos) => (await D.listar(banco(usos), "2027-02-28")).find((d) => d.id === 9);
     expect(await da([])).toMatchObject({ pessoas: 0, podeExcluir: true });
@@ -89,7 +102,7 @@ describe("a rota e a migração", () => {
     };
   })();
   test("sem entrar, 401; a congregação e a área, 403, sem ir ao banco", async () => {
-    for (const [m, a] of [["GET", undefined], ["GET", "previa"], ["POST", "criar"], ["POST", "excluir"]]) {
+    for (const [m, a] of [["GET", undefined], ["GET", "previa"], ["GET", "previa-excluir"], ["POST", "criar"], ["POST", "excluir"]]) {
       expect((await chamar(null, m, a)).status).toBe(401);
       expect((await chamar(tokenDe("CONGREGACAO", ["Vila Nova"]), m, a)).status).toBe(403);
       expect((await chamar(tokenDe("AREA", ["Vila Nova", "Betel"]), m, a)).status).toBe(403);
@@ -100,6 +113,8 @@ describe("a rota e a migração", () => {
     expect((await chamar(t, "GET", "previa", { query: { de: "12' OR 1=1", ate: "17" } })).status).toBe(400);
     expect((await chamar(t, "POST", "criar", { body: { tipo: "DEPARTAMENTO" } })).status).toBe(400);
     expect((await chamar(t, "POST", "excluir", { binding: { id: "8;DROP" } })).status).toBe(400);
+    for (const porQue of [undefined, "engano", "x".repeat(501), {}, ["por engano mesmo"]]) expect((await chamar(t, "POST", "excluir", { binding: { id: "9" }, body: { porQue } })).status).toBe(400);
+    expect((await chamar(t, "GET", "previa-excluir", { binding: { id: "9 OR 1=1" } })).status).toBe(400);
     expect((await chamar(t, "GET", "criar")).status).toBe(404);
   });
   test("a 233: as idades da resposta dele, uma vez só, com a volta escrita", () => {

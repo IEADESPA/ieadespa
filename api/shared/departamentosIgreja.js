@@ -1,5 +1,6 @@
 // shared/departamentosIgreja.js (#244, 28/12/2026; rodada 41, r41-deptos) — OS DEPARTAMENTOS E AS SECRETARIAS DA IGREJA: a lista de Configurações e o "Criar outro",
-// só para a Secretaria Geral. Os 8 vêm da Igreja e não se excluem; o criado pela tela (CriadoEm preenchido), só enquanto ninguém o usa.
+// só para a Secretaria Geral. Os 8 vêm da Igreja e não se excluem; o criado pela tela (CriadoEm preenchido), só enquanto não tem história (líder, quem serve,
+// relatório, dinheiro). As pessoas da ficha não seguram: voltam ao departamento da idade (decisão dele de 30/12/2026).
 // Quem lidera cada um se põe na Estrutura (shared/estruturaDepartamentosDb.js). De quem é cada pessoa: shared/departamentoDaIdade.js.
 const { sql } = require("./db");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
@@ -11,7 +12,7 @@ const daIdade = require("./departamentoDaIdade");
 const { criarDoDepartamento } = require("./finCentrosDb");
 
 const TIPOS = "(N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA')";
-const TRAVA = "departamentos-da-igreja";   // criar e mudar o nome (Catálogos), um de cada vez
+const { TRAVA } = daIdade;
 const IDADE_MAXIMA = 120;   // "até 120" quer dizer sem limite: a coluna fica vazia ("em diante")
 const NOME_CURTO = { UCADESPA: "Crianças", UMADESPA: "Mocidade", USADESPA: "Senhoras", UHADESPA: "Homens", EBD: "EBD", FAMILIA: "Família" };
 const GENTE = { UCADESPA: "Crianças", UMADESPA: "Jovens", USADESPA: "Senhoras", UHADESPA: "Homens" };
@@ -83,13 +84,13 @@ async function lerDepartamentos(pedir) {
 const CONTAGEM = (coluna, filtro = "1 = 1") => `SELECT x.DepartamentoId, ${coluna} AS Lugar, COUNT(*) AS N FROM MembroReferencia m
   CROSS APPLY (SELECT m.DepartamentoId UNION SELECT s.DepartamentoId FROM MembrosMinisterios s WHERE s.MembroId = m.MembroId AND s.EncerradoEm IS NULL) x
   WHERE ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO') AND x.DepartamentoId IS NOT NULL AND ${filtro} GROUP BY x.DepartamentoId${coluna === "NULL" ? "" : `, ${coluna}`}`;
-/** os criados que alguma linha do banco usa: as mesmas chaves que barram o excluir(), lidas do próprio banco (tabela nova com chave entra sozinha) */
+/** os criados que alguma linha do banco usa, fora a ficha das pessoas (que voltam): as mesmas chaves que barram o excluir(), lidas do próprio banco (tabela nova com chave entra sozinha) */
 const EM_USO = `DECLARE @s NVARCHAR(MAX) = (SELECT STRING_AGG(CAST(CONCAT(N'SELECT d.DepartamentoId FROM ', QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)), N'.', QUOTENAME(OBJECT_NAME(k.parent_object_id)), N' x JOIN ',
       QUOTENAME(OBJECT_NAME(k.referenced_object_id)), N' r ON r.', QUOTENAME(cr.name), N' = x.', QUOTENAME(cp.name), N' JOIN Departamentos d ON d.DepartamentoId = r.DepartamentoId AND d.CriadoEm IS NOT NULL') AS NVARCHAR(MAX)), N' UNION ')
     FROM sys.foreign_keys k JOIN sys.foreign_key_columns kc ON kc.constraint_object_id = k.object_id JOIN sys.columns cp ON cp.object_id = kc.parent_object_id AND cp.column_id = kc.parent_column_id
       JOIN sys.columns cr ON cr.object_id = kc.referenced_object_id AND cr.column_id = kc.referenced_column_id
     WHERE k.referenced_object_id IN (OBJECT_ID(N'dbo.Departamentos'), OBJECT_ID(N'dbo.EstruturaCargos'), OBJECT_ID(N'dbo.FinCentrosCusto'))
-      AND k.parent_object_id NOT IN (OBJECT_ID(N'dbo.EstruturaCargos'), OBJECT_ID(N'dbo.FinCentrosCusto'), OBJECT_ID(N'dbo.EstruturaPerfis')));
+      AND k.parent_object_id NOT IN (OBJECT_ID(N'dbo.EstruturaCargos'), OBJECT_ID(N'dbo.FinCentrosCusto'), OBJECT_ID(N'dbo.EstruturaPerfis'), OBJECT_ID(N'dbo.MembroReferencia')));
   EXEC sp_executesql @s`;
 async function listar(pool, hoje) {
   const [deps, gente, lideres, usados] = await Promise.all([
@@ -159,23 +160,42 @@ async function criar(pool, visao, novo, hoje) {
   } finally { await fecharTransacao(t, ok); }
 }
 
-/** só o criado pela tela, e só enquanto ninguém o usa: as chaves do banco dizem (pessoas, quem serve, cargos, dinheiro, relatórios) */
-async function excluir(pool, visao, id) {
-  const t = new sql.Transaction(pool), pedir = () => new sql.Request(t);
+const JA_TEM_HISTORIA = "Este departamento já tem líder, quem serve, relatório ou dinheiro: não dá mais para excluir.";
+async function oQueSeExclui(pedir, id) {
+  const d = (await pedir().input("id", sql.Int, id).query("SELECT Nome, Tipo, IdadeDe, IdadeAte, Sexo, Servico, PorQue, CriadoEm FROM Departamentos WITH (UPDLOCK) WHERE DepartamentoId = @id")).recordset[0];
+  if (!d) return { erro: recusa(404, "Departamento não encontrado.") };
+  if (!d.CriadoEm) return { erro: recusa(409, "Este é um dos 8 da Igreja: não se exclui.") };
+  return { d };
+}
+/** o que acontece se excluir: { nome, tipo, total, destinos: [{ nome, curto, pessoas }], semDepartamento, voltam: [{ nome, curto, fica }] } */
+async function previaDeExcluir(pool, id, hoje) {
+  const pedir = () => pool.request(), { d, erro } = await oQueSeExclui(pedir, id);
+  if (erro) return erro;
+  if ((await pedir().query(EM_USO)).recordset.some((x) => Number(x.DepartamentoId) === id)) return recusa(409, JA_TEM_HISTORIA);
+  const deps = await lerDepartamentos(pedir), antes = faixas(deps), depois = faixas(deps.filter((x) => x.id !== id)), vao = await daIdade.paraOndeVoltam(pedir, id, hoje);
+  const quantos = (x) => (vao.find((v) => v.departamentoId === x) || { pessoas: 0 }).pessoas;
+  return { status: 200, body: { sucesso: true, nome: d.Nome, tipo: d.Tipo, total: vao.reduce((s, v) => s + v.pessoas, 0), semDepartamento: quantos(null),
+    destinos: deps.filter((x) => quantos(x.id)).map((x) => ({ nome: x.nome, curto: x.curto, pessoas: quantos(x.id) })),
+    voltam: deps.filter((x) => x.id !== id && antes.has(x.id) && textoDaFaixa(antes.get(x.id)) !== textoDaFaixa(depois.get(x.id))).map((x) => ({ nome: x.nome, curto: x.curto, fica: textoDaFaixa(depois.get(x.id)) })) } };
+}
+/** só o criado pela tela, e só enquanto não tem história: as chaves do banco dizem (quem serve, cargos, dinheiro, relatórios). As pessoas voltam antes, na mesma transação */
+async function excluir(pool, visao, id, porQue, hoje) {
+  const t = new sql.Transaction(pool), pedir = () => new sql.Request(t), por = visao.membroId || null;
   await t.begin();
   let ok = false;
   try {
     await pedir().query("SET XACT_ABORT ON");
-    const d = (await pedir().input("id", sql.Int, id).query("SELECT Nome, Tipo, IdadeDe, IdadeAte, Sexo, Servico, PorQue, CriadoEm FROM Departamentos WITH (UPDLOCK) WHERE DepartamentoId = @id")).recordset[0];
-    if (!d) return recusa(404, "Departamento não encontrado.");
-    if (!d.CriadoEm) return recusa(409, "Este é um dos 8 da Igreja: não se exclui.");
+    if (!(await obterTrava(pedir, TRAVA))) return recusa(409, "Outra pessoa está mudando os departamentos agora. Tente de novo em um instante.");
+    const { d, erro } = await oQueSeExclui(pedir, id);
+    if (erro) return erro;
+    const voltaram = await daIdade.voltarNaTransacao(t, id, hoje, por);
     await pedir().input("id", sql.Int, id).query(`DELETE p FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId WHERE c.DepartamentoId = @id;
       DELETE FROM EstruturaCargos WHERE DepartamentoId = @id; DELETE FROM FinCentrosCusto WHERE DepartamentoId = @id; DELETE FROM Departamentos WHERE DepartamentoId = @id`);
-    await registrarAuditoriaNaTransacao(t, { tabela: "Departamentos", registroId: id, acao: "Excluiu departamento ou secretaria", usuarioId: visao.membroId || null, dadosAntes: d });
+    await registrarAuditoriaNaTransacao(t, { tabela: "Departamentos", registroId: id, acao: "Excluiu departamento ou secretaria", usuarioId: por, dadosAntes: d, dadosDepois: { porQueExcluiu: porQue, voltaram } });
     ok = true;
-    return { status: 200, body: { sucesso: true, nome: d.Nome } };
+    return { status: 200, body: { sucesso: true, nome: d.Nome, voltaram } };
   } catch (e) {
-    if (e && e.number === 547) return recusa(409, "Já tem gente ou registro neste departamento: não dá mais para excluir.");
+    if (e && e.number === 547) return recusa(409, JA_TEM_HISTORIA);
     throw e;
   } finally { await fecharTransacao(t, ok); }
 }
@@ -185,4 +205,4 @@ const levarONome = (pool, id, nome) => pool.request().input("id", sql.Int, id).i
   .query(`UPDATE n SET Nome = LEFT(${NOME_DO_CARGO}, 80) FROM EstruturaCargos n JOIN Departamentos d ON d.DepartamentoId = n.DepartamentoId WHERE d.DepartamentoId = @id AND d.CriadoEm IS NOT NULL;
     UPDATE FinCentrosCusto SET Nome = @nome WHERE DepartamentoId = @id AND CongregacaoId IS NULL AND AreaId IS NULL`);
 
-module.exports = { TRAVA, cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, excluir, levarONome };
+module.exports = { TRAVA, cargoDoNivel, curta, faixas, textoDaFaixa, lerFaixa, lerNovo, lerDepartamentos, CONTAGEM, listar, previa, criar, previaDeExcluir, excluir, levarONome };

@@ -642,5 +642,6 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   trocado; quem tem cargo; a fila, com o limite do minuto, o da hora e o dos comunicados; o que não saiu, com o aviso no sino a quem pediu; a lista de
   Pessoas; lixo em cada campo; as corridas com vários processos): **75/75**, e **75/75** com `E2E_RCSI=1`. Nenhum e-mail sai dele: o serviço é de mentira.
   Com defeitos plantados ele cai: gastar o botão sem conferir de novo, 73/75; o teto sem contar os outros e-mails, 74/75; o botão que vale com o e-mail da
-  ficha trocado, 74/75; sem o aviso no sino, 71/75.
+  ficha trocado, 74/75; sem o aviso no sino, 71/75;
+  o que o serviço recusa por excesso dado como perdido, 69/75; sem o limite da hora, 72/75.
   O `rodar.sh` aplica a 519 em qualquer base, porque criar a senha cancela o acesso por e-mail.

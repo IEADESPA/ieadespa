@@ -142,7 +142,10 @@ module.exports = async function provarTesouro(f) {
     "geral: a linha do rateio (com o período do repasse) não se estorna aqui (nem tem comprovante)");
   ok(JSON.stringify(await linksDaLinha(s.page, "Energia da Sede administrativa")) === JSON.stringify(["comprovante", "estornar"]), "geral: a saída tem o comprovante e o estornar");
   let ct = await cartao(s.page);
-  ok(ct.startsWith("Lançar uma saída: Tesouro Geral (Sede administrativa) Valor") && !ct.includes("Uma entrada") && !ct.includes("O tipo da entrada"), "geral: o cartão só da saída (sem \"É\" nem o tipo da entrada)", ct.slice(0, 200));
+  ok(ct.startsWith("Lançar uma entrada: Tesouro Geral (Sede administrativa) É Uma entrada Uma saída O tipo da entrada* Outra entrada Saldo anterior Valor"), "geral: o cartão dos departamentos, só com a outra entrada e o saldo anterior (#339, a prova-saldo-anterior.js)", ct.slice(0, 200));
+  await clicarTexto(s.page, "Uma saída");
+  ct = await cartao(s.page);
+  ok(ct.startsWith("Lançar uma saída: Tesouro Geral (Sede administrativa) É Uma entrada Uma saída Valor") && !ct.includes("O tipo da entrada"), "geral: a saída, sem o tipo da entrada", ct.slice(0, 200));
   ok(await s.page.evaluate(() => document.querySelector('#financeiroRaiz section.acao input.texto')?.placeholder === "a energia da Sede administrativa"), "geral: o exemplo do que foi pago");
   // sem a foto: a tela recusa e nada vai ao servidor
   await digitarNo(s.page, "#financeiroRaiz section.acao .valor input", "150,00");
@@ -188,7 +191,7 @@ module.exports = async function provarTesouro(f) {
     t.slice(0, 900));
   ok(await s.page.evaluate(() => { const l = [...document.querySelectorAll("#financeiroRaiz .mov.estornado")]; return l.length === 1 && getComputedStyle(l[0].querySelector(".t")).textDecorationLine === "line-through"; }),
     "geral: a saída estornada riscada");
-  ok(pedidos(s.api, `${P}/entrada`, "POST").length === 0 && pedidos(s.api, "/api/financeiro/centros-custo/saida", "POST").length === 0, "geral: nunca uma entrada à mão nem o livro dos departamentos");
+  ok(pedidos(s.api, `${P}/entrada`, "POST").length === 0 && pedidos(s.api, "/api/financeiro/centros-custo/saida", "POST").length === 0, "geral: a saída vai ao tesouro, nunca ao livro dos departamentos");
   await fechar(s, "geral, notebook");
 
   // ================= nenhum rateio hoje, a falha e o texto com HTML =================
@@ -232,10 +235,11 @@ module.exports = async function provarTesouro(f) {
     "geral celular: a Convenção com o \"+ hoje\"", q);
   await abrirCentro(s, "Convenção");
   t = await textoTela(s.page);
-  ok(t.includes("O saldo do centro de custo R$ 21.074,22") && t.includes("Lançar uma saída") && (await tituloCelular(s.page)) !== "", "geral celular: o livro da Convenção e o botão \"Lançar uma saída\"", t.slice(0, 300));
-  await clicarTexto(s.page, "Lançar uma saída");
+  ok(t.includes("O saldo do centro de custo R$ 21.074,22") && t.includes("Lançar uma entrada ou uma saída") && (await tituloCelular(s.page)) !== "", "geral celular: o livro da Convenção e o botão \"Lançar uma entrada ou uma saída\"", t.slice(0, 300));
+  await clicarTexto(s.page, "Lançar uma entrada ou uma saída");
+  await clicarTexto(s.page, "Uma saída");
   ct = await cartao(s.page);
-  ok(ct.startsWith("Lançar uma saída: Convenção") && !ct.includes("Uma entrada"), "geral celular: o cartão só da saída", ct.slice(0, 120));
+  ok(ct.startsWith("Lançar uma saída: Convenção"), "geral celular: o cartão da saída", ct.slice(0, 120));
   await fechar(s, "geral, celular");
 
   // ================= o Conselho Fiscal: vê, não lança nem rateia =================

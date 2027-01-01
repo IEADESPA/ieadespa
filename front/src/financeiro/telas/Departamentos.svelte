@@ -4,28 +4,28 @@
        barra (à direita). Tocar num centro abre o livro dele. No celular, os números, os centros e, embaixo, as entradas e as saídas do mês e o
        aviso (#163, a regra dele de 11/12/2026: toda função do notebook vai ao celular).
      - O LIVRO de um centro, como o extrato do r27 (o saldo de abertura é a 1ª linha; depois, cada entrada e saída, com o saldo depois dela), e à
-       direita o cartão de lançar a entrada ou a saída, como o do r21-caixa, passo 3 (a saída sempre com a foto da nota ou do recibo); estornar
-       abre o cartão do motivo. No celular, o livro e o botão "Lançar", que abre o cartão.
-     O LIVRO serve também aos 3 centros do tesouro (parte 9, issue #126; `conjunto="tesouro"`): o que entra neles é o rateio, por isso só a saída;
-     o painel deles é a tela Tesouro.svelte. O servidor confere tudo de novo; os textos estão em ../departamentos.ts (LIVROS). -->
+       direita o cartão de lançar a entrada ou a saída (partes/LancarNoCentro.svelte); estornar abre o do motivo (partes/EstornarNoCentro.svelte).
+       No celular, o livro e o botão "Lançar", que abre o cartão.
+     O LIVRO serve também aos 3 centros do tesouro (parte 9, issue #126; `conjunto="tesouro"`); o painel deles é a tela Tesouro.svelte.
+     O servidor confere tudo de novo; os textos estão em ../departamentos.ts (LIVROS). -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { avisarFalha } from "../../comum/api";
-  import { ponte } from "../../comum/ponte";
   import Estado from "../../comum/Estado.svelte";
   import Icone from "../../comum/Icone.svelte";
   import CentrosDoPainel from "../partes/CentrosDoPainel.svelte";
+  import EstornarNoCentro from "../partes/EstornarNoCentro.svelte";
+  import LancarNoCentro from "../partes/LancarNoCentro.svelte";
   import NumerosDoPainel from "../partes/NumerosDoPainel.svelte";
   import Paginas from "../partes/Paginas.svelte";
   import Quadro from "../partes/Quadro.svelte";
   import { barra, ir, nivelDaSessao, soVeOFinanceiro } from "../estado.svelte";
-  import type { CategoriaEntrada, LinhaCentroDoPainel, LinhaLivroCentro, LivroCentro, PainelDepartamentos } from "../tipos";
-  import { lerArquivo, type Comprovante } from "../caixa";
-  import { emReais, nomeDoMes, soValor } from "../lancamentos";
+  import type { LinhaCentroDoPainel, LinhaLivroCentro, LivroCentro, PainelDepartamentos } from "../tipos";
+  import { emReais, nomeDoMes } from "../lancamentos";
   import { dm, horaAgora, saldoTexto } from "../saldos";
-  import { avisoDaLista, barrasDosCentros, botaoDoCartao, CATEGORIAS_DA_ENTRADA, dicaDaFoto, estornarNoCentro, iconeDoCentro, lancarNoCentro, lerComprovanteDoMovimento, lerLivroDoCentro,
-    lerPainelDepartamentos, linhaDaEntrada, LIVROS, linhaDaSaida, linhaParaEstornar, notaDoCentro, POR_PAGINA, precisaDaFoto, quantasLinhas, rotuloDaDescricao, rotuloDoSaldoDoCentro,
-    subDaLinhaDoLivro, subDoSaldoDoCentro, subDoTituloDepartamentos, tituloDoCartao, tomDoValor, valorComSinal, type ConjuntoDoLivro, type TipoDoLancamento } from "../departamentos";
+  import { avisoDaLista, barrasDosCentros, iconeDoCentro, lerComprovanteDoMovimento, lerLivroDoCentro, lerPainelDepartamentos, linhaDaEntrada, LIVROS, linhaDaSaida, notaDoCentro,
+    POR_PAGINA, quantasLinhas, rascunhoNovo, rotuloDoSaldoDoCentro, subDaLinhaDoLivro, subDoSaldoDoCentro, subDoTituloDepartamentos, tomDoValor, valorComSinal,
+    type ConjuntoDoLivro } from "../departamentos";
 
   interface Props { celular: boolean; /** o livro de um centro; null: o painel do mês */ centro: number | null; /** de que centros é o livro (os departamentos ou o tesouro) */ conjunto?: ConjuntoDoLivro }
   let { celular, centro, conjunto = "departamentos" }: Props = $props();
@@ -41,22 +41,11 @@
   let falha = $state("");
   let pedido = 0;
   let pagina = $state<number | null>(null);
-  // o cartão de lançar
-  let tipo = $state<TipoDoLancamento>("ENTRADA");
-  let categoria = $state<CategoriaEntrada | null>(null);
-  let valor = $state("");
-  let dia = $state("");
-  let descricao = $state("");
-  let comprovante = $state.raw<Comprovante | null>(null);
-  let lendo = $state(false);
-  let gravando = $state(false);
-  let erro = $state("");
+  let rascunho = $state(rascunhoNovo());
   /** no celular: o cartão de lançar aberto (no notebook ele fica ao lado do livro) */
   let cartaoAberto = $state(false);
-  // o estorno: a linha escolhida e o motivo
+  /** a linha escolhida para estornar */
   let estornando = $state.raw<LinhaLivroCentro | null>(null);
-  let motivo = $state("");
-  let erroEstorno = $state("");
   /** o "Ver todas" do painel (as entradas e as saídas do mês além das 20 mais novas) */
   let lendoTodas = $state(false);
 
@@ -66,8 +55,6 @@
     saldo: x.saldo, mais: x.entrou ? `+ ${emReais(x.entrou)} em ${mes}` : null })) : []);
   const nota = $derived(livro ? notaDoCentro({ saldo: livro.saldo, ativo: livro.centro.ativo, total: livro.total }) : "");
   const podeLancar = $derived(lancaEEstorna && !!livro?.centro.ativo);
-  const descricaoDoCartao = $derived(rotuloDaDescricao(tipo, categoria));
-  const paraEstornar = $derived(estornando ? linhaParaEstornar(estornando) : null);
 
   // a barra do alto: o título no celular e, no livro, o passo a mais (volta ao painel; o cartão aberto no celular volta ao livro)
   $effect(() => {
@@ -101,7 +88,7 @@
     if (!r.ok) { falha = r.mensagem; avisarFalha(r); return; }
     livro = r.dados;
     pagina = r.dados.pagina;
-    if (!dia) dia = r.dados.hoje;
+    if (!rascunho.dia) rascunho.dia = r.dados.hoje;
   }
   // ao abrir e ao trocar de centro: lê de novo (o livro começa na última página, a de agora)
   $effect(() => {
@@ -111,9 +98,6 @@
       pagina = null;
       estornando = null;
       cartaoAberto = false;
-      erro = "";
-      // o tesouro só lança a saída
-      if (!LIVROS[conjunto].tipos.includes(tipo)) tipo = LIVROS[conjunto].tipos[0] ?? "SAIDA";
       void carregar();
     });
   });
@@ -135,69 +119,10 @@
     void carregar();
   }
 
-  function trocarTipo(t: TipoDoLancamento): void {
-    tipo = t;
-    erro = "";
-    if (t === "SAIDA") categoria = null;
-  }
-
-  async function escolherArquivo(e: Event): Promise<void> {
-    const input = e.currentTarget as HTMLInputElement;
-    const f = input.files?.[0];
-    input.value = "";
-    if (!f) return;
-    lendo = true;
-    const r = await lerArquivo(f);
-    lendo = false;
-    if (typeof r === "string") { erro = r; return; }
-    erro = "";
-    comprovante = r;
-  }
-
-  async function lancar(): Promise<void> {
-    if (!livro || gravando || lendo) return;
-    if (tipo === "ENTRADA" && !categoria) { erro = "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra."; return; }
-    if (!valor.trim()) { erro = tipo === "ENTRADA" ? "Digite o valor da entrada, como 300,00." : "Digite o valor da saída, como 120,00."; return; }
-    if (descricaoDoCartao.obrig && !descricao.trim()) { erro = tipo === "SAIDA" ? "Diga o que foi pago (a nota ou o recibo)." : "Diga de onde veio a entrada."; return; }
-    if (precisaDaFoto(tipo) && !comprovante) { erro = "Anexe a foto da nota ou do recibo."; return; }
-    gravando = true;
-    erro = "";
-    const r = await lancarNoCentro(tipo, { centro: livro.centro.id, dia, categoria, valor, descricao: descricao.trim(), comprovante }, cfg.base);
-    gravando = false;
-    if (!r.ok) {
-      if (r.status === 422 || r.status === 409) erro = r.mensagem; else avisarFalha(r);
-      return;
-    }
-    ponte().avisar(r.dados.mensagem, "sucesso");
-    categoria = null;
-    valor = "";
-    descricao = "";
-    comprovante = null;
+  // depois de lançar ou de estornar: o livro de novo, na última página
+  async function lancou(): Promise<void> {
     cartaoAberto = false;
-    pagina = null;
-    await carregar();
-  }
-
-  function abrirEstorno(l: LinhaLivroCentro): void {
-    estornando = l;
-    motivo = "";
-    erroEstorno = "";
-  }
-
-  async function estornar(): Promise<void> {
-    if (!estornando || gravando) return;
-    if (!motivo.trim()) { erroEstorno = "Diga o motivo do estorno."; return; }
-    gravando = true;
-    erroEstorno = "";
-    const r = await estornarNoCentro(estornando.id, motivo.trim(), cfg.base);
-    gravando = false;
-    if (!r.ok) {
-      if (r.status === 422 || r.status === 409) { erroEstorno = r.mensagem; if (r.status === 409) await carregar(); } else avisarFalha(r);
-      return;
-    }
-    ponte().avisar(r.dados.mensagem, "sucesso");
     estornando = null;
-    motivo = "";
     pagina = null;
     await carregar();
   }
@@ -243,7 +168,7 @@
 <!-- o livro (o extrato do r27): dia, o que aconteceu, entrou ou saiu e o saldo depois -->
 {#snippet tabela(l: LivroCentro)}
   <section class="cartao livro" aria-label={`O livro de ${l.centro.nome}`}>
-    <div class="l-cab"><h2>O livro</h2><span>começa no saldo de abertura</span></div>
+    <div class="l-cab"><h2>O livro</h2><span>desde o primeiro lançamento</span></div>
     <!-- a caixa do saldo, como a "É dela, na Geral" do extrato do r27 -->
     <div class="caixas"><section class="cx" aria-label={rotuloDoSaldoDoCentro(l.centro.tipo)}><span class="rot"><Icone nome="banco" tam={15} traco={2} />{rotuloDoSaldoDoCentro(l.centro.tipo)}</span>
       <strong class:verm={l.saldo < 0}>{saldoTexto(l.saldo)}</strong><span class="sub">{subDoSaldoDoCentro(celular, l.centro.tipo)}</span></section></div>
@@ -256,7 +181,7 @@
           {#if !celular}<span role="cell" class="dia">{dm(x.dia)}</span>{/if}
           <span role="cell" class="oq"><span class="t">{x.titulo}</span>
             <span class="s">{st}{#if x.arquivo}{st ? " · " : ""}<button type="button" class="link" onclick={() => void verComprovante(x.id)}>comprovante</button>{/if}{#if estorna}{st || x.arquivo ? " · " : ""}<button
-              type="button" class="link" onclick={() => abrirEstorno(x)}>estornar</button>{/if}</span></span>
+              type="button" class="link" onclick={() => (estornando = x)}>estornar</button>{/if}</span></span>
           <span role="cell" class="dir val {tomDoValor(x.valor, x.tipo)}">{valorComSinal(x.valor, x.tipo)}</span>
           {#if !celular}<span role="cell" class="dir val" class:verm={x.saldo < 0}>{saldoTexto(x.saldo)}</span>{/if}
         </div>
@@ -267,71 +192,12 @@
   </section>
 {/snippet}
 
-<!-- o cartão de lançar (o r21-caixa, passo 3): entrada ou saída, o tipo, o valor, o dia, a descrição e a foto -->
-{#snippet cartaoLancar(l: LivroCentro, cats: PainelDepartamentos["categorias"])}
-  <section class="cartao acao" aria-label="Lançar no livro">
-    <div class="ac-cab"><h2>{tituloDoCartao(tipo, l.centro.nome)}</h2></div>
-    {#if cfg.tipos.length > 1}
-    <div class="campo">
-      <span class="rotulo" id="dp-tipo">É</span>
-      <div class="pilulas" role="radiogroup" aria-labelledby="dp-tipo">
-        {#each [["ENTRADA", "Uma entrada"], ["SAIDA", "Uma saída"]] as [v, t] (v)}
-          <button type="button" role="radio" aria-checked={tipo === v} class:marcada={tipo === v} onclick={() => trocarTipo(v as TipoDoLancamento)}>{t}</button>
-        {/each}
-      </div>
-    </div>
-    {/if}
-    {#if tipo === "ENTRADA"}
-      <div class="campo">
-        <span class="rotulo" id="dp-cat">O tipo da entrada<span class="obrig" aria-hidden="true">*</span></span>
-        <div class="pilulas" role="radiogroup" aria-labelledby="dp-cat">
-          {#each cats as x (x.chave)}
-            <button type="button" role="radio" aria-checked={categoria === x.chave} class:marcada={categoria === x.chave} onclick={() => { categoria = x.chave; erro = ""; }}>{x.nome}</button>
-          {/each}
-        </div>
-      </div>
-    {/if}
-    <div class="duas">
-      <label class="campo"><span class="rotulo">Valor<span class="obrig" aria-hidden="true">*</span></span>
-        <span class="valor"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="14" value={valor}
-          oninput={(e) => { valor = soValor(e.currentTarget.value); e.currentTarget.value = valor; }} /></span>
-      </label>
-      <label class="campo"><span class="rotulo">Dia</span><input class="data" type="date" max={l.hoje} bind:value={dia} /></label>
-    </div>
-    <label class="campo"><span class="rotulo">{descricaoDoCartao.rotulo}{#if descricaoDoCartao.obrig}<span class="obrig" aria-hidden="true">*</span>{/if}</span>
-      <input class="texto" type="text" maxlength="300" autocomplete="off" bind:value={descricao}
-        placeholder={tipo === "SAIDA" ? cfg.exemploDaSaida : "o culto de sábado, as mensalidades de janeiro"} /></label>
-    <div class="campo">
-      <span class="rotulo">{tipo === "SAIDA" ? "Foto da nota ou do recibo" : "O comprovante"}{#if precisaDaFoto(tipo)}<span class="obrig" aria-hidden="true">*</span>{/if}</span>
-      <label class="arquivo">
-        <Icone nome="camera" tam={16} traco={2} />
-        <span class="nome" class:vazio={!comprovante}>{lendo ? "lendo…" : comprovante ? `${comprovante.nome} · anexado` : dicaDaFoto(tipo)}</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="escondido" aria-label={tipo === "SAIDA" ? "Foto da nota ou do recibo" : "O comprovante"}
-          onchange={(e) => void escolherArquivo(e)} />
-      </label>
-    </div>
-    {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-    <button type="button" class="ouro" disabled={gravando} aria-busy={gravando} onclick={() => void lancar()}><Icone nome="check" tam={18} traco={2.2} />{botaoDoCartao(tipo)}</button>
-    <p class="nota">Lança na conta geral, no livro de {l.centro.nome}. Um erro se corrige com estorno, com o motivo.</p>
-  </section>
-{/snippet}
-
-<!-- o cartão do motivo: a linha, o que o estorno faz e o motivo -->
-{#snippet cartaoEstornar(l: LivroCentro)}
-  {#if estornando && paraEstornar}
-    <section class="cartao acao" aria-label="Estornar">
-      <div class="ac-cab"><h2>Estornar</h2>{#if !celular}<span>{l.centro.nome}</span>{/if}</div>
-      <div class="esta"><span class="oq"><span class="t">{paraEstornar.titulo}</span><span class="s">{paraEstornar.sub}</span></span><strong class="val {tomDoValor(estornando.valor, estornando.tipo)}">{paraEstornar.valor}</strong></div>
-      <p class="volta">{paraEstornar.volta}</p>
-      <label class="campo"><span class="rotulo">O motivo<span class="obrig" aria-hidden="true">*</span></span>
-        <textarea rows="3" maxlength="300" bind:value={motivo} placeholder={cfg.exemploDoMotivo}></textarea></label>
-      {#if erroEstorno}<p class="erro" role="alert">{erroEstorno}</p>{/if}
-      <div class="botoes">
-        <button type="button" class="contorno verm-b" disabled={gravando} aria-busy={gravando} onclick={() => void estornar()}>Estornar com o motivo</button>
-        <button type="button" class="contorno" disabled={gravando} onclick={() => { estornando = null; motivo = ""; erroEstorno = ""; }}>Cancelar</button>
-      </div>
-      <p class="nota">Nada se apaga: a linha fica, riscada, e o estorno entra hoje, com o motivo, na trilha.</p>
-    </section>
+<!-- à direita (no celular, a tela inteira): o cartão de lançar ou o do motivo do estorno -->
+{#snippet cartao(l: LivroCentro)}
+  {#if estornando}
+    <EstornarNoCentro {celular} {conjunto} nome={l.centro.nome} linha={estornando} saldo={l.saldo} onestornar={lancou} onmudou={carregar} oncancelar={() => (estornando = null)} />
+  {:else}
+    <LancarNoCentro {celular} {conjunto} centro={l.centro} hoje={l.hoje} anterior={l.anterior} bind:rascunho onlancar={lancou} />
   {/if}
 {/snippet}
 
@@ -361,7 +227,7 @@
   {:else if centro !== null && livro}
     <!-- ===== o livro de um centro ===== -->
     {#if celular && (cartaoAberto || estornando) && podeLancar}
-      {#if estornando}{@render cartaoEstornar(livro)}{:else}{@render cartaoLancar(livro, painel?.categorias ?? CATEGORIAS_DA_ENTRADA)}{/if}
+      {@render cartao(livro)}
     {:else}
       {#if !celular}
         <header class="cab-pag"><div class="textos"><h1>{livro.centro.nome}</h1><p>{livro.centro.sub} · o livro do centro de custo · na conta geral</p></div>
@@ -369,12 +235,12 @@
       {/if}
       {#if celular}
         {@render tabela(livro)}
-        {#if podeLancar}<button type="button" class="ouro largo" onclick={() => { cartaoAberto = true; erro = ""; }}><Icone nome="mais" tam={17} traco={2.4} />{cfg.botaoCelular}</button>{/if}
+        {#if podeLancar}<button type="button" class="ouro largo" onclick={() => (cartaoAberto = true)}><Icone nome="mais" tam={17} traco={2.4} />{cfg.botaoCelular}</button>{/if}
       {:else}
         <div class="dois lv">
           {@render tabela(livro)}
           {#if podeLancar}
-            {#if estornando}{@render cartaoEstornar(livro)}{:else}{@render cartaoLancar(livro, painel?.categorias ?? CATEGORIAS_DA_ENTRADA)}{/if}
+            {@render cartao(livro)}
           {:else}
             <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p>{lancaEEstorna ? "Este centro está fechado: o livro fica, e não recebe lançamento." : cfg.naoLanca}</p></div>
           {/if}
@@ -412,7 +278,7 @@
   :global(html[data-tema="escuro"]) .val.entra { color: #86EFAC; }
   :global(html[data-tema="escuro"]) .val.sai { color: #FCA5A5; }
   .movs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .link:focus-visible, .pilulas button:focus-visible, button.ouro:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
+  .link:focus-visible, button.ouro:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   /* as entradas e as saídas do mês */
   .mov { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--sv-linha); }
   .mov:first-child { border-top: 0; }
@@ -455,49 +321,11 @@
   .dir { text-align: right; }
   .link { border: 0; background: none; padding: 0; color: var(--sv-link); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .nota-l { padding: 8px 14px 4px; font-size: 12.5px; color: var(--sv-suave); }
-  /* o cartão de lançar (o r21-caixa, passo 3) e o do motivo */
-  .acao { padding: 12px 16px; display: flex; flex-direction: column; gap: 9px; }
-  .cel .acao { padding: 10px 13px; gap: 8px; }
-  .ac-cab { display: flex; align-items: baseline; gap: 8px; }
-  .ac-cab h2 { flex: 1; min-width: 0; }
-  .ac-cab span { font-size: 12.5px; color: var(--sv-suave); white-space: nowrap; }
-  .campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .rotulo { font-size: 13px; font-weight: 600; color: var(--sv-titulo); }
-  .obrig { color: #B91C1C; }
-  .pilulas { display: flex; gap: 8px; flex-wrap: wrap; }
-  .pilulas button { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13px; font-weight: 600; }
-  .pilulas button.marcada { background: #0A2342; border-color: #0A2342; color: #FFFFFF; font-weight: 700; }
-  :global(html[data-tema="escuro"]) .pilulas button.marcada { background: #FFC933; border-color: #FFC933; color: #0A2342; }
-  .valor { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); }
-  .valor span { font-size: 14px; color: var(--sv-suave); }
-  .valor input, .texto, .data { border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--sv-titulo); min-width: 0; width: 100%; }
-  .valor input { font-weight: 700; font-variant-numeric: tabular-nums; outline: none; }
-  .texto, .data { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); font-size: 14px; }
-  .valor:focus-within, .texto:focus, .data:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
-  textarea { font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo); color: var(--sv-titulo); resize: vertical; }
-  .arquivo { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-campo);
-    font-size: 14px; color: var(--sv-titulo); cursor: pointer; }
-  .arquivo:focus-within { box-shadow: 0 0 0 3px rgba(255, 184, 0, .45); }
-  .arquivo :global(svg) { color: var(--sv-suave); }
-  .arquivo .nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .arquivo .nome.vazio { color: var(--sv-suave); }
-  .escondido { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
   /* o botão dourado: só o botão (o quadro "ouro" dos números usa o mesmo nome e não pode pegar a altura nem o centro dele) */
   button.ouro { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 14px; font-weight: 700; display: flex; align-items: center;
     justify-content: center; gap: 8px; }
-  button.ouro[disabled], .contorno[disabled] { opacity: .6; cursor: default; }
   button.ouro.largo { width: 100%; }
   .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13.5px;
     font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .contorno.vlt { flex: none; }
-  .verm-b { border-color: #B91C1C; color: #B91C1C; }
-  :global(html[data-tema="escuro"]) .verm-b { border-color: #FCA5A5; color: #FCA5A5; }
-  .botoes { display: flex; gap: 8px; flex-wrap: wrap; }
-  .botoes .contorno { flex: 1 1 auto; white-space: nowrap; }
-  .esta { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--sv-fundo); }
-  .volta { font-size: 13px; font-weight: 700; color: var(--sv-titulo); }
-  .erro { font-size: 13px; color: #B91C1C; }
-  :global(html[data-tema="escuro"]) .erro { color: #FCA5A5; }
-  .nota { font-size: 12px; color: var(--sv-suave); line-height: 1.4; }
 </style>

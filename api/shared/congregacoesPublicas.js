@@ -9,6 +9,7 @@ const { sql } = require("./db");
 const { hojeBrasilia } = require("./dataBrasilia");
 const { dirigentesDeHoje } = require("./quemTemOCargo");
 const agendaDb = require("./estruturaAgendaDb");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // O catálogo interno numera pra ordenar a administração ("11 - Nova Jerusalém"); esse número não tem sentido para o visitante do site.
 const removerPrefixoNumerico = (nome) => String(nome || "").replace(/^\d+\s*-\s*/, "");
@@ -48,9 +49,9 @@ async function completar(pool, linhas, hoje) {
   });
 }
 
-// Todas as ativas, pela ordem de cadastro (o Nome começa com o número como texto: "10 -" viria antes de "2 -").
+// Todas as ativas, na ordem do número (#332).
 async function listar(pool, { hoje = hojeBrasilia() } = {}) {
-  const r = await pool.request().query(`${SELECT_PUBLICO} ORDER BY c.CongregacaoId`);
+  const r = await pool.request().query(`${SELECT_PUBLICO} ORDER BY ${ordemPorNumero("c")}`);
   return completar(pool, r.recordset || [], hoje);
 }
 

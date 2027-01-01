@@ -1,14 +1,15 @@
 // AuthRenovar (login novo, issue #120, 03/12/2026) — o APARELHO LEMBRADO: abre o sistema sem a senha, pelo cookie que só o servidor lê.
 // Anônima de propósito (ainda não há token): a prova é o cookie (shared/aparelhoLembrado.js), que só vem para /api/auth, só por HTTPS e nunca num pedido
 // nascido em outro site. A resposta é a MESMA sessão (a mesma linha de SessoesAtivas, que "Sair" e "Minhas sessões" encerram), com um token novo de 12 h e
-// a pessoa relida do banco agora: saiu do rol ou está suspensa, a sessão é encerrada. Sem confirmação recente (fator "NENHUM"): na Geral, a digital volta
-// nos atos de dinheiro grande, não ao abrir (decisão de 03/12/2026).
+// a pessoa relida do banco agora: saiu do rol ou está suspensa, a sessão é encerrada. Sem confirmação recente (fator "NENHUM"): os atos
+// sensíveis pedem a senha ou a chave de novo.
 //
-// POST /api/auth/renovar -> (sem corpo) -> a sessão, como em auth/entrar, e o cookie com o segredo novo; ou 401 com o cookie apagado.
+// POST /api/auth/renovar -> { aparelho } -> a sessão, como em auth/entrar, e o cookie com o segredo novo; ou 401 com o cookie apagado.
 const { getPool, sql } = require("../shared/db");
 const auth = require("../shared/auth");
 const aparelho = require("../shared/aparelhoLembrado");
 const entrada = require("../shared/entradaPessoa");
+const { marcarAparelho } = require("../shared/aparelhoNovo");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { criarLimitador, chaveDeOrigem } = require("../shared/limiteTaxa");
 const { origemDaRequisicao } = require("../shared/segundoFator");
@@ -45,14 +46,7 @@ module.exports = async function (context, req) {
     naoLembrado(suspenso ? entrada.MENSAGEM_SUSPENSO : undefined);
     return;
   }
-  // O cargo de hoje é da Geral (ou tem a permissão do Conselho Fiscal: entrada.pedeChave), e este aparelho foi lembrado sem passar pela chave (a pessoa era
-  // membro ou de outro cargo quando entrou): a sessão acaba aqui; ela entra com a senha e a chave do aparelho, como toda entrada da Geral. (O cargo dado ou
-  // mudado também derruba a sessão: isto cobre todo caminho.)
-  if (!r.comChave && await entrada.pedeChave(pool, r.membroId, cargo)) {
-    await auth.encerrarSessaoEspecifica(pool, sql, r.membroId, r.sid);
-    naoLembrado("Entre com a matrícula e a senha: o seu cargo pede a chave deste aparelho.");
-    return;
-  }
   const { body } = await entrada.concluir(pool, req, { membroId: r.membroId, nome: membro.Nome }, cargo, { fator: { via: "NENHUM", em: Date.now() }, sid: r.sid });
+  await marcarAparelho(pool, req, r);   // o aparelho lembrado é conhecido: a próxima entrada com a senha nele não avisa "aparelho novo"
   entrada.responder(context, { body, cookie: r.cookie });
 };

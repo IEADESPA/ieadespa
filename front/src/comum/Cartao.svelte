@@ -3,12 +3,14 @@
   import type { Snippet } from "svelte";
   import Icone from "./Icone.svelte";
 
-  interface Props { titulo?: string; nota?: string; icone?: string; pad?: "normal" | "justo" | "nenhum"; children: Snippet; direita?: Snippet; id?: string }
-  let { titulo, nota, icone, pad = "normal", children, direita, id }: Props = $props();
+  interface Props { titulo?: string; nota?: string; icone?: string; pad?: "normal" | "justo" | "nenhum"; children: Snippet; direita?: Snippet; id?: string;
+    /** sem moldura nem título, só o conteúdo (o desenho do celular): o que está dentro não é montado de novo quando o desenho troca (#319) */
+    solto?: boolean }
+  let { titulo, nota, icone, pad = "normal", children, direita, id, solto = false }: Props = $props();
 </script>
 
-<section class="cartao {pad}" {id}>
-  {#if titulo}
+<section class={solto ? "solto" : `cartao ${pad}`} {id}>
+  {#if titulo && !solto}
     <div class="topo">
       {#if icone}<span class="ic"><Icone nome={icone} tam={18} traco={2} /></span>{/if}
       <h2>{titulo}</h2>
@@ -21,6 +23,7 @@
 
 <style>
   .cartao { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: var(--sv-raio); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .solto { display: contents; }
   .normal { padding: 14px 16px; }
   .justo { padding: 4px 16px; }
   .nenhum { padding: 0; overflow: hidden; }

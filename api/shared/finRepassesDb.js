@@ -7,9 +7,11 @@
 //   congregação; sem ligar cada dízimo por Pix, não se manda (a trava do r22).
 // - ACEITAR (só a Tesouraria Geral): a espécie contada na hora, o recibo do ano (sequência única, com a trava de aplicação) e o código do QR.
 //   O último do mês fecha o relatório: sai do saldo da congregação na Geral só a parte da Geral (60% do líquido).
+// - A DESPESA FIXA paga sai do repasse no aceite, antes de dividir (#217, migração 235): FinRepasses.Fixas guarda quanto, e FinDespesasCobertas, de
+//   qual despesa. O repasse já aceito não se refaz.
 // - O SALDO da congregação na Geral é o do extrato dela (shared/finSaldosDb.js, r26: o saldo de abertura que vale, o Pix lançado, a espécie
 //   entregue, menos a parte da Geral de cada relatório fechado): um número só nas duas telas (o I4 do portão de 03/12/2026).
-//   "Com ela": a espécie lançada e ainda não entregue.
+//   "A entregar" (comEla): a espécie lançada que ainda não tem recibo; o que ficou com ela num repasse aceito é só informação (#354).
 // - Fora do escopo e o que não existe têm a mesma resposta.
 const { sql } = require("./db");
 const auth = require("./auth");
@@ -22,8 +24,9 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
 const { parteDoRepasse } = require("./finRateio");
-const { saldoDaCongregacao } = require("./finSaldosDb");
+const { saldoDaCongregacao, ESPECIE_DE, especieDaLinha } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -34,12 +37,9 @@ const paraLigarTexto = (n) => (n === 1 ? "Há 1 dízimo por Pix para ligar" : `H
 
 // ---- o que se lê de uma congregação ----
 
-// A espécie com a congregação (lançada e ainda não entregue), lida dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
+// A espécie a entregar e o teto ({ comEla, teto }), lidos dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
 async function especieComEla(pedirSql, congregacaoId) {
-  const x = (await pedirSql().input("c", sql.Int, congregacaoId).query(`
-    SELECT (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = @c AND l.Forma = 'ESPECIE') AS Especie,
-           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = @c AND r.Situacao = 'ACEITO') AS Entregue`)).recordset[0];
-  return c(x.Especie) - c(x.Entregue);
+  return especieDaLinha((await pedirSql().input("c", sql.Int, congregacaoId).query(`SELECT ${ESPECIE_DE("@c")}`)).recordset[0]);
 }
 
 // O mês do repasse: o mais antigo ainda sem o relatório (todo mês tem de vir; o mesmo do lançamento, finLancamentosDb); senão o de agora
@@ -80,7 +80,7 @@ const repasseDaLinha = (r) => ({
   vaiLevar: c(r.VaiLevar), ultimo: ehVerdade(r.Ultimo), situacao: r.Situacao, mandadoPor: r.MandadoPorNome || null,
   mandadoEm: r.MandadoEm ? new Date(r.MandadoEm).toISOString() : null, pelaGeral: ehVerdade(r.MandadoPelaGeral),
   entregue: r.Entregue === null || r.Entregue === undefined ? null : c(r.Entregue),
-  recebido: r.Situacao === "ACEITO" ? c(r.Pix) + c(r.Entregue) : null,
+  recebido: r.Situacao === "ACEITO" ? c(r.Pix) + c(r.Entregue) : null, fixas: c(r.Fixas),
   recibo: r.ReciboNumero ? regra.numeroDoRecibo(Number(r.ReciboAno), Number(r.ReciboNumero)) : null,
   aceitoPor: r.AceitoPorNome || null, aceitoEm: r.AceitoEm ? new Date(r.AceitoEm).toISOString() : null,
   fechamento: r.ParteGeral === null || r.ParteGeral === undefined ? null
@@ -115,13 +115,23 @@ async function quantosNoMes(pedirSql, congregacaoId, mes) {
     .query(`SELECT COUNT(*) AS n FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0].n);
 }
 
+// As fixas pagas e ainda não cobertas da congregação que cabem no mês do repasse (a do mês seguinte espera o repasse dele), na ordem do pagamento:
+// [{ id, falta }] (#217). No aceite, dentro da trava do caixa da congregação: dois aceites nunca tiram a mesma fixa duas vezes
+async function fixasPendentes(pedirSql, congregacaoId, mes) {
+  return (await pedirSql().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes).query(`
+    SELECT x.DespesaId, x.Falta FROM (
+      SELECT d.DespesaId, d.PagoDia, d.Valor - ISNULL((SELECT SUM(k.Valor) FROM FinDespesasCobertas k WHERE k.DespesaId = d.DespesaId), 0) AS Falta
+      FROM FinDespesas d WHERE d.CongregacaoId = @c AND d.Situacao = N'PAGA' AND d.Jeito = N'FIXA' AND d.Mes <= @m) x
+    WHERE x.Falta > 0 ORDER BY x.PagoDia, x.DespesaId`)).recordset.map((x) => ({ id: Number(x.DespesaId), falta: c(x.Falta) }));
+}
+
 async function paraLigar(pedirSql, congregacaoId) {
   return Number((await pedirSql().input("c", sql.Int, congregacaoId)
     .query(`SELECT COUNT(*) AS n FROM FinDizimosDigitais WHERE CongregacaoId = @c AND Situacao = 'INFORMADO'`)).recordset[0].n);
 }
 
 // A tela de uma congregação (já conferida no escopo pela rota): os repasses do mês, o que espera a Geral (com o que se confere em cada passo) ou o
-// próximo a mandar (o que foi lançado e ainda não foi), o saldo na Geral e a espécie com ela.
+// próximo a mandar (o que foi lançado e ainda não foi), o saldo na Geral e a espécie a entregar.
 async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   const cg = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
@@ -132,6 +142,9 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   const mes = esperando ? esperando.mes : await mesDoRepasse(pedir, congregacaoId, hoje);
   const [repasses, s, pl, nAnterior] = await Promise.all([repassesDoMes(pedir, congregacaoId, mes), saldoDaCongregacao(pool, congregacaoId), paraLigar(pedir, congregacaoId),
     quantosNoMes(pedir, congregacaoId, L.mesAnterior(mes))]);
+  const pendentesFixas = await fixasPendentes(pedir, congregacaoId, mes);
+  // o que já saiu antes de dividir nos repasses aceitos do mês, com o que sairia do que ainda não foi aceito (#217)
+  const jaSaiu = repasses.reduce((t, r) => t + r.fixas, 0);
   const fechado = repasses.some((r) => r.ultimo && r.situacao === "ACEITO");
   const resposta = {
     sucesso: true, congregacao: { id: Number(cg.CongregacaoId), nome: cg.Nome, area: cg.Area || null }, hoje, mes,
@@ -140,14 +153,15 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   };
   if (esperando) {
     const doMes = repasses.reduce((t, r) => t + r.lancado, 0);
-    const f = esperando.ultimo ? regra.fechamentoDoMes(doMes) : null;
+    const fixas = regra.cobrirFixas({ trouxe: esperando.lancado, pendentes: pendentesFixas }).total;
+    const f = esperando.ultimo ? regra.fechamentoDoMes(doMes, jaSaiu + fixas) : null;
     // o número que o recibo vai ter (a Geral vê no 4º passo; se outro recibo sair antes, o aceito leva o seguinte)
     const previsto = podeReceber ? regra.numeroDoRecibo(Number(hoje.slice(0, 4)), await proximoRecibo(pedir, Number(hoje.slice(0, 4)))) : null;
     // os Pix com o nome e o valor só para quem recebe (a Geral confere no extrato); a congregação e a área não precisam (LGPD; o portão de 03/12, M4)
     // a parte da Geral deste repasse, que sai do saldo da congregação no aceite (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
-    const antes = repasses.filter((r) => r.numero < esperando.numero).reduce((t, r) => t + r.lancado, 0);
-    const parteGeral = parteDoRepasse({ antes, trouxe: esperando.lancado });
-    resposta.esperando = { ...esperando, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, parteGeral, reciboPrevisto: previsto };
+    const antes = repasses.filter((r) => r.numero < esperando.numero).reduce((t, r) => t + r.lancado - r.fixas, 0);
+    const parteGeral = parteDoRepasse({ antes, trouxe: esperando.lancado - fixas });
+    resposta.esperando = { ...esperando, fixas, pixes: podeReceber ? await pixDoRepasse(pool, esperando.id) : [], fechamento: f, parteGeral, reciboPrevisto: previsto };
     return resposta;
   }
   const mandado = !!(await pool.request().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes)
@@ -156,8 +170,9 @@ async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
     const t = somar(await pendentes(pedir, congregacaoId, mes));
     const ultimoAte = repasses.length ? repasses[repasses.length - 1].ate : null;
     const p = regra.periodo({ mes, hoje, ultimoAte });
-    // se for o último: o relatório que fecharia (o arrecadado no mês, com este; as despesas congregacionais entram com a parte 8)
-    const seUltimo = regra.fechamentoDoMes(repasses.reduce((x, r) => x + r.lancado, 0) + t.lancado);
+    // se for o último: o relatório que fecharia (o arrecadado no mês, com este, menos as despesas congregacionais, #217)
+    const fixas = regra.cobrirFixas({ trouxe: t.lancado, pendentes: pendentesFixas }).total;
+    const seUltimo = regra.fechamentoDoMes(repasses.reduce((x, r) => x + r.lancado, 0) + t.lancado, jaSaiu + fixas);
     resposta.proximo = { numero: repasses.length + 1, ...p, periodo: regra.periodoTexto(p.de, p.ate), ...t, seUltimo };
   }
   return resposta;
@@ -188,7 +203,7 @@ async function mandar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if ((await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes).query(`SELECT 1 AS x FROM FinRelatoriosMes WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0]) {
       return MUDOU(`O relatório de ${L.nomeDoMes(mes)} já foi mandado: o próximo repasse é do mês seguinte.`);
     }
-    const v = regra.validarMandar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: cg.Nome });
+    const v = regra.validarMandar(dados, { ...(await especieComEla(pedir, congregacaoId)), congregacao: cg.Nome });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     // o último fecha o mês: a folha marcada "mês posterior" que soma nele ainda sem o nome e o valor ficaria presa (o I1 do portão de 03/12/2026)
     if (v.ultimo) {
@@ -250,7 +265,7 @@ async function aceitar(pool, { dados, por }) {
     const congregacaoId = Number(r.CongregacaoId);
     const pl = await paraLigar(pedir, congregacaoId);
     if (pl) return { sucesso: false, paraLigar: pl, mensagem: `${paraLigarTexto(pl)} em ${r.Congregacao}: ligue cada um (ou exclua com o motivo) antes de aceitar o repasse.` };
-    const v = regra.validarAceitar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: r.Congregacao });
+    const v = regra.validarAceitar(dados, { ...(await especieComEla(pedir, congregacaoId)), congregacao: r.Congregacao });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     // o número do recibo: um por vez na Igreja inteira (a trava de aplicação), a sequência do ano
     if (!(await obterTrava(pedir, "fin-recibo-repasse"))) return MUDOU("Outro recibo está saindo agora. Tente de novo.");
@@ -259,31 +274,39 @@ async function aceitar(pool, { dados, por }) {
     const codigo = regra.codigoDoRecibo();
     // a folha do mural do mês tem o código dela, sorteado no aceite do último repasse (a 217; A8 do portão de 09/12)
     const codigoMural = ehVerdade(r.Ultimo) ? regra.codigoDoRecibo() : null;
+    // a despesa fixa paga sai deste repasse antes de dividir (#217): um por vez em cada congregação (a mesma trava do pagamento da despesa)
+    if (!(await obterTrava(pedir, `fin-despesa-caixa-${congregacaoId}`))) return MUDOU("Um pagamento desta congregação está sendo anotado agora. Tente de novo.");
+    const trouxe = c(r.Dizimos) + c(r.OfertaCulto) + c(r.OfertaVoluntaria);
+    const fixas = regra.cobrirFixas({ trouxe, pendentes: await fixasPendentes(pedir, congregacaoId, iso(r.Mes)) });
     let f = null;
     if (ehVerdade(r.Ultimo)) {
       const x = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).query(`
-        SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Arrecadado FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0];
-      // as despesas congregacionais (aluguel, lote) entram com o cadastro delas (a parte 8): até lá, o fechamento sai sem elas e PROVISÓRIO (I5)
-      f = regra.fechamentoDoMes(c(x.Arrecadado));
+        SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Arrecadado, SUM(Fixas) AS Fixas FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0];
+      f = regra.fechamentoDoMes(c(x.Arrecadado), c(x.Fixas) + fixas.total);
     }
     const u = await pedir().input("id", sql.Int, id).input("ent", sql.Decimal(14, 2), dec(v.entregue)).input("por", sql.Int, por)
       .input("ano", sql.Int, ano).input("num", sql.Int, numero).input("cod", sql.NVarChar(9), codigo).input("codm", sql.NVarChar(9), codigoMural)
       .input("arr", sql.Decimal(14, 2), f ? dec(f.arrecadado) : null).input("desp", sql.Decimal(14, 2), f ? dec(f.despesas) : null)
       .input("liq", sql.Decimal(14, 2), f ? dec(f.liquido) : null).input("pg", sql.Decimal(14, 2), f ? dec(f.parteGeral) : null)
-      .input("prov", sql.Bit, f ? f.provisorio : false).query(`
+      .input("prov", sql.Bit, f ? f.provisorio : false).input("fix", sql.Decimal(14, 2), dec(fixas.total)).query(`
         UPDATE FinRepasses SET Situacao = 'ACEITO', Entregue = @ent, AceitoPor = @por, AceitoEm = SYSUTCDATETIME(), ReciboAno = @ano, ReciboNumero = @num,
-               Codigo = @cod, CodigoMural = @codm, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov
+               Codigo = @cod, CodigoMural = @codm, Arrecadado = @arr, Despesas = @desp, Liquido = @liq, ParteGeral = @pg, FechamentoProvisorio = @prov, Fixas = @fix
         WHERE RepasseId = @id AND Situacao = 'MANDADO'`);
     if (u.rowsAffected[0] !== 1) return MUDOU("Este repasse acabou de mudar. Confira a lista.");
+    if (fixas.partes.length) {
+      await pedir().input("r", sql.Int, id).input("j", sql.NVarChar(sql.MAX), JSON.stringify(fixas.partes.map((p) => ({ d: p.id, v: dec(p.valor) })))).query(`
+        INSERT INTO FinDespesasCobertas (DespesaId, RepasseId, Valor)
+        SELECT j.d, @r, j.v FROM OPENJSON(@j) WITH (d INT '$.d', v DECIMAL(14,2) '$.v') j`);
+    }
     const recibo = regra.numeroDoRecibo(ano, numero);
     // a parte da Geral deste repasse sai agora do saldo da congregação (a decisão de 11/12/2026; a mesma conta do rateio e do extrato)
     const ant = (await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, iso(r.Mes)).input("n", sql.Int, Number(r.Numero)).query(`
-      SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria) AS Antes FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m AND Numero < @n`)).recordset[0];
-    const parte = parteDoRepasse({ antes: c(ant && ant.Antes), trouxe: c(r.Dizimos) + c(r.OfertaCulto) + c(r.OfertaVoluntaria) });
+      SELECT SUM(Dizimos + OfertaCulto + OfertaVoluntaria - Fixas) AS Antes FROM FinRepasses WHERE CongregacaoId = @c AND Mes = @m AND Numero < @n`)).recordset[0];
+    const parte = parteDoRepasse({ antes: c(ant && ant.Antes), trouxe: trouxe - fixas.total });
     await registrarAuditoriaNaTransacao(t, { tabela: "FinRepasses", registroId: id, acao: "FIN_REPASSE_ACEITO", usuarioId: por,
-      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, parteGeral: parte, fechamento: f } });
+      dadosDepois: { congregacaoId, mes: iso(r.Mes), numero: Number(r.Numero), entregue: v.entregue, recibo, parteGeral: parte, fechamento: f, ...(fixas.total ? { fixas } : {}) } });
     ok = true;
-    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f, parte }) };
+    return { sucesso: true, id, recibo, mensagem: regra.mensagemDoAceite({ recibo, mes: iso(r.Mes), congregacao: r.Congregacao, fechamento: f, parte, fixas: fixas.total }) };
   } finally {
     await fecharTransacao(t, ok);
   }
@@ -318,15 +341,17 @@ async function area(pool, usuario) {
   if (cond === "") return { sucesso: true, mes: agora, hoje, congregacoes: [] };
   const onde = `c.Ativa = 1 ${cond ? "AND " + cond : ""}`;
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.FechadoEm
+    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.Ficou, m.FechadoEm
     FROM Congregacoes c
     CROSS JOIN (VALUES (@ant), (@agora), (@antes)) AS q(Mes)
     OUTER APPLY (SELECT q.Mes AS Mes, COUNT(*) AS Feitos, SUM(CASE WHEN r.Situacao = 'ACEITO' THEN 1 ELSE 0 END) AS Aceitos,
                         SUM(CASE WHEN r.Situacao = 'MANDADO' THEN 1 ELSE 0 END) AS Esperando,
                         SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Pix + r.Entregue ELSE 0 END) AS Recebido,
+                        SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Especie - r.Entregue ELSE 0 END) AS Ficou,
                         MAX(CASE WHEN r.Ultimo = 1 AND r.Situacao = 'ACEITO' THEN r.AceitoEm END) AS FechadoEm
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = q.Mes) m
-    WHERE ${onde};
+    WHERE ${onde}
+    ORDER BY ${ordemPorNumero("c")};
     SELECT c.CongregacaoId,
            CASE WHEN EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.MesSoma = @ant AND l.Valor IS NOT NULL) THEN 1 ELSE 0 END AS MovAnterior
     FROM Congregacoes c WHERE ${onde};`);
@@ -336,10 +361,10 @@ async function area(pool, usuario) {
     const id = Number(x.CongregacaoId);
     if (!porCong.has(id)) porCong.set(id, { id, nome: x.Nome, meses: {} });
     porCong.get(id).meses[iso(x.Mes)] = { feitos: Number(x.Feitos) || 0, aceitos: Number(x.Aceitos) || 0, esperando: Number(x.Esperando) || 0,
-      recebido: c(x.Recebido), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
+      recebido: c(x.Recebido), ficou: Math.max(0, c(x.Ficou)), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
   }
   const movAnt = new Set(movs.filter((m) => Number(m.MovAnterior) === 1).map((m) => Number(m.CongregacaoId)));
-  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, fechadoEm: null };
+  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, ficou: 0, fechadoEm: null };
   const abertoAnterior = [...porCong.values()].some((x) => {
     const m = x.meses[anterior] || vazio;
     return !m.fechadoEm && (m.feitos > 0 || movAnt.has(x.id));
@@ -349,11 +374,9 @@ async function area(pool, usuario) {
   if (porCong.size) {
     const pe = pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify([...porCong.keys()]));
     const x = await pe.query(`
-      SELECT c.CongregacaoId,
-             (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.Forma = 'ESPECIE') AS Especie,
-             (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Situacao = 'ACEITO') AS Entregue
+      SELECT c.CongregacaoId, ${ESPECIE_DE("c.CongregacaoId")}
       FROM Congregacoes c WHERE c.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`);
-    for (const y of x.recordset) comEla.set(Number(y.CongregacaoId), c(y.Especie) - c(y.Entregue));
+    for (const y of x.recordset) comEla.set(Number(y.CongregacaoId), especieDaLinha(y).comEla);
   }
   const congregacoes = [...porCong.values()].map((x) => {
     const m = x.meses[mes] || vazio, ma = x.meses[mesAntes] || vazio;
@@ -361,10 +384,14 @@ async function area(pool, usuario) {
       id: x.id, nome: x.nome, comoRepassa: regra.comoRepassa(ma.feitos),
       repasses: regra.contagemTexto({ feitos: m.feitos, fechado: !!m.fechadoEm, anteriores: ma.feitos }),
       situacao: regra.situacaoDoRelatorio({ mes, hoje, fechadoEm: m.fechadoEm, esperando: m.esperando > 0, aceitos: m.aceitos }),
-      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0
+      // #354: quanto ficou com ela nos repasses aceitos do mês (só informação) e a espécie que ela ainda vai entregar
+      recebidoNoMes: m.recebido, ficouNoMes: m.ficou, comEla: comEla.get(x.id) || 0,
+      // #323: o repasse que espera a Geral, de qualquer um dos meses lidos (a situação é só a do mês da tabela)
+      aConferir: Object.values(x.meses).some((y) => y.esperando > 0)
     };
-  }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  });
   return { sucesso: true, mes, hoje, congregacoes };
 }
 
-module.exports = { painel, mandar, aceitar, recibo, area, somar };
+// fixasPendentes sai só para o teste
+module.exports = { painel, mandar, aceitar, recibo, area, somar, fixasPendentes };

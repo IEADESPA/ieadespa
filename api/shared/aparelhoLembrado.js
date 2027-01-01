@@ -1,7 +1,7 @@
 // shared/aparelhoLembrado.js (login novo, issue #120, 03/12/2026) — o APARELHO LEMBRADO: abrir o sistema sem digitar a senha de novo.
 //
-// Decisão do responsável (03/12/2026): o aparelho fica lembrado (não pede a senha a cada abertura); "Sair" e o encerrar sessões continuam valendo. Na Geral,
-// abrir o aparelho lembrado também não pede a digital: ela vem ao entrar com a senha e nos atos de dinheiro grande (a confirmação reforçada).
+// Decisão do responsável (03/12/2026): o aparelho fica lembrado (não pede a senha a cada abertura); "Sair" e o encerrar sessões continuam valendo. Abrir
+// o aparelho lembrado não vale como confirmação: os atos de dinheiro grande pedem a senha (ou a chave de acesso) de novo.
 //
 // Como: a sessão de 12 h (o token) não muda. Quem entra com "Lembrar este aparelho" recebe um cookie que o JavaScript da página NÃO lê (HttpOnly), que só
 // viaja por HTTPS (Secure), nunca vai num pedido que nasce em outro site (SameSite=Strict) e só vai para /api/auth. Ele leva o id da sessão (a mesma linha de
@@ -49,28 +49,26 @@ function lerCookie(req) {
   return null;
 }
 
-// Marca a sessão recém-criada como lembrada. Devolve o cabeçalho Set-Cookie, ou null se a sessão já não está aberta. `comChave`: a entrada passou pela
-// chave do aparelho (a Geral, migração 502); o renovar de quem é da Geral hoje exige isso.
-async function lembrar(pool, sid, { comChave = false } = {}) {
+// Marca a sessão recém-criada como lembrada. Devolve o cabeçalho Set-Cookie, ou null se a sessão já não está aberta.
+// (A coluna LembradoComChave, da migração 502, deixou de ser usada na #320: a senha basta para todos.)
+async function lembrar(pool, sid) {
   const segredo = novoSegredo();
-  const r = await pool.request().input("sid", sql.UniqueIdentifier, sid).input("h", sql.VarBinary(32), hashDoSegredo(segredo)).input("chave", sql.Bit, comChave === true).query(`
-    UPDATE SessoesAtivas SET AparelhoHash = @h, AparelhoAnteriorHash = NULL, AparelhoAnteriorAte = NULL, LembrarAte = DATEADD(DAY, ${VALIDADE_DIAS}, SYSUTCDATETIME()),
-           LembradoComChave = @chave
+  const r = await pool.request().input("sid", sql.UniqueIdentifier, sid).input("h", sql.VarBinary(32), hashDoSegredo(segredo)).query(`
+    UPDATE SessoesAtivas SET AparelhoHash = @h, AparelhoAnteriorHash = NULL, AparelhoAnteriorAte = NULL, LembrarAte = DATEADD(DAY, ${VALIDADE_DIAS}, SYSUTCDATETIME())
     OUTPUT 1 AS n
     WHERE SessaoId = @sid AND Encerrada = 0`);
   return (r.recordset || []).length ? cookieDoAparelho(sid, segredo) : null;
 }
 
-// Confere o cookie. Devolve { ok: true, membroId, sid, cookie, comChave } (cookie = o Set-Cookie do segredo novo, ou null quando não troca), { ok: false } ou
+// Confere o cookie. Devolve { ok: true, membroId, sid, cookie } (cookie = o Set-Cookie do segredo novo, ou null quando não troca), { ok: false } ou
 // { ok: false, roubo: true, membroId, segredo: "ANTERIOR" | "DESCONHECIDO" } (o segredo anterior depois do minuto, ou um que a sessão não tem mais: o cookie
 // foi copiado; o aparelho e a sessão foram encerrados).
 async function renovar(pool, lido) {
   if (!lido || !lido.sid || !lido.segredo) return { ok: false };
   const l = (await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).query(`
-    SELECT MembroId, Encerrada, AparelhoHash, AparelhoAnteriorHash, AparelhoAnteriorAte, LembrarAte, LembradoComChave
+    SELECT MembroId, Encerrada, AparelhoHash, AparelhoAnteriorHash, AparelhoAnteriorAte, LembrarAte
     FROM SessoesAtivas WHERE SessaoId = @sid`)).recordset[0];
   if (!l || l.Encerrada === true || l.Encerrada === 1 || !l.LembrarAte || new Date(l.LembrarAte) <= new Date()) return { ok: false };
-  const comChave = l.LembradoComChave === true || l.LembradoComChave === 1;
   const atual = comoBuffer(l.AparelhoHash);
   if (!atual) return { ok: false };
   const h = hashDoSegredo(lido.segredo);
@@ -79,7 +77,7 @@ async function renovar(pool, lido) {
     // Dentro do minuto da última troca, não troca de novo: o segredo anterior continua valendo o minuto inteiro (com duas trocas seguidas, uma aba atrasada
     // com o segredo de duas trocas atrás pareceria "cookie copiado" e derrubaria a sessão; reconferência do login, m3). A condição vai também no UPDATE: duas
     // abas juntas respeitam o mesmo minuto.
-    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
+    if (l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null };
     const novo = novoSegredo();
     const u = await pool.request().input("sid", sql.UniqueIdentifier, lido.sid).input("atual", sql.VarBinary(32), h).input("novo", sql.VarBinary(32), hashDoSegredo(novo))
       .query(`
@@ -88,11 +86,11 @@ async function renovar(pool, lido) {
         OUTPUT 1 AS n
         WHERE SessaoId = @sid AND AparelhoHash = @atual AND Encerrada = 0 AND (AparelhoAnteriorAte IS NULL OR AparelhoAnteriorAte <= SYSUTCDATETIME())`);
     // a outra aba trocou primeiro: este segredo virou o anterior (vale 1 minuto) e o navegador já tem o novo
-    return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null, comChave };
+    return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: (u.recordset || []).length ? cookieDoAparelho(lido.sid, novo) : null };
   }
   const anterior = comoBuffer(l.AparelhoAnteriorHash);
   const ehAnterior = !!anterior && iguais(h, anterior);
-  if (ehAnterior && l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null, comChave };
+  if (ehAnterior && l.AparelhoAnteriorAte && new Date(l.AparelhoAnteriorAte) > new Date()) return { ok: true, membroId: l.MembroId, sid: lido.sid, cookie: null };
   // Um segredo com a forma certa, para esta sessão lembrada e viva, que não é o de hoje nem o anterior dentro do minuto: o cookie foi copiado (quem copiou
   // renovou e o segredo mudou; o anterior depois do minuto, ou um mais velho, se quem copiou renovou mais de uma vez). O aparelho e a sessão se encerram:
   // quem copiou perde a sessão, e o dono entra de novo com a senha. Atenção: qualquer um que saiba o id da sessão monta um segredo com a forma certa e

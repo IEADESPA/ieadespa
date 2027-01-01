@@ -159,10 +159,9 @@ module.exports = async function (context, req) {
 
       // Nomes de congregações e Áreas (informação pública) para os seletores das telas.
       if (acao === "referencias") {
-        const congregacoes = [...ctx.congregacoes.values()].filter(c => c.ativa)
-          .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }))
+        const congregacoes = [...ctx.congregacoes.values()].filter(c => c.ativa)   // o contexto já vem na ordem do número
           .map(c => ({ id: c.id, nome: c.nomePublico, areaId: c.areaId, sede: c.slug === "sede", noMeuEscopo: escopoGlobal || escopo.includes(c.nome) }));
-        const areas = [...ctx.areas.entries()].map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+        const areas = [...ctx.areas.entries()].map(([id, nome]) => ({ id, nome }));
         context.res = { status: 200, body: { sucesso: true, escopoGlobal, congregacoes, areas } };
         return;
       }

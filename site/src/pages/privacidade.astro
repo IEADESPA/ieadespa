@@ -9,7 +9,7 @@ import { getAllMensagens, visiblePosts } from "@/lib/posts";
 const allPosts = visiblePosts(await getAllMensagens());
 const config = await fetchConfiguracoes();
 
-const VIGENCIA = "23 de outubro de 2026";
+const VIGENCIA = "1º de janeiro de 2027";
 
 interface Tratamento {
   dado: string;
@@ -20,6 +20,13 @@ interface Tratamento {
 }
 
 const tratamentos: Tratamento[] = [
+  {
+    dado: "Cadastro de membros (“Quero me cadastrar”" + (siteConfig.cadastroPeloSite ? "" : ", que hoje está fechado") + ") — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
+    finalidade: "Permitir que a secretaria da congregação confira os dados, fale com você e, se aceitar, faça a sua ficha no cadastro da Igreja. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
+    baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
+    retencao: "A ficha de quem foi aceito não é apagada automaticamente. O envio não aceito passa a ser apagado sozinho até 30 de janeiro de 2027: com 90 dias, o que a secretaria não aceitar ou que ficar sem resposta; com 30 dias, o de quem tem menos de 18 anos sem a autorização do responsável. Até a exclusão automática começar, nada é apagado sozinho. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
+    acesso: "Enquanto o envio espera na fila: a secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral. Depois de aceito, a ficha é vista também pela liderança da sua congregação, conforme o cargo de cada um. Nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
+  },
   {
     dado: "Mural de oração — pedido de oração (texto), nome (opcional), marcação de confidencial",
     finalidade: "Publicar o pedido para a comunidade orar, ou encaminhar só para a liderança pastoral quando marcado como confidencial. Todo texto enviado passa, na hora, por uma lista de palavras que indicam risco (por exemplo, vontade de se machucar ou violência), conferida no sistema interno da Igreja: o pedido comum não fica guardado lá; o confidencial e o que tiver sinal de risco são copiados para o sistema interno de cuidado pastoral, para que a liderança possa cuidar de quem pediu.",
@@ -69,7 +76,7 @@ const direitos = [
   { titulo: "Correção", texto: "Pedir a correção de dado incompleto, inexato ou desatualizado." },
   { titulo: "Anonimização, bloqueio ou eliminação", texto: "Pedir a exclusão de dado desnecessário, excessivo, ou tratado em desacordo com a lei." },
   { titulo: "Portabilidade", texto: "Pedir uma cópia dos seus dados, num formato de fácil leitura." },
-  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora do provedor de hospedagem — ver abaixo)." },
+  { titulo: "Informação sobre compartilhamento", texto: "Saber com quem compartilhamos seu dado (resposta curta: com ninguém, fora da Microsoft, que hospeda o site e o sistema — ver abaixo)." },
   { titulo: "Revogação do consentimento", texto: "Retirar, a qualquer momento, uma autorização que você deu antes (ex.: um pedido de oração)." },
 ];
 ---
@@ -153,16 +160,29 @@ const direitos = [
         <p>
           Quando um responsável inscreve uma criança ou adolescente num evento, o dado tratado
           (nome, e o telefone do próprio responsável) segue as mesmas regras acima, sempre com base
-          no consentimento do responsável legal (Art. 14, LGPD) — a igreja não coleta dado de
-          criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
+          no consentimento do responsável legal (Art. 14, LGPD) — nos eventos, a igreja não coleta
+          dado de criança diretamente, sem a inscrição ter sido feita por um adulto responsável.
+        </p>
+        <p>
+          No cadastro de membros, todo envio fica guardado, sem virar ficha, até a secretaria da
+          congregação aceitar. O envio de quem tem menos de 18 anos, ela só aceita depois de confirmar
+          a autorização do responsável.
         </p>
 
         <h2>Com quem compartilhamos seu dado</h2>
         <p>
-          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O único terceiro
-          envolvido é a infraestrutura técnica que hospeda o site e o banco de dados: servidores da
-          Microsoft Azure, na região Brazil South — seus dados ficam fisicamente armazenados em
-          território brasileiro, sem transferência internacional.
+          Com ninguém, para fins de publicidade ou venda — isso nunca acontece. O site e o sistema da
+          Igreja funcionam em servidores da Microsoft (Azure).
+        </p>
+
+        <h2>Onde seus dados ficam e por onde passam</h2>
+        <p>
+          Os dados que você envia pelo site ficam guardados no Brasil, nos bancos de dados da Igreja
+          em servidores da Microsoft. Para receber, conferir e gravar esses dados, o site e o sistema
+          usam outros servidores da Microsoft, que ficam nos Estados Unidos: no processamento, os seus
+          dados passam por eles. Pela LGPD (Art. 5º, XV, e Art. 33), isso é uma transferência
+          internacional de dados. Os registros técnicos de funcionamento, como a hora de um pedido e
+          os erros, ficam nos Estados Unidos.
         </p>
 
         <h2>Ferramenta de tradução em Libras (VLibras)</h2>

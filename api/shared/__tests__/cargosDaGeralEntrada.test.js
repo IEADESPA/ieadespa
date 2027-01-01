@@ -1,6 +1,6 @@
-// #242 — O ACESSO do cargo da Geral posto na Estrutura, na entrada (auth/entrar, auth/segundo-fator, auth/renovar) e no que continua valendo para a Geral:
+// #242 — O ACESSO do cargo da Geral posto na Estrutura, na entrada (auth/entrar) e no que continua valendo para a Geral:
 //  - o acesso é o do PAPEL daquele cargo (Permissões > Papéis), na igreja toda, e acaba com o mandato (`ate`);
-//  - a chave do aparelho depois da senha, com ou sem linha em Permissões, e o termo de confidencialidade antes de usar;
+//  - a senha basta, com ou sem chave cadastrada (#320), e o termo de confidencialidade vem antes de usar;
 //  - o que foi dado em Permissões fica como está, ao lado;
 //  - o papel sem permissão nenhuma (o vice, o suplente) não dá acesso: só a cadeira;
 //  - quem administra os acessos só pelo mandato conta na trava do último administrador.
@@ -24,12 +24,9 @@ jest.mock("../dataBrasilia", () => ({ ...jest.requireActual("../dataBrasilia"), 
 
 const auth = require("../auth");
 const senhas = require("../senhaPessoa");
-const segundoFator = require("../segundoFator");
-const entrada = require("../entradaPessoa");
 const trava = require("../travaPermissoes");
 const { getPool, sql } = require("../db");
 const hEntrar = require("../../AuthEntrar/index.js");
-const hSegunda = require("../../SegundoFator/index.js");
 
 let contadorIp = 1;
 const novoIp = () => `177.61.${Math.floor(contadorIp / 250)}.${(contadorIp++ % 250) + 1}`;
@@ -62,46 +59,36 @@ function banco({ cargos = [], geral = [], assinados = [] } = {}) {
   quando(/INSERT INTO SessoesAtivas/, [{ SessaoId: SID }]);
 }
 const ASSINADO = [{ TipoTermo: "CONFIDENCIALIDADE", VersaoTermo: "2026-1" }];
-let espia;
-beforeEach(() => { mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes(); espia = jest.spyOn(segundoFator, "conferirUso").mockImplementation(async () => ({ sucesso: true, chaveId: 1 })); });
-afterEach(() => espia.mockRestore());
+beforeEach(() => { mockRegras = []; mockConsultas = []; auth._reiniciarRevogacoes(); });
 
-const entrarComChave = async () => {
-  const senha = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-  expect(senha.body).toMatchObject({ sucesso: true, segundoFator: "chave" });   // a senha sozinha não abre a sessão
-  expect(senha.body.token).toBeUndefined();
-  expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  return chamar(hSegunda, { acao: "chave", corpo: { bilhete: senha.body.bilhete, resposta: { id: "Y3JlZA" } } });
-};
+const entrarComSenha = () => chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
 
 describe("a entrada pelo cargo da Geral", () => {
-  test("sem linha em Permissões: a senha, a chave do aparelho e a sessão com o acesso do papel, na igreja toda, até o fim do mandato", async () => {
+  test("sem linha em Permissões: a senha basta (com chave cadastrada e tudo): a sessão com o acesso do papel, na igreja toda, até o fim do mandato", async () => {
     banco({ geral: [TESOUREIRO], assinados: ASSINADO });
-    const r = await entrarComChave();
+    const r = await entrarComSenha();
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ sucesso: true, tipo: "2º Tesoureiro Geral", nivel: "GLOBAL", geral: true, permissoes: ["financeiro"], escopo: "TODAS", termosPendentes: [] });
     const s = auth.getSessao(r.body.token);
     expect(s.concessoes).toEqual([{ origem: "CARGO", mandatoId: 50, ate: "2027-12-31", permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null }]);
     expect(auth.ehSessaoDeLideranca(s)).toBe(true);
-    // o ato sensível pede a chave, não a senha
-    expect(auth.confirmarCom(s)).toBe("CHAVE");
+    expect(s.fator.via).toBe("SENHA");
   });
   test("o termo de confidencialidade continua: pendente, a sessão nasce com ele por assinar", async () => {
     banco({ geral: [TESOUREIRO] });
-    expect((await entrarComChave()).body.termosPendentes).toEqual(["CONFIDENCIALIDADE"]);
+    expect((await entrarComSenha()).body.termosPendentes).toEqual(["CONFIDENCIALIDADE"]);
   });
-  test("com o cargo de dirigente em Permissões: também pede a chave; as duas concessões ficam lado a lado e a sessão é da Geral", async () => {
+  test("com o cargo de dirigente em Permissões: as duas concessões ficam lado a lado e a sessão é da Geral", async () => {
     banco({ cargos: dirigente, geral: [TESOUREIRO], assinados: ASSINADO });
-    const r = await entrarComChave();
+    const r = await entrarComSenha();
     expect(r.body).toMatchObject({ tipo: "2º Tesoureiro Geral", nivel: "GLOBAL" });
     const s = auth.getSessao(r.body.token);
     expect(s.concessoes.map((c) => c.origem)).toEqual(["PROPRIA", "CARGO"]);
     expect(auth.visaoDaPermissao(s, "pessoas").escopoCongregacoes).toEqual(["Betel"]);
     expect(auth.visaoDaPermissao(s, "financeiro").escopoCongregacoes).toBe("TODAS");
-    expect(auth.confirmarCom(s)).toBe("CHAVE");
   });
   test.each([["o papel sem permissão (só a cadeira)", daGeral("1º Vice-Presidente", null)], ["menos de 90 dias de membro", { ...TESOUREIRO, DataAdmissao: "2027-02-20" }]])(
-    "%s não dá acesso: a sessão de membro, sem chave", async (_n, linha) => {
+    "%s não dá acesso: a sessão de membro", async (_n, linha) => {
       banco({ geral: [linha] });
       const r = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
       expect(auth.getSessao(r.body.token)).toMatchObject({ via: "MEMBRO", permissoes: [] });
@@ -113,25 +100,10 @@ describe("a entrada pelo cargo da Geral", () => {
     expect(c.inputs).toMatchObject({ m: 20, hoje: "2027-03-10" });
     expect(c.sql).toMatch(/em\.EncerradoEm IS NULL AND em\.Inicio <= @hoje AND em\.Fim >= @hoje/);
   });
-  test("o mandato que acaba entre a senha e a chave: 401, sem sessão (nada vem do bilhete)", async () => {
-    let linhas = [TESOUREIRO];
-    banco({ geral: () => linhas });
-    const senha = await chamar(hEntrar, { corpo: { matricula: 20, senha: SENHA } });
-    linhas = [];
-    const r = await chamar(hSegunda, { acao: "chave", corpo: { bilhete: senha.body.bilhete, resposta: { id: "Y3JlZA" } } });
-    expect(r.status).toBe(401);
-    expect(rodou(/INSERT INTO SessoesAtivas/)).toHaveLength(0);
-  });
   test("a sessão velha, com o mandato vencido, não vale mais nada", () => {
     const vencida = { origem: "CARGO", mandatoId: 50, ate: "2027-03-09", permissoes: ["financeiro"], nivel: "GLOBAL", escopoCongregacoes: "TODAS", escopoExtensaoNome: null, departamentoId: null };
     const s = auth.getSessao(auth.reassinarSessao({ membroId: 20, via: "SENHA", concessoes: [vencida], termosPendentes: [] }));
     expect(auth.visaoDaPermissao(s, "financeiro")).toBeNull();
-  });
-  test("o aparelho lembrado antes do cargo começar pede a chave (pedeChave, em auth/renovar)", async () => {
-    banco({ geral: [TESOUREIRO] });
-    expect(await entrada.pedeChave(await getPool(), 20, null)).toBe(true);
-    mockRegras = []; banco({});
-    expect(await entrada.pedeChave(await getPool(), 20, null)).toBe(false);
   });
 });
 

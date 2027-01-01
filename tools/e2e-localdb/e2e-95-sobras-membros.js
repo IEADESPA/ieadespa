@@ -211,12 +211,12 @@ async function principal() {
     JSON.stringify([pFalta.status, pCpf.status, pFuturo.status]));
   ok((await Cc(ped.token)).status === 200, "depois dos erros, o link ainda abre");
   const pBom = await Cc(ped.token, "POST", { cpf: cpfDe(950000099), dataNascimento: "1995-05-05", sexo: "M", nome: "Outro Nome", congregacaoId: cong.CJ, email: "outro@x.org" });
-  const preDepois = (await q("SELECT Situacao, Nome, Sexo, CongregacaoId, Email, MembroIdResultado, PedidoPessoaTokenHash, PedidoPessoaRespondidoEm FROM PreCadastros WHERE PreCadastroId = @id", { id: pre1 }))[0];
+  const preDepois = (await q("SELECT Situacao, Pendencias, Nome, Sexo, CongregacaoId, Email, MembroIdResultado, PedidoPessoaTokenHash, PedidoPessoaRespondidoEm FROM PreCadastros WHERE PreCadastroId = @id", { id: pre1 }))[0];
   ok(pBom.status === 200 && /Recebemos/.test(pBom.body.mensagem) && preDepois.PedidoPessoaTokenHash === null && preDepois.PedidoPessoaRespondidoEm,
     "a pessoa completa: resposta de sucesso e o link deixa de valer", JSON.stringify(pBom.body));
   ok(preDepois.Nome === "Fernanda Completa Sozinha" && preDepois.Sexo === "F" && preDepois.CongregacaoId === cong.VN && preDepois.Email === "pessoa@exemplo.org",
     "ela só muda o que faltava: o nome, o sexo, a congregação e o e-mail que mandou a mais foram ignorados", JSON.stringify(preDepois));
-  ok(preDepois.Situacao === "ACEITO" && preDepois.MembroIdResultado, "completo e sem repetição: entrou sozinho na hora (a matrícula nasceu)", JSON.stringify([depois.Situacao, preDepois.MembroIdResultado]));
+  ok(preDepois.Situacao === "PENDENTE" && preDepois.Pendencias === "VEIO_DO_SITE" && preDepois.MembroIdResultado === null, "completo e sem repetição, vindo do site: espera a secretaria aceitar (sem matrícula)", JSON.stringify([preDepois.Situacao, preDepois.Pendencias, preDepois.MembroIdResultado]));
   ok((await Cc(ped.token, "POST", { cpf: cpfDe(950000098), dataNascimento: "1995-05-05" })).status === 404 && (await Cc(ped.token)).status === 404, "o link usado não vale de novo (404)");
   // o vencido
   // #146 (10/12/2026): cada pessoa com o seu e-mail (desde a #124 o e-mail de outra ficha, aqui o da Fernanda, manda para a CORREÇÃO)
@@ -265,6 +265,8 @@ async function principal() {
     origemVisitante: `e2e95-${Date.now()}-${++nVisitante}`, envioId: crypto.randomBytes(16).toString("hex"), ...extra });
   const site = (corpo) => chamarRota("PreCadastroSite/index.js", { metodo: "POST", corpo, headers: SITE });
   const doEnvio = (e) => q("SELECT PreCadastroId, Situacao, Pendencias, MembroIdResultado, ConsentimentoVersao FROM PreCadastros WHERE EnvioId = @e", { e });
+  // desde 28/12/2026, quem vem pelo site não entra sozinho: avaliado e sem outra pendência, espera a secretaria aceitar (sem ficha)
+  const esperaASecretaria = async (l, cpf) => !!l && l.Situacao === "PENDENTE" && l.Pendencias === "VEIO_DO_SITE" && l.MembroIdResultado === null && (await fichasDoCpf(cpf)) === 0;
   const fichasDoCpf = (c) => escalar("SELECT COUNT(*) FROM MembroReferencia WHERE Cpf = @c", { c });
   const RECEBIDO = regrasPre.MSG.RECEBIDO;
 
@@ -299,8 +301,8 @@ async function principal() {
   console.log("   tempos em ms SEM o tempo fixo (o processamento puro):", JSON.stringify({ semFicha: resumo(sem.semFicha), comFicha: resumo(sem.comFicha), parecido: resumo(sem.parecido) }));
   console.log("   tempos em ms COM o tempo fixo:                       ", JSON.stringify({ semFicha: resumo(com.semFicha), comFicha: resumo(com.comFicha), parecido: resumo(com.parecido) }));
   const situacaoDe = async (lista) => [...new Set(await Promise.all(lista.map(async (x) => ((await doEnvio(x.envio))[0] || {}).Situacao)))].join();
-  ok(await situacaoDe([...sem.semFicha, ...com.semFicha]) === "ACEITO" && await situacaoDe([...sem.comFicha, ...com.comFicha]) === "CORRECAO"
-    && await situacaoDe([...sem.parecido, ...com.parecido]) === "PENDENTE", "os três caminhos de verdade: sem ficha entrou sozinho, com ficha foi à correção, o parecido ficou na fila");
+  ok(await situacaoDe([...sem.semFicha, ...com.semFicha]) === "PENDENTE" && await situacaoDe([...sem.comFicha, ...com.comFicha]) === "CORRECAO"
+    && await situacaoDe([...sem.parecido, ...com.parecido]) === "PENDENTE", "os três caminhos de verdade: sem ficha espera a secretaria aceitar, com ficha foi à correção, o parecido ficou na fila");
   const todosCom = [...com.semFicha, ...com.comFicha, ...com.parecido];
   ok([...todosCom, ...sem.semFicha, ...sem.comFicha, ...sem.parecido].every((x) => x.status === 200 && x.mensagem === RECEBIDO), "as 30 respostas: o mesmo 200 'recebemos'");
   ok(todosCom.every((x) => x.ms >= 2990 && x.ms < 3400), "com o tempo fixo, as 15 respostas saem nos 3.000 ms (entre 2.990 e 3.400)", JSON.stringify(todosCom.map((x) => x.ms)));
@@ -310,19 +312,20 @@ async function principal() {
   ok(pior < 2700, "o pior processamento medido (sem o tempo fixo) cabe com folga nos 3.000 ms", `${pior} ms`);
 
   console.log("-- (b) rajadas em vários processos: a contagem e a gravação na mesma trava");
-  const visitanteRajada = `rajada-${Date.now()}`;
+  const conexaoRajada = `rajada-${Date.now()}`;
+  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao, OrigemHash) SELECT TOP (297) N'SITE', N'Volume E2E95', N'DESCARTADO', @h FROM sys.all_objects", { h: pdbPre.hashOrigem(conexaoRajada) });
   const rb1 = await disparar(Array.from({ length: 8 }, (_, i) => ({ corpo: corpoSite({ nome: `Rajada Visitante ${NOMES[i]} E2E95`, cpf: cpfDe(950000500 + i), dataNascimento: DATAS[i],
-    origemVisitante: visitanteRajada }) }))).promessa;
-  const doVisitante = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE OrigemHash = @h", { h: pdbPre.hashOrigem(visitanteRajada) });
-  ok(rb1.every((r) => r.ok) && rb1.filter((r) => r.status === 200).length === 3 && rb1.filter((r) => r.status === 429).length === 5 && doVisitante === 3,
-    "8 envios do MESMO visitante ao mesmo tempo: exatamente 3 gravados e 5 recusados (429)", `${rb1.map((r) => r.status).join(",")} / gravados ${doVisitante}`);
+    origemVisitante: conexaoRajada }) }))).promessa;
+  const daConexao = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE OrigemHash = @h", { h: pdbPre.hashOrigem(conexaoRajada) });
+  ok(rb1.every((r) => r.ok) && rb1.filter((r) => r.status === 200).length === 3 && rb1.filter((r) => r.status === 429).length === 5 && daConexao === 300,
+    "297 na hora e 8 envios da MESMA conexão ao mesmo tempo: exatamente 3 gravados (a conexão para em 300) e 5 recusados (429)", `${rb1.map((r) => r.status).join(",")} / da conexão ${daConexao}`);
   const naHora = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())");
-  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP (@n) N'SITE', N'Volume E2E95', N'DESCARTADO' FROM sys.all_objects", { n: 196 - naHora });
+  await q("INSERT INTO PreCadastros (Origem, Nome, Situacao) SELECT TOP (@n) N'SITE', N'Volume E2E95', N'DESCARTADO' FROM sys.all_objects", { n: 596 - naHora });
   const rb2 = await disparar(Array.from({ length: 8 }, (_, i) => ({ corpo: corpoSite({ nome: `Rajada Total ${NOMES[i]} E2E95`, cpf: cpfDe(950000600 + i), dataNascimento: DATAS[i] }) }))).promessa;
   const doTotal = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Nome LIKE N'Rajada Total % E2E95'");
   const totalHora = await escalar("SELECT COUNT(*) FROM PreCadastros WHERE Origem = N'SITE' AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())");
-  ok(rb2.every((r) => r.ok) && rb2.filter((r) => r.status === 200).length === 4 && rb2.filter((r) => r.status === 429).length === 4 && doTotal === 4 && totalHora === 200,
-    "196 na hora e 8 envios de visitantes diferentes ao mesmo tempo: exatamente 4 gravados (o total para em 200) e 4 recusados", `${rb2.map((r) => r.status).join(",")} / gravados ${doTotal} / total ${totalHora}`);
+  ok(rb2.every((r) => r.ok) && rb2.filter((r) => r.status === 200).length === 4 && rb2.filter((r) => r.status === 429).length === 4 && doTotal === 4 && totalHora === 600,
+    "596 na hora e 8 envios de conexões diferentes ao mesmo tempo: exatamente 4 gravados (o total para em 600) e 4 recusados", `${rb2.map((r) => r.status).join(",")} / gravados ${doTotal} / total ${totalHora}`);
   await q("DELETE FROM PreCadastros WHERE Nome = N'Volume E2E95'");
 
   console.log("-- (c) o mesmo envio repetido não grava dois");
@@ -330,13 +333,12 @@ async function principal() {
   const envA = corpoSite({ nome: "Reenvio Um E2E95", cpf: cpfDe(950000700), dataNascimento: "1981-11-21" });
   const resA1 = await site(envA); const resA2 = await site({ ...envA }); const resA3 = await site({ ...envA, nome: "Outro Nome Mesmo Envio" });
   const linA = await doEnvio(envA.envioId);
-  ok(resA1.status === 200 && JSON.stringify(resA2) === JSON.stringify(resA1) && JSON.stringify(resA3) === JSON.stringify(resA1) && linA.length === 1 && linA[0].Situacao === "ACEITO"
-    && (await fichasDoCpf(cpfDe(950000700))) === 1, "o mesmo envio 3 vezes (a 3ª com outro nome): a mesma resposta, UM pré-cadastro e UMA ficha", JSON.stringify(linA));
+  ok(resA1.status === 200 && JSON.stringify(resA2) === JSON.stringify(resA1) && JSON.stringify(resA3) === JSON.stringify(resA1) && linA.length === 1 && await esperaASecretaria(linA[0], cpfDe(950000700)), "o mesmo envio 3 vezes (a 3ª com outro nome): a mesma resposta e UM pré-cadastro, à espera da secretaria", JSON.stringify(linA));
   const envB = corpoSite({ nome: "Reenvio Corrida E2E95", cpf: cpfDe(950000701), dataNascimento: "1982-12-22" });
   const resB = await disparar([0, 1, 2, 3].map(() => ({ corpo: envB }))).promessa;
   const linB = await doEnvio(envB.envioId);
-  ok(resB.every((r) => r.ok && r.status === 200 && r.body.mensagem === RECEBIDO) && linB.length === 1 && linB[0].Situacao === "ACEITO" && (await fichasDoCpf(cpfDe(950000701))) === 1,
-    "o mesmo envio em 4 processos ao mesmo tempo: os 4 recebem 200, UM pré-cadastro e UMA ficha", `${resB.map((r) => r.status).join(",")} / ${JSON.stringify(linB)}`);
+  ok(resB.every((r) => r.ok && r.status === 200 && r.body.mensagem === RECEBIDO) && linB.length === 1 && await esperaASecretaria(linB[0], cpfDe(950000701)),
+    "o mesmo envio em 4 processos ao mesmo tempo: os 4 recebem 200 e UM pré-cadastro, à espera da secretaria", `${resB.map((r) => r.status).join(",")} / ${JSON.stringify(linB)}`);
   // a trava do CPF ocupada por outro processamento demorado: a espera tem teto (o tempo fixo continua), o pré-cadastro fica sem avaliar; o reenvio avalia
   delete process.env.PRE_CADASTRO_SITE_MIN_MS;
   const envC = corpoSite({ nome: "Trava Ocupada E2E95", cpf: cpfDe(950000702), dataNascimento: "1983-01-23" });
@@ -354,8 +356,8 @@ async function principal() {
   await segura.promessa;
   const rDepois = await site({ ...envC });
   const linC2 = await doEnvio(envC.envioId);
-  ok(rDepois.status === 200 && linC2.length === 1 && linC2[0].Situacao === "ACEITO" && linC2[0].MembroIdResultado && (await fichasDoCpf(cpfDe(950000702))) === 1,
-    "o reenvio do MESMO envio avalia o que tinha ficado (entrou sozinho) e continua UM pré-cadastro", JSON.stringify(linC2));
+  ok(rDepois.status === 200 && linC2.length === 1 && await esperaASecretaria(linC2[0], cpfDe(950000702)),
+    "o reenvio do MESMO envio avalia o que tinha ficado (espera a secretaria) e continua UM pré-cadastro", JSON.stringify(linC2));
   ok((await escalar("SELECT COUNT(*) FROM PreCadastros WHERE EnvioId IS NOT NULL AND ConsentimentoVersao <> @v", { v: regrasPre.CONSENTIMENTO.versao })) === 0
     && (await escalar("SELECT COUNT(*) FROM PreCadastros WHERE EnvioId IS NOT NULL")) > 30, "todo pré-cadastro do site guardou a versão atual do consentimento");
 
@@ -396,8 +398,8 @@ async function principal() {
     "depois que o banco volta: NENHUMA ficha nasceu e o pré-cadastro continua sem avaliar (o trabalho cortado foi desfeito, não confirmou depois)", JSON.stringify(linD2));
   const d2 = await medirSite({ ...envD });
   const linD3 = await doEnvio(envD.envioId);
-  ok(d2.r.status === 200 && d2.r.body.mensagem === RECEBIDO && linD3.length === 1 && linD3[0].Situacao === "ACEITO" && (await fichasDoCpf(envD.cpf)) === 1,
-    "o reenvio do mesmo envio, com o banco normal, avalia (entrou sozinho): UM pré-cadastro e UMA ficha", JSON.stringify(linD3));
+  ok(d2.r.status === 200 && d2.r.body.mensagem === RECEBIDO && linD3.length === 1 && await esperaASecretaria(linD3[0], envD.cpf),
+    "o reenvio do mesmo envio, com o banco normal, avalia: UM pré-cadastro, à espera da secretaria", JSON.stringify(linD3));
 
   console.log("-- a GRAVAÇÃO que não cabe: desfeita, nada gravado; 'envie de novo' (503) no MESMO tempo, nunca 'recebemos' sem gravar");
   const envE = corpoSite({ nome: "Banco Lento Grava E2E95", cpf: cpfDe(950000801), dataNascimento: "1985-03-25" });
@@ -410,8 +412,8 @@ async function principal() {
   ok((await doEnvio(envE.envioId)).length === 0 && (await fichasDoCpf(envE.cpf)) === 0, "depois que o banco volta: nada gravado (nem pré-cadastro, nem ficha)");
   const e2 = await medirSite({ ...envE });
   const linE = await doEnvio(envE.envioId);
-  ok(e2.r.status === 200 && e2.r.body.mensagem === RECEBIDO && e2.ms >= 2990 && e2.ms < 3400 && linE.length === 1 && linE[0].Situacao === "ACEITO" && (await fichasDoCpf(envE.cpf)) === 1,
-    "o reenvio do mesmo envio grava e avalia: 200 'recebemos' nos 3.000 ms, UM pré-cadastro e UMA ficha", `${e2.ms} ms / ${JSON.stringify(linE)}`);
+  ok(e2.r.status === 200 && e2.r.body.mensagem === RECEBIDO && e2.ms >= 2990 && e2.ms < 3400 && linE.length === 1 && await esperaASecretaria(linE[0], envE.cpf),
+    "o reenvio do mesmo envio grava e avalia: 200 'recebemos' nos 3.000 ms e UM pré-cadastro, à espera da secretaria", `${e2.ms} ms / ${JSON.stringify(linE)}`);
 
   console.log("-- o banco lento que ainda cabe: o trabalho termina dentro do prazo e a resposta continua nos 3.000 ms");
   const envF = corpoSite({ nome: "Banco Lento Cabe E2E95", cpf: cpfDe(950000802), dataNascimento: "1986-04-26" });
@@ -419,8 +421,8 @@ async function principal() {
   const f1 = await medirSite(envF);
   await segF.promessa;
   const linF = await doEnvio(envF.envioId);
-  ok(f1.r.status === 200 && f1.r.body.mensagem === RECEBIDO && f1.ms >= 2990 && f1.ms < 3400 && linF.length === 1 && linF[0].Situacao === "ACEITO" && (await fichasDoCpf(envF.cpf)) === 1,
-    "com a tabela parada só 1 s: a ficha nasce (coube no prazo) e a resposta sai nos mesmos 3.000 ms", `${f1.ms} ms / ${JSON.stringify(linF)}`);
+  ok(f1.r.status === 200 && f1.r.body.mensagem === RECEBIDO && f1.ms >= 2990 && f1.ms < 3400 && linF.length === 1 && await esperaASecretaria(linF[0], envF.cpf),
+    "com a tabela parada só 1 s: o envio é avaliado (coube no prazo) e a resposta sai nos mesmos 3.000 ms", `${f1.ms} ms / ${JSON.stringify(linF)}`);
   console.log("   tempos em ms com o banco lento:", JSON.stringify({ processamentoNaoCabe: d1.ms, reenvio: d2.ms, gravacaoNaoCabe: e1.ms, reenvioDaGravacao: e2.ms, lentoQueCabe: f1.ms }));
 
   fim("e2e-95 (as sobras de Membros no banco)");

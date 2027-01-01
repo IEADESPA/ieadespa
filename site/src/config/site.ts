@@ -50,12 +50,15 @@ export const siteConfig = {
     responseTime: "Normalmente respondemos em até dois dias úteis.",
   },
   /**
-   * "Quero me cadastrar" (o cadastro de membros pelo site). Fica DESLIGADO até a importação do cadastro de membros: antes dela o sistema
-   * recusa todo envio. Desligado, o botão some do cabeçalho (computador e celular) e a página /quero-me-cadastrar/ mostra só um aviso, sem
-   * formulário. Para ligar, no dia da importação (depois de concluída): `true` aqui, num pull request para a main; o site é montado de novo e
-   * publicado sozinho. Teste: `node scripts/testes/cadastro-pelo-site.cjs` depois do `npm run build`.
+   * "Quero me cadastrar" (o cadastro de membros pelo site, #100). São DUAS chaves, que andam juntas no mesmo pull request para a main: esta (o
+   * botão do cabeçalho e o formulário) e a do servidor (site/api/src/lib/cadastroPeloSite.js, que aceita ou recusa o envio). Para abrir, as duas
+   * em `true`; para fechar, as duas em `false`, sem mexer no teste (ele aceita as duas abertas ou as duas fechadas). Reverter o pull request que
+   * abriu também fecha, mas tira da política a data e os prazos do que já chegou. Se não combinarem, o site não monta
+   * (scripts/testes/cadastro-chaves-unidade.cjs, no `npm run build`). Só se abre com a importação do cadastro de membros concluída e as
+   * secretarias com acesso à fila. Fechado, o botão some e a página mostra só um aviso; quem já estava com o formulário aberto recebe a recusa ao enviar.
+   * Teste: `node scripts/testes/cadastro-pelo-site.cjs` depois do `npm run build`.
    */
-  cadastroPeloSite: false,
+  cadastroPeloSite: true,
   /** Só entram aqui redes que a igreja realmente usa — não deixe link de rede que não existe ainda. */
   socials: [
     { label: "Instagram", href: "https://instagram.com/adseta.parauapebas" },

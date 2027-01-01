@@ -26,7 +26,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
   test("o saldo de abertura é a 1ª linha; os Pix seguidos viram uma linha; a espécie entregue entra com o recibo", () => {
     const e = s.extrato(VILA_NOVA);
     expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
-      ["01/01", "Saldo de abertura", "conferido pelo Conselho Fiscal", c(2450), c(2450)],
+      ["01/01", "Saldo anterior", "lançado pela Tesouraria Geral", c(2450), c(2450)],
       ["02 a 08/01", "Pix na conta geral", "9 Pix lançados", c(2140), c(4590)],
       ["10/01", "Espécie entregue", "recibo 2027-0007", c(2980), c(7570)],
       ["11 e 12/01", "Pix na conta geral", "3 Pix lançados", c(610), c(8180)]
@@ -98,7 +98,7 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 3, nome: "Canaã", extrato: ext({ entregas: [{ id: 1, dia: "2026-11-10", valor: c(3400), recibo: "2026-0412", quem: "Ana" }] }),
       comEla: 0, atrasado: false })).toMatchObject({ sub: "espécie em 10/11", ultimo: "10/11 · espécie entregue: + R$ 3.400,00" });
     expect(s.itemDaLista({ id: 4, nome: "Betel", extrato: ext({ abertura: { valor: -c(380), dia: "2027-01-01" } }), comEla: 0, atrasado: false }))
-      .toMatchObject({ sub: "faltou: cobre com a espécie", falta: true, ultimo: "01/01 · saldo de abertura: − R$ 380,00", obs: "faltou: cobre com a espécie" });
+      .toMatchObject({ sub: "faltou: cobre com a espécie", falta: true, ultimo: "01/01 · saldo anterior: − R$ 380,00", obs: "faltou: cobre com a espécie" });
   });
   test("faltou (o saldo negativo): a linha de baixo e a observação dizem para cobrir com a espécie", () => {
     const i = s.itemDaLista({ id: 5, nome: "Bela Vista", extrato: ext({ pix: [{ dia: "2026-11-20", valor: c(100), n: 1 }],
@@ -113,10 +113,10 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 7, nome: "Peniel", extrato: ext({}), comEla: 0, atrasado: false }))
       .toMatchObject({ naGeral: 0, sub: "nenhum movimento", ultimo: "—", obs: "", ultimoDia: "" });
   });
-  test("a lista: o movimento mais novo primeiro; sem movimento, no fim, por nome", () => {
+  test("a lista: o movimento mais novo primeiro; sem movimento, no fim; no empate, a ordem do servidor (o número, #332)", () => {
     const it = (nome, ultimoDia) => ({ nome, ultimoDia });
     expect(s.ordenarLista([it("Peniel", ""), it("Canaã", "2026-11-10"), it("Betel", ""), it("Vila Nova", "2026-12-03"), it("Bela Vista", "2026-12-03")])
-      .map((x) => x.nome)).toEqual(["Bela Vista", "Vila Nova", "Canaã", "Betel", "Peniel"]);
+      .map((x) => x.nome)).toEqual(["Vila Nova", "Bela Vista", "Canaã", "Peniel", "Betel"]);
   });
 });
 
@@ -144,7 +144,7 @@ describe("os números do alto", () => {
       { nome: "Canaã", naGeral: c(32682), comEla: c(1910) }];
     expect(s.numerosDaArea(itens, "As 12")).toEqual([
       { valor: c(41660), rotulo: "É das 12, na Geral", sub: "o que cada uma tem lá", tom: "" },
-      { valor: c(2700), rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
+      { valor: c(2700), rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
       { valor: -c(320), rotulo: "Falta cobrir", sub: "Bela Vista · cobre com a espécie", tom: "verm" }
     ]);
   });
@@ -192,5 +192,55 @@ describe("#159: a linha de acerto da reabertura no extrato", () => {
       acertos: [{ id: 4, dia: "2027-02-20", mes: "2027-01", valor: -c(30) }, { id: 5, dia: "2027-02-20", mes: "2027-01", valor: 0 }] });
     expect(e.linhas.map((l) => [l.tipo, l.valor])).toEqual([["acerto", -c(30)]]);
     expect(e.saldo).toBe(-c(30));
+  });
+});
+
+describe("#137: a despesa comum paga (ou reposta) sai do caixa da congregação", () => {
+  // a luz de Vila Nova (r38): R$ 180,00 com R$ 150,00 no caixa; a Geral paga a conta inteira e o caixa fica em −R$ 30,00, a recompor
+  const LUZ = { id: 21, dia: "2027-02-12", valor: c(180), tipo: "Luz", detalhe: "conta de janeiro", quemPaga: "GERAL" };
+  test("a luz paga pela Geral: uma linha no dia do pagamento, depois das outras do dia; o caixa fica negativo", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [], despesas: [LUZ] });
+    expect(e.linhas.map((l) => l.tipo)).toEqual(["pix", "despesa"]);
+    expect(e.linhas[1]).toMatchObject({ titulo: "Luz · conta de janeiro", detalhe: "a Geral pagou", detalheLocal: "a Geral pagou", valor: -c(180),
+      saldo: -c(30), dia: "12/02" });
+    // a despesa da linha (a tela das despesas diz "paga inteira" e "A luz, paga inteira pela Geral" a partir dela)
+    expect(e.linhas[1].despesa).toEqual({ id: 21, tipo: "Luz", quemPaga: "GERAL" });
+    expect(e.saldo).toBe(-c(30));
+    expect(e.ultimo).toEqual({ tipo: "despesa", dia: "2027-02-12", valor: -c(180) });
+    expect(s.itemDaLista({ id: 1, nome: "Vila Nova", extrato: e, comEla: 0, atrasado: false })).toMatchObject({ naGeral: -c(30), falta: true,
+      ultimo: "12/02 · despesa: − R$ 180,00" });
+  });
+  test("a que a congregação já pagou: reposta a ela", () => {
+    const e = s.extrato({ abertura: { valor: c(200), dia: "2027-01-01" }, pix: [], entregas: [], partes: [],
+      despesas: [{ id: 22, dia: "2027-02-10", valor: c(50), tipo: "Limpeza", detalhe: "produtos de limpeza", quemPaga: "CONGREGACAO" }] });
+    expect(e.linhas[1]).toMatchObject({ tipo: "despesa", titulo: "Limpeza · produtos de limpeza", detalhe: "reposta à congregação", valor: -c(50), saldo: c(150) });
+  });
+  test("sem despesa (a chamada de antes, sem a lista): o extrato não muda", () => {
+    const e = s.extrato({ abertura: null, pix: [{ dia: "2027-02-12", valor: c(150), n: 2 }], entregas: [], partes: [] });
+    expect(e.saldo).toBe(c(150));
+  });
+});
+
+describe("o dinheiro que fica com a congregação (#354): fora das contas, sem somar de um mês para o outro", () => {
+  test("a entregar: só a espécie que nenhum recibo recebeu; o que ficou num repasse aceito não volta", () => {
+    // janeiro 10.000 e entregou 8.000; fevereiro 9.000 e entregou 6.300; março 1.200, ainda sem repasse (antes, o sistema dizia 5.900,00)
+    expect(s.aEntregar({ especie: c(20200), entregue: c(14300), semRecibo: c(1200) })).toBe(c(1200));
+    expect(s.aEntregar({ especie: c(19000), entregue: c(14300), semRecibo: 0 })).toBe(0);
+  });
+  test("a entregar: quem entregou a mais (do que tinha ficado) e quem entregou tudo", () => {
+    expect(s.aEntregar({ especie: c(19000), entregue: c(18000), semRecibo: 0 })).toBe(0);
+    expect(s.aEntregar({ especie: c(1000), entregue: c(1000), semRecibo: 0 })).toBe(0);
+  });
+  test("a entregar: a folha corrigida para menos depois de entregue é o que falta acertar (#159)", () => {
+    expect(s.aEntregar({ especie: c(4900), entregue: c(5000), semRecibo: 0 })).toBe(-c(100));
+    expect(s.aEntregar({ especie: c(5200), entregue: c(5000), semRecibo: c(300) })).toBe(c(200));
+  });
+  test("o extrato diz quanto ficou em cada repasse, e o saldo não muda", () => {
+    const entregas = [{ id: 1, dia: "2027-02-02", valor: c(8000), ficou: c(2000), recibo: "2027-0012", quem: "Rute Santos" },
+      { id: 2, dia: "2027-03-02", valor: c(6300), ficou: 0, recibo: "2027-0041", quem: "" }];
+    const e = s.extrato({ pix: [], entregas, partes: [] });
+    expect(e.linhas.map((l) => [l.detalhe, l.detalheLocal, l.saldo])).toEqual([
+      ["recibo 2027-0012 · ficou na congregação R$\u00a02.000,00", "Rute Santos · recibo 2027-0012 · ficou na congregação R$\u00a02.000,00", c(8000)],
+      ["recibo 2027-0041", "recibo 2027-0041", c(14300)]]);
   });
 });

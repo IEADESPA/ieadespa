@@ -14,6 +14,7 @@ const vol = require("./voluntariado");
 const es = require("./escalas");
 const trilhas = require("./trilhas");
 const canaisDb = require("./canaisDb");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const { isoInstante, lerPrazoDias, notificarAgora } = canaisDb;
 const limpar = (v) => String(v == null ? "" : v).trim();
@@ -1160,7 +1161,7 @@ async function equipesLideradas(pool, { membroId }) {
     SELECT e.EquipeId, e.Nome, e.Natureza, c.Nome AS CongregacaoNome FROM EscalasEquipes e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoId
     WHERE e.LiderMembroId = @m AND e.Ativa = 1
       AND NOT EXISTS (SELECT 1 FROM VoluntariosDesligamentos d WHERE d.MembroId = e.LiderMembroId AND d.EquipeId = e.EquipeId AND d.RemovidoDaEscala = 1 AND d.ReintegradoEm IS NULL)
-    ORDER BY c.Nome, e.Nome`)).recordset;
+    ORDER BY ${ordemPorNumero("c")}, e.Nome`)).recordset;
   if (eqs.length === 0) return [];
   const ids = eqs.map(e => e.EquipeId);
   const rq = pool.request();

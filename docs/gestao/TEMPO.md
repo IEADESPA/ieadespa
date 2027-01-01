@@ -83,3 +83,42 @@
 | 23/12/2026 | — | Mais seis PRs à produção (#253, #261, #266, #267, #268 e #269), as conferências finais do #254 e do #270 e o portão da saída do rol (#272) | — | — | — |
 | 23/12/2026 | #264, #265 | A Estrutura no menu do pastor de área e os dois cargos no Financeiro (PR #270), à espera do OK do responsável | — | ~2,3 | — |
 | 23/12/2026 | #271 | "Tirar do cargo" (PR #273), no portão | 2,0 | ~0,9 | −1,1 |
+| 29/12/2026 | #137, #217, #218 | As despesas da congregação (PRs #223, #237 e #239), na produção; o tempo de cada uma está na issue | — | — | — |
+| 29/12/2026 | #278 | O cadastro rápido diz o que acontece de verdade (PR #286), na produção; só a construção | 1,5 | 0,3 | −1,2 |
+| 29/12/2026 | #279 | A transferência, a ficha e o cargo combinam (PR #285), na produção; só a construção | 3,0 | 0,8 | −2,2 |
+| 29/12/2026 | #281 | A fila de cadastros sem a promessa do e-mail (PR #286), na produção; só a construção | 1,5 | 0,4 | −1,1 |
+| 29/12/2026 | #287 | A fila com mais de 50 pessoas (PR #290), na produção; só a construção | 1,0 | 0,3 | −0,7 |
+| 29/12/2026 | #292 | O código por e-mail dentro do limite do serviço (PRs #293 e #301), na produção; falta a parte do site (PR #300) | 2,0 | 0,7 | −1,3 |
+| 29/12/2026 | #284 | O cargo de quem vai junto quando o ponto de culto vira congregação (PR #297), aprovado; entra em janeiro | 2,0 | 1,7 | −0,3 |
+| 29/12/2026 | #295 | A cadeira com início no futuro não conta antes do dia, aprovada; entra em janeiro (com a revisão) | 1,0 | ~0,9 | −0,1 |
+| 29/12/2026 | #305 | As tabelas antigas rolam para o lado no celular (PR #306), no ar em 29/12 | 1,0 | 0,3 | −0,7 |
+| 30/12/2026 | #312 | O menu do lado não encolhe mais sozinho (PR #315), no ar | 1,0 | 0,5 | −0,5 |
+| 30/12/2026 | #313 | Saldos de 31/12 sem o voto do Conselho, um centro de custo por vez (só a construção, pelas horas dos commits) | 3,0 | ~2,0 | −1,0 |
+| 30/12/2026 | #316 | Os blocos que já estão nas congregações, a partir do recibo em branco (só a construção, pelas horas dos commits) | 4,0 | ~2,3 | −1,7 |
+| 30/12/2026 | #317 | A busca abre o Financeiro novo, e as rotas antigas recusam 2027 (só a construção, pelas horas dos commits) | 2,0 | ~1,6 | −0,4 |
+| 30/12/2026 | #320 | A senha certa sempre entra, e a chave é só um atalho, com as correções do portão (pelas horas dos commits) | 3,0 | ~1,5 | −1,5 |
+| 30/12/2026 | #325 | Completar a ficha na hora de pôr no cargo, com as correções do portão (pelas horas dos commits) | 4,0 | ~1,1 | −2,9 |
+| 30/12/2026 | #319 | Nada quebra com o menu aberto no tablet, com o ajuste do portão (o texto digitado fica e a seta ← volta); falta a reconferência do portão | 1,0 | ~2,3 | +1,3 |
+| 30/12/2026 | #323 | O Painel de Finanças, com as correções do portão e a junção da #313 (só a construção) | 2,0 | 2,0 | 0,0 |
+| 30/12/2026 | #327 | O Conselho Fiscal abre a parte dele em Finanças (só a construção) | 1,0 | 0,7 | −0,3 |
+| 30/12/2026 | #328 | Relatório do mês: ninguém atrasado com o mês em curso (só a construção) | 0,5 | 0,3 | −0,2 |
+| 30/12/2026 | #326 | Lançamentos: a tela espera enquanto salva, corrige ou desfaz, com o conserto do portão, aprovada | 1,0 | ~1,2 | +0,2 |
+| 30/12/2026 | #329 | Lançamentos: o dia escolhido continua depois de Salvar, com a prova de tela, aprovada | 0,5 | ~0,3 | −0,2 |
+| 30/12/2026 | #332 | Toda lista de congregações na ordem do número, com os acertos do portão (pelas horas dos commits) | 3,0 | ~1,0 | −2,0 |
+| 30/12/2026 | #334 | O alcance das leituras do Financeiro segue a congregação de cada um, com as receitas acessórias (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 30/12/2026 | #333 | Excluir a congregação desativada, com as outras descendo um número (só a construção, pelas horas dos commits) | 4,0 | ~1,3 | −2,7 |
+| 30/12/2026 | #313 | A tela "Saldos de abertura" sai do Financeiro (decisão do responsável), com a prova do centro zerado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 30/12/2026 | #333 | Nenhuma congregação se exclui: sai o "Excluir", com a rota e a numeração que descia (só a construção) | 1,0 | ~0,6 | −0,4 |
+| 30/12/2026 | #316 | O bloco pela metade na entrega de sempre, no lugar da tela reprovada (só a construção, pelas horas dos commits) | 2,0 | ~0,9 | −1,1 |
+| 31/12/2026 | #309 | O teste do pedido de código aceita a folga do temporizador do Node | 0,3 | ~0,1 | −0,2 |
+| 31/12/2026 | #316, #333, #309 | O pacote de 31/12: a junção, as provas, o PR #345, a homologação e o ensaio da volta (pelas horas dos commits) | — | ~1,2 | — |
+| 31/12/2026 | #341 | Excluir a ficha de quem já tinha saído, com a convivência com a importação que traz a situação e o endereço (só a construção, sem a espera do banco de teste) | 6,0 | ~2,0 | −4,0 |
+| 31/12/2026 | #342 | A menor matrícula vaga, também com a importação que parou no meio (só a construção, sem a espera do banco de teste) | 4,0 | ~0,6 | −3,4 |
+| 31/12/2026 | #338 | O reforço contra cadastros falsos no "Quero me cadastrar", ainda fechado, e descartar vários na Fila (só a construção, com a espera pelo banco de teste; falta o portão) | 3,0 | ~1,2 | −1,8 |
+| 31/12/2026 | #330 | O pastor de área vê só os totais do Financeiro: a rota de somas, a tela, a escolha em Perfis de acesso e a migração 517 (a construção e os acertos do portão, pelas horas dos arquivos) | 2,0 | ~1,2 | −0,8 |
+| 31/12/2026 | #352 | O acesso avulso não sai pelo prazo da revisão, que passa a 1 ano com aviso aos 10 meses, com a migração 520 (só a construção; falta o portão) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #335 | Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (só a construção) | 1,0 | ~0,5 | −0,5 |
+| 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
+| 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
+| 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
+| 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |

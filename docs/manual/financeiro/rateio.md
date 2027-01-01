@@ -6,7 +6,7 @@ Em **Finanças › Pessoas e repasses › Rateio geral**. Só a **Tesouraria Ger
 ## O que muda
 
 - **O rateio é por repasse.** Cada repasse que a Geral conferiu entra no rateio com os **60% do que ele trouxe**
-  (dízimos e ofertas). Não é preciso esperar o fim do mês: o repasse de 01 a 10/11 já pode ser rateado em 12/11.
+  (dízimos e ofertas), já sem a despesa fixa que saiu antes de dividir. Não é preciso esperar o fim do mês: o repasse de 01 a 10/11 já pode ser rateado em 12/11.
 - **O rateio divide só os 60% da Geral.** Os 40% de cada congregação ficaram com ela no repasse. Eles não aparecem aqui.
 - **A divisão é fixa:** Presidente 30%, Tesouro Geral 60% e Convenção 10%. O **dízimo do pastor** (10% dos 30% do
   Presidente) também vai para a Convenção: a Convenção recebe o fundo convencional e o dízimo do pastor.

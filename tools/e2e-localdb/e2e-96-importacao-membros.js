@@ -326,6 +326,11 @@ async function principal() {
   ok(b9.status === 200 && b9.body.concluida === true && b9.body.importadas === 0, "mais um lote (a tela que chamou de novo): nada entra", b9.body);
   ok(await escalar("SELECT COUNT(*) FROM ImportacoesMembros WHERE Situacao IN (N'PREVIA', N'IMPORTANDO')") === 0, "nada aberto");
 
+  // #281: quem veio na importação não passa pela fila de cadastros, então não aparece em "Entraram sozinhos em 7 dias"
+  const s7 = await chamarRota("PreCadastros/index.js", { metodo: "GET", token: L.sessao(9601, { via: "SENHA", fator: { via: "CHAVE", em: Date.now() }, nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["pessoas"] }),
+    binding: {}, query: { caixa: "sozinhos" } });
+  ok(s7.status === 200 && s7.body.total === 0 && s7.body.hoje === 0 && await escalar("SELECT COUNT(*) FROM PreCadastros") === 0, "a importação não enche a coluna de quem entrou sozinho", s7.body);
+
   if (process.env.E2E96_GRAVAR) require("fs").writeFileSync(process.env.E2E96_GRAVAR, JSON.stringify(gravadas, null, 1));
   fim("e2e-96 (a importação dos membros)");
 }

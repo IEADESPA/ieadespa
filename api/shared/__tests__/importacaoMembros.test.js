@@ -123,6 +123,57 @@ describe("cada linha", () => {
     const p = preparar(["1;;IEADESPA - Vila Nova", "2;Ana;IEADESPA - Lugar Nenhum", "3;Bia;IEADESPA - Fechada Antiga", "4;Caio;IEADESPA - Duplicada"]);
     expect(p.linhas.map((l) => l.problemas)).toEqual([["SEM_NOME"], ["CONGREGACAO_NAO_ENCONTRADA"], ["CONGREGACAO_INATIVA"], ["CONGREGACAO_AMBIGUA"]]);
   });
+  // #333 (30/12/2026): ao excluir, as outras descem um número. A planilha escrita ANTES traz os números antigos: vale o NOME, nunca o número
+  describe("a planilha com os números antigos", () => {
+    const depois = [{ congregacaoId: 11, nome: "11 - Betel", ativa: true, numero: 11 }, { congregacaoId: 12, nome: "12 - Monte Belo", ativa: false, excluida: true, numero: 12 },
+      { congregacaoId: 13, nome: "12 - Peniel", ativa: true, numero: 12 }, { congregacaoId: 14, nome: "13 - Ebenézer", ativa: true, numero: 13 }, { congregacaoId: 46, nome: "Nova Vida", ativa: true, numero: 45 }];
+    const ler = (igrejas, lista = depois, op) => r.prepararArquivo(["MATRÍCULA;NOME;IGREJA", ...igrejas.map((x, i) => `${i + 1};PESSOA ${"ABCDEFGHIJKLMNOP"[i]} TESTE;${x}`)].join("\r\n"),
+      { congregacoes: r.mapaDeCongregacoes(lista, op), hojeISO: "2026-12-30" });
+    const onde = (igrejas, lista, op) => ler(igrejas, lista, op).linhas.map((l) => l.dados.congregacaoId || l.problemas[0]);
+    test("cada pessoa cai na congregação do nome, com ou sem o número antigo; a excluída não passa ninguém para quem herdou o número", () => {
+      expect(onde(["IEADESPA - 13 - PENIEL", "13 - Peniel", "12 - PENIEL", "Peniel", "14 - EBENEZER", "14. Ebenézer", "Nº 14 - Ebenézer", "14 Ebenézer", "46 - Nova Vida", "12 - Monte Belo", "11 - Betel"]))
+        .toEqual([13, 13, 13, 13, 14, 14, 14, 14, 46, "CONGREGACAO_EXCLUIDA", 11]);
+    });
+    test("só o número não diz qual é: a linha fica de fora, com o aviso", () => {
+      const p = ler(["IEADESPA - 13", "13", "Nº 12", "Congregação 12"]);
+      expect(p.linhas.map((l) => [l.problemas, l.dados.congregacaoId])).toEqual(Array(4).fill([["CONGREGACAO_SO_NUMERO"], null]));
+      r.classificar(p.linhas, {});
+      const a = r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_SO_NUMERO");
+      expect(a.texto).toMatch(/^4 pessoas estão só com o número da congregação/);
+    });
+    test("o número que não combina com o nome: vale o nome, e a prévia conta quantas são", () => {
+      const p = ler(["13 - Peniel", "12 - Peniel", "14 - Ebenézer"]);
+      r.classificar(p.linhas, {});
+      expect(r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_OUTRO_NUMERO").texto).toMatch(/^2 pessoas estão com um número de congregação diferente do de hoje/);
+    });
+    test("duas abertas com o mesmo nome: depois que a numeração mudou, o número não desempata (fica de fora); antes, o nome inteiro desempata", () => {
+      const duas = [{ congregacaoId: 1, nome: "12 - Peniel", ativa: true }, { congregacaoId: 2, nome: "13 - Peniel", ativa: true }];
+      expect(onde(["13 - Peniel", "Peniel"], duas)).toEqual([2, "CONGREGACAO_AMBIGUA"]);
+      expect(onde(["13 - Peniel", "Peniel"], duas, { numeracaoMudou: true })).toEqual(["CONGREGACAO_AMBIGUA", "CONGREGACAO_AMBIGUA"]);
+    });
+    test("a excluída e a aberta de mesmo nome: vai para a aberta, e a prévia avisa", () => {
+      const p = ler(["12 - Peniel"], [{ congregacaoId: 1, nome: "12 - Peniel (desativada, código 1)", ativa: false, excluida: true }, { congregacaoId: 2, nome: "12 - Peniel", ativa: true }]);
+      expect(p.linhas[0].dados.congregacaoId).toBe(2);
+      r.classificar(p.linhas, {});
+      expect(r.resumir(p).avisosGerais.find((x) => x.codigo === "CONGREGACAO_MESMO_NOME").texto).toMatch(/^1 pessoa está/);
+    });
+    test("o nome que começa com número sem traço continua inteiro", () => {
+      const l = [{ congregacaoId: 1, nome: "7 de Setembro", ativa: true }, { congregacaoId: 2, nome: "9 - 2 de Setembro", ativa: true }];
+      expect(onde(["7 de Setembro", "2 de Setembro", "10 - 2 de Setembro"], l)).toEqual([1, 2, 2]);
+    });
+  });
+
+  // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém; a pessoa fica de fora, com o aviso claro
+  test("a congregação excluída do sistema: a pessoa fica de fora, com o motivo e o aviso; o mesmo nome numa aberta, vale a aberta", () => {
+    const congregacoes = r.mapaDeCongregacoes([{ congregacaoId: 1, nome: "Vila Nova", ativa: true }, { congregacaoId: 6, nome: "Beira Rio", ativa: false, excluida: true },
+      { congregacaoId: 7, nome: "Monte Belo", ativa: false, excluida: true }, { congregacaoId: 8, nome: "Monte Belo", ativa: true }]);
+    const prep = r.prepararArquivo([CAB, "1;Ana;IEADESPA - Beira Rio", "2;Bia;IEADESPA - Monte Belo", "3;Caio;IEADESPA - Vila Nova"].join("\r\n"), { congregacoes, hojeISO: HOJE });
+    expect(prep.linhas.map((l) => [l.problemas, l.dados.congregacaoId])).toEqual([[["CONGREGACAO_EXCLUIDA"], null], [[], 8], [[], 1]]);
+    expect(r.linhaParaLista(prep.linhas[0]).motivos[0]).toBe("A congregação foi excluída do sistema: corrija a congregação na planilha");   // sem mandar trazer de volta: isso não existe mais
+    r.classificar(prep.linhas, { existentes: [], maiorMatriculaSistema: 0 });
+    const aviso = r.resumir(prep, { maiorMatriculaSistema: 0 }).avisosGerais.find((a) => a.codigo === "CONGREGACAO_EXCLUIDA");
+    expect(aviso.texto).toBe("1 pessoa está numa congregação que foi excluída do sistema e fica de fora: corrija a congregação na planilha e faça a prévia de novo.");
+  });
   test("o valor estragado não impede: a pessoa entra SEM ele, com o aviso (CPF inválido, data impossível, sexo, estado civil, e-mail, celular)", () => {
     const p = preparar(["9;Davi;IEADESPA - Monte Sião;X;31/02/1990;NOIVO;davi@;123;;;12345678900"]);
     expect(p.linhas[0].problemas).toEqual([]);
@@ -377,5 +428,101 @@ describe("o resumo e a lista (sem dado pessoal)", () => {
     const csv = r.csvDaLista([item]);
     expect(csv.startsWith("﻿Linha;")).toBe(true);
     expect(csv).toMatch(/;"'=HYPERLINK\(""x""\)";Entra;70100;/);
+  });
+});
+
+// #340 (30/12/2026): a coluna SITUAÇÃO. Quem passa pelas regras de quem completa à mão (shared/arrolamento.js) entra completo; o resto, a completar
+describe("a situação da planilha", () => {
+  const CAB_SIT = "MATRÍCULA;NOME;IGREJA;NASCIMENTO;CPF;SITUAÇÃO;DATA DE ENTRADA;FORMA DE ENTRADA";
+  const uma = (situacao, data = "", forma = "", nascimento = "01/01/1990") => {
+    const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;${nascimento};;${situacao};${data};${forma}`], CAB_SIT);
+    r.classificar(p.linhas);
+    return p.linhas[0];
+  };
+  const resultado = (...a) => { const l = uma(...a); return [l.dados.situacao, l.avisos]; };
+
+  test("membro com a forma e a data: entra completo, sem aviso", () => {
+    expect(resultado("EM COMUNHÃO", "10/05/2010", "BATISMO")).toEqual(["EM_COMUNHAO", []]);
+    expect(resultado("sem comunhao", "10/05/2010", "CARTA DE MUDANÇA")).toEqual(["SEM_COMUNHAO", []]);
+    expect(resultado("Em Comunhão", "10/05/2010", "RECONCILIAÇÃO", "")).toEqual(["EM_COMUNHAO", []]);
+  });
+  test("o congregado, sem forma nem data: entra completo", () => {
+    expect(resultado("CONGREGADO")).toEqual(["CONGREGADO", []]);
+  });
+  test("faltou algo: a completar, com o que veio e o aviso", () => {
+    for (const [situacao, data, forma] of [["EM COMUNHÃO", "10/05/2010", ""], ["EM COMUNHÃO", "", "BATISMO"], ["SEM COMUNHÃO", "", ""],
+      ["CONGREGADO", "10/05/2010", ""], ["CONGREGADO", "", "BATISMO"]]) {
+      const l = uma(situacao, data, forma);
+      expect([situacao, l.dados.situacao, l.avisos]).toEqual([situacao, null, ["SITUACAO_INCOMPLETA"]]);
+      expect([l.dados.dataAdmissao, l.dados.formaAdmissao]).toEqual([data ? "2010-05-10" : null, forma ? "BATISMO" : null]);
+    }
+  });
+  test("a data ou a forma que não dá para ler não vira completa, nem no congregado", () => {
+    expect(resultado("EM COMUNHÃO", "31/02/2010", "BATISMO")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("EM COMUNHÃO", "10/05/2010", "OUTRO MOTIVO")).toEqual([null, ["FORMA_ADMISSAO_DESCONHECIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("CONGREGADO", "", "OUTRO MOTIVO")).toEqual([null, ["FORMA_ADMISSAO_DESCONHECIDA", "SITUACAO_INCOMPLETA"]]);
+    expect(resultado("CONGREGADO", "31/02/2010", "")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+  });
+  test("a entrada antes do nascimento ou depois de hoje: a completar", () => {
+    expect(resultado("EM COMUNHÃO", "10/05/1985", "BATISMO")).toEqual([null, ["SITUACAO_INCOMPLETA"]]);
+    expect(resultado("EM COMUNHÃO", "10/05/2030", "BATISMO")).toEqual([null, ["ADMISSAO_INVALIDA", "SITUACAO_INCOMPLETA"]]);
+  });
+  test("vazia: como antes, sem aviso; desconhecida: a completar, com o aviso", () => {
+    expect(resultado("", "10/05/2010", "BATISMO")).toEqual([null, []]);
+    expect(resultado("ATIVO", "10/05/2010", "BATISMO")).toEqual([null, ["SITUACAO_DESCONHECIDA"]]);
+  });
+  test("a possível repetida entra sempre a completar; a outra, a dona do CPF, entra completa", () => {
+    const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;01/01/1990;${CPF1};EM COMUNHÃO;10/05/2010;BATISMO`,
+      `70002;Bia de Mentira;IEADESPA - Vila Nova;01/01/1991;${CPF1};EM COMUNHÃO;10/05/2010;BATISMO`], CAB_SIT);
+    r.classificar(p.linhas);
+    expect(p.linhas.map((l) => l.dados.situacao)).toEqual(["EM_COMUNHAO", null]);
+    expect(p.linhas[1].avisos).toEqual(["CPF_REPETIDO_NO_ARQUIVO", "SITUACAO_REPETIDA"]);
+  });
+  test("os números da prévia: só quem entra, e só quando a planilha tem a coluna", () => {
+    const corpo = ["70001;Ana de Mentira;IEADESPA - Vila Nova;;;EM COMUNHÃO;10/05/2010;BATISMO", "70002;Bia de Mentira;IEADESPA - Vila Nova;;;SEM COMUNHÃO;10/05/2010;CARTA",
+      "70003;Caio de Mentira;IEADESPA - Vila Nova;;;CONGREGADO;;", "70004;Davi de Mentira;IEADESPA - Vila Nova;;;;;", "70005;Eva de Mentira;GERAL;;;CONGREGADO;;"];
+    const p = preparar(corpo, CAB_SIT);
+    r.classificar(p.linhas);
+    expect(r.resumir(p).situacoes).toEqual({ emComunhao: 1, semComunhao: 1, congregados: 1, aCompletar: 1 });
+    const sem = preparar(["70001;Ana de Mentira;IEADESPA - Vila Nova"]);
+    r.classificar(sem.linhas);
+    expect(r.resumir(sem)).not.toHaveProperty("situacoes");
+  });
+  test("cada aviso novo tem o texto da lista", () => {
+    for (const c of ["SITUACAO_DESCONHECIDA", "SITUACAO_INCOMPLETA", "SITUACAO_REPETIDA"]) expect(r.textoDe(c)).not.toBe(c);
+  });
+});
+
+// #340 (30/12/2026): o endereço em linhas, pelas regras da ficha (shared/territorio.js). A parte que não serve sai sozinha; a pessoa e o resto entram
+describe("o endereço (#340)", () => {
+  const CAB_END = "MATRÍCULA;NOME;IGREJA;RUA;NÚMERO;COMPLEMENTO;BAIRRO;CIDADE;UF;CEP";
+  const uma = (celulas) => { const p = preparar([`70001;Ana de Mentira;IEADESPA - Vila Nova;${celulas}`], CAB_END); expect(p.erro).toBeUndefined(); const l = p.linhas[0]; expect(l.problemas).toEqual([]); return [l.dados.endereco, l.avisos]; };
+  const TUDO = { logradouro: "Rua Exemplo", numero: "S/N", complemento: "Casa 2", bairroTexto: "Bairro de Mentira", cidade: "Cidade Exemplo", uf: "PA", cep: "68515-000" };
+  test("completo: as sete partes, o CEP com ou sem traço", () => {
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;pa;68515000")).toEqual([TUDO, []]);
+    expect(uma("Rua  Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;68.515-000")).toEqual([TUDO, []]);
+  });
+  test("sem endereço nenhum: nada, e sem aviso; só uma parte vale", () => {
+    expect(uma(";;;;;;")).toEqual([null, []]);
+    expect(uma("Rua Exemplo;;;;;;")).toEqual([{ logradouro: "Rua Exemplo" }, []]);
+  });
+  test("a parte que não serve sai sozinha, com o aviso", () => {
+    const { cep, ...semCep } = TUDO, { bairroTexto, uf, ...semBairroNemUf } = TUDO;
+    for (const ruim of ["123", "00000000", "abc"]) expect(uma(`Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;PA;${ruim}`)).toEqual([semCep, ["ENDERECO_EM_PARTE"]]);
+    // o bairro escrito pede a cidade e a UF (a regra da ficha)
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma("Rua Exemplo;S/N;Casa 2;Bairro de Mentira;Cidade Exemplo;XX;68515000")).toEqual([semBairroNemUf, ["ENDERECO_EM_PARTE"]]);
+    expect(uma(`${"x".repeat(201)};;;;;;`)).toEqual([null, ["ENDERECO_EM_PARTE"]]);
+  });
+  test("como o sistema pago escreve: o número com letras, a quadra e o lote, o bairro com barra; sem o CEP, sem aviso", () => {
+    for (const n of ["S/N", "QD99 LT99", "999C"]) {
+      expect(uma(`Rua Exemplo;${n};;NOVA CONQUISTA/ PALMARES SUL;Cidade Exemplo;PA;`)).toEqual([{ logradouro: "Rua Exemplo", numero: n, bairroTexto: "NOVA CONQUISTA/ PALMARES SUL",
+        cidade: "Cidade Exemplo", uf: "PA" }, []]);
+    }
+  });
+  test("o aviso tem texto; a lista da tela não mostra o endereço; sem as colunas, nada", () => {
+    expect(r.textoDe("ENDERECO_EM_PARTE")).not.toBe("ENDERECO_EM_PARTE");
+    const p = preparar(["70001;Ana de Mentira;IEADESPA - Vila Nova"], "MATRÍCULA;NOME;IGREJA");
+    expect([p.linhas[0].dados.endereco, p.linhas[0].avisos]).toEqual([null, []]);
   });
 });

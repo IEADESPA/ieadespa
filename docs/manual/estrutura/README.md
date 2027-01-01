@@ -63,6 +63,18 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 
 - **Pôr no cargo:** escolha o cargo, procure a pessoa e confirme. O sistema pode pedir que você confirme de novo quem
   é (a confirmação reforçada, quando a última passou de 10 minutos).
+- **Quem ainda não tem a ficha completa** (veio da planilha do sistema antigo) também aparece na busca, com o aviso "falta
+  completar a ficha". Não precisa sair da tela:
+  1. Em **Quem**, escreva parte do nome ou a matrícula. Cada pessoa vem com a matrícula, a congregação e a situação.
+  2. Toque no nome. Abrem ali mesmo os campos que faltam: a situação, como entrou e quando entrou. O que veio na planilha já
+     está escrito.
+  3. Confira e toque em **Completar a ficha e pôr no cargo**. O sistema faz as duas coisas, uma depois da outra.
+  - Se a ficha ficar completa e o cargo for recusado (menos de 90 dias de membro, por exemplo), a tela diz o motivo. A ficha
+    não se perde.
+  - Quem põe no cargo mas não cuida do cadastro vê a quem pedir para completar.
+  - Em **Trocar o pastor** e em **Área nova**, a pessoa aparece com o cadeado e o lugar onde completar: lá não se completa.
+  - Exemplo: a Geral procura "maria exemplo", acha as três da igreja toda, escolhe a de Vila Exemplo, confere "membro em
+    comunhão, por batismo, em 12/05/2010" e toca no botão. Ela sai com a ficha completa e o cargo.
 - **Quem põe:** o dirigente põe a diretoria da congregação dele; o pastor de área, a diretoria da área e os dirigentes
   (e, na congregação sem dirigente, também a diretoria dela). A **Secretaria Geral põe qualquer cargo**, em qualquer
   congregação e área, sem precisar esperar o dirigente nem o pastor de área.
@@ -75,7 +87,7 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   - Só põe quem tem, na Geral, a Estrutura **e** as Permissões, porque o cargo dá o acesso da Geral. Quem só tem a
     Estrutura recebe o aviso e nada é gravado.
   - O cargo leva a **cadeira** (o Financeiro sabe quem é o Presidente e quais são os 3 titulares que votam) e o
-    **acesso**, sem termo de posse. A pessoa entra com a senha e a chave do aparelho (a digital ou o rosto).
+    **acesso**, sem termo de posse. A pessoa entra com a matrícula e a senha dela.
   - Ninguém fica na Diretoria e no Conselho Fiscal ao mesmo tempo, e parente até o 2º grau de quem está numa não entra
     no outro. Só membro ativo no rol.
   - O cargo posto em dezembro com "Começa em 01/01" só vale a partir desse dia. O que começa em dezembro acaba em 31/12.
@@ -103,6 +115,12 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
   dela, como membro, e já pode aceitar o termo de posse; o acesso começa em 01/01.
 - **Quem já foi posto para depois** aparece na linha do cargo: "Fulano começa em 01/01/2027". Até lá, o cargo continua vago, ou
   com quem está hoje. Se precisar de alguém só até 31/12, toque em **Preencher**: o "Começa em" vem com a data de hoje.
+  - **Na Geral é diferente,** porque o cargo dá o acesso na hora, sem termo. O Painel diz "Tesoureiro Geral: já posto" e quem
+    começa. O "Começa em" vem com o dia dessa pessoa, e o botão fica desligado. Para pôr alguém só até lá, mude a data de
+    propósito.
+- **Pôr o nome do ano que vem num cargo da Geral que ainda tem alguém:** em dezembro, abra **Perfis de acesso**, toque no
+  cargo e em **Quem tem este cargo**. Embaixo do nome de quem fica até 31/12 está **Pôr o nome de 2027**. O "Começa em" já
+  vem com 01/01, e quem está hoje continua até 31/12.
 - **Os termos de quem começa em 01/01** já aparecem em dezembro nos Termos de posse, no Aceite no balcão e nos Termos para
   assinar. Cada linha diz de que ano é o termo.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
@@ -146,6 +164,9 @@ acesso ao sistema. Um aceite só vale para as três.
   para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".
 - O **pastor de área**, pelo cargo, **só vê** o cadastro de membros das congregações da área. Esse "só ver" é fixo no
   cargo: quem cadastra e corrige é a secretaria.
+- No **Financeiro**, o pastor de área começa em **"Só os totais"**: quanto entrou e quanto saiu por mês em cada
+  congregação da área, sem os nomes nem o valor de cada um. Nos cargos da área, ao ligar o Financeiro, a Geral escolhe
+  "Entra inteiro" ou "Só os totais".
 - O **acesso sem cargo** (uma ajuda temporária, por exemplo) só a Geral dá.
 - A **medida cautelar** que suspende o acesso fecha também o acesso pelo cargo: o mandato acaba como "tirado" e a
   pessoa não entra mais pelo cargo. Quem só tinha cargo da Estrutura continua a entrar como membro, para ver os próprios
@@ -164,6 +185,16 @@ acesso ao sistema. Um aceite só vale para as três.
 
 Só a Geral cuida da Agenda padrão (os cultos de toda a igreja), dos Modelos do termo, dos Perfis de acesso, dos
 Bairros da cidade e das Áreas e números (criar uma área, mudar uma congregação de área, fechar ou juntar).
+
+**Congregação não se exclui: o registro das filiais fica.** A que deixou de funcionar se fecha, na ficha dela, em **Fechar ou
+juntar**: os membros passam para outra congregação, e ela sai das listas do dia a dia. A que fechou guarda o número dela, nenhuma
+outra usa esse número, e nenhuma outra congregação muda de número. Sai a 12, a 13 continua sendo a 13.
+
+As que fecharam aparecem em **Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia. O cartão é só para ver, e só
+aparece quando há alguma.
+
+**Na planilha da importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, com o aviso
+na prévia: escreva o nome da congregação.
 
 Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o que não tem tela nova:
 

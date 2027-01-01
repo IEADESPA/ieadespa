@@ -31,6 +31,8 @@
     overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
   }
   .pilulas::-webkit-scrollbar { display: none; }
+  /* fora do celular (o tablet com o menu aberto, #319) não se arrasta com o dedo: a fileira quebra em linhas */
+  @media (min-width: 641px) { .pilulas { flex-wrap: wrap; border-radius: var(--sv-raio); } }
   button {
     flex: none; height: 36px; padding: 0 14px; border-radius: 18px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     font-size: 12.5px; font-weight: 600; white-space: nowrap; background: var(--sv-linha); color: var(--sv-texto); cursor: pointer;

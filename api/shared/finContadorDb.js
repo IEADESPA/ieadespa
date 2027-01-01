@@ -2,7 +2,7 @@
 // shared/finContador.js; a rota FinContador, financeiro/contador; a migração 216). Tela aprovada: rodada 21, "r21-contador", com as respostas
 // dele de 08/12/2026.
 // - O ano numa linha: os 12 meses pelo fechamento do Conselho Fiscal, os prazos, o pacote, o escritório e as entregas do ano e do ano passado
-//   (a Tesouraria Geral); o que falta de cada congregação (a área) ou da própria (a congregação): os meses que acabaram sem o relatório fechado.
+//   (só a Tesouraria Geral, desde a observação dele na r38, 18/12/2026, #137).
 // - O pacote do ano (a Geral): os repasses aceitos e as despesas congregacionais dos meses fechados pelo Conselho Fiscal, os movimentos da Geral
 //   nesses meses (as entradas, as saídas, o rateio e os estornos) e o saldo de cada centro antes do ano. Sem nome de membro.
 // - Cadastrar o escritório, mandar o pacote (anota "mandado em dd/mm por fulano"; sem e-mail) e anotar a ECD, a ECF e as demonstrações.
@@ -15,6 +15,7 @@ const estado = require("./finFechamentoMes");
 const { diaEHora } = require("./finAbertura");
 const centrosRegra = require("./finCentros");
 const tesouro = require("./finTesouro");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 const { emTransacao } = require("./transacaoCurta");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 
@@ -54,21 +55,6 @@ async function entregas(pedir, ano) {
   return o;
 }
 
-/** os relatórios fechados de cada congregação no ano: Map id → Set "AAAA-MM"; e os repasses aceitos no ano */
-async function relatoriosDoAno(pedir, ids, ano) {
-  const r = (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-01`).query(`
-    SELECT CongregacaoId, CONVERT(char(7), Mes, 126) AS Mes, Ultimo FROM FinRepasses
-    WHERE Situacao = N'ACEITO' AND Mes BETWEEN @i AND @f AND CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`)).recordset;
-  const rel = new Map(ids.map((id) => [id, new Set()]));
-  const reps = new Map(ids.map((id) => [id, 0]));
-  for (const x of r) {
-    const id = Number(x.CongregacaoId);
-    reps.set(id, (reps.get(id) || 0) + 1);
-    if (x.Ultimo === true || Number(x.Ultimo) === 1) rel.get(id).add(x.Mes);
-  }
-  return { rel, reps };
-}
-
 /** a tela da Tesouraria Geral: o ano numa linha, o pacote, o escritório e as entregas do ano e do ano passado */
 async function daGeral(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const pedir = () => pool.request();
@@ -96,18 +82,6 @@ async function mudouDepoisDoEnvio(pedir, ano, pacote) {
   return r.map((x) => ({ mes: x.Mes, dia: x.Dia }));
 }
 
-/** a tela da área (a lista das congregações com o que falta de cada uma) e da congregação (o que falta dela) */
-async function dasCongregacoes(pool, { congregacoes, ano: pedido, hoje = hojeBrasilia() }) {
-  const pedir = () => pool.request();
-  const fechados = await mesesFechados(pedir);
-  const ano = pedido || regra.anoPadrao(fechados, hoje);
-  const a = oAno(ano, fechados, hoje);
-  const { rel, reps } = await relatoriosDoAno(pedir, congregacoes.map((x) => x.id), ano);
-  const itens = congregacoes.map((x) => ({ id: x.id, nome: x.nome, area: x.area || null, repasses: reps.get(x.id) || 0, relatorios: rel.get(x.id).size,
-    ...regra.faltasDaCongregacao({ ano, hoje, fechadosConselho: fechados, relatorios: rel.get(x.id) }) }));
-  return { sucesso: true, hoje, ...a, prazos: regra.prazos(ano), congregacoes: itens };
-}
-
 /** os dados do pacote do ano: só os meses fechados pelo Conselho Fiscal */
 async function dadosDoPacote(pedir, ano, fechados) {
   const meses = [...fechados].filter((m) => m.startsWith(`${ano}-`)).sort();
@@ -130,36 +104,40 @@ async function dadosDoPacote(pedir, ano, fechados) {
   // #159: o relatório refeito no novo fechamento de um mês reaberto (cada linha do acerto, com os recibos do mês), dos fechamentos que valem
   const acs = (await pedir().input("m", sql.NVarChar(sql.MAX), listaMeses).input("f", sql.NVarChar(sql.MAX), JSON.stringify([...fechados])).query(`
     SELECT a.AcertoId, a.CongregacaoId, c.Nome, CONVERT(char(7), a.Mes, 126) AS Mes, CONVERT(char(10), a.Dia, 126) AS Dia, a.Dizimos,
-           a.OfertaCulto + a.OfertaVoluntaria AS Ofertas,
+           a.OfertaCulto + a.OfertaVoluntaria AS Ofertas, a.DespesasVolta,
            (SELECT SUM(r.Dizimos) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS DizimosRecibo,
            (SELECT SUM(r.OfertaCulto + r.OfertaVoluntaria) FROM FinRepasses r WHERE r.CongregacaoId = a.CongregacaoId AND r.Mes = a.Mes AND r.Situacao = N'ACEITO') AS OfertasRecibo
     FROM FinMesesAcertos a JOIN Congregacoes c ON c.CongregacaoId = a.CongregacaoId JOIN FinMesesFechamento f ON f.FechamentoId = a.FechamentoId
     WHERE a.Mes IN (SELECT CAST(value AS DATE) FROM OPENJSON(@m)) AND CONVERT(char(7), f.Mes, 126) IN (SELECT value FROM OPENJSON(@f))`)).recordset;
   const doAcerto = regra.acertosDoPacote(acs.map((x) => ({ id: Number(x.AcertoId), congregacaoId: Number(x.CongregacaoId), congregacao: x.Nome, mes: x.Mes, dia: x.Dia,
     dizimos: c(x.Dizimos), ofertas: c(x.Ofertas), dizimosRecibo: c(x.DizimosRecibo), ofertasRecibo: c(x.OfertasRecibo) })));
-  // os movimentos da Geral: os do ano nos meses fechados e o saldo de abertura do ano (sempre no razão)
+  // #217: a fixa que o mês refeito não cobre mais sai das despesas dele (e conta no mês do repasse que a cobrir)
+  for (const x of acs) if (c(x.DespesasVolta) > 0) despesas.push({ dia: x.Dia, congregacao: x.Nome, mes: x.Mes, valor: -c(x.DespesasVolta) });
+  // os movimentos da Geral: os do ano nos meses fechados e o saldo de abertura do ano, com o estorno dele (sempre no razão)
   const movs = (await pedir().input("m", sql.NVarChar(sql.MAX), JSON.stringify(meses)).input("i", sql.Date, `${ano}-01-01`).input("f", sql.Date, `${ano}-12-31`).query(`
     SELECT m.MovimentoId, m.CentroCustoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, o.Tipo AS EstornoDe,
-           COALESCE(d.Nome, cc.Nome) AS Centro, CASE WHEN cc.DepartamentoId IS NOT NULL THEN 'departamentos' WHEN cc.Codigo IN (${DO_TESOURO}) THEN 'tesouro' ELSE 'outro' END AS Grupo
+           CASE WHEN COALESCE(o.Categoria, m.Categoria) = 'ANTERIOR' THEN 1 ELSE 0 END AS Anterior,
+           COALESCE(d.Nome, g.Nome, cc.Nome) AS Centro, CASE WHEN cc.DepartamentoId IS NOT NULL THEN 'departamentos' WHEN cc.Codigo IN (${DO_TESOURO}) THEN 'tesouro' ELSE 'outro' END AS Grupo
     FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
-      LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
+      LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId LEFT JOIN FinMovimentosCentro o ON o.MovimentoId = m.EstornoDeId
     WHERE m.DataMovimento BETWEEN @i AND @f
-      AND (m.Tipo = 'ABERTURA' OR CONVERT(char(7), m.DataMovimento, 126) IN (SELECT value FROM OPENJSON(@m)))`)).recordset;
+      AND (m.Tipo = 'ABERTURA' OR o.Tipo = 'ABERTURA' OR CONVERT(char(7), m.DataMovimento, 126) IN (SELECT value FROM OPENJSON(@m)))`)).recordset;
   const movimentos = movs.map((x) => {
     const tipo = x.Tipo, cat = tipo === "ENTRADA" ? centrosRegra.linhaDoLivro({ tipo, categoria: x.Categoria, descricao: null }).titulo : null;
     return { id: Number(x.MovimentoId), centroId: Number(x.CentroCustoId), dia: iso(x.DataMovimento), tipo, valor: c(x.Valor), centro: x.Centro, grupo: x.Grupo,
-      estornoDe: x.EstornoDe || undefined, descricao: cat ? (x.Descricao ? `${cat}: ${x.Descricao}` : cat) : x.Descricao || null };
+      estornoDe: x.EstornoDe || undefined, anterior: Number(x.Anterior) === 1, descricao: cat ? (x.Descricao ? `${cat}: ${x.Descricao}` : cat) : x.Descricao || null };
   });
   const antes = (await pedir().input("i", sql.Date, `${ano}-01-01`).query(`
     SELECT CentroCustoId, SUM(Valor) AS Saldo FROM FinMovimentosCentro WHERE DataMovimento < @i GROUP BY CentroCustoId`)).recordset;
   const saldosAntes = new Map(antes.map((x) => [Number(x.CentroCustoId), c(x.Saldo)]));
-  // os centros com movimento no ano ou saldo antes dele: os da Geral primeiro, depois os departamentos e as secretarias, depois os outros
+  // os centros com movimento no ano ou saldo antes dele: os da Geral primeiro, depois os outros (as congregações pelo número) e os departamentos
   const ids = [...new Set([...movimentos.map((x) => x.centroId), ...saldosAntes.keys()])];
   const centros = ids.length ? (await pedir().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
-    SELECT cc.CentroCustoId, COALESCE(d.Nome, cc.Nome) AS Nome FROM FinCentrosCusto cc LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+    SELECT cc.CentroCustoId, COALESCE(d.Nome, g.Nome, cc.Nome) AS Nome FROM FinCentrosCusto cc LEFT JOIN Departamentos d ON d.DepartamentoId = cc.DepartamentoId
+      LEFT JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId
     WHERE cc.CentroCustoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))
     ORDER BY CASE WHEN cc.Codigo IN (${DO_TESOURO}) THEN 0 WHEN cc.DepartamentoId IS NOT NULL THEN 2 ELSE 1 END,
-             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, COALESCE(d.Nome, cc.Nome), cc.CentroCustoId`)).recordset
+             CASE cc.Codigo ${tesouro.CODIGOS.map((x, i) => `WHEN N'${x}' THEN ${i}`).join(" ")} ELSE 9 END, ${ordemPorNumero("g")}, COALESCE(d.Nome, cc.Nome), cc.CentroCustoId`)).recordset
     .map((x) => ({ id: Number(x.CentroCustoId), nome: x.Nome })) : [];
   return { meses, repasses, despesas, movimentos, centros, saldosAntes, acertos: doAcerto.acertos, refeitos: doAcerto.refeitos };
 }
@@ -172,7 +150,7 @@ async function resumo(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const a = oAno(ano, fechados, hoje);
   const d = await dadosDoPacote(pedir, ano, fechados);
   return { sucesso: true, hoje, ...a, mesesDoPacote: d.meses, pacote: regra.situacaoDoPacote(a.ateMes), escritorio: await escritorio(pedir),
-    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos.filter((x) => x.tipo !== "ABERTURA"), acertos: d.acertos }),
+    resultado: regra.resultado({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos.filter((x) => !regra.ehDaAbertura(x)), acertos: d.acertos }),
     refeitos: d.refeitos };
 }
 
@@ -183,7 +161,7 @@ async function pacote(pool, { ano: pedido, hoje = hojeBrasilia() }) {
   const ano = pedido || regra.anoPadrao(fechados, hoje);
   const a = oAno(ano, fechados, hoje);
   const d = await dadosDoPacote(pedir, ano, fechados);
-  const doPeriodo = d.movimentos.filter((x) => x.tipo !== "ABERTURA");
+  const doPeriodo = d.movimentos.filter((x) => !regra.ehDaAbertura(x));
   return { sucesso: true, hoje, ...a, mesesDoPacote: d.meses, pacote: regra.situacaoDoPacote(a.ateMes), escritorio: await escritorio(pedir),
     diario: regra.diario({ repasses: d.repasses, despesas: d.despesas, movimentos: d.movimentos, acertos: d.acertos }),
     razao: regra.razao({ centros: d.centros, movimentos: d.movimentos, saldosAntes: d.saldosAntes }),
@@ -238,4 +216,4 @@ async function anotar(pool, { dados, por, hoje = hojeBrasilia() }) {
   return { sucesso: true, ano: v.ano, entregas: await entregas(() => pool.request(), v.ano) };
 }
 
-module.exports = { daGeral, dasCongregacoes, resumo, pacote, mandar, cadastrarEscritorio, anotar };
+module.exports = { daGeral, resumo, pacote, mandar, cadastrarEscritorio, anotar };

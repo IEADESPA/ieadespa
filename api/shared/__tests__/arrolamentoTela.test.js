@@ -1,4 +1,4 @@
-// Completar o arrolamento (FASE 10, Membros, rodada 28): as regras da TELA (front/src/membros/arrolamento.ts) — o que vai no pedido, o que a tela recusa
+// Completar o arrolamento (FASE 10, Membros, rodada 28): as regras da TELA (front/src/comum/arrolamento.ts) — o que vai no pedido, o que a tela recusa
 // antes de mandar (o servidor confere de novo: shared/arrolamento.js), o andamento em %, as frases do painel e a cor do departamento no círculo.
 // O arquivo .ts é carregado direto: o Node tira os tipos (module.stripTypeScriptTypes, Node 22.13 ou mais novo) e o código roda num contexto isolado.
 const fs = require("fs");
@@ -6,7 +6,7 @@ const path = require("path");
 const vm = require("vm");
 const { stripTypeScriptTypes } = require("node:module");
 
-const ARQ = path.join(__dirname, "..", "..", "..", "front", "src", "membros", "arrolamento.ts");
+const ARQ = path.join(__dirname, "..", "..", "..", "front", "src", "comum", "arrolamento.ts");
 const NOMES = ["SITUACOES", "FORMAS", "formInicial", "montarEnvio", "pctAndamento", "fraseSemCongregacao", "fraseResto", "corDoDepartamento", "diaPorExtenso", "diaMes", "depoisDe", "notaDaData", "lerPainelArrol", "lerRespostaFicha"];
 
 function carregar() {

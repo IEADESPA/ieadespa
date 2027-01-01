@@ -2,9 +2,10 @@
 // (front/src/membros/tipos.ts, arrolamento.ts e carteirinhas/tipos.ts), para a prova-celular.js. Cada pedido fica gravado em `estado.pedidos`.
 "use strict";
 const { desenhoPadrao } = require("../../api/shared/carteirinha.js");   // o desenho de fábrica do cartão (a impressão precisa de um)
+const regrasExcluir = require("../../api/shared/excluirFicha.js");   // #341: a data, o limite e os motivos de verdade
 
-// "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila conta "entraram sozinhos
-// hoje" pelo dia de decididoEm
+// "hoje" na página: o relógio do equipamento da CSP é fixo em 04/10/2026 15h UTC (tools/csp-e2e/instrumento.js); a fila diz o dia de quem
+// entrou sozinho por decididoEm
 const HOJE = "2026-10-04";
 const CONGS = [
   { congregacaoId: 7, nome: "Vila Nova", areaNome: "Área 3", total: 120 },
@@ -74,12 +75,16 @@ function estadoImp(feita, passo1) {
 }
 
 /** o estado de uma página: os pedidos gravados e o que cada rota responde (as provas mudam o que precisarem) */
+const CONTATO_MEMBRO = {
+  dados: { nome: "Rute Teste Membro", telefone: "63900000000", email: "rute.teste.membro@exemplo.invalid", endereco: "Rua das Acácias de Teste, 100, Setor Sul" },
+  campos: [["telefone", "Celular"], ["email", "E-mail"], ["endereco", "Endereço"]].map(([chave, rotulo]) => ({ chave, rotulo, grupo: "Contato", tipo: chave, opcoes: null, modo: "MUDA", sugestaoPendente: false }))
+};
 function novoEstado() {
   return {
     pedidos: [],
     congs: CONGS,
     fila: [preCad(301, "Débora Teste Fila", "PENDENTE", { pendencias: [{ codigo: "FALTA_NASCIMENTO", rotulo: "Falta a data de nascimento", quem: "a secretaria" }] })],
-    aceitos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
+    sozinhos: [preCad(311, "Elias Teste Sozinho", "ACEITO", { matricula: 4201, decididoEm: HOJE + "T15:00:00" }), preCad(312, "Fabiana Teste Sozinha", "ACEITO", { matricula: 4202, decididoEm: HOJE + "T15:00:00" })],
     duplas: [dupla(4301, 4302, "MESMA", false, "Gabriel Teste", "Gabriel Teste"), dupla(4303, 4304, "CONGREGACOES", true, "Helena Teste", "Helena Teste R."), dupla(4305, 4306, "CONGREGACOES", false, "Igor Teste", "Igor Teste")],
     filaCarteirinhas: [naFila(4101, "Ana Paula Teste"), naFila(4102, "Bruno Teste Lima", { semFoto: true }), naFila(4103, "Carla Teste Souza", { tipo: "CONGREGADO", detalhe: "nova" }),
       naFila(4104, "Davi Teste Conceição dos Santos", { semFoto: true, motivo: "SEGUNDA_VIA", detalhe: "segunda via (perdeu na mudança)" }),
@@ -102,9 +107,23 @@ function responder(estado, metodo, u, corpo) {
       return json({ resumo: resumo(id ? estado.congs.filter((c) => String(c.congregacaoId) === id) : estado.congs) });
     }
     const mat = q("matricula");
-    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS;
+    const PESSOAS_AGORA = PESSOAS.filter((x) => !(estado.excluidas || []).includes(x.membroId));
+    const itens = mat ? PESSOAS.filter((x) => String(x.membroId) === mat).concat(mat && !PESSOAS.some((x) => String(x.membroId) === mat) ? [pessoa(Number(mat), "Pessoa Teste " + mat)] : []) : PESSOAS_AGORA;
     return json({ itens, total: itens.length, pagina: 1, porPagina: Number(q("porPagina") || 20) });
   }
+  // #341: excluir a ficha que não devia ter entrado (a rota de verdade só responde à Geral; com `semExclusao`, o prazo já passou)
+  if (p === "/excluir-fichas") {
+    registra();
+    const base = { sucesso: true, pode: !estado.semExclusao, ate: regrasExcluir.ATE, maximo: estado.maximoExcluir || regrasExcluir.MAXIMO, motivos: regrasExcluir.MOTIVOS };
+    const nomes = (ids) => ids.map((id) => ({ membroId: id, nome: (PESSOAS.find((x) => x.membroId === id) || { nome: "Pessoa Teste " + id }).nome, congregacao: "Vila Nova", impede: (estado.seguram || {})[id] || [], naTrilha: (estado.mexidas || []).includes(id) }));
+    if (metodo === "GET") return json(q("ids") && base.pode ? { ...base, fichas: nomes(regrasExcluir.lerMatriculas(q("ids"))), naoAchadas: estado.sumiram || [] } : base);
+    if (corpo.senha !== "senha-de-mentira") return json({ sucesso: false, mensagem: "Senha errada. Confira e tente de novo." }, 422);
+    estado.excluidas = corpo.matriculas;
+    return json({ sucesso: true, excluidas: corpo.matriculas, ficam: [], naoAchadas: [] });
+  }
+  // a aba Auditoria: a linha de quem teve a matrícula antes (a ficha excluída) e a da pessoa nova
+  if (p === "/auditoria") return json([{ auditId: 2, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: false, acao: "Cadastrou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-05T12:00:00" },
+    { auditId: 1, tabela: "MembroReferencia", registroId: 4102, fichaExcluida: true, acao: "Atualizou pessoa", usuarioId: 1, usuarioNome: "Secretária Teste", dataHora: "2027-01-04T12:00:00" }]);
   let m = /^\/pessoas\/(\d+)$/.exec(p);
   if (m && metodo === "GET") { registra(); return json({ cpf: q("ver") === "cpf" ? "123.456.789-09" : null }); }
   m = /^\/pessoas\/(\d+)\/linha-do-tempo$/.exec(p);
@@ -113,19 +132,28 @@ function responder(estado, metodo, u, corpo) {
     return json({ membroId: Number(m[1]), nome: "Ana Paula Teste", eventos: [{ data: "2010-03-07", tipo: "ADMISSAO", categoria: "IGREJA", titulo: "Entrou no rol", detalhe: "por batismo" }], total: 1, pagina: 1, porPagina: 200,
       vidaEspiritual: { conversao: { data: "2005-06-01" }, batismoAguas: { data: "2010-03-07", local: "Vila Nova" }, batismoEspiritoSanto: { data: "2011-08-15" }, procedencia: { formaAdmissao: "BATISMO", dataAdmissao: "2010-03-07" } } });
   }
-  if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: [] } : { itens: [], total: 0 }); }
+  if (p === "/estrutura-mapa/escolher") { registra(); return json({ bairros: [{ bairroId: 1, nome: "Bairro Teste Norte" }, { bairroId: 2, nome: "Vila Teste Rural", rural: true }] }); }
+  if (/^\/estrutura-mapa\/membro\/\d+$/.test(p)) { registra(); return json({ membro: { lat: -6.07, lng: -49.9, origem: "CASA" }, bairro: null, bairros: [{ bairroId: 1, nome: "Bairro Teste Norte", lat: -6.07, lng: -49.9 }, { bairroId: 2, nome: "Vila Teste Rural", lat: -6.09, lng: -49.88 }] }); }
+  if (/^\/pessoas\/\d+\/ficha\/(campos|alteracoes)$/.test(p)) { registra(); return json(p.endsWith("campos") ? { membroId: 4101, papel: "GERAL", emProcessoDeCargo: false, campos: estado.camposFicha || [] } : { itens: [], total: 0 }); }
   if (p === "/pre-cadastros" && metodo === "GET") {
     registra();
-    const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "aceitos" ? estado.aceitos : [];
-    return json({ itens, total: itens.length });
+    const itens = q("caixa") === "fila" ? estado.fila : q("caixa") === "sozinhos" ? estado.sozinhos : [];
+    return json({ itens, total: itens.length, ...(q("caixa") === "sozinhos" ? { hoje: itens.length } : {}) });
   }
   if (p === "/transferencias" && metodo === "GET") { registra(); return json({ itens: [], total: 0, congregacoes: estado.congs }); }
   if (p === "/fichas-repetidas" && metodo === "GET") { registra(); return json({ itens: estado.duplas, total: estado.duplas.length, escopo: estado.escopoRep || { nivel: "AREA", area: "Área 3", congregacao: null, congregacoes: 2 } }); }
-  if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: [], total: 0, ondeEstao: [] }); }
+  if (p === "/fichas-repetidas/numeros") { registra(); return json({ itens: estado.numeros || [], total: (estado.numeros || []).length, ondeEstao: [] }); }
   if (p === "/fichas-repetidas/juncoes") { registra(); return json({ itens: estado.juncoes || [], total: (estado.juncoes || []).length, diasParaDesfazer: 30 }); }
+  if (p === "/fichas-repetidas/comparar") {
+    registra();
+    const lado = (matricula, nome, congregacao) => ({ matricula, nome, congregacao, criadaEm: "2026-01-10" });
+    const c = (campo, rotulo, fica, sai) => ({ campo, rotulo, grupo: "Dados", fica, sai, sugerido: "FICA", pode: true, motivo: null });
+    return json({ fica: lado(4301, "Gabriel Teste Conceição dos Santos", "Vila Nova"), sai: lado(4302, "Gabriel Teste", "Jardim das Flores"), iguais: 9, bloqueios: [], podeJuntar: true, versao: "v1",
+      campos: [c("nome", "Nome completo", "Gabriel Teste Conceição dos Santos", "Gabriel Teste"), c("congregacao", "Congregação", "Vila Nova", "Jardim das Flores"), c("email", "E-mail", "gabriel.teste@exemplo.invalid", null)] });
+  }
   if (p === "/fichas-repetidas/alerta") { registra(); return json({ precisaConfirmar: false }); }
   if (p === "/fichas-repetidas/pendencias") { registra(); return json({ pendencias: [], impressaoFisicaBloqueada: false }); }
-  if (p === "/fila-aprovacoes") { registra(); return json([]); }
+  if (p === "/fila-aprovacoes") { registra(); return json(estado.sugestoes || []); }
   if (p === "/arrolamento" && metodo === "GET") { registra(); return json({ andamento: { vieram: 0, completadas: 0, faltam: 0 }, veioEm: null, porCongregacao: [], proximas: [], porArea: null, semCongregacao: 0 }); }
   if (p === "/arrolamento/ficha") {
     registra();
@@ -164,7 +192,7 @@ function responder(estado, metodo, u, corpo) {
     estado.modelos = estado.modelos.map((x) => (x.publico === alvo.publico ? Object.assign({}, x, { ativo: x.modeloId === alvo.modeloId }) : x));
     return json({ mensagem: `"${alvo.nome}" passa a sair para os membros.` });
   }
-  if (p === "/importacao-membros") { registra(); return json(estadoImp(!!estado.importacaoFeita, !!estado.passo1)); }
+  if (p === "/importacao-membros") { registra(); const e = estadoImp(!!estado.importacaoFeita, !!estado.passo1); if (estado.situacoes) e.importacao.resumo.situacoes = estado.situacoes; return json(e); }
   if (p === "/importacao-membros/previa" && metodo === "POST") {
     registra();
     return json({ importacaoId: 9, resumo: resumoImp({ totalColunas: 8, colunas: { lista: lista8(corpo && corpo.colunas), escolhidas: true } }) });
@@ -178,7 +206,12 @@ function responder(estado, metodo, u, corpo) {
   }
   if (p === "/importacao-membros/lista.csv") { registra(); return { status: 200, texto: "linha;nome;o que aconteceu\n7;Otávio Teste Planilha;matrícula nova\n", tipo: "text/csv; charset=utf-8" }; }
   // a minha vida (o membro comum)
-  if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json({ dados: { nome: "Rute Teste Membro" }, campos: [] }); }
+  if (p === "/carteirinhas/minha") {
+    registra();
+    return json({ carteirinha: { nome: "Rute Teste Membro", matricula: 4501, tipo: "MEMBRO", tipoRotulo: "Membro", cargo: null, funcao: null, congregacao: "Vila Nova", area: "Área 3",
+      membroDesde: "2015-05-05", situacao: "EM_COMUNHAO", exerceCargo: null, foto: null, qrSvg: FOTO_SVG, url: "https://exemplo.invalid/conferir" } });
+  }
+  if (/^\/meus-dados\//.test(p) && metodo === "GET") { registra(); return json(estado.contatoMembro ? CONTATO_MEMBRO : { dados: { nome: "Rute Teste Membro" }, campos: [] }); }
   if (/^\/minha-linha-do-tempo\//.test(p)) { registra(); return json({ membroId: 4501, nome: "Rute Teste Membro", congregacao: "Vila Nova", situacao: "EM_COMUNHAO", dataAdmissao: "2015-05-05", eventos: [], total: 0, vidaEspiritual: null }); }
   if (/^\/solicitacoes-edicao\//.test(p) && metodo === "GET") { registra(); return json([]); }
   if (/^\/minha-transferencia\//.test(p) && metodo === "GET") { registra(); return json({ congregacaoAtual: "Vila Nova", pedidos: [], congregacoes: estado.congs.map((c) => ({ congregacaoId: c.congregacaoId, nome: c.nome })) }); }

@@ -81,8 +81,9 @@ export function contaEspecie(especie: number, entregue: number | null): { fica: 
 export function linhaDoMesLocal(r: Repasse): { titulo: string; sub: string; valor: number; aceito: boolean } {
   const titulo = `${r.numero}º · ${r.periodo}`;
   if (r.situacao === "ACEITO") {
+    const ficou = r.especie - (r.entregue ?? 0);
     const dia = r.aceitoEm ? dm(new Date(new Date(r.aceitoEm).getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)) : "";
-    return { titulo, sub: `recebido em ${dia} · recibo ${reciboCurto(r.recibo)}`, valor: r.recebido ?? 0, aceito: true };
+    return { titulo, sub: `recebido em ${dia} · recibo ${reciboCurto(r.recibo)}${ficou > 0 ? ` · ficou ${reais(ficou)} com a congregação` : ""}`, valor: r.recebido ?? 0, aceito: true };
   }
   return { titulo, sub: `vai: Pix ${reais(r.pix)} + espécie ${reais(r.vaiLevar)} · esperando a Geral`, valor: r.pix + r.vaiLevar, aceito: false };
 }
@@ -118,7 +119,7 @@ function emitidoEm(iso: string | null): string {
 type PapelBase = Omit<DadosDoRecibo, "numero" | "entregue" | "fechamento" | "nRepasses" | "doMes" | "aceitoPor" | "emitido" | "codigo" | "endereco" | "qr">;
 const base = (congregacao: { readonly nome: string; readonly area: string | null }, r: Repasse): PapelBase => ({
   congregacao: congregacao.nome, area: congregacao.area, quem: r.mandadoPor, periodo: periodoComAno(r.de, r.ate), mesNome: nomeDoMes(r.mes), mesTitulo: NomeDoMes(r.mes),
-  dizimos: r.dizimos, ofertaCulto: r.ofertaCulto, ofertaVoluntaria: r.ofertaVoluntaria, pix: r.pix, nPix: r.nPix, especie: r.especie, folhas: folhasDoPeriodo(r), ultimo: r.ultimo
+  dizimos: r.dizimos, ofertaCulto: r.ofertaCulto, ofertaVoluntaria: r.ofertaVoluntaria, pix: r.pix, nPix: r.nPix, especie: r.especie, folhas: folhasDoPeriodo(r), ultimo: r.ultimo, fixas: r.fixas
 });
 /** o recibo aceito, como o servidor mandou: os repasses do mês até este, o endereço da conferência e o QR */
 export function reciboDoServidor(x: ReciboRepasse): DadosDoRecibo {

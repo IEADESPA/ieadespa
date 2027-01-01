@@ -5,17 +5,22 @@
 // - Um extrato por congregação, como o de um banco, sem mês: entra o Pix na conta geral e a espécie entregue; quando a Geral confere um repasse,
 //   sai só a parte da Geral dele, os 60% do que ele trouxe (o resto já é da congregação). Decisão dele de 11/12/2026, com o rateio por repasse:
 //   uma linha por repasse ("Parte da Geral · repasse 11 a 20/11"), no lugar da linha mensal "Relatório de <mês>" do desenho. A despesa dela paga
-//   pela Geral sairá daqui (a #137: ainda sem linha, e a tela não a promete).
+//   pela Geral sai daqui (a #137): a COMUM paga pela Geral, ou reposta à congregação que já tinha pagado, é uma linha no dia do pagamento, e o
+//   caixa pode ficar negativo, "a recompor" (as decisões dele de 18/12/2026). A FIXA não mexe no caixa ao ser paga: sai do repasse que a cobre, antes
+//   de dividir, numa linha própria no dia dele ("Despesas congregacionais · repasse 01 a 10/02"; a #217, 22/12/2026).
 // - O Pix entra pelo dia em que foi lançado (o extrato da Cora ainda não entra no sistema): os Pix seguidos viram uma linha só, até o próximo
 //   movimento de outro tipo. A espécie e a parte da Geral entram no dia em que a Geral aceitou o repasse (o recibo).
-// - "Com a congregação": a espécie lançada que ainda não foi entregue à Geral.
+// - A entrada que a Geral lança à mão no caixa da congregação (#339, 31/12/2026): o saldo anterior ou outra. Soma no caixa e fica fora da folha, do
+//   relatório do mês e da divisão 60/40. O estorno é a linha contrária, no dia dele, com o motivo.
+// - "A entregar" (comEla; #354, a regra dele de 31/12/2026): a espécie lançada que nenhum recibo recebeu ainda. O que a congregação guardou num repasse
+//   aceito fica fora das contas da igreja: é só a informação de quanto ficou, na linha da espécie dele, sem somar de um mês para o outro.
 // - A conta geral e o caixa são a soma dos livros: o que é das congregações (a Geral não pode gastar) mais o que é da Geral (as aberturas dos
 //   centros gerais e as partes da Geral dos repasses conferidos).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília).
 const L = require("./finLancamentos");
 const { parteDoRepasse } = require("./finRateio");
 
-const ORDEM = { abertura: 0, pix: 1, especie: 2, parte: 3, acerto: 4 };
+const ORDEM = { abertura: 0, pix: 1, especie: 2, entrada: 3, fixa: 4, parte: 5, acerto: 6, despesa: 7 };
 const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const somarDias = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
@@ -33,7 +38,7 @@ function diaTexto(de, ate) {
 
 /** a parte da Geral de cada repasse conferido (decisão de 11/12/2026: os 60% saem do saldo da congregação quando a Geral confere o repasse), a
  *  MESMA conta do rateio (finRateio.parteDoRepasse): os 60% do que o mês trouxe até ele menos os 60% do que trouxe até o anterior. repasses: os
- *  aceitos de UMA congregação, em qualquer ordem ([{ id, mes, numero, trouxe }], centavos). Só o último repasse da congregação pode estar
+ *  aceitos de UMA congregação, em qualquer ordem ([{ id, mes, numero, trouxe, fixas }], centavos; as fixas saem antes de dividir, #217). Só o último repasse da congregação pode estar
  *  esperando a Geral (UX_FinRepasses_Esperando, a 207): os aceitos de um mês são os primeiros dele, e a soma do mês é a parte da Geral do
  *  relatório que fecha. Devolve Map id → centavos. */
 function partesDosRepasses(repasses) {
@@ -42,25 +47,42 @@ function partesDosRepasses(repasses) {
   let mes = null, antes = 0;
   for (const r of ordem) {
     if (r.mes !== mes) { mes = r.mes; antes = 0; }
-    partes.set(r.id, parteDoRepasse({ antes, trouxe: r.trouxe }));
-    antes += r.trouxe;
+    const sobrou = r.trouxe - (r.fixas || 0);
+    partes.set(r.id, parteDoRepasse({ antes, trouxe: sobrou }));
+    antes += sobrou;
   }
   return partes;
 }
 
+/** a espécie que a congregação ainda vai entregar (#354, centavos): a lançada sem recibo (semRecibo: fora de um repasse aceito), nunca mais do que ela tem
+ *  (a lançada menos a entregue: quem entregou a mais, do que tinha ficado antes, tem menos). Negativa: a folha corrigida para menos que já tinha ido à
+ *  Geral, o que falta acertar (#159). especie e entregue: de sempre */
+const aEntregar = ({ especie, entregue, semRecibo }) => Math.min(especie - entregue, semRecibo);
+
 /** o extrato de uma congregação: as linhas em ordem de dia (no mesmo dia: a abertura, o Pix, a espécie, a parte da Geral) com o saldo depois de
- *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, recibo, quem }];
- *  partes: [{ id, dia, de, ate, recibo, parteGeral }] (uma por repasse conferido; a de R$ 0,00 não faz linha); acertos (#159): [{ id, dia, mes,
- *  valor }] (o acerto da reabertura: a diferença da parte da Geral que volta à congregação, +, ou sai dela, −, no dia do novo fechamento) */
-function extrato({ abertura, pix, entregas, partes, acertos = [] }) {
+ *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, ficou, recibo, quem }]
+ *  (ficou: a espécie que ela guardou naquele repasse, só informação, #354);
+ *  partes: [{ id, dia, de, ate, recibo, parteGeral, fixas }] (uma por repasse conferido; a de R$ 0,00 não faz linha; as fixas que ele cobriu, #217,
+ *  fazem a linha delas); acertos (#159): [{ id, dia, mes,
+ *  valor, volta }] (o acerto da reabertura: a diferença da parte da Geral que volta à congregação, +, ou sai dela, −, no dia do novo fechamento; a
+ *  volta: a fixa que o mês refeito não cobre mais e passa para o próximo repasse);
+ *  despesas (#137): [{ id, dia, valor, tipo, detalhe, quemPaga }] (a comum paga pela Geral ou reposta, no dia do pagamento);
+ *  entradas (#339): [{ id, dia, titulo, detalhe, valor, estornado, estornavel, arquivo }] (a entrada da Geral e o estorno dela, com o sinal) */
+function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [], entradas = [] }) {
   /** o último acontecimento, sem juntar os dias de Pix (o último movimento da lista) */
   let ultimo = null;
   const eventos = [
     ...(abertura ? [{ tipo: "abertura", dia: abertura.dia, id: 0, x: abertura }] : []),
     ...pix.map((p, i) => ({ tipo: "pix", dia: p.dia, id: i, x: p })),
     ...entregas.map((e) => ({ tipo: "especie", dia: e.dia, id: e.id, x: e })),
+    ...entradas.map((m) => ({ tipo: "entrada", dia: m.dia, id: m.id, x: m })),
+    ...partes.filter((p) => p.fixas > 0).map((p) => ({ tipo: "fixa", dia: p.dia, id: p.id, x: { valor: -p.fixas, detalhe: "saem antes de dividir",
+      titulo: `Despesas congregacionais · repasse ${diaTexto(p.de, p.ate)}` } })),
+    ...acertos.filter((a) => a.volta > 0).map((a) => ({ tipo: "fixa", dia: a.dia, id: a.id, x: { valor: a.volta, detalhe: "passam para o próximo repasse",
+      titulo: `Despesas congregacionais · acerto de ${L.nomeDoMes(a.mes)}` } })),
     ...partes.filter((p) => p.parteGeral > 0).map((p) => ({ tipo: "parte", dia: p.dia, id: p.id, x: p })),
-    ...acertos.filter((a) => a.valor !== 0).map((a) => ({ tipo: "acerto", dia: a.dia, id: a.id, x: a }))
+    ...acertos.filter((a) => a.valor !== 0).map((a) => ({ tipo: "acerto", dia: a.dia, id: a.id, x: a })),
+    ...despesas.map((d) => ({ tipo: "despesa", dia: d.dia, id: d.id, x: d }))
   ].sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : ORDEM[a.tipo] - ORDEM[b.tipo] || a.id - b.id));
 
   const linhas = [];
@@ -78,16 +100,29 @@ function extrato({ abertura, pix, entregas, partes, acertos = [] }) {
     }
     if (e.tipo === "abertura") {
       saldo += e.x.valor;
-      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo de abertura", detalhe: "conferido pelo Conselho Fiscal",
-        detalheLocal: "conferido pelo Conselho Fiscal", valor: e.x.valor, saldo });
+      linhas.push({ tipo: "abertura", de: e.dia, ate: e.dia, titulo: "Saldo anterior", detalhe: "lançado pela Tesouraria Geral",
+        detalheLocal: "lançado pela Tesouraria Geral", valor: e.x.valor, saldo });
     } else if (e.tipo === "pix") {
       saldo += e.x.valor;
       linhas.push({ tipo: "pix", de: e.dia, ate: e.dia, titulo: "Pix na conta geral", n: e.x.n, valor: e.x.valor, saldo });
     } else if (e.tipo === "especie") {
       saldo += e.x.valor;
-      const recibo = `recibo ${e.x.recibo}`;
+      const recibo = `recibo ${e.x.recibo}${e.x.ficou > 0 ? ` · ficou na congregação R$\u00a0${L.reais(e.x.ficou)}` : ""}`;
       linhas.push({ tipo: "especie", de: e.dia, ate: e.dia, titulo: "Espécie entregue", detalhe: recibo, detalheLocal: e.x.quem ? `${e.x.quem} · ${recibo}` : recibo,
         valor: e.x.valor, saldo });
+    } else if (e.tipo === "entrada") {
+      saldo += e.x.valor;
+      const { id, titulo, valor, estornado, estornavel, arquivo } = e.x;
+      const detalhe = e.x.detalhe || "lançado pela Tesouraria Geral";
+      linhas.push({ tipo: "entrada", de: e.dia, ate: e.dia, titulo, detalhe, detalheLocal: detalhe, valor, saldo, movimento: { id, estornado, estornavel, arquivo } });
+    } else if (e.tipo === "despesa") {
+      saldo -= e.x.valor;
+      const quem = e.x.quemPaga === "CONGREGACAO" ? "reposta à congregação" : "a Geral pagou";
+      linhas.push({ tipo: "despesa", de: e.dia, ate: e.dia, titulo: `${e.x.tipo} · ${e.x.detalhe}`, detalhe: quem, detalheLocal: quem, valor: -e.x.valor, saldo,
+        despesa: { id: e.x.id, tipo: e.x.tipo, quemPaga: e.x.quemPaga } });
+    } else if (e.tipo === "fixa") {
+      saldo += e.x.valor;
+      linhas.push({ tipo: "fixa", de: e.dia, ate: e.dia, titulo: e.x.titulo, detalhe: e.x.detalhe, detalheLocal: e.x.detalhe, valor: e.x.valor, saldo });
     } else if (e.tipo === "acerto") {
       saldo += e.x.valor;
       linhas.push({ tipo: "acerto", de: e.dia, ate: e.dia, titulo: `Acerto da reabertura de ${L.nomeDoMes(e.x.mes)}`,
@@ -107,7 +142,21 @@ function extrato({ abertura, pix, entregas, partes, acertos = [] }) {
       delete l.n;
     }
   }
-  return { linhas, saldo, ultimo: ultimo ? { tipo: ultimo.tipo, dia: ultimo.dia, valor: ultimo.tipo === "parte" ? -ultimo.x.parteGeral : ultimo.x.valor } : null };
+  const valorDo = (u) => (u.tipo === "parte" ? -u.x.parteGeral : u.tipo === "despesa" ? -u.x.valor : u.x.valor);
+  return { linhas, saldo, ultimo: ultimo ? { tipo: ultimo.tipo, dia: ultimo.dia, valor: valorDo(ultimo) } : null };
+}
+
+/** as despesas do mês no caixa da congregação (#137, a tela r38 "O caixa em fevereiro: as despesas"): quanto o caixa tinha no dia 1º e, na ordem do
+ *  dia, cada despesa paga no mês com o caixa de verdade depois dela. A comum sai do caixa (as do livro); a fixa não mexe nele ao ser paga (sai do repasse que a cobre, #217). fixas: [{ id, dia,
+ *  valor, tipo, detalhe, quemPaga, mes }] (só as pagas no mês). mes: o dia 1º dele */
+function despesasNoMes(livro, fixas, mes) {
+  // o saldo de abertura é o que havia na virada: conta já no dia 1º de janeiro
+  const saldoAte = (serve) => extrato({ ...livro, abertura: livro.abertura && livro.abertura.dia <= mes ? livro.abertura : null,
+    ...Object.fromEntries(["pix", "entregas", "partes", "acertos", "despesas", "entradas"].map((k) => [k, (livro[k] || []).filter((x) => serve(x.dia))])) }).saldo;
+  const comuns = extrato(livro).linhas.filter((l) => l.tipo === "despesa" && l.de.slice(0, 7) === mes.slice(0, 7))
+    .map((l) => ({ ...livro.despesas.find((d) => d.id === l.despesa.id), jeito: "COMUM", fica: l.saldo }));
+  const semMexer = fixas.map((f) => ({ ...f, jeito: "FIXA", fica: saldoAte((dia) => dia <= f.dia) }));
+  return { inicio: saldoAte((dia) => dia < mes), linhas: [...comuns, ...semMexer].sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0)) };
 }
 
 const FALTOU = "faltou: cobre com a espécie";
@@ -116,14 +165,17 @@ function ultimoMovimento(l, u) {
   if (!l) return { curto: "nenhum movimento", longo: "—" };
   const d = dm(l.ate);
   if (l.tipo === "pix" && u && u.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(u.valor)}` };
-  if (l.tipo === "abertura") return { curto: `abertura em ${d}`, longo: `${d} · saldo de abertura: ${saldoTexto(l.valor)}` };
+  if (l.tipo === "abertura") return { curto: `saldo anterior em ${d}`, longo: `${d} · saldo anterior: ${saldoTexto(l.valor)}` };
   if (l.tipo === "pix") return { curto: `Pix em ${d}`, longo: `${d} · Pix: ${comSinal(l.valor)}` };
   if (l.tipo === "especie") return { curto: `espécie em ${d}`, longo: `${d} · espécie entregue: ${comSinal(l.valor)}` };
+  if (l.tipo === "entrada") return { curto: `${l.titulo.toLowerCase()} em ${d}`, longo: `${d} · ${l.titulo.toLowerCase()}: ${comSinal(l.valor)}` };
   if (l.tipo === "acerto") return { curto: `acerto em ${d}`, longo: `${d} · acerto da reabertura: ${comSinal(l.valor)}` };
+  if (l.tipo === "fixa") return { curto: `despesas congregacionais em ${d}`, longo: `${d} · despesas congregacionais: ${comSinal(l.valor)}` };
+  if (l.tipo === "despesa") return { curto: `despesa em ${d}`, longo: `${d} · despesa: ${comSinal(l.valor)}` };
   return { curto: `parte da Geral em ${d}`, longo: `${d} · parte da Geral: ${comSinal(l.valor)}` };
 }
 
-/** a congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo (o último movimento; faltou, em vermelho), o último
+/** a congregação na lista: o que é dela na Geral, a espécie que ela ainda vai entregar, a linha de baixo (o último movimento; faltou, em vermelho), o último
  *  movimento longo e a observação (faltou; o relatório atrasado em aberto) */
 function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   const ultima = e.linhas[e.linhas.length - 1];
@@ -132,10 +184,14 @@ function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   return { id, nome, naGeral: e.saldo, comEla, sub: falta ? FALTOU : u.curto, falta, ultimo: u.longo,
     obs: falta ? FALTOU : atrasado ? "relatório atrasado em aberto" : "", ultimoDia: ultima ? ultima.ate : "" };
 }
-/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate pelo nome */
+/** a lista: o movimento mais novo primeiro; as sem movimento no fim; o empate na ordem em que vieram (a do número, #332) */
 function ordenarLista(itens) {
-  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : a.nome.localeCompare(b.nome, "pt-BR")));
+  return [...itens].sort((a, b) => (a.ultimoDia !== b.ultimoDia ? (a.ultimoDia < b.ultimoDia ? 1 : -1) : 0));
 }
+
+/** a fixa nos 3 números da Geral (#217, centavos): a paga saiu da conta geral, adiantada pela Geral; a coberta por um repasse saiu do que é das
+ *  congregações. Entre o pagamento e o repasse que a cobre, o "É da Geral" desce; coberta, ele volta */
+const fixasNaConta = ({ pagas, cobertas }) => ({ daGeral: cobertas - pagas, dasCongregacoes: cobertas ? -cobertas : 0 });
 
 /** os 3 números da Geral (o r26): a conta geral e o caixa (a soma dos dois), o que é das congregações e o que é da Geral */
 function numerosDaGeral({ dasCongregacoes, nCongregacoes, daGeral, dosDepartamentos = 0 }) {
@@ -150,7 +206,7 @@ function numerosDaGeral({ dasCongregacoes, nCongregacoes, daGeral, dosDepartamen
     { valor: daGeral, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: daGeral < 0 ? "verm" : "verde" }
   ];
 }
-/** os 3 números da área (o r26): o que é delas na Geral, a espécie com elas e o que falta cobrir. quantas: "As 12", "A única" */
+/** os 3 números da área (o r26): o que é delas na Geral, a espécie que falta entregar e o que falta cobrir. quantas: "As 12", "A única" */
 function numerosDaArea(itens, quantas) {
   const soma = (f) => itens.reduce((t, x) => t + f(x), 0);
   const faltando = itens.filter((x) => x.naGeral < 0);
@@ -159,9 +215,9 @@ function numerosDaArea(itens, quantas) {
     : `${faltando.length} congregações · cobrem com a espécie`;
   return [
     { valor: soma((x) => x.naGeral), rotulo: `É ${quantas === "A única" ? "da única" : `das ${quantas.replace(/^As /, "")}`}, na Geral`, sub: "o que cada uma tem lá", tom: "" },
-    { valor: soma((x) => x.comEla), rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
+    { valor: soma((x) => x.comEla), rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
     { valor: falta, rotulo: "Falta cobrir", sub, tom: falta < 0 ? "verm" : "" }
   ];
 }
 
-module.exports = { diaTexto, partesDosRepasses, extrato, itemDaLista, ordenarLista, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };
+module.exports = { diaTexto, partesDosRepasses, aEntregar, extrato, despesasNoMes, itemDaLista, ordenarLista, fixasNaConta, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };

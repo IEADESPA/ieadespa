@@ -13,20 +13,20 @@ const auth = require("./auth");
 const { sql } = require("./db");
 const regras = require("./estrutura");
 const R = require("./estruturaIgrejas");
-const { porNoCargo } = require("./estruturaDb");
+const { porNoCargo, ordemDaBusca } = require("./estruturaDb");
 const { naTransacao, recusa, NAO_ACHOU } = require("./estruturaMapaDb");
 const { congregacaoNoAlcance, nomeComparavel } = require("./estruturaIgrejasDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
+const { porNumero } = require("./ordemCongregacoes");
 const { TERRITORIO_PARADO, congregacaoPresa } = require("./distritoIntervencao");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 const fimDoAno = (data) => `${data.slice(0, 4)}-12-31`;
 const JA_EXISTE = "Já existe uma área com esse nome. Escolha outro nome.";
 // os órgãos da área (Regimento; os mesmos que o catálogo cria: api/GestaoCatalogos, ORGAOS_AUTOMATICOS_POR_CATALOGO.areas)
@@ -41,10 +41,12 @@ async function idDoCargoPastor(executor) {
 // ---------- quem pode ser pastor de área (a busca das duas telas) ----------
 // membro do rol, em comunhão, sem disciplina em curso, de qualquer congregação; quem ainda não tem os 90 dias de membro vem com o cadeado e a data
 // (a mesma regra da posse: shared/estrutura.tempoDeMembro)
+// quem veio da planilha e ainda está no arrolamento aparece com o cadeado e o que falta, em vez de sumir (#325; "Preencher o cargo" completa ali mesmo)
+const FALTA_A_FICHA = "Falta completar a ficha desta pessoa: a situação, como e quando entrou. Complete em Membros › Painel executivo › Arrolamento a completar.";
 const pessoaDoPastor = (m, hoje) => {
   const tempo = regras.tempoDeMembro(iso(m.DataAdmissao), hoje);
   return { membroId: m.MembroId, nome: regras.nomeComTitulo(m.Nome, m.CargoMinisterial), membroDesde: iso(m.DataAdmissao), congregacao: m.CongregacaoNome || null,
-    aindaNaoPode: regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), podeAPartirDe: tempo.podeAPartirDe };
+    aindaNaoPode: m.SituacaoMembro === "ARROLAMENTO" ? FALTA_A_FICHA : regras.recusaDoTempo(m.Nome, m.Sexo, iso(m.DataAdmissao), tempo), podeAPartirDe: tempo.podeAPartirDe };
 };
 const COLUNAS_PESSOA = "m.MembroId, m.Nome, m.CargoMinisterial, m.Status, m.SituacaoMembro, m.Sexo, m.DataAdmissao, c.Nome AS CongregacaoNome";
 
@@ -55,10 +57,11 @@ async function buscarPastor(pool, termo, hoje) {
   const [r, disciplina] = await Promise.all([
     pool.request().input("q", sql.NVarChar(90), like).query(`
       SELECT TOP 30 ${COLUNAS_PESSOA} FROM MembroReferencia m JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
-      WHERE ${ROL} AND m.Nome COLLATE Latin1_General_CI_AI LIKE @q ESCAPE N'\\' ORDER BY m.Nome`),
+      WHERE ${ROL} AND m.Nome COLLATE Latin1_General_CI_AI LIKE @q ESCAPE N'\\'
+      ORDER BY ${ordemDaBusca("@q")}`),
     membrosSobDisciplina(pool)
   ]);
-  return { pessoas: r.recordset.filter((m) => membroEmComunhao(m.Status, m.SituacaoMembro) && !disciplina.has(m.MembroId)).slice(0, 10)
+  return { pessoas: r.recordset.filter((m) => (membroEmComunhao(m.Status, m.SituacaoMembro) || m.SituacaoMembro === "ARROLAMENTO") && !disciplina.has(m.MembroId)).slice(0, 10)
     .map((m) => pessoaDoPastor(m, hoje)) };
 }
 

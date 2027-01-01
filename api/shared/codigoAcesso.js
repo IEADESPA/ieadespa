@@ -8,6 +8,7 @@
 const crypto = require("crypto");
 const { sql } = require("./db");
 const pinMembro = require("./pinMembro");
+const { lerPrazoDias } = require("./canaisDb");
 
 function gerarCodigo() {
   return String(crypto.randomInt(100000, 1000000));
@@ -31,11 +32,22 @@ const COOLDOWN_MS = 60 * 1000; // não manda um segundo código antes de 1 minut
 // código novo, forçava o código de 6 dígitos por força bruta mesmo com o bloqueio do PIN (fecho da v7.5).
 const MAX_CODIGOS_POR_HORA = 5;
 
+// Quantos códigos saem ao todo, por minuto e por hora. O serviço de e-mail do Azure aceita 30 por minuto e 100 por hora para tudo (sistema e site): os códigos ficam
+// com 10 e 50, e o resto é dos avisos, dos comunicados e do site. Mudam sem publicar, em Catálogos → Prazos (o "Dias" guarda a quantidade); sem a linha, vale o padrão.
+async function lerTetos(pool) {
+  const [porHora, porMinuto] = await Promise.all([
+    lerPrazoDias(pool, "CODIGO_ACESSO_EMAILS_POR_HORA", 50),
+    lerPrazoDias(pool, "CODIGO_ACESSO_EMAILS_POR_MINUTO", 10)
+  ]);
+  return { porHora, porMinuto };
+}
+
 // Retorna { podeEnviar: false, mensagem } se pediu um código há menos de 1 minuto ou já pediu o máximo na última hora — sem isso, um clique duplo (ou alguém
-// enchendo o e-mail de terceiro) manda vários e-mails seguidos.
+// enchendo o e-mail de terceiro) manda vários e-mails seguidos. O código que o serviço recusou (concluirCodigo) não conta.
 async function podeSolicitarCodigo(pool, membroId) {
   const r = (await pool.request().input("membroId", sql.Int, membroId).query(`
-    SELECT MAX(CriadoEm) AS Ultimo, COUNT(*) AS Total FROM CodigosAcessoMembro WHERE MembroId = @membroId AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME())
+    SELECT MAX(CriadoEm) AS Ultimo, COUNT(*) AS Total FROM CodigosAcessoMembro
+    WHERE MembroId = @membroId AND CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME()) AND ExpiraEm > CriadoEm
   `)).recordset[0];
   if (!r || !r.Ultimo) return { podeEnviar: true };
   const desde = Date.now() - new Date(r.Ultimo).getTime();
@@ -44,13 +56,33 @@ async function podeSolicitarCodigo(pool, membroId) {
   return { podeEnviar: true };
 }
 
-// Um código NOVO invalida os anteriores ainda não usados: senão, ao queimar ou usar o mais recente, o anterior voltaria a ser o "pendente".
-async function registrarCodigo(pool, membroId, codigo) {
-  const expiraEm = new Date(Date.now() + VALIDADE_MS);
-  await pool.request().input("membroId", sql.Int, membroId).query(`UPDATE CodigosAcessoMembro SET Usado = 1 WHERE MembroId = @membroId AND Usado = 0`);
-  await pool.request()
-    .input("membroId", sql.Int, membroId).input("hash", sql.NVarChar(64), hashCodigo(codigo)).input("expiraEm", sql.DateTime2, expiraEm)
-    .query(`INSERT INTO CodigosAcessoMembro (MembroId, CodigoHash, ExpiraEm) VALUES (@membroId, @hash, @expiraEm)`);
+// Grava o código se ainda couber no teto geral: devolve o CodigoId, ou null no teto. A conta e a gravação são um comando só, com a tabela travada por esse instante:
+// pedidos ao mesmo tempo, de qualquer instância, não passam do teto. O recusado pelo serviço conta no minuto (não se insiste com ele), não na hora. A conta lê só
+// os códigos mais novos, pela chave (o que cabe numa hora no ritmo do minuto).
+async function registrarCodigo(pool, membroId, codigo, { porHora, porMinuto }) {
+  const r = await pool.request()
+    .input("membroId", sql.Int, membroId).input("hash", sql.NVarChar(64), hashCodigo(codigo)).input("expiraEm", sql.DateTime2, new Date(Date.now() + VALIDADE_MS))
+    .input("porHora", sql.Int, porHora).input("porMinuto", sql.Int, porMinuto).input("ultimos", sql.Int, Math.max(porHora, porMinuto * 60))
+    .query(`
+      INSERT INTO CodigosAcessoMembro (MembroId, CodigoHash, ExpiraEm)
+      OUTPUT inserted.CodigoId AS CodigoId
+      SELECT @membroId, @hash, @expiraEm
+      FROM (
+        SELECT COUNT(CASE WHEN u.CriadoEm >= DATEADD(MINUTE, -1, SYSUTCDATETIME()) THEN 1 END) AS NoMinuto,
+               COUNT(CASE WHEN u.CriadoEm >= DATEADD(HOUR, -1, SYSUTCDATETIME()) AND u.ExpiraEm > u.CriadoEm THEN 1 END) AS NaHora
+        FROM (SELECT TOP (@ultimos) CriadoEm, ExpiraEm FROM CodigosAcessoMembro WITH (TABLOCKX) ORDER BY CodigoId DESC) u
+      ) t
+      WHERE t.NoMinuto < @porMinuto AND t.NaHora < @porHora
+    `);
+  return r.recordset[0] ? r.recordset[0].CodigoId : null;
+}
+
+// Depois do envio. Saiu: os códigos anteriores da pessoa deixam de valer (senão, ao queimar ou usar o mais recente, o anterior voltaria a ser o "pendente"). O serviço
+// recusou: este código nasce vencido (ExpiraEm = CriadoEm) e não conta contra ela, e o anterior, que está na caixa dela, segue valendo.
+async function concluirCodigo(pool, membroId, codigoId, { saiu }) {
+  const rq = pool.request().input("membroId", sql.Int, membroId).input("id", sql.Int, codigoId);
+  if (saiu) await rq.query(`UPDATE CodigosAcessoMembro SET Usado = 1 WHERE MembroId = @membroId AND Usado = 0 AND CodigoId < @id`);
+  else await rq.query(`UPDATE CodigosAcessoMembro SET Usado = 1, ExpiraEm = CriadoEm WHERE CodigoId = @id AND MembroId = @membroId`);
 }
 
 // Quantas vezes se pode errar um mesmo código: com 6 dígitos (1 milhão de combinações) e a matrícula adivinhável, sem limite ele seria forçável dentro
@@ -100,4 +132,4 @@ async function confirmarCodigo(pool, membroId, codigo) {
   return { valido: true };
 }
 
-module.exports = { LIMITE_TENTATIVAS, LIMITE_TENTATIVAS_POR_MEMBRO, MAX_CODIGOS_POR_HORA, MENSAGEM_FALHA, gerarCodigo, hashCodigo, conferirCodigo, podeSolicitarCodigo, registrarCodigo, confirmarCodigo };
+module.exports = { LIMITE_TENTATIVAS, LIMITE_TENTATIVAS_POR_MEMBRO, MAX_CODIGOS_POR_HORA, MENSAGEM_FALHA, gerarCodigo, hashCodigo, conferirCodigo, lerTetos, podeSolicitarCodigo, registrarCodigo, concluirCodigo, confirmarCodigo };

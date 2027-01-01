@@ -80,7 +80,7 @@ const PODE_GRAVAR = new Set(["guardarGrafico", "apagarGrafico"]);
 describe("toda tela que grava esconde a gravação de quem só vê", () => {
   const G = gravacoes();
   test("as gravações conhecidas estão na lista (a varredura acha os POST)", () => {
-    for (const n of ["salvarLinhas", "corrigirLinha", "lancarAbertura", "votarAbertura", "lancarGrupoAbertura", "virarPix", "anotarMandado", "lancarNoCentro", "estornarNoCentro",
+    for (const n of ["salvarLinhas", "corrigirLinha", "virarPix", "anotarMandado", "lancarNoCentro", "estornarNoCentro",
       "ligarPix", "excluirPix", "desligarPix", "responderNota", "informarPrestacao", "pedirReabertura", "registrarMinisterio", "ratearRepasses",
       "estornarLinhas", "mandarRepasse", "aceitarRepasse"]) expect(G).toContain(n);
   });
@@ -89,7 +89,10 @@ describe("toda tela que grava esconde a gravação de quem só vê", () => {
     const usa = importados(src).filter((n) => G.has(n) && !PODE_GRAVAR.has(n));
     // as telas que esta abre (import X from "./x/X.svelte")
     const filhas = [...src.matchAll(/import\s+\w+\s+from\s+"(\.[^"]+\.svelte)"/g)].map((m) => path.resolve(path.dirname(arq), m[1]));
-    return { caminho: arq, arq: path.relative(FIN, arq).replace(/\\/g, "/"), usa, post: /metodo: "POST"/.test(src), propria: /\bsoVe\b/.test(src), filhas };
+    const nome = path.relative(FIN, arq).replace(/\\/g, "/");
+    // as despesas da congregação (#137) têm permissão própria ("despesas" × "despesas_ver"): quem só vê é quem o servidor diz que não cadastra
+    const guarda = /^telas\/(Despesas\.svelte$|despesas\/)/.test(nome) ? /\b(soVe|cadastra)\b/ : /\bsoVe\b/;
+    return { caminho: arq, arq: nome, usa, post: /metodo: "POST"/.test(src), propria: guarda.test(src), filhas };
   });
   const maes = (t) => todas.filter((m) => m.filhas.includes(t.caminho));
   const telas = todas.filter((t) => t.usa.length || t.post)

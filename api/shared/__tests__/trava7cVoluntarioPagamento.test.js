@@ -119,6 +119,9 @@ describe("a regra pura (shared/voluntarioPagamento.js)", () => {
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------------
 describe("GestaoSaidas — o aviso precisa ser lido e confirmado; a saída e os avisos entram juntos", () => {
+  // o dia parado em dezembro de 2026: desde 01/01/2027 a saída da Geral se lança no Financeiro novo, e esta rota a recusa (#317)
+  beforeAll(() => { jest.useFakeTimers({ now: new Date("2026-12-28T15:00:00Z"), doNotFake: ["nextTick", "setImmediate", "setTimeout"] }); });
+  afterAll(() => { jest.useRealTimers(); });
   const CORPO = (extra = {}) => ({ congregacaoId: 1, fornecedorId: 9, tipo: "LIMPEZA", descricao: "Limpeza do templo", valor: 150, documentoFiscalBase64: Buffer.from("pdf").toString("base64"), mimeType: "application/pdf", ...extra });
   function cenario({ tipo = "PF", membroId = 40, prebendado = 0, voluntario = 1, datas = [], dias = { TESOURARIA_HABITUAL_PAGAMENTOS: 3, TESOURARIA_HABITUAL_JANELA_DIAS: 60 } } = {}) {
     quando(/FROM ParametrosSaida/, [{ ValorReferenciaCotacoes: 100000 }]);

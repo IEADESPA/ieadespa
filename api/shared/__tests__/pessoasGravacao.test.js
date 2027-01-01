@@ -1148,3 +1148,39 @@ describe("o celular do cadastro completo: a régua de todos os caminhos", () => 
     expect(gravacoes()[0].entradas.telefone).toBe("ramal 22");
   });
 });
+
+// 28/12/2026: a data de entrada que já está na ficha. Fora da Secretaria Geral, a ficha inteira também não a apaga (nem deixando o campo de fora) nem a troca
+// por uma anterior; preencher a vazia continua podendo (os membros da planilha podem vir sem ela).
+describe("a data de entrada que já está na ficha", () => {
+  const local = () => sessao(77, { nivel: "CONGREGACAO", escopoCongregacoes: ["Central"] });
+  const semAData = () => { const c = corpoFicha(); delete c.dataAdmissao; return c; };
+  test.each([["apagada", () => corpoFicha({ dataAdmissao: null })], ["fora do pedido", semAData], ["trocada por uma anterior", () => corpoFicha({ dataAdmissao: "2001-01-01" })]])(
+    "%s, fora da Geral: 403, a mesma resposta com e sem exclusão julgada, e nada é gravado; a Geral grava", async (_rotulo, corpo) => {
+      const respostas = [];
+      for (const extra of [{}, { TemExclusao: 1 }]) {
+        mockConsultas = [];
+        regrasDaFicha(fichaNoBanco(extra));
+        const r = await chamar("POST", { token: local(), corpo: corpo() });
+        expect(r.status).toBe(403);
+        expect(gravacoes()).toHaveLength(0);
+        respostas.push(JSON.stringify(r.body));
+      }
+      expect(new Set(respostas).size).toBe(1);
+      expect(JSON.parse(respostas[0]).mensagem).toMatch(/data de entrada.*só a Secretaria Geral/);
+      mockConsultas = [];
+      regrasDaFicha(fichaNoBanco());
+      expect((await chamar("POST", { token: sessao(77), corpo: corpo() })).body.sucesso).toBe(true);
+    });
+  test("a data vazia: a secretaria da congregação preenche; uma data mais tarde também passa", async () => {
+    regrasDaFicha(fichaNoBanco({ AdmissaoAnterior: null }));
+    expect((await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2001-01-01" }) })).body.sucesso).toBe(true);
+    expect(gravacoes()[0].entradas.dataAdmissao).toBe("2001-01-01");
+    regrasDaFicha(fichaNoBanco());
+    expect((await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: "2016-01-01" }) })).body.sucesso).toBe(true);
+  });
+  test("a data gravada por outra pessoa no mesmo instante não se perde: a gravação confere a data lida", async () => {
+    regrasDaFicha(fichaNoBanco({ AdmissaoAnterior: null }));
+    await chamar("POST", { token: local(), corpo: corpoFicha({ dataAdmissao: null }) });
+    expect(gravacoes()[0].texto).toContain("(DataAdmissao = @admissaoLida OR (DataAdmissao IS NULL AND @admissaoLida IS NULL))");
+  });
+});

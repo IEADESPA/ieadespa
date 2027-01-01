@@ -6,6 +6,8 @@
 // no instante em que o dinheiro vai sair: ao gerar a remessa, ao confirmar o retorno e ao pagar na mão — sempre pelo mesmo código, para as três vias não se afastarem.
 //
 // O que se confere (a ordem é a do pagamento comum, e o resultado traz TODOS os motivos, não só o primeiro):
+//  -1. [pagamento na mão e remessa, #317] desde 01/01/2027, a Saída que tem tela nova não se paga mais por aqui (shared/finAntigo.js): cadastra-se lá e cancela-se esta.
+//      No retorno do banco não vale (o dinheiro já saiu), nem na Saída que já está em remessa (o motivo dela é o 8);
 //   0. [retorno do banco] o valor que o banco diz ter pago é IGUAL ao da Saída, em centavos inteiros; valor ausente ou ilegível no arquivo conta como diferente (falha fechada);
 //   1. a Saída está APROVADA (a alçada de valor, os quatro olhos e a segregação de funções foram cumpridos na aprovação; "APROVADA" é o selo disso);
 //   2. o fornecedor existe, está ATIVO (Fornecedores.Ativo; vazio = ativo, para a Saída antiga) e os dados bancários dele estão CONFIRMADOS (quem trocou o dado nunca confirma a
@@ -23,8 +25,10 @@
 // debaixo da trava de aplicação "PagamentoSaida" (financeiroSeguro.obterTrava) — é ela que serializa quem lê o saldo e quem grava o pagamento.
 const tesouraria = require("./tesouraria");
 const psc = require("./psc");
+const antigo = require("./finAntigo");
 
 const MOTIVOS = {
+  TEM_TELA_NOVA: "TEM_TELA_NOVA",
   VALOR_PAGO_DIFERENTE: "VALOR_PAGO_DIFERENTE",
   VALOR_PAGO_NAO_INFORMADO: "VALOR_PAGO_NAO_INFORMADO",
   SAIDA_NAO_APROVADA: "SAIDA_NAO_APROVADA",
@@ -63,7 +67,7 @@ const reaisDe = (centavos) => (centavos / 100).toFixed(2);
 async function carregarSaida(exec, sql, saidaId, { travar = false } = {}) {
   const r = await exec.request().input("saidaId", sql.Int, saidaId).query(`
     SELECT sa.SaidaId AS saidaId, sa.CongregacaoId AS congregacaoId, sa.Valor AS valor, sa.Status AS status, sa.Tipo AS tipo, sa.CampanhaId AS campanhaId,
-           cs.CentroCusto AS centroCusto, sa.FornecedorId AS fornecedorId, f.Nome AS fornecedorNome, f.Ativo AS fornecedorAtivo, f.DadosBancariosConfirmados AS dadosBancariosConfirmados,
+           cs.CentroCusto AS centroCusto, cs.TipoFundo AS tipoFundo, sa.FornecedorId AS fornecedorId, f.Nome AS fornecedorNome, f.Ativo AS fornecedorAtivo, f.DadosBancariosConfirmados AS dadosBancariosConfirmados,
            f.Banco AS banco, f.Agencia AS agencia, f.Conta AS conta
     FROM SaidasTesouraria sa ${travar ? "WITH (UPDLOCK, HOLDLOCK)" : ""}
     LEFT JOIN CategoriasSaida cs ON cs.Codigo = sa.Tipo
@@ -133,12 +137,15 @@ function criarConferidor(exec, sql, { reservas = "nenhuma" } = {}) {
     return campanhas.get(campanhaId);
   }
 
-  // `opcoes.exigirContaBancaria`: banco/agência/conta preenchidos (remessa). `opcoes.verificarRemessaPendente`: a Saída não está em remessa aguardando retorno (pagamento na mão).
+  // `opcoes.dinheiroNovo`: o dinheiro ainda vai sair (pagamento na mão e remessa; nunca no retorno). `opcoes.exigirContaBancaria`: banco/agência/conta preenchidos (remessa). `opcoes.verificarRemessaPendente`: a Saída não está em remessa aguardando retorno (pagamento na mão).
   // `opcoes.valorPagoBanco` ({ centavos, problema }, só no retorno do banco): o que o arquivo do banco diz ter pago, em centavos inteiros; `problema` ("AUSENTE" | "ILEGIVEL")
   // marca o campo que o arquivo não trouxe ou não deu para ler. Sem esta opção (pagamento na mão, remessa) o valor não é comparado: ainda não há o que o banco tenha pago.
   async function conferir(saida, opcoes = {}) {
     const motivos = [];
     const barra = (codigo, mensagem) => motivos.push({ codigo, mensagem });
+    const naRemessa = !!opcoes.verificarRemessaPendente && (await emRemessaPendente(exec, sql, saida.saidaId));
+    const telaNova = opcoes.dinheiroNovo && !naRemessa ? antigo.recusaDaSaidaPendente(saida) : null;
+    if (telaNova) barra(MOTIVOS.TEM_TELA_NOVA, telaNova);
     if (opcoes.valorPagoBanco) {
       // Falha fechada: valor que o arquivo não trouxe (ou veio ilegível) NUNCA vale como "igual" — o dinheiro pode ter saído por outro valor e só o extrato do banco diz.
       const { centavos, problema } = opcoes.valorPagoBanco;
@@ -196,7 +203,7 @@ function criarConferidor(exec, sql, { reservas = "nenhuma" } = {}) {
         barra(MOTIVOS.CAMPANHA_CANCELADA, "A campanha de origem deste gasto foi cancelada — não é possível pagar.");
       }
     }
-    if (opcoes.verificarRemessaPendente && (await emRemessaPendente(exec, sql, saida.saidaId))) {
+    if (naRemessa) {
       barra(MOTIVOS.EM_REMESSA_PENDENTE, "Esta Saída já está numa remessa bancária aguardando o retorno do banco — processe o retorno (ou trate a divergência) antes de pagá-la de outro jeito, para o mesmo valor não sair duas vezes.");
     }
     return { ok: motivos.length === 0, motivos };

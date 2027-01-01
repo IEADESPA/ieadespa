@@ -28,6 +28,7 @@ const { escaparLike } = require("../shared/ebdLgpd");
 // FASE 10, v10.1b (migração 174) — o CPF (conferido, mascarado; inteiro só para a Secretaria Geral, com a leitura registrada), a filiação, a escolaridade e a matrícula
 // gerada pelo sistema para a pessoa nova (primeiro um número liberado ao juntar fichas, senão a maior + 1)
 const ficha = require("../shared/fichaMembro");
+const { dataDeEntradaSoDaGeral, MSG_DATA_DE_ENTRADA } = require("../shared/edicaoFicha");
 // A matrícula da pessoa nova (uma regra só, com a fila de cadastros do passo 4): o menor número liberado ao juntar fichas que ninguém usa, senão a maior + 1.
 const matriculaNova = require("../shared/matriculaNova");
 const { ehMatriculaRepetida, ehCpfRepetido } = matriculaNova;
@@ -56,6 +57,7 @@ const { emTransacao } = require("../shared/transacaoCurta");
 const nivelDoCargo = require("../shared/nivelDoCargo");
 const licencaCandidatura = require("../shared/licencaCandidatura");
 const { conferirEntradaDaFicha, conferirDatasDaFicha } = require("../shared/fichaEntrada");
+const { chaveDoNumero } = require("../shared/ordemCongregacoes");
 const SEXOS = ["M", "F"];
 // "ana.souza@exemplo.org" -> "a***@exemplo.org": o suficiente para a trilha mostrar QUE o e-mail mudou, sem guardar o endereço na auditoria imutável.
 function mascararEmail(e) {
@@ -155,7 +157,9 @@ function ordemDaLista(query) {
   const dir = String(q.direcao || "").toLowerCase() === "desc" ? "DESC" : "ASC";
   if (chave === "matricula") return `m.MembroId ${dir}`;
   if (chave === "nome") return `m.Nome ${dir}, m.MembroId ${dir}`;
-  return `${ORDENS_LISTA[chave]} ${dir}, m.Nome ASC, m.MembroId ASC`;
+  // a congregação e a área: pelo número (#332) e, no empate, pelo nome
+  const lugar = { congregacao: "c", area: "ar" }[chave];
+  return `${lugar ? `${chaveDoNumero(lugar)} ${dir}, ` : ""}${ORDENS_LISTA[chave]} ${dir}, m.Nome ASC, m.MembroId ASC`;
 }
 
 module.exports = async function (context, req) {
@@ -414,7 +418,7 @@ module.exports = async function (context, req) {
     }
     let destinoCongregacaoNome = null, destinoExtensaoNome = null;
     if (congregacaoId) {
-      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id`);
+      const c = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT TOP 1 Nome FROM Congregacoes WHERE CongregacaoId = @id AND ExcluidaEm IS NULL`);
       if (c.recordset.length === 0) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Congregação inválida." } };
         return;
@@ -769,6 +773,11 @@ module.exports = async function (context, req) {
     // falhar: o tipo e o tamanho de cada texto e o formato dos números já foram conferidos no começo (shared/fichaEntrada.js; portão de 27/11/2026).
     if (existia && !geral) {
       const ant = existente.recordset[0];
+      // a data de entrada que já está na ficha não se apaga (nem ficando de fora do pedido) nem se troca por uma anterior: a mesma régua do campo a campo
+      if (dataDeEntradaSoDaGeral(ant.AdmissaoAnterior, dataAdmissao)) {
+        context.res = { status: 403, body: { sucesso: false, mensagem: MSG_DATA_DE_ENTRADA } };
+        return;
+      }
       const barraExclusao = mudouAdmissao && !!ant.TemExclusao;
       const barraProcesso = mudouEscada && !!ant.EmProcessoDeCargo;
       if (barraExclusao || barraProcesso) {
@@ -807,6 +816,7 @@ module.exports = async function (context, req) {
       .input("sexo", sql.NChar(1), sexoFinal)
       .input("cargoLido", sql.NVarChar(30), cargoAnterior)
       .input("statusLido", sql.NVarChar(TAMANHO_STATUS), statusAnterior)
+      .input("admissaoLida", sql.Date, existia ? existente.recordset[0].AdmissaoAnterior || null : null)
       .input("cpf", sql.Char(11), cpfLido.cpf === undefined ? null : cpfLido.cpf)
       .input("nomeMae", sql.NVarChar(150), maeLida.nome === undefined ? null : maeLida.nome)
       .input("nomePai", sql.NVarChar(150), paiLido.nome === undefined ? null : paiLido.nome)
@@ -830,7 +840,8 @@ module.exports = async function (context, req) {
                IgrejaAnterior = @igrejaAnterior, DataRitoRecebimento = @dataRitoRecebimento,
                NomeLidoRito = @nomeLidoRito, MinistranteRito = @ministranteRito, EstadoCivil = @estadoCivil,
                DataAfastamento = @dataAfastamento, DataSaida = @dataSaida, MotivoSaida = @motivoSaida, Sexo = @sexo${setFichaNova}
-        WHERE MembroId = @id AND ISNULL(CargoMinisterial, N'') = ISNULL(@cargoLido, N'') AND Status = @statusLido`);   // o cargo e a situação não mudaram desde a leitura acima (→ 409)
+        WHERE MembroId = @id AND ISNULL(CargoMinisterial, N'') = ISNULL(@cargoLido, N'') AND Status = @statusLido
+          AND (DataAdmissao = @admissaoLida OR (DataAdmissao IS NULL AND @admissaoLida IS NULL))`);   // o cargo, a situação e a data de entrada não mudaram desde a leitura acima (→ 409)
         const passou = !!(gravou && gravou.rowsAffected && gravou.rowsAffected[0]);
         return { gravou: passou, desfazer: !passou };
       }
@@ -953,7 +964,7 @@ module.exports = async function (context, req) {
       return;
     }
     if (desfecho === "FICHA_MUDOU") {
-      context.res = { status: 409, body: { sucesso: false, mensagem: "O cargo ou a situação desta pessoa mudou enquanto você salvava. Abra a ficha de novo." } };
+      context.res = { status: 409, body: { sucesso: false, mensagem: "O cargo, a situação ou a data de entrada desta pessoa mudou enquanto você salvava. Abra a ficha de novo." } };
       return;
     }
     // O e-mail é por onde chega o código de acesso do membro: quem perdeu o endereço antigo precisa saber que ele mudou (e quem não pediu, estranhar). Vai logo

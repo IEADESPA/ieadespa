@@ -66,6 +66,35 @@ beforeEach(() => {
   quando(/SELECT m\.MembroId, m\.Status, m\.Nome, m\.DataNascimento/, (i) => (FICHAS[i.id] ? [{ MembroId: i.id, ...FICHAS[i.id] }] : []));
 });
 
+describe("a data de entrada pelas rotas (28/12/2026)", () => {
+  const visao = (nivel, escopo) => ({ membroId: 5, nivel, escopoCongregacoes: escopo, permissoes: ["pessoas"] });
+  const LOCAL_V = visao("CONGREGACAO", ["Central"]), GERAL_V = visao("GLOBAL", "TODAS");
+  const gravar = (v, valor) => db.gravarCampoSecretaria({ request: () => new (require("../db").sql.Request)() }, { visao: v, membroId: 10, chave: "dataAdmissao", valor, hoje: "2026-12-28" });
+  const gravouAData = () => rodou(/UPDATE MembroReferencia SET DataAdmissao/).length;
+  test("campo a campo: a secretaria da congregação não apaga nem adianta; a Geral, sim; mais tarde, sim", async () => {
+    for (const valor of [null, "2001-01-01"]) {
+      const r = await gravar(LOCAL_V, valor);
+      expect(r).toMatchObject({ sucesso: false, status: 403 });
+      expect(r.mensagem).toMatch(/só a Secretaria Geral/);
+    }
+    expect(gravouAData()).toBe(0);
+    expect(await gravar(LOCAL_V, "2016-01-01")).toMatchObject({ sucesso: true });
+    expect(await gravar(GERAL_V, "2001-01-01")).toMatchObject({ sucesso: true });
+    expect(gravouAData()).toBe(2);
+  });
+  test("a data vazia: a secretaria da congregação preenche, com qualquer data", async () => {
+    FICHAS[10] = fichaBase({ DataAdmissao: null });
+    expect(await gravar(LOCAL_V, "2001-01-01")).toMatchObject({ sucesso: true });
+  });
+  test("a sugestão da própria pessoa com uma data anterior: a secretaria da congregação não aplica; a Geral aplica", async () => {
+    quando(/FROM SolicitacoesEdicaoCampos c WITH/, [{ CampoId: 3, NomeCampo: "dataAdmissao", ValorAnterior: "2015-04-12", ValorProposto: "2001-01-01", Status: "PENDENTE", MembroId: 10 }]);
+    const decidir = (v) => db.decidirCampo({ request: () => new (require("../db").sql.Request)() }, { visao: v, solicitacaoId: 1, campoId: 3, decisao: "APROVADO", hoje: "2026-12-28" });
+    expect(await decidir(LOCAL_V)).toMatchObject({ sucesso: false, status: 403 });
+    expect(gravouAData()).toBe(0);
+    expect(await decidir(GERAL_V)).toMatchObject({ sucesso: true, aplicado: true });
+  });
+});
+
 describe("regras puras (shared/edicaoFicha.js)", () => {
   const ctx = (extra = {}) => ({ papel: "SECRETARIA", ehProprio: false, valorAtual: null, emProcessoDeCargo: false, temExclusao: false, ...extra });
   test("a secretaria local NÃO muda o nome; a Geral muda", () => {
@@ -76,6 +105,24 @@ describe("regras puras (shared/edicaoFicha.js)", () => {
     expect(regras.podeSecretariaMudar("cpf", ctx()).pode).toBe(true);
     expect(regras.podeSecretariaMudar("cpf", ctx({ valorAtual: "52998224725" })).pode).toBe(false);
     expect(regras.podeSecretariaMudar("cpf", ctx({ papel: "GERAL", valorAtual: "52998224725" })).pode).toBe(true);
+  });
+  test("a data de entrada que já está na ficha: fora da Geral, não se apaga nem se põe uma anterior; preencher a vazia e pôr uma mais tarde continuam podendo", () => {
+    const muda = (valorAtual, valorNovo, papel) => regras.podeSecretariaMudar("dataAdmissao", ctx({ valorAtual, valorNovo, ...(papel ? { papel } : {}) })).pode;
+    expect(muda("2026-12-01", null)).toBe(false);
+    expect(muda("2026-12-01", "2010-05-02")).toBe(false);
+    expect(muda("2026-12-01", "2026-12-01")).toBe(true);
+    expect(muda("2026-12-01", "2026-12-20")).toBe(true);
+    expect(muda(null, "2010-05-02")).toBe(true);
+    expect(muda("2026-12-01", null, "GERAL")).toBe(true);
+    expect(muda("2026-12-01", "2010-05-02", "GERAL")).toBe(true);
+    // sem o valor novo (a tela só pergunta se o campo abre): abre
+    expect(muda("2026-12-01", undefined)).toBe(true);
+    // a mesma resposta com e sem exclusão julgada, para a data recusada
+    const r = (temExclusao) => regras.podeSecretariaMudar("dataAdmissao", ctx({ valorAtual: "2026-12-01", valorNovo: null, temExclusao }));
+    expect(r(true)).toEqual(r(false));
+    // a mesma data já apagada ou o nascimento: a regra é só da data de entrada
+    expect(muda(null, null)).toBe(true);
+    expect(regras.podeSecretariaMudar("dataNascimento", ctx({ valorAtual: "1990-01-01", valorNovo: null })).pode).toBe(true);
   });
   test("ninguém muda nascimento, sexo, estado civil e admissão no próprio cadastro — nem a Geral", () => {
     for (const k of ["dataNascimento", "sexo", "estadoCivil", "dataAdmissao"]) {

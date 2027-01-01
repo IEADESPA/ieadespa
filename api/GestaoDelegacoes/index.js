@@ -42,7 +42,7 @@ module.exports = async function (context, req) {
     const recebidasRaw = await delegacoesAtivasRecebidas(pool, sql, usuario.membroId, hoje);
     const recebidas = recebidasRaw.map((r) => ({
       delegacaoId: r.DelegacaoId, papelNome: r.papelNome, deleganteNome: r.deleganteNome,
-      dataFim: r.DataFim, motivo: r.Motivo
+      dataFim: r.DataFimTexto, motivo: r.Motivo
     }));
 
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { meusPapeis, concedidas, recebidas } };

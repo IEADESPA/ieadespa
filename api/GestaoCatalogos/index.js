@@ -13,6 +13,9 @@ const { exigirGeral } = require("../shared/escopoRotas");
 const { violouUnicidade, comConflito } = require("../shared/violacaoUnica");
 const { PAPEIS_RESERVADOS } = require("../shared/cargosDaGeral");
 const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
+const { emTransacao } = require("../shared/transacaoCurta");
+const { criarDoDepartamento } = require("../shared/finCentrosDb");
+const { ordemPorNumero } = require("../shared/ordemCongregacoes");
 const { TERRITORIO_PARADO } = require("../shared/distritoIntervencao");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
@@ -59,13 +62,14 @@ const CATALOGOS = {
   },
   departamentos: {
     tabela: "Departamentos", chave: "DepartamentoId", idField: "departamentoId",
-    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit }
+    campos: { sigla: sql.NVarChar(30), nome: sql.NVarChar(150), numero: sql.Int, tipo: sql.NVarChar(30), ativo: sql.Bit },
+    naTransacao: criarDoDepartamento   // #313: o centro de custo dele no Financeiro nasce junto
   },
   // Trava 9-A — a Região e o Quadrante: o território de um Distrito sob intervenção não muda (senão a Secretaria tiraria do Distrito interditado a unidade de
   // um Vice ou Superintendente destituído e o recolocaria sem o Presidente); e a unidade com liderança ou território embaixo não se exclui.
   // A Área nasce e recebe congregação pela Estrutura nova (shared/estruturaAreasDb.js, #196): aqui, só o nome.
   areas: {
-    tabela: "Areas", chave: "AreaId", idField: "areaId",
+    tabela: "Areas", chave: "AreaId", idField: "areaId", ordem: ordemPorNumero("Areas"),
     campos: { nome: sql.NVarChar(150), ativa: sql.Bit, ativadaEm: sql.Date, regiaoId: sql.Int },
     soEdita: ["nome"], caminho: "A área nova se cria em Estrutura › Áreas e números. Aqui só se muda o nome."
   },
@@ -140,7 +144,8 @@ const CATALOGOS = {
     }
   },
   congregacoes: {
-    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId",
+    tabela: "Congregacoes", chave: "CongregacaoId", idField: "congregacaoId", ordem: ordemPorNumero("Congregacoes"),
+    filtroDaLista: "ExcluidaEm IS NULL",   // #333: a congregação excluída não aparece em lista nenhuma (quem a vê é a Estrutura, em Áreas e números)
     // Endereço/bairro/cidade/estado/horário/mapa (v075, vC.2): campos que só
     // existiam soltos na coleção "congregacoes" do Directus (site
     // institucional) — viram fonte única aqui. NomePastor propositalmente
@@ -420,7 +425,7 @@ async function buscarPorId(pool, config, id) {
 }
 
 async function listar(pool, config) {
-  const result = await pool.request().query(`SELECT * FROM ${config.tabela}`);
+  const result = await pool.request().query(`SELECT * FROM ${config.tabela}${config.filtroDaLista ? ` WHERE ${config.filtroDaLista}` : ""}${config.ordem ? ` ORDER BY ${config.ordem}` : ""}`);
   const itens = result.recordset.map(linha => paraJson(config, linha));
   return config.enriquecer ? await config.enriquecer(pool, itens) : itens;
 }
@@ -457,6 +462,16 @@ async function atualizar(pool, config, id, dados) {
   const upd = await request.query(`UPDATE ${config.tabela} SET ${sets.join(", ")} WHERE ${config.chave} = @id`);
   if (upd.rowsAffected[0] === 0) return null;
   return buscarPorId(pool, config, id);
+}
+
+// o catálogo com `naTransacao` grava o registro e o que nasce com ele juntos: os dois ou nenhum
+async function gravar(pool, config, fazer) {
+  if (!config.naTransacao) return fazer(pool);
+  return emTransacao(pool, async ({ rq, executor }) => {
+    const registro = await fazer(executor);
+    if (registro) await config.naTransacao(rq, registro[config.idField]);
+    return registro;
+  });
 }
 
 // o registro que outra tabela usa (a chave estrangeira: o erro 547 do banco), como a secretaria que já tem o centro de custo no Financeiro: a
@@ -547,7 +562,7 @@ module.exports = comConflito(async function (context, req) {
         return;
       }
       const dadosAntes = await buscarPorId(pool, config, idCorpo);
-      const registro = await atualizar(pool, config, idCorpo, dados);
+      const registro = await gravar(pool, config, (p) => atualizar(p, config, idCorpo, dados));
       if (!registro) {
         context.res = { status: 200, body: { sucesso: false, mensagem: "Registro não encontrado." } };
         return;
@@ -560,7 +575,7 @@ module.exports = comConflito(async function (context, req) {
       });
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: { sucesso: true, mensagem: "✅ Registro atualizado.", registro } };
     } else {
-      const registro = await criar(pool, config, dados);
+      const registro = await gravar(pool, config, (p) => criar(p, config, dados));
       await criarOrgaosAutomaticos(pool, catalogoNome, registro);
       await registrarAuditoria({
         tabela: config.tabela, registroId: registro[config.idField], acao: "Criou registro",

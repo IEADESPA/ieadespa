@@ -21,13 +21,13 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { criarDaCongregacao } = require("./finCentrosDb");
+const { porNumero } = require("./ordemCongregacoes");
 
 const CIDADE = "Parauapebas", UF = "PA";
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR", { numeric: true });
 // o nome sem o número do catálogo antigo ("11 - Nova Jerusalém") e sem maiúscula, acento e espaço sobrando: "Nova Jerusalém" e "nova jerusalem" são o mesmo
 const nomeComparavel = (n) => String(n || "").replace(/^\s*\d+\s*-\s*/, "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 const JA_EXISTE = "Já existe uma congregação com esse nome (maiúsculas, acentos e o número do catálogo não diferenciam). Escolha outro nome.";
@@ -44,16 +44,29 @@ async function cargosDeHoje(pool, nivel, cargo, hoje) {
   return mapa;
 }
 
+// Quem GUARDA o número: a aberta e a fechada (decisão dele de 30/12/2026: a fechada continua com o número dela, e ninguém mais o usa). A que fechou antes desta
+// regra e já fez as outras descerem (RenumeradaEm) não guarda: outra já está com o número dela
+const GUARDA_NUMERO = `(c.Ativa = 1 OR (c.ExcluidaEm IS NULL AND NOT EXISTS (SELECT 1 FROM EstruturaMudancas mu
+      WHERE mu.CongregacaoId = c.CongregacaoId AND mu.Tipo = N'FECHAR' AND mu.RenumeradaEm IS NOT NULL)))`;
+// os números em uso, da coluna ou do nome; `travar`: a fila da numeração (duas congregações novas esperam uma pela outra)
+async function numerosOcupados(rq, { travar = false } = {}) {
+  const r = await rq().query(`SELECT c.Nome, c.Numero FROM Congregacoes c ${travar ? "WITH (UPDLOCK, HOLDLOCK) " : ""}WHERE ${GUARDA_NUMERO}`);
+  return r.recordset.map((c) => R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }));
+}
+
 // ---------- as áreas e os números (r35AreasGeral; só a Geral) ----------
 async function areasDaGeral(pool, hoje) {
-  const [areas, congs, pastores, dirigentes, acima] = await Promise.all([
+  const [areas, congs, pastores, dirigentes, acima, fechadas, ocupados] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
     pool.request().query(`SELECT CongregacaoId, Nome, Numero, AreaId, AbertaEm FROM Congregacoes WHERE Ativa = 1`),
     cargosDeHoje(pool, "AREA", "Pastor de área", hoje),
     cargosDeHoje(pool, "CONGREGACAO", "Dirigente", hoje),
     // os níveis do Regimento acima da área (região, quadrante, distrito): ligados ou não (só este cartão da Geral fala deles)
     pool.request().query(`SELECT (SELECT COUNT(*) FROM Regioes WHERE Ativa = 1) + (SELECT COUNT(*) FROM Quadrantes WHERE Ativo = 1)
-      + (SELECT COUNT(*) FROM Distritos WHERE Ativo = 1) AS Ligados`)
+      + (SELECT COUNT(*) FROM Distritos WHERE Ativo = 1) AS Ligados`),
+    // as fechadas, também a inativa de antes da tela de fechar (sem FechadaEm): guardam o número
+    pool.request().query(`SELECT CongregacaoId, Nome, Numero, FechadaEm FROM Congregacoes WHERE Ativa = 0 AND ExcluidaEm IS NULL`),
+    numerosOcupados(() => pool.request())
   ]);
   const todas = congs.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: num(c.Numero), areaId: c.AreaId || null,
     abertaEm: iso(c.AbertaEm), dirigente: (dirigentes.get(c.CongregacaoId) || {}).nome || null })).sort(porNumero);
@@ -62,13 +75,13 @@ async function areasDaGeral(pool, hoje) {
     const pastor = pastores.get(a.AreaId) || null;
     return { id: a.AreaId, nome: a.Nome, numero: num(a.Numero), pastor: pastor ? pastor.nome : null, congregacoes: daArea };
   }).sort(porNumero);
-  const numeros = todas.map((c) => c.numero);
   return {
     hoje,
-    numeros: { areas: lista.length, congregacoes: todas.length, proximo: R.proximoNumero(numeros), proximaArea: R.proximoNumero(lista.map((a) => a.numero)) },
+    numeros: { areas: lista.length, congregacoes: todas.length, proximo: R.proximoNumero(ocupados), proximaArea: R.proximoNumero(lista.map((a) => a.numero)) },
     areas: lista,
     semArea: todas.filter((c) => !c.areaId).map(({ areaId, ...c }) => { void areaId; return c; }),
-    niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 }
+    niveisAcima: { ligados: Number((acima.recordset[0] || {}).Ligados) || 0 },
+    fechadas: fechadas.recordset.map((c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: R.numeroDaCongregacao({ numero: c.Numero, nome: c.Nome }), fechadaEm: iso(c.FechadaEm) })).sort(porNumero)
   };
 }
 
@@ -76,18 +89,17 @@ async function areasDaGeral(pool, hoje) {
 // o que o formulário precisa: as áreas (pelo número), o próximo número e os pontos de culto que podem virar congregação. Os bairros vêm da lista do mapa
 // (GET /api/estrutura-mapa/escolher), sem repetir aqui.
 async function formNova(pool, hoje) {
-  const [areas, numeros, pontos] = await Promise.all([
+  const [areas, ocupados, pontos] = await Promise.all([
     pool.request().query(`SELECT AreaId, Nome, Numero FROM Areas WHERE Ativa = 1`),
-    pool.request().query(`SELECT MAX(Numero) AS Maior FROM Congregacoes WHERE Ativa = 1`),
+    numerosOcupados(() => pool.request()),
     pool.request().query(`SELECT e.ExtensaoId, e.Nome, e.Bairro, e.BairroId, c.CongregacaoId, c.Nome AS MaeNome, c.AreaId AS MaeAreaId
       FROM ExtensoesTenda e JOIN Congregacoes c ON c.CongregacaoId = e.CongregacaoMaeId
       WHERE e.Ativa = 1 AND e.EmancipadaEm IS NULL AND c.Ativa = 1`)
   ]);
-  const maior = num((numeros.recordset[0] || {}).Maior);
   return {
     hoje,
     areas: areas.recordset.map((a) => ({ id: a.AreaId, nome: a.Nome, numero: num(a.Numero) })).sort(porNumero),
-    proximoNumero: R.proximoNumero(maior ? [maior] : []),
+    proximoNumero: R.proximoNumero(ocupados),
     pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Nome, bairro: e.Bairro || null, bairroId: e.BairroId || null,
       congregacao: { id: e.CongregacaoId, nome: e.MaeNome }, areaId: e.MaeAreaId || null }))
       .sort((a, b) => String(a.bairro || a.nome).localeCompare(String(b.bairro || b.nome), "pt-BR"))
@@ -115,8 +127,7 @@ async function criarCongregacao(pool, visao, corpo, hoje) {
       if (d.pontoId && !ponto) return recusa(409, "Esse ponto de culto não está mais na lista. Abra o formulário de novo.");
 
       // o número: o maior + 1, com a fila (duas "Congregação nova" ao mesmo tempo esperam uma pela outra; se ainda assim baterem, o índice único decide)
-      const maior = (await rq().query(`SELECT MAX(Numero) AS Maior FROM Congregacoes WITH (UPDLOCK, HOLDLOCK) WHERE Ativa = 1 AND Numero IS NOT NULL`)).recordset[0];
-      const numero = R.proximoNumero(maior && maior.Maior ? [Number(maior.Maior)] : []);
+      const numero = R.proximoNumero(await numerosOcupados(rq, { travar: true }));
       const existentes = (await rq().query(`SELECT Nome, Slug FROM Congregacoes`)).recordset;
       if (existentes.some((c) => nomeComparavel(c.Nome) === nomeComparavel(d.nome))) return recusa(409, JA_EXISTE);
       const slug = R.slugDe(d.nome, new Set(existentes.map((c) => c.Slug).filter(Boolean).map((s) => String(s).toLowerCase())));

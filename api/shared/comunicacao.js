@@ -214,7 +214,7 @@ function lerSaida(segredo, token, agora = Date.now()) {
   try {
     const p = JSON.parse(Buffer.from(corpo, "base64url").toString("utf8"));
     if (!inteiroPositivo(p.m) || !inteiroPositivo(p.e) || !CATEGORIAS_COM_CONSENTIMENTO.includes(p.c) || typeof p.x !== "number" || agora > p.x) return null;
-    return { membroId: p.m, categoria: p.c, envioId: p.e };
+    return { membroId: p.m, categoria: p.c, envioId: p.e, emitidoEm: new Date(p.x - VALIDADE_SAIDA_DIAS * 86400000) };
   } catch { return null; }
 }
 

@@ -5,6 +5,8 @@
      - A área: os 3 números, a tabela com o último movimento e a observação; trocar para uma congregação abre o extrato dela.
      - A congregação: o extrato dela e o cartão do saldo de abertura (no celular, um embaixo do outro, desde a #163; a regra dele de 11/12/2026:
        toda função do notebook vai ao celular). A área, no celular, também vê os 3 números e, na lista, o último movimento e a observação.
+     A Geral lança a entrada no caixa da congregação (#339: o saldo anterior ou outra, fora da folha e da divisão 60/40) e a estorna, com os mesmos
+     cartões dos departamentos: no notebook, em cima do extrato; no celular, a tela inteira. Quem só vê não lança.
      O servidor confere tudo de novo; os textos estão em ../saldos.ts. -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -13,17 +15,21 @@
   import Icone from "../../comum/Icone.svelte";
   import SeletorCongregacao from "../../comum/SeletorCongregacao.svelte";
   import type { CongregacaoDoSeletor } from "../../comum/tipos";
-  import { barra, nivelDaTesouraria } from "../estado.svelte";
-  import type { ExtratoCongregacao, ItemSaldo, NumeroSaldo, PainelSaldos, SaldosArea, SaldosGeral } from "../tipos";
-  import { emReais } from "../lancamentos";
-  import { comElaTexto, destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
+  import NoCaixa from "./despesas/NoCaixa.svelte";
+  import EstornarNoCentro from "../partes/EstornarNoCentro.svelte";
+  import LancarNoCentro from "../partes/LancarNoCentro.svelte";
+  import { CARTOES, lerComprovanteDoMovimento, rascunhoNovo } from "../departamentos";
+  import { barra, nivelDaTesouraria, soVeOFinanceiro } from "../estado.svelte";
+  import type { ExtratoCongregacao, ItemSaldo, LinhaExtrato, NumeroSaldo, PainelSaldos, SaldosArea, SaldosGeral } from "../tipos";
+  import { diaComSemana, emReais } from "../lancamentos";
+  import { chaveDaLinha, comElaTexto, destaqueDaLinha, dividirLista, horaAgora, lerExtrato, lerSaldos, linhaDeBaixo, linhasDoCartao, saldoTexto, subDaLista, subDoTitulo, textoDoResto, tomDaLinha, valorDaLinha } from "../saldos";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();
 
   const nivel = nivelDaTesouraria();
-  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie.";
-  // "A despesa dela paga pela Geral sai daqui" (o r26) volta com a parte 8, quando essa despesa existir no sistema (o portão de 03/12, M2)
+  const AJUDA_EXTRATO = "Entra o Pix na conta geral e a espécie entregue. Quando a Geral confere um repasse, sai só a parte da Geral dele: o resto já é da congregação. Se faltar, a congregação cobre com a espécie. O que ficou com ela em cada repasse é só informação: não entra neste saldo. A despesa comum (paga pela Geral ou reposta) também sai daqui; a fixa sai do repasse, antes de dividir.";
+  // a despesa comum paga pela Geral (ou reposta) sai daqui desde a #137 (a rodada 38: no menu, "Caixa da congregação"; a linha "despesa" do extrato)
   let painel = $state.raw<PainelSaldos | null>(null);
   let extrato = $state.raw<ExtratoCongregacao | null>(null);
   let carregando = $state(true);
@@ -37,6 +43,13 @@
   /** a lista inteira (quem tocou em "+ 6 congregações da Área 2, …") */
   let todas = $state(false);
   let pedido = 0;
+  // #339: a Geral lança a entrada no caixa da congregação e a estorna (o Conselho Fiscal não abre esta tela; quem só vê, não lança)
+  const soVe = soVeOFinanceiro();
+  const lanca = nivel === "geral" && !soVe;
+  let rascunho = $state(rascunhoNovo());
+  let lancando = $state(false);
+  let estornando = $state.raw<LinhaExtrato | null>(null);
+  const comCartao = $derived(lanca && (lancando || estornando !== null) && !!extrato?.centro);
 
   const geral = $derived(painel?.nivel === "geral" ? (painel as SaldosGeral) : null);
   const area = $derived(painel?.nivel === "area" ? (painel as SaldosArea) : null);
@@ -52,8 +65,9 @@
 
   // a barra do alto (o celular) e o passo a mais do caminho: quem abriu uma congregação volta para a lista
   $effect(() => {
-    barra.tituloCelular = nivel === "local" ? "Saldo na Geral" : "Saldo das congregações";
-    barra.passo = aberta !== null && extrato ? { rotulo: extrato.nome, voltar: () => fechar() } : null;
+    barra.tituloCelular = nivel === "local" ? "Caixa da congregação" : "Saldo das congregações";
+    barra.passo = celular && comCartao ? { rotulo: estornando ? "Estornar" : "Lançar", voltar: fecharCartao }
+      : aberta !== null && extrato ? { rotulo: extrato.nome, voltar: () => fechar() } : null;
   });
   $effect(() => () => { barra.tituloCelular = null; barra.passo = null; });
 
@@ -75,10 +89,32 @@
     }
   }
   async function abrirExtrato(id: number, n = ++pedido): Promise<void> {
+    if (extrato?.id !== id) fecharCartao();
     const r = await lerExtrato(id);
     if (n !== pedido) return;
     if (!r.ok) { avisarFalha(r); return; }
     extrato = r.dados.congregacao;
+  }
+  function fecharCartao(): void {
+    lancando = false;
+    estornando = null;
+  }
+  function abrirLancar(): void {
+    rascunho = rascunhoNovo(hoje);
+    estornando = null;
+    lancando = true;
+  }
+  /** depois de lançar ou de estornar: os números, a lista e o extrato de novo */
+  async function gravou(): Promise<void> {
+    const id = extrato?.id ?? null;
+    fecharCartao();
+    await carregar();
+    if (id !== null && (celular || escolhida !== id)) await abrirExtrato(id);
+  }
+  async function verComprovante(id: number): Promise<void> {
+    const r = await lerComprovanteDoMovimento(id, CARTOES.congregacoes.base);
+    if (!r.ok) { avisarFalha(r); return; }
+    window.open(r.dados.url, "_blank", "noopener");
   }
   // ao abrir: lê
   $effect(() => { untrack(() => void carregar()); });
@@ -140,23 +176,40 @@
       <span class="rot"><Icone nome="banco" tam={15} traco={2} />{nosso ? "É nosso, na Geral" : "É dela, na Geral"}</span>
       <strong class:verm={e.naGeral < 0}>{saldoTexto(e.naGeral)}</strong><span class="sub">{curto ? "a Geral não gasta" : "a Geral não pode gastar"}</span>
     </section>
-    <section class="cx ela-cx" aria-label="Com a congregação">
-      <span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />Com a congregação</span>
-      <strong class:verm={e.comEla < 0}>{comElaTexto(e.comEla)}</strong><span class="sub">{curto ? "espécie não entregue" : "espécie lançada e não entregue"}</span>
+    <section class="cx ela-cx" aria-label="A entregar à Geral">
+      <span class="rot"><Icone nome="dinheiro" tam={15} traco={2} />A entregar à Geral</span>
+      <strong class:verm={e.comEla < 0}>{comElaTexto(e.comEla)}</strong><span class="sub">{curto ? "espécie, sem recibo" : "espécie lançada, ainda sem recibo"}</span>
     </section>
   </div>
+{/snippet}
+
+<!-- o que a Geral faz na linha da entrada que ela lançou (#339): abrir o comprovante e estornar -->
+{#snippet acoes(l: LinhaExtrato)}
+  {#if l.movimento?.arquivo}{" · "}<button type="button" class="link" onclick={() => void verComprovante(l.movimento?.id ?? 0)}>comprovante</button>{/if}{#if lanca && l.movimento?.estornavel && extrato?.centro?.ativo}{" · "}<button
+    type="button" class="link" onclick={() => (estornando = l)}>estornar</button>{/if}
+{/snippet}
+{#snippet botaoLancar(e: ExtratoCongregacao)}
+  {#if lanca && e.centro?.ativo && !comCartao}<button type="button" class="contorno" onclick={abrirLancar}><Icone nome="mais" tam={16} traco={2.2} />Lançar uma entrada</button>{/if}
+{/snippet}
+{#snippet cartao(e: ExtratoCongregacao)}
+  {#if estornando?.movimento}
+    <EstornarNoCentro {celular} conjunto="congregacoes" nome={e.nome} saldo={e.naGeral} onestornar={gravou} onmudou={() => abrirExtrato(e.id)} oncancelar={fecharCartao}
+      linha={{ id: estornando.movimento.id, dia: estornando.de, tipo: "ENTRADA", titulo: estornando.titulo, sub: estornando.detalhe, valor: estornando.valor }} />
+  {:else if e.centro}
+    <LancarNoCentro {celular} conjunto="congregacoes" centro={{ id: e.centro.id, nome: e.nome }} {hoje} anterior={e.centro.anterior} bind:rascunho onlancar={gravou} oncancelar={fecharCartao} />
+  {/if}
 {/snippet}
 
 <!-- o extrato no lado direito da Geral: o que aconteceu (com o dia embaixo), o que entrou ou saiu e o saldo -->
 {#snippet extratoGeral(e: ExtratoCongregacao)}
   <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
     <div class="ex-cab"><h2>{e.nome}</h2><span>o extrato, sem mês</span></div>
-    <div class="ex-caixas">{@render duasCaixas(e, false, false)}</div>
+    <div class="ex-caixas">{@render duasCaixas(e, false, false)}{@render botaoLancar(e)}</div>
     <div class="tab" role="table" aria-label="O que aconteceu">
       <div class="fila g cab" role="row"><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou/saiu</span><span role="columnheader" class="dir">Saldo</span></div>
-      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
-        <div class="fila g {destaqueDaLinha(l)}" role="row">
-          <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "geral")}</span></span>
+      {#each e.linhas as l (chaveDaLinha(l))}
+        <div class="fila g {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado} role="row">
+          <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "geral")}{@render acoes(l)}</span></span>
           <span role="cell" class="dir val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
           <span role="cell" class="dir val">{saldoTexto(l.saldo)}</span>
         </div>
@@ -171,21 +224,21 @@
     {@render duasCaixas(e, nosso, true)}
     <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
       <div class="ex-cab"><h2>{e.nome} · o extrato</h2></div>
-      {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
-        <div class="lc-ex {destaqueDaLinha(l)}">
-          <span class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "local")}</span></span>
+      {#each e.linhas as l (chaveDaLinha(l))}
+        <div class="lc-ex {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado}>
+          <span class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "local")}{@render acoes(l)}</span></span>
           <span class="val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
         </div>
       {:else}<p class="vazio">Nenhum movimento ainda.</p>{/each}
     </section>
   {:else}
     <section class="cartao extrato" aria-label={`O extrato de ${e.nome}`}>
-      <div class="ex-cab"><h2>O extrato de {e.nome} na Geral</h2><span>{e.abertura ? "começa no saldo de abertura" : "sem mês"}</span></div>
+      <div class="ex-cab"><h2>O extrato de {e.nome} na Geral</h2><span>{e.abertura ? "começa no saldo anterior" : "sem mês"}</span></div>
       <div class="ex-caixas">{@render duasCaixas(e, nosso, false)}</div>
       <div class="tab" role="table" aria-label="O que aconteceu">
         <div class="fila l cab" role="row"><span role="columnheader">Dia</span><span role="columnheader">O que aconteceu</span><span role="columnheader" class="dir">Entrou / saiu</span><span role="columnheader" class="dir">Saldo</span></div>
-        {#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}
-          <div class="fila l {destaqueDaLinha(l)}" role="row">
+        {#each e.linhas as l (chaveDaLinha(l))}
+          <div class="fila l {destaqueDaLinha(l)}" class:riscada={l.movimento?.estornado} role="row">
             <span role="cell" class="dia">{l.dia}</span>
             <span role="cell" class="oq"><span class="t">{l.titulo}</span><span class="s">{linhaDeBaixo(l, "tabela")}</span></span>
             <span role="cell" class="dir val {tomDaLinha(l)}">{valorDaLinha(l)}</span>
@@ -200,11 +253,11 @@
 <!-- o cartão do saldo de abertura (o r27, a tela da congregação no notebook) -->
 {#snippet cartaoAbertura(e: ExtratoCongregacao)}
   {@const a = e.abertura}
-  <section class="cartao abertura" aria-label={`O saldo de abertura de ${e.nome}`}>
-    <div class="ab-cab"><h2>O saldo de abertura de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
+  <section class="cartao abertura" aria-label={`O saldo anterior de ${e.nome}`}>
+    <div class="ab-cab"><h2>O saldo anterior de {e.nome}</h2>{#if a}<span class="etiqueta {a.tom}">{a.etiqueta}</span>{/if}</div>
     {#if a}<strong class="grande" class:verm={a.valor < 0}>{saldoTexto(a.valor)}</strong>{/if}
     {#each linhasDoCartao(a) as [rot, v] (rot)}<div class="lin"><span>{rot}</span><span class="v">{v}</span></div>{/each}
-    <p class="nota">É a 1ª linha do extrato. Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>
+    <p class="nota">{a?.situacao === "VALE" ? "É a 1ª linha do extrato." : "Não vale: não entra no extrato."} Dali para a frente, entra o Pix e a espécie; quando a Geral confere um repasse, sai só a parte da Geral.</p>
   </section>
 {/snippet}
 
@@ -216,7 +269,7 @@
 <!-- a lista das congregações: a tabela da Geral (no notebook) e a lista do celular -->
 {#snippet listaGeral(lista: readonly ItemSaldo[])}
   <section class="cartao lista" aria-label="As congregações">
-    <div class="fila lg cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">Com ela</span><span></span></div>
+    <div class="fila lg cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">A entregar</span><span></span></div>
     {#each lista as x (x.id)}
       <button type="button" class="fila lg linha" class:sel={x.id === escolhida} aria-current={x.id === escolhida ? "true" : undefined} onclick={() => verNaLista(x.id)}>
         <span class="oq"><span class="t">{x.nome}</span><span class="s" class:falta={x.falta}>{x.sub}</span></span>
@@ -247,17 +300,15 @@
   {:else if painel}
     {#if local}
       <!-- a congregação -->
-      {#if celular}
-        {@render extratoLocal(local, true)}
-        {#if local.abertura}{@render cartaoAbertura(local)}{/if}
-        {@render ajuda("O saldo de abertura é a 1ª linha.", "Conferido pelo Conselho Fiscal; dali para a frente, o extrato de sempre.")}
-      {:else}
+      {#snippet oExtrato()}{@render extratoLocal(local, true)}{/snippet}
+      {#snippet aoLado()}{@render ladoDireito(local)}{/snippet}
+      {#if !celular}
         <header class="cab-pag">
-          <div class="textos"><h1>Quanto {local.nome} tem na Geral</h1><p>{subDoTitulo({ nivel: "local", hoje, hora: horaAgora(), comAbertura: !!local.abertura })}</p></div>
+          <div class="textos"><h1>O caixa de {local.nome}</h1><p>o saldo dos comprovantes na Geral, antes do repasse, como um extrato de banco · {diaComSemana(hoje)}</p></div>
           {@render seletor()}
         </header>
-        <div class="dois l">{@render extratoLocal(local, true)}{@render ladoDireito(local)}</div>
       {/if}
+      {#if local.despesas}<NoCaixa {celular} congregacao={local.nome} despesas={local.despesas} esquerda={oExtrato} direita={aoLado} />{/if}
     {:else if aberta !== null}
       <!-- uma congregação aberta sozinha (o celular; a área que trocou para uma) -->
       {#if !celular}
@@ -267,7 +318,8 @@
         </header>
       {/if}
       {#if extrato}
-        {#if celular}{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}{:else}<div class="dois l">{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}</div>{/if}
+        {#if celular && comCartao}{@render cartao(extrato)}
+        {:else if celular}{@render extratoLocal(extrato, false)}{@render botaoLancar(extrato)}{@render ladoDireito(extrato)}{:else}<div class="dois l">{@render extratoLocal(extrato, false)}{@render ladoDireito(extrato)}</div>{/if}
       {:else}<Estado tipo="carregando" linhas={3} />{/if}
     {:else if geral}
       {#if celular}
@@ -289,7 +341,7 @@
             {@render listaGeral(dividida.vistas)}
             {@render ajuda("Como um extrato de banco, sem mês.", AJUDA_EXTRATO)}
           </div>
-          {#if extrato}{@render extratoGeral(extrato)}{/if}
+          {#if extrato}<div class="pilha">{#if comCartao}{@render cartao(extrato)}{/if}{@render extratoGeral(extrato)}</div>{/if}
         </div>
       {/if}
     {:else if area}
@@ -307,7 +359,7 @@
         </header>
         {@render numeros3(area.numeros)}
         <section class="cartao tabela-area" aria-label="As congregações da área">
-          <div class="fila a cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">Com ela</span><span>Último movimento</span><span>Observação</span></div>
+          <div class="fila a cab" role="row"><span>Congregação</span><span class="dir">Na Geral</span><span class="dir">A entregar</span><span>Último movimento</span><span>Observação</span></div>
           {#each dividida.vistas as x (x.id)}
             <div class="fila a" role="row">
               <span class="t">{x.nome}</span>
@@ -401,9 +453,18 @@
   .ex-cab { display: flex; align-items: baseline; gap: 8px; padding: 11px 14px 8px; }
   .ex-cab h2 { flex: 1; }
   .ex-cab span { font-size: 12px; color: var(--sv-suave); }
-  .ex-caixas { padding: 0 14px 10px; }
+  .ex-caixas { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+  /* a linha de baixo quebra: "ficou com ela R$ 2.700,00" (#354) não pode sumir em reticências */
+  .extrato .fila:not(.cab), .extrato .lc-ex { padding-top: 5px; padding-bottom: 5px; }
+  .extrato .oq .s { white-space: normal; text-wrap: pretty; }
+  .riscada .t, .riscada .val:not(.dir:last-child) { text-decoration: line-through; color: var(--sv-suave); }
+  .link { border: 0; background: none; padding: 0; color: var(--sv-link); font-size: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .contorno { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--sv-campo-borda); background: var(--sv-sup); color: var(--sv-titulo); font-size: 13.5px;
+    font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .link:focus-visible, .contorno:focus-visible { outline: 2px solid var(--fin-forte); outline-offset: 2px; }
   .lc-ex { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 12px; border-top: 1px solid var(--sv-linha); }
   .lc-ex .oq { flex: 1; }
+  .lc-ex .oq .t { white-space: normal; }
   /* o cartão do saldo de abertura */
   .abertura { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
   .ab-cab { display: flex; align-items: center; gap: 8px; }

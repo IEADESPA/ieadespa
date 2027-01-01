@@ -4,13 +4,228 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
-## 28/12/2026
+## 01/01/2027
 
 - **O lugar no mapa (#233):** quando a Secretaria Geral aceita um endereço novo, a ficha da congregação abre em seguida, com o
   aviso para conferir o lugar no Google Maps, que não muda sozinho.
 
 - **Distrito sob intervenção (#233):** enquanto dura a intervenção, nenhuma congregação entra no Distrito nem sai dele, também pela
   tela nova de mudar de área e pela área nova.
+
+- **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
+  não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
+  dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.
+- **Sem a nota, a Geral não paga a despesa da congregação (#354):** o que sobra do que a congregação entregou é dela e fica no caixa dela na
+  Geral. Para gastar esse dinheiro, a nota é obrigatória: a congregação anexa, ou a Geral anexa a que recebeu na hora de pagar. O aluguel e as outras
+  despesas fixas continuam como antes, com a nota até o fechamento do mês.
+- **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
+  no repasse**.
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+
+## 31/12/2026
+
+- **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
+  perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
+  partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
+  revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
+- **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
+  ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
+  o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso
+  que a secretaria descarta abre lugar para outro.
+- **Fila de cadastros: descartar vários de uma vez (#338):** quando houver mais de um cadastro do site, aparece o botão **Descartar vários do
+  site**. A secretaria toca nos falsos, escolhe o motivo e confirma. Alguns cadastros chegam com a marca **conferir com atenção**: não quer dizer
+  que são falsos, e sim que é bom falar com a pessoa antes de aceitar.
+
+- **O pastor de área vê os totais do Financeiro (#330):** em Finanças, ele vê quanto entrou e quanto saiu por mês em cada congregação da
+  área dele, e o total da área. Só isso: não aparece quem deu nem o valor de cada dízimo ou oferta, e ele não lança, não corrige nem
+  autoriza. A congregação que fechou continua nos meses em que funcionava. A Geral pode tirar ou dar em Perfis de acesso. Para o
+  dirigente e a secretaria, nada muda.
+
+- **Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (#335):** ao digitar "Ana", vêm primeiro as que se chamam Ana;
+  depois, quem tem Ana em outra parte do nome, como Maria Ana; e só então nomes como Mariana. Vale também para o pastor de área e para o acesso sem
+  cargo. Acento e maiúscula não fazem diferença.
+
+- **A hora certa em Minhas Sessões (#348):** a lista mostrava a entrada 3 horas adiantada: quem entrou às 9h lia 12h. Agora vale o horário de
+  Belém, também em Meu perfil, na Auditoria (a lista e o filtro de datas), nos pedidos e consentimentos de dados pessoais, nas sugestões de ficha e
+  em outras telas antigas com o mesmo defeito. Nenhum prazo mudou, nem a hora em que a sessão vence.
+- **O dia certo em mais telas (#167):** o último dia da **Delegação Temporária** e o prazo da recertificação de acessos apareciam um dia antes. O
+  histórico da ficha e as **Transferências**, das 21h à meia-noite, mostravam o dia seguinte. E o credenciamento da assembleia mostrava a hora 3 horas
+  adiantada. Nenhum prazo mudou: na delegação recebida, o servidor passou a mandar só o dia, sem a hora.
+
+- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
+  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
+  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
+  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
+  Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
+  estorno que deixaria o caixa negativo avisa antes de confirmar.
+  O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
+- **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
+  do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
+
+- **Congregação desativada não se exclui (#333):** o registro das filiais fica. O botão **Excluir**, que entrou no sistema na tarde de
+  30/12, saiu, e com ele o **Trazer de volta**. A congregação que deixou de funcionar se fecha, em **Fechar ou juntar**, na ficha dela.
+  - **Fechar não mexe na numeração:** a congregação que fecha guarda o número dela, e nenhuma outra muda (antes, as outras desciam no dia
+    seguinte). As fechadas aparecem em **Estrutura › Áreas e números**, no cartão **Fechadas**, com o número, o nome e o dia.
+  - **Na importação, vale o nome da congregação**, e não o número. A linha que só traz o número fica de fora, e a prévia avisa.
+
+## 30/12/2026
+
+- **Excluir a ficha de quem já tinha saído (#341):** quem veio na planilha e já não era do ministério sai do sistema em poucos toques, na ficha
+  da pessoa ("Excluir a ficha") ou de uma vez só para várias, em Pessoas ("Excluir várias"). Só a Secretaria Geral e o Presidente, com a senha e o motivo, e
+  só até 31/01/2027. Os dados são apagados, também o nome na lista da importação, e a matrícula fica livre.
+  Fica guardado o número, com quem excluiu, quando e o motivo. Se alguém já tinha mexido na ficha à mão, a mudança antiga continua na Auditoria, que só a
+  Geral vê, e lá aparece como "ficha excluída", para não se confundir com a pessoa que receber o número. Quem tem dízimo, cargo ou termo no sistema não
+  sai: a tela diz o porquê.
+  Quem sai da igreja daqui em diante não se exclui: sai do rol, com o nome no registro.
+- **A matrícula nova é a menor vaga (#342):** depois da importação, a pessoa cadastrada recebe o menor número que ninguém usa. A matrícula de
+  quem saiu do rol não vai para outra pessoa.
+- **A importação traz também a situação e o endereço (#340):** se a planilha disser a situação da pessoa (em comunhão, sem comunhão ou congregado)
+  e, para o membro, como e quando ela entrou, a ficha entra **já completa**, e a secretaria não precisa completar de novo. A tela da
+  importação diz, antes de gravar, quantas entram assim e quantas ficam a completar. A rua, o número, o complemento, o bairro, a cidade, a UF e o CEP
+  também entram, para quem tem. Para votar, continuam valendo os 18 anos e os 90 dias de entrada. A planilha sem essas colunas funciona como antes.
+- **A tela "Saldos de abertura" saiu do Financeiro:** não aparece mais no menu, no Painel nem nos avisos. Os caixas começam zerados em
+  janeiro, e tudo funciona assim: lançar, mandar o repasse, pagar e fechar o mês. O saldo que veio de dezembro é uma entrada comum, com o motivo
+  "Saldo anterior". Nos departamentos e secretarias, isso já se faz; no Tesouro Geral, na Convenção e nas congregações, vem em janeiro.
+- **Finanças abre num Painel próprio (#323):** ao tocar em Finanças, a primeira tela agora é o Painel, e não mais os blocos de recibo. No
+  alto, quatro números; embaixo, o que falta fazer; ao lado, os atalhos, com o principal em destaque (na congregação, "Lançar dízimo e
+  oferta"). Cada um vê só o que já via: a congregação, o caixa e o repasse dela; a área, o que está pendente em cada congregação; a
+  Tesouraria Geral, os repasses para conferir, as despesas e quem está sem bloco; o Conselho Fiscal, o que espera a conferência dele. Quem
+  só cuida das despesas continua abrindo nelas.
+
+- **O Conselho Fiscal abre a parte dele (#327):** em Finanças, quem é só do Conselho via o menu da Tesouraria Geral e o aviso "Você não tem
+  permissão para isso". Agora vê o menu do Conselho: a conferência e os relatórios. Quem também é da tesouraria de uma congregação ou da
+  área continua com a tela dela.
+- **Relatório do mês: ninguém está atrasado antes de o mês acabar (#328):** com o mês em curso, a linha da congregação diz "ainda não
+  fechou". Acabado o mês, quem não fechou aparece como antes.
+- **Minhas contribuições mostra só o número do recibo (#322, parte):** saiu o número do bloco, que não está em papel nenhum.
+
+- **Pôr no cargo sem sair da tela (#325):** na hora de pôr alguém num cargo, a busca acha a pessoa por parte do nome ou pela matrícula, mostra
+  a congregação e a situação de cada uma e inclui quem veio da planilha e ainda não tem a ficha completa. Escolhida a pessoa, os
+  campos que faltam abrem ali mesmo, e um botão só completa a ficha e põe no cargo. Não é mais preciso ir antes à fila do cadastro.
+
+- **Os cargos da Geral para o ano que vem (#325):** o Painel não chama mais de vago o cargo que já tem alguém posto para janeiro: diz quem
+  começa e quando. Ao tocar nele de novo, a data não vem mais com hoje, que daria o acesso na hora. E o cargo ocupado até 31/12 ganhou
+  o "Pôr o nome de 2027", em Perfis de acesso, "Quem tem este cargo".
+
+- **Lançamentos: a tela espera enquanto salva (#326):** depois de Salvar, por uns 3 segundos, a folha recém-salva voltava para a linha de
+  digitar sem o valor, e o que se digitava na seguinte se perdia. Agora o botão diz **Salvando…** e a tela fica parada, com a folha como foi
+  digitada, até ela aparecer lançada; aí o cursor vai para a próxima folha. Vale também ao corrigir e ao desfazer uma folha.
+- **Lançamentos: o dia escolhido continua (#329):** a cada Salvar, o **Dia do lançamento** voltava sozinho para hoje. Agora o dia que a pessoa
+  escolheu vale até ela mudar, trocar de congregação ou sair da tela. Quem lança o culto de domingo na segunda escolhe o dia uma vez só.
+
+- **As congregações na ordem do número (#332):** toda lista de congregações do sistema aparece agora em 1, 2, 3 até a 40, e não mais 1, 11, 12,
+  2, 20. Vale para o "Trocar" do Financeiro, as telas de Membros e da Estrutura, as escolhas, os relatórios, as impressões e as planilhas. As
+  áreas seguem a mesma regra: a Área 2 vem antes da Área 10. No "Trocar" do Financeiro, a congregação que precisa de atenção continua com a
+  marca colorida, agora no lugar dela, e o fim da lista diz quantas das escondidas precisam ("e mais 34 · 2 precisam de atenção"). A que não
+  tem número fica no fim, pelo nome.
+
+- **O alcance das leituras do Financeiro (#334):** na conciliação por congregação e no relatório de origem e destino das receitas
+  acessórias, cada um vê o que é da congregação ou da área dele, como nas outras telas. A Tesouraria Geral, o Presidente e o Secretário
+  Geral continuam vendo todas. A receita acessória (o bazar, a cessão do salão) que a tesouraria de uma congregação registra já entra na
+  congregação dela; quem cuida de várias escolhe em qual.
+
+## 29/12/2026
+
+- **A senha certa sempre entra (#320):** quem tem cargo na Geral ou no Conselho Fiscal entra só com a matrícula e a senha, em qualquer
+  aparelho. O sistema não pede mais a chave de acesso (a digital ou o rosto) na entrada. Quando um ato importante pede para **confirmar
+  que é você**, a janela abre no campo da senha; quem cadastrou a chave pode tocar em **Usar a chave de acesso**. A chave virou opcional,
+  em **Meu Perfil › Segurança**, e quem já tinha continua com a dela. A lista das chaves, que ali aparecia com erro, voltou a abrir.
+
+- **Aviso de aparelho novo (#320):** quando a sua conta entra num aparelho em que ainda não tinha entrado, o sino avisa o dia, a hora e o
+  tipo do aparelho. Se não foi você, troque a senha: os outros aparelhos saem na hora. Na primeira vez que entrar com a senha depois
+  desta versão, o aviso também aparece. Lido ou arquivado num aparelho novo, ele some só ali; sai de vez no aparelho que você já usava.
+
+- **O menu da esquerda não fecha mais sozinho (#312):** em Membros e na Minha vida, o menu encolhia ao abrir a tela. Agora ele fica como a
+  pessoa deixou, em todas as telas, também depois de recarregar. Para encolher ou abrir, toque no botão ☰ do alto do menu. A ficha, a lista
+  das carteirinhas para imprimir e as etapas da Minha vida foram ajustadas para caber com o menu aberto. No celular nada muda.
+
+- **Tablet e notebook com zoom (#319):** com o menu da esquerda aberto, as telas de Membros e a Minha vida não quebram mais as palavras
+  no meio nem escondem texto e botões. Quando o espaço ao lado do menu é pequeno, a tela se arruma como no celular, e a busca do alto
+  vira uma lupa. O e-mail comprido da ficha aparece inteiro. No tablet em pé, onde o caminho do alto não cabe, uma seta ← volta à tela
+  de antes, em todos os módulos. O que você está digitando não se perde ao abrir ou encolher o menu nem ao girar o tablet. No celular nada
+  muda.
+
+- **A busca abre o Financeiro novo (#317):** quem procura um lançamento na busca do alto cai em Finanças › Lançamentos, e não mais na
+  tela antiga. As telas antigas também deixam de aceitar o dízimo, a oferta e o fechamento de 2027 e, a partir de 01/01/2027, a saída da
+  congregação, da Geral ou da convenção (nova ou ainda pendente) e a despesa do fundo fixo de caixa. A mensagem diz em qual tela nova
+  lançar. A Tesouraria Geral ainda consulta e cancela o que já estava nelas, e o retorno do banco de remessa já enviada continua valendo.
+
+- **Centro de custo na hora (#313):** o departamento ou a secretaria que a Geral criar ou reativar já aparece no Financeiro na mesma hora,
+  pronto para receber os lançamentos.
+
+- **O bloco pela faixa dos recibos (#316):** o bloco agora aparece por ela ("60.151 a 60.200"), que é o que está no papel, e não por um número
+  calculado. Com mais de um bloco com recibo em branco, a tesouraria escolhe em qual lança, em **Trocar de bloco**; vem aberto o usado por
+  último.
+
+- **Tabelas no celular (#305):** nas telas antigas, como a dos Órgãos, a tabela mais larga que a tela volta a andar para o lado com o
+  dedo. Dá para ver todas as colunas e chegar aos botões do fim, como o "Encerrar". Vale também para as tabelas do Território, na
+  Expansão. No computador nada muda.
+
+- **Primeiro acesso (#292, PR #301):** o pedido do código por e-mail tem uma frase só, que diz o que fazer se ele não chegar: olhar o
+  spam, tentar mais tarde ou pedir a senha provisória à secretaria.
+
+## 28/12/2026
+
+- **Cadastro pelo site (#100), pronto e ainda fechado:** o botão "Quero me cadastrar" e o formulário estão prontos, com as congregações na
+  ordem do número, e só aparecem no site quando o cadastro for aberto. Quem se cadastra pelo site espera na fila até a secretaria da
+  congregação aceitar; a ficha e a matrícula nascem nessa hora. O nome só aceita letras. Um culto inteiro pode enviar pelo mesmo Wi-Fi. A
+  política de privacidade explica o que é guardado e quem vê. O servidor do site também confere se o cadastro está
+  aberto; fechado, quem enviar recebe o aviso para procurar a secretaria da congregação.
+
+- **Conferir e aceitar quem vem pelo site (#100):** ao abrir o cadastro na fila, a secretaria vê o nascimento com a idade, o celular, o
+  e-mail, o sexo, o estado civil e a congregação, com o CPF mascarado, e toca em **Aceitar**. Se for cadastro falso, toca em **É cadastro
+  falso** e em **Descartar**, sem abrir ficha. O cadastro abre à vista mesmo com a lista cheia e, resolvido um, a tela vai ao próximo. A
+  primeira coluna passa a se chamar "Você confere e aceita".
+
+- **Quem veio pelo site não some, e o descarte por engano se acha (#100):** quem a secretaria aceita continua por 7 dias na coluna da
+  direita, que passa a se chamar "Entraram sozinhos ou pelo site em 7 dias", com a matrícula para passar à pessoa. O aviso com a
+  matrícula é lido em voz alta pelo leitor de tela. No fim da página, "Descartados em 7 dias" mostra quem foi descartado, o motivo, o dia
+  e quem descartou, com o **Ver mais** quando passa de 50. É só para ler: se foi engano, faça de novo pelo "Cadastro rápido". O descartado
+  menor de idade, ou sem a data de nascimento, aparece sem o celular e sem o e-mail.
+
+- **Política de privacidade corrigida:** ela dizia que não havia transferência de dados para fora do país. Os dados ficam guardados no
+  Brasil, mas passam, no processamento, por servidores da Microsoft nos Estados Unidos. Agora a política diz isso.
+
+- **Despesas da congregação (#137, PR #223):** a congregação cadastra a conta de luz, de água, o aluguel ou o conserto pelo sistema,
+  com a foto da nota, e acompanha até a Tesouraria Geral pagar ou repor. O "Saldo na Geral" passa a se chamar "Caixa da congregação" e
+  mostra as despesas do mês. As despesas grandes vão ao Presidente, que autoriza pelo sistema, e outra pessoa da Tesouraria Geral anota
+  o pagamento. A Geral escolhe, em Perfis de acesso, quem cadastra e quem só vê.
+
+- **O aluguel sai antes de dividir (#217, PR #237):** a despesa fixa que a Tesouraria Geral paga (o aluguel, a parcela do lote) é tirada
+  do que a congregação arrecadou antes dos 60% e 40%. A conta se faz sozinha quando a Geral aceita o repasse e aparece no recibo, no
+  caixa e no relatório do mês.
+
+- **O Conselho Fiscal confere as despesas das congregações (#218, PR #239):** cada conta que a Tesouraria Geral paga ou repõe entra na
+  fila do Conselho Fiscal, com a nota e o comprovante. A que está sem a nota espera; se a nota não chegar, o mês fecha com advertência.
+
+- **Fila de cadastros com muita gente:** com mais de 50 esperando, a tela mostrava só 50 e dizia "50 com pendência". Agora o número é o
+  verdadeiro, o mesmo do menu. A tela avisa "Mostrando 50 de 210" e o botão **Ver mais** traz os seguintes, de 50 em 50, sem pular nem
+  repetir ninguém, mesmo que outra pessoa atenda alguém no meio. Se a lista de quem entrou sozinho não abrir, a tela diz isso, em vez de
+  mostrar zero.
+
+- **Fila de cadastros (#281):** a tela não promete mais um e-mail que não saía. Quem entra sozinho no rol não recebe aviso do sistema: a
+  secretaria passa a matrícula, e com ela a pessoa cria a senha em "Primeiro acesso". Para ninguém se perder, a coluna de quem entrou
+  sozinho mostra agora os **últimos 7 dias**, dos mais novos aos mais antigos, com o dia de cada um; antes, sumia no dia seguinte (e já às
+  21h). A lista do que é preciso para entrar sozinho passou a ser a verdadeira, com o sexo, o estado civil e os 18 anos. Nada mudou em quem
+  entra sozinho. No Cadastro rápido, quem lança como líder também passa a ver o que falta.
+
+- **Cadastro rápido (#278):** a tela agora diz o que acontece de verdade. O cadastro rápido vai para a **Fila de cadastros**, onde a
+  secretaria completa o sexo e o estado civil e aceita; a matrícula sai no aceite. O botão passou a ser "Enviar para a fila", e a frase
+  que prometia a entrada sozinha no rol saiu. Nada mudou no que o sistema exige.
+
+- **Transferência de quem tem cargo:** quem é da diretoria da congregação (o vice, os secretários e os tesoureiros, os de agora e os que
+  começam em 01/01) sai do cargo antes de mudar de congregação, e o sistema diz qual é o cargo. Quem tem cargo da área ou da Geral é
+  transferido pela Secretaria Geral, e o cargo continua.
+
+- **"Membro desde":** a data de entrada que já está na ficha só a Secretaria Geral apaga ou troca por uma anterior. Quem está sem a
+  data continua podendo recebê-la da secretaria.
+
+- **Juntar fichas:** quando uma das fichas ainda espera completar e a outra já foi completada, o sistema já sugere a situação da
+  completada. Quem tem cargo numa congregação fica nela ao juntar.
+
+- **Importação dos membros (#79):** o último passo ficou bem mais leve, para não parar no fim com a lista inteira. Os dados pessoais
+  da planilha guardados para a importação agora são apagados na hora em que cada pessoa entra, e não só no fim.
 
 ## 23/12/2026
 

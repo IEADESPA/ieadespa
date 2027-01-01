@@ -41,7 +41,7 @@
   const areaDaLista = $derived(lista?.nivel === "area" ? (lista.itens.find((x) => x.area)?.area ?? null) : null);
   const itens = $derived(lista ? ordemDaLista(lista.itens, ordem) : []);
   const vistos = $derived(todas ? itens : itens.slice(0, VISIVEIS));
-  const doSeletor = $derived(lista ? lista.itens.map((x) => ({ id: x.id, nome: x.nome, area: x.area })) : []);
+  const doSeletor = $derived(lista ? lista.itens.map((x) => ({ id: x.id, nome: x.nome, numero: x.numero, area: x.area })) : []);
 
   /** sem congregação: a lista (a área e a Geral), ou o relatório da congregação; o Conselho Fiscal abre a 1ª da lista */
   async function carregar(congregacao: number | null): Promise<void> {

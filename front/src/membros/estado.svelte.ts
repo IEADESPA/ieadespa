@@ -211,7 +211,13 @@ export function exclusaoRapida(): Promise<ExclusaoRapida | null> {
 export const escolha = $state<{ ligada: boolean; ids: number[] }>({ ligada: false, ids: [] });
 export function largarEscolha(): void { escolha.ligada = false; escolha.ids = []; }
 
+// ---- a lista de Pessoas: a busca, os filtros, a ordem e a página ficam ao abrir uma ficha e voltar (#106); quem entra de novo no módulo começa da lista inteira ----
+export type OrdemPessoas = "nome" | "matricula" | "congregacao" | "area" | "situacao" | "cargo" | "departamento";
+const listaInteira = () => ({ busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as OrdemPessoas, desc: false });
+export const lista = $state(listaInteira());
+
 export function zerarModulo(): void {
+  Object.assign(lista, listaInteira());
   nav.rota = { tela: "painel" };
   nav.pilha = [];
   depsPromessa = null;

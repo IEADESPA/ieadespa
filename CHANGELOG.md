@@ -27,6 +27,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **"Membro desde" (#198):** a data de entrada que já está na ficha só a Secretaria Geral corrige, para mais cedo ou para mais tarde. Antes, a
   secretaria da congregação e a da área ainda podiam trocar por uma data mais nova. Quem está sem a data continua podendo receber a data
   verdadeira pela secretaria da congregação.
+- **Abrir uma ficha e voltar não perde mais a busca (#106):** em **Pessoas**, a busca, os filtros, a ordem e a página ficam como estavam quando você
+  volta da ficha. Quem sai de Membros e entra de novo começa com a lista inteira.
 
 ## 31/12/2026
 

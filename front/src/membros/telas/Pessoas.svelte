@@ -12,7 +12,7 @@
   import Avatar from "../../comum/Avatar.svelte";
   import Chip from "../../comum/Chip.svelte";
   import Estado from "../../comum/Estado.svelte";
-  import { ir, escopo, escolha, largarEscolha, exclusaoRapida, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
+  import { ir, escopo, escolha, largarEscolha, exclusaoRapida, lista, type OrdemPessoas, departamentos, cuidaDoCadastro, presoNaCongregacao, NOME_GERAL, nomeDaCongregacao } from "../estado.svelte";
   import { SITUACOES, situacaoDe } from "../rotulos";
   import type { Departamento, ExclusaoRapida, PaginaPessoas, PessoaLista, ResumoPainel } from "../tipos";
 
@@ -20,14 +20,14 @@
   let { celular }: Props = $props();
 
   const sessao = ponte().sessao();
-  type Ordem = "nome" | "matricula" | "congregacao" | "area" | "situacao" | "cargo" | "departamento";
-  const filtro = $state({ busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as Ordem, desc: false });
+  // o que está escolhido na lista mora no estado do módulo: abrir uma ficha e voltar não perde a busca (#106)
+  const filtro = lista;
   let dados = $state<PaginaPessoas | null>(null);
   let carregando = $state(true);
   let erro = $state("");
   let deps = $state<readonly Departamento[]>([]);
   let resumo = $state<ResumoPainel | null>(escopo.resumo);
-  let buscaDigitada = $state("");
+  let buscaDigitada = $state(filtro.busca);
   let espera: ReturnType<typeof setTimeout> | null = null;
   let controle: AbortController | null = null;
 
@@ -56,6 +56,9 @@
     if (c !== controle) return;
     carregando = false;
     if (!r.ok) { if (!r.cancelado) erro = r.mensagem; return; }
+    // a página guardada pode não existir mais ao voltar (fichas que saíram da lista): vai para a última
+    const ultima = Math.max(1, Math.ceil(r.dados.total / filtro.porPagina));
+    if (filtro.pagina > ultima) { filtro.pagina = ultima; return; }
     dados = r.dados;
   }
   $effect(() => {
@@ -68,7 +71,7 @@
     if (espera) clearTimeout(espera);
     espera = setTimeout(() => { filtro.pagina = 1; filtro.busca = v; }, 250);
   }
-  function ordenar(o: Ordem) {
+  function ordenar(o: OrdemPessoas) {
     if (filtro.ordem === o) filtro.desc = !filtro.desc;
     else { filtro.ordem = o; filtro.desc = false; }
     filtro.pagina = 1;
@@ -87,7 +90,7 @@
       : sessao.geral ? NOME_GERAL : preso && congregacoes.length === 1 && congregacoes[0] ? `Congregação ${congregacoes[0].nome}` : "A área toda";
     return `${lugar} · ${numero(totalRol)} no rol`;
   });
-  const colunas = $derived<readonly { chave: Ordem; rot: string }[]>(varias
+  const colunas = $derived<readonly { chave: OrdemPessoas; rot: string }[]>(varias
     ? [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "congregacao", rot: "Congregação" }, { chave: "area", rot: "Área" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]
     : [{ chave: "nome", rot: "Nome" }, { chave: "matricula", rot: "Matrícula" }, { chave: "departamento", rot: "Departamento" }, { chave: "situacao", rot: "Situação" }, { chave: "cargo", rot: "Cargo" }]);
   const abrir = (p: PessoaLista) => ir({ tela: "ficha", id: p.membroId, secao: "resumo" });

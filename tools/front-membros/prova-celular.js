@@ -877,6 +877,34 @@ async function digitado() {
   }
 }
 
+// ---------------------------------------------------------------- abrir uma ficha e voltar: a lista como estava (#106)
+async function voltarLista(largura) {
+  const rot = `voltar à lista ${largura} (Geral)`, cel = largura < 700;
+  const s = await abrir("geral", largura, { tela: "pessoas" });
+  const campo = "#membrosRaiz .pessoas input[type=search]";
+  const agora = () => s.page.evaluate((c) => ({ busca: (document.querySelector(c) || {}).value, chips: [...document.querySelectorAll("#membrosRaiz .pessoas .esc button.botao")].map((b) => (b.textContent || "").replace(/\s+/g, " ").trim()) }), campo);
+  const ultimo = () => s.estado.pedidos.filter((p) => p.caminho === "/pessoas" && p.busca.includes("porPagina")).pop()?.busca || "";
+  await s.page.type(campo, "Teste"); await pausa(400); await calmo(s.page);
+  await clicar(s.page, ".pessoas .esc button.botao", "Situação"); await clicar(s.page, ".pessoas .esc li button", "Em comunhão");
+  await clicar(s.page, ".pessoas .esc button.botao", "Sede administrativa"); await clicar(s.page, ".pessoas .esc li button", "Vila Nova");
+  const antes = await agora(), pedido = ultimo();
+  ok(antes.busca === "Teste" && /busca=Teste/.test(pedido) && /congregacaoId=7/.test(pedido) && /situacao=EM_COMUNHAO/.test(pedido), `${rot}: a busca e os filtros valem`, [antes, pedido]);
+  ok(await clicar(s.page, cel ? ".pessoas .cartoes button" : ".pessoas td button.nome", "~Bruno"), `${rot}: abre a ficha`);
+  ok(!(await s.page.$(campo)), `${rot}: está na ficha`);
+  if (cel) await s.page.click("#btnVoltarCelular"); else ok(await clicar(s.page, "#trilhaCasca button, #trilhaCasca a", "Pessoas"), `${rot}: toca em Pessoas no caminho do alto`);
+  await calmo(s.page); await pausa(400); await calmo(s.page);
+  const depois = await agora();
+  ok(JSON.stringify(depois) === JSON.stringify(antes), `${rot}: a busca e os filtros continuam na tela`, [antes, depois]);
+  ok(ultimo() === pedido, `${rot}: e a lista pedida é a mesma`, [pedido, ultimo()]);
+  await foto(s, "voltar-lista", largura);
+  // sair do módulo e entrar de novo: a lista inteira
+  await s.page.evaluate(() => entrarModulo("eventos")); await calmo(s.page);
+  await s.page.evaluate(() => entrarModulo("membresia")); await calmo(s.page);
+  await s.page.evaluate(() => abrirMembrosCasca({ tela: "pessoas" })); await calmo(s.page); await pausa(300);
+  ok((await agora()).busca === "" && !/busca=|situacao=/.test(ultimo()), `${rot}: quem entra de novo em Membros começa com a lista inteira`, [await agora(), ultimo()]);
+  await fim(s, rot);
+}
+
 (async () => {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
@@ -884,9 +912,9 @@ async function digitado() {
     args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
-  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas };
+  const provas = { painel, soVe, painelLocal, pessoas, ficha, fila, completar, repetidas, desfazerJuncao, carteirinhas, semFoto, importarPrevia, importarSituacao, importarMapa, importarFeita, minhaVida, acesso, excluirFichas, voltarLista };
   try {
-    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
+    for (const [nome, f] of Object.entries({ semFoto, desfazerJuncao, importarSituacao, voltarLista })) if (so && so.includes(nome)) { console.log(`${nome} (1280 px)`); await f(1280); }
     if (!so || so.includes("notebook")) { console.log("notebook (1280 px)"); try { await notebook(); } catch (e) { falhas++; total++; console.log(`  ✗ notebook: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("menu")) for (const largura of [1366, 1280]) { console.log(`menu (${largura} px)`); try { await menuFixo(largura); } catch (e) { falhas++; total++; console.log(`  ✗ menu ${largura}: ERRO no roteiro: ${e && e.message}`); } }
     if (!so || so.includes("tablet")) for (const largura of process.env.LARGURAS ? process.env.LARGURAS.split(",").map(Number) : [641, 768, 900, 1024, 1160, 1210, 1401, 1536]) { console.log(`tablet (${largura} px)`); try { await tablet(largura); } catch (e) { falhas++; total++; console.log(`  ✗ tablet ${largura}: ERRO no roteiro: ${e && e.message}`); } }

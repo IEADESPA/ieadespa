@@ -69,7 +69,7 @@ describe("GestaoRelatoriosDepartamentais — a lista filtrada no banco", () => {
 
 describe("MeusOrgaosLocais — o território numa consulta só", () => {
   test("uma consulta para todos os órgãos; nível desconhecido não alcança ninguém (antes, quebrava a rota)", async () => {
-    quando(/FROM OrgaosLocais WHERE Ativo = 1/, [
+    quando(/FROM OrgaosLocais o\s+LEFT JOIN Congregacoes c ON o\.Nivel = 1/, [
       { orgaoLocalId: 1, sigla: "JAI", nome: "JAI Central", nivel: 1, referenciaId: 1 },
       { orgaoLocalId: 2, sigla: "CRA", nome: "CRA", nivel: 3, referenciaId: 4 },
       { orgaoLocalId: 3, sigla: "X", nome: "Estranho", nivel: 9, referenciaId: 1 }

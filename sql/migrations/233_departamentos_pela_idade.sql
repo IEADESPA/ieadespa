@@ -10,7 +10,7 @@
 -- Os valores de partida entram UMA vez, junto com as colunas: o que a tela mudar depois não volta numa reexecução.
 --
 -- Ninguém muda de departamento aqui: quem passa as pessoas é a rotina das 7h (api/EstruturaRotina), cada mudança na trilha.
--- Número 233: a 232 é dos vínculos de família (#245). Não depende da 508. Idempotente: seguro para reexecutar.
+-- Número 233: a 232 é dos vínculos de família (#245). Não depende da 530. Idempotente: seguro para reexecutar.
 --
 -- O PLANO DE VOLTA (vai no pull request da produção, com a cópia do banco tirada antes do deploy):
 --  A. Só o código (o normal): reverter a mescla. As colunas ficam, e o código de antes não as lê.

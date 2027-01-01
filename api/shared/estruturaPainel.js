@@ -12,6 +12,7 @@
 // o aceite (`termoPendente`, da consulta). O que falta do Presidente e do Secretário Geral aparece no painel dos dois, como "termos para assinar".
 const regras = require("./estrutura");
 const vago = require("./estruturaVago");
+const { porNumero } = require("./ordemCongregacoes");
 
 const anoDe = (hoje) => Number(String(hoje).slice(0, 4));
 const mesDe = (hoje) => Number(String(hoje).slice(5, 7));
@@ -47,7 +48,7 @@ const desdeOuNinguem = (l, hoje, comVago) => (l.vagoDesde ? `${comVago ? "vago "
 const quemSaiu = (l) => (l.quemSaiu && l.vagoDesde ? ` · ${artigo(l.quemSaiu)} ${l.quemSaiu} saiu` : "");
 // `subiu` (F6e): o 2º vago porque quem era o 2º subiu a 1º ("vago desde 01/02, quando a Sueli subiu")
 const alvoDe = (l, lugarTipo, lugarId, lugarNome, subiu = null) => ({ cargoId: l.cargoId, posicao: l.posicao, lugarTipo, lugarId, rotulo: l.rotulo, lugarNome,
-  vagoDesde: l.vagoDesde ?? null, ...(subiu ? { subiu } : {}), ...(l.proximo ? { jaPosto: true } : {}) });
+  vagoDesde: l.vagoDesde ?? null, ...(subiu ? { subiu } : {}), ...regras.jaPostoNoAlvo(l, lugarTipo) });
 const acao = (l, rotulo, lugarTipo, lugarId, lugarNome, subiu = null) => (l.podePreencher ? { rotulo, tela: "preencher", alvo: alvoDe(l, lugarTipo, lugarId, lugarNome, subiu) } : null);
 const aviso = (chave, icone, tom, titulo, sub, meu, acaoDoAviso, etiqueta = null) => ({ chave, icone, tom, titulo, sub, meu: !!meu, acao: acaoDoAviso, etiqueta });
 // o aviso do cargo vago; com alguém já posto para depois (#255), a linha de baixo diz quem começa e quando
@@ -204,13 +205,16 @@ function avisosDaGeral(L, hoje, { paraConfirmar, concessoes, quemVe }) {
       l.podePreencher, acao(l, "Pôr", "AREA", a.id, a.nome)));
   }
   for (const l of L.geral ? L.geral.vagos : []) {
-    avisos.push(avisoDoVago(l, `vago:G:${l.cargoId}:${l.posicao}`, "maleta", "verm", `${l.rotulo} vago`, `${desdeOuNinguem(l, hoje)}${quemSaiu(l)}`,
+    // #325: com alguém já posto, o aviso não chama de vago; embaixo vem quem começa e quando
+    const [tom, titulo, sub] = l.proximo ? ["ouro", `${l.rotulo}: já posto`, "vago até lá"] : ["verm", `${l.rotulo} vago`, `${desdeOuNinguem(l, hoje)}${quemSaiu(l)}`];
+    avisos.push(avisoDoVago(l, `vago:G:${l.cargoId}:${l.posicao}`, "maleta", tom, titulo, sub,
       l.podePreencher, acao(l, "Preencher", "GLOBAL", null, "a Geral")));
   }
   if (mesDe(hoje) === 12 && L.geral && venceNaVirada(L.geral.diretoria, ano).length) {
     // o "Montar ›" (r32) abre a virada do executivo (r33-posse "virada": os dirigentes e os pastores de área que continuam no ano que vem)
-    avisos.push(aviso("virada", "calendario", "ouro", `A diretoria geral de ${ano + 1}`, "os cargos da Geral vencem em 31/12", true, { rotulo: "Montar", tela: "virada" },
-      { texto: faltamAteAVirada(hoje), tom: "ouro" }));
+    // #325: a virada é dos dirigentes e dos pastores; o cargo da Geral ocupado até 31/12 se põe um por um, em "Quem tem este cargo"
+    avisos.push({ ...aviso("virada", "calendario", "ouro", `A diretoria geral de ${ano + 1}`, "os cargos da Geral vencem em 31/12", true, { rotulo: "Montar", tela: "virada" },
+      { texto: faltamAteAVirada(hoje), tom: "ouro" }), depois: "os da Geral, um por um: Perfis de acesso › o cargo › Quem tem este cargo" });
   }
   return avisos;
 }
@@ -226,7 +230,6 @@ function avisoParaAssinar(paraAssinar) {
 }
 
 // ---------- a lista da área: quem precisa de atenção primeiro ----------
-const porNumero = (a, b) => (a.numero ?? 99999) - (b.numero ?? 99999) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
 function textoDosVagos(vagos, sozinho, hoje, nomeDoCargo, cargosC) {
   if (vagos.length === 1) {
     const l = vagos[0];
@@ -276,7 +279,7 @@ function listaDasAreas(L, mostrarRenovados) {
     renovados: mostrarRenovados ? { feitos: congs.filter((c) => c.renovado).length + (renovadoPastor ? 1 : 0), total: congs.length + (comPastor ? 1 : 0) } : null
   });
   const linhas = L.areas.map((a) => ({ id: a.id, nome: a.nome, ...conta(L.congs.filter((c) => c.areaId === a.id), a.vagos.length, a.renovado, true, a.termos.length) }))
-    .sort((x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true }));
+    .sort(porNumero);
   const ids = new Set(L.areas.map((a) => a.id));
   const soltas = L.congs.filter((c) => !c.areaId || !ids.has(c.areaId));
   if (soltas.length) linhas.push({ id: null, nome: "Sem área", ...conta(soltas, 0, false, false, 0) });

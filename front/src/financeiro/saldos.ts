@@ -38,6 +38,9 @@ export function tomDaLinha(l: LinhaExtrato): "" | "entra" | "sai" {
  *  reabertura (#159), a despesa fixa que saiu antes de dividir (#217) e o saldo de abertura (o r27) */
 export const destaqueDaLinha = (l: LinhaExtrato): "" | "rel" | "abr" => (l.tipo === "parte" || l.tipo === "acerto" || l.tipo === "fixa" ? "rel" : l.tipo === "abertura" ? "abr" : "");
 
+/** a chave da linha na lista: a entrada e o estorno (#339) pelo número deles, porque dois podem ter o mesmo dia e o mesmo título */
+export const chaveDaLinha = (l: LinhaExtrato): string => (l.movimento ? `m${l.movimento.id}` : `${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`);
+
 /** a linha de baixo de cada linha do extrato: a Geral ("02 a 08/01 · 9 Pix lançados"), a congregação no celular (o dia e quem trouxe) e a
  *  congregação na tabela do notebook (o dia tem a coluna dele) */
 export function linhaDeBaixo(l: LinhaExtrato, onde: "geral" | "local" | "tabela"): string {
@@ -81,14 +84,14 @@ export function subDoTitulo(x: { readonly nivel: "geral" | "area" | "local"; rea
   const dia = diaComSemana(x.hoje);
   if (x.nivel === "geral" || (x.nivel === "local" && !x.comAbertura)) return `como um extrato de banco, sem mês · ${dia}, ${x.hora ?? ""}`;
   if (x.nivel === "area") return `${x.area ? `${x.area} · ` : ""}como um extrato, sem mês · ${dia}`;
-  return `o extrato começa no saldo de abertura · ${dia}, ${x.hora ?? ""}`;
+  return `o extrato começa no saldo anterior · ${dia}, ${x.hora ?? ""}`;
 }
 
 /** as linhas do cartão do saldo de abertura (o r27, a tela da congregação); sem saldo lançado, nenhuma */
-export function linhasDoCartao(a: Pick<SaldoAbertura, "situacao" | "valor" | "arquivo" | "confirmacoes" | "lancadoEm" | "valeEm" | "devolvidoEm"> | null): [string, string][] {
+export function linhasDoCartao(a: Pick<SaldoAbertura, "valor" | "arquivo" | "lancadoEm" | "devolvidoEm" | "estornadoEm"> | null): [string, string][] {
   if (!a) return [];
-  const conferido = a.situacao === "VALE" ? `${dm(a.valeEm)} · ${a.confirmacoes} de 3`
-    : a.situacao === "DEVOLVIDO" ? `devolvido em ${dm(a.devolvidoEm)}` : `${a.confirmacoes} de 3 até agora`;
-  return [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo],
-    ["Conferido pelo Conselho Fiscal", conferido]];
+  const linhas: [string, string][] = [["Quanto tinha em 31/12/2026", saldoTexto(a.valor)], ["Lançado pela Tesouraria Geral", dm(a.lancadoEm)], ["O comprovante", a.arquivo]];
+  if (a.estornadoEm) linhas.push(["Estornado pela Tesouraria Geral", dm(a.estornadoEm)]);
+  else if (a.devolvidoEm) linhas.push(["Devolvido à Tesouraria Geral", dm(a.devolvidoEm)]);
+  return linhas;
 }

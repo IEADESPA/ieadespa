@@ -12,10 +12,12 @@ const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const cargosDaGeral = require("./cargosDaGeral");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
-// "deptos": os relatórios dos departamentos e das secretarias (#194, migração 508)
-const MODULOS = ["membros", "financeiro", "estrutura", "deptos", "despesas", "despesas_ver"];
+// e "fin_totais" (#330, migração 517): só os totais do Financeiro, só nos cargos da área
+// e "deptos": os relatórios dos departamentos e das secretarias (#194, migração 530)
+const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "deptos", "despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const SEM_ACESSO = { permissoes: [], modulos: [], soVe: [] };
 const papelDoCargo = (c) => (c.Nivel === "GERAL" ? (cargosDaGeral.doCargo(c.Nome) || {}).papel || null : null);
@@ -52,12 +54,13 @@ async function perfis(pool, hoje) {
 
 // GET estrutura/perfis/{cargoId}: "Quem tem este cargo" — quem está no cargo hoje, o lugar e se o acesso já vale (o termo aceito; na Geral, sem termo, vale desde a posse
 // confirmada — `espera`: falta a confirmação de quem dá os acessos —, e `null` é quem tem só a cadeira, porque o papel do cargo não dá acesso). null no lugar da resposta: o cargo não existe.
+// #325: em dezembro, o cargo da Geral que acaba em 31/12 e ainda não tem o nome do ano que vem leva o `porONovo` (o alvo do "Preencher", com 01/01).
 // #271: vem também quem foi posto e ainda não começou (`comeca`: o dia) e, em cada um, se quem vê pode tirar (`podeTirar`).
 async function quemTem(pool, visao, cargoId, hoje) {
   const cargo = (await lerCargos(pool, cargoId))[0];
   if (!cargo) return null;
   const linhas = (await pool.request().input("id", sql.Int, cargoId).input("hoje", sql.Date, hoje).query(`
-    SELECT TOP 500 m.MandatoId, m.MembroId, m.Posicao, m.EscopoTipo, CONVERT(char(10), m.Inicio, 23) AS Inicio, m.Fim, p.Nome, p.CargoMinisterial,
+    SELECT TOP 500 m.MandatoId, m.MembroId, m.Posicao, m.EscopoTipo, CONVERT(char(10), m.Inicio, 23) AS Inicio, CONVERT(char(10), m.Fim, 23) AS Fim, p.Nome, p.CargoMinisterial,
            c.Nome AS Congregacao, c.Numero, a.Nome AS Area,
            (SELECT MAX(t.AceitoEm) FROM EstruturaTermos t WHERE t.MandatoId = m.MandatoId) AS AceitoEm
     FROM EstruturaMandatos m
@@ -65,19 +68,24 @@ async function quemTem(pool, visao, cargoId, hoje) {
     LEFT JOIN Congregacoes c ON m.EscopoTipo = N'CONGREGACAO' AND c.CongregacaoId = m.EscopoId
     LEFT JOIN Areas a ON m.EscopoTipo = N'AREA' AND a.AreaId = m.EscopoId
     WHERE m.CargoId = @id AND m.EncerradoEm IS NULL AND m.Fim >= @hoje
-    ORDER BY CASE WHEN m.Inicio <= @hoje THEN 0 ELSE 1 END, ISNULL(c.Numero, 99999), ISNULL(c.Nome, a.Nome), m.Posicao, p.Nome`)).recordset;
+    ORDER BY CASE WHEN m.Inicio <= @hoje THEN 0 ELSE 1 END, ${ordemPorNumero("c")}, ${ordemPorNumero("a")}, m.Posicao, p.Nome`)).recordset;
   const c = { nome: cargo.Nome, posicoes: Number(cargo.Posicoes) };
   const daGeral = cargo.Nivel === "GERAL" ? ((await cargosDaGeral.lerPapeis(pool)).get(papelDoCargo(cargo)) || SEM_ACESSO).permissoes.length > 0 || null : null;
   const esperam = cargo.Nivel === "GERAL" ? await cargosDaGeral.idsQueEsperam(pool, hoje) : new Set();
   // só a Geral abre os perfis, e ela põe (e tira) qualquer cargo; o da Geral, só com as Permissões
   const tira = regras.podePor(auth.concessoesDaVisao(visao), { nivelDoCargo: cargo.Nivel, cargo: cargo.Nome });
+  const ano = Number(hoje.slice(0, 4));
+  const jaPostas = new Set(linhas.filter((l) => l.Inicio > hoje).map((l) => Number(l.Posicao)));
+  const porONovo = (l) => (tira && cargo.Nivel === "GERAL" && hoje.slice(5, 7) === "12" && l.Fim === `${ano}-12-31` && !jaPostas.has(Number(l.Posicao))
+    ? { porONovo: { cargoId: Number(cargo.CargoId), posicao: Number(l.Posicao), lugarTipo: "GLOBAL", lugarId: null, rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)), lugarNome: "a Geral",
+      vagoDesde: null, inicio: `${ano + 1}-01-01` } } : {});
   return {
     cargo: { cargoId: Number(cargo.CargoId), nome: cargo.Nome, nivel: cargo.Nivel, posicoes: Number(cargo.Posicoes) },
     pessoas: linhas.map((l) => ({
       mandatoId: Number(l.MandatoId), nome: regras.nomeComTitulo(l.Nome, l.CargoMinisterial), rotulo: regras.rotuloDoCargo(c, Number(l.Posicao)),
       lugar: l.EscopoTipo === "GLOBAL" ? "a Geral" : l.EscopoTipo === "AREA" ? l.Area || "" : l.Congregacao || "", numero: l.Numero == null ? null : Number(l.Numero),
       ...(esperam.has(Number(l.MandatoId)) ? { valendo: false, espera: true } : { valendo: l.EscopoTipo === "GLOBAL" ? daGeral : !!l.AceitoEm }),
-      ...(l.Inicio > hoje ? { comeca: l.Inicio } : {}), ...(tira && !regras.poeASiMesmo(visao, l.MembroId) ? { podeTirar: true } : {})
+      ...(l.Inicio > hoje ? { comeca: l.Inicio } : {}), ...(tira && !regras.poeASiMesmo(visao, l.MembroId) ? { podeTirar: true } : {}), ...porONovo(l)
     }))
   };
 }
@@ -95,6 +103,10 @@ async function salvarPerfil(pool, visao, cargoId, modulos, hoje) {
     if (cargo.Nivel === "GERAL") {
       fechou = true; await desfazerTransacao(t);
       return { erro: { status: 409, body: { sucesso: false, mensagem: `O acesso de ${cargo.Nome} vem do papel “${papelDoCargo(cargo)}”, em Permissões, Papéis: lá só muda quem dá os acessos.` } } };
+    }
+    if (cargo.Nivel !== "AREA" && modulos.includes("fin_totais")) {
+      fechou = true; await desfazerTransacao(t);
+      return { erro: { status: 400, body: { sucesso: false, mensagem: "Os totais do Financeiro são só dos cargos da área." } } };
     }
     const antes = naOrdem((await rq().query(`SELECT Modulo FROM EstruturaPerfis WHERE CargoId = @id`)).recordset.map((l) => l.Modulo));
     const mudou = antes.join(",") !== modulos.join(",");

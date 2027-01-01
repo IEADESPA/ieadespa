@@ -40,7 +40,7 @@ export interface PainelDespesas {
   readonly caixa?: CaixaDaCongregacao; readonly numeros?: { readonly faltaNota: number; readonly conferir: number; readonly esperando: number };
   readonly despesas?: readonly Despesa[]; readonly repetem?: readonly Repete[]; readonly nasceram?: readonly Nasceu[];
 }
-export interface CongregacaoDaArea { readonly id: number; readonly nome: string; readonly area: string | null; readonly noMes: number; readonly esperando: number;
+export interface CongregacaoDaArea { readonly id: number; readonly nome: string; readonly numero?: number | null; readonly area: string | null; readonly noMes: number; readonly esperando: number;
   readonly noPresidente: number; readonly semNota: number; readonly caixa: number; readonly aRecompor: number }
 export interface Fila { readonly limite: number | null; readonly aceitar: readonly Despesa[]; readonly presidente: readonly Despesa[]; readonly pagar: readonly Despesa[];
   readonly feitas: readonly Despesa[]; readonly ehPresidente?: boolean;
@@ -205,12 +205,6 @@ export function quandoTexto(iso: string | null, comHora = false): string {
   const p = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(new Date(t)).reduce<Record<string, string>>((o, x) => ({ ...o, [x.type]: x.value }), {});
   return comHora ? `${p.day}/${p.month}, ${p.hour}h${p.minute}` : `${p.day}/${p.month}`;
-}
-/** "2027-02-09": o dia de Brasília de um instante (ou "") */
-export function diaBrasilia(iso: string | null): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t)) : "";
 }
 /** "03/11/2026" (o dia, com o ano, no fuso de Brasília) */
 export function dataTexto(iso: string | null): string {

@@ -87,7 +87,7 @@ module.exports = async function (context, req) {
       const pa = await pessoaAlcancavel(pool, usuario, corpo.a), pb = await pessoaAlcancavel(pool, usuario, corpo.b);
       if (pa && pb && pa.membroId !== pb.membroId) fichas = [pa.membroId, pb.membroId];
     } else if (ehGeral(usuario)) {
-      // desfazer devolve as duas fichas e todos os registros de uma vez: a Geral confirma quem é (428; na Geral, a chave do aparelho) — r37-repetidas, 08/12/2026
+      // desfazer devolve as duas fichas e todos os registros de uma vez: a Geral confirma quem é (428: a senha de novo ou a chave) — r37-repetidas, 08/12/2026
       if (!auth.exigirFatorRecente(req, context)) return;
       const juncaoId = auth.idDeRota(corpo.juncaoId);
       const j = juncaoId ? (await pool.request().input("id", sql.Int, juncaoId).query(`SELECT MatriculaFica, MatriculaSai FROM JuncoesFichas WHERE JuncaoId = @id`)).recordset[0] : null;

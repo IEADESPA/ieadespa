@@ -24,6 +24,8 @@
 // folhas voltam livres e o bloco fica na Geral, para sair de novo só com elas). Revisão de 23/11/2026 (regra dele): a exceção da folha se
 // desfaz com o motivo:
 //  POST financeiro/blocos/desfazer-folha {folha, motivo}   (Tesouraria Geral) a folha volta a ficar livre; o histórico em FinFolhasDesfeitas
+// #316 (30/12/2026): a `folha` do entregar é o primeiro recibo em branco; no meio do bloco, ele sai pela metade, a partir dela. E a entrega errada:
+//  POST financeiro/blocos/desfazer-entrega {registroId, motivo}   (Tesouraria Geral) a saída sai do livro, enquanto nenhum recibo dele foi usado
 // A congregação e a área veem só os blocos das congregações do seu escopo; o que está na Geral só a Geral vê. Congregação fora do escopo e
 // congregação que não existe têm a mesma resposta.
 const auth = require("../shared/auth");
@@ -112,8 +114,13 @@ module.exports = comConflito(async function (context, req) {
     }
     return responder(context, await db.paraSaida(pool, { congregacaoId }));
   }
-  if (metodo !== "POST" || !["lote", "chegada", "desfazer-chegada", "entregar", "devolver", "desfazer-folha"].includes(acao)) return erro(context, 404, "Ação inválida.");
+  if (metodo !== "POST" || !["lote", "chegada", "desfazer-chegada", "entregar", "devolver", "desfazer-folha", "desfazer-entrega"].includes(acao)) return erro(context, 404, "Ação inválida.");
   const por = Number(geral.membroId);
+  if (acao === "desfazer-entrega") {
+    const registroId = auth.idDeRota(corpo.registroId);
+    if (!registroId) return erro(context, 404, "Registro não encontrado.");
+    return responder(context, await db.desfazerEntrega(pool, { registroId, motivo: corpo.motivo, por }));
+  }
   if (acao === "desfazer-folha") return responder(context, await db.desfazerFolha(pool, { dados: corpo, por }));
   if (acao === "devolver") return responder(context, await db.devolver(pool, { primeiraFolha: corpo.primeiraFolha, folha: corpo.folha, pessoa: corpo.pessoa, parcial: corpo.parcial, primeiraEmBranco: corpo.primeiraEmBranco, data: corpo.data, por }));
   if (acao === "lote") return responder(context, await db.cadastrarLote(pool, { dados: corpo, por }), 201);

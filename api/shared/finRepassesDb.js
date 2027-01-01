@@ -26,6 +26,7 @@ const regra = require("./finRepasses");
 const { parteDoRepasse } = require("./finRateio");
 const { saldoDaCongregacao } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const MUDOU = (mensagem) => ({ sucesso: false, conflito: true, mensagem });
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
@@ -351,7 +352,8 @@ async function area(pool, usuario) {
                         SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Pix + r.Entregue ELSE 0 END) AS Recebido,
                         MAX(CASE WHEN r.Ultimo = 1 AND r.Situacao = 'ACEITO' THEN r.AceitoEm END) AS FechadoEm
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = q.Mes) m
-    WHERE ${onde};
+    WHERE ${onde}
+    ORDER BY ${ordemPorNumero("c")};
     SELECT c.CongregacaoId,
            CASE WHEN EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.MesSoma = @ant AND l.Valor IS NOT NULL) THEN 1 ELSE 0 END AS MovAnterior
     FROM Congregacoes c WHERE ${onde};`);
@@ -386,9 +388,11 @@ async function area(pool, usuario) {
       id: x.id, nome: x.nome, comoRepassa: regra.comoRepassa(ma.feitos),
       repasses: regra.contagemTexto({ feitos: m.feitos, fechado: !!m.fechadoEm, anteriores: ma.feitos }),
       situacao: regra.situacaoDoRelatorio({ mes, hoje, fechadoEm: m.fechadoEm, esperando: m.esperando > 0, aceitos: m.aceitos }),
-      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0
+      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0,
+      // #323: o repasse que espera a Geral, de qualquer um dos meses lidos (a situação é só a do mês da tabela)
+      aConferir: Object.values(x.meses).some((y) => y.esperando > 0)
     };
-  }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  });
   return { sucesso: true, mes, hoje, congregacoes };
 }
 

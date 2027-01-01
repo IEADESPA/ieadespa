@@ -6,6 +6,7 @@
 //     nada, a confirmação grava a saída e os avisos JUNTOS (uma transação), o detalhe mostra a quem aprova e paga;
 //   - o resumo do mês para a Tesouraria geral pelo motor (uma vez por mês), Meus Dados e o ROPA.
 // No 9280398 (antes da decisão) este roteiro falha: não há a coluna, a tabela nem os avisos (a saída para o voluntário era gravada em silêncio).
+require("./relogio").fixar("2026-12-28T15:00:00Z");   // antes da virada: desde 01/01/2027 estas rotas antigas recusam dinheiro novo (#317)
 const L = require("./lib");
 const { ok, fim, q, um, escalar, obterPool, API, path, GERAL, LIDER, PIN, hojeBr } = L;
 const st = require(path.join(API, "shared/storage.js"));

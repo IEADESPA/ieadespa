@@ -46,7 +46,7 @@ async function principal() {
            DELETE FROM AcessoTentativas WHERE MembroId BETWEEN 997401 AND 997499; DELETE FROM SenhasPessoa WHERE MembroId BETWEEN 997401 AND 997499;
            DELETE FROM MembroReferencia WHERE MembroId BETWEEN 997401 AND 997499;
            DELETE FROM Congregacoes WHERE Nome LIKE N'%E2E434%'; DELETE FROM Areas WHERE Nome LIKE N'%E2E434%'`);
-  // os textos conferidos aqui são os dos três módulos de sempre; o módulo dos departamentos (508) tem o roteiro dele (e2e-508)
+  // os textos conferidos aqui são os dos três módulos de sempre; o módulo dos departamentos (530) tem o roteiro dele (e2e-530)
   await q("DELETE FROM EstruturaPerfis WHERE Modulo = N'deptos'");
   await q(`INSERT INTO Areas (Nome, Ativa) VALUES (@a, 1), (@o, 1)`, { a: AREA, o: OUTRA });
   const area = await escalar("SELECT AreaId FROM Areas WHERE Nome = @n", { n: AREA });
@@ -133,8 +133,8 @@ async function principal() {
   ok(JSON.stringify(m1.body.modulos) === JSON.stringify([{ modulo: "financeiro", nome: "Financeiro", onde: `só ${LB}`, pelo: "pelo cargo de tesoureiro" }])
     && m1.body.naoVe.length === 0, "só o Financeiro de Liberdade vale por enquanto", JSON.stringify(m1.body.modulos));
   const sessao1 = doCargo(L.auth.getSessao(e2.body.token));
-  ok(sessao1.length === 1 && sessao1[0].nivel === "CONGREGACAO" && JSON.stringify(sessao1[0].permissoes.filter((p) => p !== "despesas")) === JSON.stringify(["financeiro"]),
-    "a sessão de verdade concorda: uma concessão, o Financeiro de Liberdade", JSON.stringify(sessao1));
+  ok(sessao1.length === 1 && sessao1[0].nivel === "CONGREGACAO" && JSON.stringify([...sessao1[0].permissoes].sort()) === JSON.stringify(["despesas", "financeiro"]),
+    "a sessão de verdade concorda: uma concessão, o Financeiro e as despesas (#137, migração 507) de Liberdade", JSON.stringify(sessao1));
 
   console.log("== o meu acesso: depois do aceite ==");
   const a2 = await ACEITAR(e2.body.token, pastor.termoId, SENHA_JOAO);

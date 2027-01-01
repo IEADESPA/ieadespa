@@ -8,6 +8,8 @@
 //   - as entradas (data de admissão) e as saídas (data de saída) dos últimos 6 meses.
 // O rol = quem não está DESLIGADO nem FALECIDO. A saída conta quem saiu (qualquer situação), pela congregação em que estava.
 
+const { porNumero } = require("./ordemCongregacoes");
+
 const FAIXAS = [
   { codigo: "1", nome: "Crianças (até 11)" },
   { codigo: "2", nome: "Adolescentes (12 a 17)" },
@@ -30,7 +32,7 @@ function montarConsulta(condEscopo) {
   const deRol = `FROM MembroReferencia m LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId
     LEFT JOIN Departamentos d ON d.DepartamentoId = m.DepartamentoId LEFT JOIN Congregacoes c ON c.CongregacaoId = m.CongregacaoId
     WHERE ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')${escopo}`;
-  const base = `SELECT ISNULL(d.Nome, N'Sem departamento') AS dep, ISNULL(c.Nome, N'Sem congregação') AS cong, m.CongregacaoId AS congId,
+  const base = `SELECT ISNULL(d.Nome, N'Sem departamento') AS dep, ISNULL(c.Nome, N'Sem congregação') AS cong, m.CongregacaoId AS congId, c.Numero AS congNumero,
       CASE m.Sexo WHEN N'M' THEN N'Homens' WHEN N'F' THEN N'Mulheres' ELSE N'Sem sexo informado' END AS sexo,
       CASE WHEN m.DataNascimento IS NULL THEN N'6' WHEN ${IDADE} < 12 THEN N'1' WHEN ${IDADE} < 18 THEN N'2' WHEN ${IDADE} < 30 THEN N'3'
            WHEN ${IDADE} < 60 THEN N'4' ELSE N'5' END AS faixa,
@@ -52,8 +54,8 @@ function montarConsulta(condEscopo) {
   // entradas e saídas: a mesma condição de escopo, sem o filtro do rol (quem saiu também conta)
   const deTodos = `FROM MembroReferencia m LEFT JOIN ExtensoesTenda e ON e.ExtensaoId = m.ExtensaoId WHERE 1 = 1${escopo}`;
   return `
-    SELECT GROUPING(b.dep) AS gDep, GROUPING(b.cong) AS gCong, GROUPING(b.sexo) AS gSexo, GROUPING(b.faixa) AS gFaixa, b.dep, b.cong, b.congId, b.sexo, b.faixa, ${somas}
-    FROM (${base}) b GROUP BY GROUPING SETS ((b.dep), (b.congId, b.cong), (b.sexo), (b.faixa), ());
+    SELECT GROUPING(b.dep) AS gDep, GROUPING(b.cong) AS gCong, GROUPING(b.sexo) AS gSexo, GROUPING(b.faixa) AS gFaixa, b.dep, b.cong, b.congId, b.congNumero, b.sexo, b.faixa, ${somas}
+    FROM (${base}) b GROUP BY GROUPING SETS ((b.dep), (b.congId, b.cong, b.congNumero), (b.sexo), (b.faixa), ());
     SELECT CONVERT(char(7), m.DataAdmissao, 120) AS mes, ISNULL(m.FormaAdmissao, N'') AS forma, COUNT(*) AS n ${deTodos}
       AND m.DataAdmissao >= @desdePainel AND m.DataAdmissao <= @hojePainel GROUP BY CONVERT(char(7), m.DataAdmissao, 120), m.FormaAdmissao;
     SELECT CONVERT(char(7), m.DataSaida, 120) AS mes, COUNT(*) AS n ${deTodos}
@@ -78,8 +80,10 @@ function linhaGrupo(x, nome) {
   return o;
 }
 // grupos grandes: os 12 maiores e o resto somado em "Outros" (o gráfico continua legível sem rolagem)
-function limitar(lista, max = 12) {
-  const ordenada = lista.slice().sort((a, b) => b.total - a.total || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+// `desempate`: no mesmo total, o nome; as congregações já vêm na ordem do número
+const peloNome = (a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR");
+function limitar(lista, max = 12, desempate = peloNome) {
+  const ordenada = lista.slice().sort((a, b) => b.total - a.total || desempate(a, b));
   if (ordenada.length <= max) return ordenada;
   const resto = ordenada.slice(max - 1);
   const outros = { nome: `Outros (${resto.length})`, total: 0 };
@@ -114,11 +118,10 @@ function mapear(recordsets, hoje) {
   r.batizadosEspirito = num(geral.es);
   r.batizadosAguas = num(geral.aguas);
   r.grupos.departamento = limitar(grupos.filter((x) => !num(x.gDep)).map((x) => linhaGrupo(x, x.dep)));
-  const porCong = grupos.filter((x) => !num(x.gCong));
-  r.grupos.congregacao = limitar(porCong.map((x) => linhaGrupo(x, x.cong)));
-  // as congregações do escopo que têm gente no rol (para escolher uma no painel e na lista): todas, por nome
-  r.congregacoes = porCong.filter((x) => x.congId != null).map((x) => ({ congregacaoId: num(x.congId), nome: x.cong, total: num(x.total) }))
-    .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  const porCong = grupos.filter((x) => !num(x.gCong)).sort((a, b) => porNumero({ numero: a.congNumero, nome: a.cong }, { numero: b.congNumero, nome: b.cong }));
+  r.grupos.congregacao = limitar(porCong.map((x) => linhaGrupo(x, x.cong)), 12, () => 0);
+  // as congregações do escopo que têm gente no rol (para escolher uma no painel e na lista): todas, pelo número
+  r.congregacoes = porCong.filter((x) => x.congId != null).map((x) => ({ congregacaoId: num(x.congId), nome: x.cong, total: num(x.total) }));
   r.grupos.sexo = grupos.filter((x) => !num(x.gSexo)).map((x) => linhaGrupo(x, x.sexo)).sort((a, b) => b.total - a.total);
   r.grupos.faixa = grupos.filter((x) => !num(x.gFaixa)).sort((a, b) => String(a.faixa).localeCompare(String(b.faixa))).map((x) => linhaGrupo(x, NOME_FAIXA[x.faixa] || "?"));
   const porMes = new Map(r.movimento.map((x) => [x.mes, x]));

@@ -5,12 +5,12 @@
 > [`plano/plano-ate-01-01-2027.md`](plano/plano-ate-01-01-2027.md); o diagnóstico está em
 > [`DIAGNOSTICO.md`](DIAGNOSTICO.md); as mudanças de escopo, em [`gestao/MUDANCAS.md`](gestao/MUDANCAS.md).
 
-## Status atual (23/12/2026)
+## Status atual (31/12/2026)
 
 - Fase: Execução
-- % concluído: cerca de 80% (estimativa)
-- Próximo marco: Ensaio da importação — 28/12/2026 (o Congelamento, de 20/12, passou: desde então, só correção e o que o responsável pediu)
-- Atrasos / alertas: em 23/12 foram à produção #248, #250, #231, #263, #252, #262, #258, #253, #261, #266, #267, #268 e #269. O trabalho está em pausa por alguns dias, por decisão do responsável (23/12). À espera do OK dele, nesta ordem: a Diretoria e o Conselho Fiscal na Estrutura (#254), os acertos do acesso (#270) e o "Tirar do cargo" (#273, ainda na revisão). As despesas da congregação (#223, #237, #239) estão aprovadas na revisão e entram depois. A saída do rol (#78, PR #272) está em correção e entra por último. O ensaio da importação é em 28/12, e a importação real, em 30/12: se a pausa passar de 28/12, as datas precisam ser remarcadas.
+- % concluído: cerca de 85% (estimativa)
+- Próximo marco: Lançamento — 01/01/2027 (a importação de verdade foi feita em 31/12: 273 fichas, conferidas pelo responsável). A semana de 04/01 é a dos cargos, das senhas e do treinamento
+- Atrasos / alertas: em 31/12 foram à produção o bloco pela metade (#316), a exclusão da ficha de quem já tinha saído (#341), a menor matrícula vaga (#342), o reforço do cadastro do site (#338), os totais do pastor de área (#330), a pesquisa de nome no cargo (#335), a hora de Belém (#348), o saldo anterior (#339) e o acesso avulso que não vence (#352). Para antes do treinamento: o acesso por e-mail (#356), com as telas esperando a aprovação do responsável. Em construção: a saída do rol com a carta (#78) e o dinheiro que fica com a congregação (#354). O "Quero me cadastrar" (#100) está autorizado a partir de 01/01
 - IDP: a medir no 1º marco | IDC: a medir no 1º marco
 
 O desenho das telas do lançamento terminou na rodada 36, de 27/11. Desde 18/12, os 3 módulos do lançamento (Membros, Financeiro e
@@ -19,12 +19,12 @@ registro de tempo de [`gestao/TEMPO.md`](gestao/TEMPO.md).
 
 **Os atrasos e os alertas, um por um:**
 
-1. **A fila da produção.** Cada pull request que muda tela repete o teste de telas depois do anterior, cerca de uma hora e meia cada um.
-   Seis esperando são mais de um dia de trabalho; por isso o OK do responsável é o caminho crítico da semana.
-2. **Os cargos do dia 1º.** Depois da importação, os cargos são postos direto na Estrutura, sem lista. O estudo da #227 confere se cada
-   ato do lançamento lê o cadastro certo; o conserto do que quebrar entra antes de 01/01.
-3. **Depende do responsável:** o OK dos seis pull requests, as respostas da rodada 41 (os órgãos), as do Estatuto novo (#221) e a
-   conferência da linguagem do manual (#94).
+1. **A importação foi feita em 31/12/2026**, às 14h49, com as seis congregações fechadas antes. O passo a passo está em
+   [`processos/POP-lancamento-2027.md`](processos/POP-lancamento-2027.md).
+2. **Os cargos do dia 1º.** Depois da importação, os cargos são postos direto na Estrutura, sem lista. Reunião da Diretoria e do
+   Conselho Fiscal, por enquanto, com a ata no papel: a reunião ainda não lê o cargo posto na Estrutura (#227 e #282, em janeiro).
+3. **Depende do responsável:** o pedido à Microsoft para aumentar o limite de e-mails, a presença dele para publicar a "Minha Conta"
+   do site (#300), as respostas da rodada 41 (os órgãos), as do Estatuto novo (#221) e a conferência da linguagem do manual (#94).
 4. **O revisor de fora está desligado até janeiro.** Em dezembro, a qualidade fica com os revisores do portão.
 5. **O teste de restauração do banco foi feito em 09/12/2026** (#89), antes da importação grande: a cópia ficou no ar
    em cerca de 49 minutos e todas as tabelas bateram com a produção. O próximo vence em **09/03/2027**.
@@ -85,8 +85,8 @@ Medir de novo 30, 90 e 180 dias depois da entrega, em `docs/gestao/RESULTADOS.md
 - **Membros:** as fichas, o cadastro, completar e juntar fichas, a transferência, as carteirinhas, a "Minha vida", o
   arrolamento, a saída pelo aplicativo com a carta em PDF e o QR, e a **importação única** do sistema pago (16 a 18/12).
 - **Financeiro, 1ª leva (01/01):** os blocos e as folhas, lançar dízimos e ofertas, o dízimo digital, o repasse, o caixa
-  único e o recibo, o saldo de cada congregação, os saldos de abertura e **os centros de custo dos departamentos e das
-  secretarias** (o saldo que veio de dezembro e o lançar das entradas e das saídas de cada um, pela Tesouraria Geral).
+  único e o recibo, o saldo de cada congregação e **os centros de custo dos departamentos e das
+  secretarias** (o lançar das entradas e das saídas de cada um, pela Tesouraria Geral). A tela dos saldos de abertura saiu em 30/12/2026.
 - **Financeiro, 2ª leva (janeiro):** o rateio, o tesouro e as saídas, o mural, a auditoria e o fechamento do mês, os
   relatórios e o contador.
 - **Estrutura e Configurações (fim de janeiro):** congregações, áreas, cargos (vários cargos por pessoa, cada um no seu
@@ -99,7 +99,7 @@ Medir de novo 30, 90 e 180 dias depois da entrega, em `docs/gestao/RESULTADOS.md
 - Os módulos 4 a 22 da ordem fixa (EBD, Calendário, Escalas, Eventos, Vida Eclesiástica e os demais).
 - As partes antigas fora dos 3 módulos, salvo correção de defeito já achado (veja o diagnóstico).
 - Importação complementar depois de 16 a 18/12 (decisão dele de 26/11/2026).
-- O ano de 2026 no Financeiro novo: dezembro fecha no jeito antigo; o novo começa em janeiro com os saldos de abertura.
+- O ano de 2026 no Financeiro novo: dezembro fecha no jeito antigo; o novo começa em janeiro, com os caixas zerados (decisão de 30/12/2026).
 - O "afastar do cargo" (reprovado como ideia em 27/11/2026).
 - O site e o painel de conteúdo continuam como estão.
 
@@ -150,13 +150,13 @@ o trecho entre as marcas: mude o marco no GitHub e rode o script.
 | --- | --- | --- | --- | --- |
 | Membros na produção | O Membros novo e a importação de todo o povo (16 a 18/12) | 18/12/2026 | — | ATRASADO, 28 de 32 tarefas feitas |
 | Congelamento | Desde 20/12, só correção | 20/12/2026 | — | ATRASADO, 7 de 8 tarefas feitas |
-| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | 1 de 2 tarefas feitas |
-| Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | 6 de 7 tarefas feitas |
-| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 26 de 34 tarefas feitas |
+| Ensaio da importação | A importação do sistema pago no tamanho real, no banco da nuvem | 28/12/2026 | — | ATRASADO, 2 de 2 tarefas feitas |
+| Financeiro, 1ª leva | A entrada do dinheiro na produção, com o OK dele | 28/12/2026 | — | ATRASADO, 6 de 7 tarefas feitas |
+| Lançamento | Membros com todo o povo e a entrada do dinheiro no ar | 01/01/2027 | — | 59 de 63 tarefas feitas |
 | Departamentos e EBD: estudo e desenho | Os relatórios dos departamentos e das secretarias e os pedidos de revistas da EBD: o estudo de viabilidade, as perguntas dele e o desenho das telas (ordem dele de 17/12/2026: começar em 18/12). A construção vem depois, em marco próprio. | 14/01/2027 | — | 0 de 3 tarefas feitas |
-| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 3 de 9 tarefas feitas |
-| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 9 de 12 tarefas feitas |
-| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 8 de 22 tarefas feitas |
+| Financeiro, 2ª leva | O resto do Financeiro, antes do 1º fechamento (começo de fevereiro): o rateio, o tesouro e as saídas, a folha do mural, os relatórios e o contador (plano até 01/01, seção 1). Ordem dele de 04/12/2026: construir já. | 30/01/2027 | — | 8 de 14 tarefas feitas |
+| Membros, 2ª leva | O que do Membros fica para depois do lançamento (decisão de 08/12/2026) | 30/01/2027 | — | 10 de 18 tarefas feitas |
+| Estrutura e Configurações | Os perfis por cargo, a Estrutura e as Configurações na produção | 31/01/2027 | — | 10 de 32 tarefas feitas |
 <!-- marcos:fim -->
 
 As datas de "vai ou não vai" e o plano B de cada uma estão no plano, seção 4: se o ensaio de 05/12 falhar, há 10 dias
@@ -222,8 +222,8 @@ diagnóstico. O mapa de custos com os limites e a projeção de 12 e 24 meses (S
 | --- | --- | --- |
 | Presidente (responsável pela entidade) | aprova o escopo, as telas e cada produção; quer a gestão do dinheiro em ordem | o formulário de perguntas, a página de propostas, a homologação e este documento |
 | Secretaria Geral | o cadastro, a importação, as carteirinhas | treinamento em dezembro; conferência na homologação |
-| Tesouraria Geral | a entrada do dinheiro, os repasses, os centros de custo, os saldos de abertura | treinamento em dezembro; conferência na homologação (15 a 19/12) |
-| Conselho Fiscal | confirmar os saldos, auditar e fechar o mês | acesso de leitura no dia 1º; confirma os saldos de 31/12 no começo de janeiro |
+| Tesouraria Geral | a entrada do dinheiro, os repasses, os centros de custo | treinamento em dezembro; conferência na homologação (15 a 19/12) |
+| Conselho Fiscal | auditar e fechar o mês | acesso de leitura no dia 1º |
 | Secretarias e tesourarias das congregações | lançar a partir dos blocos de papel; o cadastro da congregação | treinamento e o acesso por papel no dia 1º |
 | Dirigentes e pastores de área | ver a congregação e a área | o acesso pelo cargo, no fim de janeiro |
 | Membros | a "Minha vida", os próprios dízimos, a carta de mudança | pelo aplicativo, depois da importação |

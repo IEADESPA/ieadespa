@@ -1,5 +1,5 @@
 // FASE 10, módulo 3 (Estrutura), F6a — os PERFIS DE ACESSO de cada cargo (r36-perfis): a rota (api/Estrutura, "perfis"). Só a Secretaria Geral vê e muda;
-// os módulos são os 3 do lançamento (membros, financeiro, estrutura); salvar pede a confirmação reforçada (428: a casca pede a chave do aparelho na Geral).
+// os módulos são os 3 do lançamento (membros, financeiro, estrutura); salvar pede a confirmação reforçada (428: a casca pede a senha de novo ou a chave).
 // "Quem tem este cargo": GET perfis/{cargoId}, a lista de quem está no cargo agora.
 // A camada do banco é simulada aqui; o caminho no banco de verdade está no roteiro e2e-431 (tools/e2e-localdb).
 jest.mock("../db", () => ({ getPool: jest.fn(async () => ({ fake: true })), sql: {} }));
@@ -84,10 +84,17 @@ describe("salvar o perfil de um cargo", () => {
     expect(r.status).toBe(400);
     expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
   });
-  test("a confirmação passou de 10 minutos: 428 (a casca pede a chave do aparelho), sem ir ao banco", async () => {
+  test("os totais do Financeiro (#330) entram depois dos três; com o Financeiro inteiro junto: 400 sem ir ao banco", async () => {
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["despesas_ver", "fin_totais", "estrutura"] } })).status).toBe(200);
+    expect(perfisDb.salvarPerfil.mock.calls[0][3]).toEqual(["estrutura", "fin_totais", "despesas_ver"]);
+    perfisDb.salvarPerfil.mockClear();
+    expect((await chamar({ metodo: "POST", id: "4", token: tok.geral(), corpo: { modulos: ["financeiro", "fin_totais"] } })).status).toBe(400);
+    expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
+  });
+  test("a confirmação passou de 10 minutos: 428 (a casca pede a confirmação), sem ir ao banco", async () => {
     const r = await chamar({ metodo: "POST", id: "4", token: tok.geral(velho()), corpo: { modulos: ["financeiro"] } });
     expect(r.status).toBe(428);
-    expect(r.body).toMatchObject({ precisaFator: true, confirmarCom: "CHAVE" });
+    expect(r.body).toMatchObject({ precisaFator: true, confirmarCom: "SENHA" });
     expect(perfisDb.salvarPerfil).not.toHaveBeenCalled();
   });
   test("o cargo que não existe: a resposta da camada do banco (404)", async () => {

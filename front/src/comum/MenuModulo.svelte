@@ -5,7 +5,8 @@
 
   interface Item { readonly chave: K; readonly rotulo: string; readonly icone: string; readonly n?: number }
   interface Grupo { readonly nome: string; readonly icone: string; readonly itens: readonly Item[] }
-  // soAtivoAberto: na primeira visita só o grupo da função escolhida vem aberto (o desenho do Financeiro); sem ele, todos vêm abertos (Membros)
+  // soAtivoAberto: na primeira visita só o grupo da função escolhida vem aberto (o desenho do Financeiro); sem ele, todos vêm abertos (Membros). O
+  // grupo de um item só (o Painel, #323) vem sempre aberto: fechado, ele esconderia o caminho de volta
   interface Props { grupos: readonly Grupo[]; ativo: K | null; onescolher: (k: K) => void; chaveGuardada: string; rotulo: string; soAtivoAberto?: boolean }
   let { grupos, ativo, onescolher, chaveGuardada, rotulo, soAtivoAberto = false }: Props = $props();
 
@@ -15,7 +16,7 @@
       const l: unknown = JSON.parse(localStorage.getItem(chaveGuardada) ?? "null");
       if (Array.isArray(l)) return l.filter((x): x is string => typeof x === "string");
     } catch { /* sem armazenamento: vale o começo padrão */ }
-    return soAtivoAberto ? grupos.map((g) => g.nome) : [];
+    return soAtivoAberto ? grupos.filter((g) => g.itens.length > 1).map((g) => g.nome) : [];
   }
   let fechados = $state<string[]>(lerFechados());
   const grupoAtivo = $derived(grupos.find((g) => g.itens.some((i) => i.chave === ativo))?.nome ?? "");

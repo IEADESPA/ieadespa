@@ -58,7 +58,7 @@ async function principal() {
 
   console.log("== o esquema da 430 ==");
   ok((await escalar("SELECT COUNT(*) FROM sys.tables WHERE name = N'EstruturaPerfis'")) === 1, "a tabela dos perfis dos cargos existe");
-  // (o módulo dos departamentos, da 508, e o das despesas, da 507, têm o roteiro deles: e2e-508 e e2e-218c)
+  // (o módulo dos departamentos, da 530, e o das despesas, da 507, têm o roteiro deles: e2e-530 e e2e-218c)
   ok((await escalar("SELECT COUNT(*) FROM EstruturaPerfis WHERE Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver')")) === 18, "as 18 marcas de partida da r36, com o Secretário Geral sem o Financeiro inteiro (09/12/2026; a 430 rodou duas vezes e não duplicou)");
   const perfil = async (nivel, nome) => (await q(`SELECT p.Modulo FROM EstruturaPerfis p JOIN EstruturaCargos c ON c.CargoId = p.CargoId
     WHERE c.Nivel = @n AND c.Nome = @c AND p.Modulo NOT IN (N'deptos', N'despesas', N'despesas_ver') ORDER BY p.Modulo`, { n: nivel, c: nome })).map((l) => l.Modulo).join(",");
@@ -233,13 +233,13 @@ async function principal() {
   ok(p3.status === 403 && /nível de cima/.test(String(p3.body.mensagem)), "com o cargo da área, nem a secretaria da área gera a provisória dela (só a Geral)", resumo(p3));
   void mSueli;
 
-  console.log("== o cargo da Geral: a senha fica, e a entrada passa a pedir a chave do aparelho (#242) ==");
+  console.log("== o cargo da Geral: a senha fica e abre já com o cargo (#242 e #320) ==");
   await senhas.gravarSenha(pool, M.jonas, "Senha do Jonas de antes 1");
   const emailsAntesJonas = EMAILS.length;
   r = await POR("geral", pedido(K.tesGeral, 1, "GLOBAL", null, M.jonas));
   ok(r.status === 201 && r.body.acessoDeAntes === undefined && EMAILS.length === emailsAntesJonas, "a Geral põe o Tesoureiro Geral: nenhum e-mail", resumo(r));
   const eJonas = await chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M.jonas, senha: "Senha do Jonas de antes 1" }, headers: { ...ip(), origin: "http://localhost:4280" } });
-  ok(eJonas.body.sucesso === true && eJonas.body.segundoFator === "cadastrar" && !eJonas.body.token, "a senha dele continua e abre só a etapa da chave (a sessão da Geral: e2e-226)",
+  ok(eJonas.body.sucesso === true && !eJonas.body.segundoFator && !!eJonas.body.token, "a senha dele continua e abre a sessão (a da Geral, inteira: e2e-226)",
     resumo(eJonas));
 
   console.log("== os 90 dias de membro ==");

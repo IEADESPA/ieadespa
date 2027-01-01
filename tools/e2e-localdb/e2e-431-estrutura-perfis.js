@@ -43,7 +43,7 @@ async function principal() {
 
   console.log("== a leitura: os 23 cargos; os da congregação e da área com as marcas da r36, os da Geral com o papel de cada um (#242) ==");
   const ler = await PERFIS(geral());
-  // os departamentos (a 508) e as despesas (a 507) têm o roteiro deles (e2e-508 e e2e-218c): aqui, só a lista da r36, com as duas no banco ou sem elas
+  // os departamentos (a 530) e as despesas (a 507) têm o roteiro deles (e2e-530 e e2e-218c): aqui, só a lista da r36, com as duas no banco ou sem elas
   const semDepartamentos = (r) => ((r.body && r.body.grupos) || []).map((g) => ({ ...g, cargos: g.cargos.filter((c) => !/ (local|de área|geral) da /.test(c.nome))
     .map((c) => ({ ...c, modulos: c.modulos.filter((m) => !["deptos", "despesas", "despesas_ver"].includes(m)) })) }));
   const grupos = semDepartamentos(ler);
@@ -71,7 +71,7 @@ async function principal() {
   const velho = L.auth.reassinarSessao({ membroId: M.geral, via: "SENHA", fator: { via: "CHAVE", em: Date.now() - 11 * 60 * 1000 }, nivel: "GLOBAL",
     escopoCongregacoes: "TODAS", permissoes: ["estrutura"], termosPendentes: [] });
   const sem = await PERFIS(velho, "POST", K.tes, { modulos: ["membros"] });
-  ok(sem.status === 428 && sem.body.confirmarCom === "CHAVE" && achar("Tesoureiro").modulos.join(",") === "financeiro", "a confirmação passou de 10 minutos: 428, nada muda",
+  ok(sem.status === 428 && sem.body.confirmarCom === "SENHA" && achar("Tesoureiro").modulos.join(",") === "financeiro", "a confirmação passou de 10 minutos: 428, nada muda",
     resumo(sem));
 
   console.log("== a Sueli no cargo, com o termo aceito ==");

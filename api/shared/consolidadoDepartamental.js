@@ -12,6 +12,7 @@
 // resolverCongregacoesDoNivel só precisa subir a cadeia com os mesmos
 // subselects já usados lá, nunca reimplementar a hierarquia.
 const { sql } = require("./db");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const NIVEIS_VALIDOS = ["congregacao", "area", "regiao", "quadrante", "distrito", "campo"];
 const STATUS_NAO_PENDENTE = ["ENVIADO", "APROVADO_AREA", "APROVADO_GERAL", "RETIFICADO"];
@@ -149,7 +150,7 @@ async function consolidarPorDepartamento(pool, congregacaoIds, mesReferencia, an
     LEFT JOIN RelatoriosDepartamentais r ON r.DepartamentoId = d.DepartamentoId AND r.CongregacaoId = c.CongregacaoId
       AND r.MesReferencia = @mes AND r.AnoReferencia = @ano
     WHERE c.CongregacaoId IN (${placeholders}) AND d.Ativo = 1${alcance.condicao(request, "c.CongregacaoId", "d.DepartamentoId")}
-    ORDER BY d.Numero, c.Nome
+    ORDER BY d.Numero, ${ordemPorNumero("c")}
   `);
   return agregarConsolidado(result.recordset.filter((l) => alcance.relatorio(l.congregacaoNome, l.departamentoId)));
 }
@@ -257,7 +258,8 @@ async function compararPorPorte(pool, congregacaoIds, mesReferencia, anoReferenc
     FROM Congregacoes c
     LEFT JOIN RelatoriosDepartamentais r ON r.CongregacaoId = c.CongregacaoId AND r.MesReferencia = @mes AND r.AnoReferencia = @ano${alcance.condicao(requestTotais, "r.CongregacaoId", "r.DepartamentoId")}
     WHERE c.CongregacaoId IN (${placeholdersTotais})
-    GROUP BY c.CongregacaoId, c.Nome
+    GROUP BY c.CongregacaoId, c.Nome, c.Numero
+    ORDER BY ${ordemPorNumero("c")}
   `);
 
   const requestMembros = pool.request();

@@ -10,12 +10,15 @@
 // acessória (Tipo = CESSAO_SALAO) sempre que a cessão é onerosa.
 // GET  /api/receitas-acessorias -> lista (?bemId=&tipo=)
 // GET  /api/receitas-acessorias/relatorio-origem-destino -> agregado por imóvel/evento: origem (arrecadado) x destino (comprovado)
-// POST /api/receitas-acessorias -> { congregacaoId?, tipo, bemId?, eventoDescricao?, valor, dataRecebimento, aplicacaoFinalisticaDescricao, saidaId? }
+// POST /api/receitas-acessorias -> { congregacaoId? (sem ela: a única de quem pede; na Geral, a sede), tipo, bemId?, eventoDescricao?, valor, dataRecebimento, aplicacaoFinalisticaDescricao, saidaId? }
 // PUT  /api/receitas-acessorias -> { id, saidaId } — vincula a Saída que comprova a aplicação declarada
 const auth = require("../shared/auth");
 const { registrarAuditoria } = require("../shared/auditoria");
 const { getPool, sql } = require("../shared/db");
 const { afetadas } = require("../shared/entradaFinanceira");
+const { ehGeral, congregacaoNoEscopo, FORA_DO_ESCOPO } = require("../shared/escopoRotas");
+const { congregacoesDoEscopo } = require("../shared/finLancamentosDb");
+const { podeOperarCentroCusto } = require("../shared/tesouraria");
 
 const TIPOS = ["BAZAR", "ESTACIONAMENTO", "CESSAO_SALAO", "CANTINA_EVENTO", "OUTROS"];
 
@@ -31,19 +34,37 @@ function linhaParaJson(r) {
   };
 }
 
+// #334 — quem não é da Geral cita a saída e o bem do alcance dele (a mesma régua de GestaoSaidas e de GestaoBensPatrimoniais). false também quando não existe.
+async function saidaNoAlcance(pool, usuario, saidaId) {
+  const id = auth.idDeRota(saidaId);
+  const saida = id && (await pool.request().input("id", sql.Int, id).query(`
+    SELECT c.Nome AS congregacaoNome, cs.CentroCusto AS centroCusto FROM SaidasTesouraria s
+    JOIN Congregacoes c ON c.CongregacaoId = s.CongregacaoId
+    JOIN CategoriasSaida cs ON cs.Codigo = s.Tipo WHERE s.SaidaId = @id`)).recordset[0];
+  return !!saida && auth.estaNoEscopo(usuario, saida.congregacaoNome) && podeOperarCentroCusto(usuario, saida.centroCusto);
+}
+async function bemNoAlcance(pool, usuario, bemId) {
+  const id = auth.idDeRota(bemId);
+  const bem = id && (await pool.request().input("id", sql.Int, id).query(`
+    SELECT c.Nome AS congregacaoNome FROM BensPatrimoniais b LEFT JOIN Congregacoes c ON c.CongregacaoId = b.CongregacaoId WHERE b.BemId = @id`)).recordset[0];
+  return !!bem && auth.estaNoEscopo(usuario, bem.congregacaoNome);
+}
+
 module.exports = async function (context, req) {
   const recurso = context.bindingData.recurso;
   const usuario = auth.exigirPermissao(req, context, "financeiro");
   if (!usuario) return;
   const pool = await getPool();
+  const geral = ehGeral(usuario);
 
   if (req.method === "GET" && recurso === "relatorio-origem-destino") {
     const result = await pool.request().query(`
-      SELECT r.*, b.Descricao AS bemDescricao FROM ReceitasAcessorias r
-      LEFT JOIN BensPatrimoniais b ON b.BemId = r.BemId WHERE r.CanceladaEm IS NULL ORDER BY r.DataRecebimento DESC
+      SELECT r.*, b.Descricao AS bemDescricao, c.Nome AS congregacaoNome FROM ReceitasAcessorias r
+      LEFT JOIN BensPatrimoniais b ON b.BemId = r.BemId
+      LEFT JOIN Congregacoes c ON c.CongregacaoId = r.CongregacaoId WHERE r.CanceladaEm IS NULL ORDER BY r.DataRecebimento DESC
     `);
     const grupos = {};
-    result.recordset.forEach(r => {
+    result.recordset.filter(r => auth.estaNoEscopo(usuario, r.congregacaoNome)).forEach(r => {
       const chave = r.bemDescricao || r.EventoDescricao || "Sem imóvel/evento vinculado";
       if (!grupos[chave]) grupos[chave] = { origemDestino: chave, totalArrecadado: 0, totalComprovado: 0, totalPendente: 0, lancamentos: 0 };
       const g = grupos[chave];
@@ -73,7 +94,8 @@ module.exports = async function (context, req) {
   }
 
   if (req.method === "POST" && !recurso) {
-    const { congregacaoId, tipo, bemId, eventoDescricao, valor, dataRecebimento, aplicacaoFinalisticaDescricao, saidaId } = req.body || {};
+    let { congregacaoId } = req.body || {};
+    const { tipo, bemId, eventoDescricao, valor, dataRecebimento, aplicacaoFinalisticaDescricao, saidaId } = req.body || {};
     if (!tipo || !valor || !dataRecebimento || !aplicacaoFinalisticaDescricao || !aplicacaoFinalisticaDescricao.trim()) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Campos obrigatórios: tipo, valor, dataRecebimento, aplicacaoFinalisticaDescricao (Súmula Vinculante 52 — toda receita acessória precisa declarar pra onde o valor é aplicado nas finalidades essenciais)." } };
       return;
@@ -89,9 +111,21 @@ module.exports = async function (context, req) {
     if (congregacaoId) {
       const cong = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id`);
       if (cong.recordset.length === 0 || !auth.estaNoEscopo(usuario, cong.recordset[0].Nome)) {
-        context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
+        context.res = { status: 403, body: FORA_DO_ESCOPO };
         return;
       }
+    } else if (!geral) {
+      // só a Geral registra na sede (sem congregação): quem tem uma congregação só registra nela; quem tem várias escolhe
+      const minhas = await congregacoesDoEscopo(pool, usuario);
+      if (minhas.length !== 1) {
+        context.res = { status: 400, body: { sucesso: false, mensagem: "Escolha a congregação da receita." } };
+        return;
+      }
+      congregacaoId = minhas[0].id;
+    }
+    if (!geral && ((saidaId && !(await saidaNoAlcance(pool, usuario, saidaId))) || (bemId && !(await bemNoAlcance(pool, usuario, bemId))))) {
+      context.res = { status: 403, body: FORA_DO_ESCOPO };
+      return;
     }
     const criada = await pool.request()
       .input("cong", sql.Int, congregacaoId || null).input("tipo", sql.NVarChar(30), tipo).input("bemId", sql.Int, bemId || null)
@@ -114,13 +148,19 @@ module.exports = async function (context, req) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe id e saidaId (a Saída que comprova a aplicação declarada)." } };
       return;
     }
-    const atual = await pool.request().input("id", sql.Int, id).query(`SELECT * FROM ReceitasAcessorias WHERE ReceitaAcessoriaId = @id`);
-    if (atual.recordset.length === 0) {
+    const numeroValido = geral || auth.idDeRota(id);
+    const atual = numeroValido ? await pool.request().input("id", sql.Int, id).query(`SELECT * FROM ReceitasAcessorias WHERE ReceitaAcessoriaId = @id`) : { recordset: [] };
+    // fora do alcance e inexistente: a mesma resposta
+    if (atual.recordset.length === 0 || (!geral && !(await congregacaoNoEscopo(pool, usuario, atual.recordset[0].CongregacaoId)))) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Receita acessória não encontrada." } };
       return;
     }
     if (atual.recordset[0].CanceladaEm) {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Esta receita acessória foi cancelada (a cobrança de origem foi estornada) — não há o que comprovar." } };
+      return;
+    }
+    if (!geral && !(await saidaNoAlcance(pool, usuario, saidaId))) {
+      context.res = { status: 200, body: { sucesso: false, mensagem: "Saída não encontrada." } };
       return;
     }
     // O estado vai no WHERE (não cancelada): se a conta de origem foi cancelada (e levou esta receita junto) entre a leitura acima e este UPDATE, nada é vinculado.

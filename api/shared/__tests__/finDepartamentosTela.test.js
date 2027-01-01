@@ -13,7 +13,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
 const NOMES_LANC = ["reais", "emReais", "diaComSemana", "nomeDoMes", "centavos", "soValor"];
 const NOMES = ["subDoTituloDepartamentos", "iconeDoCentro", "barrasDosCentros", "linhaDaEntrada", "linhaDaSaida", "valorComSinal", "tomDoValor",
   "quantasLinhas", "notaDoCentro", "tituloDoCartao", "botaoDoCartao", "rotuloDaDescricao", "precisaDaFoto", "dicaDaFoto", "linhaParaEstornar", "CATEGORIAS_DA_ENTRADA", "subDaLinhaDoLivro", "rotuloDoSaldoDoCentro", "subDoSaldoDoCentro",
-  "avisoDaLista", "lerPainelDepartamentos", "lerLivroDoCentro", "lancarNoCentro", "estornarNoCentro", "lerComprovanteDoMovimento", "LIVROS"];
+  "avisoDaLista", "lerPainelDepartamentos", "lerLivroDoCentro", "lancarNoCentro", "estornarNoCentro", "lerComprovanteDoMovimento", "LIVROS", "CARTOES", "notaDoCartao", "avisoDoAnterior", "tipoQueVale", "VAI_COMO_ANTERIOR", "avisoDoEstorno", "rascunhoNovo"];
 const chamadas = [];
 
 function carregar() {
@@ -88,11 +88,9 @@ describe("o livro (o extrato do r27)", () => {
   });
   test("o mesmo livro serve aos departamentos e ao tesouro (parte 9, #126): o endereço, a volta, o que se lança e quem lança", () => {
     expect(json(T.LIVROS)).toEqual({
-      departamentos: { base: "/financeiro/centros-custo", tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", tipos: ["ENTRADA", "SAIDA"],
-        botaoCelular: "Lançar uma entrada ou uma saída", exemploDaSaida: "o aluguel do ônibus do congresso", exemploDoMotivo: "lançada em dobro; a nota era de outro departamento",
+      departamentos: { base: "/financeiro/centros-custo", tituloCelular: "Deptos. e secretarias", voltar: "Todos os departamentos", botaoCelular: "Lançar uma entrada ou uma saída",
         naoLanca: "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral. O Conselho Fiscal confere." },
-      tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", tipos: ["SAIDA"],
-        botaoCelular: "Lançar uma saída", exemploDaSaida: "a energia da Sede administrativa", exemploDoMotivo: "lançada em dobro; a nota era de outro centro de custo",
+      tesouro: { base: "/financeiro/tesouro", tituloCelular: "Situação do tesouro", voltar: "Situação do tesouro", botaoCelular: "Lançar uma entrada ou uma saída",
         naoLanca: "Quem lança no tesouro é a Tesouraria Geral. O Conselho Fiscal confere." }
     });
     chamadas.length = 0;
@@ -102,6 +100,37 @@ describe("o livro (o extrato do r27)", () => {
     expect(chamadas).toEqual(["/financeiro/centros-custo/livro", "/financeiro/tesouro/livro", "/financeiro/tesouro/saida", "/financeiro/tesouro/estornar",
       "/financeiro/tesouro/comprovante-movimento", "/financeiro/centros-custo/estornar"]);
   });
+  test("os três cartões de lançar (#339): o endereço, o que se lança e os tipos da entrada, os mesmos do servidor", () => {
+    const C = require("../finCentros");
+    expect(Object.keys(T.CARTOES)).toEqual(["departamentos", "tesouro", "congregacoes"]);
+    expect(json(Object.values(T.CARTOES)).map((x) => [x.base, x.tipos, x.categorias.map((k) => k.chave)])).toEqual([
+      ["/financeiro/centros-custo", ["ENTRADA", "SAIDA"], C.CATEGORIAS.map(([k]) => k)],
+      ["/financeiro/tesouro", ["ENTRADA", "SAIDA"], C.CATEGORIAS_DA_GERAL],
+      ["/financeiro/saldo-congregacoes", ["ENTRADA"], C.CATEGORIAS_DA_GERAL]]);
+  });
+  test("a nota do cartão: a da congregação diz que a entrada não passa pela folha nem pela divisão", () => {
+    expect(T.notaDoCartao("tesouro", "Convenção")).toBe("Lança na conta geral, no livro de Convenção. Um erro se corrige com estorno, com o motivo.");
+    expect(T.notaDoCartao("congregacoes", "Vila Nova")).toBe("Entra inteira no caixa de Vila Nova, na conta geral. Não vai para a folha de recibo, para o relatório do mês nem para a divisão 60/40. Um erro se corrige com estorno, com o motivo.");
+  });
+  test("o segundo saldo anterior: a tela só avisa, e só quando ele é o escolhido", () => {
+    const a = { dia: "2027-01-25", valor: c(850) };
+    expect(T.avisoDoAnterior(a, "ANTERIOR").replace(/\s/g, " ")).toBe("Já há um saldo anterior aqui: R$ 850,00, em 25/01. Confira antes de lançar outro.");
+    expect([T.avisoDoAnterior(a, "OUTRA"), T.avisoDoAnterior(a, null), T.avisoDoAnterior(null, "ANTERIOR")]).toEqual(["", "", ""]);
+    // o saldo antigo pode ser negativo (a congregação que devia à Geral)
+    expect(T.avisoDoAnterior({ dia: "2027-01-01", valor: -c(380) }, "ANTERIOR").replace(/\s/g, " ")).toBe("Já há um saldo anterior aqui: − R$ 380,00, em 01/01. Confira antes de lançar outro.");
+  });
+  test("a \"Outra entrada\" escrita \"Saldo anterior\": a tela reconhece o mesmo que o servidor e diz como vai entrar", () => {
+    const C = require("../finCentros"), { E_SALDO_ANTERIOR, NAO_E_SALDO_ANTERIOR } = require("./_exemplosSaldoAnterior");
+    for (const texto of [...E_SALDO_ANTERIOR, ...NAO_E_SALDO_ANTERIOR, "", "   "]) {
+      expect([texto, T.tipoQueVale("OUTRA", texto)]).toEqual([texto, C.ehSaldoAnterior(texto) ? "ANTERIOR" : "OUTRA"]);
+    }
+    expect([T.tipoQueVale("OFERTA_CULTO", "saldo anterior"), T.tipoQueVale("ANTERIOR", ""), T.tipoQueVale(null, "saldo anterior")]).toEqual(["OFERTA_CULTO", "ANTERIOR", null]);
+    expect(T.VAI_COMO_ANTERIOR).toBe("Vai entrar como saldo anterior: não conta como receita.");
+  });
+  test("o estorno que deixa o saldo negativo avisa antes; o que não deixa, não", () => {
+    expect(T.avisoDoEstorno(c(120), c(500)).replace(/\s/g, " ")).toBe("Com o estorno, o saldo fica negativo: − R$ 380,00. Confira antes.");
+    expect([T.avisoDoEstorno(c(500), c(500)), T.avisoDoEstorno(c(900), c(500)), T.avisoDoEstorno(-c(100), -c(50))]).toEqual(["", "", ""]);
+  });
   test("quantas linhas: o rodapé das páginas", () => {
     expect(T.quantasLinhas({ pagina: 2, paginas: 2, total: 46, porPagina: 40 })).toBe("41 a 46 de 46 linhas");
     expect(T.quantasLinhas({ pagina: 1, paginas: 1, total: 1, porPagina: 40 })).toBe("1 linha");
@@ -110,7 +139,7 @@ describe("o livro (o extrato do r27)", () => {
   test("a nota do centro: negativo, inativo, nada ainda", () => {
     expect(T.notaDoCentro({ saldo: -c(149.5), ativo: true, total: 4 })).toBe("O livro está negativo: o departamento gastou mais do que tinha na conta geral.");
     expect(T.notaDoCentro({ saldo: c(10), ativo: false, total: 4 })).toBe("Este centro está fechado: o livro fica, e não recebe lançamento.");
-    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: o saldo de abertura entra quando o Conselho Fiscal confirmar (se era zero, o livro começa no 1º lançamento).");
+    expect(T.notaDoCentro({ saldo: 0, ativo: true, total: 0 })).toBe("Nada no livro ainda: ele começa no primeiro lançamento.");
     expect(T.notaDoCentro({ saldo: c(10), ativo: true, total: 4 })).toBe("");
   });
 });
@@ -121,6 +150,8 @@ describe("o cartão de lançar (o r21-caixa, passo 3) e o de estornar", () => {
     expect([T.botaoDoCartao("ENTRADA"), T.botaoDoCartao("SAIDA")]).toEqual(["Lançar a entrada", "Lançar a saída"]);
     expect([T.rotuloDaDescricao("ENTRADA", "OFERTA_CULTO"), T.rotuloDaDescricao("ENTRADA", "OUTRA"), T.rotuloDaDescricao("SAIDA", null)])
       .toEqual([{ rotulo: "De onde veio", obrig: false }, { rotulo: "De onde veio", obrig: true }, { rotulo: "O que foi pago", obrig: true }]);
+    // #339: o saldo anterior já diz o que é: a tela não pergunta de onde veio
+    expect(T.rotuloDaDescricao("ENTRADA", "ANTERIOR")).toBeNull();
     expect([T.precisaDaFoto("ENTRADA"), T.precisaDaFoto("SAIDA")]).toEqual([false, true]);
     expect([T.dicaDaFoto("ENTRADA"), T.dicaDaFoto("SAIDA")]).toEqual(["Anexar o comprovante, se tiver (foto ou PDF)", "Tirar ou escolher a foto da nota ou do recibo"]);
   });

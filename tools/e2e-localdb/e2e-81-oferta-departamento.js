@@ -2,6 +2,7 @@
 // Antes, LancamentosTesouraria.Tipo tinha 20 letras e "OFERTA_CULTO_DEPARTAMENTO" (25) não cabia: nem o lançamento direto nem a confirmação de uma conta a
 // receber dessa categoria gravavam. Roda sobre a base "cenario-172" (`bash rodar.sh preparar-172`); sobre "cenario-trava9b" (sem a 172) as provas do
 // lançamento de 25 letras FALHAM — é a prova de que o teste enxerga o defeito. Usa os handlers e o banco REAIS; monta o próprio cenário.
+const RELOGIO = require("./relogio"); RELOGIO.fixar("2026-12-28T15:00:00Z");   // antes da virada: desde 01/01/2027 estas rotas antigas recusam dinheiro novo (#317)
 const L = require("./lib");
 const { ok, fim, q, escalar, obterPool, hojeBr } = L;
 const { chamarRota } = require("./lib-afm");
@@ -57,6 +58,30 @@ const CODIGO = "OFERTA_CULTO_DEPARTAMENTO";
 
   const depois = await escalar("SELECT COUNT(*) FROM LancamentosTesouraria");
   ok(depois - antes === 3, "exatamente 3 lançamentos novos (oferta, dízimo e a conta confirmada) — nada a mais, nada a menos", `${antes} → ${depois}`);
+
+  console.log("== depois da virada, em 05/01/2027 (#317): o que tem tela nova não entra mais por aqui ==");
+  await RELOGIO.em("2027-01-05T15:00:00Z", async () => {
+    const tk = L.GERAL(1002, ["financeiro"]);
+    const lancar = (tipo, mesReferencia) => tentar(() => LANC("POST", { token: tk, corpo: { congregacaoId: central, nomeAvulso: "Virada E2E", tipo, valor: 30, formaPagamento: "DINHEIRO", mesReferencia } }));
+    const contar = async () => [await escalar("SELECT COUNT(*) FROM LancamentosTesouraria"), await escalar("SELECT COUNT(*) FROM SaidasTesouraria"), await escalar("SELECT COUNT(*) FROM FechamentosTesouraria")].join(" ");
+    const recusado = (r, onde) => r.body && r.body.sucesso === false && r.body.mensagem.includes(onde) && r.body.mensagem.includes("Nada foi gravado aqui");
+    const a = await contar();
+    for (const tipo of ["DIZIMO", "OFERTA"]) { const r = await lancar(tipo, "2027-01"); ok(recusado(r, "Finanças › Lançamentos"), `${tipo} de janeiro é recusado, com o lugar certo`, JSON.stringify(r.body)); }
+    const f = await tentar(() => chamarRota("FecharMesTesouraria/index.js", { metodo: "POST", token: tk, corpo: { congregacaoId: central, mesReferencia: "2027-01" } }));
+    ok(recusado(f, "Finanças › Repasses"), "o fechamento de janeiro é recusado", JSON.stringify(f.body));
+    for (const [centro, onde] of [["LOCAL", "Finanças › Saídas"], ["GERAL", "Finanças › Situação do tesouro"]]) {
+      const tipo = await escalar("SELECT TOP 1 Codigo FROM CategoriasSaida WHERE CentroCusto = @c AND TipoFundo <> 'RESTRITO' AND Ativa = 1 AND Codigo NOT IN ('COMBUSTIVEL', 'SUSTENTO_MISSIONARIO', 'SUSTENTO_MISSIONARIO_LOCAL') ORDER BY Codigo", { c: centro });
+      const r = await tentar(() => chamarRota("GestaoSaidas/index.js", { metodo: "POST", token: tk, corpo: { congregacaoId: central, fornecedorId: 1, tipo, descricao: "Virada E2E", valor: 30, documentoFiscalBase64: Buffer.from("pdf").toString("base64"), mimeType: "application/pdf" } }));
+      ok(recusado(r, onde), `a saída ${tipo} (${centro}) é recusada`, JSON.stringify(r.body));
+    }
+    ok(await contar() === a, "nada foi gravado (lançamentos, saídas e fechamentos)", `${a} → ${await contar()}`);
+    const dez = await lancar("DIZIMO", "2026-12");
+    ok(dez.status === 201 && dez.body.sucesso, "o dízimo de dezembro de 2026 ainda entra: dezembro fecha no jeito antigo", JSON.stringify(dez.body));
+    const semTela = await lancar(CODIGO, "2027-01");
+    ok(semTela.status === 201 && semTela.body.sucesso, "a Oferta de Culto do Departamento, sem tela nova, continua entrando", JSON.stringify(semTela.body));
+    const ver = await tentar(() => LANC("GET", { token: tk, query: { congregacaoId: central, mesReferencia: "2026-12" } }));
+    ok(Array.isArray(ver.body) && ver.body.length > 0, "o que já estava lançado continua na lista");
+  });
   fim("e2e-81 oferta de culto do departamento (migração 172)");
 // o roteiro que para no meio conta como falha (antes, o fim() devolvia o código 0: a issue #185)
 })().catch((e) => { console.log("ERRO", e.message); ok(false, "o roteiro parou no meio", String(e && e.message)); fim("e2e-81 (abortado)"); });

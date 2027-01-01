@@ -80,7 +80,7 @@ function dataValida(s) {
 
 /** o dia em que o saldo de abertura entra no extrato e o sistema começa (o 1º do ano novo) */
 const DIA_DA_ABERTURA = "2027-01-01";
-const NO_SALDO_DE_ABERTURA = "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.";
+const NO_SALDO_DE_ABERTURA = "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.";
 /** o dia é de 2026, que já está no saldo de abertura? Na PRODUÇÃO, sempre: também em dezembro de 2026 (o código chega antes da virada e o de 2026
  *  entraria duas vezes, no extrato e no saldo de abertura). Na HOMOLOGAÇÃO (o banco "homolog", shared/ambiente.js), antes da virada o de 2026 vale,
  *  para ele testar em dezembro; depois dela, a mesma regra. Uma regra só para o livro dos departamentos (o I1 do portão de 03/12/2026), o lançar, o
@@ -252,6 +252,11 @@ function mudancas(antes, depois) {
 
 const comparado = (m, mes) => (m < mes ? "antes" : m === mes ? "mes" : "depois");
 
+/** #316 (o I1 do portão): o bloco em que se lança, entre os que têm recibo em branco: o que a tesouraria escolheu (`escolhido`: o primeiro recibo dele);
+ *  senão, o usado por último pela congregação (`uso`: o lançamento mais novo nele); sem uso, o de menor número. `blocos` na ordem dos recibos. */
+const blocoDeAgora = (blocos, escolhido = null) => blocos.find((b) => b.blocoDe === escolhido)
+  || blocos.reduce((a, b) => (!a || b.uso > a.uso ? b : a), null);
+
 /**
  * A planilha de um mês de uma congregação.
  * - faixas: as folhas de cada entrega à congregação (uma por saída do livro): { blocoId, bloco, de, ate, saidaId, aberta }; a fechada pela
@@ -260,9 +265,10 @@ const comparado = (m, mes) => (m < mes ? "antes" : m === mes ? "mes" : "depois")
  *   lancadasSemDados: as folhas lançadas antes da migração 204, sem o lançamento (a semeadura e os roteiros antigos).
  * Em cada faixa, as linhas vão da primeira à última folha que importa para o mês (o que soma nele, o que foi entregue nele, a exceção marcada
  * nele, a folha sem destino que ficou para trás); as do meio que não importam vêm com a tarja (anterior, posterior) para a sequência do papel.
- * A próxima é a primeira folha livre depois da última usada, na primeira entrega em curso que ainda tem folha.
+ * `blocos`: as entregas em curso com folha em branco, cada uma com a próxima (a primeira livre depois da última usada); a `proxima` da planilha é a
+ * do bloco de agora (blocoDeAgora).
  */
-function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }) {
+function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes, escolhido = null }) {
   const porFolha = new Map();
   for (const f of lancadasSemDados) porFolha.set(f, { natureza: "antiga" });
   for (const x of excecoes) porFolha.set(x.folha, { natureza: "excecao", ...x });
@@ -270,11 +276,9 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
   const ordenadas = [...faixas].sort((a, b) => a.de - b.de);
   const ultimaUsada = (fx) => { let u = fx.de - 1; for (let f = fx.de; f <= fx.ate; f++) if (porFolha.has(f)) u = f; return u; };
 
-  let proxima = null;
-  for (const fx of ordenadas.filter((x) => x.aberta)) {
-    const u = ultimaUsada(fx);
-    if (u < fx.ate) { proxima = { folha: u + 1, blocoId: fx.blocoId, bloco: fx.bloco, saidaId: fx.saidaId }; break; }
-  }
+  const blocos = ordenadas.filter((x) => x.aberta).map((fx) => ({ ...fx, uso: fx.uso || 0, folha: ultimaUsada(fx) + 1 })).filter((x) => x.folha <= x.ate);
+  const agora = blocoDeAgora(blocos, escolhido);
+  const proxima = agora ? { folha: agora.folha, blocoId: agora.blocoId, bloco: agora.bloco, saidaId: agora.saidaId } : null;
 
   const importa = (f, fx, u) => {
     const x = porFolha.get(f);
@@ -306,7 +310,7 @@ function montarPlanilha({ faixas, lancamentos, excecoes, lancadasSemDados, mes }
     }
   }
   const marcadasNoAnterior = lancamentos.filter((l) => l.referente === "MES_POSTERIOR" && l.mesSoma === mes).map((l) => l.folha).sort((a, b) => a - b);
-  return { mes, comeca: linhas.length ? linhas[0].folha : proxima ? proxima.folha : null, proxima, linhas, marcadasNoAnterior };
+  return { mes, comeca: linhas.length ? linhas[0].folha : proxima ? proxima.folha : null, proxima, blocos, linhas, marcadasNoAnterior };
 }
 
 /** os totais do mês (o que soma nele, em centavos): os quadros da planilha; "adiantado" é o que entrou no mês anterior marcado "mês posterior" */
@@ -342,9 +346,9 @@ function posicoesEmTexto(lista) {
 /**
  * A tira do bloco (os 50 quadradinhos do desenho) vista de um mês: cada posição "antes" (somou num mês anterior), "posterior" (marcada "mês
  * posterior" e ainda não somou num mês que passou), "mes", "depois" (só na planilha de um mês que passou), "proxima" ou "livre" (a folha sem
- * destino, também a que ficou para trás). Com a legenda escrita.
+ * destino, também a que ficou para trás). Com a legenda escrita. #316: antes do `comecaEm`, as usadas "antes-do-sistema".
  */
-function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, mes }) {
+function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, mes, comecaEm = Infinity }) {
   const estado = new Map(), mesDoAntes = new Map();
   for (const f of lancadasSemDados) { estado.set(f, "antes"); mesDoAntes.set(f, null); }
   for (const x of excecoes) if (x.dia) { const e = comparado(mesDe(x.dia), mes); estado.set(x.folha, e); if (e === "antes") mesDoAntes.set(x.folha, mesDe(x.dia)); }
@@ -353,13 +357,15 @@ function tiraDoBloco({ bloco, lancamentos, excecoes, lancadasSemDados, proxima, 
     estado.set(l.folha, e);
     if (e === "antes") mesDoAntes.set(l.folha, l.mesSoma);
   }
-  const posicoes = [], grupos = { antes: [], posterior: [], mes: [], depois: [] };
+  const usadaAntes = (f) => Number.isFinite(comecaEm) && f < comecaEm;
+  const posicoes = [], grupos = { "antes-do-sistema": [], antes: [], posterior: [], mes: [], depois: [] };
   for (let f = bloco.primeiraFolha; f <= bloco.ultimaFolha; f++) {
-    const e = proxima && proxima.folha === f ? "proxima" : estado.get(f) || "livre";
+    const e = proxima && proxima.folha === f ? "proxima" : estado.get(f) || (usadaAntes(f) ? "antes-do-sistema" : "livre");
     posicoes.push(e);
     if (grupos[e]) grupos[e].push(f - bloco.primeiraFolha + 1);
   }
   const legenda = [];
+  if (grupos["antes-do-sistema"].length) legenda.push({ estado: "antes-do-sistema", texto: `usados antes do sistema: ${posicoesEmTexto(grupos["antes-do-sistema"])}` });
   if (grupos.antes.length) {
     const anterior = mesAnterior(mes);
     const todosNoAnterior = [...mesDoAntes.entries()].filter(([f]) => estado.get(f) === "antes" && f >= bloco.primeiraFolha && f <= bloco.ultimaFolha).every(([, m]) => m === anterior);
@@ -384,5 +390,5 @@ module.exports = {
   DIA_DA_ABERTURA, NO_SALDO_DE_ABERTURA, jaNoSaldoDeAbertura, lancaAPartirDe, lancaDesdeNaVirada,
   mesDe, mesSeguinte, mesAnterior, mesSoma, nomeDoMes, dataValida, diaDoLancamento, primeiroMesAberto, recusaDasMarcadas, recusaDoUltimoComMarcadas, mesDaTela, ultimoDia,
   lerPessoa, validarLinha, excecaoNaPlanilha, validarCorrecao, mudancas,
-  montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco
+  blocoDeAgora, montarPlanilha, totaisDoMes, posicoesEmTexto, tiraDoBloco
 };

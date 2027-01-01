@@ -2,7 +2,7 @@
 // shared/finSaldos.js; a rota FinSaldoCongregacoes, financeiro/saldo-congregacoes). Tela aprovada: rodada 26, "r26-saldo-congregacoes", opção 1
 // (versão única), com o saldo de abertura da rodada 27 ("r27-saldos-abertura") como a 1ª linha do extrato e o cartão dele na tela da congregação.
 //
-// - O extrato de cada congregação, sem mês: o saldo de abertura que vale (o Conselho Fiscal confirmou; migração 209), o Pix lançado (somado por dia),
+// - O extrato de cada congregação, sem mês: o saldo de abertura que vale (migração 209), o Pix lançado (somado por dia),
 //   a espécie entregue (o repasse aceito, com o recibo) e a parte da Geral de cada repasse conferido (a decisão dele de 11/12/2026, com o rateio por
 //   repasse: os 60% do que o repasse trouxe saem no dia do aceite, a mesma conta do rateio; regra.partesDosRepasses).
 // - "Com a congregação": a espécie lançada e ainda não entregue. "Relatório atrasado": um mês que já passou tem lançamento e o relatório não fechou.
@@ -13,19 +13,24 @@ const { condicaoSqlEscopoCongregacao } = require("./escopoRotas");
 const { hojeBrasilia } = require("./dataBrasilia");
 const L = require("./finLancamentos");
 const regra = require("./finSaldos");
+const { linhaDoLivro } = require("./finCentros");
 const { numeroDoRecibo, PARTE_DA_GERAL } = require("./finRepasses");
 const abertura = require("./finAbertura");
 const { caixaDoExtrato } = require("./finDespesas");
 const centrosDb = require("./finCentrosDb");
+const { ordemPorNumero, numeroDe } = require("./ordemCongregacoes");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const c = (v) => L.centavosDoBanco(v) || 0;
+// #339: o que a Geral lança à mão no livro de um centro (a entrada, a saída) e o estorno disso; o saldo de abertura, o rateio e o acerto, não
+const LANCADO_A_MAO = `(m.Tipo IN ('ENTRADA', 'SAIDA') OR (m.Tipo = 'ESTORNO'
+                AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo IN ('ENTRADA', 'SAIDA'))))`;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
-/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, comEla,
- *  atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
+/** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, entradas,
+ *  comEla, atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
 async function livros(pool, ids) {
-  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], acertos: [], despesas: [], comEla: 0, atrasado: false }]));
+  const mapa = new Map(ids.map((id) => [id, { abertura: null, pix: [], entregas: [], partes: [], acertos: [], despesas: [], entradas: [], comEla: 0, atrasado: false }]));
   if (!ids.length) return mapa;
   const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("agora", sql.Date, L.mesDe(hojeBrasilia())).query(`
     DECLARE @c TABLE (Id INT PRIMARY KEY);
@@ -50,8 +55,12 @@ async function livros(pool, ids) {
     -- #137: a despesa comum paga pela Geral (ou reposta à congregação que já tinha pagado) sai do caixa no dia do pagamento; a fixa sai do repasse que a cobre (r.Fixas, #217)
     SELECT d.DespesaId, d.CongregacaoId, d.PagoDia, d.Valor, t.Nome AS Tipo, d.Detalhe, d.QuemPaga FROM FinDespesas d
       JOIN FinDespesaTipos t ON t.TipoId = d.TipoId
-      WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM' AND d.CongregacaoId IN (SELECT Id FROM @c);`);
-  const [aberturas, pix, repasses, resumo, acertos, despesas] = r.recordsets;
+      WHERE d.Situacao = N'PAGA' AND d.Jeito = N'COMUM' AND d.CongregacaoId IN (SELECT Id FROM @c);
+    -- #339: a entrada que a Geral lançou à mão no caixa (o saldo anterior ou outra) e o estorno dela
+    SELECT cc.CongregacaoId, m.MovimentoId, m.Tipo, m.Categoria, m.Valor, m.DataMovimento, m.Descricao, m.ComprovanteArquivo, ${centrosDb.ESTORNADO("m.MovimentoId")} AS Estornado
+      FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+      WHERE cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c) AND ${LANCADO_A_MAO};`);
+  const [aberturas, pix, repasses, resumo, acertos, despesas, entradas] = r.recordsets;
   const de = (x) => mapa.get(Number(x.CongregacaoId));
   for (const x of aberturas) de(x).abertura = { valor: c(x.Valor), dia: abertura.DIA_DA_ABERTURA };
   for (const x of pix) de(x).pix.push({ dia: iso(x.Dia), valor: c(x.Valor), n: Number(x.N) });
@@ -73,6 +82,11 @@ async function livros(pool, ids) {
   }
   for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) || 0, volta: c(x.DespesasVolta) });
   for (const x of despesas) de(x).despesas.push({ id: Number(x.DespesaId), dia: iso(x.PagoDia), valor: c(x.Valor), tipo: x.Tipo, detalhe: x.Detalhe, quemPaga: x.QuemPaga });
+  for (const x of entradas) {
+    const linha = linhaDoLivro({ tipo: x.Tipo, categoria: x.Categoria, descricao: x.Descricao }), estornado = Number(x.Estornado) === 1;
+    de(x).entradas.push({ id: Number(x.MovimentoId), dia: iso(x.DataMovimento), titulo: linha.titulo, detalhe: linha.sub, valor: c(x.Valor), estornado,
+      estornavel: x.Tipo === "ENTRADA" && !estornado, arquivo: x.ComprovanteArquivo || null });
+  }
   return mapa;
 }
 
@@ -89,13 +103,13 @@ async function congregacoes(pool, usuario) {
   const cond = await condicaoSqlEscopoCongregacao(pool, usuario, pedido, "c.CongregacaoId");
   if (cond === "") return [];
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
-    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY a.Nome, c.Nome`);
-  return r.recordset.map((x) => ({ id: Number(x.CongregacaoId), nome: x.Nome, areaId: x.AreaId === null ? 0 : Number(x.AreaId), area: x.Area || "Sem área" }));
+    SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId
+    WHERE c.Ativa = 1 ${cond ? "AND " + cond : ""} ORDER BY ${ordemPorNumero("a")}, ${ordemPorNumero("c")}`);
+  return r.recordset.map((x) => ({ id: Number(x.CongregacaoId), nome: x.Nome, numero: numeroDe({ numero: x.Numero, nome: x.Nome }), areaId: x.AreaId === null ? 0 : Number(x.AreaId), area: x.Area || "Sem área" }));
 }
 
-/** a congregação no seletor "Vendo · Trocar" (a peça comum: o nome e a área) */
-const paraOSeletor = (x) => ({ id: x.id, nome: x.nome, area: x.area });
+/** a congregação no seletor "Vendo · Trocar" (a peça comum: o nome, o número da ordem e a área) */
+const paraOSeletor = (x) => ({ id: x.id, nome: x.nome, numero: x.numero, area: x.area });
 
 /** a lista com o saldo de cada uma (o extrato inteiro, para o último movimento), o movimento mais novo primeiro */
 async function itens(pool, lista) {
@@ -128,18 +142,20 @@ async function numerosDaGeral(pool) {
            (SELECT SUM(k.Valor) FROM FinDespesasCobertas k) AS FixasCobertas,
            (SELECT COUNT(*) FROM Congregacoes WHERE Ativa = 1) AS Congregacoes,
            (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
-              WHERE ${centrosDb.DO_TESOURO} AND (m.Tipo = 'SAIDA' OR (m.Tipo = 'ESTORNO'
-                AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo = 'SAIDA')))) AS SaidasGerais`)).recordset[0];
+              WHERE ${centrosDb.DO_TESOURO} AND ${LANCADO_A_MAO}) AS LancadoNosGerais,
+           (SELECT SUM(m.Valor) FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+              WHERE ${centrosDb.DAS_CONGREGACOES} AND ${LANCADO_A_MAO}) AS LancadoNasCongregacoes`)).recordset[0];
   const partes = (Number(x.PartesCentavos) || 0) + c(x.Acertos);
   const fixas = regra.fixasNaConta({ pagas: c(x.FixasPagas), cobertas: c(x.FixasCobertas) });
   return regra.numerosDaGeral({
-    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes - c(x.DespesasComuns) + fixas.dasCongregacoes,
+    // #339: a entrada que a Geral lançou no caixa da congregação é dela inteira (não passa pela divisão)
+    dasCongregacoes: c(x.AberturasCongregacoes) + c(x.LancadoNasCongregacoes) + c(x.Pix) + c(x.Entregue) - partes - c(x.DespesasComuns) + fixas.dasCongregacoes,
     nCongregacoes: Number(x.Congregacoes) || 0,
     // os 60% de cada repasse são da Geral desde que ela o confere (a decisão de 11/12/2026, com o rateio por repasse): o r26 bate com os centros a
     // qualquer momento do mês. O rateio não entra: ele só divide o que já é da Geral entre o Presidente, o Tesouro Geral e a Convenção (e o estorno
     // dele só desfaz a divisão). A parte 9 (o tesouro): o que a Geral pagou dos 3 centros dela sai do que é da Geral (a saída é negativa; o estorno
-    // dela volta). A fixa que ela pagou e nenhum repasse cobriu ainda foi adiantada pela Geral: sai do que é dela até ser coberta (#217)
-    daGeral: c(x.AberturasGerais) + partes + c(x.SaidasGerais) + fixas.daGeral,
+    // dela volta), e a entrada lançada à mão neles (#339) entra. A fixa que ela pagou e nenhum repasse cobriu ainda foi adiantada pela Geral: sai do que é dela até ser coberta (#217)
+    daGeral: c(x.AberturasGerais) + partes + c(x.LancadoNosGerais) + fixas.daGeral,
     // issue #86: o que está na conta geral e é dos departamentos e das secretarias (a soma dos livros deles)
     dosDepartamentos: await centrosDb.dosDepartamentos(pool)
   });
@@ -167,18 +183,17 @@ async function painelArea(pool, lista) {
     congregacoes: lista.map(paraOSeletor) };
 }
 
-/** o saldo de abertura de uma congregação (o cartão da tela dela): o que vale ou espera; senão o último devolvido; null se nunca foi lançado */
+/** o saldo de abertura de uma congregação (o cartão da tela dela): o que vale; senão o último devolvido ou estornado; null se nunca foi lançado */
 async function aberturaDaCongregacao(pool, congregacaoId) {
   const x = (await pool.request().input("c", sql.Int, congregacaoId).query(`
-    SELECT TOP 1 s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteArquivo, s.LancadoEm, s.ValeEm, s.DevolvidoEm, s.Motivo,
-           (SELECT COUNT(*) FROM FinSaldosAberturaVotos v WHERE v.SaldoAberturaId = s.SaldoAberturaId AND v.Voto = N'CONFIRMA') AS Confirmacoes
+    SELECT TOP 1 s.SaldoAberturaId, s.Valor, s.Situacao, s.ComprovanteArquivo, s.LancadoEm, s.DevolvidoEm, s.EstornadoEm, s.Motivo
     FROM FinSaldosAbertura s JOIN FinCentrosCusto cc ON cc.CentroCustoId = s.CentroCustoId
     WHERE cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId = @c
-    ORDER BY CASE WHEN s.Situacao = N'DEVOLVIDO' THEN 1 ELSE 0 END, s.SaldoAberturaId DESC`)).recordset[0];
+    ORDER BY CASE WHEN s.Situacao IN (N'DEVOLVIDO', N'ESTORNADO') THEN 1 ELSE 0 END, s.SaldoAberturaId DESC`)).recordset[0];
   if (!x) return null;
-  const s = { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, confirmacoes: Number(x.Confirmacoes) || 0,
-    lancadoEm: abertura.diaEHora(x.LancadoEm).dia, valeEm: x.ValeEm ? abertura.diaEHora(x.ValeEm).dia : null,
-    devolvidoEm: x.DevolvidoEm ? abertura.diaEHora(x.DevolvidoEm).dia : null, motivo: x.Motivo || null };
+  const dia = (em) => (em ? abertura.diaEHora(em).dia : null);
+  const s = { situacao: x.Situacao, valor: c(x.Valor), arquivo: x.ComprovanteArquivo, lancadoEm: dia(x.LancadoEm), devolvidoEm: dia(x.DevolvidoEm),
+    estornadoEm: dia(x.EstornadoEm), motivo: x.Motivo || null };
   return { ...s, ...abertura.situacaoTexto(s) };
 }
 
@@ -201,16 +216,28 @@ async function despesasDoMes(pool, congregacaoId, livro, ext) {
   };
 }
 
+/** o centro de custo da congregação, para a Geral lançar a entrada (#339): { id, ativo, anterior } (o saldo anterior que já vale, para o aviso) */
+async function centroDaCongregacao(pool, congregacaoId) {
+  const x = (await pool.request().input("c", sql.Int, congregacaoId).query(`
+    SELECT cc.CentroCustoId, CASE WHEN cc.Ativo = 1 AND g.Ativa = 1 THEN 1 ELSE 0 END AS Ativo
+    FROM FinCentrosCusto cc JOIN Congregacoes g ON g.CongregacaoId = cc.CongregacaoId WHERE ${centrosDb.DAS_CONGREGACOES} AND cc.CongregacaoId = @c`)).recordset[0];
+  if (!x) return null;
+  const id = Number(x.CentroCustoId);
+  return { id, ativo: Number(x.Ativo) === 1, anterior: await centrosDb.saldoAnterior(pool, id) };
+}
+
 /** o extrato de uma congregação (já conferida no escopo pela rota): as linhas, o que é dela na Geral, a espécie com ela e o saldo de abertura; com
- *  comDespesas (a tela da própria congregação, a r38), também as despesas do mês no caixa */
-async function extrato(pool, congregacaoId, { comDespesas = false } = {}) {
+ *  comDespesas (a tela da própria congregação, a r38), também as despesas do mês no caixa. daGeral (#339): o centro e o arquivo da
+ *  entrada, que a área e a congregação não recebem; lanca: quem lança e estorna (na Geral, quem só vê não recebe a linha como estornável) */
+async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = false, lanca = false } = {}) {
   const x = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
   if (!x) return { naoExiste: true };
   const livro = (await livros(pool, [congregacaoId])).get(congregacaoId);
   const e = regra.extrato(livro);
   return { sucesso: true, hoje: hojeBrasilia(), congregacao: { id: congregacaoId, nome: x.Nome, area: x.Area || null, naGeral: e.saldo, comEla: livro.comEla,
-    linhas: e.linhas, abertura: await aberturaDaCongregacao(pool, congregacaoId),
+    linhas: e.linhas.map((l) => (l.movimento ? { ...l, movimento: { ...l.movimento, estornavel: daGeral && lanca && l.movimento.estornavel, arquivo: daGeral ? l.movimento.arquivo : null } } : l)),
+    ...(daGeral ? { centro: await centroDaCongregacao(pool, congregacaoId) } : {}), abertura: await aberturaDaCongregacao(pool, congregacaoId),
     ...(comDespesas ? { despesas: await despesasDoMes(pool, congregacaoId, livro, e) } : {}) } };
 }
 

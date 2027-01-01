@@ -265,3 +265,14 @@ describe("mudar de área, fechar ou juntar (r35-mudar)", () => {
     expect(chamadas()).toBe(0);
   });
 });
+
+// decisão dele de 30/12/2026: congregação não se exclui; o registro das filiais fica
+test("excluir e trazer de volta não existem: 405 até para a Geral, sem ir ao banco; sem sessão, 401; sem a Estrutura, 403", async () => {
+  for (const [metodo, acao] of [["GET", "excluir"], ["POST", "excluir"], ["DELETE", "excluir"], ["POST", "trazer"], ["DELETE", "areas"]]) {
+    const pedido = { metodo, acao, id: "12", corpo: { senha: "x" } };
+    expect((await chamar({ ...pedido, token: tok.geral() })).res.status).toBe(405);
+    expect((await chamar(pedido)).res.status).toBe(401);
+    expect((await chamar({ ...pedido, token: tok.semEstrutura() })).res.status).toBe(403);
+  }
+  expect(chamadas()).toBe(0);
+});

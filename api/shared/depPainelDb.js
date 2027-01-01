@@ -12,6 +12,7 @@ const { CAMPOS_AUTOMATICOS_AFILIACAO } = require("./relatoriosDepartamentais");
 const { criarNotificacao } = require("./notificacoes");
 const { anoEMes, prazoDoBanco, valorDoBanco } = require("./depFichaDb");
 const { donosDosRelatorios } = require("./depQuemCuida");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : null);
 const centavos = (v) => L.centavosDoBanco(v) || 0;
@@ -23,7 +24,7 @@ async function alcance(pedir, papeis, { departamento = null, area = null, congre
   const [deps, congs] = (await pedir().query(`
     SELECT d.DepartamentoId, d.Nome, d.Sigla, d.Tipo FROM Departamentos d WHERE d.Ativo = 1
       AND EXISTS (SELECT 1 FROM SchemasRelatorioDepartamental s WHERE s.DepartamentoId = d.DepartamentoId AND s.DataVigenciaFim = '99991231') ORDER BY d.Numero, d.DepartamentoId;
-    SELECT c.CongregacaoId, c.Nome, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY a.Nome, c.Nome`)).recordsets;
+    SELECT c.CongregacaoId, c.Nome, c.AreaId, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1 ORDER BY CASE WHEN a.AreaId IS NULL THEN 1 ELSE 0 END, ${ordemPorNumero("a")}, ${ordemPorNumero("c")}`)).recordsets;
   const departamentos = new Map(), congregacoes = new Map(), pares = new Map();
   for (const x of deps) {
     if (departamento && Number(x.DepartamentoId) !== departamento) continue;

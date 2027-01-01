@@ -281,6 +281,16 @@ describe("ListarAuditoria", () => {
     expect(c.inputs.usuarioId).toBe(12);
     expect(c.inputs.tabela).toBe("Lideranca");
   });
+  test("a linha de quem já foi excluído (#341) vem marcada e sem os dados: a matrícula pode ser de outra pessoa", async () => {
+    quando(/FROM AuditLog a/, [{ auditId: 1, tabela: "MembroReferencia", registroId: 7, fichaExcluida: true, dadosAntes: null, dadosDepois: null }]);
+    const r = await chamar(hListarAuditoria, { token: geral(["auditoria"]) });
+    expect(r.body[0].fichaExcluida).toBe(true);
+    const { sql } = rodou(/FROM AuditLog a/)[0];
+    expect(sql).toMatch(/FichasExcluidas x WHERE x\.MembroId = a\.RegistroId AND a\.DataHora <= x\.ExcluidaEm/);
+    for (const t of ["MembroReferencia", "SenhasPessoa", "SessoesAtivas", "Lideranca", "Consagracoes", "ChavesAcesso"]) expect(sql).toContain(`N'${t}'`);
+    expect(sql).toMatch(/CASE WHEN e\.excluida = 1 THEN NULL ELSE a\.DadosAntes END AS dadosAntes/);
+    expect(sql).toMatch(/CASE WHEN e\.excluida = 1 THEN NULL ELSE a\.DadosDepois END AS dadosDepois/);
+  });
   test("filtro malformado (usuarioId, data, tabela): 400 sem consulta — antes era erro do driver", async () => {
     for (const query of [{ usuarioId: "abc" }, { usuarioId: "1e1" }, { usuarioId: "-3" }, { usuarioId: "0" }, { de: "ontem" }, { ate: "31/12/2026 xx" }, { tabela: "x".repeat(51) }]) {
       const r = await chamar(hListarAuditoria, { token: geral(["auditoria"]), query });
@@ -404,6 +414,14 @@ describe("GestaoCompliance", () => {
   describe("recertificações", () => {
     const decidir = (recertificacaoId, acao = "CONFIRMAR") => chamar(hCompliance, { metodo: "PUT", token: aud(), ligado: { recurso: "recertificacoes" }, corpo: { recertificacaoId, acao } });
     const linha = (extra = {}) => quando(/SELECT MembroId, Status FROM RecertificacoesAcesso/, [{ MembroId: 20, Status: "PENDENTE", ...extra }]);
+    // #352 (31/12/2026): abrir Conformidade & Auditoria marcava as vencidas como EXPIRADA, e a entrada seguinte tirava os módulos da pessoa.
+    test("abrir a lista não expira ninguém, por mais que o prazo da revisão tenha passado", async () => {
+      quando(/FROM RecertificacoesAcesso r/, [{ recertificacaoId: 11, membroId: 20, status: "PENDENTE", prazo: "2026-01-01" }]);
+      const r = await chamar(hCompliance, { token: aud(), ligado: { recurso: "recertificacoes" } });
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual([expect.objectContaining({ status: "PENDENTE", prazo: "2026-01-01" })]);
+      expect(escreveu()).toHaveLength(0);
+    });
     test("pendente de OUTRA pessoa: decide (a condição de status está no UPDATE) e registra", async () => {
       linha();
       quando(/UPDATE RecertificacoesAcesso/, [], 1);

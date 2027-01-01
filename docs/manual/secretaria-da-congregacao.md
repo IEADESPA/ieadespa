@@ -13,6 +13,10 @@ Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../
 2. **Lembrar este aparelho** vem marcado: no seu celular, deixe assim e o sistema abre sem pedir a senha de novo (depois
    de 30 dias sem uso, ele pede). **Num computador que outras pessoas usam, desmarque.**
 3. O navegador oferece guardar a senha: no seu aparelho, pode aceitar.
+4. **O sino avisa quando a sua conta entra num aparelho novo**, com o dia, a hora e o tipo do aparelho. Na primeira vez que
+   você entrar com a senha depois da atualização de 30/12/2026, o aviso aparece para todo mundo: é você mesmo, não precisa
+   fazer nada. Se um dia aparecer e **não foi você**, troque a sua senha em **Meu Perfil**. O aviso lido ou arquivado num
+   aparelho novo some só nele; ele sai de vez quando você o arquiva num aparelho que já usava antes.
 
 **A primeira vez, ou esqueceu a senha:** toque em **Primeiro acesso** (ou **Esqueci a senha**), digite a matrícula e
 toque em **Enviar código**. Chega no e-mail da sua ficha um código de 6 números, que vale 10 minutos. Digite o código,
@@ -21,6 +25,9 @@ toque em **Confirmar** e aparece **Crie a sua senha**:
 - pelo menos 8 caracteres, e as duas iguais;
 - não pode ser fácil de adivinhar (12345678), nem a sua matrícula, nem a sua data de nascimento;
 - pode ser uma frase fácil de lembrar, que só você saiba.
+
+O código não chegou em poucos minutos? Olhe a caixa de spam. Quando muita gente pede ao mesmo tempo, ele pode não sair: tente
+mais tarde ou peça a senha provisória.
 
 Toque em **Salvar a senha e entrar**. Sem e-mail na ficha, o código não tem para onde ir: peça a **senha provisória**
 (seção 6). A sua, como você tem cargo na congregação, quem gera é a secretaria da sua área. **No lançamento, é a Secretaria
@@ -62,6 +69,11 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.
+- **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral apaga
+  ou troca por uma anterior; se está errada, avise a Geral.
+- **Transferir de congregação** é em **Membros › Transferências**. Quem está na diretoria da congregação (o vice, os
+  secretários e os tesoureiros, também quem começa em 01/01) sai do cargo primeiro: a tela diz qual é o cargo, e quem tira
+  é quem cuida da Estrutura. Quem tem cargo da área ou da Geral, só a Secretaria Geral transfere.
 - **E-mail, celular, CPF e nome completo não repetem** entre as fichas. Se o dado já está em outra ficha, o sistema diz em
   qual. Se for a mesma pessoa, são fichas repetidas (seção 5).
 
@@ -91,9 +103,22 @@ cartão, complete e toque em **Completar e aceitar**. Também dá para **Pedir �
 dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
+**Quem vem pelo site** ("Quero me cadastrar", quando estiver aberto) sempre espera você conferir e aceitar.
+
+- **A marca "conferir com atenção"** quer dizer que o site não conseguiu confirmar o envio. Pode ser só um celular antigo. Antes de aceitar, fale com a
+  pessoa ou com quem a conhece. Quem não tem a marca também precisa ser conferido.
+- **Vários cadastros falsos de uma vez:** toque em **Descartar vários do site** (aparece com dois ou mais do site na fila).
+  1. Toque em cada cadastro falso, ou use **Todos do site** ou **Só "conferir com atenção"** e desmarque os verdadeiros. São até 200 de cada vez.
+  2. Toque em **Descartar** e escolha o motivo: **São cadastros falsos** escreve por você, ou digite outro. Depois, toque em **Sim, descartar**.
+     Para cadastro falso, use sempre esse botão: ele abre lugar no limite do dia do site para quem é de verdade.
+  3. Se alguém mexeu num deles enquanto você olhava, ele fica na fila, e a tela diz quantos ficaram.
+- **Eles não voltam para a fila.** Por 7 dias, aparecem em **Descartados em 7 dias**, só para ler. Descartou alguém de verdade? Faça o cadastro
+  de novo pelo **Cadastro rápido**.
+- A área acompanha a fila, mas não descarta: é a secretaria da congregação, ou a Geral.
+
 ## 4. Completar o arrolamento (depois da importação)
 
-As fichas que vierem do sistema pago chegam sem a situação, a data e a forma de entrada. No **Painel**, o cartão
+Algumas fichas do sistema pago já chegam completas, com a situação, a data e a forma de entrada. As outras chegam sem isso. No **Painel**, o cartão
 **Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
 
 1. Toque na primeira ficha da lista.
@@ -118,7 +143,9 @@ Em **Membros › Cuidados com o cadastro › Fichas repetidas** há quatro abas:
 
 **Juntar:** a tela mostra só o que é diferente, campo a campo. Toque no valor certo de cada linha e em **Juntar as
 fichas**. **Fica a matrícula mais antiga**; a outra ficha deixa de existir e o histórico das duas fica na que sobra. Fica
-registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. A data de admissão:
+registrado quem juntou. Alguns dados (como a situação e o cargo) só a Secretaria Geral escolhe. Se a ficha que fica ainda
+espera completar e a outra já foi completada, a situação da completada vem sugerida, e você pode trocar. Quem tem cargo na
+diretoria de uma congregação fica nela: escolha essa congregação (ela costuma vir sugerida), ou tire do cargo primeiro. A data de admissão:
 se só uma das fichas tem, ela vai sozinha para a que fica; se as duas têm datas diferentes, quem junta é a Geral. Se não for a mesma
 pessoa, toque em **Não são a mesma pessoa**: a dupla sai da lista.
 

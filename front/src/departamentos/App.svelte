@@ -27,7 +27,6 @@
   $effect(() => {
     const p = ponte(), rotulo = ROTULOS[nav.rota.tela];
     p.trilha([{ rotulo: "Departamentos", ir: () => ir({ tela: "painel" }, true) }, { rotulo }], sobreposta.titulo ?? (tituloCelular || rotulo), sobreposta.fechar ?? (nav.pilha.length || nav.rota.tela === "prazos" ? voltar : null));
-    p.menuRecolhido(null);
   });
   $effect(() => { if (base.dados) ponte().escopoDoModulo(escopo(base.dados)); });
   const ontitulo = (titulo: string) => (pedido = { chave: chaveTela, titulo });

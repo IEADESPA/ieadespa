@@ -106,9 +106,11 @@ function marcarQuandoGravar(pedido, sids) {
   pendentes.push(...sids);
 }
 async function lerRevogadas(pool) {
+  // #341: as da ficha excluída estão à parte (a linha de SessoesAtivas saiu com a ficha; migração 514)
   const r = await pool.request().query(`
     SELECT SessaoId FROM SessoesAtivas
-    WHERE Encerrada = 1 AND EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())`);
+    WHERE Encerrada = 1 AND EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())
+    UNION SELECT SessaoId FROM SessoesRevogadas WHERE EncerradaEm >= DATEADD(hour, -${JANELA_REVOGADAS_HORAS}, SYSUTCDATETIME())`);
   return (r.recordset || []).map((l) => l.SessaoId);
 }
 function aplicarLeitura(lidas) {
@@ -188,16 +190,17 @@ async function revogarSessoesDoMembro(pool, sql, membroId, { exceto } = {}) {
 }
 
 // O mesmo, para VÁRIAS pessoas numa consulta só (o perfil de um cargo mudou: caem as sessões de quem está nele). Lista vazia não consulta.
-async function revogarSessoesDosMembros(pool, sql, membroIds) {
+async function revogarSessoesDosMembros(pool, sql, membroIds, { exceto } = {}) {
   const ids = [...new Set((membroIds || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!ids.length) return 0;
   const pedido = pool.request();
   const r = await pedido
     .input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
+    .input("exceto", sql.UniqueIdentifier, guidOuNulo(exceto))
     .query(`
       UPDATE SessoesAtivas SET Encerrada = 1, EncerradaEm = SYSUTCDATETIME()
       OUTPUT INSERTED.SessaoId
-      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0
+      WHERE MembroId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids)) AND Encerrada = 0 AND (@exceto IS NULL OR SessaoId <> @exceto)
         AND (CriadoEm >= DATEADD(hour, -${IDADE_MAXIMA_SESSAO_ABERTA_HORAS}, SYSUTCDATETIME()) OR LembrarAte > SYSUTCDATETIME())`);
   const sids = (r.recordset || []).map((l) => l.SessaoId);
   marcarQuandoGravar(pedido, sids);
@@ -623,31 +626,20 @@ function exigirNivelGlobal(req, context) {
   return visao;
 }
 
-// vD.4 — confirmação reforçada: os quatro atos (aprovar saída acima do valor dos quatro olhos, gerar remessa, conceder/retirar
-// permissão ou cargo, exclusão LGPD) exigem que a última confirmação por chave de acesso ou código tenha menos de 10 minutos.
-// Responde 428 com { precisaFator: true }: a tela confirma de novo (chaves-acesso/confirmar) e repete a chamada.
-// Como a pessoa confirma quem é (login novo, decisão de 03/12/2026): o cargo próprio da Geral, com a chave do aparelho; os outros, com a senha de novo.
-// As permissões que pedem a chave do aparelho como a Geral, seja qual for o nível do cargo (decisão do Presidente de 04/12/2026: o Conselho Fiscal vê os
-// livros e as fotos das notas). Valem para a entrada (shared/entradaPessoa.pedeChave) e para a confirmação reforçada.
-const PERMISSOES_COM_CHAVE = Object.freeze(["conselho_fiscal"]);
-// O cargo da Geral posto na Estrutura (#242) é um cargo da Geral como o de Permissões; o do líder geral de departamento (#194), também.
-const temCargoDaGeral = (sessao) => nivelDoCargoProprio(sessao) === "GLOBAL" || concessoesVigentes(sessao).some((c) => c.origem === "CARGO" && (c.nivel === "GLOBAL" || c.nivel === "DEPARTAMENTO"));
-const confirmarCom = (sessao) => (temCargoDaGeral(sessao) || PERMISSOES_COM_CHAVE.some((p) => temPermissao(sessao, p)) ? "CHAVE" : "SENHA");
-
+// vD.4 — confirmação reforçada: os atos sensíveis (aprovar saída acima do valor dos quatro olhos, gerar remessa, conceder/retirar permissão ou cargo,
+// exclusão LGPD...) exigem que a última confirmação tenha menos de 10 minutos. Desde 29/12/2026 (#320) ela é a senha digitada de novo OU a chave de acesso,
+// para todo cargo, também na Geral e no Conselho Fiscal. O aparelho lembrado (fator "NENHUM") não vale como confirmação.
+// Responde 428 com { precisaFator: true }: a tela confirma de novo (chaves-acesso/confirmar[/senha]) e repete a chamada. `confirmarCom` só serve à tela
+// guardada no aparelho (a casca anterior à v160): com "SENHA", ela abre o campo da senha em vez de chamar a chave sozinha.
 function exigirFatorRecente(req, context) {
   const sessao = getSessao(extrairToken(req));
   if (!sessao) { context.res = { status: 401, body: { sucesso: false, mensagem: "Sessão inválida ou expirada." } }; return false; }
   const f = sessao.fator;
-  const com = confirmarCom(sessao);
-  // na Geral, só a chave do aparelho vale como confirmação (a senha, não)
-  const recente = !!(f && f.via && f.via !== "NENHUM" && (com !== "CHAVE" || f.via === "CHAVE") && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000);
-  if (recente) return true;
-  const mensagem = com === "CHAVE"
-    ? "Este ato pede a confirmação de quem você é: use a chave deste aparelho (a digital ou o rosto)."
-    : "Este ato pede a confirmação de quem você é: digite a sua senha de novo.";
-  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, confirmarCom: com, mensagem } };
+  if (f && f.via && f.via !== "NENHUM" && Number.isFinite(f.em) && Date.now() - f.em < 10 * 60 * 1000) return true;
+  context.res = { status: 428, headers: { "Content-Type": "application/json" }, body: { sucesso: false, precisaFator: true, confirmarCom: "SENHA",
+    mensagem: "Este ato pede a confirmação de quem você é: digite a sua senha de novo." } };
   return false;
 }
 
-module.exports = { exigirFatorRecente, confirmarCom, PERMISSOES_COM_CHAVE, sincronizarRevogacoes, revogarSessoesDoMembro, revogarSessoesDosMembros, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
+module.exports = { exigirFatorRecente, sincronizarRevogacoes, revogarSessoesDoMembro, revogarSessoesDosMembros, revogarTodasAsSessoes, marcarRevogadas, sessaoRevogada, tokenRevogado, temSessaoAssinada, _reiniciarRevogacoes, MENSAGEM_SESSAO_ENCERRADA,
   visaoDaPermissao, visaoParaAgir, exigirPermissaoParaAgir, exigirPost, temPermissao, restringirVisao, concessoesDaVisao, concessoesVigentes, nivelDoCargoProprio, hashSenha, verificarSenha, criarSessao, reassinarSessao, reassinarMantendoValidade, ehSessaoDeLideranca, exigirSessaoDeLideranca, extrairToken, encerrarSessao, listarSessoes, encerrarSessaoEspecifica, getSessao, idDeRota, exigirTitular, exigirLogin, exigirLoginIgnorandoTermos, exigirPermissao, exigirAlgumaPermissao, exigirNivelGlobal, estaNoEscopo, podeDepartamento, nivelAtingeMinimo, RANKING_NIVEL };

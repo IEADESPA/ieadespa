@@ -14,6 +14,7 @@ const { desfazerTransacao } = require("./transacao");
 const regras = require("./estrutura");
 const estruturaDb = require("./estruturaDb");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { porNumero } = require("./ordemCongregacoes");
 
 const CARGO_DO_ACESSO_SEM_CARGO = "Outras funções com acesso"; // migração 432: um na congregação e um na área
 const NIVEIS = ["CONGREGACAO", "AREA"];
@@ -57,10 +58,9 @@ async function tela(pool, hoje) {
   const perfis = cargos.recordset
     .sort((x, y) => NIVEIS.indexOf(x.Nivel) - NIVEIS.indexOf(y.Nivel) || Number(x.Ordem) - Number(y.Ordem))
     .map((c) => ({ cargoId: Number(c.CargoId), nome: c.Nome, nivel: c.Nivel, posicoes: Number(c.Posicoes), rotulo: perfilNaLista(c) }));
-  const porNome = (x, y) => String(x.nome).localeCompare(String(y.nome), "pt-BR", { numeric: true });
   const congregacoes = congs.recordset.map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, numero: c.Numero == null ? null : Number(c.Numero), area: c.Area || null }))
-    .sort((x, y) => (x.numero ?? 1e9) - (y.numero ?? 1e9) || porNome(x, y));
-  return { semCargo, perfis, lugares: { congregacoes, areas: areas.recordset.map((a) => ({ id: Number(a.AreaId), nome: a.Nome })).sort(porNome) },
+    .sort(porNumero);
+  return { semCargo, perfis, lugares: { congregacoes, areas: areas.recordset.map((a) => ({ id: Number(a.AreaId), nome: a.Nome })).sort(porNumero) },
     ateMaximo: `${String(hoje).slice(0, 4)}-12-31` };
 }
 

@@ -1418,7 +1418,7 @@ function cnlOpcoesDiretorio(canais) {
     grupos.get(chave).push(c);
   });
   return `<option value="">— escolha o canal —</option>` + [...grupos].map(([chave, lista]) =>
-    `<optgroup label="${escaparHtmlEbd(chave)}">${lista.slice().sort((a, b) => String(a.rotuloEscopo || "").localeCompare(String(b.rotuloEscopo || ""), "pt-BR") || String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+    `<optgroup label="${escaparHtmlEbd(chave)}">${lista.slice().sort((a, b) => String(a.rotuloEscopo || "").localeCompare(String(b.rotuloEscopo || ""), "pt-BR", { numeric: true }) || String(a.nome).localeCompare(String(b.nome), "pt-BR"))
       .map(c => `<option value="${Number(c.canalId)}">${escaparHtmlEbd(c.nome)} — ${escaparHtmlEbd(c.rotuloPlataforma || "")} (${escaparHtmlEbd(c.rotuloEscopo || "")})</option>`).join("")}</optgroup>`).join("");
 }
 function cnlPreencherFormAviso(diretorio) {

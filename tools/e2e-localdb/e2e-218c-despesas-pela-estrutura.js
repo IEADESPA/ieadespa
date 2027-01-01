@@ -41,7 +41,7 @@ async function retrato() {
 
 async function principal() {
   console.log("== 1. as migrações num banco que já tem a 226 ==");
-  const aplicar = async () => { for (const n of [218, 219, 235, 236, 507]) await L.aplicarMigracao(n); };
+  const aplicar = async () => { for (const n of [218, 219, 235, 236, 237, 507]) await L.aplicarMigracao(n); };
   await aplicar();
   const antes = await retrato();
   await aplicar();

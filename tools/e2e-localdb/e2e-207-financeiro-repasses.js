@@ -75,7 +75,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   console.log(`== hoje (Belém): ${hoje}; o mês de agora: ${R.nomeDoMes(agora)}; o anterior: ${R.nomeDoMes(anterior)} ==`);
   // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo, o retrato do mês reaberto); o deploy roda todas as migrações
   // antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicarMigracao(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   console.log("== a migração 207 ==");
   ok(!!(await escalar(`SELECT OBJECT_ID(N'dbo.FinRepasses', N'U')`)) && (await escalar(`SELECT COL_LENGTH(N'dbo.FinLancamentos', N'RepasseId')`)) !== null,
@@ -107,8 +107,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await RELOGIO.em(RELOGIO.ANTES_DA_VIRADA, async () => {
     const antesVirada = await retratoFin();
     r = await salvar(local, VILA_NOVA, `${R.mesAnterior(R.mesDe(hojeBr())).slice(0, 8)}05`, [linha(70051, "DIZIMO", "ESPECIE", "100,00", ANA)]);
-    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 já está no saldo de abertura: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
-    const MANDE = "O que é de 2026 já está no saldo de abertura: mande o repasse a partir de 01/01/2027.";
+    ok(r.status === 422 && r.body.mensagem === "O que é de 2026 não se lança aqui: lance a partir de 01/01/2027.", "na produção, o lançamento de 2026 não vale: 422", r.body);
+    const MANDE = "O que é de 2026 não se lança aqui: mande o repasse a partir de 01/01/2027.";
     r = await mandar(local, { vaiLevar: "0,00", ultimo: true });
     ok(r.status === 422 && r.body.mensagem === MANDE, "na produção, o repasse de hoje (o relatório vazio) não vale: 422", r.body);
     r = await mandar(geral, { congregacaoId: CENTRAL, vaiLevar: "0,00", ultimo: true });

@@ -31,7 +31,7 @@ const CARGOS_DA_GERAL = Object.freeze([
   ...[1, 2, 3].map((n) => cargo(`${n}º Titular do Conselho Fiscal`, "Conselho Fiscal", CONSELHO, `TITULAR_${n}`)),
   ...[1, 2, 3].map((n) => cargo(`${n}º Suplente do Conselho Fiscal`, "Suplente do Conselho Fiscal", CONSELHO, `SUPLENTE_${n}`))
 ]);
-// Os líderes GERAIS dos 8 departamentos e secretarias (#194, migração 508): também cargos da Geral, postos na mesma tela, por quem dá os acessos. Não são cadeira de
+// Os líderes GERAIS dos 8 departamentos e secretarias (#194, migração 530): também cargos da Geral, postos na mesma tela, por quem dá os acessos. Não são cadeira de
 // órgão nenhum, por isso ficam fora da lista de cima: não contam no acúmulo, no parente nem na sucessão. Os 8 têm um papel só, de nível DEPARTAMENTO, e a
 // concessão nasce presa ao departamento do cargo (`departamento`: a sigla em Departamentos).
 const PAPEL_DO_LIDER_GERAL = "Líder geral pela Estrutura";

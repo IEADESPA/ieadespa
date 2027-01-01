@@ -1,5 +1,5 @@
 // O consolidado e a lista dos relatórios dos departamentos: cada um vê o do seu departamento, no seu território; quem responde pela igreja toda vê os 8. Vale
-// concessão por concessão: a pessoa de dois cargos soma os dois alcances, e um não alarga o outro. (No SQL Server de verdade: e2e-508.)
+// concessão por concessão: a pessoa de dois cargos soma os dois alcances, e um não alarga o outro. (No SQL Server de verdade: e2e-530.)
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "segredo-de-teste-" + "x".repeat(30);
 let mockConsultas = [];
 const mockCongregacoes = [{ CongregacaoId: 1, Nome: "Central" }, { CongregacaoId: 2, Nome: "Vila" }];

@@ -6,7 +6,7 @@
 // - o relatório de Vila Nova em janeiro de 2027: os dízimos, a oferta de culto e a voluntária (com quantas folhas), o arrecadado nos repasses, as
 //   despesas (provisório: zero), o líquido, a parte da Geral, as folhas e as marcadas "mês posterior", os repasses, como fechou, o Conselho Fiscal
 //   (as notas travadas, o dia do fechamento, os votos, a prestação de contas);
-// - a lista (a área, a Geral, o Conselho Fiscal): a congregação que não fechou vai com fevereiro;
+// - a lista (a área, a Geral, o Conselho Fiscal): a congregação que não fechou vai com fevereiro, só depois que janeiro acaba (#328);
 // - o Conselho Fiscal vê todas as congregações e o caminho para pedir a reabertura do último mês fechado;
 // - a bateria de segurança: sem sessão 401; sem as permissões 403; a congregação só vê a dela (a de fora é o mesmo 404 da que não existe); o mês
 //   malformado 422; o método errado 405; o lixo (nunca 200 nem 500); a leitura não grava.
@@ -20,6 +20,7 @@ const HB = require(path.join(API, "FinBlocos/index.js"));
 const FDB = require(path.join(API, "shared/finFechamentoMesDb.js"));
 const R = require(path.join(API, "shared/finLancamentos.js"));
 const { getPool } = require(path.join(API, "shared/db.js"));
+const relogio = require("./relogio");
 
 const TESOUREIRO_GERAL = 1002, TESOUREIRA_LOCAL = 1003;
 const CENTRAL = 1, VILA_NOVA = 2;
@@ -27,7 +28,8 @@ const CF_ANA = 7900911, CF_PAULO = 7900912, CF_SERGIO = 7900913;
 const geral = GERAL(TESOUREIRO_GERAL, ["financeiro"]);
 const geralSemNada = GERAL(TESOUREIRO_GERAL, ["pessoas"]);
 const local = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Vila Nova E2E"]);
-const area = LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");
+const daArea = () => LIDER(TESOUREIRA_LOCAL, ["financeiro"], ["Central E2E", "Vila Nova E2E"], "AREA");   // no dia do relógio (a sessão vence)
+const area = daArea();
 const ana = LIDER(CF_ANA, ["conselho_fiscal"], ["Central E2E"]);
 const igual = (a, b) => a.status === b.status && JSON.stringify(a.body) === JSON.stringify(b.body);
 const ver = (token, query = {}) => GET(H, "", token, query);
@@ -69,7 +71,7 @@ async function repasse(congregacaoId, numero, { dizimos, culto = 0, voluntaria =
 (async () => {
   // até a 218 (o I3 do portão da #159): o relatório de hoje lê o mês refeito na reabertura
   console.log("== as migrações 207 a 219 e a 235 ==");
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicarMigracao(n);
 
   console.log("== o Conselho Fiscal e os blocos (dados de mentira) ==");
   const orgao = Number(await escalar(`SELECT TOP 1 OrgaoId FROM Orgaos WHERE Sigla = 'CONSELHO_FISCAL'`));
@@ -117,7 +119,10 @@ async function repasse(congregacaoId, numero, { dizimos, culto = 0, voluntaria =
   ok(vl.body.conselho.estado === "aberto" && vl.body.conselho.notas === 2 && vl.body.conselho.travadas === 0, "o Conselho Fiscal ainda não fechou janeiro (2 notas, nenhuma travada)", vl.body.conselho);
   const outra = await ver(local, { mes: "2027-01", congregacao: String(CENTRAL) });
   ok(outra.status === 404 && igual(outra, await ver(local, { mes: "2027-01", congregacao: "999999" })), "a congregação não vê a de outra (o mesmo 404 da que não existe)");
-  const va = await ver(area, { mes: "2027-01" });
+  // #328: com janeiro em curso, ninguém está atrasado; o roteiro escolhe o dia, para dar o mesmo em qualquer data
+  const emCurso = await relogio.em("2027-01-20T15:00:00Z", () => ver(daArea(), { mes: "2027-01" }));
+  ok(emCurso.status === 200 && emCurso.body.itens.every((x) => x.vaiCom === null) && !emCurso.body.numeros.vaiCom.length, "em 20/01, com janeiro em curso: ninguém vai com fevereiro", emCurso.body);
+  const va = await relogio.em("2027-02-17T15:00:00Z", () => ver(daArea(), { mes: "2027-01" }));
   ok(va.status === 200 && va.body.nivel === "area" && va.body.itens.length === 2, "a área vê a lista das 2 congregações dela", va.body && va.body.itens);
   const ce = va.body.itens.find((x) => x.id === CENTRAL), vni = va.body.itens.find((x) => x.id === VILA_NOVA);
   ok(ce.fechouEm === null && ce.vaiCom === "2027-02" && vni.fechouEm === "2027-02-01" && vni.parteGeral === 10800, "Central vai com fevereiro; Vila Nova fechou em 01/02", va.body.itens);

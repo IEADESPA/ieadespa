@@ -1,10 +1,10 @@
 // FASE 10, módulo 3 (Estrutura), r37-endereco e F10b (08/12/2026) — a rotina das 7h da Estrutura (api/EstruturaRotina, estrutura-rotina-interna): só
 // com o segredo da rotina; encerra os pontos de culto marcados para parar até hoje (o dia de Brasília) e aplica as mudanças de área e os fechamentos
-// marcados (r35-mudar), com a numeração que desce; a falha de um deixa o job vermelho (500), sem detalhe na resposta. Um passo que falha não segura o
+// marcados (r35-mudar); a falha de um deixa o job vermelho (500), sem detalhe na resposta. Um passo que falha não segura o
 // outro. O caminho no banco de verdade está nos roteiros e2e-413 e e2e-412-estrutura-mudancas (tools/e2e-localdb).
 jest.mock("../db", () => ({ getPool: jest.fn(async () => ({ fake: true })), sql: {} }));
 jest.mock("../estruturaIgrejasDb", () => ({ aplicarPontosEncerrados: jest.fn(async () => ({ encerrados: 2, falhas: 0 })) }));
-jest.mock("../estruturaMudancasDb", () => ({ aplicarMudancas: jest.fn(async () => ({ areas: 1, fechadas: 1, naoAplicadas: 0, desceram: 3, falhas: 0 })) }));
+jest.mock("../estruturaMudancasDb", () => ({ aplicarMudancas: jest.fn(async () => ({ areas: 1, fechadas: 1, naoAplicadas: 0, falhas: 0 })) }));
 // r36-agenda (08/12): a regra das ceias gerais estende as datas até o fim do ano que vem
 jest.mock("../estruturaCeiaRegraDb", () => ({ garantirCeias: jest.fn(async () => ({ geradas: 2 })) }));
 // o portão de 15/12 (I-5): a guarda de 5 anos dos termos de posse (r35-guardados: "Depois dos 5 anos, o termo se apaga")
@@ -17,7 +17,7 @@ const db = require("../estruturaIgrejasDb");
 const dbMud = require("../estruturaMudancasDb");
 const handler = require("../../EstruturaRotina/index.js");
 
-const MUD = { areas: 1, fechadas: 1, naoAplicadas: 0, desceram: 3, falhas: 0 };
+const MUD = { areas: 1, fechadas: 1, naoAplicadas: 0, falhas: 0 };
 const SEGREDO = "segredo-de-teste-da-rotina";
 async function chamar(headers = {}) {
   const context = { log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn(), info: jest.fn() }) };

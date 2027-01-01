@@ -180,7 +180,7 @@ async function carregarMinhasSolicitacoesEdicao() {
   solicitacoes.forEach(s => {
     s.campos.forEach((c, i) => {
       html += `<tr>
-        ${i === 0 ? `<td rowspan="${s.campos.length}">${new Date(s.dataSolicitacao).toLocaleDateString("pt-BR")}</td>` : ""}
+        ${i === 0 ? `<td rowspan="${s.campos.length}">${calData(s.dataSolicitacao)}</td>` : ""}
         <td>${escaparHtmlEbd(c.nomeCampo)}</td>
         <td>${escaparHtmlEbd(c.valorAnterior) || "-"}</td>
         <td>${escaparHtmlEbd(c.valorProposto)}</td>
@@ -280,10 +280,6 @@ function mostrarAbaSecretaria(aba) {
   if (aba === "expansao" && typeof carregarOpcoesExpansaoAcao === "function") carregarOpcoesExpansaoAcao();   // v9.2
 }
 function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-
-function alternarSidebar() {
-  document.getElementById("sidebar").classList.toggle("recolhido");
-}
 
 // vD.6 (07/10/2026) — gaveta do menu no celular (≤ 640 px): o ☰ do cabeçalho abre/fecha; escolher uma aba
 // ou tocar no fundo escurecido fecha. Só mexe em classes; a largura e a posição vêm do CSS (@media).

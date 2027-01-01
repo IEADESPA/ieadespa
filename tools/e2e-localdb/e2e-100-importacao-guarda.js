@@ -76,7 +76,7 @@ async function principal() {
     .map((c) => `[${c}] IS NOT NULL`).join(" OR ")}${estado === "FORA" ? " OR NumeroNovo = 1" : ""})`, { i: id, e: estado });
 
   console.log("== 0. as políticas da migração 186 ==");
-  ok(colunas.length === 28, "a tabela das linhas tem as 28 colunas da 185", colunas.length);
+  ok(colunas.length === 30, "a tabela das linhas tem as 28 colunas da 185 e as 2 da 513", colunas.length);
   const pol = await P(tok.geral());
   const achar = (cat) => (Array.isArray(pol.body) ? pol.body : []).find((p) => p.categoria === cat);
   const polPrevia = achar(CAT_PREVIA), polFora = achar(CAT_FORA);

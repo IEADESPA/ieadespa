@@ -8,6 +8,7 @@ const { obterTrava } = require("./financeiroSeguro");
 const { siglaNaTela } = require("./depRelatorios");
 const { nomeComTitulo, lerMotivo } = require("./estrutura");
 const daIdade = require("./departamentoDaIdade");
+const { criarDoDepartamento } = require("./finCentrosDb");
 
 const TIPOS = "(N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA')";
 const TRAVA = "departamentos-da-igreja";   // criar e mudar o nome (Catálogos), um de cada vez
@@ -148,8 +149,8 @@ async function criar(pool, visao, novo, hoje) {
         INSERT INTO EstruturaCargos (Nome, Nivel, Posicoes, Ordem, Cobrado, TermoModelo, DepartamentoId)
           SELECT ${NOME_DO_CARGO}, n.Nivel, 1, 100 + 10 * d.Numero, CASE WHEN n.Nivel = N'GERAL' THEN 1 ELSE 0 END, CASE WHEN n.Nivel = N'GERAL' THEN NULL ELSE N'OUTRAS' END, @id
           FROM Departamentos d CROSS JOIN (VALUES (N'CONGREGACAO'), (N'AREA'), (N'GERAL')) n(Nivel) WHERE d.DepartamentoId = @id;
-        INSERT INTO FinCentrosCusto (Codigo, Nome, Tipo, DepartamentoId) VALUES (CONCAT(N'DEP_', @id), @nome, CASE WHEN @tipo = N'DEPARTAMENTO' THEN 'DEPARTAMENTO' ELSE 'SECRETARIA' END, @id);
         SELECT @id AS id`)).recordset[0].id);
+    await criarDoDepartamento(pedir, id);
     let passaram = 0, n = novo.tipo === "DEPARTAMENTO" ? daIdade.LOTE : 0;
     while (n === daIdade.LOTE) { n = await daIdade.passarNaTransacao(t, hoje, { soPara: id, por: visao.membroId || null }); passaram += n; }
     await registrarAuditoriaNaTransacao(t, { tabela: "Departamentos", registroId: id, acao: "Criou departamento ou secretaria", usuarioId: visao.membroId || null, dadosDepois: { ...novo, passaram } });

@@ -1,4 +1,4 @@
-// Issue #194 (28/12/2026) — os relatórios dos departamentos PELO CARGO da Estrutura (migração 508): o módulo "deptos" do perfil vira a permissão dos
+// Issue #194 (28/12/2026) — os relatórios dos departamentos PELO CARGO da Estrutura (migração 530): o módulo "deptos" do perfil vira a permissão dos
 // relatórios, e o cargo de um departamento dá a concessão presa a ele. O dirigente vê os 8 da congregação; o líder local, só o dele. Nunca lista de nomes.
 const fs = require("fs");
 const path = require("path");
@@ -33,7 +33,7 @@ describe("a concessão do cargo de departamento", () => {
     expect(concessoes([linha({ AceitoEm: null })], ["Vila Nova"])).toEqual([]);
     expect(concessoes([linha({ EncerradoEm: "2027-02-01" })], ["Vila Nova"])).toEqual([]);
   });
-  test("a consulta só lê o departamento do cargo num banco que já tem a coluna (508)", async () => {
+  test("a consulta só lê o departamento do cargo num banco que já tem a coluna (530)", async () => {
     let q = "";
     const executor = { request: () => ({ input() { return this; }, query: async (t) => { q += t; return { recordset: [] }; } }) };
     await a.lerAcessoDoCargo(executor, 5, HOJE);
@@ -56,7 +56,7 @@ describe("quem cuida dos relatórios de uma congregação, pela Estrutura (os av
     expect(p.entradas).toEqual({ congs: "[7]" });
     for (const parte of ["t.AceitoEm IS NOT NULL", "em.EncerradoEm IS NULL", "m.Status = N''ATIVO''", "p.Modulo = N''deptos''"]) expect(p.q).toContain(parte);
   });
-  test("sem congregação, ou num banco sem a 508, ninguém", async () => {
+  test("sem congregação, ou num banco sem a 530, ninguém", async () => {
     const p = pedidoCom(undefined);
     expect(await donosDosRelatorios(p, [])).toEqual([]);
     expect(p.q).toBeUndefined();
@@ -94,11 +94,6 @@ describe("o líder GERAL de cada departamento: um cargo da Geral, preso ao depar
   test("sem os 90 dias de membro, nada", async () => {
     expect((await a.lerAcessoDoCargo(com([{ ...LIDER, DataAdmissao: "2027-02-20" }]), 5, HOJE)).concessoes).toEqual([]);
   });
-  test("a confirmação dos atos sensíveis é com a chave do aparelho, como em todo cargo da Geral", async () => {
-    const { concessoes: daGeral } = await a.lerAcessoDoCargo(com([LIDER]), 5, HOJE);
-    expect(auth.confirmarCom({ concessoes: daGeral })).toBe("CHAVE");
-    expect(auth.confirmarCom({ concessoes: concessoes([linha()], ["Vila Nova"]) })).toBe("SENHA");
-  });
   test("não é cadeira: a posse não passa pelas regras da Diretoria e do Conselho", async () => {
     const pedir = () => { throw new Error("não devia consultar as cadeiras"); };
     expect(await require("../diretoria").recusaDaCadeira(pedir, { cargo: "Líder geral da UMADESPA", membroId: 5, nome: "Lia", de: HOJE, ate: "2027-12-31" })).toBeNull();
@@ -116,9 +111,9 @@ describe("o líder GERAL de cada departamento: um cargo da Geral, preso ao depar
   });
 });
 
-test("a 508 cria os cargos dos 8 nos três níveis, e o papel do líder geral só com os relatórios", () => {
+test("a 530 cria os cargos dos 8 nos três níveis, e o papel do líder geral só com os relatórios", () => {
   const G = require("../cargosDaGeral");
-  const s = fs.readFileSync(path.join(__dirname, "../../../sql/migrations/508_departamentos_acesso_pelo_cargo.sql"), "utf8");
+  const s = fs.readFileSync(path.join(__dirname, "../../../sql/migrations/530_departamentos_acesso_pelo_cargo.sql"), "utf8");
   expect(s).toMatch(/\(N'CONGREGACAO', N' local da '\), \(N'AREA', N' de área da '\), \(N'GERAL', N' geral da '\)\) AS n/);
   for (const c of G.LIDERES_GERAIS) expect(s).toContain(`(N'${c.departamento}', N'${c.cargo.split(" geral da ")[1]}', `);
   expect(s).toContain(`SELECT N'${G.PAPEL_DO_LIDER_GERAL}', N'DEPARTAMENTO', N'relatorios_departamentais'`);

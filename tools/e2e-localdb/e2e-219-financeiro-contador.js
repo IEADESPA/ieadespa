@@ -70,7 +70,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
 (async () => {
   console.log("== as migrações 207 a 216 (a 216 duas vezes) ==");
   // e a 217 e a 218 (o I3 do portão da #159): o pacote de hoje lê os acertos da reabertura
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218, 219, 235, 236]) await aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 216, 217, 218, 219, 235, 236, 237]) await aplicarMigracao(n);
   ok(Number(await escalar(`SELECT COUNT(*) FROM sys.tables WHERE name IN ('FinContadorEscritorio', 'FinContadorEntregas')`)) === 2, "a 216: as 2 tabelas, e de novo sem erro");
 
   console.log("== o Conselho Fiscal (dados de mentira) ==");
@@ -90,7 +90,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   const depId = Number(await escalar(`SELECT TOP 1 CentroCustoId FROM FinCentrosCusto WHERE DepartamentoId IS NOT NULL ORDER BY CentroCustoId`)) || null;
   const movs = [await movimento(tesouroId, "SAIDA", -45.5, "2027-01-20", "Conta de luz da Sede E2E")];
   if (depId) movs.push(await movimento(depId, "ENTRADA", 30, "2027-01-15", "Culto da mocidade E2E", "OFERTA_CULTO"));
-  await movimento(tesouroId, "ABERTURA", 1000, "2027-01-01", "Saldo de abertura");
+  await movimento(tesouroId, "ABERTURA", 1000, "2027-01-01", "Saldo de abertura (31/12/2026)");   // o dado antigo: sai como "Saldo anterior" (#339)
 
   console.log("== a porta, o escopo e o lixo ==");
   ok((await ver(null)).status === 401, "sem sessão: 401");
@@ -145,12 +145,12 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   const pc = await ver(geral, { ano: "2027" }, "pacote");
   const texto = JSON.stringify(pc.body);
   ok(pc.status === 200 && pc.body.diario.filter((x) => x.tipo === "Repasse").length === 2 && pc.body.diario.some((x) => x.tipo === "Despesas congregacionais" && x.saida === 2500)
-    && pc.body.diario.some((x) => x.tipo === "Saída" && x.saida === 4550) && !pc.body.diario.some((x) => x.tipo === "Saldo de abertura"),
+    && pc.body.diario.some((x) => x.tipo === "Saída" && x.saida === 4550) && !pc.body.diario.some((x) => x.tipo === "Saldo anterior"),
     "o diário: os 2 repasses de Vila Nova, as despesas congregacionais e a saída; o saldo de abertura fica no razão", pc.body.diario);
   ok(!pc.body.diario.some((x) => x.onde === "Central E2E"), "A7: o repasse de Central (janeiro não fechou; conferido com fevereiro) fica fora do pacote até fevereiro fechar",
     pc.body.diario.filter((x) => x.onde === "Central E2E"));
   const tz = pc.body.razao.find((x) => x.centro === "Tesouro Geral");
-  ok(tz && tz.linhas[0].tipo === "Saldo de abertura" && tz.saldoFinal === tz.saldoInicial + 100000 - 4550, "o razão do Tesouro Geral: o saldo de abertura primeiro e o saldo final", tz);
+  ok(tz && tz.linhas[0].tipo === "Saldo anterior" && tz.linhas[0].historico === "Saldo anterior" && tz.saldoFinal === tz.saldoInicial + 100000 - 4550, "o razão do Tesouro Geral: o saldo de abertura primeiro e o saldo final", tz);
   ok(pc.body.balancetes.length === 1 && pc.body.balancetes[0].mes === "2027-01", "um balancete: janeiro");
   ok(!texto.includes("Fulano") && !texto.includes("Ana Lúcia") && !texto.includes(`"${TESOUREIRA_LOCAL}"`), "o pacote não tem nome de membro");
 
@@ -177,7 +177,7 @@ async function movimento(centro, tipo, valor, dia, descricao, extra = "") {
   // o nome de um departamento muda depois do mês fechado (#244): o mês continua fechado, com os mesmos números; só o nome na tela é o de hoje
   console.log("== o departamento muda de nome depois do mês fechado ==");
   {
-    for (const n of [220, 221, 222, 225, 226, 227, 228, 229, 233, 507, 508]) await aplicarMigracao(n);
+    for (const n of [220, 221, 222, 225, 226, 227, 228, 229, 233, 507, 530]) await aplicarMigracao(n);
     const DEPOIS = "União Renomeada E2E", d = await um(`SELECT d.DepartamentoId AS id, d.Nome AS nome FROM Departamentos d JOIN FinCentrosCusto f ON f.DepartamentoId = d.DepartamentoId WHERE f.CentroCustoId = ${depId}`);
     const doMes = async () => JSON.stringify([(await ver(geral, { ano: "2027" }, "resumo")).body, (await ver(geral, { ano: "2027" }, "pacote")).body, (await FDB.painel(pool, { nivel: "geral", eu: TESOUREIRO_GERAL, mes: "2027-01", hoje: "2027-02-17" }))]);
     const antesDoNome = await doMes();

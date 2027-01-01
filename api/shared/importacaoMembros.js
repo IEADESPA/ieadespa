@@ -7,6 +7,8 @@
 //  - "IEADESPA - GERAL" é um cadastro errado (o da matrícula 0). Entrava SEM congregação; desde 24/11/2026 (G3, decisão dele: sem congregação não há
 //    importação) a linha sem congregação (GERAL ou vazia) fica de fora, com o motivo, e a coluna da congregação é obrigatória;
 //  - o arrolamento NÃO vem: quem entra fica com "Arrolamento a completar" (sem voto) e a pendência ARROLAMENTO — isso é do banco (importacaoMembrosDb.js);
+//    (30/12/2026, #340) a planilha pode trazer a SITUAÇÃO: a linha que passa pelas regras de quem completa à mão (shared/arrolamento.js) entra já completa;
+//    a que não passa, a de situação desconhecida e a possível repetida entram a completar, com o que veio e o aviso. Sem a coluna, nada muda;
 //  - COLUNAS EXTRAS: reconhecidas pelo nome (sem acento, maiúscula ou pontuação), as desconhecidas ignoradas e mostradas; (23/11, a tela r27) a Secretaria
 //    Geral pode trocar o campo de cada coluna, ou "não usar" (a escolha vem na prévia e é conferida aqui: mapearColunas);
 //  - (22/11/2026) UMA VEZ SÓ, sem tela de diferenças. A matrícula do sistema pago é mantida; a repetida no arquivo ou zerada (vazia, que não é número)
@@ -21,6 +23,9 @@
 const ficha = require("./fichaMembro");
 const pre = require("./preCadastro");
 const dadosUnicos = require("./dadosUnicos");
+const arrolamento = require("./arrolamento");
+const territorio = require("./territorio");
+const { nomeSemNumero, numeroDaCongregacao, semMarcaDeSaida } = require("./estruturaIgrejas");
 
 const LIMITE_TEXTO = 8 * 1024 * 1024;   // 8 milhões de letras (o arquivo real tem uns 5 mil membros: ~1 milhão)
 const LIMITE_LINHAS = 20000;
@@ -99,10 +104,18 @@ const COLUNAS = Object.freeze([
   { campo: "mae", rotulo: "Mãe", nomes: ["MAE", "NOME DA MAE", "FILIACAO MAE"], padrao: true },
   { campo: "pai", rotulo: "Pai", nomes: ["PAI", "NOME DO PAI", "FILIACAO PAI"], padrao: true },
   { campo: "cpf", rotulo: "CPF", nomes: ["CPF", "N CPF", "NUMERO DO CPF"], padrao: true },
+  { campo: "situacao", rotulo: "Situação", nomes: ["SITUACAO", "SITUACAO DO MEMBRO", "SITUACAO DA PESSOA"] },
   { campo: "admissao", rotulo: "Data de entrada", nomes: ["ADMISSAO", "DATA DE ADMISSAO", "DATA ADMISSAO", "MEMBRO DESDE", "DATA DE ENTRADA", "DATA DO ARROLAMENTO", "DATA DE ARROLAMENTO"] },
   { campo: "formaAdmissao", rotulo: "Forma de entrada", nomes: ["FORMA DE ADMISSAO", "TIPO DE ADMISSAO", "FORMA DE ENTRADA", "TIPO DE ARROLAMENTO", "FORMA DE ARROLAMENTO", "ARROLAMENTO"] },
   { campo: "batismo", rotulo: "Batismo nas águas", nomes: ["BATISMO", "DATA DE BATISMO", "DATA DO BATISMO", "DATA BATISMO", "BATISMO NAS AGUAS"] },
-  { campo: "escolaridade", rotulo: "Escolaridade", nomes: ["ESCOLARIDADE", "GRAU DE INSTRUCAO", "INSTRUCAO"] }
+  { campo: "escolaridade", rotulo: "Escolaridade", nomes: ["ESCOLARIDADE", "GRAU DE INSTRUCAO", "INSTRUCAO"] },
+  { campo: "rua", rotulo: "Rua", nomes: ["RUA", "LOGRADOURO", "ENDERECO"] },
+  { campo: "numeroCasa", rotulo: "Número da casa", nomes: ["NUMERO", "NUMERO DA CASA"] },
+  { campo: "complemento", rotulo: "Complemento", nomes: ["COMPLEMENTO"] },
+  { campo: "bairro", rotulo: "Bairro", nomes: ["BAIRRO"] },
+  { campo: "cidade", rotulo: "Cidade", nomes: ["CIDADE", "MUNICIPIO"] },
+  { campo: "uf", rotulo: "UF", nomes: ["UF", "ESTADO"] },
+  { campo: "cep", rotulo: "CEP", nomes: ["CEP"] }
 ]);
 const CAMPO_POR_NOME = new Map(COLUNAS.flatMap((c) => c.nomes.map((n) => [n, c])));
 const CAMPO_POR_CODIGO = new Map(COLUNAS.map((c) => [c.campo, c]));
@@ -195,6 +208,28 @@ function lerFormaAdmissao(v) {
   return false;
 }
 
+// O endereço em linhas (#340), pelas regras da ficha (shared/territorio.js), uma parte de cada vez: a que não serve sai sozinha. O bairro vem por último, porque
+// a regra pede a cidade e a UF com ele. Devolve { endereco (null: nenhuma parte), faltou }.
+const PARTES_ENDERECO = [["logradouro", "rua"], ["numero", "numeroCasa"], ["complemento", "complemento"], ["cidade", "cidade"], ["uf", "uf"], ["cep", "cep"], ["bairroTexto", "bairro"]];
+function lerEndereco(cel) {
+  const partes = {};
+  let faltou = false;
+  for (const [parte, coluna] of PARTES_ENDERECO) {
+    const v = cel(coluna);
+    if (!v) continue;
+    const r = territorio.validarEnderecoPartes({ [parte]: v, ...(parte === "bairroTexto" ? { cidade: partes.cidade, uf: partes.uf } : {}) });
+    if (r.valido) partes[parte] = r.partes[parte]; else faltou = true;
+  }
+  return { endereco: Object.keys(partes).length ? partes : null, faltou };
+}
+
+// A situação (#340): em comunhão, sem comunhão ou congregado. Vazia -> null; desconhecida -> false.
+function lerSituacao(v) {
+  const k = chave(v);
+  if (!k) return null;
+  return arrolamento.SITUACOES.find((s) => chave(s) === k) || false;
+}
+
 // A escolaridade, pelo rótulo ("Médio completo") ou pelo código ("MEDIO_COMPLETO"). Vazio -> null; desconhecida -> false.
 const ESCOLARIDADE_POR_CHAVE = new Map(ficha.ESCOLARIDADES.flatMap((e) => [[chave(e.rotulo), e.codigo], [chave(e.codigo), e.codigo]]));
 function lerEscolaridade(v) {
@@ -239,13 +274,44 @@ function chaveDaIgreja(v) {
   return chave(t.replace(PREFIXO_IGREJA, ""));
 }
 
+// #333 (30/12/2026): quando uma congregação sai, as outras descem um número, e a planilha pode ser de antes ("13 - Peniel", hoje "12 - Peniel"). A
+// congregação se acha pelo NOME, sem o número; o número sozinho nunca decide.
+const NUMERO_NA_FRENTE = /^\s*(?:n[ºo°.]*\s*)?(\d{1,4})\s*[-–—.:)]+\s*(?=\S)/i;
+const SO_NUMERO = /^(?:(?:N|NO|NUMERO|CONGREGACAO|IGREJA) )*\d{1,4}$/;
+/** -> { achada } | { problema }, e o que a prévia conta: outroNumero (o número escrito não é o de hoje), mesmoNome (há outra, que já saiu, com esse nome) */
+function acharCongregacao(congregacoes, v) {
+  const inteira = chaveDaIgreja(v);
+  if (!inteira || inteira === "GERAL") return { problema: "SEM_CONGREGACAO" };
+  const bruto = String(v).trim().replace(PREFIXO_IGREJA, "");
+  const das = (k) => (congregacoes && congregacoes.get(k)) || [];
+  const semTraco = /^(?:NO? )?(\d{1,4}) (?=.)/.exec(inteira);
+  let todas = das(chave(bruto.replace(NUMERO_NA_FRENTE, "")));
+  let numero = (NUMERO_NA_FRENTE.exec(bruto) || [])[1];
+  if (/^\d+$/.test(inteira) || (!todas.length && SO_NUMERO.test(inteira))) return { problema: "CONGREGACAO_SO_NUMERO" };
+  if (!todas.length && semTraco) { todas = das(inteira.slice(semTraco[0].length)); numero = semTraco[1]; }
+  if (!todas.length) return { problema: "CONGREGACAO_NAO_ENCONTRADA" };
+  // o mesmo nome numa aberta e numa que saiu: vale a aberta. Duas abertas: só o nome inteiro desempata, e só se a numeração nunca mudou
+  let abertas = todas.filter((c) => c.ativa && !c.excluida);
+  if (abertas.length > 1 && (!numero || !congregacoes.numeracaoMudou)) {
+    const iguais = abertas.filter((c) => chave(c.nome) === inteira);
+    if (iguais.length === 1) abertas = iguais;
+  }
+  if (abertas.length > 1) return { problema: "CONGREGACAO_AMBIGUA" };
+  if (!abertas.length) return { problema: todas.some((c) => c.excluida) ? "CONGREGACAO_EXCLUIDA" : "CONGREGACAO_INATIVA" };
+  const achada = abertas[0];
+  return { achada, outroNumero: !!numero && achada.numero != null && Number(numero) !== achada.numero, mesmoNome: todas.some((c) => !c.ativa || c.excluida) };
+}
+
 // ------------------------------------------------------------------ os motivos (o que a tela e a lista para baixar mostram)
 const PROBLEMAS = Object.freeze({
   SEM_NOME: "Sem nome",
   NOME_INVALIDO: "O nome tem caracteres que não podem ser usados ou passa de 200 letras",
   CONGREGACAO_NAO_ENCONTRADA: "A congregação não existe no sistema (confira o nome)",
   CONGREGACAO_INATIVA: "A congregação está desativada no sistema",
-  CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome",
+  // #333 (30/12/2026): a congregação que a Geral excluiu não recebe ninguém
+  CONGREGACAO_EXCLUIDA: "A congregação foi excluída do sistema: corrija a congregação na planilha",
+  CONGREGACAO_AMBIGUA: "Duas congregações do sistema têm esse nome, e o número não basta para saber qual é: mude o nome de uma delas no sistema e na planilha",
+  CONGREGACAO_SO_NUMERO: "A planilha só traz o número da congregação, e a numeração pode ter mudado: escreva o nome",
   SEM_CONGREGACAO: "Sem congregação (no arquivo: GERAL ou vazio): fica de fora. Ponha a congregação na planilha e faça a prévia de novo, ou continue sem esta linha",
   COLUNAS_A_MAIS: "A linha tem mais colunas que o cabeçalho (um ';' no meio de um nome?)",
   MATRICULA_JA_EXISTE: "A matrícula já é de uma ficha do sistema: fica de fora (essa ficha se completa à mão)",
@@ -298,6 +364,11 @@ const AVISOS = Object.freeze({
   ADMISSAO_INVALIDA: "Data de entrada inválida: entra sem ela",
   FORMA_ADMISSAO_DESCONHECIDA: "Forma de entrada não reconhecida: entra sem ela",
   BATISMO_INVALIDO: "Data de batismo inválida: entra sem ela",
+  ENDERECO_EM_PARTE: "Uma parte do endereço não serviu e não entra (o CEP tem 8 números, a UF é a sigla, e o bairro pede a cidade e a UF); o resto entra",
+  SITUACAO_DESCONHECIDA: "Situação não reconhecida: entra em “Arrolamento a completar”",
+  SITUACAO_INCOMPLETA: "A situação veio, mas a forma ou a data de entrada não serve para ela (o membro precisa das duas; o congregado, de nenhuma): entra em "
+    + "“Arrolamento a completar”, com o que veio",
+  SITUACAO_REPETIDA: "Possível ficha repetida: entra em “Arrolamento a completar”, mesmo com a situação na planilha",
   ESCOLARIDADE_DESCONHECIDA: "Escolaridade não reconhecida: entra sem ela"
 });
 const textoDe = (codigo) => PROBLEMAS[codigo] || AVISOS[codigo] || codigo;
@@ -321,15 +392,9 @@ function lerLinha(celulas, mapa, { congregacoes, hojeISO, colunasCabecalho }) {
 
   dados.igrejaArquivo = cel("igreja").slice(0, 150) || null;
   dados.congregacaoId = null;
-  const k = chaveDaIgreja(cel("igreja"));
-  if (!k || k === "GERAL") problemas.push("SEM_CONGREGACAO");
-  else {
-    const achadas = (congregacoes && congregacoes.get(k)) || [];
-    if (!achadas.length) problemas.push("CONGREGACAO_NAO_ENCONTRADA");
-    else if (achadas.length > 1) problemas.push("CONGREGACAO_AMBIGUA");
-    else if (!achadas[0].ativa) problemas.push("CONGREGACAO_INATIVA");
-    else dados.congregacaoId = achadas[0].congregacaoId;
-  }
+  const cong = acharCongregacao(congregacoes, cel("igreja"));
+  if (cong.problema) problemas.push(cong.problema);
+  else dados.congregacaoId = cong.achada.congregacaoId;
 
   const valor = (lido, aviso) => { if (lido === false) { avisos.push(aviso); return null; } return lido; };
   dados.sexo = valor(lerSexo(cel("sexo")), "SEXO_DESCONHECIDO");
@@ -347,8 +412,18 @@ function lerLinha(celulas, mapa, { congregacoes, hojeISO, colunasCabecalho }) {
   dados.formaAdmissao = valor(lerFormaAdmissao(cel("formaAdmissao")), "FORMA_ADMISSAO_DESCONHECIDA");
   dados.dataBatismo = valor(lerData(cel("batismo"), hojeISO), "BATISMO_INVALIDO");
   dados.escolaridade = valor(lerEscolaridade(cel("escolaridade")), "ESCOLARIDADE_DESCONHECIDA");
+  const end = lerEndereco(cel);
+  dados.endereco = end.endereco;
+  if (end.faltou) avisos.push("ENDERECO_EM_PARTE");
+  dados.situacao = valor(lerSituacao(cel("situacao")), "SITUACAO_DESCONHECIDA");
+  if (dados.situacao) {
+    // a mesma regra de quem completa à mão; a célula que não deu para ler vai como veio, para não passar por vazia (o congregado com uma data ilegível)
+    const certa = arrolamento.validarCompletar({ situacao: dados.situacao, formaAdmissao: dados.formaAdmissao || cel("formaAdmissao"), dataAdmissao: dados.dataAdmissao || cel("admissao") },
+      { hoje: hojeISO, nascimento: dados.dataNascimento });
+    if (!certa.ok) dados.situacao = valor(false, "SITUACAO_INCOMPLETA");
+  }
 
-  return { dados, matricula, problemas, avisos };
+  return { dados, matricula, problemas, avisos, ...(cong.outroNumero ? { outroNumero: true } : {}), ...(cong.mesmoNome ? { mesmoNome: true } : {}) };
 }
 
 // ------------------------------------------------------------------ o arquivo inteiro (sem o banco)
@@ -494,6 +569,10 @@ function classificar(linhas, { fichasPorMatricula = new Map(), fichasPorCpf = ne
   };
   semContatoRepetido("email", dadosUnicos.chaveEmail, fichasPorEmail, "EMAIL_EM_OUTRA_FICHA", "EMAIL_REPETIDO_NO_ARQUIVO");
   semContatoRepetido("telefone", dadosUnicos.chaveTelefone, fichasPorTelefone, "CELULAR_EM_OUTRA_FICHA", "CELULAR_REPETIDO_NO_ARQUIVO");
+  // #340: a possível repetida nunca entra completa (duas fichas da mesma pessoa em comunhão votariam duas vezes): a secretaria confere antes
+  for (const l of linhas) {
+    if (l.dados.situacao && (l.repetidaLinha != null || l.repetidaMembro != null)) { l.dados.situacao = null; l.avisos.push("SITUACAO_REPETIDA"); }
+  }
   return linhas;
 }
 // A chave do nome: sem acento nem maiúscula, com os espaços juntos (a mesma comparação da coluna NomeChave da migração 190 e da tela Fichas repetidas).
@@ -603,6 +682,31 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
   if (naoAchadas.size) {
     avisosGerais.push({ codigo: "CONGREGACOES_NAO_ENCONTRADAS", texto: `${naoAchadas.size === 1 ? "Uma congregação do arquivo não foi achada" : `${naoAchadas.size} congregações do arquivo não foram achadas`} no sistema: essas pessoas ficam de fora até o nome bater (confira o nome no sistema ou no arquivo e faça a prévia de novo).` });
   }
+  // quem está numa congregação excluída (#333): fica de fora, com o aviso
+  const naExcluida = conta((l) => l.problemas.includes("CONGREGACAO_EXCLUIDA"));
+  if (naExcluida) {
+    avisosGerais.push({ codigo: "CONGREGACAO_EXCLUIDA", texto: (naExcluida === 1
+      ? "1 pessoa está numa congregação que foi excluída do sistema e fica de fora"
+      : `${naExcluida.toLocaleString("pt-BR")} pessoas estão em congregação que foi excluída do sistema e ficam de fora`)
+      + ": corrija a congregação na planilha e faça a prévia de novo." });
+  }
+  // o número da planilha e a numeração de hoje (#333): só o número fica de fora; o número diferente e o nome que também é de uma que saiu entram, com o aviso
+  const pessoas = (n, um, varias) => (n === 1 ? `1 pessoa ${um}` : `${n.toLocaleString("pt-BR")} pessoas ${varias}`);
+  const soNumero = conta((l) => l.problemas.includes("CONGREGACAO_SO_NUMERO"));
+  if (soNumero) {
+    avisosGerais.push({ codigo: "CONGREGACAO_SO_NUMERO", texto: pessoas(soNumero, "está só com o número da congregação e fica de fora", "estão só com o número da congregação e ficam de fora")
+      + ": a numeração pode ter mudado. Escreva o nome da congregação na planilha e faça a prévia de novo." });
+  }
+  const outroNumero = conta((l) => l.acao === "NOVA" && l.outroNumero);
+  if (outroNumero) {
+    avisosGerais.push({ codigo: "CONGREGACAO_OUTRO_NUMERO", texto: pessoas(outroNumero, "está com um número de congregação diferente do de hoje e entra", "estão com um número de congregação diferente do de hoje e entram")
+      + " pelo nome da congregação: o número da planilha não vale." });
+  }
+  const mesmoNome = conta((l) => l.acao === "NOVA" && l.mesmoNome);
+  if (mesmoNome) {
+    avisosGerais.push({ codigo: "CONGREGACAO_MESMO_NOME", texto: pessoas(mesmoNome, "está", "estão") + " numa congregação que tem o mesmo nome de outra já excluída ou fechada: "
+      + (mesmoNome === 1 ? "entra" : "entram") + " na que está aberta. Confira se é essa mesmo." });
+  }
   // as linhas sem congregação (G3): ficam de fora; a Geral corrige a planilha ou continua sem elas
   const semCong = conta((l) => l.problemas.includes("SEM_CONGREGACAO"));
   if (semCong) {
@@ -624,7 +728,11 @@ function resumir(prep, { maiorMatriculaSistema = 0 } = {}) {
       + "celular ou o e-mail, que já são de outra pessoa (a família que divide o número): o celular e o e-mail não repetem entre as fichas. A secretaria completa depois." });
   }
   const ehRepetida = (l) => l.repetidaLinha != null || l.repetidaMembro != null;
+  const naSituacao = (s) => conta((l) => l.acao === "NOVA" && l.dados.situacao === s);
   return {
+    // #340: só quando a planilha traz a coluna da situação
+    ...(prep.colunas && prep.colunas.lista.some((c) => c.campo === "situacao")
+      ? { situacoes: { emComunhao: naSituacao("EM_COMUNHAO"), semComunhao: naSituacao("SEM_COMUNHAO"), congregados: naSituacao("CONGREGADO"), aCompletar: naSituacao(null) } } : {}),
     nomeRepetido,
     contatoRepetido,
     total: ls.length,
@@ -678,18 +786,21 @@ function csvDaLista(itens) {
   return "﻿" + [cab.join(";"), ...linhas].join("\r\n") + "\r\n";
 }
 
-// Para o mapa das congregações: Map(chave do nome -> [{ congregacaoId, nome, ativa }]) a partir das linhas do banco.
-function mapaDeCongregacoes(lista) {
+// Para o mapa das congregações: Map(chave do nome SEM o número -> [{ congregacaoId, nome, ativa, excluida, numero }]) a partir das linhas do banco.
+// `numeracaoMudou`: alguma já saiu, e as outras desceram (também se vê por haver uma fechada ou excluída na lista)
+function mapaDeCongregacoes(lista, { numeracaoMudou = false } = {}) {
   const m = new Map();
+  m.numeracaoMudou = numeracaoMudou || (lista || []).some((c) => c.excluida || !c.ativa);
   for (const c of lista || []) {
-    const k = chave(c.nome);
+    const k = chave(nomeSemNumero(semMarcaDeSaida(c.nome)));
     if (!k) continue;
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1 });
+    m.get(k).push({ congregacaoId: Number(c.congregacaoId), nome: c.nome, ativa: c.ativa === true || c.ativa === 1, excluida: !!c.excluida,
+      numero: numeroDaCongregacao(c) });
   }
   return m;
 }
 
 module.exports = { LIMITE_TEXTO, LIMITE_LINHAS, SALTO_MATRICULA, COLUNAS, CAMPOS, PROBLEMAS, AVISOS, semDadoPessoal, chave, chaveNome, casarResto, resumoDoResto, lerCsv, mapearColunas, lerData, lerSexo, lerEstadoCivil,
-  lerFormaAdmissao, lerEscolaridade, lerCpf, lerCelular, lerMatricula, chaveDaIgreja, lerLinha, prepararArquivo, mesmaPessoa, classificar, resumir, linhaParaLista,
+  lerFormaAdmissao, lerSituacao, lerEndereco, lerEscolaridade, lerCpf, lerCelular, lerMatricula, chaveDaIgreja, lerLinha, prepararArquivo, mesmaPessoa, classificar, resumir, linhaParaLista,
   csvDaLista, mapaDeCongregacoes, textoDe };

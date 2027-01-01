@@ -11,7 +11,7 @@ const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, 
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "nomeDoMes", "NomeDoMes"];
 const NOMES = ["subDoAno", "tituloDoAno", "marcosDoAno", "barraDoMes", "ITENS_DO_PACOTE", "subDoPacote", "etiquetaDoPacote", "textoDoEscritorio", "linhasDoAnoPassado",
-  "botaoMandar", "subDoResumo", "ABAS_DO_RESUMO", "abaAindaNao", "subDaDemonstracao", "tituloDoResultadoCelular", "totalDoResultado", "AVISO_DO_RESUMO",
+  "botaoMandar", "subDoResumo", "ABAS_DO_RESUMO", "abaAindaNao", "subDaDemonstracao", "tituloDoResultadoCelular", "totalDoResultado", "linhaDoSaldoAnterior", "AVISO_DO_RESUMO",
   "planilhaDoPacote", "nomeDaPlanilha", "mandadoTexto", "notaDosRefeitos"];
 
 function carregar() {
@@ -126,6 +126,9 @@ describe("a Tesouraria Geral: o resumo que abre ao mandar (perfil resumo)", () =
   });
   test("o total: superávit ou déficit do período", () => {
     expect(json(T.totalDoResultado(RESULTADO))).toEqual({ rotulo: "Superávit do período", valor: "R$ 44.003,00" });
+    // #339: o saldo anterior à parte do superávit; sem ele, a linha não aparece
+    expect(json(T.linhaDoSaldoAnterior({ ...RESULTADO, saldoAnterior: 85000 }))).toEqual({ rotulo: "Saldo anterior (não é receita)", valor: 85000 });
+    expect([T.linhaDoSaldoAnterior({ ...RESULTADO, saldoAnterior: 0 }), T.linhaDoSaldoAnterior(RESULTADO)]).toEqual([null, null]);
     expect(json(T.totalDoResultado({ ...RESULTADO, superavit: -12345 }))).toEqual({ rotulo: "Déficit do período", valor: "R$ 123,45" });
   });
   test("o aviso do que fica fora do pacote", () => {
@@ -138,7 +141,7 @@ describe("a planilha do pacote (o regime de caixa, sem nome de membro)", () => {
   const P = { ...RESUMO, ateMes: 1, mesesDoPacote: ["2027-01"], hoje: "2027-02-20",
     diario: [{ dia: "2027-01-11", tipo: "Repasse", historico: "Repasse nº 1 de Vila Nova (01/01 a 10/01), recibo 0512", onde: "Vila Nova", entrada: 584000, saida: 0, entreCentros: 0 },
       { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", onde: "Tesouro Geral", entrada: 0, saida: 4550, entreCentros: 0 }],
-    razao: [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: 95450, linhas: [{ dia: "2027-01-01", tipo: "Saldo de abertura", historico: "Saldo de abertura", valor: 100000, saldo: 100000 },
+    razao: [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: 95450, linhas: [{ dia: "2027-01-01", tipo: "Saldo anterior", historico: "Saldo anterior", valor: 100000, saldo: 100000 },
       { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", valor: -4550, saldo: 95450 }] }],
     balancetes: [{ mes: "2027-01", resultado: RESULTADO, saldos: [{ centro: "Tesouro Geral", saldo: 95450 }] }] };
   test("o nome do arquivo: o ano e até que mês", () => {
@@ -164,7 +167,7 @@ describe("a planilha do pacote (o regime de caixa, sem nome de membro)", () => {
     expect(di[2][5]).toBe(45.5);
     const rz = abas[3].linhas;
     expect(rz).toContainEqual(["Tesouro Geral", "", "Saldo antes do ano", "", 0]);
-    expect(rz).toContainEqual(["01/01/2027", "Saldo de abertura", "Saldo de abertura", 1000, 1000]);
+    expect(rz).toContainEqual(["01/01/2027", "Saldo anterior", "Saldo anterior", 1000, 1000]);
     expect(rz).toContainEqual(["", "", "Saldo final", "", 954.5]);
     const bal = abas[4].linhas;
     expect(bal).toContainEqual(["Balancete de janeiro de 2027"]);

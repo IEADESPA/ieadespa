@@ -9,6 +9,7 @@ jest.mock("../db", () => ({
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 
 const auth = require("../auth");
+const { ordemPorNumero } = require("../ordemCongregacoes");
 const handler = require("../../GestaoCatalogos/index.js");
 
 const COM_LOGIN = ["situacoes", "statuses", "departamentos", "areas", "regioes", "quadrantes", "distritos", "extensoes", "congregacoes", "tiposConsagracao", "orgaosLocais", "cargosMinisteriais", "prazos", "tiposVinculoFamiliar", "categoriasEntrada"];
@@ -31,6 +32,11 @@ describe("LEITURA", () => {
     const r = await chamar(c);
     expect(r.status).toBe(401);
     expect(mockConsultas).toHaveLength(0);
+  });
+  // a #332: as telas antigas (Saídas, fundo fixo e outras) mostram a lista como ela chega
+  test.each([["congregacoes", "Congregacoes"], ["areas", "Areas"]])("%s: na ordem do número (1, 2, 3 ... 40)", async (c, tabela) => {
+    expect((await chamar(c, { tk: MEMBRO() })).status).toBe(200);
+    expect(mockConsultas.find((s) => s.startsWith(`SELECT * FROM ${tabela}`))).toContain(` ORDER BY ${ordemPorNumero(tabela)}`);
   });
   test("token forjado e sessão de PIN provisório também são recusados", async () => {
     expect((await chamar("congregacoes", { tk: "lixo.lixo" })).status).toBe(401);

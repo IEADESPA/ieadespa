@@ -2,7 +2,7 @@
      aprovada: rodada 37, "r37-contribuicoes", opção 1 (o "Meus dízimos" da r22 cresce; janeiro fechado, fevereiro aberto e a página do Pix).
      - O título, "o que a tesouraria lançou no seu nome · só você vê · hoje", e os números: o ano, os recibos, os Pix esperando (o celular, os 2 primeiros).
      - À esquerda, "2027, mês a mês" (cada mês com os recibos, aberto ou fechado pelo Conselho Fiscal, e o total; tocar escolhe o mês), "Informar um
-       dízimo dado por Pix" e a nota da oferta de culto. À direita, "Os recibos de <mês>": cada recibo (o dia, o número, o bloco e, no notebook, a nota)
+       dízimo dado por Pix" e a nota da oferta de culto. À direita, "Os recibos de <mês>": cada recibo (o dia, o número e, no notebook, a nota)
        e o Pix esperando o recibo; embaixo, se o mês está fechado ou aberto.
      - A página do Pix: o formulário do r22 (FormPix) e cada Pix que a tesouraria não confirmou, com o motivo.
      - Começa em 01/01/2027 (decisão de 08/12): antes disso, a lista diz quando começa.
@@ -132,14 +132,14 @@
         <div class="tits"><h1>Minhas contribuições · o dízimo por Pix</h1><p>{subtituloDoPix(dados.hoje)}</p></div>
         <button type="button" class="voltar" onclick={() => onpagina("lista")}><Icone nome="voltar" tam={17} traco={2} />Voltar</button>
       </header>
-      <div class="dois pix">
-        <FormPix {celular} conta={dados.conta} oninformado={carregar} />
-        {#if dados.naoConfirmados.length}<div class="col">{@render naoConfirmados(dados)}</div>{/if}
-      </div>
     {:else}
       {@render naoConfirmados(dados)}
-      <FormPix {celular} conta={dados.conta} oninformado={carregar} />
     {/if}
+    <!-- o formulário fica num lugar só, nos dois desenhos: trocar de desenho não o monta de novo, e o que se digitou fica (#319) -->
+    <div class={celular ? "solto" : "dois pix"}>
+      <FormPix {celular} conta={dados.conta} oninformado={carregar} />
+      {#if !celular && dados.naoConfirmados.length}<div class="col">{@render naoConfirmados(dados)}</div>{/if}
+    </div>
   {:else if celular}
     {@render numeros(dados)}
     {@render recibos(dados)}
@@ -174,6 +174,7 @@
   .numero .rot { font-size: 12px; color: var(--sv-suave); }
   .numero strong { font-size: 18px; font-weight: 800; color: var(--sv-titulo); }
   .numero .sub { font-size: 11.5px; color: var(--sv-suave); }
+  .solto { display: contents; }
   .dois { display: grid; gap: 14px; align-items: start; }
   .dois.lista { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
   .dois.pix { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }

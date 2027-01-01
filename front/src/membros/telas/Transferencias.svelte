@@ -2,7 +2,7 @@
 <script lang="ts">
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
-  import { haQuanto, dataBr } from "../../comum/formato";
+  import { haQuanto, dataBr, diaBrasilia } from "../../comum/formato";
   import Cabecalho from "../../comum/Cabecalho.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Avatar from "../../comum/Avatar.svelte";
@@ -88,7 +88,7 @@
             <span><strong>{t.pessoaNome}</strong><small class="sv-num">{t.membroId} · {pedidoPor(t)}</small></span>
           </button>
           <span class="rota">{lado(t.origemNome, t.origemAreaNome)} → {t.destinoNome}</span>
-          <span class="quando">{abaVista === "concluidos" ? dataBr(t.decididoEm ?? t.canceladoEm ?? null) : haQuanto(t.pedidoEm)}</span>
+          <span class="quando">{abaVista === "concluidos" ? dataBr(diaBrasilia(t.decididoEm ?? t.canceladoEm)) : haQuanto(t.pedidoEm)}</span>
           <div class="acoes">
             {#if t.podeDecidir}
               {#if recusando === t.transferenciaId}

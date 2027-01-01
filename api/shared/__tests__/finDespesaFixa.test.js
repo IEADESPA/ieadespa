@@ -153,13 +153,14 @@ describe("as condições do dinheiro nas consultas: cada uma desfeita tem de ser
   const { DatabaseSync } = require("node:sqlite");
   const RDB = require("../finRepassesDb");
   const RTDB = require("../finRateioDb");
+  const { ordemPorNumero } = require("../ordemCongregacoes");
   let banco;
   const pedido = () => {
     const valores = {};
     const p = {
       input: (nome, tipo, valor) => { valores[nome] = valor instanceof Date ? valor.toISOString() : valor; return p; },
       query: async (texto) => {
-        const recordsets = texto.replace(/\bN'/g, "'").replace(/\bISNULL\(/g, "IFNULL(").replace(/\bTOP (\(@n\)|1)/g, "").split(";").filter((x) => x.trim())
+        const recordsets = texto.replaceAll(ordemPorNumero("cg"), "cg.Numero, cg.Nome").replace(/\bN'/g, "'").replace(/\bISNULL\(/g, "IFNULL(").replace(/\bTOP (\(@n\)|1)/g, "").split(";").filter((x) => x.trim())
           .map((x) => banco.prepare(x).all(Object.fromEntries(Object.entries(valores).filter(([nome]) => new RegExp(`@${nome}\\b`).test(x)))));
         return { recordsets, recordset: recordsets[0] };
       }
@@ -171,7 +172,7 @@ describe("as condições do dinheiro nas consultas: cada uma desfeita tem de ser
     banco.exec(`
       CREATE TABLE FinDespesas (DespesaId, CongregacaoId, Situacao, Jeito, Mes, PagoDia, Valor);
       CREATE TABLE FinDespesasCobertas (DespesaId, Valor);
-      CREATE TABLE Congregacoes (CongregacaoId, Nome, Ativa);
+      CREATE TABLE Congregacoes (CongregacaoId, Nome, Ativa, Numero);
       CREATE TABLE FinRepasses (RepasseId, CongregacaoId, Mes, Numero, De, Ate, Dizimos, OfertaCulto, OfertaVoluntaria, Fixas, Situacao, AceitoEm, ReciboAno, ReciboNumero);
       CREATE TABLE FinRateioRepasses (RepasseId, EstornadoEm);
       CREATE TABLE FinRateios (RateioId);
@@ -189,7 +190,7 @@ describe("as condições do dinheiro nas consultas: cada uma desfeita tem de ser
   });
   test("o rateio conta o repasse e os de antes já sem a fixa: o centavo certo, e o repasse que a fixa consumiu inteiro não aparece", async () => {
     // 2.000,00 − 900,01 = 1.099,99 (a Geral 659,99); com 1.000,02, o mês soma 2.100,01 (a Geral 1.260,01): o 2º leva 600,02. Sem tirar a fixa dos de antes, 600,01
-    banco.exec(`INSERT INTO Congregacoes VALUES (2, 'Vila Nova', 1);
+    banco.exec(`INSERT INTO Congregacoes VALUES (2, 'Vila Nova', 1, 2);
       INSERT INTO FinRepasses VALUES
         (1, 2, '2027-02-01', 1, '2027-02-01', '2027-02-10', 1500, 300, 200, 900.01, 'ACEITO', '2027-02-11T13:00:00.000Z', 2027, 1),
         (2, 2, '2027-02-01', 2, '2027-02-11', '2027-02-20', 1000.02, 0, 0, 0, 'ACEITO', '2027-02-21T13:00:00.000Z', 2027, 2),

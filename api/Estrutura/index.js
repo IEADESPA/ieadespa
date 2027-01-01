@@ -6,22 +6,24 @@
 // GET  /api/estrutura/areas/{id}         -> a ficha da área: a diretoria da área e as congregações pelo número, com o dirigente, os vagos e a situação
 // GET  /api/estrutura/candidatos?cargoId=&lugarTipo=&lugarId=&busca=  -> a busca de "Quem" de "Preencher o cargo" (r32-posse)
 // GET  /api/estrutura/candidatos/{membroId}?cargoId=&lugarTipo=&lugarId= -> F6d (r36-varios): a pessoa escolhida já tem cargo? Os cargos dela e "como fica
-//                                           o acesso" com o novo (shared/estruturaVariosCargos.js); fora do alcance da busca, o mesmo 404 de quem não existe
+//                                           o acesso" com o novo (shared/estruturaVariosCargos.js); fora do alcance da busca, o mesmo 404 de quem não existe.
+//                                           #325: `completar`, quando a ficha ainda está no arrolamento: os campos que faltam, ou a quem pedir (quem
+//                                           completa é POST /api/arrolamento/completar, com as regras de sempre)
 // POST /api/estrutura/mandatos           -> "Dar a posse" / "Pôr o dirigente" (r32-posse): o cargo vago preenchido, valendo no cadastro
 // GET  /api/estrutura/perfis             -> F6a (r36-perfis): o perfil de acesso de cada cargo (os módulos e quantas pessoas têm o cargo); só a Geral
 // GET  /api/estrutura/perfis/{cargoId}   -> "Quem tem este cargo": quem está no cargo agora (só a Geral)
-// POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a chave do aparelho)
+// POST /api/estrutura/perfis/{cargoId}   -> { modulos: [...] } salvar o perfil (só a Geral, com a confirmação reforçada: 428 até a senha de novo ou a chave de acesso)
 // GET  /api/estrutura/acessos[?congregacao=|?area=] -> F6b (r36-varios): os acessos dos cargos do lugar (sem lugar: o do nível de quem vê)
 // POST /api/estrutura/lembrar/{mandatoId} -> "Lembrar": o aviso no sino de quem foi posto no cargo e ainda não aceitou o termo
 // POST /api/estrutura/confirmar/{mandatoId} -> #242: confirmar o cargo da Geral que já existia (o acesso e a cadeira; só quem o poria, com a confirmação
-//                                            reforçada: 428 até a chave do aparelho; shared/estruturaConfirmarDb.js)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso; shared/estruturaConfirmarDb.js)
 // GET  /api/estrutura/tirar/{mandatoId}  -> #271 "Tirar do cargo": quem é, a situação do cargo e o que vai acontecer (quem pode pôr aquele cargo, nunca a si mesmo)
 // POST /api/estrutura/tirar/{mandatoId}  -> { motivo } o cargo acaba hoje, com o acesso, a cadeira e as sessões; o porquê fica na trilha (a confirmação
-//                                            reforçada: 428 até a chave do aparelho; shared/estruturaTirarDb.js)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso; shared/estruturaTirarDb.js)
 // GET  /api/estrutura/sem-cargo           -> F6c (r36-varios "dar"): os acessos sem cargo de hoje, os perfis que se podem dar, os lugares e o máximo (só a Geral)
 // GET  /api/estrutura/sem-cargo/quem?busca= -> a busca de "Quem" (só a Geral)
 // POST /api/estrutura/sem-cargo           -> { membroId, perfilCargoId, lugar, fim, motivo } dar o acesso sem cargo, a exceção (só a Geral, com a confirmação
-//                                            reforçada: 428 até a chave do aparelho)
+//                                            reforçada: 428 até a senha de novo ou a chave de acesso)
 // POST /api/estrutura/sem-cargo/{mandatoId} -> "Tirar": o acesso sem cargo acaba hoje e as sessões da pessoa caem (só a Geral)
 // GET  /api/estrutura/vagos              -> F6e (r36-vago): os cargos vagos do nível de quem vê, o que falta e quem resolve; a causa e quem saiu, só a Geral
 // GET  /api/estrutura/subir/{mandatoId}  -> "O 2º passa a 1º": a tela (o mandato do 2º; quem põe aquele cargo, com o 1º vago)
@@ -56,19 +58,21 @@ const viradaRegras = require("../shared/estruturaVirada");
 const viradaDb = require("../shared/estruturaViradaDb");
 const deptosDb = require("../shared/estruturaDepartamentosDb");
 const anoDb = require("../shared/estruturaDiretoriaDoAnoDb");
+const arrolamentoDb = require("../shared/arrolamentoDb");
 
 const SEM_CACHE = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 const NAO_ACHOU = { congregacoes: "Congregação não encontrada.", areas: "Área não encontrada." };
 const ROTAS = { GET: ["inicio", "painel", "congregacoes", "areas", "candidatos", "perfis", "acessos", "sem-cargo", "vagos", "subir", "tirar", "virada", "diretoria-do-ano", "departamentos"],
   POST: ["mandatos", "perfis", "lembrar", "confirmar", "sem-cargo", "subir", "tirar", "virada"] };
-const MODULOS = ["membros", "financeiro", "estrutura", "deptos", "despesas", "despesas_ver"];
-// os módulos do perfil: uma lista só com os três, os departamentos (#194) e as despesas (#137: "despesas" ou "despesas_ver", nunca os dois), sem repetir (vai na ordem da tela);
+const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "deptos", "despesas", "despesas_ver"];
+// os módulos do perfil: uma lista só com os departamentos (#194), os três e as despesas (#137: "despesas" ou "despesas_ver", nunca os dois), sem repetir (vai na ordem da tela);
 // qualquer outra coisa é null
 function lerModulos(corpo) {
   const lista = corpo && typeof corpo === "object" ? corpo.modulos : undefined;
   if (!Array.isArray(lista) || lista.length > MODULOS.length) return null;
   if (lista.some((m) => !MODULOS.includes(m)) || new Set(lista).size !== lista.length) return null;
   if (lista.includes("despesas") && lista.includes("despesas_ver")) return null;
+  if (lista.includes("financeiro") && lista.includes("fin_totais")) return null;   // #330: o Financeiro inteiro ou só os totais
   return MODULOS.filter((m) => lista.includes(m));
 }
 
@@ -108,7 +112,10 @@ module.exports = async function (context, req) {
       if (membroId) {
         const r = await variosDb.comoFicaDaPosse(await getPool(), visao, alvo, membroId, hoje);
         if (r.erro) { responder(r.erro.status, r.erro.body); return; }
-        responder(200, { sucesso: true, jaTem: r.jaTem });
+        // quem completa é a permissão "pessoas" de verdade (só ver o cadastro não basta), no escopo dela, que pode não ser o da Estrutura
+        const completar = r.faltaCompletar
+          ? await arrolamentoDb.fichaParaOCargo(await getPool(), auth.visaoParaAgir(auth.exigirLogin(req, context), "pessoas"), membroId, r.faltaCompletar.congregacao, hoje) : null;
+        responder(200, { sucesso: true, jaTem: r.jaTem, ...(completar ? { completar } : {}) });
         return;
       }
       const r = await db.candidatos(await getPool(), visao, { ...alvo, busca: typeof q.busca === "string" ? q.busca : "" }, hoje);
@@ -220,7 +227,7 @@ module.exports = async function (context, req) {
         return;
       }
       const modulos = lerModulos(req.body);
-      if (!cargoId || !modulos) { responder(400, { sucesso: false, mensagem: !cargoId ? "Cargo inválido." : "Os módulos do perfil: membros, financeiro, estrutura, departamentos e as despesas (cadastra ou só vê), sem repetir." }); return; }
+      if (!cargoId || !modulos) { responder(400, { sucesso: false, mensagem: !cargoId ? "Cargo inválido." : "Os módulos do perfil: membros, financeiro (inteiro ou só os totais), estrutura, departamentos e as despesas (cadastra ou só vê), sem repetir." }); return; }
       if (!auth.exigirFatorRecente(req, context)) return;
       const r = await perfisDb.salvarPerfil(await getPool(), visao, cargoId, modulos, hoje);
       if (r.erro) { responder(r.erro.status, r.erro.body); return; }

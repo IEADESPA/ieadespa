@@ -1,11 +1,11 @@
 // e2e-226-diretoria-geral.js — a issue #242: a diretoria da Geral e o Conselho Fiscal postos SÓ pela Estrutura, já com o acesso e a cadeira, contra o SQL Server
-// de verdade e pelas rotas de verdade (a entrada com a senha e a chave do aparelho: lib-chave.js). Dados de mentira ("... E2E226", matrículas 997500 a 997599).
+// de verdade e pelas rotas de verdade (a entrada com a senha). Dados de mentira ("... E2E226", matrículas 997500 a 997599).
 // O relógio anda como o lançamento: 30/12/2026, a virada, 01/01/2027 e 03/02/2027 (relogio.js). Prova:
 //   1. a migração 226 de novo não muda nada; os 16 cargos, um lugar em cada; os papéis de partida;
 //   2. só quem tem "permissoes" na Geral põe: quem só tem a Estrutura recebe 403 pela rota, em cada um dos 16 cargos, e nada nasce; ninguém se põe; só membro;
 //   3. 30 e 31/12: o cargo que começa em 01/01 ainda não dá acesso nem cadeira; o que começa em 30/12 acaba em 31/12; o que a pessoa já consegue fazer antes
 //      (#251: aceitar o termo de posse, sim; cadastrar a chave do aparelho, só com um cargo da Geral valendo) e o cargo da Geral posto nos dois anos;
-//   4. 01/01: a entrada pede a chave do aparelho e o termo de confidencialidade; o aparelho lembrado de antes não passa;
+//   4. 01/01: a senha abre o cargo, com o termo de confidencialidade por assinar; o aparelho lembrado de antes também;
 //   5. o quadro do dia 1º do estudo da #227, com todos os cargos postos só pela Estrutura: o Financeiro, Membros e a Estrutura;
 //   6. ninguém acumula a Diretoria e o Conselho Fiscal, nem parente até o 2º grau, na Estrutura e em Órgãos;
 //   7. duas posses no mesmo instante (processos separados): o mesmo cargo, a mesma pessoa em dois cargos e dois parentes;
@@ -19,7 +19,7 @@ const { execFile } = require("child_process");
 const L = require("./lib");
 const { ok, q, escalar, path, API } = L;
 const { chamarRota } = require("./lib-afm");
-const { novaChave, ORIGEM } = require("./lib-chave");
+const { ORIGEM } = require("./lib-chave");
 const A = (f) => require(path.join(API, f));
 require.cache[require.resolve(path.join(API, "shared/notificacaoEmail.js"))] = { id: "x", loaded: true, exports: { enviarEmailNotificacao: async () => true, enviarEmailComunicado: async () => ({ ok: false }) } };
 const { CARGOS_DA_GERAL } = A("shared/cargosDaGeral.js");
@@ -36,18 +36,9 @@ const rota = (f, acao, token, metodo = "GET", corpo, query = {}, id) => chamarRo
 const res = (r) => `${r && r.status} ${JSON.stringify((r && r.body && (r.body.mensagem || r.body)) || null).slice(0, 260)}`;
 const DIA = (iso) => RELOGIO.fixar(iso);
 
-// a entrada de verdade: a senha; na Geral e no Conselho, a chave do aparelho (cadastrada na 1ª vez); o termo de confidencialidade, na 1ª vez
-const CHAVES = {};
+// a entrada de verdade: a senha, em todo cargo (#320); o termo de confidencialidade, na 1ª vez
 const pelaSenha = (k, extra = {}) => chamarRota("AuthEntrar/index.js", { metodo: "POST", corpo: { matricula: M[k], senha: SENHA, ...extra }, headers: H() });
-async function entrar(k) {
-  const e = await pelaSenha(k);
-  if (!e.body.segundoFator) return { ...e.body, comChave: false };
-  const cadastrar = e.body.segundoFator === "cadastrar";
-  if (cadastrar) CHAVES[k] = novaChave();
-  const r = await chamarRota("SegundoFator/index.js", { metodo: "POST", binding: { acao: cadastrar ? "cadastro" : "chave" }, headers: H(),
-    corpo: { bilhete: e.body.bilhete, resposta: cadastrar ? CHAVES[k].cadastrar(e.body.opcoes) : CHAVES[k].usar(e.body.opcoes) } });
-  return { ...r.body, comChave: true, etapa: e.body.segundoFator };
-}
+const entrar = async (k) => (await pelaSenha(k)).body;
 async function entrarEAssinar(k) {
   const e = await entrar(k);
   let token = e.token;
@@ -93,11 +84,13 @@ async function principal() {
   const retratoDaLista = async () => JSON.stringify([await q("SELECT Nome, Posicoes, Ordem, Ativo FROM EstruturaCargos ORDER BY CargoId"), await q("SELECT Nome, Nivel, Permissoes FROM Papeis ORDER BY PapelId")]);
   const antes = await retratoDaLista();
   await L.aplicarMigracao(226); await L.aplicarMigracao(226);
+  // o Financeiro de hoje: as despesas (#137), a permissão delas e o saldo de abertura que vale direto (#313)
+  for (const n of [218, 219, 235, 236, 237, 507]) await L.aplicarMigracao(n);
   ok((await retratoDaLista()) === antes, "a 226 roda de novo, duas vezes, e nada muda");
   const lista = await q("SELECT Nome, Posicoes FROM EstruturaCargos WHERE Nivel = N'GERAL' AND Ativo = 1 ORDER BY Ordem");
   ok(lista.map((x) => x.Nome).join("|") === CARGOS_DA_GERAL.map((c) => c.cargo).join("|") && lista.every((x) => Number(x.Posicoes) === 1), "os 16 cargos da Geral, na ordem, um lugar em cada", lista);
   // o que veio depois da base: as despesas (o fechamento e o caixa as leem, #137 e #217) e os departamentos (#194), na ordem do deploy
-  for (const n of [219, 220, 221, 222, 235, 236, 507, 508]) await L.aplicarMigracao(n);
+  for (const n of [219, 220, 221, 222, 235, 236, 507, 530]) await L.aplicarMigracao(n);
   const p = Object.fromEntries((await q("SELECT Nome, Permissoes FROM Papeis WHERE Nivel = N'GLOBAL' AND Nome IN (N'Vice-Presidente', N'Conselho Fiscal', N'Suplente do Conselho Fiscal')")).map((x) => [x.Nome, x.Permissoes]));
   ok(p["Conselho Fiscal"] === "conselho_fiscal" && !p["Vice-Presidente"] && !p["Suplente do Conselho Fiscal"], "os papéis novos: o titular vota; o vice e o suplente começam só com a cadeira", p);
 
@@ -152,7 +145,7 @@ async function principal() {
   ok(!!lembrado.body.token && !!cookie, "antes do cargo, ele entra como membro e o aparelho fica lembrado", res(lembrado));
   const postoAntes = await porNaGeral("Presidente", "pres", { inicio: "2027-01-01" });
   ok(postoAntes.status === 201 && postoAntes.body.fim === "2027-12-31" && !postoAntes.body.termoId, "em 30/12, o Presidente com \"Começa em 01/01/2027\": posto, até 31/12/2027", res(postoAntes));
-  ok((await ehPresidente("pres")) === false && !(await entrar("pres")).comChave, "até lá, nem a cadeira nem o acesso: ele entra como membro");
+  ok((await ehPresidente("pres")) === false && !pelosCargos((await entrar("pres")).token).length, "até lá, nem a cadeira nem o acesso: ele entra como membro");
   ok((await avisados("estrutura")) === "", "e os avisos da Geral ainda não vão para ele", await avisados("estrutura"));
   const curto = await porNaGeral("3º Suplente do Conselho Fiscal", "outroD");
   ok(curto.status === 201 && curto.body.fim === "2026-12-31", "o que começa em 30/12 acaba em 31/12/2026", res(curto));
@@ -171,7 +164,7 @@ async function principal() {
   const deDezembro = await porNaGeral("2º Secretário Geral", "doisAnos");
   ok(doAnoQueVem.status === 201 && deDezembro.status === 201 && deDezembro.body.fim === "2026-12-31", "o mesmo cargo da Geral, posto para 01/01 e também para hoje, na mesma pessoa", `${res(doAnoQueVem)} | ${res(deDezembro)}`);
   const emDezembro = await entrarEAssinar("doisAnos");
-  ok(emDezembro.etapa === "cadastrar" && (await rota("Estrutura", "painel", emDezembro.token)).status === 200, "em 30/12 ele cadastra a chave, assina a confidencialidade e o painel abre", emDezembro.etapa);
+  ok(!!emDezembro.token && (await rota("Estrutura", "painel", emDezembro.token)).status === 200, "em 30/12 ele entra com a senha, assina a confidencialidade e o painel abre", Object.keys(emDezembro));
   // #255: em dezembro, as telas da diretoria já dizem quem começa em 01/01, sem dar o cargo antes da hora
   const COMECA = /começa em 01\/01\/2027$/;
   const telas = async () => {
@@ -223,21 +216,19 @@ async function principal() {
   const emJaneiro = await listaDeTermos(ADM());
   ok(emJaneiro.some((x) => x.termoId === termoCedo) && emJaneiro.every((x) => x.ano === 2027), "em 01/01, a lista é a de 2027, com o mesmo termo", emJaneiro.map((x) => x.ano).slice(0, 8));
   const cedoNoDia = await entrar("cedo");
-  ok(!cedoNoDia.comChave && pelosCargos(cedoNoDia.token).some((c) => c.ate === "2027-12-31"), "à 0h10 de 01/01 o tesoureiro que já tinha aceitado entra com o acesso, sem mais nada para fazer", pelosCargos(cedoNoDia.token));
+  ok(pelosCargos(cedoNoDia.token).some((c) => c.ate === "2027-12-31"), "à 0h10 de 01/01 o tesoureiro que já tinha aceitado entra com o acesso, sem mais nada para fazer", pelosCargos(cedoNoDia.token));
   const seguiu = await entrar("doisAnos");
-  ok(seguiu.etapa === "chave" && !((L.auth.getSessao(seguiu.token) || {}).termosPendentes || []).length && (await rota("Estrutura", "painel", seguiu.token)).status === 200,
-    "e quem foi posto nos dois anos segue com a mesma chave, sem parar", seguiu.etapa);
+  ok(!!seguiu.token && !((L.auth.getSessao(seguiu.token) || {}).termosPendentes || []).length && (await rota("Estrutura", "painel", seguiu.token)).status === 200,
+    "e quem foi posto nos dois anos segue com a mesma senha, sem parar", Object.keys(seguiu));
   await q("UPDATE EstruturaMandatos SET EncerradoEm = Inicio, Motivo = N'SAIDA_DO_ROL' WHERE MembroId IN (@a, @b) AND EncerradoEm IS NULL", { a: M.cedo, b: M.doisAnos });
 
   console.log("== 4. a entrada em 01/01/2027 ==");
   const renovado = await chamarRota("AuthRenovar/index.js", { metodo: "POST", corpo: {}, headers: H({ cookie }) });
-  ok(renovado.status === 401 && !renovado.body.token, "o aparelho lembrado de quando era só membro não abre o cargo da Geral: pede a senha e a chave", res(renovado));
+  ok(renovado.status === 200 && pelosCargos(renovado.body.token).length === 1 && L.auth.getSessao(renovado.body.token).fator.via === "NENHUM", "o aparelho lembrado de quando era só membro abre já com o cargo da Geral, sem valer como confirmação", res(renovado));
   DIA("2027-01-01T12:00:00Z");
-  const so = await pelaSenha("pres");
-  ok(so.body.segundoFator === "cadastrar" && !so.body.token, "a senha certa abre só a etapa da chave do aparelho", res(so));
   const ePres = await entrar("pres");
   const sPres = L.auth.getSessao(ePres.token) || {};
-  ok(ePres.comChave && ePres.nivel === "GLOBAL" && ePres.tipo === "Presidente" && (sPres.termosPendentes || []).join() === "CONFIDENCIALIDADE", "com a chave, a sessão é a do Presidente, com o termo de confidencialidade por assinar", { ...ePres, token: !!ePres.token });
+  ok(!ePres.segundoFator && ePres.nivel === "GLOBAL" && ePres.tipo === "Presidente" && (sPres.termosPendentes || []).join() === "CONFIDENCIALIDADE", "com a senha, a sessão é a do Presidente, com o termo de confidencialidade por assinar", { ...ePres, token: !!ePres.token });
   const semTermo = await rota("Estrutura", "painel", ePres.token);
   ok(semTermo.status === 403 && /termo/i.test(semTermo.body.mensagem), "sem assinar o termo, nada abre", res(semTermo));
   const tok = { pres: (await entrarEAssinar("pres")).token };
@@ -257,23 +248,18 @@ async function principal() {
     const r = await por(ADM(), nivel, nome, k, { tipo, id });
     const e = await entrar(k);
     const ac = await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(r.body.termoId) }, token: e.token, corpo: { frase: true, senha: SENHA }, headers: H() });
-    ok(r.status === 201 && !e.comChave && ac.status === 200, `a Geral põe e a pessoa aceita o termo de posse: ${nome}`, `${res(r)} | ${res(ac)}`);
+    ok(r.status === 201 && ac.status === 200, `a Geral põe e a pessoa aceita o termo de posse: ${nome}`, `${res(r)} | ${res(ac)}`);
   }
   ok((await escalar("SELECT COUNT(*) FROM Lideranca")) === nLid && (await escalar("SELECT COUNT(*) FROM Assentos")) === nAss, "nada foi copiado para Permissões nem para as cadeiras");
   DIA("2027-02-03T15:00:00Z");
   const entradas = {};
   for (const k of ["pres", "vice", "sg", "tg", "cf1", "cf2", "cf3", "supl", "pastor", "dir", "tes", "sec"]) { entradas[k] = await entrarEAssinar(k); tok[k] = entradas[k].token; }
-  ok(["pres", "sg", "tg", "cf1", "cf2", "cf3"].every((k) => entradas[k].comChave && tok[k]) && ["vice", "supl", "pastor", "dir", "tes", "sec"].every((k) => !entradas[k].comChave && tok[k]),
-    "a Geral e o Conselho entram com a chave; o vice e o suplente (só a cadeira) e os locais, só com a senha", Object.entries(entradas).map(([k, e]) => `${k}:${e.comChave}:${!!e.token}`));
+  ok(Object.values(entradas).every((e) => !e.segundoFator && !!e.token), "a Geral, o Conselho, o vice, o suplente e os locais: todos entram com a senha", Object.entries(entradas).map(([k, e]) => `${k}:${!!e.token}`));
 
   ok((await avisados("estrutura")) === "pres,sg", "o aviso da Geral que pede a Estrutura chega ao Presidente e ao Secretário Geral, só pelo cargo; ao vice e aos locais, não", await avisados("estrutura"));
   const doFinanceiro = await avisados("financeiro");
   ok(doFinanceiro.split(",").includes("tg") && !/cf|supl|vice|tes/.test(doFinanceiro), "o do Financeiro chega ao Tesoureiro Geral, e não ao Conselho nem ao tesoureiro da congregação", doFinanceiro);
 
-  const centro = await escalar("SELECT CentroCustoId FROM FinCentrosCusto WHERE Codigo = N'GERAL_TESOURO'");
-  await q(`DELETE FROM FinSaldosAberturaVotos; DELETE FROM FinSaldosAbertura WHERE CentroCustoId = ${centro};
-    INSERT INTO FinSaldosAbertura (CentroCustoId, Valor, Situacao, ComprovanteNome, ComprovanteTipo, ComprovanteArquivo, LancadoPor) VALUES (${centro}, 100, N'CONSELHO', N'abr-1-x', N'application/pdf', N'x.pdf', ${M.adm})`);
-  const saldo = Number(await escalar(`SELECT SaldoAberturaId FROM FinSaldosAbertura WHERE CentroCustoId = ${centro}`));
   const quadro = [];
   const linha = async (texto, esperado, r) => { const x = await r; const st = x && typeof x === "object" ? x.status : x; quadro.push(`${texto}: ${st}`); ok(st === esperado, texto, x && typeof x === "object" ? res(x) : String(x)); };
   await linha("o Presidente abre os repasses", 200, rota("FinRepasses", "", tok.pres));
@@ -283,11 +269,10 @@ async function principal() {
   await linha("o Secretário Geral não aceita repasse", 403, rota("FinRepasses", "aceitar", tok.sg, "POST", { id: 999999 }));
   await linha("o tesoureiro local abre os lançamentos", 200, rota("FinLancamentos", "", tok.tes, "GET", undefined, { mes: "2027-02" }));
   ok((await conselho()).sort().join() === [M.cf1, M.cf2, M.cf3].join(), "os titulares que votam são os três da Estrutura (o suplente não)", await conselho());
-  await linha("o suplente não vota o saldo de abertura", 403, rota("FinCentrosCusto", "votar", tok.supl, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o Presidente não vota o saldo de abertura", 403, rota("FinCentrosCusto", "votar", tok.pres, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o 1º titular vota o saldo de abertura", 200, rota("FinCentrosCusto", "votar", tok.cf1, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("o 2º titular vota o saldo de abertura", 200, rota("FinCentrosCusto", "votar", tok.cf2, "POST", { id: saldo, voto: "CONFIRMA" }));
-  await linha("com 2 votos, o saldo vale", "VALE", escalar(`SELECT Situacao FROM FinSaldosAbertura WHERE SaldoAberturaId = ${saldo}`));
+  await linha("o suplente não lança o saldo de abertura", 403, rota("FinCentrosCusto", "lancar", tok.supl, "POST", {}));
+  await linha("o 1º titular vê os saldos de abertura (#313: sem votar)", 200, rota("FinCentrosCusto", "", tok.cf1));
+  await linha("e não lança", 403, rota("FinCentrosCusto", "lancar", tok.cf1, "POST", {}));
+  await linha("nem estorna", 403, rota("FinCentrosCusto", "estornar-abertura", tok.cf1, "POST", { id: 1, motivo: "x" }));
   await linha("o titular vota o fechamento de janeiro", 201, rota("FinFechamento", "votar", tok.cf3, "POST", { mes: "2027-01", voto: "FECHAR" }));
   await linha("o Financeiro reconhece o Presidente", true, ehPresidente("pres"));
   await linha("e o vice não é o Presidente", false, ehPresidente("vice"));
@@ -350,7 +335,7 @@ async function principal() {
   ok((await ehPresidente("pres")) === false && !(await conselho()).includes(M.cf1), "quem saiu do cargo perde a cadeira na hora", await conselho());
   ok((await avisados("estrutura")) === "sg", "e deixa de receber os avisos da Geral", await avisados("estrutura"));
   const depois = await pelaSenha("pres");
-  ok(!depois.body.segundoFator && !!depois.body.token && !pelosCargos(depois.body.token).length, "e entra sem o acesso da Geral", res({ status: depois.status, body: { ...depois.body, token: !!depois.body.token } }));
+  ok(!!depois.body.token && !pelosCargos(depois.body.token).length, "e entra sem o acesso da Geral", res({ status: depois.status, body: { ...depois.body, token: !!depois.body.token } }));
   const vSofia = await entrarEAssinar("sofia");
   ok(origens(vSofia) === "PROPRIA" && (await doPermissoes()) === lidAntes && (await escalar("SELECT COUNT(*) FROM Assentos WHERE MembroId = @m AND DataFim IS NULL AND DataTerminoPrevisao >= '2027-02-04'", { m: M.outroD })) === 1,
     "o que foi dado em Permissões e em Órgãos continua igual", origens(vSofia));
@@ -358,7 +343,7 @@ async function principal() {
   ok((await conselho()).length === 2, "em 31/12/2027 os titulares ainda votam", await conselho());
   DIA("2028-01-01T15:00:00Z");
   const jaSem = await pelaSenha("tg");
-  ok((await conselho()).length === 0 && !jaSem.body.segundoFator && !pelosCargos(jaSem.body.token).length, "em 01/01/2028 o mandato venceu: a cadeira e o acesso acabam sozinhos", res(jaSem));
+  ok((await conselho()).length === 0 && !pelosCargos(jaSem.body.token).length, "em 01/01/2028 o mandato venceu: a cadeira e o acesso acabam sozinhos", res(jaSem));
   ok((await avisados("estrutura")) === "" && (await avisados("financeiro")) === "sofia", "e os avisos também: só fica a sofia, pelo que tem em Permissões", `${await avisados("estrutura")} | ${await avisados("financeiro")}`);
   DIA("2027-02-04T15:00:00Z");
 

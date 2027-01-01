@@ -1,7 +1,7 @@
 <!-- DAR ACESSO SEM CARGO: A EXCEÇÃO (r36-varios, "Secretaria Geral · o acesso sem cargo, a exceção"; a r35 "dar", decidida por ele em 25 e 26/11).
      O normal é pôr a pessoa no cargo. Para um serviço com prazo, só a Secretaria Geral dá acesso a quem não tem cargo ali: quem (procurado no cadastro),
      com o perfil de que cargo (da congregação ou da área), onde, até quando (no máximo 31/12) e o motivo, que fica guardado. Dar pede a confirmação
-     reforçada (a casca pede a chave do aparelho na Geral). À direita, o que vai acontecer e os acessos sem cargo de hoje, cada um com "Tirar" (o acesso de
+     reforçada (a casca pede a senha de novo ou a chave de acesso). À direita, o que vai acontecer e os acessos sem cargo de hoje, cada um com "Tirar" (o acesso de
      quem tem cargo não se tira aqui: acaba com o cargo). No celular, como no desenho: o aviso de que é a exceção, os campos, o que vai acontecer e o
      botão; e, pela regra dele de 11/12 (#163: toda função do notebook vai ao celular), também os acessos sem cargo de hoje, com o "Tirar". O servidor confere tudo de novo (shared/estruturaSemCargoDb.js). -->
 <script lang="ts">

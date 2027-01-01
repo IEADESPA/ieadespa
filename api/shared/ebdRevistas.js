@@ -21,6 +21,7 @@
 const { sql } = require("./db");
 const { registrarAuditoria } = require("./auditoria");
 const ebdTurmas = require("./ebdTurmas");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const STATUS_PEDIDO = { PENDENTE: "PENDENTE", APROVADO: "APROVADO" };
 const STATUS_PAGAMENTO = { PENDENTE: "PENDENTE", APROVADO: "APROVADO" };
@@ -133,6 +134,7 @@ function podeEditarItensPedido(pedido) {
 // ebdTurmas.js::agruparPorAreaCongregacao, função pura testável sem banco.
 // "Por congregação" (texto literal do checklist) é exatamente este nível
 // intermediário do agrupamento, ainda que o pedido em si viva na Turma.
+// as áreas e as congregações na ordem em que vêm: a do número (#332, o ORDER BY de quem lê)
 function consolidarPedidosPorAreaCongregacao(pedidos) {
   const areas = new Map();
   for (const p of pedidos || []) {
@@ -160,8 +162,8 @@ function consolidarPedidosPorAreaCongregacao(pedidos) {
 
   return Array.from(areas.values()).map(area => ({
     ...area,
-    congregacoes: Array.from(area.congregacoes.values()).sort((a, b) => a.congregacaoNome.localeCompare(b.congregacaoNome))
-  })).sort((a, b) => a.areaNome.localeCompare(b.areaNome));
+    congregacoes: Array.from(area.congregacoes.values())
+  }));
 }
 
 // ---- v6.10: pedido calculado a partir da matrícula real ----
@@ -559,7 +561,7 @@ async function listarPedidosParaConsolidado(pool, { trimestre, nomesCongregacoes
     JOIN Congregacoes c ON c.CongregacaoId = t.CongregacaoId
     LEFT JOIN Areas a ON a.AreaId = c.AreaId
     ${where}
-    ORDER BY a.Nome, c.Nome, t.Nome
+    ORDER BY ${ordemPorNumero("a")}, ${ordemPorNumero("c")}, t.Nome
   `);
 
   return result.recordset.map(row => ({

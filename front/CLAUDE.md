@@ -13,8 +13,10 @@ Svelte + TypeScript; o servidor (`api/`) e o banco ficam. O código está no ram
   `tokens.css` (cores, letras e espaços). Peça usada por dois módulos vai para `comum/`.
 - `src/financeiro.ts` e `src/financeiro/` (22/11/2026): o Financeiro novo ("Finanças"), no ramo `v10-financeiro-svelte`; o plano em
   `docs/plano/financeiro-construcao.md`.
+  O módulo abre no Painel (#323): `telas/Painel.svelte`, com os números e "o que falta fazer" em `painel.ts` (só lê as rotas das outras telas; a prova, `SO=painel`).
   Quem só VÊ (#142, `financeiro_ver`, o Secretário Geral): `soVeOFinanceiro()` (`estado.svelte.ts`, regra em `soVer.ts`); toda tela que grava
   esconde lançar, fechar e pagar por ela (a guarda em `api/shared/__tests__/finSoVerTela.test.js`; a prova, `SO=sover` em `tools/front-financeiro`).
+  O pastor de área (#330, `financeiro_totais`): só `telas/TotaisArea.svelte`, com as somas de `financeiro/totais-area`; `acessoTotais()` decide o menu (a prova, `SO=totais`).
 - `src/configuracoes.ts` e `src/configuracoes/` (#245, 28/12/2026): o módulo Configurações (rodadas 40 e 41), só da Secretaria Geral: a
   lista dos vínculos de família e a dos departamentos, com o "Criar outro" (#244). As provas: `tools/front-configuracoes/` e
   `tools/front-estrutura/prova-departamentos.js`. Quem lidera cada departamento fica em `src/estrutura/telas/Departamentos.svelte`.

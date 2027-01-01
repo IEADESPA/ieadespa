@@ -266,7 +266,7 @@ function ehDoCaminhoNovo(context, ano) {
   return true;
 }
 
-// Os cargos dos departamentos postos pela Estrutura (a 508: a congregação, a área e o líder geral) nascem com o caminho novo: por aqui, só leem (18/12/2026:
+// Os cargos dos departamentos postos pela Estrutura (a 530: a congregação, a área e o líder geral) nascem com o caminho novo: por aqui, só leem (18/12/2026:
 // ninguém lança os totais de 2026). O Presidente e o Secretário Geral, também postos por lá, seguem como antes.
 const soLe = (c) => c.origem === "CARGO" && c.nivel !== "GLOBAL";
 

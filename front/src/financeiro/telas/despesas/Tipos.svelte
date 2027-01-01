@@ -10,11 +10,12 @@
   import Estado from "../../../comum/Estado.svelte";
   import Icone from "../../../comum/Icone.svelte";
   import { ponte } from "../../../comum/ponte";
+  import { diaBrasilia } from "../../../comum/formato";
   import { hojeBrasilia } from "../../blocos";
   import { barra, soVeOFinanceiro } from "../../estado.svelte";
   import { diaComSemana } from "../../lancamentos";
   import { dm } from "../../saldos";
-  import { diaBrasilia, iconeDoTipo, lerTipos, tipoDesligar, tipoLigar, tipoNovo, type TipoDespesa } from "../../despesas";
+  import { iconeDoTipo, lerTipos, tipoDesligar, tipoLigar, tipoNovo, type TipoDespesa } from "../../despesas";
 
   interface Props { celular: boolean }
   let { celular }: Props = $props();

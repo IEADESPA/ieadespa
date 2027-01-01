@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto", "chaveDaLinha"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -54,7 +54,12 @@ describe("as linhas do extrato", () => {
     expect(tela).toContain("quando a Geral confere um repasse, sai só a parte da Geral.");
     expect(tela).toContain("Repasse conferido: sai só a parte da Geral; o resto é da congregação.");
     // dois repasses aceitos no mesmo dia têm duas linhas "Espécie entregue" no mesmo dia: a chave leva o recibo (o detalhe)
-    expect(tela.split("{#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}").length - 1).toBe(3);
+    expect(tela.split("{#each e.linhas as l (chaveDaLinha(l))}").length - 1).toBe(3);
+    const especie = (recibo) => T.chaveDaLinha(linha("especie", 1, { titulo: "Espécie entregue", detalhe: `recibo ${recibo}` }));
+    expect(especie("2027-0001")).not.toBe(especie("2027-0002"));
+    // #339: duas entradas iguais no mesmo dia (o segundo saldo anterior não é travado) têm o número do movimento
+    const entrada = (id) => T.chaveDaLinha(linha("entrada", 85000, { titulo: "Saldo anterior", movimento: { id, estornado: false, estornavel: true, arquivo: null } }));
+    expect([entrada(70), entrada(71)]).toEqual(["m70", "m71"]);
   });
   test("a linha de baixo: o dia e o que foi (a Geral e o celular); a congregação no notebook só o que foi (o dia tem coluna)", () => {
     expect(T.linhaDeBaixo(linha("pix", 1), "geral")).toBe("02 a 08/01 · 9 Pix lançados");
@@ -86,7 +91,7 @@ describe("os textos da lista e do alto", () => {
     expect(T.subDoTitulo({ nivel: "geral", hoje: "2026-12-03", hora: "10h40" })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: "Área 2" })).toBe("Área 2 · como um extrato, sem mês · quinta, 03/12/2026");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: null })).toBe("como um extrato, sem mês · quinta, 03/12/2026");
-    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00");
+    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo anterior · terça, 12/01/2027, 11h00");
     // antes do saldo de abertura (o r26): como a Geral
     expect(T.subDoTitulo({ nivel: "local", hoje: "2026-12-03", hora: "11h00", comAbertura: false })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 11h00");
   });
@@ -124,16 +129,12 @@ describe("a lista: 6 à vista e o resto numa linha (o r26: \"+ 6 congregações 
 });
 
 describe("o cartão do saldo de abertura (o r27, a tela da congregação)", () => {
-  const base = { valor: 245000, arquivo: "planilha-2026-vila-nova.pdf", confirmacoes: 2, lancadoEm: "2027-01-05", valeEm: "2027-01-07", devolvidoEm: null, motivo: null };
-  test("o que vale: quanto tinha, quando foi lançado, o comprovante e quando o Conselho Fiscal conferiu", () => {
-    expect(T.linhasDoCartao({ ...base, situacao: "VALE" })).toEqual([
-      ["Quanto tinha em 31/12/2026", "R$ 2.450,00"], ["Lançado pela Tesouraria Geral", "05/01"], ["O comprovante", "planilha-2026-vila-nova.pdf"],
-      ["Conferido pelo Conselho Fiscal", "07/01 · 2 de 3"]]);
-  });
-  test("o que espera o Conselho Fiscal e o devolvido", () => {
-    expect(T.linhasDoCartao({ ...base, situacao: "CONSELHO", confirmacoes: 1, valeEm: null })[3]).toEqual(["Conferido pelo Conselho Fiscal", "1 de 3 até agora"]);
-    expect(T.linhasDoCartao({ ...base, situacao: "DEVOLVIDO", valeEm: null, devolvidoEm: "2027-01-06", motivo: "a planilha é de 2025" })[3])
-      .toEqual(["Conferido pelo Conselho Fiscal", "devolvido em 06/01"]);
+  const base = { valor: 245000, arquivo: "planilha-2026-vila-nova.pdf", lancadoEm: "2027-01-05", devolvidoEm: null, estornadoEm: null };
+  const VALE = [["Quanto tinha em 31/12/2026", "R$ 2.450,00"], ["Lançado pela Tesouraria Geral", "05/01"], ["O comprovante", "planilha-2026-vila-nova.pdf"]];
+  test("o que vale: quanto tinha, quando foi lançado e o comprovante", () => expect(T.linhasDoCartao(base)).toEqual(VALE));
+  test("o estornado e o devolvido (antes da #313) dizem quando", () => {
+    expect(T.linhasDoCartao({ ...base, estornadoEm: "2027-01-08" })).toEqual([...VALE, ["Estornado pela Tesouraria Geral", "08/01"]]);
+    expect(T.linhasDoCartao({ ...base, devolvidoEm: "2027-01-06" })).toEqual([...VALE, ["Devolvido à Tesouraria Geral", "06/01"]]);
   });
   test("o que ainda não começou: nada a mostrar", () => expect(T.linhasDoCartao(null)).toEqual([]));
 });

@@ -1,6 +1,6 @@
 // shared/depQuemCuida.js (#194, 28/12/2026) — QUEM CUIDA DOS RELATÓRIOS DOS DEPARTAMENTOS NUMA CONGREGAÇÃO, pelo cargo posto na Estrutura: o líder local do
 // departamento e o dirigente (e quem mais a Geral ligar em "Perfis de acesso"). Serve aos avisos e ao nome do líder no painel; o acesso em si é o de
-// shared/acessoPeloCargo.js, e o cargo que conta aqui é o mesmo que dá o acesso hoje (quemTemOCargo.DONOS). Num banco sem a 508, ninguém.
+// shared/acessoPeloCargo.js, e o cargo que conta aqui é o mesmo que dá o acesso hoje (quemTemOCargo.DONOS). Num banco sem a 530, ninguém.
 const { sql } = require("./db");
 const { DONOS } = require("./quemTemOCargo");
 const { COM_OS_CARGOS, MANDATOS_COM_PAPEL, MANDATOS_DOS_LIDERES } = require("./cargosDaGeral");

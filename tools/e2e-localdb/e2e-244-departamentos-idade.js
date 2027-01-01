@@ -3,7 +3,7 @@
 //   E2E_INSTANCIA=psc7 E2E_BANCO=ieadespa_deptos244 E2E_CS='Server=(localdb)\psc7;Database=ieadespa_deptos244;Integrated Security=true;Connect Timeout=30' \
 //   BASE=cenario-prod bash rodar.sh roteiro e2e-244-departamentos-idade.js
 // Cobre:
-// - a 233 duas vezes, antes e depois da 508, a volta e de novo; o que a tela mudou não volta; a volta se recusa com departamento criado;
+// - a 233 duas vezes, antes e depois da 530, a volta e de novo; o que a tela mudou não volta; a volta se recusa com departamento criado;
 // - a rotina das 7h: 12 e 31 anos, 29/02, o dia de Belém (22h de lá já é o dia seguinte no servidor), quem casa, viúvo, divorciado, sem data, sem sexo, quem está
 //   numa secretaria, quem a secretaria pôs adiante, quem saiu do rol; rodada de novo, ninguém muda; cada mudança na trilha; mais de um lote;
 // - a sugestão do cadastro, a mesma conta; a lista; criar outro (a prévia diz quantos, e é o que acontece), as recusas, a corrida (quatro processos), excluir;
@@ -44,7 +44,7 @@ const retratoDosDeps = async () => JSON.stringify([await q("SELECT * FROM Depart
 
 async function principal() {
   await L.obterPool();
-  console.log("== a 233: antes e depois da 508, duas vezes, a volta e de novo ==");
+  console.log("== a 233: antes e depois da 530, duas vezes, a volta e de novo ==");
   const antes = await retratoDosDeps();
   ok((await rotina()).passaram === 0, "num banco sem a 233, a rotina não falha e ninguém passa");
   await aplicarMigracao(233);
@@ -53,7 +53,7 @@ async function principal() {
   ok(await retratoDosDeps() === uma && uma !== antes, "duas vezes deixa o banco igual à primeira");
   await voltar();
   ok(await retratoDosDeps() === antes, "a volta deixa os departamentos como eram, com o nome antigo da Família");
-  for (let i = 0; i < 2; i++) for (const n of [220, 221, 222, 225, 226, 227, 228, 229, 233, 507, 508]) await aplicarMigracao(n);
+  for (let i = 0; i < 2; i++) for (const n of [220, 221, 222, 225, 226, 227, 228, 229, 233, 507, 530]) await aplicarMigracao(n);
   const idades = await q("SELECT Sigla, IdadeDe, IdadeAte, Sexo FROM Departamentos WHERE IdadeDe IS NOT NULL ORDER BY Numero");
   ok(JSON.stringify(idades.map((x) => [x.Sigla, x.IdadeDe, x.IdadeAte ?? null, x.Sexo ?? null])) === JSON.stringify([["UCADESPA", 0, 11, null], ["UMADESPA", 12, 30, null], ["USADESPA", 31, null, "F"], ["UHADESPA", 31, null, "M"]]), "as idades da resposta dele", idades);
   ok(await escalar("SELECT Nome FROM Departamentos WHERE Sigla = N'FAMILIA'") === "Secretaria da Família" && !Number(await escalar("SELECT COUNT(*) FROM FinCentrosCusto WHERE Nome = N'Ministério de Família'")), "a Família com o nome aprovado, também no centro de custo");

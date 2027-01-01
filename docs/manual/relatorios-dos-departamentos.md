@@ -8,7 +8,7 @@ para consulta, no menu **Relatórios até 2026**. Os nomes, os números e os val
 
 **O acesso vem do cargo posto na Estrutura.** Ninguém entra por lista de nomes: quem é posto no cargo e aceita o termo de
 posse passa a ver o menu **Departamentos**; quem sai do cargo deixa de ver. O líder geral, como todo cargo da Geral, não tem
-termo de posse: ele entra com a senha e a chave do aparelho (a digital ou o rosto).
+termo de posse: ele entra com a senha dele.
 
 | O cargo | Quem põe no cargo | O que faz |
 | --- | --- | --- |

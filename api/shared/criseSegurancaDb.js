@@ -23,6 +23,7 @@ const { lerPrazoDias, notificarAgora } = require("./canaisDb");
 const { obterTrava } = require("./financeiroSeguro");
 const { temMedidaSql } = require("./medidaCautelar");
 const { resolverDestinatariosPorPermissao } = require("./notificacoes");
+const { ordemPorNumero } = require("./ordemCongregacoes");
 
 const RETENCAO = {
   contatoImprensa: { categoria: "Crise — contato do jornalista na demanda de imprensa", padrao: 1825 },
@@ -584,7 +585,7 @@ async function fatosDasCongregacoes(pool, ids, hoje) {
          WHERE v.CongregacaoId = c.CongregacaoId AND v.AnuladoEm IS NULL AND i.Resultado = 'PENDENTE' AND i.ResolvidaEm IS NULL) AS Pendencias,   -- de TODA vistoria não anulada: a pendência só sai quando é marcada resolvida
       (SELECT COUNT(*) FROM SegurancaEquipe e JOIN MembroReferencia m ON m.MembroId = e.MembroId WHERE e.CongregacaoId = c.CongregacaoId AND e.EncerradoEm IS NULL
          AND m.Status = 'ATIVO' AND m.CongregacaoId = e.CongregacaoId AND (e.Ate IS NULL OR e.Ate >= @hoje)) AS Equipe
-    FROM Congregacoes c WHERE c.Ativa = 1 AND ${filtroDeIds(rq, "c.CongregacaoId", ids, "e")} ORDER BY c.Nome`)).recordset;
+    FROM Congregacoes c WHERE c.Ativa = 1 AND ${filtroDeIds(rq, "c.CongregacaoId", ids, "e")} ORDER BY ${ordemPorNumero("c")}`)).recordset;
   const imoveis = new Map();
   if (congs.length) {
     const rqi = pool.request().input("hoje", sql.Date, hoje);

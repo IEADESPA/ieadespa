@@ -1,6 +1,6 @@
 // ConfirmarCodigoAcessoMembro — o "ESQUECI A SENHA" (e o primeiro acesso de quem tem e-mail): confere o código de 6 números que foi para o e-mail do cadastro.
 // Login novo (issue #120, 03/12/2026): o código NÃO abre mais a sessão. Certo, ele devolve o bilhete de "crie a sua senha" (5 minutos, fase "senha"), e a
-// pessoa cria a senha nova em auth/criar-senha, que segue como a entrada (na Geral, ainda pede a chave do aparelho: o e-mail não substitui a chave).
+// pessoa cria a senha nova em auth/criar-senha, que segue como a entrada.
 // É o ÚNICO uso do e-mail no acesso (decisão de 03/12/2026).
 // POST /api/membro/confirmar-codigo -> { matricula, codigo } -> { sucesso, criarSenha: "ESQUECI", bilhete }
 const { getPool, sql } = require("../shared/db");

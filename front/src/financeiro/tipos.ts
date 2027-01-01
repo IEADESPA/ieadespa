@@ -481,7 +481,7 @@ export interface PainelRepasses {
   /** o mês do repasse ("2026-11-01") */
   readonly mes?: string;
   readonly paraLigar?: number;
-  /** o saldo da congregação na Geral e a espécie com ela (centavos) */
+  /** o saldo da congregação na Geral e a espécie que ela ainda vai entregar (centavos) */
   readonly naGeral?: number;
   readonly comEla?: number;
   /** "a cada 10 dias", pelo número de repasses do mês anterior (null: não repassou) */
@@ -506,6 +506,9 @@ export interface AreaRepasses {
     readonly repasses: string;
     readonly situacao: { readonly texto: string; readonly tom: TomDoRelatorio };
     readonly recebidoNoMes: number;
+    /** a espécie que ficou com a congregação nos repasses aceitos do mês (só informação, #354) */
+    readonly ficouNoMes: number;
+    /** a espécie lançada que ainda vai ser entregue (negativa: o que falta acertar) */
     readonly comEla: number;
     /** tem repasse esperando a Tesouraria Geral, do mês da tabela ou de outro (o Painel, #323) */
     readonly aConferir: boolean;
@@ -610,7 +613,7 @@ export interface LinhaExtrato {
   /** a entrada que a Geral lançou à mão (#339) ou o estorno dela: a área e a congregação não recebem o arquivo nem o estornar */
   readonly movimento?: { readonly id: number; readonly estornado: boolean; readonly estornavel: boolean; readonly arquivo: string | null };
 }
-/** uma congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo, o último movimento e a observação */
+/** uma congregação na lista: o que é dela na Geral, a espécie que ela ainda vai entregar (comEla), a linha de baixo, o último movimento e a observação */
 export interface ItemSaldo {
   readonly id: number;
   readonly nome: string;

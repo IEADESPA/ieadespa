@@ -48,7 +48,9 @@
       {#each tab.linhas as c (c.id)}
         <button type="button" class="lc" onclick={() => onver(c.id)}>
           <span class="t"><strong>{c.nome}</strong><span>{c.comoRepassa ?? "sem repasse no mês anterior"} · {c.repasses} repasses</span>
-            <span>recebido no mês {emReais(c.recebidoNoMes)} · com ela {comElaTexto(c.comEla)}</span></span>
+            <span>recebido no mês {emReais(c.recebidoNoMes)}</span>
+            {#if c.ficouNoMes}<span>ficou com ela {emReais(c.ficouNoMes)}</span>{/if}
+            {#if c.comEla}<span class:verm={c.comEla < 0}>{c.comEla < 0 ? comElaTexto(c.comEla) : `ainda a entregar ${emReais(c.comEla)}`}</span>{/if}</span>
           {@render etiqueta(c.situacao)}
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
@@ -65,17 +67,18 @@
     {@render numeros()}
     <div class="tab" role="table" aria-label="Os repasses das congregações">
       <div class="fila cab" role="row"><span role="columnheader">Congregação</span><span role="columnheader">Como repassa</span><span role="columnheader">Repasses</span>
-        <span role="columnheader">Relatório de {mes}</span><span role="columnheader">Recebido no mês</span><span role="columnheader">Com ela</span></div>
+        <span role="columnheader">Relatório de {mes}</span><span role="columnheader">Recebido no mês</span><span role="columnheader">Ficou com ela</span><span role="columnheader">A entregar</span></div>
       {#each tab.linhas as c (c.id)}
         <button type="button" class="fila" onclick={() => onver(c.id)}>
           <span class="nome">{c.nome}</span><span class:suave={!c.comoRepassa}>{c.comoRepassa ?? "—"}</span><span>{c.repasses}</span>
           <span>{@render etiqueta(c.situacao)}</span><span class="val" class:zero={!c.recebidoNoMes}>{emReais(c.recebidoNoMes)}</span>
+          <span class="val" class:zero={!c.ficouNoMes}>{emReais(c.ficouNoMes)}</span>
           <span class="val" class:zero={!c.comEla} class:verm={c.comEla < 0}>{comElaTexto(c.comEla)}</span>
         </button>
       {:else}<p class="vazio">Nenhuma congregação.</p>{/each}
     </div>
     {#if tab.resto}<p class="resto">+ {tab.resto} {tab.resto === 1 ? "congregação" : "congregações"} {onde}, {tab.resto === 1 ? "com o relatório" : "todas com o relatório"} de {mes} fechado</p>{/if}
-    <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>A área acompanha.</strong> Cada congregação entrega direto no caixa da Geral: a área não carrega dinheiro. Umas repassam toda semana ou a cada 10 ou 15 dias; outras, uma vez no mês. O último repasse do mês fecha o relatório.</p></div>
+    <div class="aviso-info"><Icone nome="ajudaQ" tam={17} traco={2} /><p><strong>A área acompanha.</strong> Cada congregação entrega direto no caixa da Geral: a área não carrega dinheiro. Umas repassam toda semana ou a cada 10 ou 15 dias; outras, uma vez no mês. O último repasse do mês fecha o relatório. “Ficou com ela” é só informação; “A entregar” é a espécie lançada que ainda não tem recibo.</p></div>
   </div>
 {/if}
 
@@ -98,7 +101,7 @@
   :global(html[data-tema="escuro"]) .num strong.verm { color: #FCA5A5; }
   .num em { font-style: normal; font-size: 11.5px; color: var(--sv-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tab { background: var(--sv-sup); border: 1px solid var(--sv-borda); border-radius: 14px; overflow: hidden; }
-  .fila { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 84px minmax(0, 1.15fr) 124px 104px; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center; width: 100%;
+  .fila { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 74px minmax(0, 1.15fr) 116px 104px 104px; gap: 10px; padding: 0 16px; min-height: 44px; align-items: center; width: 100%;
     border: 0; border-top: 1px solid var(--sv-linha); background: transparent; text-align: left; font-size: 13.5px; color: var(--sv-texto); }
   .fila > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fila.cab { min-height: 38px; border-top: 0; background: var(--sv-fundo); font-size: 12.5px; font-weight: 700; color: var(--sv-suave); }
@@ -133,5 +136,6 @@
   .lc .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .lc .t strong { font-size: 14px; font-weight: 600; color: var(--sv-titulo); }
   .lc .t span { font-size: 12px; color: var(--sv-suave); }
+  .lc .t span.verm { color: #B91C1C; }
   .lc { padding: 6px 0; }
 </style>

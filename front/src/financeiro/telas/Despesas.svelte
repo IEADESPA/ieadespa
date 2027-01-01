@@ -149,7 +149,7 @@
   {@const nums = [
     { rot: `Caixa de ${nomeCong}`, val: p.caixa ? negTexto(p.caixa.saldo) : "—",
       sub: p.caixa && p.caixa.saldo < 0 ? "a recompor" : "o saldo dos comprovantes", tom: p.caixa && p.caixa.saldo < 0 ? "verm" : "" },
-    { rot: "Falta a nota", val: String(p.numeros?.faltaNota ?? 0), sub: "até o fechamento", tom: p.numeros?.faltaNota ? "verm" : "" },
+    { rot: "Falta a nota", val: String(p.numeros?.faltaNota ?? 0), sub: "a comum espera", tom: p.numeros?.faltaNota ? "verm" : "" },
     { rot: "Confira o valor", val: String(p.numeros?.conferir ?? 0), sub: subConferir(p.nasceram ?? []), tom: p.numeros?.conferir ? "ouro" : "" },
     { rot: "Esperando a Geral", val: String(p.numeros?.esperando ?? 0), sub: subEsperando(p.despesas ?? []), tom: "" }
   ].slice(0, celular ? 2 : 4)}

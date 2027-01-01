@@ -88,8 +88,9 @@ export const anexarNota = (id: number, nota: Comprovante) => pedir<Feito>(`${BAS
 export const tirarRepeticao = (id: number) => pedir<Feito>(`${BASE}/tirar-repeticao`, { metodo: "POST", corpo: { id } });
 export const aceitar = (id: number, jeito: Jeito) => pedir<Feito>(`${BASE}/aceitar`, { metodo: "POST", corpo: { id, jeito } });
 export const naoAceitar = (id: number, motivo: string) => pedir<Feito>(`${BASE}/nao-aceitar`, { metodo: "POST", corpo: { id, motivo } });
-export const pagar = (id: number, dia: string, de: PagoDe, comprovante: Comprovante | null) =>
-  pedir<Feito>(`${BASE}/pagar`, { metodo: "POST", corpo: { id, dia, de, comprovante: anexo(comprovante) } });
+/** nota: a que faltava, anexada pela Geral no pagamento (#354: a comum não se paga sem ela) */
+export const pagar = (id: number, dia: string, de: PagoDe, comprovante: Comprovante | null, nota: Comprovante | null = null) =>
+  pedir<Feito>(`${BASE}/pagar`, { metodo: "POST", corpo: { id, dia, de, comprovante: anexo(comprovante), nota: anexo(nota) } });
 export const autorizar = (id: number) => pedir<Feito>(`${BASE}/autorizar`, { metodo: "POST", corpo: { id } });
 export const naoAutorizar = (id: number, motivo: string) => pedir<Feito>(`${BASE}/nao-autorizar`, { metodo: "POST", corpo: { id, motivo } });
 export const tipoNovo = (nome: string, exemplo: string) => pedir<Feito>(`${BASE}/tipo-novo`, { metodo: "POST", corpo: { nome, exemplo: exemplo || undefined } });

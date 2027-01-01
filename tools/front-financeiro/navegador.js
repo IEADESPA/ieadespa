@@ -27,6 +27,7 @@
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
 // Issue #339 (31/12/2026): o saldo anterior como entrada em todo centro (prova-saldo-anterior.js). SO=anterior; com FOTOS=<pasta>, as fotos.
+// Issue #354 (31/12/2026): o dinheiro que fica com a congregação e a nota da despesa comum (prova-fica.js). SO=fica; com FOTOS=<pasta>, as fotos.
 // Issue #332 (30/12/2026): o seletor das congregações na ordem do número (prova-ordem.js). SO=ordem; com FOTOS=<pasta>, as fotos.
 // Issue #330 (31/12/2026): "Totais da área", só o que entrou e o que saiu, para o pastor de área (prova-totais-area.js). SO=totais; com FOTOS=<pasta>, as fotos.
 // Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
@@ -72,6 +73,7 @@ const provarDepartamentos = require("./prova-departamentos.js");
 const provarRateio = require("./prova-rateio.js");
 const provarTesouro = require("./prova-tesouro.js");
 const provarSaldoAnterior = require("./prova-saldo-anterior.js");
+const provarFica = require("./prova-fica.js");
 const provarMural = require("./prova-mural.js");
 const provarConferir = require("./prova-conferir.js");
 const provarGraficos = require("./prova-graficos.js");
@@ -266,7 +268,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     const p = u.pathname, q = u.searchParams;
     estado.pedidos.push({ metodo, caminho: p, busca: Object.fromEntries(q.entries()), corpo });
     // o Painel (#323): a prova dá a resposta inteira de cada leitura dele (dados-painel.js), ou a falha dela
-    if (metodo === "GET" && opcoes.respostas && Object.hasOwn(opcoes.respostas, p)) return opcoes.respostas[p];
+    if (metodo === "GET" && opcoes.respostas && Object.hasOwn(opcoes.respostas, p)) { const r = opcoes.respostas[p]; return typeof r === "function" ? r(u) : r; }
     const rta = totaisArea(metodo, u);
     if (rta) return rta;
     const rdp = despesas.responder(metodo, u, corpo);
@@ -1651,6 +1653,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "anterior") {
       console.log("\n== o saldo anterior como entrada comum (#339) ==");
       await provarSaldoAnterior({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela });
+    }
+    if (!SO || SO === "fica") {
+      console.log("O dinheiro que fica com a congregação e a nota da despesa (#354)");
+      await provarFica({ abrir, fechar, ok, calmo, espera, pedidos, textoTela, clicar });
     }
     if (!SO || SO === "tesouro") {
       console.log("A situação do tesouro");

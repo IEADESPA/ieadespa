@@ -17,6 +17,14 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Data de entrada:** quem passa a membro em comunhão, na ficha nova ou na volta, tem a data de entrada na ficha. Quem já tinha a data
   fica com ela.
 
+- **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
+  não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
+  dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.
+- **Sem a nota, a Geral não paga a despesa da congregação (#354):** o que sobra do que a congregação entregou é dela e fica no caixa dela na
+  Geral. Para gastar esse dinheiro, a nota é obrigatória: a congregação anexa, ou a Geral anexa a que recebeu na hora de pagar. O aluguel e as outras
+  despesas fixas continuam como antes, com a nota até o fechamento do mês.
+- **O caixa da congregação fecha a conta (#354):** quando entra dinheiro entre uma despesa e outra, aparece a linha **O que entrou, menos o que saiu
+  no repasse**.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 

@@ -1,11 +1,11 @@
-# Dirigente de congregação
+# Dirigente e vice-dirigente
 
 Endereço: **app.ieadespa.org.br** · Minha matrícula: ____________ · Quem me ajuda: ______________________
 
 É a primeira vez? Comece pela folha **Entrar pela primeira vez**.
 
 **No celular:** toque em **Trabalho**, no alto. **No computador:** toque em **Meu trabalho**. Aparecem **Membros**,
-**Estrutura** e **Finanças**.
+**Estrutura** e **Finanças**. O vice-dirigente vê **Membros** e **Estrutura**.
 
 ## 1. Primeiro de tudo: aceite o termo do cargo
 

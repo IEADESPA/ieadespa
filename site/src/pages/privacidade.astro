@@ -9,7 +9,7 @@ import { getAllMensagens, visiblePosts } from "@/lib/posts";
 const allPosts = visiblePosts(await getAllMensagens());
 const config = await fetchConfiguracoes();
 
-const VIGENCIA = "dezembro de 2026";
+const VIGENCIA = "1º de janeiro de 2027";
 
 interface Tratamento {
   dado: string;
@@ -24,7 +24,7 @@ const tratamentos: Tratamento[] = [
     dado: "Cadastro de membros (“Quero me cadastrar”" + (siteConfig.cadastroPeloSite ? "" : ", que hoje está fechado") + ") — nome completo, CPF, data de nascimento, e-mail, celular (opcional), sexo, estado civil e a congregação que você frequenta",
     finalidade: "Permitir que a secretaria da congregação confira os dados, fale com você e, se aceitar, faça a sua ficha no cadastro da Igreja. O e-mail também serve para você criar a sua senha de acesso. O nome completo, a data de nascimento, o CPF, o e-mail e o celular também servem para não cadastrar a mesma pessoa duas vezes. Para evitar envios em excesso, guardamos um código feito a partir da sua conexão, que não mostra o endereço dela.",
     baseLegal: "Consentimento específico (Art. 11, I, LGPD) — fazer parte de uma igreja é dado sobre convicção religiosa, e por isso o formulário tem uma caixa de autorização própria. Guardamos também quando você autorizou e qual texto leu.",
-    retencao: "Hoje nada é apagado automaticamente: nem a ficha de quem foi aceito, nem o envio que a secretaria não aceitar. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
+    retencao: "A ficha de quem foi aceito não é apagada automaticamente. O envio não aceito passa a ser apagado sozinho até 30 de janeiro de 2027: com 90 dias, o que a secretaria não aceitar ou que ficar sem resposta; com 30 dias, o de quem tem menos de 18 anos sem a autorização do responsável. Até a exclusão automática começar, nada é apagado sozinho. Você pode pedir a correção ou a exclusão a qualquer momento (ver \"Seus direitos\" abaixo).",
     acesso: "Enquanto o envio espera na fila: a secretaria da congregação que você escolheu, quem acompanha a área dela e a Secretaria Geral. Depois de aceito, a ficha é vista também pela liderança da sua congregação, conforme o cargo de cada um. Nunca o público do site. Os dados vão para o sistema interno da Igreja, não ficam no site.",
   },
   {

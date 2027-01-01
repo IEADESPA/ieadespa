@@ -34,6 +34,8 @@ Quem só consulta o cadastro vê a lista das saídas, mas não abre a carta, o a
 5. **Aprovado, a pessoa sai do rol**, sem carta, e recebe o aviso no sino e no e-mail. Ela pode recorrer à Assembleia por 30
    dias, contados do dia em que a Geral registra a reunião e o aviso sai, e não do dia da reunião.
 
+Enquanto um recurso espera resposta, nada da pessoa é apagado.
+
 Se o e-mail não chegar a alguém, a tela diz o nome logo depois do registro: avise essa pessoa de outro jeito.
 
 Se ela voltar a frequentar ou pedir a carta antes da reunião, o pedido é arquivado.
@@ -42,7 +44,7 @@ Se ela voltar a frequentar ou pedir a carta antes da reunião, o pedido é arqui
 
 Em **Saídas › Registrar um falecimento**, escolha a pessoa, ponha a data e quem informou. A certidão é opcional. O sistema tira
 a pessoa do rol, deixa os cargos vagos e pergunta se o cônjuge passa a viúvo ou viúva. Nenhuma mensagem vai para a família. A
-ficha de quem faleceu fica guardada inteira.
+ficha fica inteira por 1 ano e depois se apaga sozinha: se a família quiser uma certidão, peça antes.
 
 ## 5. Os cargos vagos
 
@@ -50,23 +52,35 @@ ficha de quem faleceu fica guardada inteira.
 
 ## 6. O que fica guardado
 
-**O apagamento começa desligado.** Enquanto estiver assim, nada é apagado: a ficha de quem saiu continua inteira, só para
-consulta, e a lista mostra **venceu em** com o dia, quando o prazo já passou. Quem liga é a Geral, em **Políticas de Retenção**, na
-linha **Ficha de quem saiu do rol (apagamento automático)**. O que for apagado não volta.
-
-Depois de ligado, o sistema apaga sozinho, em duas vezes:
+O sistema apaga sozinho, e ninguém precisa mandar. **O que foi apagado não volta.**
 
 | Quando | O que é apagado |
 | --- | --- |
-| Passados 30 dias | a função e a consagração, as escalas, o telefone, o e-mail, o endereço e a família |
-| Passado 1 ano | a linha do tempo, a EBD e os cursos e o resto da ficha |
+| Passados 30 dias | o telefone, o e-mail, o endereço, a família, a função, a consagração e as escalas |
+| Passado 1 ano | todo o resto: o CPF, o nascimento, o batismo, o casamento, os cargos que ocupou, a linha do tempo, a EBD, os cursos, a carta e a data da saída |
 
-O prazo conta do dia da saída com a carta. No abandono, conta do dia em que a pessoa foi avisada da aprovação. Enquanto um
-recurso espera resposta, nada é apagado.
+Depois de 1 ano ficam **só o nome e a matrícula**, porque a lista do rol precisa deles.
 
-**Ficam para sempre** o nome, a matrícula, o nascimento, a admissão, o batismo, o casamento, os cargos que a pessoa ocupou e a
-data da saída: servem para reconhecer quem volta e são os registros da igreja. Os dízimos e ofertas ficam para a contabilidade, e
-só a tesouraria vê os valores.
+**De que dia o prazo conta:**
+
+- na carta, do dia em que ela foi pedida;
+- no abandono, do dia em que a pessoa foi avisada da aprovação;
+- no falecimento, do dia em que ele foi registrado (aqui só há o prazo de 1 ano);
+- em quem saiu antes de esta tela existir, do dia em que ela entrou no ar (também só 1 ano).
+
+**O que a lei manda guardar** não está na ficha e sai no fim do prazo dela:
+
+- os **recibos de dízimos e ofertas** ficam com a tesouraria; o nome sai deles em 1º de janeiro do 6º ano depois do último. Os
+  valores continuam nas contas da igreja, sem dizer de quem;
+- a **disciplina, as autorizações e os termos assinados** ficam para a defesa da igreja e da pessoa, e saem 5 anos depois do
+  apagamento;
+- o que já tinha prazo próprio, como a proteção de crianças e o voluntariado, segue o prazo dele.
+
+Com mais de 1 ano, o QR da carta não confere mais: a página manda perguntar à Secretaria Geral.
+
+Se a data passar e nada for apagado, a lista mostra **venceu em**, e a Geral recebe um aviso. O sistema tenta de novo todo dia.
+Numa emergência, a Geral pode parar o apagamento em **Políticas de Retenção**, na linha **Ficha de quem saiu do rol (apagamento
+automático)**.
 
 ## 7. Quando a pessoa volta
 
@@ -74,7 +88,8 @@ Ela se cadastra de novo pelo site ou na secretaria. Em **Fila de cadastros**, o 
 a volta**, confira se é a mesma pessoa e confirme. Se não for, toque em **Não é ele** (ou **Não é ela**).
 
 Ela volta com a **mesma matrícula**, com a data de entrada nova e **sem os cargos**. Se nada foi apagado ainda, a ficha volta
-inteira; se já foi, a tela mostra o que é preciso preencher de novo. Os filhos menores que saíram junto voltam, se você marcar.
+inteira. Se já foi, a tela mostra o que é preciso preencher de novo; com mais de 1 ano, é tudo, menos o nome. Quem voltou sai da
+fila: nada mais dela é apagado. Os filhos menores que saíram junto voltam, se você marcar.
 
 ## 8. Exemplos
 

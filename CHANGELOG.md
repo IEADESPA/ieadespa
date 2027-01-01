@@ -4,14 +4,20 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
-## 28/12/2026
+## 01/01/2027
+
+- **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
+  secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 
 - **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
   quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o
   falecimento e vê os cargos que ficaram vagos.
+- **O que fica guardado de quem sai (#78):** 30 dias depois da saída, o sistema apaga sozinho o telefone, o endereço, a família, a função e
+  as escalas. Com 1 ano, apaga o resto, e na lista do rol ficam só o nome e a matrícula. O que a lei manda guardar, como os recibos de
+  dízimos e ofertas, fica com a tesouraria até o fim do prazo.
+- **Quem volta (#78):** recebe a mesma matrícula, sem os cargos. Antes de 30 dias, a ficha volta inteira; depois, a tela mostra o que é
+  preciso preencher de novo.
 
-- **Quem saiu e quem volta (#78):** a secretaria vê o que fica guardado de cada pessoa que saiu. Quem volta recebe a mesma matrícula,
-  sem os cargos. O apagamento dos dados de quem saiu começa desligado: nada é apagado até a Geral ligar.
 ## 31/12/2026
 
 - **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)

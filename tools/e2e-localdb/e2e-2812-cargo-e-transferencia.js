@@ -162,7 +162,7 @@ async function daEntrada() {
 async function daPlanilha() {
   console.log("== 5. o membro que veio da planilha sem a data de entrada ==");
   const cedo = await por("Tesoureiro", "CONGREGACAO", cong.VN, "planilha", { inicio: "2027-01-01" });
-  ok(cedo.status === 409 && /comunhão/.test(cedo.body.mensagem), "antes de completar, a regra de sempre: só quem está em comunhão", res(cedo));
+  ok(cedo.status === 409 && /Falta completar a ficha/.test(cedo.body.mensagem), "antes de completar, não entra no cargo, e o aviso diz o que falta (#325)", res(cedo));
   const completar = (token) => rota("Arrolamento", { token, acao: "completar", metodo: "POST", corpo: { matricula: M.planilha, situacao: "EM_COMUNHAO", formaAdmissao: "BATISMO", dataAdmissao: "2012-03-04" } });
   // #198: a que já veio com uma data, a congregação não troca ao completar
   await q("UPDATE MembroReferencia SET DataAdmissao = '2011-01-01' WHERE MembroId = @m", { m: M.planilha });

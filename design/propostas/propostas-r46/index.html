@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propostas de tela · rodada 46</title>
+<meta name="claude:search" content="Página de propostas de tela de um sistema de igreja: cada tela aparece desenhada no notebook e no celular, em cada nível de quem está vendo. Quem aprova escolhe a versão, toca em Aprovo e escreve uma observação por tela. Fundo claro, azul-marinho e dourado; rodadas anteriores em links no alto.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: cabeçalho curto, fila de telas, controles (opção e modo), prévia em escala e a caixa de aprovação embaixo. */
+:root {
+  --bg: #F2F4F8;
+  --sup: #FFFFFF;
+  --texto: #1A2230;
+  --suave: #556070;
+  --borda: #D6DCE5;
+  --titulo: #0A2342;
+  --ouro: #FFB800;
+  --sobre-ouro: #0A2342;
+  --ativo: #0A2342;
+  --sobre-ativo: #FFFFFF;
+  --ok: #166534;
+  --ok-fundo: #DCFCE7;
+  --falta: #7A4A00;
+  --falta-fundo: #FEF3C7;
+  --palco: #E3E7EE;
+  --foco: #1D4ED8;
+  --sombra: 0 18px 40px rgba(10, 35, 66, .16);
+  --letra: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+    --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+    --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07152A; --sup: #0E2240; --texto: #E6ECF5; --suave: #A9B6CA; --borda: #24406A; --titulo: #FFFFFF;
+  --ativo: #FFB800; --sobre-ativo: #0A2342; --ok: #BBF7D0; --ok-fundo: #14532D; --falta: #FCD34D; --falta-fundo: #3D2A05;
+  --palco: #0B1C35; --foco: #93B4F8; --sombra: 0 18px 40px rgba(0, 0, 0, .45); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--texto); font-family: var(--letra); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.pagina { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.topo { display: flex; flex-direction: column; gap: 6px; }
+.selo { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+h1 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; color: var(--titulo); text-wrap: balance; }
+.como { margin: 0; max-width: 70ch; color: var(--suave); }
+.telas { display: flex; flex-direction: column; gap: 14px; }
+.rodada { display: flex; flex-direction: column; gap: 8px; }
+.rodada h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); }
+.telas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.cheia {
+  position: fixed; inset: 0; z-index: 50; background: rgba(4, 12, 24, .95); display: flex; flex-direction: column; gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(12px, env(safe-area-inset-left, 0px));
+}
+.cheia-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cheia-barra span { flex: 1; min-width: 0; color: #FFFFFF; font-weight: 600; font-size: 14px; }
+.cheia-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.cheia-area .palco { position: absolute; }
+.tela-btn {
+  font: inherit; text-align: left; cursor: pointer; border: 1px solid var(--borda); background: var(--sup); color: var(--texto);
+  border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.tela-btn small { font-size: 12px; color: var(--suave); }
+.tela-btn strong { font-size: 14.5px; line-height: 1.25; color: var(--titulo); }
+.tela-btn[aria-pressed="true"] { border-color: var(--ativo); box-shadow: inset 0 0 0 1.5px var(--ativo); }
+.marca { align-self: flex-start; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 10px; background: var(--falta-fundo); color: var(--falta); }
+.marca.ok { background: var(--ok-fundo); color: var(--ok); }
+.painel { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.decidido { margin: 0; font-size: 14px; color: var(--suave); }
+.decidido strong { color: var(--titulo); }
+.controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.grupo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grupo-rot { font-size: 13px; font-weight: 600; color: var(--suave); margin-right: 2px; }
+.op-btn, .modo-btn, .acao, .acao-sec, .link-btn {
+  font: inherit; cursor: pointer; border-radius: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--borda);
+  background: var(--sup); color: var(--texto); font-weight: 600; font-size: 14px;
+}
+.op-btn[aria-pressed="true"], .modo-btn[aria-pressed="true"] { background: var(--ativo); color: var(--sobre-ativo); border-color: var(--ativo); }
+.op-btn .ok { margin-left: 6px; font-size: 12px; }
+.desc { margin: 0; font-size: 14.5px; color: var(--texto); max-width: 90ch; }
+.desc strong { color: var(--titulo); }
+.quadro { position: relative; width: 100%; background: var(--palco); border-radius: 14px; overflow: hidden; }
+.quadro.real { overflow: auto; }
+.palco { position: absolute; top: 0; transform-origin: top left; box-shadow: var(--sombra); overflow: hidden; font-family: var(--letra); line-height: 1.35; }
+.quadro.real .palco { position: relative; transform: none !important; left: 0 !important; margin: 16px auto; }
+.palco h1, .palco h2, .palco h3, .palco p { margin: 0; }
+.aprovacao { border-top: 1px solid var(--borda); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.situacao { font-size: 15px; color: var(--texto); }
+.situacao strong { color: var(--titulo); }
+label { font-size: 14px; font-weight: 600; color: var(--titulo); }
+textarea {
+  font: inherit; width: 100%; min-height: 76px; resize: vertical; border-radius: 10px; border: 1px solid var(--borda);
+  background: var(--bg); color: var(--texto); padding: 10px 12px;
+}
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.acao { background: var(--ouro); color: var(--sobre-ouro); border-color: var(--ouro); font-weight: 700; }
+.link-btn { border-color: transparent; background: transparent; color: var(--suave); text-decoration: underline; }
+.aviso { margin: 0; font-size: 14px; color: var(--suave); min-height: 1.5em; }
+.geral { background: var(--sup); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.geral h2 { margin: 0; font-size: 17px; color: var(--titulo); }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+button:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* "Já aprovados": os links para as páginas de arquivo (rodadas 19 a 30 e rodadas 2 a 18), que abrem em outra aba */
+.aprovados { display: flex; flex-direction: column; gap: 6px; }
+.aprovados-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--sup); color: var(--titulo); font: inherit; font-size: 15px; font-weight: 700; text-align: left; text-decoration: none;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.aprovados-tit { flex: 1; min-width: 0; }
+.aprovados-n { font-size: 13px; font-weight: 600; color: var(--suave); white-space: nowrap; }
+.aprovados-ext { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.aprovados-btn:hover { border-color: var(--suave); }
+.aprovados-btn:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.aprovados-nota { margin: 0; font-size: 13.5px; color: var(--suave); max-width: 90ch; }
+@media (max-width: 560px) { .aprovados-n { display: none; } }
+/* (sem uso desde a 31: a página nova não tem rodadas recolhidas) */
+.antiga { background: var(--sup); border: 1px solid var(--borda); border-radius: 12px; padding: 2px 16px; }
+.antiga summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.antiga summary::-webkit-details-marker { display: none; }
+.antiga summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.antiga[open] summary::before { transform: rotate(45deg); }
+.antiga summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.antiga .telas-grid { padding: 2px 0 14px; }
+@media (prefers-reduced-motion: reduce) { .antiga summary::before { transition: none; } }
+[hidden] { display: none !important; }
+
+/* Rodada 19: a explicação da rodada (fora do desenho das telas), a explicação de cada passo, o contador e o rascunho das observações */
+.explica { background: var(--sup); border: 1px solid var(--borda); border-left: 4px solid var(--ouro); border-radius: 12px; padding: 4px 16px; }
+.explica summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--titulo); list-style: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.explica summary::-webkit-details-marker { display: none; }
+.explica summary::before { content: ""; width: 8px; height: 8px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; margin: 0 4px 0 2px; }
+.explica[open] summary::before { transform: rotate(45deg); }
+.explica summary:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; border-radius: 6px; }
+.explica p, .explica ol { margin: 0 0 10px; max-width: 92ch; font-size: 14.5px; line-height: 1.55; color: var(--texto); }
+.explica ol { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
+.explica strong { color: var(--titulo); }
+.desc .passo-expl { display: block; margin-top: 8px; padding: 9px 12px; border-left: 3px solid var(--ouro); background: var(--sup); border-radius: 0 10px 10px 0; font-size: 14.5px; line-height: 1.5; }
+#obs, #obs-geral { min-height: 150px; max-height: 70vh; }
+.obs-pe { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: -4px; font-size: 13px; color: var(--suave); }
+.obs-pe .rascunho { flex: 1; min-width: 0; }
+.obs-pe .conta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.obs-pe .conta.perto { color: var(--falta); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .explica summary::before { transition: none; } }
+/* Rodada 42: o aspecto dos desenhos do módulo Departamentos e Secretarias (os tokens são os do sistema; só o claro).
+   Um desenho só serve ao notebook e ao celular: a classe .cel, na moldura de 360 px, empilha as colunas e deixa a tela rolar. */
+.d42 { --mod: #BE185D; --mod-f: #FCE7F3; --menu: #6B1238; --menu-a: #861A49; --menu-s: #F6CFE0; --fundo: #F4F6FA; --s: #FFFFFF; --b: #DDE2EA; --l: #EEF1F5; --t: #1B2430; --ti: #0A2342; --su: #5F6673; --cb: #C9CFD8; --c: #F7F8FA; --lk: #1D4ED8; --g1: #2563EB; --g2: #BE185D; --g3: #64748B; --ga: #8593A8; --verm: #B91C1C; --verde: #0F766E;
+  position: relative; display: flex; background: var(--fundo); color: var(--t); font-size: 13.5px; line-height: 1.35; width: 1280px; height: 800px; overflow: hidden; }
+.d42.fin { --mod: #0F766E; --mod-f: #DDF3EF; --menu: #0B4A44; --menu-a: #126058; --menu-s: #B6E6DE; }
+.d42.est { --mod: #15803D; --mod-f: #DCFCE7; --menu: #14532D; --menu-a: #1B6B3A; --menu-s: #BBE5C8; }
+.d42.cel { width: 360px; height: 732px; flex-direction: column; }
+.d42 b, .d42 strong { color: var(--ti); font-weight: 700; }
+.d42 small { font-size: 12px; color: var(--su); }
+.d42 i { font-style: normal; }
+.d42 [data-ir] { cursor: pointer; }
+.d42 svg { flex: none; }
+/* o menu */
+.d42 nav { width: 256px; flex: none; height: 100%; padding: 16px 12px; background: var(--menu); color: #fff; display: flex; flex-direction: column; gap: 2px; }
+.d42 nav .marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 6px; font-size: 15px; font-weight: 800; letter-spacing: .04em; background: none; color: #fff; align-self: auto; border-radius: 0; }
+.d42 nav .volta { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; font-size: 13px; color: var(--menu-s); }
+.d42 nav .mod { margin: 4px 0 8px; border-radius: 14px; padding: 11px 14px; background: rgba(255,255,255,.12); display: flex; flex-direction: column; gap: 2px; }
+.d42 nav .mod em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--menu-s); }
+.d42 nav .mod strong { font-size: 19px; font-weight: 800; color: #fff; }
+.d42 nav .mod span { font-size: 12.5px; color: var(--menu-s); }
+.d42 nav .it { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px; border-radius: 9px; font-size: 14.5px; color: #fff; }
+.d42 nav .it.on { background: var(--menu-a); border-left: 4px solid #FFB800; padding-left: 10px; font-weight: 600; }
+.d42 nav .it u { margin-left: auto; text-decoration: none; }
+.d42 nav .sep { height: 1px; background: rgba(255,255,255,.16); margin: 6px 8px; }
+.d42 nav .rot { padding: 4px 14px 2px; font-size: 12px; font-weight: 700; color: var(--menu-s); }
+.d42 nav .eu { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 14px; font-weight: 600; }
+.d42 nav .eu small { display: block; color: var(--menu-s); font-weight: 400; }
+.d42 nav .duas { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.d42 nav .duas > span { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.28); font-size: 15px; font-weight: 700; }
+.d42 nav .duas > .on { background: #fff; color: var(--ti); border-color: #fff; box-shadow: inset 4px 0 0 #FFB800; }
+.d42 nav .duas small { display: block; font-weight: 500; color: var(--menu-s); }
+.d42 nav .duas .on small { color: var(--su); }
+.d42 .bola { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #FFB800; color: #0A2342; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+/* o alto e o corpo */
+.d42 main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.d42 .alto { height: 60px; flex: none; padding: 0 28px; background: #fff; border-bottom: 1px solid var(--b); display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--su); }
+.d42 .alto b { font-weight: 600; }
+.d42 .alto .bu { margin-left: auto; width: 280px; height: 38px; border: 1px solid var(--cb); border-radius: 10px; background: var(--c); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; }
+.d42 .alto .q { width: 38px; height: 38px; border: 1px solid var(--cb); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.d42 .faixa { height: 5px; flex: none; background: var(--mod); }
+.d42 .corpo { flex: 1; min-height: 0; padding: 16px 28px 18px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; position: relative; }
+.d42 .tt { display: flex; align-items: center; gap: 10px; flex: none; }
+.d42 .tt > div:first-child { flex: 1; min-width: 0; }
+.d42 .tt h1 { font-size: 21px; line-height: 1.2; font-weight: 800; color: var(--ti); margin: 0; letter-spacing: 0; text-wrap: balance; }
+.d42 .tt p { margin: 2px 0 0; font-size: 13.5px; color: var(--su); }
+/* o celular */
+.d42.cel .topo-c { background: var(--menu); color: #fff; flex: none; }
+.d42.cel .st { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13.5px; font-weight: 600; }
+.d42.cel .ba { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px; font-size: 16.5px; font-weight: 700; }
+.d42.cel .ba span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d42.cel .pil { display: flex; gap: 6px; padding: 9px 14px; background: #fff; border-bottom: 1px solid var(--b); overflow-x: auto; flex: none; scrollbar-width: none; }
+.d42.cel .pil span { flex: none; height: 36px; padding: 0 13px; border-radius: 18px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; background: var(--l); white-space: nowrap; }
+.d42.cel .pil .on { background: #FFB800; color: #0A2342; font-weight: 700; }
+.d42.cel .duas-c { display: flex; gap: 6px; padding: 0 14px 10px; }
+.d42.cel .duas-c > span { flex: 1; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); display: flex; flex-direction: column; justify-content: center; padding: 3px 11px; font-size: 14px; font-weight: 700; line-height: 1.2; }
+.d42.cel .duas-c small { color: var(--menu-s); font-weight: 500; }
+.d42.cel .duas-c .on { background: #fff; color: var(--ti); box-shadow: inset 0 -3px 0 #FFB800; }
+.d42.cel .duas-c .on small { color: var(--su); }
+.d42.cel .corpo { padding: 14px 14px 22px; gap: 11px; overflow-y: auto; scrollbar-width: thin; }
+.d42.cel .corpo > * { flex: none; }
+.d42.cel .tt { flex-wrap: wrap; gap: 8px; }
+.d42.cel .tt > div:first-child { flex: 1 1 100%; }
+.d42.cel .tt h1 { font-size: 19px; }
+.d42.cel .tt p { font-size: 13px; }
+/* as colunas: no celular, uma embaixo da outra */
+.d42 .g { display: grid; gap: 12px; align-items: start; grid-template-columns: var(--cols, 1fr 1fr); min-width: 0; }
+.d42 .g > *, .d42 .col > * { min-width: 0; }
+.d42 .g.esticar { align-items: stretch; }
+.d42 .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.d42.cel .g { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.d42.cel .g.par { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+/* o cartão */
+.d42 .car { background: #fff; border: 1px solid var(--b); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.d42 .car > h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ti); display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.d42 .car > h3 > :last-child:not(:first-child) { margin-left: auto; }
+.d42 .car > h3 small { font-weight: 400; text-align: right; }
+.d42 .car.sel { border-color: #FFB800; background: #FFF8E1; }
+.d42 .num { background: #fff; border: 1px solid var(--b); border-radius: 12px; padding: 9px 13px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.d42 .num small { line-height: 1.3; }
+.d42 .num strong { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.d42.cel .num { padding: 8px 11px; }
+.d42.cel .num strong { font-size: 19px; }
+.d42 .sobe { color: #166534; font-weight: 700; }
+.d42 .cai { color: var(--verm); font-weight: 700; }
+/* a linha: [o quadradinho] o título e o detalhe [o que vai à direita] */
+.d42 .lin { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--l); min-width: 0; }
+.d42 .lin:first-of-type, .d42 h3 + .lin { border-top: 0; }
+.d42 .lin > div { flex: 1; min-width: 0; line-height: 1.28; }
+.d42 .lin > div > b { display: block; font-weight: 600; }
+.d42 .lin > div > small { display: block; }
+.d42 .lin > .dir { flex: none; display: flex; align-items: center; gap: 8px; text-align: right; max-width: 52%; }
+.d42 .lin.sel { background: #FFF8E1; box-shadow: inset 3px 0 0 #FFB800; margin: 0 -14px; padding: 4px 14px; }
+.d42.cel .lin { min-height: 48px; }
+.d42 .av { width: 32px; height: 32px; border-radius: 50%; flex: none; background: #E3ECFD; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 800; }
+.d42 .av.ouro { background: #FFB800; color: #0A2342; }
+.d42 .sig { width: 34px; height: 34px; border-radius: 9px; flex: none; background: var(--mod-f); color: var(--mod); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; letter-spacing: -.02em; }
+.d42 .sig.q { background: var(--l); color: var(--ti); }
+.d42 .dia { width: 42px; flex: none; text-align: center; line-height: 1.1; font-size: 11.5px; color: var(--su); }
+.d42 .dia b { display: block; font-size: 18px; font-weight: 800; }
+/* a etiqueta */
+.d42 .et { display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 9px; border-radius: 12px; font-size: 12px; font-weight: 700; white-space: nowrap; flex: none; background: var(--l); color: var(--t); }
+.d42 .et.verde { background: #DDF3EF; color: #0B5A53; } .d42 .et.ouro { background: #FFF1C9; color: #6B4700; } .d42 .et.verm { background: #FEE2E2; color: #991B1B; } .d42 .et.azul { background: #E3ECFD; color: #1D4ED8; } .d42 .et.roxo { background: #EDE7FB; color: #5B21B6; }
+.d42 .or { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; white-space: nowrap; flex: none; }
+.d42 .or.cad { background: #E3ECFD; color: #1D4ED8; } .d42 .or.ant { background: #FFF1C9; color: #6B4700; } .d42 .or.soma { background: #DDF3EF; color: #0B5A53; } .d42 .or.calc { background: #EDE7FB; color: #5B21B6; } .d42 .or.age { background: #FBE7FB; color: #86198F; } .d42 .or.cai { background: #DCFCE7; color: #166534; } .d42 .or.dig { background: #fff; color: var(--t); border: 1px solid var(--cb); }
+/* o botão */
+.d42 .bt { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--cb); background: #fff; color: var(--ti); display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; }
+.d42 .bt.ouro { background: #FFB800; border-color: #FFB800; color: #0A2342; font-weight: 700; } .d42 .bt.verm { border-color: #DC9A9A; color: var(--verm); } .d42 .bt.mini { height: 32px; padding: 0 11px; font-size: 13px; }
+.d42 .bt.cheio { width: 100%; } .d42 .bts { display: flex; gap: 10px; flex-wrap: wrap; } .d42 .bts > .bt { flex: 1 1 auto; }
+.d42.cel .bt { height: 44px; } .d42.cel .bt.mini { height: 36px; }
+.d42 .lk { color: var(--lk); font-weight: 700; font-size: 13px; white-space: nowrap; flex: none; }
+.d42 .abas { display: flex; gap: 2px; border-bottom: 1px solid var(--b); flex: none; }
+.d42 .abas span { height: 38px; padding: 0 14px; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--su); white-space: nowrap; }
+.d42 .abas .on { font-weight: 700; color: var(--ti); box-shadow: inset 0 -3px 0 var(--mod); }
+.d42 .abas .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--l); font-size: 11.5px; font-weight: 800; justify-content: center; }
+.d42 .abas .on .n { background: #FFB800; color: #0A2342; box-shadow: none; }
+.d42.cel .abas { overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 8px; } .d42.cel .abas span { height: 42px; padding: 0 11px; } .d42.cel .abas .n { height: 20px; padding: 0 6px; }
+.d42 .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 11px; background: #E8ECF2; flex: none; }
+.d42 .seg span { height: 32px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 600; white-space: nowrap; }
+.d42 .seg .on { background: #0A2342; color: #fff; font-weight: 700; }
+.d42.cel .seg { display: flex; } .d42.cel .seg span { flex: 1; height: 38px; padding: 0 6px; font-size: 13px; }
+/* o aviso */
+.d42 .avi { display: flex; gap: 9px; align-items: flex-start; padding: 9px 12px; border-radius: 12px; background: #EEF4FF; border: 1px solid #C7D7FB; font-size: 13px; line-height: 1.4; }
+.d42 .avi.ouro { background: #FFF8E1; border-color: #F2D27A; } .d42 .avi.verm { background: #FEF2F2; border-color: #F5C2C2; } .d42 .avi.verde { background: #EFFAF7; border-color: #B9E3DB; }
+.d42 .avi > div { flex: 1; min-width: 0; } .d42 .avi > .bt { align-self: center; } .d42.cel .avi { flex-wrap: wrap; } .d42.cel .avi > .bt { width: 100%; }
+/* o campo de preencher e o número do relatório */
+.d42 .cp { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--ti); }
+.d42 .cp > span { display: flex; align-items: center; gap: 6px; min-height: 18px; min-width: 0; }
+.d42 .cp > span .or { margin-left: auto; }
+.d42 .cp > div { min-height: 40px; border: 1px solid var(--cb); border-radius: 9px; background: var(--c); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14.5px; font-weight: 500; color: var(--t); }
+.d42 .cp > div.area { align-items: flex-start; padding: 9px 12px; min-height: 62px; } .d42 .cp > div > svg:last-child { margin-left: auto; }
+.d42 .cp.foco > div { border: 2px solid #FFB800; background: #fff; } .d42 .cp.erro > div { border: 1.5px solid var(--verm); } .d42 .cp > em { font-style: normal; font-weight: 500; color: var(--su); font-size: 12px; } .d42 .cp.erro > em { color: var(--verm); }
+.d42.cel .cp > div { min-height: 44px; font-size: 16px; }
+.d42 .nf { display: grid; gap: 9px 10px; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); align-items: end; }
+.d42.cel .nf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.d42 .nf .cp > span { align-items: flex-end; line-height: 1.2; } .d42 .nf .cp > div { min-height: 34px; justify-content: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; padding: 0 10px; } .d42 .nf .cp.fixo > div { background: #fff; border-style: dashed; } .d42 .nf .cp.fixo > div > svg { margin: 0 auto 0 0; }
+.d42.cel .nf .cp > div { min-height: 40px; }
+.d42 .chave { width: 38px; height: 22px; border-radius: 11px; background: #0F766E; position: relative; flex: none; display: inline-block; } .d42 .chave::after { content: ""; position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 9px; background: #fff; } .d42 .chave.nao { background: #9AA5B4; } .d42 .chave.nao::after { right: auto; left: 2px; }
+/* a tabela (no celular, r42Tab já devolve linhas) */
+.d42 .tab { background: #fff; border: 1px solid var(--b); border-radius: 14px; overflow: hidden; flex: none; }
+.d42 .tab > div { display: grid; grid-template-columns: var(--cols); gap: 10px; align-items: center; min-height: 36px; padding: 3px 14px; border-top: 1px solid var(--l); font-size: 13px; }
+.d42 .tab > div:first-child { border-top: 0; background: var(--fundo); color: var(--su); font-size: 12px; font-weight: 700; min-height: 32px; }
+.d42 .tab > div > span { min-width: 0; font-variant-numeric: tabular-nums; } .d42 .tab > div > span:first-child { font-weight: 600; color: var(--ti); } .d42 .tab.n > div > span:not(:first-child) { text-align: right; } .d42 .tab > div:first-child > span:first-child { color: var(--su); }
+.d42 .tab .tot { background: var(--fundo); font-weight: 700; border-top: 1.5px solid var(--b); } .d42 .tab .sel { background: #FFF8E1; box-shadow: inset 3px 0 0 #FFB800; } .d42 .tab.larga > div { min-height: 42px; }
+.d42 .car .tab { border: 0; border-radius: 0; } .d42 .car .tab > div { padding: 3px 0; } .d42 .car .tab > div:first-child { background: none; } .d42 .car .tab .tot { background: none; }
+/* os gráficos (dataviz: marca fina, ponta arredondada, rótulo direto, 2 px entre as partes) */
+.d42 .leg { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12.5px; } .d42 .leg span { display: flex; align-items: center; gap: 6px; } .d42 .leg i { width: 10px; height: 10px; border-radius: 3px; }
+.d42 .gb { display: grid; grid-template-columns: var(--r, 110px) minmax(0, 1fr); gap: 4px 10px; align-items: center; font-size: 13px; }
+.d42 .gb > b { font-weight: 600; line-height: 1.2; } .d42 .gb > div { border-left: 1px solid var(--cb); display: flex; flex-direction: column; gap: 2px; padding: 3px 0; min-width: 0; } .d42 .gb p { display: flex; align-items: center; gap: 2px; height: 14px; margin: 0; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.d42 .gb p i { height: 12px; flex: none; } .d42 .gb p i:last-of-type { border-radius: 0 4px 4px 0; } .d42 .gb p.antes i { height: 7px; } .d42 .gb p.antes { height: 9px; } .d42 .gb p b { margin-left: 5px; }
+.d42 .gc { display: flex; align-items: flex-end; gap: var(--v, 18px); height: var(--h, 150px); border-bottom: 1px solid var(--cb); padding: 0 8px; } .d42 .gc > div { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; min-width: 0; } .d42 .gc > div > span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; width: 24px; font-size: 12px; font-weight: 700; color: var(--ti); white-space: nowrap; gap: 3px; } .d42 .gc i { width: 100%; border-radius: 4px 4px 0 0; flex: none; }
+.d42 .gcx { display: flex; gap: var(--v, 18px); padding: 4px 8px 0; font-size: 12px; color: var(--su); text-align: center; } .d42 .gcx span { flex: 1; min-width: 0; }
+.d42 .pr { height: 10px; border-radius: 5px; background: #E5E9F0; overflow: hidden; } .d42 .pr i { display: block; height: 100%; border-radius: 5px; background: var(--g1); }
+/* os passos */
+.d42 .ps { display: flex; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid var(--l); } .d42 .ps:first-of-type, .d42 h3 + .ps { border-top: 0; } .d42 .ps > i { width: 24px; height: 24px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; border: 1px solid var(--cb); background: #fff; } .d42 .ps.ok > i { background: #166534; border-color: #166534; color: #fff; } .d42 .ps.agora > i { background: #FFB800; border-color: #FFB800; color: #0A2342; } .d42 .ps > span { flex: 1; min-width: 0; } .d42 .ps.agora > span { font-weight: 700; color: var(--ti); } .d42 .ps small { text-align: right; max-width: 55%; }
+/* o papel (relatório impresso) */
+.d42 .papel { background: #fff; box-shadow: 0 2px 14px rgba(10,35,66,.16); padding: 20px 26px; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; } .d42 .papel h2 { margin: 0; font-size: 17px; color: var(--ti); } .d42 .papel .cab { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--ti); padding-bottom: 8px; } .d42 .papel .ass { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: center; margin-top: auto; padding-top: 20px; } .d42 .papel .ass span { border-top: 1px solid var(--t); padding-top: 4px; font-size: 12px; } .d42.cel .papel { padding: 14px 14px; } .d42.cel .papel .ass { grid-template-columns: 1fr; gap: 24px; }
+.d42 .gr { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px 14px; } .d42 .gr span { display: flex; flex-direction: column; font-size: 12px; color: var(--su); line-height: 1.25; } .d42 .gr b { font-size: 15px; font-variant-numeric: tabular-nums; } .d42.cel .gr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* a janela por cima */
+.d42 .veu { position: absolute; inset: 0; background: rgba(10,35,66,.45); display: flex; align-items: center; justify-content: center; z-index: 5; } .d42 .jan { background: #fff; border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.3); padding: 18px 20px; display: flex; flex-direction: column; gap: 11px; width: var(--w, 480px); } .d42 .jan h2 { margin: 0; font-size: 18px; color: var(--ti); }
+.d42.cel .veu { align-items: flex-end; } .d42.cel .jan { width: 100%; border-radius: 18px 18px 0 0; max-height: 92%; overflow-y: auto; padding: 16px 16px 20px; }
+/* a foto da nota (desenho) */
+.d42 .nota { border-radius: 12px; background: #EEF1F5; border: 1px solid var(--b); display: flex; align-items: center; justify-content: center; padding: 12px; } .d42 .nota > div { width: 220px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(10,35,66,.18); padding: 11px 13px; font-size: 11.5px; display: flex; flex-direction: column; gap: 3px; transform: rotate(-1.2deg); } .d42 .nota p { margin: 0; display: flex; justify-content: space-between; } .d42 .nota hr { border: 0; border-top: 1px dashed var(--cb); margin: 3px 0; width: 100%; } .d42 .nota strong { font-size: 17px; }
+/* o calendário do mês */
+.d42 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 12px; } .d42 .cal > b { text-align: center; color: var(--su); font-size: 12px; } .d42 .cal > span { min-height: 42px; border: 1px solid var(--l); border-radius: 7px; padding: 3px 5px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .d42 .cal > span.fora { border-color: transparent; } .d42 .cal > span.hoje { border: 2px solid #FFB800; } .d42 .cal i { border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: clip; background: var(--mod-f); color: #9D174D; } .d42 .cal i.a { background: #E3ECFD; color: #1D4ED8; } .d42 .cal i.g { background: #EDE7FB; color: #5B21B6; }
+.d42.cel .cal > span { min-height: 38px; padding: 2px; align-items: center; } .d42.cel .cal i { width: 8px; height: 8px; border-radius: 4px; padding: 0; font-size: 0; background: #BE185D; } .d42.cel .cal i.a { background: #2563EB; } .d42.cel .cal i.g { background: #6D28D9; }
+.d42.cel .so-note, .d42:not(.cel) .so-cel { display: none !important; }
+.d42 h3.sub { margin: 2px 0 -4px; font-size: 14px; font-weight: 700; color: var(--ti); }
+/* Rodada 46: só o que a moldura da 42 não tem */
+.d42.cel .ps { padding: 5px 0; } .d42.cel .car > h3 { flex-wrap: wrap; row-gap: 0; }
+/* a senha da família, grande: é para ler de longe e copiar à mão */
+.d42 .senha { display: flex; gap: 8px; justify-content: center; } .d42 .senha i { width: 54px; height: 64px; border-radius: 12px; border: 2px solid #FFB800; background: #FFF8E1; color: var(--ti); display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; } .d42 .senha.vazia i { border: 1.5px solid var(--cb); background: #fff; } .d42 .senha i.foco { border: 2.5px solid #FFB800; }
+.d42 .cuida { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 8px; background: #FEE2E2; color: #991B1B; font-size: 12.5px; font-weight: 700; line-height: 1.3; }
+.d42 .gente { display: flex; align-items: center; gap: 12px; } .d42 .gente > div { flex: 1; min-width: 0; } .d42 .gente b { font-size: 16px; display: block; }
+.d42 .mq { width: 26px; height: 26px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--cb); background: #fff; } .d42 .mq.on { background: #0F766E; border-color: #0F766E; }
+.d42 .esc { display: grid; gap: 8px; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); } .d42 .esc > span { min-height: 44px; border-radius: 10px; border: 1px solid var(--cb); background: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 5px 8px; font-weight: 600; line-height: 1.2; } .d42 .esc > .on { background: #0A2342; border-color: #0A2342; color: #fff; }
+/* a grade de presença: uma bolinha por encontro */
+.d42 .pres { display: flex; gap: 5px; } .d42 .pres i { width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; border: 1px solid var(--cb); color: var(--su); background: #fff; } .d42 .pres i.v { background: #0F766E; border-color: #0F766E; color: #fff; } .d42 .pres i.f { background: #FEE2E2; border-color: #DC9A9A; color: #991B1B; }
+.d42 .papel.cert { align-items: center; text-align: center; border: 3px double #C9A227; gap: 12px; padding: 26px 30px; } .d42 .papel.cert h2 { font-size: 22px; } .d42 .papel.cert .nomes { font-size: 20px; font-weight: 800; color: var(--ti); } .d42 .papel.cert .ass { width: 100%; grid-template-columns: 1fr 1fr; }
+.d42 .lin.toca { min-height: 52px; }
+/* a página do site, aberta pelo link, sem entrar no sistema */
+.d42.site { flex-direction: column; } .d42.site .cabs { height: 60px; flex: none; background: #0A2342; color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 28px; font-weight: 700; font-size: 16px; border-bottom: 4px solid #FFB800; } .d42.site .corpo { padding-inline: 190px; } .d42.site.cel .cabs { padding: 0 14px; font-size: 15px; } .d42.site.cel .corpo { padding-inline: 14px; }
+.d42.cel .lin > .dir { flex-wrap: wrap; justify-content: flex-end; row-gap: 5px; }
+/* o índice por parte */
+.parte-t { margin: 8px 0 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
+.parte-t small { font-weight: 500; font-size: 13px; color: var(--suave); }
+.indice { display: flex; flex-wrap: wrap; gap: 8px; }
+.indice a { min-height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 20px; border: 1px solid var(--borda); background: var(--sup); color: var(--titulo); font-size: 14px; font-weight: 600; text-decoration: none; }
+.desc .passo-expl { margin-bottom: 4px; } .desc { line-height: 1.6; max-width: 105ch; }
+.palco [data-ir]:hover { outline: 2px solid #FFB800; outline-offset: 1px; }
+.dica { margin: 0; font-size: 13.5px; color: var(--suave); }
+</style>
+
+<div class="pagina">
+  <header class="topo">
+    <span class="selo">IEADESPA · FASE 10 · rodada 46</span>
+    <h1>Propostas de tela: escolha tela por tela</h1>
+    <p class="como">1) Escolha a tela no índice, por parte. 2) Troque em "Quem está vendo" e entre o notebook e o celular. 3) Gostou? Toque em <strong>Aprovo</strong>. Quer mudar? Escreva o que mudar e toque em <strong>Quero mudar</strong>. <strong>Tela cheia</strong> mostra a tela inteira, sem cortar. Nada vai para o sistema sem a sua aprovação. Todos os nomes e números aqui são de mentira.</p>
+  </header>
+
+  <nav class="telas" id="telas" aria-label="Telas"></nav>
+
+  <div class="aprovados">
+    <a class="aprovados-btn" href="https://claude.ai/artifact/QATskpEMduY8so4Gm1vyQv" target="_blank" rel="noopener"><span class="aprovados-tit">Rodada 39: os relatórios dos departamentos (aprovada)</span><span class="aprovados-n">abre em outra aba</span></a>
+    <a class="aprovados-btn" href="https://claude.ai/artifact/Hpi9GNz2WtMtmUjc7hUr8m" target="_blank" rel="noopener"><span class="aprovados-tit">Rodada 41: quem lidera os departamentos, a família e o endereço</span><span class="aprovados-n">abre em outra aba</span></a>
+  </div>
+
+  <section class="painel" aria-live="polite">
+    <p class="decidido" id="decidido"></p>
+    <div class="controles">
+      <div class="grupo" id="opcoes" role="group" aria-label="Opções"></div>
+      <div class="grupo" role="group" aria-label="Ver">
+        <button type="button" class="modo-btn" id="tela-cheia">Tela cheia</button>
+      </div>
+    </div>
+    <div class="grupo" id="dispositivos" role="group" aria-label="Onde ver" hidden></div>
+    <div class="grupo" id="perfis" role="group" aria-label="Quem está vendo" hidden></div>
+    <p class="desc" id="desc"></p>
+    <p class="dica">O desenho funciona: toque nos itens do menu para ir de uma tela à outra. No celular, a tela rola com o dedo.</p>
+    <div class="quadro" id="quadro"><div class="palco" id="palco"></div></div>
+    <div class="aprovacao">
+      <div class="situacao" id="situacao">Carregando as suas escolhas…</div>
+      <label for="obs">O que mudar nesta tela (opcional)</label>
+      <textarea id="obs" maxlength="20000" aria-describedby="obs-conta" placeholder="Ex.: gostei, mas quero o botão de enviar mais em cima."></textarea>
+      <div class="obs-pe"><span class="rascunho" id="rascunho" aria-live="polite"></span><span class="conta" id="obs-conta">0 de 20.000 caracteres</span></div>
+      <div class="acoes">
+        <button type="button" class="acao" id="aprovar">Aprovo esta opção</button>
+        <button type="button" class="acao-sec" id="guardar-obs">Quero mudar (guardar o que escrevi)</button>
+        <button type="button" class="link-btn" id="tirar">Tirar a minha aprovação desta tela</button>
+      </div>
+      <p class="aviso" id="aviso" role="status"></p>
+    </div>
+  </section>
+
+  <section class="geral">
+    <h2>Observação geral sobre a rodada 46</h2>
+    <label for="obs-geral">Cores, letras, o que gostou ou não gostou em todas as telas</label>
+    <textarea id="obs-geral" maxlength="20000" aria-describedby="geral-conta"></textarea>
+    <div class="obs-pe"><span class="rascunho" id="rascunho-geral" aria-live="polite"></span><span class="conta" id="geral-conta">0 de 20.000 caracteres</span></div>
+    <div class="acoes"><button type="button" class="acao-sec" id="guardar-geral">Guardar observação geral</button></div>
+    <p class="aviso" id="aviso-geral" role="status"></p>
+  </section>
+</div>
+
+<div class="cheia" id="cheia" hidden role="dialog" aria-modal="true" aria-label="Tela cheia">
+  <div class="cheia-barra">
+    <span id="cheia-titulo"></span>
+    <button type="button" class="modo-btn" id="cheia-anterior" hidden>‹</button>
+    <button type="button" class="modo-btn" id="cheia-proxima" hidden>›</button>
+    <button type="button" class="acao" id="cheia-fechar">Fechar</button>
+  </div>
+  <div class="cheia-area" id="cheia-area"><div class="palco" id="cheia-palco"></div></div>
+</div>
+
+<script>
+const I = {
+  casa: 'M3 11l9-7 9 7M5 10v10h14V10',
+  pasta: 'M3 7h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
+  pessoas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c1-3.5 3.8-5.5 7-5.5s6 2 7 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.4 2.4 4 5.2',
+  dinheiro: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 9h.01M17.5 15h.01',
+  livro: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  escudo: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+  megafone: 'M3 10v4h4l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6',
+  coracao: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
+  globo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+  mapa: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  sino: 'M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  busca: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  seta: 'M9 6l6 6-6 6',
+  setaBaixo: 'M6 9l6 6 6-6',
+  voltar: 'M15 6l-6 6 6 6',
+  digital: 'M12 11v4M8.5 8.5a5 5 0 0 1 7 0M6 13c0-3.3 2.7-6 6-6s6 2.7 6 6v1M9 14c0-1.7 1.3-3 3-3s3 1.3 3 3c0 2-.5 4-1.5 6M9 17c.3 1.3.3 2.5 0 3.5',
+  check: 'M5 12l5 5 9-10',
+  cartao: 'M3 6h18v12H3zM7 10h4M7 14h6M15 10h3',
+  balanca: 'M12 3v18M6 21h12M6 7h12M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z',
+  lua: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  sol: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  planilha: 'M4 4h16v16H4zM4 10h16M4 15h16M10 4v16',
+  mais: 'M12 5v14M5 12h14',
+  grafico: 'M4 20V11M10 20V5M16 20v-7M21 20H3',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  maleta: 'M4 8h16v12H4zM9 8V5h6v3M4 13h16',
+  igreja: 'M12 2v4M10 4h4M12 6l6 5v10H6V11zM10 21v-5h4v5',
+  filtro: 'M3 5h18l-7 8v6l-4-2v-4z'
+};
+const ic = (n, cor, t = 20, w = 1.8) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="${I[n]}"/></svg>`;
+function P(modo) {
+  const e = modo === 'escuro';
+  return e ? {
+    e, fundo: '#0B1F3A', sup: '#102A4C', lateral: '#061629', lateralCartao: '#0E2748', ativo: '#13294A', topo: '#0E2748', borda: '#23406A',
+    texto: '#E8EEF7', titulo: '#FFFFFF', suave: '#B8C4D6', campo: '#0A1F3D', campoBorda: '#3C5A82', icone: '#FFC933', link: '#93B4F8',
+    ouroTinta: '#2A2410', ouroBorda: '#5C4A12', linha: '#1A3557'
+  } : {
+    e, fundo: '#F4F6FA', sup: '#FFFFFF', lateral: '#0A2342', lateralCartao: '#13294A', ativo: '#16365E', topo: '#FFFFFF', borda: '#DDE2EA',
+    texto: '#1B2430', titulo: '#0A2342', suave: '#5F6673', campo: '#F7F8FA', campoBorda: '#C9CFD8', icone: '#0A2342', link: '#1D4ED8',
+    ouroTinta: '#FFF4D6', ouroBorda: '#F2D27A', linha: '#EEF1F5'
+  };
+}
+const logo = (t, borda = '#FFB800') => `<div style="width:${t}px;height:${t}px;border-radius:50%;background:#FFFFFF;border:${Math.max(2, Math.round(t / 32))}px solid ${borda};display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none"><img src="logo.png" alt="" style="width:${Math.round(t * 0.8)}px;height:${Math.round(t * 0.8)}px;object-fit:contain"></div>`;
+const campo = (p, rot, val, senha) => `<span style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:${p.titulo}">${rot}<span style="height:46px;border:1px solid ${p.campoBorda};border-radius:10px;background:${p.campo};display:flex;align-items:center;padding:0 14px;font-weight:400;font-size:15px;color:${senha ? p.texto : p.suave};letter-spacing:${senha ? '.2em' : '0'}">${val}</span></span>`;
+function lateralSimples(p, o) {
+  const clara = o.lateral === 'clara';
+  const L = clara
+    ? { bg: p.e ? '#0E2748' : '#FFFFFF', txt: p.texto, sub: p.suave, borda: `border-right:1px solid ${p.borda};`, ativoBg: p.ouroTinta, ativoTxt: p.titulo, ativoIc: p.titulo, cartao: p.fundo, ic: p.suave, nome: p.titulo }
+    : { bg: p.lateral, txt: '#D5DEEA', sub: '#B9C6D8', borda: '', ativoBg: p.ativo, ativoTxt: '#FFFFFF', ativoIc: '#FFB800', cartao: p.lateralCartao, ic: '#D5DEEA', nome: '#FFFFFF' };
+  const item = it => it.ativo
+    ? `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;background:${L.ativoBg};border-left:4px solid #FFB800;color:${L.ativoTxt};font-size:15px;font-weight:600">${ic(it.ic, L.ativoIc, 20, 1.9)}${it.nome}</span>`
+    : `<span style="display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;border-radius:10px;color:${L.txt};font-size:15px">${ic(it.ic, L.ic, 20)}${it.nome}</span>`;
+  return `<nav style="width:248px;flex:none;padding:20px 14px;background:${L.bg};${L.borda}display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:10px;padding:0 6px 18px">${logo(42)}<span style="font-size:16px;font-weight:800;letter-spacing:.04em;color:${L.nome}">IEADESPA</span></div>
+    ${o.itens.map(item).join('')}
+    <div style="flex:1"></div>
+    ${cartaoUsuario(L, o.usuario)}
+  </nav>`;
+}
+const cartaoUsuario = (L, u) => `<div style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:${L.cartao}"><div style="width:34px;height:34px;border-radius:17px;background:#FFB800;color:#0A2342;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">${u.ini}</div><div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:14px;font-weight:600;color:${L.nome}">${u.nome}</span><span style="font-size:12px;color:${L.sub}">${u.papel}</span></div></div>`;
+function barraTopo(p, trilha, marinho) {
+  const bg = marinho ? (p.e ? '#061629' : '#0A2342') : p.topo;
+  const cor = marinho ? '#FFFFFF' : p.titulo, sub = marinho ? '#C9D4E3' : p.suave;
+  const campoBg = marinho ? 'rgba(255,255,255,.08)' : p.campo, campoBorda = marinho ? 'rgba(255,255,255,.22)' : p.campoBorda;
+  const partes = trilha.map((t, i) => i === trilha.length - 1 ? `<span style="font-size:15px;font-weight:600;color:${cor}">${t}</span>` : `<span style="font-size:15px;color:${sub}">${t}</span>${ic('seta', sub, 14, 2)}`).join('');
+  return `<header style="height:64px;flex:none;padding:0 28px;background:${bg};border-bottom:1px solid ${marinho ? bg : p.borda};display:flex;align-items:center;gap:10px">
+    ${partes}<div style="flex:1"></div>
+    <span style="width:300px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px;color:${sub}">${ic('busca', sub, 18)}Buscar pessoa ou módulo<span style="margin-left:auto;font-size:12px;border:1px solid ${campoBorda};border-radius:6px;padding:1px 6px">Ctrl K</span></span>
+    <span style="width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic(p.e ? 'sol' : 'lua', marinho ? '#FFC933' : p.icone, 20)}</span>
+    <span style="position:relative;width:40px;height:40px;border:1px solid ${campoBorda};border-radius:10px;background:${campoBg};display:flex;align-items:center;justify-content:center">${ic('sino', marinho ? '#FFFFFF' : p.icone, 20)}<span style="position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:4px;background:#FFB800"></span></span>
+  </header>`;
+}
+function casca(p, o) {
+  return `<div style="width:1280px;height:800px;display:flex;position:relative;background:${p.fundo};color:${p.texto}">
+    ${o.lateralHtml || lateralSimples(p, o)}
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      ${barraTopo(p, o.trilha, o.topoMarinho)}
+      ${o.faixa ? `<div style="height:6px;flex:none;background:${o.faixa}"></div>` : ''}
+      <div style="flex:1;min-height:0;padding:24px 32px;display:flex;flex-direction:column;gap:20px;overflow:hidden;position:relative">${o.conteudo}</div>
+    </main>
+    ${o.sobre || ''}
+  </div>`;
+}
+function nivel(p, grande) {
+  const seg = (t, a) => a
+    ? `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:700">${t}</span>`
+    : `<span style="flex:${grande ? 1 : 'none'};height:${grande ? 46 : 38}px;padding:0 18px;border-radius:9px;color:${p.texto};display:flex;align-items:center;justify-content:center;font-size:${grande ? 15.5 : 14.5}px;font-weight:600">${t}</span>`;
+  return `<div style="display:flex;${grande ? 'width:100%;' : ''}padding:4px;gap:4px;border-radius:12px;background:${p.e ? '#0A1F3D' : '#E8ECF2'};border:1px solid ${p.borda}">${seg('Local', false)}${seg('Área', true)}${seg('Geral', false)}</div>`;
+}
+const aba = (p, t, a) => a
+  ? `<span style="height:32px;padding:0 12px;border-radius:8px;background:${p.e ? '#FFB800' : '#0A2342'};color:${p.e ? '#0A2342' : '#FFFFFF'};display:flex;align-items:center;font-size:13.5px;font-weight:700;white-space:nowrap">${t}</span>`
+  : `<span style="height:32px;padding:0 12px;border-radius:8px;border:1px solid ${p.borda};color:${p.texto};display:flex;align-items:center;font-size:13.5px;font-weight:600;white-space:nowrap">${t}</span>`;
+const TELAS = [];
+const ehCel = d => d === 'celular';
+I.menu = 'M4 6h16M4 12h16M4 18h16';
+I.fechar = 'M6 6l12 12M18 6L6 18';
+I.cadeado = 'M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3';
+I.lapis = 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4';
+I.chave = 'M15.5 12a4.5 4.5 0 1 0-4.2-2.9L3 17.4V21h3.6v-2.4H9v-2.4h2.4l1.9-1.9a4.5 4.5 0 0 0 2.2.7z';
+I.celular = 'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2';
+I.notebook = 'M4 5h16v10H4zM2 19h20';
+I.engrenagem = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z';
+I.qr = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z';
+I.ajudaQ = 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01';
+I.alerta = 'M12 3l10 18H2zM12 10v5M12 18v.01';
+const BARRA_SISTEMA = `<div style="height:48px;flex:none;background:#000000;display:flex;align-items:center;justify-content:space-around;padding:0 70px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2" stroke-linejoin="round"><path d="M16 5L7 12l9 7z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></div>`;
+const comBarraDoCelular = html => (/^\s*<div style="width:390px;height:844px/.test(html) ? `<div style="width:390px;height:844px;display:flex;flex-direction:column;background:#000000">${html.replace('height:844px', 'height:796px')}${BARRA_SISTEMA}</div>` : html);
+I.imprimir = I.imprimir || 'M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z';
+I.banco = I.banco || 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18';
+I.recibo = I.recibo || 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h4';
+I.impressora = I.impressora || 'M7 8V3h10v5M5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zM9 15h6';
+I.transferir = I.transferir || 'M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4';
+I.tendencia = I.tendencia || 'M3 17l6-6 4 4 8-8M15 7h6v6';
+I.obra = I.obra || 'M3 21h18M6 21V10h12v11M9 10V6h6v4M10 14h4';
+I.casas = I.casas || 'M3 21V11l6-5 6 5v10M9 21v-5M15 9l3-3 3 3v12h-6';
+I.prancheta = I.prancheta || 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4';
+I.tarefa = I.tarefa || 'M4 4h16v16H4zM8 12l3 3 5-6';
+I.envelope = I.envelope || 'M3 6h18v12H3zM3 7l9 7 9-7';
+I.alvo = I.alvo || 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z';
+I.saida = I.saida || 'M3 7h13v10H3zM9.5 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 12h4M20 10l2 2-2 2';
+I.queda = I.queda || 'M3 7l6 6 4-4 8 8M15 17h6v-6';
+I.bandeja = I.bandeja || 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5';
+
+/* ================================================================ RODADA 21 (Financeiro: os acertos que ele pediu na rodada 20, 20/11/2026) ================================================================ */
+// Os tipos de oferta são só “Oferta de culto” (genérica) e “Oferta voluntária” (pode vir junto do dízimo). O mural tem 50 nomes por folha, sem
+// importar o bloco, e cada folha tem a própria validação. O conferir ganha os comprovantes de Pix pelo sistema e a virada do mês. O rateio vira
+// duas páginas e só divide os 60% da Geral. O tesouro mostra só os centros de custo da Geral. O caixa único, só da Geral, em 4 passos.
+// Ícones que faltavam, no mesmo traço do iconeSvg() da casca (app/modulos/casca.js).
+I.camera = I.camera || 'M3 8h4l2-3h6l2 3h4v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
+I.clipe = I.clipe || 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6';
+/* ================= RODADA 42: A MOLDURA DO MÓDULO "DEPARTAMENTOS E SECRETARIAS" (01/01/2027) ================= */
+// Um módulo só, com uma página para cada um dos 8 (a decisão dele de 01/01/2027). Esta é a moldura comum: as rodadas 43 (Missões, Ação da
+// Fé, Família) e 44 (Escola Bíblica) partem dela. O aspecto vem de r42.css (classe .d42); um desenho só serve aos dois aparelhos: no celular
+// (.cel, 360 px) as colunas se empilham e a tela rola de verdade. COMO USAR, em 4 linhas:
+//   const r43Familias = (k, d) => r42Tela(k, 'Famílias atendidas', d, { t: 'Título', s: 'a linha de baixo', dir: r42Bt('Nova', 'mais', 'ouro') }, r42G('2fr 1fr', r42Car('...', '', ...), r42Car(...)));
+//   k = quem está vendo (R42_V); o 2º argumento é o item do menu que fica aceso; r42T(id, parte, nome, desc, fn, perfis, explica) faz a tela da página.
+//   A secretaria acrescenta os itens dela em R42_CASAS.fe.extra; quem está vendo entra com R42_V.nome = {...}; data-ir="id|perfil" liga as telas.
+// Nomes e números inventados. Hoje, nos desenhos: quinta, 06/05/2027. O mês aberto é abril (prazo 10/05); o último fechado é março.
+
+/* ---------------- os 8 ---------------- */
+const R42_CASAS = {
+  cri: { n: 'Crianças', s: 'UCADESPA', q: 'CRI', tipo: 'dep', quem: 'crianças', extra: [['escudo', 'Entrada e saída'], ['sol', 'EBF'], ['transferir', 'Mudam de idade']] },
+  moc: { n: 'Mocidade', s: 'UMADESPA', q: 'MOC', tipo: 'dep', quem: 'jovens', extra: [['transferir', 'Mudam de idade']] },
+  sen: { n: 'Senhoras', s: 'USADESPA', q: 'SEN', tipo: 'dep', quem: 'senhoras', extra: [] },
+  hom: { n: 'Homens', s: 'UHADESPA', q: 'HOM', tipo: 'dep', quem: 'homens', extra: [] },
+  mis: { n: 'Missões', s: 'SEMIADESPA', q: 'MIS', tipo: 'sec', quem: 'pessoas', extra: [['globo', 'Missionários'], ['coracao', 'Sustento']] },
+  fe: { n: 'Ação da Fé', s: 'assistência social', q: 'FÉ', tipo: 'sec', quem: 'famílias', extra: [['casas', 'Famílias atendidas'], ['bandeja', 'Entregas']] },
+  ebd: { n: 'Escola Bíblica', s: 'EBD', q: 'EBD', tipo: 'sec', quem: 'alunos', extra: [['pessoas', 'Classes'], ['check', 'Chamada'], ['livro', 'Revistas']] },
+  fam: { n: 'Família', s: 'casais e famílias', q: 'FAM', tipo: 'sec', quem: 'famílias', extra: [['casas', 'Casais e famílias']] }
+};
+// o menu de cada página: igual nos 8; os itens próprios (extra) entram depois da Agenda
+const R42_MENU = [['casa', 'Início', 'r42-inicio'], ['pessoas', 'Lideranças', 'r42-lideres'], ['calendario', 'Agenda e ações', 'r42-agenda'], ['doc', 'Relatórios', 'r42-rel'], ['dinheiro', 'Caixa', 'r42-caixa'], ['grafico', 'Resultados', 'r42-resultados']];
+// o menu do consolidado (quem vê todos)
+const R42_MENU_GERAL = [['casa', 'Todos os 8', 'r42-entrada'], ['doc', 'Relatórios do mês', 'r42-cobrar'], ['grafico', 'Resultados', 'r42-comparar'], ['prancheta', 'Campos e prazos', 'r42-campos']];
+
+/* ---------------- quem está vendo ---------------- */
+// casas: as páginas da pessoa [[chave, cargo]] (duas = a troca de um toque no alto do menu); todos: vê o consolidado; nivel: local, area, geral
+const r42P = (ini, nome, papel) => ({ ini, nome, papel });
+const R42_V = {
+  pres: { u: r42P('SF', 'Pr. Samuel Ferraz', 'Presidente'), todos: 1, nivel: 'geral', onde: 'a Igreja toda' },
+  sg: { u: r42P('MC', 'Miriam Costa', 'Secretaria Geral'), todos: 1, nivel: 'geral', onde: 'a Igreja toda' },
+  jonas: { u: r42P('JR', 'Pr. Jonas Ribeiro', 'Pastor da Área 2'), todos: 1, nivel: 'area', onde: 'Área 2' },
+  abel: { u: r42P('AN', 'Pr. Abel Nogueira', 'Dirigente · Vila Nova'), todos: 1, nivel: 'local', onde: 'Vila Nova' },
+  marlene: { u: r42P('MD', 'Ir. Marlene Duarte', 'Líder geral'), casas: [['sen', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  vera: { u: r42P('VB', 'Ir. Vera Brito', 'Tesoureira geral'), casas: [['sen', 'tesoureira geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  edna: { u: r42P('EB', 'Ir. Edna Barbosa', 'Líder da Área 2'), casas: [['sen', 'líder de área']], nivel: 'area', onde: 'Área 2' },
+  lidia: { u: r42P('LC', 'Ir. Lídia Campos', 'Líder local'), casas: [['sen', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
+  neide: { u: r42P('NA', 'Ir. Neide Amaral', 'Tesoureira local'), casas: [['sen', 'tesoureira local']], nivel: 'local', onde: 'Vila Nova' },
+  ester: { u: r42P('EG', 'Ir. Ester Gomes', 'Recanto'), casas: [['sen', 'líder local'], ['cri', 'vice-líder']], nivel: 'local', onde: 'Recanto' },
+  ester2: { u: r42P('EG', 'Ir. Ester Gomes', 'Recanto'), casas: [['cri', 'vice-líder'], ['sen', 'líder local']], nivel: 'local', onde: 'Recanto' },
+  joana: { u: r42P('JP', 'Ir. Joana Prado', 'Líder local'), casas: [['cri', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
+  lucas: { u: r42P('LM', 'Lucas Moreira', 'Líder local'), casas: [['moc', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
+  paulo: { u: r42P('PR', 'Dc. Paulo Reis', 'Líder local'), casas: [['hom', 'líder local']], nivel: 'local', onde: 'Vila Nova' }
+};
+
+/* ---------------- a moldura ---------------- */
+const r42Ic = (n, t = 18, cor = 'currentColor', w = 2) => ic(n, cor, t, w);
+const r42Liga = id => (id ? ` data-ir="${id}"` : '');
+const r42Logo = t => `<i style="width:${t}px;height:${t}px;border-radius:50%;background:#fff;border:2px solid #FFB800;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none"><img src="logo.png" alt="" style="width:${Math.round(t * .8)}px;height:${Math.round(t * .8)}px;object-fit:contain"></i>`;
+// os itens do menu de quem vê a página c (ou o consolidado, sem c); cada item: [ícone, nome, tela, quantos pedem atenção]
+const r42Itens = c => { if (!c) return R42_MENU_GERAL; const M = R42_MENU.slice(); M.splice(3, 0, ...R42_CASAS[c].extra); return M; };
+// a barra dos botões do telefone: nada do sistema fica colado nela
+const R42_BARRA = `<div style="height:48px;flex:none;background:#000;display:flex;align-items:center;justify-content:space-around;padding:0 60px">${['M16 5L7 12l9 7z', 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M5 5h14v14H5z'].map(x => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E5E7EB" stroke-width="2" stroke-linejoin="round"><path d="${x}"/></svg>`).join('')}</div>`;
+// k: quem vê; ativo: o item aceso do menu; o = { t, s, dir, casa (a página aberta por quem vê todos), sobre (janela), volta (celular: o ←), avisos: {item: n}, mod, trilha }
+function r42Tela(k, ativo, d, o, ...partes) {
+  const V = R42_V[k], cel = ehCel(d), c = o.casa || (V.casas && V.casas[0][0]), K = c && R42_CASAS[c], duas = (V.casas || []).length > 1, av = o.avisos || {};
+  const itens = r42Itens(c).map(f => ({ ico: f[0], nome: f[1], ir: f[2], n: av[f[1]], on: f[1] === ativo }));
+  const tit = o.t ? `<div class="tt"><div><h1>${o.t}</h1>${o.s ? `<p>${o.s}</p>` : ''}</div>${o.dir || ''}</div>` : '';
+  const corpo = `<div class="corpo">${tit}${partes.join('')}</div>`;
+  const nomeCasa = K ? K.n : 'Departamentos e Secretarias';
+  if (cel) {
+    const troca = duas ? `<div class="duas-c">${[...V.casas].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(x => `<span class="${x[0] === c ? 'on' : ''}"${r42Liga(x[0] === c ? '' : o.outra)}>${R42_CASAS[x[0]].n}<small>${x[1]}</small></span>`).join('')}</div>` : '';
+    return `<div style="width:360px;height:780px;display:flex;flex-direction:column;background:#000"><div class="d42 cel"><div class="topo-c"><div class="st"><span>9:41</span><i style="width:22px;height:10px;border-radius:3px;border:1.5px solid #fff"></i></div><div class="ba">${r42Ic(o.volta ? 'voltar' : 'menu', 24, '#fff')}<span>${o.cel || (K ? `${K.n} · ${V.onde}` : 'Departamentos')}</span>${r42Ic('busca', 21, '#fff')}${r42Ic('sino', 21, '#fff')}</div>${troca}</div>${o.volta ? '' : `<div class="pil">${itens.map(f => `<span class="${f.on ? 'on' : ''}"${r42Liga(f.ir)}>${f.nome}${f.n ? `<i class="bola">${f.n}</i>` : ''}</span>`).join('')}</div>`}<main style="position:relative">${corpo}</main>${o.sobre || ''}</div>${R42_BARRA}</div>`;
+  }
+  const cab = duas
+    ? `<div class="rot">As suas duas páginas</div><div class="duas">${[...V.casas].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(x => `<span class="${x[0] === c ? 'on' : ''}"${r42Liga(x[0] === c ? '' : o.outra)}>${r42Sig(x[0])}<i>${R42_CASAS[x[0]].n}<small>${x[1]} · ${V.onde}</small></i></span>`).join('')}</div>`
+    : `<div class="mod"><em>Departamentos e Secretarias</em><strong>${K ? K.n : 'Todos os 8'}</strong><span>${K ? `${K.s} · ` : ''}${V.onde}</span></div>`;
+  const nav = `<nav><div class="marca">${r42Logo(34)}IEADESPA</div><div class="volta"${V.todos && K ? r42Liga('r42-entrada') : ''}>${r42Ic('voltar', 15)}${V.todos && K ? 'Todos os 8' : 'Menu principal'}</div>${cab}${itens.map(f => `<span class="it${f.on ? ' on' : ''}"${r42Liga(f.ir)}>${r42Ic(f.ico, 19, f.on ? '#FFB800' : '#F6CFE0')}${f.nome}${f.n ? `<u class="bola">${f.n}</u>` : ''}</span>`).join('')}<div class="eu"><i class="av ouro">${V.u.ini}</i><i>${V.u.nome}<small>${V.u.papel}</small></i></div></nav>`;
+  return `<div class="d42">${nav}<main><div class="alto">${nomeCasa}${r42Ic('seta', 14)}<b>${o.trilha || ativo}</b><span class="bu">${r42Ic('busca', 17)}Buscar pessoa ou módulo</span><span class="q">${r42Ic('sino', 19, '#0A2342')}</span></div><div class="faixa"></div>${corpo}</main>${o.sobre || ''}</div>`;
+}
+
+/* ---------------- as peças ---------------- */
+const r42N = n => (typeof n === 'number' ? n.toLocaleString('pt-BR') : n);
+const r42R = v => `${v < 0 ? '−' : ''}R$ ${Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const r42G = (cols, ...x) => `<div class="g" style="--cols:${cols}">${x.join('')}</div>`; // as colunas (no celular, uma embaixo da outra)
+const r42Par = (cols, ...x) => `<div class="g par" style="--cols:${cols}">${x.join('')}</div>`; // as que ficam duas a duas no celular (os números)
+const r42Col = (...x) => `<div class="col">${x.join('')}</div>`;
+const r42Car = (t, dir, ...x) => `<div class="car">${t ? `<h3><span>${t}</span>${dir ? `<span>${dir}</span>` : ''}</h3>` : ''}${x.join('')}</div>`;
+const r42Et = (t, tom = '') => `<span class="et ${tom}">${t}</span>`;
+const r42Sig = (c, cinza) => `<i class="sig${cinza ? ' q' : ''}">${R42_CASAS[c] ? R42_CASAS[c].q : c}</i>`;
+const r42Av = ini => `<i class="av">${ini}</i>`;
+const r42Bt = (t, ico, tom = '', ir) => `<span class="bt ${tom}"${r42Liga(ir)}>${ico ? r42Ic(ico, 17) : ''}${t}</span>`;
+const r42Lk = (t, ir) => `<span class="lk"${r42Liga(ir)}>${t}</span>`;
+const r42Lin = (esq, t, s, dir, sel) => `<div class="lin${sel ? ' sel' : ''}">${esq || ''}<div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div>${dir ? `<span class="dir">${dir}</span>` : ''}</div>`;
+const r42Dia = (n, sem) => `<span class="dia"><b>${n}</b>${sem}</span>`;
+const r42Avi = (html, tom = '', bt = '') => `<div class="avi ${tom}">${r42Ic(tom === 'verde' ? 'check' : tom ? 'alerta' : 'ajudaQ', 17, tom === 'verm' ? '#B91C1C' : tom === 'ouro' ? '#7A5800' : tom === 'verde' ? '#0F766E' : '#1D4ED8')}<div>${html}</div>${bt}</div>`;
+// um número grande: [rótulo, valor, embaixo, cor]
+const r42Num = x => `<div class="num"><small>${x[0]}</small><strong${x[3] ? ` style="color:${x[3]}"` : ''}>${r42N(x[1])}</strong>${x[2] ? `<small>${x[2]}</small>` : ''}</div>`;
+const r42Nums = (L, n) => r42Par(`repeat(${n || L.length},minmax(0,1fr))`, ...L.map(r42Num));
+// a diferença sobre o mês de antes, com a seta (nunca só a cor)
+const r42Dif = (a, b, t) => `<span class="${a > b ? 'sobe' : a < b ? 'cai' : ''}">${a > b ? `▲ ${r42N(a - b)}` : a < b ? `▼ ${r42N(b - a)}` : 'igual'}</span>${t ? ` ${t}` : ''}`;
+// a tabela: no celular vira linhas (título = a 1ª célula; cel = l => [embaixo, à direita]); o = { n: números à direita, tot: a última é o total, sel, larga }
+const r42Tab = (d, cols, cab, L, cel, o = {}) => ehCel(d)
+  ? `<div class="car">${L.map((l, i) => { const x = cel(l, i); return r42Lin('', l[0], x[0], x[1], o.sel === i); }).join('')}</div>`
+  : `<div class="tab${o.n ? ' n' : ''}${o.larga ? ' larga' : ''}" style="--cols:${cols}"><div>${cab.map(x => `<span>${x}</span>`).join('')}</div>${L.map((l, i) => `<div class="${o.tot && i === L.length - 1 ? 'tot' : ''}${o.sel === i ? ' sel' : ''}"${o.ir ? r42Liga(o.ir(l, i)) : ''}>${l.map(x => `<span>${r42N(x)}</span>`).join('')}</div>`).join('')}</div>`;
+// o campo de preencher: [rótulo, valor, ícone à direita]; o = { foco, erro, nota, area }
+const r42Cp = (rot, val, ico, o = {}) => `<div class="cp${o.foco ? ' foco' : ''}${o.erro ? ' erro' : ''}"><span>${rot}</span><div${o.area ? ' class="area"' : ''}>${val}${ico ? r42Ic(ico, 16, '#5F6673') : ''}</div>${o.nota ? `<em>${o.nota}</em>` : ''}</div>`;
+// de onde vem cada número do relatório: cad e calc não se digitam; age e cai vêm do que já foi lançado na Agenda e no Caixa
+const R42_OR = { cad: ['do cadastro', 'cadeado'], ant: ['do mês anterior', 'relogio'], soma: ['soma', 'mais'], calc: ['pela regra', 'cadeado'], age: ['da agenda', 'calendario'], cai: ['do caixa', 'dinheiro'], dig: ['digita', 'lapis'] };
+const r42Or = (o, curto) => `<i class="or ${o}" title="${R42_OR[o][0]}">${r42Ic(R42_OR[o][1], 11, 'currentColor', 2.4)}${curto ? '' : R42_OR[o][0]}</i>`;
+// o número do relatório: [rótulo, valor, origem, 'r' se for dinheiro]
+const r42Nf = (n, L) => `<div class="nf" style="--n:${n}">${L.map(x => { const fixo = x[2] && x[2] !== 'ant' && x[2] !== 'dig'; return `<div class="cp${fixo ? ' fixo' : ''}"><span>${x[0]}${x[2] && x[2] !== 'dig' ? r42Or(x[2], 1) : ''}</span><div>${fixo && x[2] !== 'soma' ? r42Ic('cadeado', 13, '#5F6673') : ''}${x[3] ? r42R(x[1]) : r42N(x[1])}</div></div>`; }).join('')}</div>`;
+// os passos: [título, à direita, 'ok' | 'agora' | '']
+const r42Ps = L => L.map((x, i) => `<div class="ps ${x[2] || ''}"><i>${x[2] === 'ok' ? r42Ic('check', 13, '#fff', 3) : i + 1}</i><span>${x[0]}</span>${x[1] ? `<small>${x[1]}</small>` : ''}</div>`).join('');
+const r42Abas = (L, on) => `<div class="abas">${L.map(x => `<span class="${x[0] === on ? 'on' : ''}"${r42Liga(x[2])}>${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span class="n">${x[1]}</span>` : ''}</span>`).join('')}</div>`;
+/* ---------------- os gráficos (dataviz) ---------------- */
+// azul = o que interessa agora; cinza = o mês de antes; nas pessoas, azul, rosa e cinza, como na rodada 39
+const r42Leg = L => `<div class="leg">${L.map(x => `<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('')}</div>`;
+// barras deitadas: L = [[rótulo, agora, antes?]]; com "antes", a barra fina e cinza embaixo e a diferença ao lado
+const r42Barras = (L, o = {}) => { const max = Math.max(...L.flatMap(x => [x[1], x[2] || 0])) * (o.folga || (o.dif === 0 ? 1.18 : 1.34)), w = v => (v / max * 100).toFixed(2); return `<div class="gb" style="--r:${o.r || 110}px">${L.map(x => `<b>${x[0]}</b><div title="${x[0]}: ${r42N(x[1])}${x[2] !== undefined ? ` (antes: ${r42N(x[2])})` : ''}"><p><i style="width:${w(x[1])}%;background:${o.cor || 'var(--g1)'}"></i><b>${o.f ? o.f(x[1]) : r42N(x[1])}</b>${x[2] !== undefined && o.dif !== 0 ? `<small style="margin-left:5px">${r42Dif(x[1], x[2])}</small>` : ''}</p>${x[2] !== undefined ? `<p class="antes"><i style="width:${w(x[2])}%;background:var(--ga)"></i></p>` : ''}</div>`).join('')}</div>`; };
+// as pessoas empilhadas: L = [[rótulo, [em comunhão, congregados, sem comunhão]]]
+const R42_PES = [['Em comunhão', 'var(--g1)'], ['Congregadas', 'var(--g2)'], ['Sem comunhão', 'var(--g3)']];
+const r42Pilha = (L, o = {}) => { const soma = v => v.reduce((a, b) => a + b, 0), max = Math.max(...L.map(x => soma(x[1]))) * 1.2; return `<div class="gb" style="--r:${o.r || 110}px">${L.map(x => `<b>${x[0]}</b><div title="${x[0]}: ${x[1].map(r42N).join(' / ')}"><p>${x[1].map((v, i) => (v ? `<i style="width:${(v / max * 100).toFixed(2)}%;background:${R42_PES[i][1]}"></i>` : '')).join('')}<b>${r42N(soma(x[1]))}</b></p></div>`).join('')}</div>`; };
+// colunas do mês a mês: L = [[mês, valor, parcial?]]; a coluna do mês aberto fica clara, com a legenda
+const r42Colunas = (L, o = {}) => { const max = Math.max(...L.map(x => x[1])) * 1.16; return `<div><div class="gc" style="--h:${o.h || 150}px;--v:${o.v || 18}px">${L.map(x => `<div title="${x[0]}: ${r42N(x[1])}"><span style="width:${o.w || 34}px">${o.f ? o.f(x[1]) : r42N(x[1])}<i style="height:${(x[1] / max * 100).toFixed(1)}%;background:${x[2] ? '#A9C2F8' : o.cor || 'var(--g1)'}"></i></span></div>`).join('')}</div><div class="gcx" style="--v:${o.v || 18}px">${L.map(x => `<span>${x[0]}</span>`).join('')}</div></div>`; };
+const r42Prog = (v, max) => `<div class="pr" title="${v} de ${max}"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div>`;
+
+/* ---------------- o mundo inventado, com as contas que fecham ---------------- */
+const r42Soma = (L, i) => L.reduce((a, x) => a + x[i], 0);
+// as 4 áreas nas Senhoras: [área, congregações, em comunhão, congregadas, sem comunhão, enviados, rascunho, não começou, cultos de março, de fevereiro, casas visitadas de março, de fevereiro]
+const R42_AREAS = [['Área 1', 11, 336, 26, 10, 8, 1, 2, 98, 94, 131, 120], ['Área 2', 12, 376, 30, 12, 7, 2, 3, 112, 104, 148, 133], ['Área 3', 10, 307, 24, 10, 8, 1, 1, 86, 88, 104, 109], ['Área 4', 12, 379, 29, 13, 8, 2, 2, 109, 101, 139, 128]];
+// as 12 da Área 2: [congregação, em comunhão, congregadas, sem comunhão, líder local, situação de abril, quando, cultos de março, de fevereiro]
+const R42_A2 = [
+  ['Vila Nova', 38, 6, 2, 'Ir. Lídia Campos', 'rasc', 'falta enviar', 9, 8], ['Cidade Jardim', 52, 4, 1, 'Ir. Ana Rocha', 'env', '03/05', 15, 13], ['Bela Vista', 21, 2, 1, '', 'falta', '', 6, 7],
+  ['Jardim Ipê', 35, 3, 1, 'Ir. Helena Pinto', 'env', '04/05', 10, 9], ['Monte Sião', 47, 2, 2, 'Ir. Débora Araújo', 'env', '02/05', 12, 11], ['Nova Esperança', 30, 2, 1, 'Ir. Júlia Ramos', 'aceito', '03/05', 9, 9],
+  ['Boas Novas', 24, 2, 0, 'Ir. Marta Lins', 'rasc', 'faltam as ações', 8, 7], ['Monte Carmelo', 33, 2, 1, 'Ir. Raquel Dias', 'env', '05/05', 10, 9], ['Vale da Bênção', 19, 1, 0, '', 'falta', '', 5, 6],
+  ['Santa Rita', 28, 2, 1, 'Ir. Noemi Faria', 'env', '04/05', 9, 8], ['Parque Verde', 36, 3, 1, 'Ir. Silvana Nunes', 'env', '05/05', 12, 11], ['Recanto', 13, 1, 1, 'Ir. Ester Gomes', 'falta', '', 7, 6]
+];
+// os 8 na Igreja toda: [chave, pessoas ou o que conta, o nome do que conta, enviados de 45, sem líder local, a medida do mês, março, fevereiro]
+const R42_OITO = [
+  ['cri', 1142, 'crianças', 30, 5, 'cultos', 268, 251], ['moc', 1396, 'jovens', 32, 3, 'cultos', 352, 341], ['sen', 1552, 'senhoras', 31, 4, 'cultos', 405, 387], ['hom', 958, 'homens', 24, 9, 'cultos', 181, 190],
+  ['mis', 312, 'no discipulado', 29, 7, 'evangelismos', 96, 84], ['fe', 466, 'famílias atendidas', 22, 11, 'cestas', 498, 480], ['ebd', 3684, 'matriculados', 36, 1, 'domingos dados', 178, 176], ['fam', 1028, 'famílias', 21, 12, 'casais assistidos', 74, 69]
+];
+{ // as contas se conferem ao montar: se um número mudar e não fechar, a página não sai
+  const ok = (n, a, b) => { if (a !== b) throw new Error(`conta que não fecha na 42: ${n}: ${a} × ${b}`); };
+  ok('congregações', r42Soma(R42_AREAS, 1), 45); ok('senhoras', r42Soma(R42_AREAS, 2) + r42Soma(R42_AREAS, 3) + r42Soma(R42_AREAS, 4), 1552);
+  [1, 2, 3].forEach(i => ok('Área 2, pessoas ' + i, r42Soma(R42_A2, i), R42_AREAS[1][i + 1])); ok('cultos de março da Área 2', r42Soma(R42_A2, 7), 112); ok('cultos de fevereiro da Área 2', r42Soma(R42_A2, 8), 104);
+  ok('cultos de março', r42Soma(R42_AREAS, 8), 405); ok('cultos de fevereiro', r42Soma(R42_AREAS, 9), 387); ok('enviados', r42Soma(R42_AREAS, 5), 31); ok('enviados da Área 2', R42_A2.filter(x => x[5] === 'env' || x[5] === 'aceito').length, 7);
+  ok('abril', r42Soma(R42_AREAS, 5) + r42Soma(R42_AREAS, 6) + r42Soma(R42_AREAS, 7), 45); ok('faltam na Área 2', R42_A2.filter(x => x[5] === 'falta').length, 3);
+}
+
+/* ---------------- a tela da página de propostas ---------------- */
+// quem = [[papel, o que pode]]; ex = o exemplo da igreja; explica = { perfil: texto }
+const r42T = (id, parte, nome, o, fn, perfis, explica) => ({ id, nome, parte, grupo: parte, w: 1280, h: 800, disp: true, mod3: true, perfis, perfisRot: o.rot || 'Quem está vendo', explica,
+  decidido: o.d || '', opcoes: [['Versão única', `${o.faz}<br><strong>Exemplo:</strong> ${o.ex}<br><strong>Quem vê e o que pode:</strong> ${o.quem}${o.conferir ? `<br><strong>Para conferir:</strong> ${o.conferir}` : ''}`, (p, k, d) => fn(k, d)]] });
+
+/* ================= RODADA 46: A FAMÍLIA E O QUE É PRÓPRIO DAS CRIANÇAS (01/01/2027, #362 e #194) ================= */
+// A moldura é a da 42 (r42-base.js, r42.css). Aqui: quem está vendo, o menu das duas páginas, as ligações entre as telas e as contas que fecham.
+// Nomes, lugares e números inventados. Dado de criança e de família: o nome só aparece a quem cuida; a área e a Geral veem números.
+Object.assign(R42_V, {
+  elton: { u: r42P('ED', 'Pr. Elton Dias', 'Líder geral'), casas: [['fam', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  marilda: { u: r42P('MR', 'Ir. Marilda Reis', 'Tesoureira geral'), casas: [['fam', 'tesoureira geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  celia: { u: r42P('CN', 'Ir. Célia Nunes', 'Líder da Área 2'), casas: [['fam', 'líder de área']], nivel: 'area', onde: 'Área 2' },
+  ivo: { u: r42P('IG', 'Pb. Ivo Gomes', 'Líder local'), casas: [['fam', 'líder local']], nivel: 'local', onde: 'Cidade Jardim' },
+  ednaldo: { u: r42P('EF', 'Ednaldo Farias', 'Membro · Monte Sião'), casas: [['fam', 'membro']], nivel: 'eu', onde: 'Monte Sião' },
+  rute: { u: r42P('RA', 'Ir. Rute Amorim', 'Líder geral'), casas: [['cri', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
+  keila: { u: r42P('KS', 'Ir. Keila Sena', 'Líder da Área 2'), casas: [['cri', 'líder de área']], nivel: 'area', onde: 'Área 2' },
+  talita: { u: r42P('TN', 'Ir. Talita Nunes', 'Cuida dos Pequenos'), casas: [['cri', 'na sala']], nivel: 'sala', onde: 'Vila Nova' },
+  debora: { u: r42P('DL', 'Débora Lima', 'Membro · Vila Nova'), casas: [['cri', 'mãe']], nivel: 'eu', onde: 'Vila Nova' }
+});
+// os itens próprios: [ícone, nome, tela, quem vê]
+const R46_EXTRA = {
+  fam: [['pessoas', 'Cursos e encontros', 'cursos', 'geral area local'], ['coracao', 'Apoio às famílias', 'apoio', 'geral area local']],
+  cri: [['escudo', 'Entrada e saída', 'sala', 'geral area local'], ['check', 'Quem pode servir', 'servir', 'geral area local'], ['sol', 'EBF', 'ebf', 'geral local'], ['pessoa', 'Apresentações', 'apres', 'local'], ['transferir', 'Mudam de idade', 'idade', 'geral local']]
+};
+const R46_SO = { talita: [['escudo', 'A minha sala', 'sala'], ['check', 'Os meus papéis', 'servir']], debora: [['pessoas', 'Meus filhos', 'filhos'], ['sol', 'Inscrições', 'ebf']], ednaldo: [['pessoas', 'Cursos e encontros', 'encontro'], ['calendario', 'As minhas inscrições', 'encontro']] };
+const R46_COMUM = { fam: { inicio: 'inicio', lideres: 'lider', agenda: 'agenda', rel: 'rel', resultados: 'result' }, cri: { inicio: 'inicio', rel: 'rel' } };
+// a tela: k pode trazer o passo ("ivo:2"); as ligações r42-* vão para a tela desta página, quando há
+function r46Tela(kp, ativo, d, o, ...partes) {
+  const k = kp.split(':')[0], V = R42_V[k], c = o.casa || V.casas[0][0], so = R46_SO[k], liga = n => `r46-${c}-${n}`;
+  const guarda = R42_CASAS[c].extra, menu = R42_MENU.slice();
+  R42_CASAS[c].extra = so ? [] : !R46_EXTRA[c] ? guarda : R46_EXTRA[c].filter(x => x[3].includes(V.nivel)).map(x => [x[0], x[1], liga(x[2])]);
+  if (so) { R42_MENU.length = 0; so.forEach(x => R42_MENU.push([x[0], x[1], liga(x[2])])); }
+  let h = r42Tela(k, ativo, d, o, ...partes);
+  R42_CASAS[c].extra = guarda; if (so) { R42_MENU.length = 0; R42_MENU.push(...menu); }
+  if (V.nivel === 'eu') h = h.replace(/<em>Departamentos e Secretarias<\/em><strong>[^<]*<\/strong><span>[^<]*<\/span>/, `<em>A minha página</em><strong>Meu Painel</strong><span>${V.u.nome}</span>`).replace(/(<div class="alto">)[^<]*/, '$1Meu Painel');
+  return h.replace(/data-ir="r42-(\w+)"/g, (m, x) => ((R46_COMUM[c] || {})[x] ? `data-ir="${liga(R46_COMUM[c][x])}"` : m));
+}
+// a página do site, pelo link, para quem não entra no sistema
+function r46Site(d, o, ...partes) {
+  const cel = ehCel(d), corpo = `<div class="cabs">${r42Logo(36)}IEADESPA</div><div class="corpo"><div class="tt"><div><h1>${o.t}</h1><p>${o.s}</p></div></div>${partes.join('')}</div>`;
+  return cel ? `<div style="width:360px;height:780px;display:flex;flex-direction:column;background:#000"><div class="d42 cel site"><div class="topo-c"><div class="st"><span>9:41</span><i style="width:22px;height:10px;border-radius:3px;border:1.5px solid #fff"></i></div></div>${corpo}</div>${R42_BARRA}</div>` : `<div class="d42 site">${corpo}</div>`;
+}
+const r46Passo = k => k.split(':')[1] || '1';
+
+/* ---------------- as peças ---------------- */
+const r46Ico = (n, cor = '') => `<i class="sig ${cor}">${r42Ic(n, 17)}</i>`;
+const r46Mq = (t, on, s, dir) => r42Lin(`<i class="mq${on ? ' on' : ''}">${on ? r42Ic('check', 16, '#fff', 3) : ''}</i>`, t, s, dir);
+const r46Esc = (L, on, n) => `<div class="esc" style="--n:${n || L.length}">${L.map(x => `<span class="${(Array.isArray(on) ? on.includes(x) : x === on) ? 'on' : ''}">${x}</span>`).join('')}</div>`;
+const r46Cuida = t => `<span class="cuida">${r42Ic('alerta', 14, '#991B1B', 2.2)}${t}</span>`;
+const r46Fatos = L => L.map(x => `<div class="lin" style="min-height:38px"><div style="display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);gap:10px;align-items:center"><small>${x[0]}</small><b>${x[1]}</b></div></div>`).join('');
+const r46Senha = (L, cls = '', foco = -1) => `<div class="senha ${cls}">${[0, 1, 2, 3].map(i => `<i class="${i === foco ? 'foco' : ''}">${L[i] || ''}</i>`).join('')}</div>`;
+const r46Cal = (ini, n, hoje, E) => `<div class="cal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<b>${x}</b>`).join('')}${Array.from({ length: ini }, () => '<span class="fora"></span>').join('')}${Array.from({ length: n }, (_, i) => `<span class="${i + 1 === hoje ? 'hoje' : ''}">${i + 1}${(E[i + 1] || []).map(x => `<i class="${x[1] || ''}" title="${x[0]}">${x[0]}</i>`).join('')}</span>`).join('')}</div>`;
+// as três cores das pessoas, com outra legenda
+const r46Tres = (rot, L, r) => r42Leg(rot.map((x, i) => [x, R42_PES[i][1]])) + r42Pilha(L, { r });
+const r46Ok = (n, a, b) => { if (a !== b) throw new Error(`conta que não fecha na 46: ${n}: ${a} × ${b}`); };
+
+/* ---------------- o mundo da Família ---------------- */
+// [área, congregações, todos crentes, com quem não é, um só membro, líder de área, com líder local, enviados, casais assistidos de março, de fevereiro, pedidos de apoio abertos, há mais de 7 dias]
+const R46_FA = [['Área 1', 11, 152, 74, 36, 'Pb. Davi Moura', 8, 6, 19, 17, 9, 1], ['Área 2', 12, 156, 75, 37, 'Ir. Célia Nunes', 8, 5, 21, 18, 11, 2], ['Área 3', 10, 135, 64, 32, '', 8, 5, 14, 16, 8, 0], ['Área 4', 12, 155, 74, 38, 'Dc. Elias Torres', 9, 5, 20, 18, 11, 3]];
+// as 12 da Área 2: [congregação, famílias, líder local, situação de abril, casais assistidos de março, de fevereiro]
+const R46_F2 = [['Vila Nova', 31, '', 'falta', 2, 2], ['Cidade Jardim', 38, 'Pb. Ivo Gomes', 'rasc', 4, 3], ['Bela Vista', 14, '', 'falta', 0, 1], ['Jardim Ipê', 25, 'Ir. Laura Pinto', 'env', 3, 2], ['Monte Sião', 34, 'Dc. Rubens Farias', 'env', 4, 3], ['Nova Esperança', 22, 'Ir. Cíntia Ramos', 'aceito', 2, 2], ['Boas Novas', 17, 'Dc. Otávio Lins', 'rasc', 1, 1], ['Monte Carmelo', 24, 'Pb. Nilo Dias', 'env', 2, 2], ['Vale da Bênção', 11, '', 'falta', 0, 0], ['Santa Rita', 20, 'Ir. Vilma Faria', 'falta', 1, 1], ['Parque Verde', 22, 'Dc. Caio Nunes', 'env', 2, 1], ['Recanto', 10, '', 'falta', 0, 0]];
+/* ---------------- o mundo das Crianças ---------------- */
+// [área, congregações, crianças, com líder local, enviados, cultos de março, de fevereiro, podem servir, vencem em 60 dias, parados, fizeram 12 em abril, fazem até julho, com EBF marcada, inscritos]
+const R46_CA = [['Área 1', 11, 296, 10, 8, 66, 61, 82, 9, 6, 4, 11, 7, 268], ['Área 2', 12, 262, 11, 8, 71, 66, 74, 12, 8, 3, 9, 8, 251], ['Área 3', 10, 271, 8, 7, 60, 60, 71, 8, 7, 3, 9, 5, 212], ['Área 4', 12, 313, 11, 7, 71, 64, 91, 12, 6, 4, 12, 8, 285]];
+{
+  const S = r42Soma, O = k => R42_OITO.find(x => x[0] === k), f = O('fam'), c = O('cri');
+  const fam = R46_FA.map(x => x[2] + x[3] + x[4]);
+  r46Ok('famílias', fam.reduce((a, b) => a + b), f[1]); r46Ok('famílias da Área 2', fam[1], 268); r46Ok('famílias da Área 2, uma a uma', S(R46_F2, 1), 268);
+  r46Ok('Família: enviados', S(R46_FA, 7), f[3]); r46Ok('Família: sem líder', 45 - S(R46_FA, 6), f[4]); r46Ok('casais de março', S(R46_FA, 8), f[6]); r46Ok('casais de fevereiro', S(R46_FA, 9), f[7]);
+  r46Ok('casais da Área 2', S(R46_F2, 4), 21); r46Ok('casais da Área 2, fevereiro', S(R46_F2, 5), 18); r46Ok('sem líder na Área 2', R46_F2.filter(x => !x[2]).length, 4); r46Ok('enviados na Área 2', R46_F2.filter(x => x[3] === 'env' || x[3] === 'aceito').length, 5);
+  r46Ok('crianças', S(R46_CA, 2), c[1]); r46Ok('Crianças: sem líder', 45 - S(R46_CA, 3), c[4]); r46Ok('Crianças: enviados', S(R46_CA, 4), c[3]); r46Ok('Crianças: cultos', S(R46_CA, 5), c[6]); r46Ok('Crianças: cultos de fevereiro', S(R46_CA, 6), c[7]);
+}
+
+/* ---------------- FAMÍLIA: início, lideranças, agenda, apoio, relatório e resultados ---------------- */
+const R46_MARCAR = r42Bt('Marcar na agenda', 'mais', '', 'r46-fam-agenda');
+function r46FamInicio(k, d) {
+  if (k === 'ivo') return r46Tela(k, 'Início', d, { t: 'Família de Cidade Jardim', s: 'Paz do Senhor, Pb. Ivo · hoje, quinta, 06/05/2027', avisos: { 'Relatórios': 1, 'Apoio às famílias': 1 }, dir: R46_MARCAR },
+    r42Nums([['Famílias', 38, '24 em que todos são crentes'], ['Casais assistidos em abril', 5, r42Dif(5, 4, 'sobre março')], ['Casas visitadas em abril', 7, r42Dif(7, 6, 'sobre março')], ['Caixa', 'R$ 212,30', 'na conta da igreja']]),
+    r42G('1.25fr 1fr', r42Col(
+      r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Enviar o relatório de abril', 'falta só conferir; o prazo é 10/05', r42Bt('Abrir', '', 'ouro mini', 'r46-fam-rel|ivo')), r42Lin(r42Sig('2', 1), 'Marcar a visita à família Duarte', 'pediram no dia 01/05 e ninguém foi ainda', r42Bt('Marcar', '', 'mini', 'r46-fam-apoio|ivo')), r42Lin(r42Sig('3', 1), 'Dar a aula do curso de noivos', 'sábado, 08/05, 19h · 6 casais', r42Bt('Ver a turma', '', 'mini', 'r46-fam-noivos|ivo'))),
+      r42Car('Casais assistidos, mês a mês', '<small>2027</small>', r42Colunas([['janeiro', 3], ['fevereiro', 3], ['março', 4], ['abril', 5]], { h: 110 }))),
+      r42Col(r42Car('Próximos dias', r42Lk('Agenda', 'r46-fam-agenda|ivo'), r46Prox([['08', 'sáb', 'Curso de noivos, 5º encontro', '19h, no templo'], ['16', 'dom', 'Culto da Família', '18h · é no 3º domingo, em toda a Igreja'], ['23', 'dom', 'Pais e filhos: limites com carinho', '16h · palestra'], ['29', 'sáb', 'Formatura dos noivos', '19h']])),
+        r42Car('As 38 famílias', '', r46Tres(['Todos crentes', 'Com quem não é', 'Um só membro'], [['Famílias', [24, 10, 4]]], 64), '<small>Vem dos laços de família do cadastro de Membros.</small>'))));
+  if (k === 'celia') return r46Tela(k, 'Início', d, { t: 'Família da Área 2', s: '12 congregações · hoje, quinta, 06/05/2027', avisos: { 'Relatórios': 4 } },
+    r42Nums([['Famílias', 268, 'em 12 congregações'], ['Casais assistidos em março', 21, r42Dif(21, 18, 'sobre fevereiro')], ['Relatórios de abril', '5 de 12', '5 não começaram'], ['Sem líder local', 4, 'quem põe é o dirigente', '#B91C1C']]),
+    r42G('1.25fr 1fr', r42Col(
+      r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Conferir 4 relatórios que chegaram', 'até 15/05', r42Bt('Conferir', '', 'ouro mini', 'r42-conferir|edna')), r42Lin(r42Sig('2', 1), 'Avisar 4 dirigentes: falta líder', 'Vila Nova, Bela Vista, Vale da Bênção, Recanto', r42Bt('Ver', '', 'mini', 'r46-fam-lider|celia')), r42Lin(r42Sig('3', 1), '2 pedidos de apoio sem resposta', 'esperam há mais de 7 dias', r42Bt('Ver', '', 'mini', 'r46-fam-apoio|celia'))),
+      r42Car('Casais assistidos', '<small>março e fevereiro</small>', r42Barras([['Monte Sião', 4, 3], ['Cidade Jardim', 4, 3], ['Jardim Ipê', 3, 2], ['Bela Vista', 0, 1]], { folga: ehCel(d) ? 1.6 : 1.34 }))),
+      r42Col(r42Car('Próximos da área', r42Lk('Agenda', 'r46-fam-agenda'), r46Prox([['08', 'sáb', 'Curso de noivos da área', '19h, em Cidade Jardim'], ['16', 'dom', 'Culto da Família', 'nas 12 congregações'], ['29', 'sáb', 'Formatura dos noivos', '19h, em Cidade Jardim']])), r42Car('Curso de noivos da área', r42Lk('Abrir', 'r46-fam-noivos|ivo'), r42Lin(r46Ico('pessoas'), '6 casais na turma', '4 dos 8 encontros já foram; 4 casais já têm data'), '<small>A área faz uma turma só: congregação pequena não precisa abrir a dela.</small>'))));
+  return r46Tela(k, 'Início', d, { t: 'Família, a Igreja toda', s: '45 congregações em 4 áreas · hoje, quinta, 06/05/2027', avisos: { 'Relatórios': 9 } },
+    r42Nums([['Famílias', 1028, '598 em que todos são crentes'], ['Casais assistidos em março', 74, r42Dif(74, 69, 'sobre fevereiro')], ['Relatórios de abril', '21 de 45', 'prazo: 10/05'], ['Sem líder local', 12, 'nas 4 áreas', '#B91C1C'], ['Caixa geral', 'R$ 5.482,00', 'R$ 2.940,00 são do encontro']], 5),
+    r42G('1.25fr 1fr', r42Col(
+      r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Encontro de Casais: 9 vagas sobrando', '31 de 40 casais; faltam 44 dias', r42Bt('Abrir', '', 'ouro mini', 'r46-fam-encontro|elton')), r42Lin(r42Sig('2', 1), 'A Área 3 está sem líder de área', 'quem põe é o pastor da área', r42Bt('Ver', '', 'mini', 'r46-fam-lider|elton')), r42Lin(r42Sig('3', 1), '21 famílias pastorais sem visita', 'há mais de 6 meses', r42Bt('Ver', '', 'mini', 'r46-fam-apoio|elton:2'))),
+      r42Car('Casais assistidos, por área', '<small>março e fevereiro</small>', r42Barras(R46_FA.map(x => [x[0], x[8], x[9]]), { r: 60 }))),
+      r42Col(r42Car('As famílias, por área', '', r46Tres(['Todos crentes', 'Com quem não é', 'Um só membro'], R46_FA.map(x => [x[0], x.slice(2, 5)]), 60)), r42Car('Próximos da Igreja toda', r42Lk('Agenda', 'r46-fam-agenda|elton'), r46Prox([['16', 'dom', 'Culto da Família', 'nas 45 congregações'], ['19', 'jun', 'Encontro de Casais 2027', '2 dias, no Sítio Betel']])))));
+}
+const r46Prox = L => L.map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3])).join('');
+
+function r46FamLider(k, d) {
+  const poe = r42Car('Quem põe cada um', '', r46Fatos([['O líder geral', 'o Presidente'], ['O líder de área', 'o pastor da área'], ['O líder local', 'o dirigente']]), '<small>Igual aos outros 7. O marido pode ser o líder e a esposa, a vice: os dois veem a mesma página.</small>');
+  if (k === 'elton') return r46Tela(k, 'Lideranças', d, { t: 'Quem lidera a Família', s: '33 de 45 congregações têm líder local', dir: r42Bt('Imprimir a lista', 'imprimir') },
+    r42G('1.5fr 1fr', r42Col(r42Tab(d, '70px minmax(0,1.2fr) minmax(0,1.2fr) 70px', ['Área', 'Líder de área', 'Líderes locais', ''], R46_FA.map((x, i) => [x[0], x[5] || r42Et('sem líder', 'verm'), `<span style="display:block;margin-bottom:3px">${x[6]} de ${x[1]}</span>${r42Prog(x[6], x[1])}`, r42Lk('Abrir', i === 1 ? 'r46-fam-lider|celia' : '')]), l => [l[1], `${l[2].replace(/<div.*$/, '')}`], { larga: 1 }),
+      r42Car('Na Geral', '', r42Lin(r42Av('ED'), 'Pr. Elton Dias', 'líder geral'), r42Lin(r42Av('ND'), 'Ir. Noêmia Dias', 'vice · esposa do Pr. Elton'), r42Lin(r42Av('PV'), 'Ir. Paula Viana', 'secretária'), r42Lin(r42Av('MR'), 'Ir. Marilda Reis', 'tesoureira'))),
+      r42Col(r42Car('Casais que dão os cursos', r42Lk('Pôr um casal'), r42Lin(r46Ico('coracao'), 'Ivo e Raquel Gomes', 'curso de noivos · Área 2'), r42Lin(r46Ico('coracao'), 'Davi e Marta Moura', 'curso de noivos · Área 1'), r42Lin(r46Ico('coracao'), 'Elias e Joice Torres', 'encontro de casais · Área 4'), '<small>Só a Família tem esta lista. O casal escolhido abre a turma dele e faz a chamada; não vê o resto.</small>'), poe)));
+  return r46Tela(k, 'Lideranças', d, { t: 'Quem lidera a Família na Área 2', s: '8 de 12 congregações têm líder local', dir: r42Bt('Lembrar os 4 dirigentes', 'sino', 'ouro') },
+    r42G('1.5fr 1fr', r42Tab(d, 'minmax(0,1.1fr) minmax(0,1.4fr) 80px 76px', ['Congregação', 'Líder local', 'Famílias', ''], R46_F2.map(x => [x[0], x[2] || r42Et('sem líder', 'verm'), x[1], r42Lk(x[2] ? 'Falar' : 'Lembrar')]), l => [l[1], l[3]]),
+      r42Col(r42Car('Onde falta', r42Et('4', 'verm'), r42Lin('', 'Vila Nova', '31 famílias · dirigente: Pr. Abel Nogueira'), r42Lin('', 'Bela Vista', '14 famílias'), r42Lin('', 'Vale da Bênção', '11 famílias'), r42Lin('', 'Recanto', '10 famílias'), '<small>Enquanto falta, o dirigente preenche o relatório.</small>'), poe)));
+}
+
+function r46FamAgenda(k, d) {
+  if (k === 'elton') return r46Tela(k, 'Agenda e ações', d, { t: 'A agenda da Família', s: 'o que é da Igreja toda; cada congregação tem a dela', dir: r42Bt('Marcar', 'mais', 'ouro') },
+    r42G('1.2fr 1fr', r42Car('Marcado para todos', '', ...[['16', 'mai', 'Culto da Família', 'todo 3º domingo, nas 45 congregações', r42Et('repete todo mês', 'azul')], ['29', 'mai', 'Formatura dos noivos', 'Áreas 1 e 2', ''], ['19', 'jun', 'Encontro de Casais 2027', '19 e 20/06, no Sítio Betel · 31 casais', r42Lk('Abrir', 'r46-fam-encontro|elton')], ['20', 'jun', 'Culto da Família', 'no 3º domingo; quem está no encontro fica lá', ''], ['07', 'ago', 'Abre o curso de noivos', '3ª turma do ano, nas 4 áreas', '']].map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3], x[4]))),
+      r42Col(r42Car('Culto da Família de 18/04', '<small>37 de 45 fizeram</small>', r42Barras([['Área 1', 9], ['Área 2', 10], ['Área 3', 8], ['Área 4', 10]], { r: 60, dif: 0 }), '<small>8 congregações não marcaram. O sistema lembra o líder local 10 dias antes do próximo.</small>'), r42Car('Temas prontos para palestra', r42Lk('Mandar outro'), r42Lin(r46Ico('doc'), 'Limites com carinho', 'pais e filhos'), r42Lin(r46Ico('doc'), 'Celular em casa', 'pais e filhos'), r42Lin(r46Ico('doc'), 'Conversar sem brigar', 'casais'), '<small>A Geral manda o roteiro; o líder local marca e usa.</small>'))));
+  const E = { 1: [['Noivos', 'a']], 2: [], 8: [['Noivos', 'a']], 15: [['Noivos', 'a']], 16: [['Culto']], 22: [['Noivos', 'a']], 23: [['Palestra', 'g']], 29: [['Formatura', 'a']] };
+  return r46Tela(k, 'Agenda e ações', d, { t: 'A agenda da Família em Cidade Jardim', s: 'maio de 2027', dir: r42Bt('Marcar', 'mais', 'ouro', 'r46-fam-pais|ivo') },
+    r42G('1.45fr 1fr', r42Car('Maio de 2027', `${r42Ic('voltar', 18, '#5F6673')}${r42Ic('seta', 18, '#5F6673')}`, r46Cal(6, 31, 6, E), r42Leg([['Igreja toda', '#BE185D'], ['curso de noivos', '#2563EB'], ['daqui', '#6D28D9']])),
+      r42Col(r42Car('Já aconteceu: falta anotar', r42Et('1', 'ouro'), r42Lin(r42Dia('01', 'sáb'), 'Curso de noivos, 4º encontro', '4 casais vieram', r42Et('anotado', 'verde')), r42Lin(r42Dia('02', 'dom'), 'Visita à família Cardoso', 'Ivo e Raquel', r42Bt('Foi feita', '', 'mini'))), r42Car('Vai acontecer', '', r42Lin(r42Dia('16', 'dom'), 'Culto da Família', '18h · veio da Geral, já marcado', r42Et('Igreja toda')), r42Lin(r42Dia('23', 'dom'), 'Pais e filhos', '16h · palestra', r42Lk('Abrir', 'r46-fam-pais|ivo:2'))), r42Avi('O que se anota aqui já entra no relatório do mês: ninguém digita duas vezes.')))); 
+}
+
+// apoio às famílias: aqui nunca se escreve o assunto
+function r46FamApoio(k, d) {
+  const p = r46Passo(k), sig = r42Avi('<b>O assunto não se escreve aqui.</b> Só quem cuida e quando foi. Conversa com o pastor fica com o pastor.', '');
+  if (k === 'ivo') return r46Tela(k, 'Apoio às famílias', d, { t: 'Apoio às famílias de Cidade Jardim', s: '4 famílias sendo cuidadas · 5 casais assistidos em abril', avisos: { 'Apoio às famílias': 1 }, dir: r42Bt('Novo pedido', 'mais', 'ouro', 'r46-fam-apoio|ivo:2') }, sig,
+    r42G('1.6fr 1fr', r42Car('Quem está sendo cuidado', '', r42Lin(r42Av('FD'), 'Família Duarte', 'pediu em 01/05 · ninguém foi ainda', `${r42Et('esperando', 'verm')}${r42Bt('Marcar', '', 'ouro mini')}`), r42Lin(r42Av('FA'), 'Família Andrade', 'Ivo e Raquel vão no sábado, 08/05, às 16h', r42Et('visita marcada', 'azul')), r42Lin(r42Av('FB'), 'Família Brito', 'com o dirigente desde 28/04', r42Et('com o pastor', 'roxo')), r42Lin(r42Av('FC'), 'Família Cardoso', 'visitada em 02/05 · voltar até 02/06', r42Et('acompanhando', 'verde'))),
+      r42Col(r42Car('Passar para quem ajuda melhor', '', r42Lin(r46Ico('igreja'), 'O pastor', 'conversa e oração, com sigilo'), r42Lin(r46Ico('bandeja'), 'A Ação da Fé', 'falta de alimento'), r42Lin(r46Ico('pessoas'), 'O departamento', 'Senhoras, Homens ou Mocidade')), r42Car('Quem vê esta lista', '', '<small>O líder local, a vice e o dirigente. A área e a Geral veem só quantas são. Quando o cuidado termina, o nome sai da lista e fica só o número.</small>'))));
+  if (k === 'ivo:2') return r46Tela(k, 'Apoio às famílias', d, { t: 'Novo pedido de apoio', s: 'leva menos de um minuto', volta: 1, trilha: 'Novo pedido' },
+    r42G('1.3fr 1fr', r42Car('', '', r42Cp('Qual família?', 'Família Duarte · Osmar, Lígia e 2 filhos', 'busca', { foco: 1, nota: 'Se não é da Igreja, escreva só o nome.' }), '<b>O que precisa?</b>', r46Esc(['Uma visita', 'Falar com o pastor', 'Alimento', 'Oração'], 'Uma visita', ehCel(d) ? 2 : 4), '<b>Quem vai?</b>', r46Esc(['Eu e minha esposa', 'Outra pessoa', 'Ainda não sei'], 'Eu e minha esposa', ehCel(d) ? 1 : 3), r42Par('1fr 1fr', r42Cp('Dia', '12/05/2027', 'calendario'), r42Cp('Hora', '19h30')), `<div class="bts">${r42Bt('Cancelar', '', '', 'r46-fam-apoio|ivo')}${r42Bt('Guardar', 'check', 'ouro', 'r46-fam-apoio|ivo')}</div>`),
+      r42Col(sig, r42Car('O que acontece', '', r42Ps([['A visita entra na sua agenda', '', 'ok'], ['Depois dela, toque em "Foi feita"', '', 'agora'], ['Conta 1 em "Casais assistidos" no relatório', 'sem nome', '']]), '<small>"Falar com o pastor" manda o pedido direto ao dirigente, e daqui você só vê que está com ele.</small>'))));
+  if (k === 'elton:2') return r46Tela(k, 'Apoio às famílias', d, { t: 'Famílias pastorais', s: 'só o senhor e o Presidente veem esta lista' }, r42Abas([['Todas as áreas', '', 'r46-fam-apoio|elton'], ['Famílias pastorais', 52, 'r46-fam-apoio|elton:2']], 'Famílias pastorais'), r42Nums([['Famílias pastorais', 52, 'pastores, evangelistas e dirigentes'], ['Visitadas há menos de 6 meses', 31, 'de 52'], ['Sem visita', 21, 'há mais de 6 meses', '#B91C1C'], ['Aniversários de casamento', 3, 'em maio']]),
+    r42G('1.5fr 1fr', r42Car('Visitar primeiro', '<small>a mais antiga no alto</small>', r42Lin(r42Av('HS'), 'Pr. Hélio e Ir. Sônia Salgado', 'última visita: 14/08/2026 · Área 3', r42Bt('Marcar', '', 'ouro mini')), r42Lin(r42Av('AN'), 'Pr. Abel e Ir. Neuza Nogueira', 'última visita: 20/09/2026 · Área 2', r42Bt('Marcar', '', 'mini')), r42Lin(r42Av('JR'), 'Pr. Jonas e Ir. Lúcia Ribeiro', 'última visita: 11/10/2026 · Área 2', r42Bt('Marcar', '', 'mini')), r42Lin(r42Av('GB'), 'Ev. Gilson e Ir. Rita Barros', 'última visita: 02/11/2026 · Área 4', r42Bt('Marcar', '', 'mini'))), r42Col(r42Car('Aniversários de casamento', '<small>maio</small>', r42Lin(r42Dia('11', 'ter'), 'Pr. Abel e Ir. Neuza', '30 anos'), r42Lin(r42Dia('18', 'ter'), 'Pr. Jonas e Ir. Lúcia', '22 anos'), r42Lin(r42Dia('27', 'qui'), 'Dc. Elias e Ir. Joice', '9 anos')), sig)));
+  const area = k === 'celia', L = area ? [['Cidade Jardim', 4, 0], ['Monte Sião', 3, 1], ['Jardim Ipê', 2, 1], ['Parque Verde', 1, 0], ['Nova Esperança', 1, 0]] : R46_FA.map(x => [x[0], x[10], x[11]]), tot = r42Soma(L, 1), esp = r42Soma(L, 2);
+  return r46Tela(k, 'Apoio às famílias', d, { t: area ? 'Apoio às famílias da Área 2' : 'Apoio às famílias', s: 'aqui aparecem só os números, sem o nome de ninguém' }, area ? '' : r42Abas([['Todas as áreas', '', 'r46-fam-apoio|elton'], ['Famílias pastorais', 52, 'r46-fam-apoio|elton:2']], 'Todas as áreas'),
+    r42Nums([['Sendo cuidadas hoje', tot, 'famílias'], ['Casais assistidos em março', area ? 21 : 74, area ? r42Dif(21, 18, 'sobre fevereiro') : r42Dif(74, 69, 'sobre fevereiro')], ['Esperam há mais de 7 dias', esp, 'alguém precisa ir', '#B91C1C']]),
+    r42G('1.5fr 1fr', r42Tab(d, 'minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) 84px', [area ? 'Congregação' : 'Área', 'Sendo cuidadas', 'Há mais de 7 dias', ''], L.map(x => [x[0], x[1], x[2] ? r42Et(`${x[2]} ${x[2] > 1 ? 'esperam' : 'espera'}`, 'verm') : r42Et('em dia', 'verde'), x[2] ? r42Lk('Lembrar') : '']), l => [`${l[1]} sendo cuidadas`, l[2]]), r42Col(sig, r42Car('O "Lembrar"', '', '<small>Manda ao líder local um aviso curto: "há um pedido de apoio esperando há mais de 7 dias". O nome da família não vai no aviso.</small>'))));
+}
+
+// o relatório do mês: os 14 campos, um por um
+function r46FamRel(k, d) {
+  const p = r46Passo(k), ab = on => r42Abas([['As famílias', '', 'r46-fam-rel|ivo'], ['As ações', '', 'r46-fam-rel|ivo:2'], ['O dinheiro', '', 'r46-fam-rel|ivo:3']], on), top = { t: 'Relatório de abril da Família', s: 'Cidade Jardim · o prazo é 10/05, faltam 4 dias', avisos: { 'Relatórios': 1 } };
+  const pe = (v, a) => `<div class="bts">${v ? r42Bt('Voltar', 'voltar', '', v) : ''}${a ? r42Bt('Continuar', 'seta', 'ouro', a) : r42Bt('Enviar o relatório', 'check', 'ouro')}</div>`;
+  if (p === '1') return r46Tela(k, 'Relatórios', d, top, ab('As famílias'), r42G('1.5fr 1fr', r42Col(r42Car('As 38 famílias da congregação', r42Or('ant'), r42Nf(3, [['Todos são crentes', 24, 'ant'], ['Tem quem não é crente', 10, 'ant'], ['Um só membro na família', 4, 'ant']]), '<small>Estes três somam as 38 famílias.</small>'), r42Car('Dentro delas', r42Or('ant'), r42Nf(2, [['Menores de 18 com pais não crentes', 3, 'ant'], ['Casais em que um não é crente', 6, 'ant']])), pe('', 'r46-fam-rel|ivo:2')),
+    r42Col(r42Avi('<b>O cadastro mostra uma diferença.</b> São 25 famílias em que todos são crentes, e não 24: a esposa do irmão Lauro foi batizada em 18/04.', 'ouro', r42Bt('Trocar para 25 e 9', '', 'mini')), r42Car('De onde vem', '', '<small>Os cinco números vêm prontos do mês passado. O sistema compara com os laços de família do cadastro e avisa quando algo mudou. Você só confere.</small>'), r42Car('O que mudou em abril', '', r42Lin(r46Ico('mais'), 'Família Teles chegou', 'de mudança, em 11/04'), r42Lin(r46Ico('saida'), 'Família Prates mudou', 'para outra cidade, em 25/04')))));
+  if (p === '2') return r46Tela(k, 'Relatórios', d, top, ab('As ações'), r42G('1.5fr 1fr', r42Col(r42Car('O que foi feito em abril', '', r42Nf(2, [['Casas visitadas', 7, 'age'], ['Casais e famílias assistidos', 5, 'age'], ['Famílias que mudaram', 1, 'dig'], ['Famílias integradas', 2, 'dig']]), '<small>Os dois primeiros vêm da agenda e do apoio às famílias. Os outros dois você digita.</small>'), pe('r46-fam-rel|ivo', 'r46-fam-rel|ivo:3')), r42Car('O que quer dizer', '', r46Fatos([['Casas visitadas', 'uma visita, uma casa'], ['Assistidos', 'casal ou família com apoio no mês'], ['Que mudaram', 'saíram da congregação'], ['Integradas', 'chegaram e já participam']]))));
+  if (p === '3') return r46Tela(k, 'Relatórios', d, top, ab('O dinheiro'), r42G('1.5fr 1fr', r42Col(r42Car('O que entrou em abril', '', r42Nf(ehCel(d) ? 2 : 3, [['Contribuintes', 14, 'dig'], ['Mensalidades', 70, 'calc', 'r'], ['Ofertas de culto', 84, 'cai', 'r'], ['Campanhas', 0, 'cai', 'r'], ['Outros', 0, 'cai', 'r'], ['Total do mês', 154, 'calc', 'r']])), r42Car('A divisão', r42Or('calc'), r42Nf(2, [['Vai para a Geral (25%)', 38.5, 'calc', 'r'], ['Fica na congregação', 115.5, 'calc', 'r']])), pe('r46-fam-rel|ivo:2', '')), r42Col(r42Car('A conta é do sistema', '', r46Fatos([['Mensalidades', '14 × R$ 5,00 = R$ 70,00'], ['Total', 'R$ 70,00 + R$ 84,00'], ['Para a Geral', '25% de R$ 154,00']]), '<small>O que tem cadeado não se digita.</small>'), r42Avi('O dinheiro do Encontro de Casais <b>não entra aqui</b>: é da Igreja toda e vai direto ao Caixa geral da Família.'))));
+  const C = [['As famílias', [['Todos são crentes', 'ant'], ['Tem quem não é crente', 'ant'], ['Um só membro na família', 'ant'], ['Menores de 18 com pais não crentes', 'ant'], ['Casais em que um não é crente', 'ant']]], ['As ações', [['Casas visitadas', 'age'], ['Casais e famílias assistidos', 'age'], ['Famílias que mudaram', 'dig'], ['Famílias integradas', 'dig']]], ['O dinheiro', [['Contribuintes', 'dig'], ['Mensalidades', 'calc'], ['Ofertas de culto', 'cai'], ['Campanhas', 'cai'], ['Outros', 'cai']]]];
+  r46Ok('os campos da Família', C.reduce((a, x) => a + x[1].length, 0), 14);
+  return r46Tela(k, 'Relatórios', d, { t: 'Os 14 campos do relatório da Família', s: 'os mesmos do formulário de hoje; muda só de onde vem cada número' }, r42G('1fr 1fr 1fr', ...C.map(x => r42Car(x[0], `<small>${x[1].length} campos</small>`, ...x[1].map(y => r42Lin('', y[0], '', r42Or(y[1])))))), r42Avi('De 14 campos, o líder local digita 3. Os outros vêm do mês passado, da agenda, do caixa e da conta. Cultos realizados não é campo: é a soma dos eventos da agenda.', 'verde'));
+}
+
+function r46FamResult(k, d) {
+  if (k === 'ivo') return r46Tela(k, 'Resultados', d, { t: 'Os resultados da Família em Cidade Jardim', s: 'janeiro a abril de 2027' }, r42Nums([['Casais assistidos', 15, 'de janeiro a abril'], ['Casas visitadas', 23, 'de janeiro a abril'], ['Famílias novas', 4, 'chegaram e ficaram'], ['Casais no curso', 2, 'André e Bianca, Wesley e Amanda']]),
+    r42G('1fr 1fr', r42Car('Casais assistidos', '', r42Colunas([['janeiro', 3], ['fevereiro', 3], ['março', 4], ['abril', 5]], { h: 140 })), r42Car('Casas visitadas', '', r42Colunas([['janeiro', 5], ['fevereiro', 5], ['março', 6], ['abril', 7]], { h: 140 }))), r42Avi('<b>Cresceu 2 meses seguidos.</b> Para continuar: a família Duarte espera visita desde 01/05.', 'verde', r42Bt('Marcar', '', 'mini', 'r46-fam-apoio|ivo')));
+  return r46Tela(k, 'Resultados', d, { t: 'Os resultados da Família', s: 'a Igreja toda · março de 2027, o último mês fechado', dir: r42Bt('Levar à reunião', 'imprimir') }, r42Nums([['Casais assistidos', 74, r42Dif(74, 69, 'sobre fevereiro')], ['Noivos formados no ano', 19, 'casais · 11 já casaram'], ['Casais no encontro', 31, 'de 40 vagas'], ['Fizeram o Culto da Família', '37 de 45', 'em 18/04']]),
+    r42G('1fr 1fr', r42Col(r42Car('Casais assistidos, mês a mês', '', r42Colunas([['janeiro', 61], ['fevereiro', 69], ['março', 74]], { h: 110 })), r42Car('Por área', '<small>março e fevereiro</small>', r42Barras(R46_FA.map(x => [x[0], x[8], x[9]]), { r: 60 }))), r42Col(r42Car('Como são as 1.028 famílias', '', r42Barras([['Todos crentes', 598], ['Com quem não é', 287], ['Um só membro', 143]], { dif: 0, folga: 1.35 }), '<small>287 famílias têm em casa alguém para ganhar para Jesus: é o convite do Culto da Família.</small>'), r42Avi('<b>A Área 3 caiu de 16 para 14.</b> É a única sem líder de área.', 'ouro', r42Bt('Ver', '', 'mini', 'r46-fam-lider|elton')))));
+}
+
+/* ---------------- FAMÍLIA: cursos e encontros ---------------- */
+function r46Cursos(k, d) {
+  const linha = (ico, t, s, et, ir) => r42Lin(r46Ico(ico), t, s, `${et}${r42Lk('Abrir', ir)}`);
+  const tres = r42Car('O que se pode abrir', '', r42Lin(r46Ico('coracao'), 'Curso de noivos', '8 encontros, com presença e certificado'), r42Lin(r46Ico('pessoas'), 'Encontro de casais', 'vagas, inscrição, equipe e pagamento'), r42Lin(r46Ico('megafone'), 'Palestra', 'casais, ou pais e filhos; só conta quantos vieram'));
+  if (k === 'ivo') return r46Tela(k, 'Cursos e encontros', d, { t: 'Cursos e encontros', s: 'os de Cidade Jardim e os que servem a todos', dir: r42Bt('Abrir um novo', 'mais', 'ouro', 'r46-fam-pais|ivo') },
+    r42G('1.5fr 1fr', r42Col(r42Car('Acontecendo', '', linha('coracao', 'Curso de noivos da Área 2', 'o senhor e a Ir. Raquel dão o curso · 6 casais · 4 de 8 encontros', r42Et('agora', 'verde'), 'r46-fam-noivos|ivo')), r42Car('Vai acontecer', '', linha('megafone', 'Pais e filhos: limites com carinho', 'domingo, 23/05, 16h, em Cidade Jardim', r42Et('marcado', 'azul'), 'r46-fam-pais|ivo:2'), linha('pessoas', 'Encontro de Casais 2027', '19 e 20/06 · a Igreja toda · 9 vagas', r42Et('inscrições abertas', 'ouro'), 'r46-fam-encontro|ednaldo')), r42Car('Já foi', '', linha('megafone', 'Conversar sem brigar', '24/04 · 46 pessoas, 2 famílias visitantes', r42Et('anotado'), 'r46-fam-pais|ivo:2'))), r42Col(tres, r42Avi('Congregação pequena não precisa abrir curso: manda os noivos à turma da área.'))));
+  const area = k === 'celia';
+  const T = [['Área 1', 'Davi e Marta Moura', 4, '4 de 8'], ['Área 2', 'Ivo e Raquel Gomes', 6, '4 de 8'], ['Área 3', 'Gilson e Rita Barros', 3, '3 de 8'], ['Área 4', 'Elias e Joice Torres', 5, '4 de 8']];
+  r46Ok('noivos em curso', r42Soma(T, 2), 18);
+  if (area) return r46Tela(k, 'Cursos e encontros', d, { t: 'Cursos e encontros da Área 2', s: '12 congregações', dir: r42Bt('Abrir uma turma', 'mais', 'ouro', 'r46-fam-noivos|ivo:4') }, r42Nums([['Na turma de noivos', 6, 'casais, de 5 congregações'], ['No Encontro de Casais', 9, 'casais da área, de 31'], ['Palestras no ano', 7, 'em 5 congregações']]),
+    r42G('1.5fr 1fr', r42Car('Nesta área', '', linha('coracao', 'Curso de noivos', 'em Cidade Jardim, aos sábados, 19h · 6 de 10 casais', r42Et('agora', 'verde'), 'r46-fam-noivos|ivo'), linha('megafone', 'Pais e filhos', 'Cidade Jardim, 23/05', r42Et('marcado', 'azul'), 'r46-fam-pais|ivo:2'), linha('megafone', 'Celular em casa', 'Monte Sião, 30/05', r42Et('marcado', 'azul'), 'r46-fam-pais|ivo:2')), r42Car('Ainda sem nada no ano', r42Et('7', 'ouro'), ...['Vila Nova', 'Bela Vista', 'Boas Novas', 'Santa Rita'].map(x => r42Lin('', x, '', r42Lk('Convidar'))), '<small>e mais 3. "Convidar" manda os temas prontos da Geral.</small>')));
+  return r46Tela(k, 'Cursos e encontros', d, { t: 'Cursos e encontros', s: 'a Igreja toda, em 2027', dir: r42Bt('Abrir um novo', 'mais', 'ouro', 'r46-fam-noivos|ivo:4') }, r42Nums([['Noivos em curso', 18, 'casais, em 4 turmas'], ['Já formados no ano', 19, 'casais · 11 já casaram'], ['Encontro de Casais', '31 de 40', 'inscritos'], ['Palestras no ano', 26, 'em 17 congregações']]),
+    r42G('1.5fr 1fr', r42Col(r42Car('Curso de noivos: a 2ª turma do ano', '', r42Tab(d, '70px minmax(0,1.4fr) 70px 90px 60px', ['Área', 'Quem dá', 'Casais', 'Encontros', ''], T.map((x, i) => [...x, i === 1 ? r42Lk('Abrir', 'r46-fam-noivos|ivo') : r42Lk('Abrir')]), l => [l[1], `${l[2]} casais`])), r42Car('Encontro de Casais', '', linha('pessoas', 'Encontro de Casais 2027', '19 e 20/06, no Sítio Betel · 31 de 40', r42Et('inscrições abertas', 'ouro'), 'r46-fam-encontro|elton'))), r42Col(tres, r42Avi('As turmas de noivos abrem 3 vezes no ano, uma em cada área, ao mesmo tempo. Assim ninguém espera mais de 4 meses.'))));
+}
+
+// [quem, congregação, dia do casamento, presença nos 4 que já foram]
+const R46_NOI = [['Caio Moreno e Júlia Prates', 'Vila Nova', '12/06/2027', 'vvvv'], ['Felipe Assis e Naiara Costa', 'Jardim Ipê', '26/06/2027', 'vvvv'], ['André Teles e Bianca Rocha', 'Cidade Jardim', '17/07/2027', 'vfvv'], ['Renan Sales e Priscila Maia', 'Monte Sião', '24/07/2027', 'vvvf'], ['Tiago Freitas e Karen Lobo', 'Parque Verde', '', 'vvvv'], ['Wesley Pinto e Amanda Cruz', 'Cidade Jardim', '', 'vvff']];
+[6, 5, 5, 4].forEach((n, i) => r46Ok('noivos no encontro ' + (i + 1), R46_NOI.filter(x => x[3][i] === 'v').length, n));
+const r46Bolas = s => `<span class="pres">${Array.from({ length: 8 }, (_, i) => `<i class="${s[i] || ''}" title="${i + 1}º encontro: ${s[i] === 'v' ? 'vieram' : s[i] === 'f' ? 'faltaram' : 'ainda não foi'}">${s[i] === 'v' ? r42Ic('check', 12, '#fff', 3) : i + 1}</i>`).join('')}</span>`;
+function r46Noivos(k, d) {
+  const p = r46Passo(k), cel = ehCel(d), ab = on => r42Abas([['Casais', 6, 'r46-fam-noivos|ivo'], ['Chamada', '', 'r46-fam-noivos|ivo:2'], ['Certificados', '', 'r46-fam-noivos|ivo:3']], on);
+  const top = { t: 'Curso de noivos da Área 2', s: 'sábados, 19h, em Cidade Jardim · de 10/04 a 29/05 · Ivo e Raquel Gomes', cel: 'Curso de noivos', volta: 1, trilha: 'Curso de noivos' };
+  if (p === '1') return r46Tela(k, 'Cursos e encontros', d, { ...top, dir: r42Bt('Pôr um casal', 'mais', 'ouro') }, ab('Casais'), cel ? r42Car('6 casais', '<small>cabem 10</small>', ...R46_NOI.map(x => `<div class="lin" style="align-items:flex-start;padding:9px 0"><div><b>${x[0]}</b><small>${x[1]} · ${x[2] ? `casam em ${x[2]}` : 'ainda sem data'}</small><div style="margin-top:6px">${r46Bolas(x[3])}</div></div></div>`))
+    : r42Tab(d, 'minmax(0,1.5fr) minmax(0,.9fr) 118px 200px minmax(0,1fr)', ['O casal', 'Congregação', 'Casam em', 'Os 8 encontros', ''], R46_NOI.map(x => [x[0], x[1], x[2] || '<small>sem data</small>', r46Bolas(x[3]), x[3] === 'vvff' ? r42Et('repor 2', 'ouro') : r42Et('indo bem', 'verde')]), () => [], { larga: 1 }),
+    r42G('1fr 1fr', r42Avi('Para o certificado, o casal vem a <b>6 dos 8</b> encontros. Wesley e Amanda faltaram a 2: se vierem aos outros 4, conseguem.', 'ouro'), r42Avi('A data do casamento <b>vem da Secretaria</b>, do pedido que os noivos fizeram. Aqui ninguém digita de novo.')));
+  if (p === '2') return r46Tela(k, 'Cursos e encontros', d, { ...top, s: '5º encontro · sábado, 08/05, 19h · os papéis de cada um no lar' }, ab('Chamada'), r42G('1.4fr 1fr', r42Car('Quem veio hoje?', '<small>toque no casal</small>', ...R46_NOI.map((x, i) => r46Mq(x[0], i !== 3, x[1], i === 3 ? r42Et('só ela veio', 'ouro') : ''))), r42Col(r42Nums([['Vieram', 5, 'casais'], ['Só um dos dois', 1, 'Priscila']]), r42Car('Os 8 encontros', '', r42Ps([['O que a Bíblia diz do casamento', '10/04', 'ok'], ['Conversar e ouvir', '17/04', 'ok'], ['O dinheiro em casa', '24/04', 'ok'], ['As duas famílias', '01/05', 'ok'], ['Os papéis no lar', '08/05', 'agora'], ['A vida a dois', '15/05', ''], ['Os filhos', '22/05', ''], ['O cartório e a cerimônia', '29/05', '']])), r42Bt('Guardar a chamada', 'check', 'ouro cheio', 'r46-fam-noivos|ivo'))));
+  if (p === '3') return r46Tela(k, 'Cursos e encontros', d, { ...top, dir: r42Bt('Imprimir', 'imprimir') }, ab('Certificados'), r42G('1.35fr 1fr', `<div class="papel cert">${r42Logo(54)}<h2>Certificado do Curso de Noivos</h2><div>A IEADESPA certifica que</div><div class="nomes">Caio Moreno e Júlia Prates</div><div>completaram o curso de preparação para o casamento, de 10/04 a 29/05/2027, com 8 encontros, na Área 2.</div><div class="ass"><span>Ivo e Raquel Gomes<br>deram o curso</span><span>Pr. Elton Dias<br>líder geral da Família</span></div></div>`,
+    r42Col(r42Car('Saem no último encontro', '<small>29/05</small>', r42Lin(r46Ico('check'), '5 casais no caminho certo', 'já vieram a 3 ou 4 encontros'), r42Lin(r46Ico('alerta'), '1 casal precisa vir aos 4 que faltam', 'Wesley e Amanda')), r42Car('O curso e o casamento', '', r42Ps([['Os noivos pedem a data na Secretaria', '', 'ok'], ['O sistema convida para o curso', 'na hora', 'ok'], ['O certificado aparece no pedido deles', '29/05', 'agora'], ['Casaram: a família nasce no cadastro', '12/06', ''], ['Passam para Homens e Senhoras', 'sozinho', '']])), r42Avi('Quem casa sai da Mocidade na hora: no dia 12/06, Caio passa para os Homens e Júlia para as Senhoras.'))));
+  return r46Tela(k, 'Cursos e encontros', d, { t: 'Abrir uma turma de noivos', s: 'já vem preenchida com os 8 encontros', cel: 'Nova turma', volta: 1, trilha: 'Nova turma' }, r42G('1.4fr 1fr', r42Car('', '', r42Par('1fr 1fr', r42Cp('Começa em', '07/08/2027', 'calendario', { foco: 1 }), r42Cp('Dia e hora', 'sábado, 19h')), r42Cp('Onde', 'Cidade Jardim', 'setaBaixo'), r42Cp('Qual casal dá o curso', 'Ivo e Raquel Gomes', 'setaBaixo'), '<b>Quantos casais cabem?</b>', r46Esc(['6', '8', '10', '12'], '10', 4), '<b>Quem pode vir?</b>', r46Esc(['Só a Área 2', 'A Igreja toda'], 'Só a Área 2'), `<div class="bts">${r42Bt('Cancelar', '', '', 'r46-fam-cursos|celia')}${r42Bt('Abrir a turma', 'check', 'ouro', 'r46-fam-cursos|celia')}</div>`),
+    r42Col(r42Car('Ao abrir', '', r42Ps([['Os 8 sábados entram na agenda', 'até 25/09', 'ok'], ['Os 4 noivos sem turma são convidados', 'quem já pediu data', 'agora'], ['Os dirigentes da área recebem o aviso', '', '']])), r42Avi('O curso é de graça. A apostila, se houver, sai do Caixa da Família.'))));
+}
+
+function r46Encontro(k, d) {
+  const p = r46Passo(k), cel = ehCel(d), nome = 'Encontro de Casais 2027', quando = '19 e 20/06/2027 · Sítio Betel';
+  const ab = on => r42Abas([['Casais', 31, 'r46-fam-encontro|elton'], ['Equipe', 8, 'r46-fam-encontro|elton:2'], ['Pagamento', '', 'r46-fam-encontro|marilda']], on), top = { t: nome, s: quando, cel: nome, volta: 1, trilha: nome };
+  const pagos = 22, parte = 5, nada = 4, valor = 120; r46Ok('casais do encontro', pagos + parte + nada, 31); r46Ok('o recebido do encontro', pagos * valor + parte * 60, 2940); r46Ok('o que falta do encontro', parte * 60 + nada * valor, 780);
+  const nums = r42Nums([['Casais', '31 de 40', 'sobram 9 vagas'], ['Já pagaram tudo', pagos, 'casais'], ['Pagaram metade', parte, 'casais'], ['Ainda não pagaram', nada, 'até 05/06', '#B91C1C']]);
+  if (k === 'elton') return r46Tela(k, 'Cursos e encontros', d, { ...top, dir: r42Bt('Copiar o convite', 'envelope', 'ouro') }, ab('Casais'), nums, r42G('1.6fr 1fr', r42Car('Os casais', `<small>31, por ordem de chegada</small>`, ...[['Ednaldo e Sílvia Farias', 'Monte Sião', 'metade', 'ouro'], ['Rubens e Cleide Farias', 'Monte Sião', 'pago', 'verde'], ['Osmar e Lígia Duarte', 'Cidade Jardim', 'falta pagar', 'verm'], ['Nilo e Aparecida Dias', 'Monte Carmelo', 'pago', 'verde'], ['Otávio e Selma Lins', 'Boas Novas', 'pago', 'verde']].map(x => r42Lin(r42Av(x[0][0] + x[0].split(' e ')[1][0]), x[0], x[1], r42Et(x[2], x[3]))), '<small>e mais 26 casais</small>'),
+    r42Col(r42Car('De onde vêm', '', r42Barras([['Área 1', 8], ['Área 2', 9], ['Área 3', 5], ['Área 4', 9]], { r: 60, dif: 0 })), r42Car('Encheu?', '', '<small>Do 41º casal em diante entra na lista de espera. Se alguém desiste, o sistema chama o próximo.</small>'), r42Avi('<b>A Área 3 tem só 5 casais.</b>', 'ouro', r42Bt('Convidar a área', '', 'mini')))));
+  if (k === 'elton:2') return r46Tela(k, 'Cursos e encontros', d, { ...top, dir: r42Bt('Pôr um casal', 'mais', 'ouro') }, ab('Equipe'), r42G('1.5fr 1fr', r42Car('8 casais servindo', '<small>não pagam e não contam nas vagas</small>', ...[['Coordenação', 'Elton e Noêmia Dias'], ['Recepção', 'Davi e Marta Moura'], ['Cozinha', 'Gilson e Rita Barros, Paulo e Inês Reis'], ['Louvor', 'Elias e Joice Torres'], ['Palestras', 'Ivo e Raquel Gomes, Hélio e Sônia Salgado'], ['Oração', 'Jonas e Lúcia Ribeiro']].map(x => r42Lin('', x[0], x[1], r42Lk('Mudar')))),
+    r42Col(r42Car('Cuidar das crianças', r42Et('falta 1', 'verm'), r42Lin(r42Av('BR'), 'Ir. Bruna Reis', 'pode servir', r42Et('ok', 'verde')), r42Lin(r42Av('AL'), 'Dc. André Lopes', 'pode servir', r42Et('ok', 'verde')), r42Lin(r42Sig('?', 1), 'Mais uma pessoa', '11 crianças vêm com os pais', r42Lk('Escolher')), '<small>Aqui só aparece quem pode servir com crianças, pela lista do departamento das Crianças. Na entrada e na saída vale a mesma senha da sala.</small>'), r42Car('Falta para a data', '', r42Ps([['Sítio reservado', '', 'ok'], ['Equipe completa', 'falta 1', 'agora'], ['Último dia para pagar', '05/06', ''], ['O encontro', '19/06', '']])))));
+  if (k === 'marilda') return r46Tela(k, 'Cursos e encontros', d, { ...top, s: 'quem confere o dinheiro é a tesoureira geral da Família' }, ab('Pagamento'), r42Nums([['Entrou na conta', 'R$ 2.940,00', 'já está no Caixa', '#0F766E'], ['Falta receber', 'R$ 780,00', 'de 9 casais'], ['Se todos pagarem', 'R$ 3.720,00', '31 × R$ 120,00'], ['Gastos até hoje', 'R$ 1.200,00', 'a reserva do sítio']]),
+    r42G('1.5fr 1fr', r42Car('Mandaram o comprovante', r42Et('2 para conferir', 'ouro'), r42Lin(r42Av('ES'), 'Ednaldo e Sílvia Farias', 'R$ 60,00 · a 2ª metade · hoje, 9h12', `${r42Lk('Ver')}${r42Bt('Entrou na conta', 'check', 'ouro mini')}`), r42Lin(r42Av('OL'), 'Osmar e Lígia Duarte', 'R$ 120,00 · ontem, 20h40', `${r42Lk('Ver')}${r42Bt('Entrou na conta', 'check', 'mini')}`)), r42Col(r42Car('O caminho do dinheiro', '', r42Ps([['O casal paga na conta da igreja', 'Pix', 'ok'], ['A tesoureira vê na conta e confirma', 'um toque', 'agora'], ['Entra no Caixa geral da Família', 'sozinho', ''], ['O casal recebe "pagamento confirmado"', '', '']])), r42Avi('<b>Alguém não pode pagar?</b> O líder geral libera o casal. Na lista ele aparece como "ok", sem dizer o motivo.'))));
+  // o casal, no Meu Painel
+  if (p === '2') return r46Tela(k, 'As minhas inscrições', d, { t: 'O seu lugar está guardado', s: `${nome} · 19 e 20/06`, cel: 'Inscrição', volta: 1 }, r42Avi('<b>Ednaldo e Sílvia, vocês são o 29º casal.</b> O lugar fica guardado até 05/06.', 'verde'), r42G('1fr 1fr', r42Car('Pagar: R$ 120,00 o casal', '', r46Esc(['Tudo agora', 'Em 2 vezes de R$ 60,00'], 'Em 2 vezes de R$ 60,00'), r42Bt('Copiar o Pix da igreja', 'dinheiro', 'ouro cheio'), r42Bt('Mandar o comprovante', 'camera', 'cheio'), '<small>A tesoureira confere e vocês recebem o aviso.</small>'), r42Car('O que levar', '', r42Lin(r42Dia('19', 'sáb'), 'Chegada às 8h', 'Sítio Betel; sai ônibus da Sede às 7h'), r42Lin(r42Dia('20', 'dom'), 'Termina às 16h', 'Culto da Família às 11h, lá mesmo'), r42Lin(r46Ico('pessoas'), 'Crianças', 'há quem cuide, das 8h às 16h'), r42Lk('Não vamos mais: desistir'))));
+  return r46Tela(k, 'Cursos e encontros', d, { t: nome, s: '19 e 20/06, no Sítio Betel · ainda há 12 vagas', cel: 'Inscrição', volta: 1 }, r42G('1.3fr 1fr', r42Car('A inscrição do casal', '', r42Lin(r42Av('ES'), 'Ednaldo e Sílvia Farias', 'vieram do seu cadastro', r42Lk('Não é ela?')), '<b>Vão levar crianças?</b>', r46Esc(['Não', '1', '2', '3 ou mais'], '2', 4), '<b>Precisam do ônibus?</b>', r46Esc(['Sim', 'Não'], 'Sim'), r42Cp('Algum cuidado com comida?', 'Sílvia não pode comer camarão', '', { nota: 'Só a cozinha vê, e apaga depois do encontro.' }), r42Bt('Guardar o nosso lugar', 'check', 'ouro cheio', 'r46-fam-encontro|ednaldo:2')), r42Col(r42Car('Como vai ser', '', r46Fatos([['Quanto', 'R$ 120,00 o casal'], ['Pagar', 'de uma vez ou em 2'], ['Até quando', '05/06/2027'], ['Inclui', 'comida, pouso e ônibus']])), r42Avi('Não mora ou não casou com alguém da Igreja? Pode vir do mesmo jeito: escreva o nome.'))));
+}
+
+function r46Pais(k, d) {
+  if (r46Passo(k) === '2') return r46Tela(k, 'Cursos e encontros', d, { t: 'Pais e filhos: limites com carinho', s: 'domingo, 23/05, 16h, em Cidade Jardim', cel: 'Palestra', volta: 1, trilha: 'Palestra' }, r42G('1.3fr 1fr', r42Car('Depois da palestra: quantos vieram?', '', r42Nf(ehCel(d) ? 2 : 4, [['Pessoas', 46, 'dig'], ['Famílias', 17, 'dig'], ['Famílias visitantes', 2, 'dig'], ['Querem visita', 1, 'dig']]), r42Lin(r46Ico('camera'), 'Foto (se quiser)', 'sem criança de perto', r42Lk('Pôr')), r42Bt('Guardar', 'check', 'ouro cheio')), r42Col(r42Avi('<b>1 família quer visita.</b> O pedido já entra no Apoio às famílias.', 'verde', r42Bt('Abrir', '', 'mini', 'r46-fam-apoio|ivo:2')), r42Car('Só os números', '', '<small>Palestra não tem chamada nem lista de nomes: contar já basta. Entra na agenda como feita e soma nos eventos do mês.</small>'))));
+  return r46Tela(k, 'Cursos e encontros', d, { t: 'Marcar uma palestra', s: 'escolha um tema pronto ou escreva o seu', cel: 'Nova palestra', volta: 1, trilha: 'Nova palestra' }, r42G('1.35fr 1fr', r42Car('', '', '<b>Para quem é?</b>', r46Esc(['Pais e filhos', 'Casais', 'Todos'], 'Pais e filhos'), '<b>O tema</b>', r46Esc(['Limites com carinho', 'Celular em casa', 'Filho adolescente', 'Outro'], 'Limites com carinho', 2), r42Par('1fr 1fr', r42Cp('Dia', '23/05/2027', 'calendario'), r42Cp('Hora', '16h')), r42Cp('Quem vai falar', 'Ir. Raquel Gomes', 'busca'), `<div class="bts">${r42Bt('Cancelar', '', '', 'r46-fam-cursos|ivo')}${r42Bt('Marcar', 'check', 'ouro', 'r46-fam-cursos|ivo')}</div>`), r42Col(r42Car('O roteiro da Geral', r42Lk('Abrir'), r42Lin(r46Ico('doc'), 'Limites com carinho', '4 páginas, com perguntas para a conversa')), r42Avi('Entra na agenda de Cidade Jardim e no aviso da congregação.'))));
+}
+
+/* ---------------- CRIANÇAS: a entrada e a saída (a sala no culto) ---------------- */
+// As telas da sala são do domingo, 09/05, 18h12. Pequenos: 3 a 5 anos (5 crianças por adulto); Maiores: 6 a 11 anos (8 por adulto).
+const R46_PEQ = [['Ana Clara Souza', 5, '', 'K'], ['Davi Lima', 4, 'não pode amendoim', 'D'], ['Heloísa Ramos', 4, ''], ['Laura Nunes', 3, 'usa fralda'], ['Miguel Prado', 3, ''], ['Samuel Dias', 5, ''], ['Enzo Batista', 5, '', 'visitante']];
+const r46Ini = n => n.split(' ').filter((x, i, a) => i === 0 || i === a.length - 1).map(x => x[0]).join('');
+function r46Sala(k, d) {
+  if (k === 'talita') return r46Tela(k, 'A minha sala', d, { t: 'Sala dos Pequenos', s: '3 a 5 anos · Vila Nova · domingo, 09/05, 18h12', cel: 'Pequenos · Vila Nova' },
+    r42Par('1fr 1fr', r42Bt('Receber criança', 'mais', 'ouro cheio', 'r46-cri-receber|talita'), r42Bt('Entregar criança', 'saida', 'cheio', 'r46-cri-entregar|talita')),
+    r42G('1.5fr 1fr', r42Car('Na sala agora: 7', '<small>cabem mais 3</small>', ...R46_PEQ.map(x => r42Lin(r42Av(r46Ini(x[0])), `${x[0]}, ${x[1]} anos`, x[2] ? r46Cuida(x[2]) : x[3] === 'visitante' ? 'visitante' : '', r42Lk('Entregar', 'r46-cri-entregar|talita')))), r42Col(r42Car('Quem está cuidando', r42Et('2 adultos', 'verde'), r42Lin(r42Av('TN'), 'Ir. Talita Nunes', 'na sala desde 17h40 · você'), r42Lin(r42Av('BR'), 'Ir. Bruna Reis', 'na sala desde 17h45'), '<small>Com 2 adultos cabem 10 crianças. Ninguém fica sozinho com criança: para sair, chame outro antes.</small>'), r42Avi('O cuidado em vermelho aparece <b>só para quem está na sala</b>, e some da tela quando a criança sai.'))));
+  if (k === 'joana') return r46Tela(k, 'Entrada e saída', d, { t: 'As salas de hoje em Vila Nova', s: 'domingo, 09/05, 20h08 · o culto já terminou', avisos: { 'Entrada e saída': 1 } },
+    r42Avi('<b>O tio do Davi e da Sara quer buscar os dois e não está na lista.</b> A sala espera a sua resposta.', 'verm', r42Bt('Responder', '', 'ouro mini', 'r46-cri-entregar|joana')),
+    r42G('1fr 1fr', r42Car('Pequenos', r42Et('aberta', 'verde'), '<small>3 a 5 anos</small>', r42Nums([['Crianças', '7 de 10', '1 visitante'], ['Adultos', 2, 'Talita e Bruna']]), '<small>2 crianças têm um cuidado de saúde. Quem está na sala vê qual é.</small>'), r42Car('Maiores', r42Et('aberta', 'verde'), '<small>6 a 11 anos</small>', r42Nums([['Crianças', '9 de 16', '1 visitante'], ['Adultos', 2, 'André e Marcos']]), '<small>1 criança tem um cuidado de saúde.</small>')),
+    r42G('1fr 1fr', r42Car('Quem cuida no próximo domingo', r42Lk('Mudar'), r42Lin('', 'Pequenos', 'Joana e Talita · 16/05', r42Et('completo', 'verde')), r42Lin('', 'Maiores', 'André e mais uma pessoa · 16/05', r42Et('falta 1', 'verm'))), r42Car('No fim do culto', '', '<small>Quando a última criança sai, a sala fecha sozinha. As 16 crianças já contam no relatório do mês: 14 da casa e 2 visitantes.</small>', r42Bt('Ver a lista de hoje', 'prancheta', '', 'r46-cri-sala|joana:2'))));
+  if (k === 'joana:2') return r46Tela(k, 'Entrada e saída', d, { t: 'A lista de domingo, 09/05', s: 'Vila Nova · 16 crianças, todas entregues', volta: 1, trilha: 'A lista do dia', dir: r42Bt('Imprimir', 'imprimir') },
+    r42Tab(d, 'minmax(0,1.3fr) 90px minmax(0,1.5fr) minmax(0,1.5fr) 110px', ['Criança', 'Sala', 'Quem trouxe', 'Quem buscou', ''], [['Ana Clara Souza', 'Pequenos', 'Renata, mãe · 17h52', 'Renata, mãe · 20h14', r42Et('certo', 'verde')], ['Davi Lima', 'Pequenos', 'Débora, mãe · 18h05', 'Rogério, tio · 20h20', r42Et('a líder deixou', 'ouro')], ['Sara Lima', 'Maiores', 'Débora, mãe · 18h05', 'Rogério, tio · 20h20', r42Et('a líder deixou', 'ouro')], ['Enzo Batista', 'Pequenos', 'Paulo, pai · 18h08', 'Paulo, pai · 20h12', r42Et('visitante', 'azul')], ['Heloísa Ramos', 'Pequenos', 'Cíntia, avó · 17h55', 'Cíntia, avó · 20h16', r42Et('certo', 'verde')], ['Lara Simões', 'Maiores', 'Vera, tia · 18h01', 'Vera, tia · 20h13', r42Et('visitante', 'azul')]], l => [`trouxe: ${l[2]}<br>buscou: ${l[3]}`, l[4]]),
+    r42G('1fr 1fr', r42Avi('<b>e mais 10 crianças.</b> Esta lista ninguém altera nem apaga: é a segurança da criança e de quem cuidou.'), r42Avi('Os dados de visitante (nome e telefone de quem trouxe) se apagam sozinhos em 90 dias. Fica só o número.')));
+  const area = k === 'keila', L = area ? [['Vila Nova', 16, 4, 6], ['Cidade Jardim', 22, 5, 9], ['Monte Sião', 20, 4, 8], ['Jardim Ipê', 15, 3, 6], ['Nova Esperança', 13, 4, 6], ['outras 4', 62, 8, 17]] : [['Área 1', 160, 9, 11], ['Área 2', 148, 9, 12], ['Área 3', 131, 7, 10], ['Área 4', 172, 9, 12]];
+  if (!area) { r46Ok('crianças no domingo', r42Soma(L, 1), 611); r46Ok('salas no domingo', r42Soma(L, 2), 34); }
+  return r46Tela(k, 'Entrada e saída', d, { t: area ? 'As salas da Área 2 no domingo' : 'As salas das crianças no domingo', s: 'domingo, 02/05 · aqui só números, sem nome de criança' },
+    r42Nums([['Crianças recebidas', area ? 148 : 611, area ? 'em 9 congregações' : 'em 34 congregações'], ['Abriram a sala', area ? '9 de 12' : '34 de 45', ''], ['Entregues a quem não estava na lista', area ? 1 : 3, 'com o sim da líder'], ['Saída sem anotar', area ? 0 : 1, area ? 'tudo certo' : 'Área 3: a líder já foi avisada', area ? '' : '#B91C1C']]),
+    r42G('1.5fr 1fr', area ? r42Tab(d, 'minmax(0,1.4fr) 110px 110px 130px', ['Congregação', 'Crianças', 'Adultos', 'Podem servir'], L, l => [`${l[2]} adultos na sala`, `${l[1]} crianças`], { n: 1 }) : r42Car('Crianças recebidas, por área', '', r42Barras(L.map(x => [x[0], x[1]]), { r: 60, dif: 0 })),
+      r42Col(r42Car('Não abriram a sala', '', ...(area ? [['Bela Vista', 'sem líder local'], ['Vale da Bênção', 'só 1 pessoa pode servir'], ['Recanto', 'só 1 pessoa pode servir']] : [['Área 1', '2 congregações'], ['Área 2', '3 congregações'], ['Área 3', '3 congregações'], ['Área 4', '3 congregações']]).map(x => r42Lin('', x[0], x[1], r42Lk('Ver', 'r46-cri-servir')))), r42Avi('A sala só abre com 2 adultos que podem servir. O que mais falta é gente com os papéis em dia.', 'ouro', r42Bt('Ver quem falta', '', 'mini', area ? 'r46-cri-servir|keila' : 'r46-cri-servir|rute')))));
+}
+
+function r46Receber(k, d) {
+  const p = r46Passo(k), cel = ehCel(d), top = { s: 'Sala dos Pequenos · 6 na sala, cabem mais 4', cel: 'Receber criança', volta: 1, trilha: 'Receber' }, passos = n => r42Car('São 3 toques', '', r42Ps([['Achar a família', '', n > 1 ? 'ok' : 'agora'], ['Ver quem trouxe e confirmar', '', n > 2 ? 'ok' : n === 2 ? 'agora' : ''], ['Dar a senha', '', n === 3 ? 'agora' : '']]));
+  if (p === '1') return r46Tela(k, 'A minha sala', d, { t: 'Quem está chegando?', ...top }, r42G('1.5fr 1fr', r42Col(r42Cp('O nome da criança ou de quem trouxe', 'lima', 'busca', { foco: 1 }), r42Car('', '', r42Lin(r42Av('DL'), 'Família de Débora Lima', 'Davi, 4 anos · Sara, 8 anos', r42Bt('É esta', '', 'ouro mini', 'r46-cri-receber|talita:2')), r42Lin(r42Av('JL'), 'Família de Jairo Lima', 'Bento, 6 anos', r42Bt('É esta', '', 'mini'))), r42Bt('É visitante: escrever o nome', 'mais', 'cheio', 'r46-cri-receber|talita:4')), r42Col(r42Car('Vieram no domingo passado', '', ...['Renata Souza · Ana Clara', 'Cíntia Ramos · Heloísa', 'Otávio Dias · Samuel'].map(x => r42Lin('', x, '', r42Lk('Receber')))), cel ? '' : passos(1))));
+  if (p === '2') return r46Tela(k, 'A minha sala', d, { t: 'Família de Débora Lima', ...top }, r42G('1.5fr 1fr', r42Col(r42Car('Quem fica hoje?', '', r46Mq('Davi, 4 anos', 1, r46Cuida('não pode amendoim'), r42Et('Pequenos')), r46Mq('Sara, 8 anos', 1, '', r42Et('Maiores'))), r42Car('Quem trouxe?', '', r46Esc(['Débora, a mãe', 'Jonas, o pai', 'Outra pessoa'], 'Débora, a mãe', cel ? 1 : 3)), r42Bt('Receber os dois', 'check', 'ouro cheio', 'r46-cri-receber|talita:3')), r42Col(cel ? '' : passos(2), r42Avi('Sara vai para a sala dos Maiores. A equipe de lá já recebe o nome dela na tela.'))));
+  if (p === '3') return r46Tela(k, 'A minha sala', d, { t: 'A senha da família Lima', s: 'vale só hoje, para o Davi e para a Sara', cel: 'A senha', volta: 1, trilha: 'A senha' }, r42G('1.3fr 1fr', r42Car('', '', r46Senha(['K', '7', 'M', '4']), r42Par('1fr 1fr', `<div class="papel" style="gap:2px;padding:10px 12px"><small>na roupa da criança</small><b>Davi, 4 · Pequenos</b><b style="font-size:20px">K7M4</b>${r46Cuida('amendoim')}</div>`, `<div class="papel" style="gap:2px;padding:10px 12px"><small>com a mãe</small><b>Débora Lima</b><b style="font-size:20px">K7M4</b><small>sem ela, ninguém busca</small></div>`), r42Par('1fr 1fr', r42Bt('Imprimir', 'imprimir', 'ouro cheio', 'r46-cri-sala|talita'), r42Bt('Copiei à mão', 'lapis', 'cheio', 'r46-cri-sala|talita'))), r42Col(r42Avi('<b>Não tem impressora?</b> Escreva a senha em duas etiquetas: uma na criança, outra para a mãe.'), r42Avi('Depois de sair desta tela a senha <b>não aparece mais</b>, nem para a líder. Quem perder o papel pede outra, com dois adultos da sala conferindo.', 'ouro'), cel ? '' : passos(3))));
+  return r46Tela(k, 'A minha sala', d, { t: 'Criança visitante', ...top }, r42G('1.3fr 1fr', r42Car('A criança', '', r42Par('1.5fr 1fr', r42Cp('Nome', 'Enzo Batista', '', { foco: 1 }), r42Cp('Quantos anos?', '5')), r42Cp('Alergia ou outro cuidado?', 'nenhum', '', { nota: 'Só o pai, a mãe ou o responsável responde. Some depois do culto.' })), r42Car('Quem trouxe', '', r42Cp('Nome', 'Paulo Batista'), r46Esc(['Pai', 'Mãe', 'Avô ou avó', 'Outro'], 'Pai', 4), r42Cp('Telefone', '(91) 90000-0000', 'celular'), r46Mq('Vi o documento com foto', 1, 'não se anota o número')), r42Bt('Receber', 'check', 'ouro cheio', 'r46-cri-receber|talita:3')), cel ? '' : r42Avi('Visitante não vira membro nem entra no cadastro. Se a família quiser voltar, o telefone fica 90 dias para o convite.'));
+}
+
+function r46Entregar(k, d) {
+  const p = r46Passo(k), cel = ehCel(d), top = { cel: 'Entregar criança', volta: 1, trilha: 'Entregar' };
+  if (k === 'joana') return r46Tela(k, 'Entrada e saída', d, { t: 'O tio pode levar?', s: 'pedido da sala dos Pequenos, às 20h08', avisos: { 'Entrada e saída': 1 }, ...top }, r42G('1.3fr 1fr', r42Car('', '', r42Lin(r42Av('RL'), 'Rogério Lima', 'diz que é tio · a Ir. Talita viu o documento'), r42Lin(r46Ico('pessoas'), 'Quer levar Davi, 4, e Sara, 8', 'filhos de Débora e Jonas Lima'), r42Lin(r46Ico('check'), 'Tem a senha certa', 'mas não está na lista de quem pode buscar'), r42Bt('Ligar para Débora, a mãe', 'celular', 'cheio'), r42Par('1fr 1fr', r42Bt('Não entregar', 'fechar', 'verm cheio'), r42Bt('Pode entregar', 'check', 'ouro cheio', 'r46-cri-sala|joana:2'))), r42Col(r42Avi('<b>As crianças só saem com o seu sim.</b> Se a senhora não responder, elas ficam na sala com a equipe.', 'ouro'), r42Car('O que fica guardado', '', '<small>Quem pediu, quem respondeu e a hora. A mãe e o pai recebem um aviso no celular, em qualquer caso.</small>'), r42Car('Quem responde', '', '<small>A líder local, a vice ou o dirigente. Quem está na porta com a criança nunca decide sozinho.</small>'))));
+  if (p === '1') return r46Tela(k, 'A minha sala', d, { t: 'Entregar Davi e Sara', s: 'família de Débora Lima', ...top }, r42G('1.3fr 1fr', r42Car('Digite a senha do papel', '', r46Senha(['K', '7'], 'vazia', 2), r42Bt('Perdeu o papel', '', 'cheio', 'r46-cri-entregar|talita:4')), r42Avi('Sem a senha a criança não sai, <b>mesmo com alguém conhecido</b>. Depois de 5 erros, só a líder libera.', 'ouro')));
+  if (p === '2') return r46Tela(k, 'A minha sala', d, { t: 'Senha certa. Quem está buscando?', s: 'Davi, 4, e Sara, 8 · família de Débora Lima', ...top }, r42G('1.3fr 1fr', r42Car('Podem buscar', '', r42Lin(r42Av('DL'), 'Débora Lima', 'mãe · foi ela quem trouxe', r42Bt('Entregar', 'check', 'ouro mini', 'r46-cri-sala|talita')), r42Lin(r42Av('JL'), 'Jonas Lima', 'pai', r42Bt('Entregar', '', 'mini')), r42Lin(r42Av('CL'), 'Célia Lima', 'avó', r42Bt('Entregar', '', 'mini')), r42Lin(r42Sig('?', 1), 'É outra pessoa', 'a líder precisa deixar', r42Lk('Pedir', 'r46-cri-entregar|talita:3'))), r42Col(r42Avi('<b>Sara está na sala dos Maiores.</b> Ao entregar, a equipe de lá vê na tela que ela pode sair.'), r42Car('A lista é dos pais', '', '<small>Quem pode buscar, a mãe ou o pai escolhe no Meu Painel. A sala não muda a lista.</small>'))));
+  if (p === '3') return r46Tela(k, 'A minha sala', d, { t: 'Não está na lista: pedir à líder', s: 'Davi e Sara continuam na sala', ...top }, r42G('1.3fr 1fr', r42Car('Quem quer buscar?', '', r42Cp('Nome', 'Rogério Lima', '', { foco: 1 }), r46Esc(['Avô ou avó', 'Tio ou tia', 'Irmão adulto', 'Amigo da família'], 'Tio ou tia', 2), r46Mq('Vi o documento com foto', 1, 'não se anota o número'), r42Bt('Pedir à líder', 'sino', 'ouro cheio')), r42Col(r42Car('O que acontece', '', r42Ps([['A Ir. Joana recebe no celular', 'na hora', 'agora'], ['Ela liga para a mãe', '', ''], ['O sim ou o não aparece aqui', '', '']])), r42Avi('Enquanto espera, não entregue. Se demorar, ligue para a Ir. Joana.', 'ouro'))));
+  return r46Tela(k, 'A minha sala', d, { t: 'Perdeu o papel', s: 'faz uma senha nova; a antiga deixa de valer', ...top }, r42G('1.3fr 1fr', r42Car('Dois adultos conferem', '', r46Mq('1. Vi o documento de Débora Lima', 1, 'Ir. Talita, às 20h03'), r46Mq('2. A outra pessoa da sala também confere', 0, 'esperando a Ir. Bruna tocar no celular dela'), r42Bt('Mostrar a senha nova', 'chave', 'cheio')), r42Avi('Só quem está na lista de quem pode buscar pede outra senha. A mãe e o pai recebem um aviso de que isso aconteceu.')));
+}
+
+// os pais, no Meu Painel
+function r46Filhos(k, d) {
+  if (r46Passo(k) === '2') return r46Tela(k, 'Meus filhos', d, { t: 'Davi Lima, 4 anos', s: 'só você e o Jonas mudam isto', cel: 'Davi', volta: 1, trilha: 'Davi' }, r42G('1fr 1fr', r42Car('Quem pode buscar', r42Lk('Pôr alguém'), r42Lin(r42Av('DL'), 'Você', 'mãe', r42Et('sempre')), r42Lin(r42Av('JL'), 'Jonas Lima', 'pai', r42Et('sempre')), r42Lin(r42Av('CL'), 'Célia Lima', 'avó', r42Lk('Tirar')), r42Lin(r42Av('RL'), 'Rogério Lima', 'tio · só até 31/05/2027', r42Lk('Tirar'))), r42Col(r42Car('Alergia ou outro cuidado', r42Lk('Mudar'), r46Cuida('não pode amendoim'), r46Mq('Deixo a equipe da sala ver', 1, 'só enquanto o Davi está lá'), '<small>Se você tirar a marca, o aviso se apaga de todo lugar.</small>'), r42Car('Fotos', '', r46Mq('Pode sair em foto da igreja', 0, 'você não deixou; a equipe sabe')))));
+  return r46Tela(k, 'Meus filhos', d, { t: 'Meus filhos', s: 'Paz do Senhor, Débora' }, r42G('1fr 1fr', r42Car('Davi, 4 anos', r42Lk('Abrir', 'r46-cri-filhos|debora:2'), r42Lin(r46Ico('escudo'), '4 pessoas podem buscar', 'você, Jonas, Célia e Rogério'), r42Lin(r46Ico('alerta'), 'Não pode amendoim', 'a equipe da sala vê')), r42Car('Sara, 8 anos', r42Lk('Abrir', 'r46-cri-filhos|debora:2'), r42Lin(r46Ico('escudo'), '4 pessoas podem buscar', 'você, Jonas, Célia e Rogério'), r42Lin(r46Ico('sol'), 'EBF: inscrita', 'de 12 a 16/07, às 14h', r42Lk('Ver', 'r46-cri-ebf|debora')))),
+    r42Car('As últimas vezes na sala', '', r42Lin(r42Dia('09', 'mai'), 'Davi e Sara', 'você trouxe às 18h05 · Rogério, tio, buscou às 20h20'), r42Lin(r42Dia('02', 'mai'), 'Davi e Sara', 'você trouxe às 17h50 · Jonas buscou às 20h01'), r42Lin(r42Dia('25', 'abr'), 'Sara', 'Jonas trouxe às 17h58 · você buscou às 20h05')));
+}
+
+/* ---------------- CRIANÇAS: início, quem pode servir, EBF, apresentações, mudança de idade e relatório ---------------- */
+function r46CriInicio(k, d) {
+  if (k === 'joana') return r46Tela(k, 'Início', d, { t: 'Crianças de Vila Nova', s: 'Paz do Senhor, Ir. Joana · hoje, quinta, 06/05/2027', avisos: { 'Quem pode servir': 2 }, dir: r42Bt('Abrir a sala', 'escudo', 'ouro', 'r46-cri-sala|joana') },
+    r42Nums([['Crianças', 34, 'de 0 a 11 anos'], ['Cultos em abril', 4, r42Dif(4, 3, 'sobre março')], ['Visitantes em abril', 9, r42Dif(9, 7, 'sobre março')], ['Caixa', 'R$ 126,50', 'na conta da igreja']]),
+    r42G('1.25fr 1fr', r42Col(r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Pôr mais uma pessoa na sala de 16/05', 'os Maiores têm só 1 adulto marcado', r42Bt('Escolher', '', 'ouro mini', 'r46-cri-servir|joana')), r42Lin(r42Sig('2', 1), 'Os papéis da Sandra vencem em 12 dias', 'depois de 18/05 ela não pode servir', r42Bt('Ver', '', 'mini', 'r46-cri-servir|joana')), r42Lin(r42Sig('3', 1), 'Pedro faz 12 anos no dia 18/05', 'ele passa para a Mocidade', r42Bt('Ver', '', 'mini', 'r46-cri-idade|joana'))), r42Car('As 34 crianças, por idade', '', r42Barras([['0 a 2 anos', 6], ['3 a 5 anos', 9], ['6 a 9 anos', 12], ['10 e 11 anos', 7]], { dif: 0 }))),
+      r42Col(r42Car('Próximos dias', r42Lk('Agenda', 'r42-agenda|lidia'), r46Prox([['09', 'dom', 'Sala das crianças no culto', '18h · Talita, Bruna, André e Marcos'], ['16', 'dom', 'Culto das crianças', '9h'], ['12', 'jul', 'Escola Bíblica de Férias', '5 dias, às 14h · 38 inscritos']])), r42Avi('O relatório de abril <b>já foi enviado</b>, em 04/05.', 'verde', r42Bt('Ver', '', 'mini', 'r46-cri-rel|joana')))));
+  const area = k === 'keila';
+  return r46Tela(k, 'Início', d, { t: area ? 'Crianças da Área 2' : 'Crianças, a Igreja toda', s: `${area ? '12 congregações' : '45 congregações em 4 áreas'} · hoje, quinta, 06/05/2027`, avisos: { 'Relatórios': area ? 5 : 11 } },
+    r42Nums(area ? [['Crianças', 262, 'em 12 congregações'], ['Cultos em março', 71, r42Dif(71, 66, 'sobre fevereiro')], ['Relatórios de abril', '8 de 12', 'prazo: 10/05'], ['Podem servir', 74, '12 vencem em 60 dias']] : [['Crianças', 1142, 'de 0 a 11 anos'], ['Cultos em março', 268, r42Dif(268, 251, 'sobre fevereiro')], ['Relatórios de abril', '30 de 45', 'prazo: 10/05'], ['Podem servir', 318, '41 vencem em 60 dias'], ['Sem líder local', 5, 'nas 4 áreas', '#B91C1C']]),
+    r42G('1.25fr 1fr', r42Col(r42Car('O que fazer agora', '', ...(area ? [r42Lin(r42Sig('1'), 'Conferir 5 relatórios', 'até 15/05', r42Bt('Conferir', '', 'ouro mini', 'r42-conferir|edna')), r42Lin(r42Sig('2', 1), '3 congregações não abriram a sala', 'Bela Vista, Vale da Bênção, Recanto', r42Bt('Ver', '', 'mini', 'r46-cri-sala|keila'))] : [r42Lin(r42Sig('1'), 'Uma saída sem anotar no domingo', 'Área 3 · falar com a líder', r42Bt('Ver', '', 'ouro mini', 'r46-cri-sala|rute')), r42Lin(r42Sig('2', 1), '17 congregações sem EBF marcada', 'ela começa em 12/07: faltam 67 dias', r42Bt('Ver', '', 'mini', 'r46-cri-ebf|rute'))])), r42Car(area ? 'Onde há mais crianças' : 'Cultos por área', area ? '' : '<small>março e fevereiro</small>', area ? r42Barras([['Cidade Jardim', 41], ['Monte Sião', 36], ['Vila Nova', 34], ['Jardim Ipê', 24]], { dif: 0 }) : r42Barras(R46_CA.map(x => [x[0], x[5], x[6]]), { r: 60 }))),
+      r42Col(r42Car('Crianças na sala, domingo', '<small>02/05</small>', area ? r42Lin(r46Ico('escudo'), '148 crianças em 9 congregações', 'todas entregues') : r42Barras([['Área 1', 160], ['Área 2', 148], ['Área 3', 131], ['Área 4', 172]], { r: 60, dif: 0 })), r42Car('Fazem 12 anos até julho', r42Lk('Ver', 'r46-cri-idade|rute'), r42Lin(r46Ico('transferir'), area ? '9 crianças da área' : '41 crianças', 'passam para a Mocidade no dia do aniversário')))));
+}
+
+// quem pode servir: a líder vê "em dia" ou "falta"; o que está escrito na certidão, nunca
+function r46Servir(k, d) {
+  if (k === 'joana') return r46Tela(k, 'Quem pode servir', d, { t: 'Quem pode servir com as crianças', s: 'Vila Nova · 6 podem, 1 está quase', avisos: { 'Quem pode servir': 2 }, dir: r42Bt('Convidar alguém', 'mais', 'ouro') },
+    r42G('1.5fr 1fr', r42Car('Os 7 de Vila Nova', '', ...[['Ir. Joana Prado', 'líder local', 'pode', 'verde', 'até 30/09'], ['Ir. Talita Nunes', 'Pequenos', 'pode', 'verde', 'até 14/08'], ['Ir. Bruna Reis', 'Pequenos', 'pode', 'verde', 'até 02/09'], ['Dc. André Lopes', 'Maiores', 'pode', 'verde', 'até 21/07'], ['Marcos Vidal', 'Maiores', 'pode', 'verde', 'até 11/10'], ['Ir. Sandra Melo', 'Pequenos', 'vence em 12 dias', 'ouro', 'até 18/05'], ['Jéssica Tavares', 'quer ajudar', 'falta 1 passo', 'verm', '']].map(x => `<div class="lin"${x[0].startsWith('Jé') ? ' data-ir="r46-cri-servir|joana:2"' : ''}>${r42Av(r46Ini(x[0].replace(/^(Ir|Dc)\. /, '')))}<div><b>${x[0]}</b><small>${x[1]}${x[4] ? ` · ${x[4]}` : ''}</small></div><span class="dir">${r42Et(x[2], x[3])}</span></div>`)),
+      r42Col(r42Car('Os 5 passos para servir', '', r42Ps([['Ser membro há 6 meses', '', 'ok'], ['Ficha confirmada', 'a cada 6 meses', 'ok'], ['As duas certidões criminais', 'a cada 6 meses', 'ok'], ['Treinamento de proteção', 'a cada 2 anos', 'ok'], ['Aceitar as regras de conduta', 'uma vez', 'ok']])), r42Avi('Quem não está em dia <b>não aparece</b> na escala da sala nem na equipe da EBF. O aviso de vencimento vai a ela e à senhora 60, 30 e 15 dias antes.'), r42Avi('Se aparecer "fale com a Secretaria Geral", não pergunte à pessoa: é reservado.', 'ouro'))));
+  if (k === 'joana:2' || k === 'talita') {
+    const eu = k === 'talita';
+    return r46Tela(k, eu ? 'Os meus papéis' : 'Quem pode servir', d, { t: eu ? 'Os meus papéis para servir' : 'Jéssica Tavares', s: eu ? 'você pode servir até 14/08/2027' : 'quer ajudar com os Pequenos · falta 1 passo', volta: eu ? 0 : 1, cel: eu ? 'Os meus papéis' : 'Jéssica Tavares' }, r42G('1.4fr 1fr', r42Car(eu ? 'Está tudo em dia' : 'Os 5 passos', eu ? r42Et('pode servir', 'verde') : r42Et('ainda não', 'verm'), r42Ps([['Membro há mais de 6 meses', eu ? 'desde 2019' : 'desde 2025', 'ok'], ['Ficha confirmada', eu ? 'vale até 14/08' : 'vale até 03/11', 'ok'], ['As duas certidões criminais', eu ? 'valem até 20/09' : 'em dia até 28/10', 'ok'], ['Treinamento de proteção', eu ? 'vale até 09/2028' : 'falta fazer', eu ? 'ok' : 'agora'], ['Aceitou as regras de conduta', eu ? '02/2026' : '03/05/2027', 'ok']]), eu ? r42Bt('Confirmar a ficha de novo', 'check', 'cheio') : r42Bt('Marcar no treinamento de 22/05', 'calendario', 'ouro cheio')),
+      r42Col(r42Avi(eu ? 'As certidões são tiradas de graça na internet. Mande o arquivo: a Secretaria Geral confere e apaga. Aqui fica só a data.' : 'A senhora vê só <b>se está em dia</b>. A certidão vai direto à Secretaria Geral, que confere, anota a data e não guarda o papel.'), eu ? r42Car('Mandar certidão nova', '', r42Lin(r46Ico('doc'), 'Da Polícia Federal', 'vale até 20/09', r42Lk('Mandar')), r42Lin(r46Ico('doc'), 'Do Tribunal de Justiça', 'vale até 24/09', r42Lk('Mandar'))) : r42Car('Próximo treinamento', '', r42Lin(r42Dia('22', 'mai'), 'Proteção da criança', '9h, em Cidade Jardim · 2 horas', r42Et('12 vagas', 'azul'))))));
+  }
+  const area = k === 'keila', L = area ? [['Vila Nova', 6, 1, 1], ['Cidade Jardim', 9, 2, 0], ['Monte Sião', 8, 1, 1], ['Bela Vista', 2, 0, 1], ['Vale da Bênção', 1, 0, 2], ['Recanto', 1, 1, 0]] : R46_CA.map(x => [x[0], x[7], x[8], x[9]]);
+  return r46Tela(k, 'Quem pode servir', d, { t: area ? 'Quem pode servir na Área 2' : 'Quem pode servir com as crianças', s: area ? '12 congregações' : 'a Igreja toda', dir: r42Bt('Marcar treinamento', 'calendario', 'ouro') }, r42Nums([['Podem servir', area ? 74 : 318, 'com os 5 passos em dia'], ['Vencem em 60 dias', area ? 12 : 41, 'já foram avisados'], ['Parados', area ? 8 : 27, 'falta algum passo'], ['Congregações com menos de 2', area ? 2 : 6, 'não podem abrir a sala', '#B91C1C']]),
+    r42G('1.5fr 1fr', r42Tab(d, 'minmax(0,1.3fr) repeat(3,minmax(0,1fr))', [area ? 'Congregação' : 'Área', 'Podem', 'Vencem logo', 'Parados'], L, l => [`${l[2]} vencem logo · ${l[3]} parados`, `${l[1]} podem`], { n: 1 }), r42Col(r42Car('Treinamentos marcados', '', r42Lin(r42Dia('22', 'mai'), 'Área 2, em Cidade Jardim', '18 inscritos'), r42Lin(r42Dia('05', 'jun'), 'Áreas 1 e 3, na Sede', '24 inscritos')), r42Avi(area ? '<b>Vale da Bênção e Recanto têm só 1 pessoa.</b> Um casal de cada uma no treinamento de 22/05 resolve.' : 'Cada congregação precisa de 2 pessoas por sala. As 6 que não têm são as menores: o treinamento perto delas resolve.', 'ouro'))));
+}
+
+const R46_TUR = [['Turma 1', '4 a 6 anos', 12, 15, 'Talita e Bruna'], ['Turma 2', '7 a 9 anos', 16, 20, 'Joana e Marcos'], ['Turma 3', '10 e 11 anos', 10, 15, 'André e mais 1']];
+r46Ok('EBF: inscritos', r42Soma(R46_TUR, 2), 38); r46Ok('EBF: vagas', r42Soma(R46_TUR, 3), 50); r46Ok('EBF: 21 da casa e 17 de fora', 21 + 17, 38); r46Ok('EBF na Igreja toda', r42Soma(R46_CA, 13), 1016); r46Ok('EBF marcadas', r42Soma(R46_CA, 12), 28);
+function r46Ebf(k, d) {
+  const p = r46Passo(k), cel = ehCel(d), ab = on => r42Abas([['Turmas', '', 'r46-cri-ebf|joana'], ['Inscrições', 38, 'r46-cri-ebf|joana:2'], ['Chamada', '', 'r46-cri-ebf|joana:3']], on), top = { t: 'Escola Bíblica de Férias', s: 'de 12 a 16/07, das 14h às 17h · Vila Nova · tema: Heróis da fé' };
+  if (k === 'joana') return r46Tela(k, 'EBF', d, { ...top, dir: r42Bt('Copiar o convite', 'envelope', 'ouro') }, ab('Turmas'), r42Nums([['Inscritos', '38 de 50', 'sobram 12 vagas'], ['Da igreja', 21, ''], ['De fora', 17, 'não são da igreja'], ['Falta a autorização', 5, 'sem ela não participa', '#B91C1C']]),
+    r42G('1.5fr 1fr', r42Car('As turmas', r42Lk('Mudar'), ...R46_TUR.map((x, i) => r42Lin(r42Sig(String(i + 1)), `${x[0]} · ${x[1]}`, x[4] + (i === 2 ? ' ' + r42Et('falta 1 adulto', 'verm') : ''), `<span style="width:${cel ? 84 : 120}px"><small>${x[2]} de ${x[3]}</small>${r42Prog(x[2], x[3])}</span>`))), r42Col(r42Car('Até o dia 12/07', '', r42Ps([['Turmas e vagas', '', 'ok'], ['Convite no grupo da congregação', '', 'ok'], ['Duas pessoas em cada turma', 'falta 1', 'agora'], ['As 5 autorizações', '', ''], ['Lanche', 'sai do Caixa', '']])), r42Avi('A criança se inscreve na turma da idade dela, sozinha. Encheu? Entra na espera.'))));
+  if (k === 'joana:2') return r46Tela(k, 'EBF', d, top, ab('Inscrições'), r42G('1.5fr 1fr', r42Car('Falta a autorização', r42Et('5', 'verm'), ...[['Kauã Mendes', 7, 'da igreja · mãe: Patrícia'], ['Yasmin Torres', 9, 'de fora · pai: Cleber'], ['Rafael Pires', 5, 'de fora · avó: Dalva'], ['Lívia Campos', 10, 'da igreja · mãe: Rosana'], ['Bento Lima', 6, 'da igreja · pai: Jairo']].map(x => r42Lin(r42Av(r46Ini(x[0])), `${x[0]}, ${x[1]} anos`, x[2], r42Bt('Lembrar', 'sino', 'mini')))), r42Col(r42Car('Prontas: 33', '', r42Lin(r42Av('SL'), 'Sara Lima, 8 anos', 'da igreja · turma 2', r42Et('ok', 'verde')), r42Lin(r42Av('ES'), 'Ester Simões, 6 anos', 'de fora · turma 1', r42Et('ok', 'verde')), '<small>e mais 31. O cuidado de saúde de cada uma só aparece a quem cuida da turma, nos 5 dias.</small>'), r42Avi('"Lembrar" manda aos pais o link para tocar em "Autorizo". Não precisa de papel.'))));
+  if (k === 'joana:3') return r46Tela(k, 'EBF', d, { ...top, s: '3º dia, quarta, 14/07 · turma 2, de 7 a 9 anos' }, ab('Chamada'), r42G('1.3fr 1fr', r42Car('Chegaram hoje', '<small>14 de 16</small>', ...[['Kauã Mendes', 1], ['Sara Lima', 1], ['Yasmin Torres', 1], ['Theo Martins', 0], ['Manuela Rocha', 1], ['Caleb Nunes', 1]].map(x => r46Mq(x[0], x[1], x[1] ? 'na turma' : 'não chegou', x[0] === 'Theo Martins' ? r42Lk('Ligar') : '')), '<small>e mais 10 crianças</small>'), r42Col(r42Car('Quantas vieram, dia a dia', '<small>as 3 turmas</small>', r42Colunas([['12/07', 33], ['13/07', 35], ['14/07', 36, 1]], { h: 120 })), r42Avi('A chegada e a saída usam a <b>mesma senha</b> da sala do culto. Recebeu a criança, a chamada já está feita.'), r42Car('Depois da EBF', '', r42Lin(r46Ico('coracao'), '17 crianças de fora', 'convidar as famílias para o culto', r42Lk('Ver')), '<small>Elas contam em "crianças evangelizadas" no relatório de julho.</small>'))));
+  if (k === 'rute') return r46Tela(k, 'EBF', d, { t: 'Escola Bíblica de Férias 2027', s: 'a Igreja toda · julho', dir: r42Bt('Mandar o tema', 'envelope', 'ouro') }, r42Nums([['Congregações com EBF', '28 de 45', 'já marcaram'], ['Crianças inscritas', 1016, ''], ['De fora da igreja', 437, 'quase metade'], ['Sem data', 17, 'ainda dá tempo', '#B91C1C']]),
+    r42G('1fr 1fr', r42Car('Inscritos, por área', '', r42Barras(R46_CA.map(x => [x[0], x[13]]), { r: 60, dif: 0 })), r42Col(r42Car('Já marcaram, por área', '', ...R46_CA.map(x => r42Lin('', x[0], '', `<span style="width:150px"><small>${x[12]} de ${x[1]}</small>${r42Prog(x[12], x[1])}</span>`))), r42Avi('A Geral manda o tema e o roteiro dos 5 dias. Quem não tem gente pode juntar com a congregação vizinha.'))));
+  if (k === 'debora') return r46Tela(k, 'Inscrições', d, { t: 'Inscrever a Sara na EBF', s: 'de 12 a 16/07, das 14h às 17h, em Vila Nova', cel: 'EBF' }, r42G('1.3fr 1fr', r42Car('Quem vai?', '', r46Mq('Sara, 8 anos', 1, 'turma 2, de 7 a 9 anos'), r46Mq('Davi, 4 anos', 0, 'turma 1, de 4 a 6 anos'), '<b>Eu autorizo</b>', r46Mq('A Sara a participar dos 5 dias', 1, 'precisa'), r46Mq('Fotos da Sara com a turma', 0, 'se quiser; não faz falta'), r42Bt('Inscrever', 'check', 'ouro cheio')), r42Col(r42Car('Já sabemos', '', r42Lin(r46Ico('escudo'), 'Quem pode buscar', 'você, Jonas e Célia', r42Lk('Mudar', 'r46-cri-filhos|debora:2')), r42Lin(r46Ico('check'), 'Nenhum cuidado de saúde', '', r42Lk('Mudar', 'r46-cri-filhos|debora:2'))), r42Avi('É de graça. Leve a Sara às 13h45 e guarde a senha que a equipe der.'))));
+  return r46Site(d, { t: 'Escola Bíblica de Férias', s: 'Vila Nova · de 12 a 16/07, das 14h às 17h · de 4 a 11 anos · de graça' }, r42Car('A criança', '', r42Par('1.6fr 1fr', r42Cp('Nome da criança', 'Yasmin Torres', '', { foco: 1 }), r42Cp('Nasceu em', '03/02/2018', 'calendario')), r42Cp('Alergia ou outro cuidado? (se quiser)', '', '', { nota: 'Só quem cuida da turma vê. Apaga quando a EBF acaba.' })), r42Car('O pai, a mãe ou o responsável', '', r42Par('1.6fr 1fr', r42Cp('O seu nome', 'Cleber Torres'), r42Cp('Telefone', '(91) 90000-0000')), r42Cp('Quem mais pode buscar?', 'Dalva Torres, avó')), r42Car('', '', r46Mq('Eu autorizo a Yasmin a participar', 1, 'sou o pai, a mãe ou o responsável'), r46Mq('Pode sair em foto da turma', 0, 'se quiser'), r42Bt('Inscrever', 'check', 'ouro cheio'), '<small>Usamos estes dados só para a EBF. Eles se apagam 90 dias depois do último dia.</small>'));
+}
+
+function r46Apres(k, d) {
+  const p = r46Passo(k);
+  if (p === '2') return r46Tela(k, 'Apresentações', d, { t: 'Pedir a apresentação', s: 'quem marca o dia é o dirigente', cel: 'Novo pedido', volta: 1, trilha: 'Novo pedido' }, r42G('1.3fr 1fr', r42Car('', '', r42Cp('A mãe', 'Renata Souza', 'busca', { foco: 1 }), r42Cp('O pai', 'Tomé Souza', 'busca', { nota: 'vem do cadastro da mãe' }), r42Par('1.6fr 1fr', r42Cp('Nome da criança', 'Noemi Souza'), r42Cp('Nasceu em', '20/03/2027', 'calendario')), r42Cp('Culto', 'domingo, 16/05, 18h', 'calendario'), `<div class="bts">${r42Bt('Cancelar', '', '', 'r46-cri-apres|joana')}${r42Bt('Mandar ao dirigente', 'check', 'ouro', 'r46-cri-apres|joana')}</div>`), r42Col(r42Avi('<b>1 mês e 26 dias no dia 16/05.</b> O melhor é até os 3 meses; pode até antes de fazer 1 ano.', 'verde'), r42Car('O que acontece', '', r42Ps([['O dirigente confirma o dia', '', 'agora'], ['Entra na agenda do culto', '', ''], ['O certificado sai pronto', 'depois do culto', ''], ['Noemi já conta nas Crianças', 'sozinho', '']])), '<small>Se algo impedir, a tela diz só "fale com o dirigente". O motivo não aparece aqui.</small>')));
+  if (p === '3') return r46Tela(k, 'Apresentações', d, { t: 'O certificado', s: 'apresentada em 18/04/2027', cel: 'Certificado', volta: 1, trilha: 'Certificado', dir: r42Bt('Imprimir', 'imprimir', 'ouro') }, r42G('1.35fr 1fr', `<div class="papel cert">${r42Logo(54)}<h2>Certificado de Apresentação</h2><div>Foi apresentada ao Senhor, no culto de 18/04/2027, em Vila Nova,</div><div class="nomes">Alice Ferreira Ramos</div><div>nascida em 05/02/2027, filha de Mauro Ramos e Cíntia Ferreira Ramos.</div><div class="ass"><span>Pr. Abel Nogueira<br>dirigente</span><span>Ir. Joana Prado<br>líder das Crianças</span></div></div>`, r42Col(r42Avi('O certificado sai pronto com os nomes do cadastro. Basta imprimir e assinar.'), r42Car('Fica guardado', '', '<small>Na ficha da Alice e na história dos pais, no cadastro de Membros. Se perder, imprime de novo.</small>'))));
+  return r46Tela(k, 'Apresentações', d, { t: 'Apresentação de crianças', s: 'Vila Nova', dir: r42Bt('Novo pedido', 'mais', 'ouro', 'r46-cri-apres|joana:2') }, r42G('1.4fr 1fr', r42Col(r42Car('Falta apresentar', r42Et('2', 'ouro'), r42Lin(r42Av('NS'), 'Noemi Souza, 1 mês', 'de Renata e Tomé Souza', r42Bt('Pedir', '', 'ouro mini', 'r46-cri-apres|joana:2')), r42Lin(r42Av('GV'), 'Gael Vidal, 3 meses', 'de Marcos e Lia Vidal', r42Bt('Pedir', '', 'mini', 'r46-cri-apres|joana:2'))), r42Car('Marcada', '', r42Lin(r42Dia('16', 'mai'), 'Isaque Moura, 2 meses', 'de Levi e Dara Moura · o dirigente já confirmou', r42Et('confirmada', 'verde')))), r42Col(r42Car('Já apresentadas em 2027', '', r42Lin(r42Dia('18', 'abr'), 'Alice Ramos', '', r42Lk('Certificado', 'r46-cri-apres|joana:3')), r42Lin(r42Dia('21', 'fev'), 'Benjamim Alves', '', r42Lk('Certificado', 'r46-cri-apres|joana:3'))), r42Avi('Quem nasce entra aqui quando a família cadastra o filho. Assim nenhum bebê é esquecido.'))));
+}
+
+function r46Idade(k, d) {
+  if (k === 'lucas') return r46Tela(k, 'Mudam de idade', d, { t: 'Quem chega na Mocidade', s: 'Vila Nova · vem das Crianças, no dia dos 12 anos' }, r42G('1.4fr 1fr', r42Col(r42Car('Chegou', '', r42Lin(r42Av('MP'), 'Marcos Paulo Dias', 'fez 12 em 14/04 · a mãe é a Ir. Lúcia', r42Bt('Já conversei', 'check', 'mini'))), r42Car('Vão chegar', '', r42Lin(r42Dia('18', 'mai'), 'Pedro Henrique Alves', 'daqui a 12 dias'), r42Lin(r42Dia('02', 'jun'), 'Isabela Moura', 'daqui a 27 dias'), r42Lin(r42Dia('21', 'jul'), 'João Vitor Reis', 'daqui a 76 dias'))), r42Col(r42Car('Receber bem', '', r42Ps([['Falar com os pais', '', 'agora'], ['Apresentar à turma', '', ''], ['Convidar para o próximo culto', '', '']])), r42Avi('Ele já conta nos 40 jovens de Vila Nova. Ninguém precisou mudar nada no cadastro.'))));
+  if (k === 'rute') return r46Tela(k, 'Mudam de idade', d, { t: 'Quem passa para a Mocidade', s: 'a Igreja toda · no dia em que faz 12 anos' }, r42Nums([['Passaram em abril', 14, 'nas 4 áreas'], ['Passam até julho', 41, ''], ['Sem data de nascimento', 23, 'não passam até acertar', '#B91C1C'], ['Entraram em abril', 19, 'bebês e famílias novas']]),
+    r42G('1.5fr 1fr', r42Tab(d, 'minmax(0,1fr) repeat(3,minmax(0,1fr))', ['Área', 'Crianças', 'Passaram em abril', 'Passam até julho'], R46_CA.map(x => [x[0], x[2], x[10], x[11]]).concat([['Total', 1142, r42Soma(R46_CA, 10), r42Soma(R46_CA, 11)]]), l => [`passaram ${l[2]} · passam ${l[3]}`, `<b>${r42N(l[1])}</b>`], { n: 1, tot: 1 }), r42Col(r42Avi('<b>23 crianças estão sem a data de nascimento.</b> A Secretaria da congregação completa na ficha.', 'ouro', r42Bt('Ver onde', '', 'mini')), r42Avi('Não perder ninguém na passagem: a líder das Crianças se despede e o líder da Mocidade recebe, com o nome na tela dele.'))));
+  return r46Tela(k, 'Mudam de idade', d, { t: 'Quem muda de idade', s: 'Vila Nova · aos 12 anos passa para a Mocidade, sozinho' }, r42G('1.4fr 1fr', r42Col(r42Car('Vão passar', '<small>até julho</small>', r42Lin(r42Dia('18', 'mai'), 'Pedro Henrique Alves', 'faz 12 anos · daqui a 12 dias', r42Bt('Avisar os pais', 'envelope', 'ouro mini')), r42Lin(r42Dia('02', 'jun'), 'Isabela Moura', 'faz 12 anos · daqui a 27 dias', r42Bt('Avisar os pais', '', 'mini')), r42Lin(r42Dia('21', 'jul'), 'João Vitor Reis', 'faz 12 anos · daqui a 76 dias')), r42Car('Mudam de sala', '<small>fazem 6 anos</small>', r42Lin(r42Dia('30', 'mai'), 'Samuel Dias', 'dos Pequenos para os Maiores'), r42Lin(r42Dia('12', 'jun'), 'Ana Clara Souza', 'dos Pequenos para os Maiores')), r42Car('Já passou', '', r42Lin(r42Dia('14', 'abr'), 'Marcos Paulo Dias', 'está com o Lucas, na Mocidade', r42Et('recebido', 'verde')))), r42Col(r42Car('O que acontece no dia', '', r42Ps([['Sai das 34 crianças', '', 'ok'], ['Entra na Mocidade', 'na mesma hora', 'ok'], ['O líder Lucas recebe o nome', '', 'ok'], ['A senhora recebe um aviso', '', 'ok']])), r42Avi('<b>Uma ideia:</b> despedir os três no culto das crianças de 16/05.', '', r42Bt('Marcar', '', 'mini', 'r42-agenda|novo')), r42Avi('Ninguém precisa mudar a ficha. Se a data estiver errada, a Secretaria corrige e tudo se acerta.'))));
+}
+
+// o relatório das Crianças: só o que é próprio; o modelo geral é o da 42
+function r46CriRel(k, d) {
+  const f = [['Visitantes', 9, 'age'], ['Casas visitadas', 6, 'age'], ['Crianças evangelizadas', 12, 'dig'], ['Orações', 4, 'ant'], ['Extras', 1, 'dig']], cel = ehCel(d);
+  return r46Tela(k, 'Relatórios', d, { t: 'Relatório de abril das Crianças', s: 'Vila Nova · enviado em 04/05', dir: r42Et('enviado', 'azul') + r42Bt('Corrigir', 'lapis') }, r42G('1.5fr 1fr', r42Col(r42Car('As crianças', '', r42Nf(cel ? 2 : 3, [['Crianças da congregação', 34, 'cad'], f[0]])), r42Car('As ações', '', r42Nf(cel ? 2 : 4, f.slice(1))), r42Car('O dinheiro', '', r42Nf(cel ? 2 : 4, [['Contribuintes', 11, 'dig'], ['Mensalidades', 55, 'calc', 'r'], ['Ofertas de culto', 62, 'cai', 'r'], ['Campanhas', 0, 'cai', 'r'], ['Outros', 0, 'cai', 'r'], ['Total', 117, 'calc', 'r'], ['Para a Geral (50%)', 58.5, 'calc', 'r'], ['Fica na congregação', 58.5, 'calc', 'r']]))),
+    r42Col(r42Car('O que só as Crianças têm', '', r42Lin(r46Ico('escudo'), 'Visitantes: 9', 'vêm da entrada e saída: ninguém conta à mão'), r42Lin(r46Ico('pessoas'), 'Crianças: 34', 'vêm do cadastro, de 0 a 11 anos'), r42Lin(r46Ico('coracao'), 'Evangelizadas: 12', 'você conta: na rua, na EBF, nas casas')), r42Avi('De 11 campos, você digita <b>3</b>. Nenhum nome de criança vai no relatório, só números.', 'verde'), r42Avi('A área ainda não conferiu: dá para corrigir até lá.'))));
+}
+
+/* ---------------- A LISTA DAS TELAS E AS EXPLICAÇÕES ---------------- */
+const EXPLICA_R46 = `<p><strong>A página da Família, inteira, e o que é próprio das Crianças.</strong> O menu e o jeito são os mesmos dos outros departamentos. Primeiro vêm as telas da Família; depois, as das Crianças.</p>
+<p><strong>O que não está aqui:</strong> o Caixa e os gráficos completos (rodada 45) e as telas que se repetem nos 8, como cobrar e conferir relatório (rodada 42).</p>
+<p><strong>Cuidado com os nomes:</strong> nome de criança e de família com apoio só aparece para quem cuida dela. A área e a Geral veem números.</p>
+<p><strong>Duas perguntas para o senhor</strong>, cada uma na sua tela: se o curso de noivos obriga ou só avisa (tela "Curso de noivos") e se a senha da sala é uma por família (tela "Receber a criança"). Nos desenhos já está o que eu recomendo; se for assim, basta aprovar.</p>
+<p>Os nomes e os valores são inventados. Nos desenhos, hoje é quinta, 06/05/2027; as telas da sala são do domingo, 09/05.</p>`;
+const R46_L = 'Líder local', R46_A = 'Líder da Área 2', R46_G = 'Líder geral';
+const TELAS_R46 = [
+  r42T('r46-fam-inicio', 'Família: o dia a dia', 'Início', { faz: 'A primeira tela de quem cuida da Família: os números do mês, o que fazer agora e o que vem na agenda.', ex: 'O Pb. Ivo abre e vê que a família Duarte pediu visita no dia 01/05 e ninguém foi.', quem: 'o líder local vê a congregação dele; o de área, a área; o geral, o Presidente e a Secretaria Geral, tudo.' }, r46FamInicio, [['ivo', R46_L], ['celia', R46_A], ['elton', R46_G]], { ivo: 'O líder local vê a congregação dele e o que falta fazer, do mais urgente para o menos.', celia: 'A líder de área vê as 12 congregações: quem mandou o relatório, onde falta líder, e a turma de noivos da área.', elton: 'O líder geral vê a Igreja toda. Os cinco números de cima batem com o painel dos 8.' }),
+  r42T('r46-fam-lider', 'Família: o dia a dia', 'Lideranças', { faz: 'Igual à dos outros departamentos. O que muda: a lista dos casais que dão os cursos.', ex: 'Ivo e Raquel dão o curso de noivos da Área 2. Os dois fazem a chamada, sem ver o resto.', quem: 'a área e a Geral. Quem põe continua sendo o Presidente, o pastor da área ou o dirigente.' }, r46FamLider, [['celia', R46_A], ['elton', R46_G]], { celia: 'As 12 congregações. "Lembrar" avisa o dirigente, que é quem põe o líder.', elton: 'As 4 áreas, a equipe da Geral e os casais dos cursos.' }),
+  r42T('r46-fam-agenda', 'Família: o dia a dia', 'Agenda e ações', { faz: 'O calendário da Família. O Culto da Família, no 3º domingo, já vem marcado para todos.', ex: 'No dia 16/05 é o Culto da Família; no dia 23, a palestra que o Pb. Ivo marcou.', quem: 'o líder local marca o que é dele; o geral marca para a Igreja toda.' }, r46FamAgenda, [['ivo', R46_L], ['elton', R46_G]], { ivo: 'As cores separam o que é da Igreja toda, o curso e o que é só daqui. No celular, as cores viram bolinhas.', elton: 'O que foi marcado para todos, quantas congregações fizeram o último culto e os temas prontos.' }),
+  r42T('r46-fam-apoio', 'Família: o dia a dia', 'Apoio às famílias', { faz: 'Ninguém fica esquecido: quem pediu apoio, quem vai e se já foi. O motivo nunca se escreve.', ex: 'A família Duarte pede visita. O Pb. Ivo marca quarta, 12/05, e depois toca em "Foi feita". Conta 1 no relatório, sem nome.', quem: 'na congregação, o líder local, a vice e o dirigente veem os nomes. A área e a Geral veem só quantas são. As famílias pastorais, só o líder geral e o Presidente.' }, r46FamApoio, [['ivo', R46_L], ['ivo:2', 'Novo pedido'], ['celia', R46_A], ['elton', R46_G], ['elton:2', 'Famílias pastorais']], { ivo: 'A lista da congregação. Não existe campo para contar o problema: a conversa fica com o pastor, na parte dele.', 'ivo:2': 'Um pedido novo, em quatro toques.', celia: 'Só números. Dá para lembrar o líder local sem saber de quem se trata.', elton: 'Só números, por área.', 'elton:2': 'As famílias dos pastores: a última visita e os aniversários de casamento. Só duas pessoas abrem esta aba.' }),
+  r42T('r46-fam-cursos', 'Família: cursos e encontros', 'Todos os cursos e encontros', { faz: 'O que está acontecendo, o que vem e o que já foi: noivos, encontro de casais e palestras.', ex: 'Vila Nova tem um casal de noivos só. Não precisa abrir turma: eles vão à da Área 2.', quem: 'todos os líderes da Família. O geral e o de área abrem turma de noivos; o local marca palestra.' }, r46Cursos, [['ivo', R46_L], ['celia', R46_A], ['elton', R46_G]], { ivo: 'O que há para Cidade Jardim.', celia: 'A turma da área e quem ainda não fez nada no ano.', elton: 'As quatro turmas de noivos do momento e o Encontro de Casais.' }),
+  r42T('r46-fam-noivos', 'Família: cursos e encontros', 'Curso de noivos', { faz: 'A turma do começo ao fim: os casais, a chamada, o certificado e a ligação com o casamento.', ex: 'Caio e Júlia pediram a data de 12/06 na Secretaria. O sistema convidou para o curso, e o certificado aparece no pedido deles.', quem: 'o casal que dá o curso faz a chamada; a área e a Geral acompanham; a Secretaria vê só se o casal tem o certificado.', conferir: '<b>o curso obriga?</b> Recomendo que não: quem não fez casa do mesmo jeito, e o sistema só avisa a Secretaria. Se quiser que obrigue, escreva na observação.' }, r46Noivos, [['ivo', 'Os casais'], ['ivo:2', 'A chamada'], ['ivo:3', 'O certificado'], ['ivo:4', 'Abrir uma turma']], { ivo: 'Uma bolinha por encontro: verde veio, vermelha faltou. Com 6 dos 8, sai o certificado.', 'ivo:2': 'No sábado, toca-se no casal que veio. Todos começam marcados: só se tira quem faltou.', 'ivo:3': 'O certificado sai pronto. Ao lado, o caminho até o casamento. Como o senhor decidiu, quem casa antes dos 30 passa na hora para Homens e Senhoras.', 'ivo:4': 'Abrir a turma é dizer o começo, o lugar e o casal. Os 8 sábados se marcam sozinhos.' }),
+  r42T('r46-fam-encontro', 'Família: cursos e encontros', 'Encontro de casais', { faz: 'Vagas, inscrição, equipe e pagamento num lugar só.', ex: 'Ednaldo e Sílvia se inscrevem pelo celular, pagam em 2 vezes, e cada pagamento entra no Caixa da Família quando a tesoureira vê na conta.', quem: 'o líder geral cuida; a tesoureira geral confere o dinheiro; o casal vê só a inscrição dele.' }, r46Encontro, [['elton', 'Líder geral'], ['elton:2', 'A equipe'], ['marilda', 'Tesoureira geral'], ['ednaldo', 'O casal se inscreve'], ['ednaldo:2', 'O casal paga']], { elton: 'Quantos vêm, de onde e quem falta pagar. Cheio? Vira lista de espera sozinho.', 'elton:2': 'Quem serve em cada coisa. Para cuidar das crianças, só aparece quem pode servir com crianças.', marilda: 'O casal manda o comprovante; ela confere na conta e toca uma vez. O valor entra no Caixa geral sem digitar de novo.', ednaldo: 'O casal, no Meu Painel, pelo celular. O cônjuge já vem do cadastro.', 'ednaldo:2': 'O lugar fica guardado até o último dia de pagar.' }),
+  r42T('r46-fam-pais', 'Família: cursos e encontros', 'Palestras: pais e filhos', { faz: 'Marcar uma palestra com um tema pronto e, depois, contar quantos vieram.', ex: 'No dia 23/05, "Limites com carinho": 46 pessoas, 17 famílias, e uma pediu visita.', quem: 'o líder local marca e anota.' }, r46Pais, [['ivo', 'Marcar'], ['ivo:2', 'Depois: quantos vieram']], { ivo: 'Tema pronto, dia e quem fala. A Geral manda o roteiro.', 'ivo:2': 'Sem lista de nomes: só os números. Quem quer visita já vira pedido de apoio.' }),
+  r42T('r46-fam-rel', 'Família: relatório e resultados', 'Relatório do mês', { faz: 'Os 14 campos do formulário de hoje, em três partes. O líder digita 3 números; o resto vem pronto.', ex: 'Em abril, Cidade Jardim recebeu R$ 154,00: R$ 38,50 vão para a Geral e R$ 115,50 ficam.', quem: 'o líder local preenche; a área confere; a Geral confirma, como nos outros.' }, r46FamRel, [['ivo', 'As famílias'], ['ivo:2', 'As ações'], ['ivo:3', 'O dinheiro'], ['ivo:4', 'De onde vem cada campo']], { ivo: 'As famílias vêm do mês passado, e o cadastro avisa quando algo mudou.', 'ivo:2': 'As visitas e o apoio já foram anotados no mês: aqui só se confere.', 'ivo:3': 'Mensalidade e divisão são conta, com cadeado. A regra é a da Família: R$ 5,00 por contribuinte e 25% para a Geral.', 'ivo:4': 'O mapa dos 14 campos, um por um. Não sai campo nenhum.' }),
+  r42T('r46-fam-result', 'Família: relatório e resultados', 'Resultados', { faz: 'O que muda na Família: casais assistidos, noivos formados e como são as famílias. O resto segue a rodada 45.', ex: 'A Área 3 caiu de 16 para 14 casais, e é a única sem líder de área.', quem: 'cada líder vê o dele; a Geral, tudo.' }, r46FamResult, [['ivo', R46_L], ['elton', R46_G]], { ivo: 'Os meses lado a lado e o que fazer para continuar crescendo.', elton: 'A Igreja toda, com as áreas comparadas e uma chamada à ação.' }),
+
+  r42T('r46-cri-inicio', 'Crianças: a sala do culto', 'Início das Crianças', { faz: 'O começo da página, com o que só as Crianças têm: a sala, quem pode servir e quem faz 12 anos.', ex: 'A Ir. Joana vê que falta uma pessoa na sala do dia 16/05 e que os papéis da Ir. Sandra vencem.', quem: 'a líder local, a de área e a geral.' }, r46CriInicio, [['joana', R46_L], ['keila', R46_A], ['rute', R46_G]], { joana: 'Vila Nova, com 34 crianças.', keila: 'A Área 2, só com números.', rute: 'A Igreja toda. Uma saída sem anotar aparece em primeiro lugar.' }),
+  r42T('r46-cri-sala', 'Crianças: a sala do culto', 'A sala hoje', { faz: 'Quem está na sala agora, quem cuida e quantas ainda cabem. Feita para o celular.', ex: 'Nos Pequenos há 7 crianças e 2 adultos: cabem mais 3. O Davi não pode amendoim.', quem: 'quem está na sala vê os nomes e os cuidados de saúde. A líder local vê as salas dela. A área e a Geral, só números.', conferir: '<b>o que saiu da tela antiga:</b> a aba de fichas (foi para os pais), a escolha do tipo de documento, o parentesco de quem já está no cadastro e a "baixa" da sala, que agora fecha sozinha. A segurança é a mesma.' }, r46Sala, [['talita', 'Quem cuida da sala'], ['joana', R46_L], ['joana:2', 'A lista do dia'], ['keila', R46_A], ['rute', R46_G]], { talita: 'Dois botões grandes: receber e entregar. O cuidado de saúde só aparece para quem está na sala, e some quando a criança sai.', joana: 'As duas salas. O que precisa da resposta dela vem no alto.', 'joana:2': 'Quem trouxe e quem buscou cada criança, com a hora. Ninguém apaga.', keila: 'A área vê números e quais congregações não conseguiram abrir a sala.', rute: 'O domingo na Igreja toda, sem nome de criança.' }),
+  r42T('r46-cri-receber', 'Crianças: a sala do culto', 'Receber a criança', { faz: 'Três toques: achar a família, confirmar quem trouxe, dar a senha.', ex: 'A Débora chega com o Davi e a Sara. A senha é K7M4: uma etiqueta vai na criança, outra com a mãe.', quem: 'só quem está na sala e pode servir.', conferir: '<b>uma senha por família?</b> Hoje o sistema faz uma por criança. Recomendo uma só para os irmãos: a mãe guarda um papel, e vale nas duas salas.' }, r46Receber, [['talita', '1. Achar a família'], ['talita:2', '2. Quem trouxe'], ['talita:3', '3. A senha'], ['talita:4', 'Criança visitante']], { talita: 'Escrever três letras basta. Quem veio no domingo passado já aparece.', 'talita:2': 'Os irmãos vão juntos, cada um para a sala da idade.', 'talita:3': 'Sem impressora, copia-se à mão. A senha não fica guardada em lugar nenhum.', 'talita:4': 'Visitante: só o necessário, e se apaga depois.' }),
+  r42T('r46-cri-entregar', 'Crianças: a sala do culto', 'Entregar a criança', { faz: 'A criança só sai com a senha e com quem está na lista. Fora da lista, a líder decide.', ex: 'O tio Rogério tem a senha, mas não está na lista. A Ir. Joana liga para a mãe e libera.', quem: 'quem está na sala entrega. Fora da lista, só a líder local, a vice ou o dirigente libera.' }, r46Entregar, [['talita', '1. A senha'], ['talita:2', '2. Quem busca'], ['talita:3', 'Não está na lista'], ['joana', 'A líder responde'], ['talita:4', 'Perdeu o papel']], { talita: 'Quatro casas grandes, para digitar de pé, com a criança ao lado.', 'talita:2': 'Um toque em quem veio buscar, e acabou.', 'talita:3': 'A equipe da porta nunca decide sozinha.', joana: 'A líder liga para a mãe e responde. Os pais recebem o aviso em qualquer caso.', 'talita:4': 'Dois adultos da sala conferem, e sai uma senha nova.' }),
+  r42T('r46-cri-filhos', 'Crianças: a sala do culto', 'Os pais, no celular', { faz: 'O pai e a mãe escolhem quem pode buscar, contam o cuidado de saúde e veem as últimas vezes.', ex: 'Depois daquele domingo, a Débora pôs o tio Rogério na lista, até 31/05.', quem: 'só o pai, a mãe ou o responsável, e só dos filhos deles.' }, r46Filhos, [['debora', 'Os filhos'], ['debora:2', 'Um filho']], { debora: 'No Meu Painel da mãe, na semana seguinte.', 'debora:2': 'A lista de quem busca é dos pais. Tirou a marca do cuidado de saúde, ele se apaga.' }),
+  r42T('r46-cri-servir', 'Crianças: o que é próprio delas', 'Quem pode servir com crianças', { faz: 'Cinco passos, e a tela diz se a pessoa pode servir. Quem não pode não aparece na escala.', ex: 'A Jéssica quer ajudar e só falta o treinamento. A líder marca para 22/05.', quem: 'a líder local vê as pessoas dela, só "em dia" ou "falta". A certidão, só a Secretaria Geral confere. A área e a Geral veem números.', conferir: '<b>o que saiu da tela antiga:</b> a cópia da certidão, o motivo quando é reservado e os nomes difíceis. As regras são as mesmas.' }, r46Servir, [['joana', R46_L], ['joana:2', 'Uma pessoa'], ['talita', 'A própria pessoa'], ['keila', R46_A], ['rute', R46_G]], { joana: 'Verde pode, amarelo vence logo, vermelho falta um passo.', 'joana:2': 'O passo que falta, com o botão para resolver.', talita: 'Cada um cuida dos seus papéis, no celular.', keila: 'Onde falta gente na área.', rute: 'A Igreja toda e os treinamentos marcados.' }),
+  r42T('r46-cri-ebf', 'Crianças: o que é próprio delas', 'Escola Bíblica de Férias', { faz: 'Turmas, inscrição, autorização dos pais e a chamada dos 5 dias.', ex: 'Vila Nova tem 38 crianças inscritas, 17 de fora da igreja. Cinco ainda sem autorização.', quem: 'a líder local cuida da dela; quem cuida da turma faz a chamada; a Geral vê números. Quem é de fora se inscreve pelo link.' }, r46Ebf, [['joana', 'As turmas'], ['joana:2', 'As inscrições'], ['joana:3', 'A chamada'], ['debora', 'A mãe inscreve'], ['fora', 'Quem é de fora'], ['rute', R46_G]], { joana: 'As três turmas pela idade e o que falta até o dia.', 'joana:2': 'Quem falta autorizar vem primeiro. "Lembrar" manda o link.', 'joana:3': 'Aqui já é quarta, 14/07. A chamada se faz sozinha na chegada.', debora: 'Para quem é da igreja, quase tudo já está preenchido.', fora: 'A página do site, sem senha, para a família de fora. Tudo se apaga 90 dias depois.', rute: 'Quantas congregações já marcaram e quantas crianças vêm.' }),
+  r42T('r46-cri-apres', 'Crianças: o que é próprio delas', 'Apresentação de crianças', { faz: 'Quem falta apresentar, o pedido ao dirigente e o certificado.', ex: 'A Noemi nasceu em 20/03. A Ir. Joana pede, e o dirigente confirma para 16/05.', quem: 'a líder local pede; o dirigente marca; a Secretaria vê na ficha.' }, r46Apres, [['joana', 'A lista'], ['joana:2', 'O pedido'], ['joana:3', 'O certificado']], { joana: 'Nenhum bebê é esquecido: entra aqui quando a família o cadastra.', 'joana:2': 'Os pais vêm do cadastro. Se algo impede, a tela só manda falar com o dirigente.', 'joana:3': 'Pronto para imprimir.' }),
+  r42T('r46-cri-idade', 'Crianças: o que é próprio delas', 'Quem muda de idade', { faz: 'Aos 12 anos a criança passa para a Mocidade, no dia, sem ninguém mexer. A tela serve para se despedir e receber bem.', ex: 'O Pedro faz 12 em 18/05. A Ir. Joana avisa os pais, e o Lucas, da Mocidade, já sabe que ele chega.', quem: 'a líder das Crianças e o líder da Mocidade da mesma congregação; a Geral, só números.' }, r46Idade, [['joana', R46_L], ['lucas', 'Líder da Mocidade'], ['rute', R46_G]], { joana: 'Quem sai nos próximos meses e quem muda de sala.', lucas: 'O outro lado: o que o líder da Mocidade recebe.', rute: 'Quantos passaram e as fichas sem data de nascimento, que seguram a passagem.' }),
+  r42T('r46-cri-rel', 'Crianças: o que é próprio delas', 'Relatório do mês das Crianças', { faz: 'O mesmo formulário dos outros, com o que é das Crianças: os visitantes já vêm da sala.', ex: 'Em abril, R$ 117,00: metade para a Geral, metade fica.', quem: 'a líder local preenche; a área confere; a Geral confirma.' }, r46CriRel, [['joana', R46_L]], { joana: 'Já enviado, mas ainda dá para corrigir enquanto a área não conferiu.' })
+];
+TELAS.unshift(...TELAS_R46.map(t => Object.assign({}, t, { rodada: 46 })));
+const $ = id => document.getElementById(id);
+const porId = id => TELAS.findIndex(t => t.id === id);
+const estado = { tela: 0, opcao: 0, modo: 'claro', perfil: 0, disp: innerWidth < 700 ? 'celular' : 'notebook' };
+try {
+  const s = JSON.parse(localStorage.getItem('propostas-r15') || '{}');
+  if (s.disp === 'celular') estado.disp = 'celular';
+  const i = porId(s.id);
+  if (i >= 0 && TELAS[i].rodada === 46) { estado.tela = i; estado.opcao = TELAS[i].opcoes[s.opcao] ? s.opcao : 0; }
+} catch (e) { }
+const lembrar = () => { try { localStorage.setItem('propostas-r15', JSON.stringify({ id: TELAS[estado.tela].id, opcao: estado.opcao, modo: estado.modo, disp: estado.disp })); } catch (e) { } };
+let db = null, escolhas = {}, obsSuja = false, geralSuja = false;
+const tela = () => TELAS[estado.tela];
+const perfilAtual = () => tela().perfis ? tela().perfis[estado.perfil][0] : undefined;
+const dispAtual = () => tela().disp ? estado.disp : (tela().w < 500 ? 'celular' : 'notebook');
+const dims = () => { const t = tela(); return t.disp && estado.disp === 'celular' ? { w: 360, h: 780 } : { w: t.w, h: t.h }; };
+const desenhar = () => comBarraDoCelular(tela().opcoes[estado.opcao][2](P(estado.modo), perfilAtual(), dispAtual()));
+
+// Página nova a partir da rodada 31 (24/11/2026). As rodadas 19 a 30 (KMeb…) e 2 a 18 (G1gj…) ficam nas páginas antigas, intactas como arquivo do que já foi aprovado;
+// o "Já aprovados" é um link para ela (abre em outra aba). A chave 'propostas-r15' (a tela em que ele estava) continua a mesma.
+const RODADA_ATUAL = 46;
+const GRUPOS_TELAS = [[46, "Rodada 46: a Família inteira e o que é próprio das Crianças (para escolher agora)"]];
+let explicaAberta = true;
+try { explicaAberta = localStorage.getItem('propostas-explica-r46') !== 'fechada'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('explica')) return; explicaAberta = d.open; try { localStorage.setItem('propostas-explica-r46', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+const PARTES = [...new Set(TELAS.map(t => t.parte))];
+function botoesDaRodada(r) {
+  return PARTES.map((pt, n) => `<h3 class="parte-t" id="parte-${n + 1}">${n + 1}. ${pt} <small>${TELAS.filter(t => t.parte === pt && escolhas[t.id] && escolhas[t.id].opcao).length} de ${TELAS.filter(t => t.parte === pt).length} aprovadas</small></h3><div class="telas-grid">${botoesDaParte(pt)}</div>`).join('');
+}
+function botoesDaParte(pt) {
+  return TELAS.map((t, i) => {
+    if (t.parte !== pt) return '';
+    const r = t.rodada;
+    if (t.rodada !== r) return '';
+    const e = escolhas[t.id];
+    const marca = e && e.opcao ? `<span class="marca ok">Aprovada</span>` : (e && e.observacao ? '<span class="marca">Quero mudar</span>' : '<span class="marca">Falta responder</span>');
+    return `<button type="button" class="tela-btn" data-tela="${i}" aria-pressed="${i === estado.tela}"><strong>${t.nome}</strong>${marca}</button>`;
+  }).join('');
+}
+// rodadas recolhidas embaixo da atual: uma página por rodada, não há nenhuma (GRUPOS_TELAS só com a 41) (aberta se ele abriu, ou se a tela escolhida é dela)
+let antigaAberta = false;
+try { antigaAberta = localStorage.getItem('propostas-r46-antigas') === 'aberta'; } catch (e) { }
+document.addEventListener('toggle', ev => { const d = ev.target; if (!d || !d.classList || !d.classList.contains('antiga')) return; antigaAberta = d.open; try { localStorage.setItem('propostas-r46-antigas', d.open ? 'aberta' : 'fechada'); } catch (e) { } }, true);
+function renderTelas() {
+  const atual = GRUPOS_TELAS.find(g => g[0] === RODADA_ATUAL), antigas = GRUPOS_TELAS.filter(g => g[0] !== RODADA_ATUAL);
+  const aberta = antigaAberta || (TELAS[estado.tela] && TELAS[estado.tela].rodada !== RODADA_ATUAL);
+  $('telas').innerHTML = `<div class="rodada"><h2>${atual[1]}</h2><details class="explica"${explicaAberta ? ' open' : ''}><summary>O que muda nesta rodada (leia primeiro)</summary>${EXPLICA_R46}</details><nav class="indice" aria-label="As partes">${PARTES.map((pt, n) => `<a href="#parte-${n + 1}">${n + 1}. ${pt}</a>`).join("")}</nav>${botoesDaRodada(atual[0])}</div>` + antigas.map(g => `<details class="antiga"${aberta ? ' open' : ''}><summary>${g[1]}</summary><div class="telas-grid">${botoesDaRodada(g[0])}</div></details>`).join('');
+}
+function renderOpcoes() {
+  const t = tela(), e = escolhas[t.id];
+  $('opcoes').innerHTML = t.opcoes.length < 2 ? '' : '<span class="grupo-rot">Opção</span>' + t.opcoes.map((o, i) => `<button type="button" class="op-btn" data-op="${i}" aria-pressed="${i === estado.opcao}" title="${o[0]}">${i + 1}. ${o[0]}${e && e.opcao === i + 1 ? '<span class="ok">✓</span>' : ''}</button>`).join('');
+  $('decidido').innerHTML = `<strong>${t.parte} · ${t.nome}.</strong> ${t.decidido}`;
+  const o = t.opcoes[estado.opcao];
+  $('desc').innerHTML = `<strong>O que é:</strong> ${o[1]}`;
+  if (t.explica && t.perfis && t.explica[t.perfis[estado.perfil][0]]) $('desc').innerHTML += `<span class="passo-expl">${t.explica[t.perfis[estado.perfil][0]]}</span>`;
+  $('aprovar').textContent = 'Aprovo esta tela';
+  const pf = $('perfis');
+  if (t.perfis) {
+    pf.hidden = false;
+    pf.innerHTML = '<span class="grupo-rot">' + (t.perfisRot || 'Quem está vendo') + '</span>' + t.perfis.map((x, i) => `<button type="button" class="modo-btn" data-perfil="${i}" aria-pressed="${i === estado.perfil}">${x[1]}</button>`).join('');
+  } else { pf.hidden = true; pf.innerHTML = ''; }
+  const dv = $('dispositivos');
+  if (t.disp) {
+    dv.hidden = false;
+    dv.innerHTML = '<span class="grupo-rot">Onde ver</span>' + [['notebook', 'Notebook'], ['celular', 'Celular']].map(x => `<button type="button" class="modo-btn" data-disp="${x[0]}" aria-pressed="${estado.disp === x[0]}">${x[1]}</button>`).join('');
+  } else { dv.hidden = true; dv.innerHTML = ''; }
+}
+function mostrarAceso(el) { el.querySelectorAll('.pil .on, .abas > .on').forEach(x => { x.parentNode.scrollLeft = Math.max(0, x.offsetLeft - x.parentNode.offsetLeft - 14); }); }
+function irPara(alvo) { const [id, pf] = alvo.split('|'), i = porId(id); if (i < 0) { document.querySelector('.dica').innerHTML = `<strong>${/caixa|lancar|contas/.test(id) ? 'O Caixa está na rodada 45, em outra página.' : /resultados|comparar|reuniao/.test(id) ? 'Os Resultados estão na rodada 45, em outra página.' : /sala/.test(id) ? 'A sala das crianças está na rodada 46, em outra página.' : 'Esta tela ainda vai entrar nesta página.'}</strong>`; return; } const k = tela().perfis[estado.perfil][0]; estado.tela = i; estado.opcao = 0; const acha = x => TELAS[i].perfis.findIndex(y => y[0] === x); estado.perfil = Math.max(0, pf ? acha(pf) : acha(k)); tudo(true); }
+function renderPrevia() {
+  const t = dims(), palco = $('palco');
+  palco.style.width = t.w + 'px';
+  palco.style.height = t.h + 'px';
+  palco.style.borderRadius = t.w < 500 ? '38px' : '10px';
+  palco.innerHTML = desenhar(); mostrarAceso(palco);
+  ajustar();
+  renderCheia();
+}
+function ajustar() {
+  const t = dims(), q = $('quadro'), palco = $('palco');
+  const larg = q.clientWidth, pad = t.w < 500 ? 24 : 0;
+  const s = Math.min(1, (larg - pad * 2) / t.w);
+  palco.style.transform = `scale(${s})`;
+  palco.style.left = Math.max(0, (larg - t.w * s) / 2) + 'px';
+  palco.style.top = pad + 'px';
+  q.style.height = (t.h * s + pad * 2) + 'px';
+}
+function renderCheia() {
+  if ($('cheia').hidden) return;
+  const t = tela(), dd = dims(), pc = $('cheia-palco');
+  pc.style.width = dd.w + 'px';
+  pc.style.height = dd.h + 'px';
+  pc.style.borderRadius = dd.w < 500 ? '38px' : '10px';
+  pc.innerHTML = desenhar(); mostrarAceso(pc);
+  encaixarCheia();
+  $('cheia-titulo').textContent = `${t.nome}` + (t.disp ? ` · ${estado.disp}` : '') + (t.perfis ? ` · ${t.perfis[estado.perfil][1]}` : '');
+}
+function encaixarCheia() {
+  if ($('cheia').hidden) return;
+  const t = dims(), area = $('cheia-area'), pc = $('cheia-palco');
+  const w = area.clientWidth, h = area.clientHeight;
+  if (!w || !h) return;
+  const s = Math.min(w / t.w, h / t.h, 1.6);
+  pc.style.transform = `scale(${s})`;
+  pc.style.left = (w - t.w * s) / 2 + 'px';
+  pc.style.top = Math.max(0, (h - t.h * s) / 2) + 'px';
+}
+function abrirCheia() { $('cheia').hidden = false; document.body.style.overflow = 'hidden'; renderCheia(); $('cheia-fechar').focus(); }
+function fecharCheia() { $('cheia').hidden = true; document.body.style.overflow = ''; $('tela-cheia').focus(); }
+const LIMITE_OBS = 20000;
+const RASCUNHO = id => 'propostas-rascunho:' + id;
+const lerRascunho = id => { try { return localStorage.getItem(RASCUNHO(id)); } catch (e) { return null; } };
+const gravarRascunho = (id, v) => { try { if (v) localStorage.setItem(RASCUNHO(id), v); else localStorage.removeItem(RASCUNHO(id)); } catch (e) { } };
+const fmtN = n => n.toLocaleString('pt-BR');
+function contar(campo, alvo) { const n = $(campo).value.length, el = $(alvo); if (!el) return; el.textContent = `${fmtN(n)} de ${fmtN(LIMITE_OBS)} caracteres`; el.classList.toggle('perto', n >= LIMITE_OBS * 0.95); }
+function renderAprovacao(trocouTela) {
+  const t = tela(), e = escolhas[t.id];
+  if (trocouTela || !obsSuja) {
+    const salvo = (e && e.observacao) || '', r = lerRascunho(t.id);
+    if (r && r !== salvo) { $('obs').value = r; obsSuja = true; $('rascunho').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; }
+    else { $('obs').value = salvo; obsSuja = false; $('rascunho').textContent = ''; if (r && r === salvo) gravarRascunho(t.id, ''); }
+  }
+  if (obsSuja && e && $('obs').value === (e.observacao || '')) { obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = ''; }
+  contar('obs', 'obs-conta');
+  if (!db) return;
+  $('situacao').innerHTML = e && e.opcao
+    ? `Você <strong>aprovou</strong> esta tela${e.em ? ' em ' + new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}.`
+    : (e && e.observacao ? 'Você escreveu o que quer mudar nesta tela.' : 'Você ainda não respondeu esta tela.');
+  $('tirar').hidden = !(e && e.opcao);
+}
+function tudo(trocouTela) { renderTelas(); renderOpcoes(); renderPrevia(); renderAprovacao(trocouTela); lembrar(); }
+
+document.addEventListener('click', ev => {
+  const lig = ev.target.closest('.palco [data-ir]');
+  if (lig) { irPara(lig.dataset.ir); return; }
+  const bt = ev.target.closest('button');
+  if (!bt) return;
+  if (bt.dataset.tela !== undefined) { estado.tela = +bt.dataset.tela; estado.opcao = 0; estado.perfil = 0; tudo(true); $('decidido').scrollIntoView({ block: 'start' }); return; }
+  if (bt.dataset.op !== undefined) { estado.opcao = +bt.dataset.op; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.dataset.perfil !== undefined) { estado.perfil = +bt.dataset.perfil; renderOpcoes(); renderPrevia(); return; }
+  if (bt.dataset.disp !== undefined) { estado.disp = bt.dataset.disp; renderOpcoes(); renderPrevia(); lembrar(); return; }
+  if (bt.id === 'tela-cheia') { abrirCheia(); return; }
+  if (bt.id === 'cheia-fechar') { fecharCheia(); return; }
+  if (bt.id === 'cheia-anterior' || bt.id === 'cheia-proxima') {
+    const n = tela().opcoes.length;
+    estado.opcao = (estado.opcao + (bt.id === 'cheia-proxima' ? 1 : n - 1)) % n;
+    renderOpcoes(); renderPrevia(); lembrar(); return;
+  }
+  if (bt.id === 'aprovar') salvar('aprovar');
+  if (bt.id === 'guardar-obs') salvar('obs');
+  if (bt.id === 'tirar') salvar('tirar');
+  if (bt.id === 'guardar-geral') salvarGeral();
+});
+document.addEventListener('keydown', ev => {
+  if ($('cheia').hidden) return;
+  if (ev.key === 'Escape') fecharCheia();
+  else if (ev.key === 'ArrowRight') $('cheia-proxima').click();
+  else if (ev.key === 'ArrowLeft') $('cheia-anterior').click();
+});
+$('obs').addEventListener('input', () => { obsSuja = true; gravarRascunho(tela().id, $('obs').value); contar('obs', 'obs-conta'); $('rascunho').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+$('obs-geral').addEventListener('input', () => { geralSuja = true; gravarRascunho('geral-r46', $('obs-geral').value); contar('obs-geral', 'geral-conta'); $('rascunho-geral').textContent = 'Rascunho guardado neste aparelho enquanto você escreve.'; });
+new ResizeObserver(() => ajustar()).observe($('quadro'));
+new ResizeObserver(() => encaixarCheia()).observe($('cheia-area'));
+
+async function salvar(tipo) {
+  if (!db) { $('aviso').textContent = 'Esta página não consegue guardar aqui. Diga na conversa qual opção você aprova.'; return; }
+  const t = tela(), e = escolhas[t.id] || {}, o = t.opcoes[estado.opcao];
+  const obs = $('obs').value.trim().slice(0, LIMITE_OBS);
+  const doc = tipo === 'aprovar' ? { opcao: estado.opcao + 1, nome: o[0], observacao: obs, em: new Date().toISOString() }
+    : tipo === 'tirar' ? { opcao: null, nome: '', observacao: obs, em: new Date().toISOString() }
+      : { opcao: e.opcao || null, nome: e.nome || '', observacao: obs, em: e.em || new Date().toISOString() };
+  const botoes = ['aprovar', 'guardar-obs', 'tirar'].map($);
+  botoes.forEach(b => { b.disabled = true; });
+  try {
+    await db.doc('escolhas/' + t.id).set(doc);
+    obsSuja = false; gravarRascunho(t.id, ''); $('rascunho').textContent = '';
+    $('aviso').textContent = tipo === 'aprovar' ? `Guardado: você aprovou a tela "${t.nome}".` : tipo === 'tirar' ? 'Guardado: esta tela voltou para "falta escolher".' : 'Observação guardada.';
+  } catch (err) {
+    $('aviso').textContent = 'Não consegui guardar agora. Tente de novo em instantes ou me diga na conversa.';
+  } finally { botoes.forEach(b => { b.disabled = false; }); }
+}
+async function salvarGeral() {
+  if (!db) { $('aviso-geral').textContent = 'Esta página não consegue guardar aqui. Escreva a observação na conversa.'; return; }
+  try {
+    await db.doc('escolhas/geral-r46').set({ observacao: $('obs-geral').value.trim().slice(0, LIMITE_OBS), em: new Date().toISOString() });
+    geralSuja = false; gravarRascunho('geral-r46', ''); $('rascunho-geral').textContent = '';
+    $('aviso-geral').textContent = 'Observação geral guardada.';
+  } catch (err) { $('aviso-geral').textContent = 'Não consegui guardar agora. Tente de novo em instantes.'; }
+}
+
+tudo(true);
+{ const r = lerRascunho('geral-r46'); if (r) { $('obs-geral').value = r; geralSuja = true; $('rascunho-geral').textContent = 'Rascunho recuperado deste aparelho: ainda não foi guardado.'; } contar('obs-geral', 'geral-conta'); }
+$('situacao').textContent = 'Carregando as suas escolhas…';
+(async () => {
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) {
+    $('situacao').textContent = 'Aqui a página não consegue guardar a escolha. Olhe as opções e me diga na conversa qual você aprova.';
+    ['aprovar', 'guardar-obs', 'guardar-geral'].forEach(id => { $(id).disabled = true; });
+    $('tirar').hidden = true;
+    return;
+  }
+  db.collection('escolhas').onSnapshot(snap => {
+    escolhas = {};
+    snap.docs.forEach(d => { if (d.exists) escolhas[d.id] = d.data(); });
+    { const g = (escolhas['geral-r46'] && escolhas['geral-r46'].observacao) || ''; if (!geralSuja) $('obs-geral').value = g; else if ($('obs-geral').value === g) { geralSuja = false; gravarRascunho('geral-r46', ''); $('rascunho-geral').textContent = ''; } contar('obs-geral', 'geral-conta'); }
+    renderTelas(); renderOpcoes(); renderAprovacao(false);
+  }, () => { $('situacao').textContent = 'Não consegui ler as escolhas guardadas agora. Recarregue a página.'; });
+})();
+
+</script>

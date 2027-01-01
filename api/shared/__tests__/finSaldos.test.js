@@ -26,7 +26,7 @@ describe("o extrato de uma congregação, sem mês (o r26 e o r27)", () => {
   test("o saldo de abertura é a 1ª linha; os Pix seguidos viram uma linha; a espécie entregue entra com o recibo", () => {
     const e = s.extrato(VILA_NOVA);
     expect(e.linhas.map((l) => [l.dia, l.titulo, l.detalhe, l.valor, l.saldo])).toEqual([
-      ["01/01", "Saldo de abertura", "lançado pela Tesouraria Geral", c(2450), c(2450)],
+      ["01/01", "Saldo anterior", "lançado pela Tesouraria Geral", c(2450), c(2450)],
       ["02 a 08/01", "Pix na conta geral", "9 Pix lançados", c(2140), c(4590)],
       ["10/01", "Espécie entregue", "recibo 2027-0007", c(2980), c(7570)],
       ["11 e 12/01", "Pix na conta geral", "3 Pix lançados", c(610), c(8180)]
@@ -98,7 +98,7 @@ describe("a congregação na lista (o r26: a Geral e a área)", () => {
     expect(s.itemDaLista({ id: 3, nome: "Canaã", extrato: ext({ entregas: [{ id: 1, dia: "2026-11-10", valor: c(3400), recibo: "2026-0412", quem: "Ana" }] }),
       comEla: 0, atrasado: false })).toMatchObject({ sub: "espécie em 10/11", ultimo: "10/11 · espécie entregue: + R$ 3.400,00" });
     expect(s.itemDaLista({ id: 4, nome: "Betel", extrato: ext({ abertura: { valor: -c(380), dia: "2027-01-01" } }), comEla: 0, atrasado: false }))
-      .toMatchObject({ sub: "faltou: cobre com a espécie", falta: true, ultimo: "01/01 · saldo de abertura: − R$ 380,00", obs: "faltou: cobre com a espécie" });
+      .toMatchObject({ sub: "faltou: cobre com a espécie", falta: true, ultimo: "01/01 · saldo anterior: − R$ 380,00", obs: "faltou: cobre com a espécie" });
   });
   test("faltou (o saldo negativo): a linha de baixo e a observação dizem para cobrir com a espécie", () => {
     const i = s.itemDaLista({ id: 5, nome: "Bela Vista", extrato: ext({ pix: [{ dia: "2026-11-20", valor: c(100), n: 1 }],

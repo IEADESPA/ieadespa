@@ -269,7 +269,9 @@ const DETECTORES = {
   // v9.4 — Missões: o pedido de envio, a espera do Presidente e a decisão avisam NA HORA, no ato. Aqui ficam o parecer da CME vencido (15 dias, Regimento Art. 24 §2º;
   // um por envio, à CME e ao nível geral) e o relatório de campo vencido, que suspende o sustento (um por envio e período, à SEMIADESPA e ao nível geral).
   MISSOES_PARECER_VENCIDO: { tabela: "EnviosMissionarios", detectar: (pool) => require("./missoesDb").detectarParecerVencido(pool) },
-  MISSOES_RELATORIO_ATRASADO: { tabela: "RelatoriosCampo", detectar: (pool) => require("./missoesDb").detectarRelatorioAtrasado(pool) }
+  MISSOES_RELATORIO_ATRASADO: { tabela: "RelatoriosCampo", detectar: (pool) => require("./missoesDb").detectarRelatorioAtrasado(pool) },
+  // #352 — a revisão do acesso avulso, 1 vez por ano: o aviso à própria pessoa, um por mês, dos 10 meses em diante. O prazo não tira o acesso.
+  REVISAO_DE_ACESSO: { tabela: "RecertificacoesAcesso", detectar: (pool) => require("./compliance").detectarRevisaoDeAcesso(pool) }
 };
 
 module.exports = { DETECTORES };

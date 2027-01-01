@@ -414,6 +414,14 @@ describe("GestaoCompliance", () => {
   describe("recertificações", () => {
     const decidir = (recertificacaoId, acao = "CONFIRMAR") => chamar(hCompliance, { metodo: "PUT", token: aud(), ligado: { recurso: "recertificacoes" }, corpo: { recertificacaoId, acao } });
     const linha = (extra = {}) => quando(/SELECT MembroId, Status FROM RecertificacoesAcesso/, [{ MembroId: 20, Status: "PENDENTE", ...extra }]);
+    // #352 (31/12/2026): abrir Conformidade & Auditoria marcava as vencidas como EXPIRADA, e a entrada seguinte tirava os módulos da pessoa.
+    test("abrir a lista não expira ninguém, por mais que o prazo da revisão tenha passado", async () => {
+      quando(/FROM RecertificacoesAcesso r/, [{ recertificacaoId: 11, membroId: 20, status: "PENDENTE", prazo: "2026-01-01" }]);
+      const r = await chamar(hCompliance, { token: aud(), ligado: { recurso: "recertificacoes" } });
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual([expect.objectContaining({ status: "PENDENTE", prazo: "2026-01-01" })]);
+      expect(escreveu()).toHaveLength(0);
+    });
     test("pendente de OUTRA pessoa: decide (a condição de status está no UPDATE) e registra", async () => {
       linha();
       quando(/UPDATE RecertificacoesAcesso/, [], 1);

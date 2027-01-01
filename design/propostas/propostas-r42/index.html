@@ -313,7 +313,7 @@ button:disabled { opacity: .55; cursor: default; }
 /* a foto da nota (desenho) */
 .d42 .nota { border-radius: 12px; background: #EEF1F5; border: 1px solid var(--b); display: flex; align-items: center; justify-content: center; padding: 12px; } .d42 .nota > div { width: 220px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px rgba(10,35,66,.18); padding: 11px 13px; font-size: 11.5px; display: flex; flex-direction: column; gap: 3px; transform: rotate(-1.2deg); } .d42 .nota p { margin: 0; display: flex; justify-content: space-between; } .d42 .nota hr { border: 0; border-top: 1px dashed var(--cb); margin: 3px 0; width: 100%; } .d42 .nota strong { font-size: 17px; }
 /* o calendário do mês */
-.d42 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 12px; } .d42 .cal > b { text-align: center; color: var(--su); font-size: 12px; } .d42 .cal > span { min-height: 42px; border: 1px solid var(--l); border-radius: 7px; padding: 3px 5px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .d42 .cal > span.fora { border-color: transparent; } .d42 .cal > span.hoje { border: 2px solid #FFB800; } .d42 .cal i { border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: clip; background: var(--mod-f); color: #9D174D; } .d42 .cal i.a { background: #E3ECFD; color: #1D4ED8; } .d42 .cal i.g { background: #EDE7FB; color: #5B21B6; }
+.d42 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 12px; } .d42 .cal > b { text-align: center; color: var(--su); font-size: 12px; } .d42 .cal > span { min-height: 42px; border: 1px solid var(--l); border-radius: 7px; padding: 3px 3px 3px 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .d42 .cal > span.fora { border-color: transparent; } .d42 .cal > span.hoje { border: 2px solid #FFB800; } .d42 .cal i { border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: clip; background: var(--mod-f); color: #9D174D; } .d42 .cal i.a { background: #E3ECFD; color: #1D4ED8; } .d42 .cal i.g { background: #EDE7FB; color: #5B21B6; }
 .d42.cel .cal > span { min-height: 38px; padding: 2px; align-items: center; } .d42.cel .cal i { width: 8px; height: 8px; border-radius: 4px; padding: 0; font-size: 0; background: #BE185D; } .d42.cel .cal i.a { background: #2563EB; } .d42.cel .cal i.g { background: #6D28D9; }
 .d42.cel .so-note, .d42:not(.cel) .so-cel { display: none !important; }
 .d42 h3.sub { margin: 2px 0 -4px; font-size: 14px; font-weight: 700; color: var(--ti); }
@@ -331,6 +331,19 @@ button:disabled { opacity: .55; cursor: default; }
 .d42 .msg { background: var(--fundo); border-radius: 4px 12px 12px 12px; padding: 11px 13px; line-height: 1.45; }
 .d42 .folha { width: 720px; max-width: 100%; margin: 0 auto; flex: 1; min-height: 0; } .d42.cel .folha { flex: none; }
 .d42 .mat > div { min-height: 31px; padding-top: 1px; padding-bottom: 1px; } .d42 .mat > div > span:first-child { font-size: 12px; } .d42 .mat .gru { border-top: 1.5px solid var(--cb); } .d42 .mat > div:first-child { border-top: 0; }
+/* a agenda */
+.d42 .chips { display: flex; flex-wrap: wrap; gap: 7px; } .d42 .chips span { height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--cb); background: #fff; display: flex; align-items: center; font-weight: 600; } .d42 .chips .on { background: #0A2342; border-color: #0A2342; color: #fff; } .d42.cel .chips span { height: 40px; }
+.d42 .qtos { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--l); } .d42 h3 + .qtos, .d42 .qtos:first-child { border-top: 0; } .d42 .qtos > div { flex: 1; min-width: 0; } .d42 .qtos > div small { display: block; } .d42 .qtos > span { display: flex; align-items: center; gap: 4px; } .d42 .qtos > span b { min-width: 42px; text-align: center; font-size: 19px; font-weight: 800; } .d42 .qtos > span i { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--cb); background: #fff; display: flex; align-items: center; justify-content: center; font-size: 19px; font-style: normal; font-weight: 600; } .d42.cel .qtos > span i { width: 44px; height: 44px; }
+.d42 .quad { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--cb); background: #fff; flex: none; display: flex; align-items: center; justify-content: center; } .d42 .quad.on { background: #0F766E; border-color: #0F766E; }
+.d42 .vai { display: flex; align-items: center; gap: 8px; min-height: 38px; border-top: 1px solid var(--l); } .d42 .vai:first-child { border-top: 0; } .d42 .vai span { flex: 1; } .d42 .vai > b { font-size: 15px; white-space: nowrap; }
+.d42 .soma-em { display: flex; flex-direction: column; align-items: flex-end; } .d42 .soma-em b { font-size: 16px; }
+.d42 .meta { display: flex; align-items: baseline; gap: 8px; } .d42 .meta strong { font-size: 24px; font-weight: 800; white-space: nowrap; }
+.d42 .falta.quatro, .d42.cel .falta.quatro { grid-template-columns: 56px minmax(0,1fr) 88px; }
+.d42 .quem > div { padding: 3px 10px; gap: 4px; min-height: 37px; } .d42 .quem > div:first-child { min-height: 44px; line-height: 1.2; } .d42 .quem > div > span:not(:first-child) { text-align: center; } .d42 .quem .et { padding: 0 8px; }
+/* dinheiro nunca quebra de linha */
+.rs { white-space: nowrap; }
+.d42 .nf .cp > .com-or { display: flex; justify-content: space-between; align-items: center; gap: 2px; white-space: nowrap; letter-spacing: -.1px; } .d42 .nf .com-or .or { padding: 0 3px; }
+.d42 .gr .rs { display: inline; font-size: inherit; color: inherit; }
 /* o índice por parte */
 .parte-t { margin: 8px 0 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
 .parte-t small { font-weight: 500; font-size: 13px; color: var(--suave); }
@@ -549,7 +562,7 @@ I.clipe = I.clipe || 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l
 /* ---------------- os 8 ---------------- */
 const R42_CASAS = {
   cri: { n: 'Crianças', s: 'UCADESPA', q: 'CRI', tipo: 'dep', quem: 'crianças', extra: [['escudo', 'Entrada e saída'], ['sol', 'EBF'], ['transferir', 'Mudam de idade']] },
-  moc: { n: 'Mocidade', s: 'UMADESPA', q: 'MOC', tipo: 'dep', quem: 'jovens', extra: [['transferir', 'Mudam de idade']] },
+  moc: { n: 'Mocidade', s: 'UMADESPA', q: 'MOC', tipo: 'dep', quem: 'jovens', extra: [['transferir', 'Mudam de idade', 'r42-moc|idade']] },
   sen: { n: 'Senhoras', s: 'USADESPA', q: 'SEN', tipo: 'dep', quem: 'senhoras', extra: [] },
   hom: { n: 'Homens', s: 'UHADESPA', q: 'HOM', tipo: 'dep', quem: 'homens', extra: [] },
   mis: { n: 'Missões', s: 'SEMIADESPA', q: 'MIS', tipo: 'sec', quem: 'pessoas', extra: [['globo', 'Missionários'], ['coracao', 'Sustento']] },
@@ -617,7 +630,7 @@ function r42Fora(mod, u, titulo, onde, itens, d, o, ...partes) {
 
 /* ---------------- as peças ---------------- */
 const r42N = n => (typeof n === 'number' ? n.toLocaleString('pt-BR') : n);
-const r42R = v => `${v < 0 ? '−' : ''}R$\u00a0${Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const r42R = v => `<span class="rs">${v < 0 ? '−' : ''}R$\u00a0${Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`; // nunca quebra de linha
 const r42G = (cols, ...x) => `<div class="g" style="--cols:${cols}">${x.join('')}</div>`; // as colunas (no celular, uma embaixo da outra)
 const r42Par = (cols, ...x) => `<div class="g par" style="--cols:${cols}">${x.join('')}</div>`; // as que ficam duas a duas no celular (os números)
 const r42Col = (...x) => `<div class="col">${x.join('')}</div>`;
@@ -645,7 +658,7 @@ const r42Cp = (rot, val, ico, o = {}) => `<div class="cp${o.foco ? ' foco' : ''}
 const R42_OR = { cad: ['do cadastro', 'cadeado'], ant: ['do mês anterior', 'relogio'], soma: ['soma', 'mais'], calc: ['pela regra', 'cadeado'], age: ['da agenda', 'calendario'], cai: ['do caixa', 'dinheiro'], dig: ['digita', 'lapis'] };
 const r42Or = (o, curto) => `<i class="or ${o}" title="${R42_OR[o][0]}">${r42Ic(R42_OR[o][1], 11, 'currentColor', 2.4)}${curto ? '' : R42_OR[o][0]}</i>`;
 // o número do relatório: [rótulo, valor, origem, 'r' se for dinheiro]
-const r42Nf = (n, L) => `<div class="nf" style="--n:${n}">${L.map(x => { const fixo = x[2] && x[2] !== 'ant' && x[2] !== 'dig'; return `<div class="cp${fixo ? ' fixo' : ''}"><span>${x[0]}</span><div>${x[2] && x[2] !== 'dig' ? r42Or(x[2], 1) : ''}${x[3] ? r42R(x[1]) : r42N(x[1])}</div></div>`; }).join('')}</div>`;
+const r42Nf = (n, L) => `<div class="nf" style="--n:${n}">${L.map(x => { const fixo = x[2] && x[2] !== 'ant' && x[2] !== 'dig'; const or = x[2] && x[2] !== 'dig' ? r42Or(x[2], 1) : '', din = L.some(y => y[3]); /* na linha do dinheiro a etiqueta vai junto do nome: cabe R$ 12.450,00 */ return `<div class="cp${fixo ? ' fixo' : ''}"><span${din ? ' class="com-or"' : ''}>${x[0]}${din ? or : ''}</span><div>${din ? '' : or}${x[3] ? r42R(x[1]) : r42N(x[1])}</div></div>`; }).join('')}</div>`;
 // os passos: [título, à direita, 'ok' | 'agora' | '']
 const r42Ps = L => L.map((x, i) => `<div class="ps ${x[2] || ''}"><i>${x[2] === 'ok' ? r42Ic('check', 13, '#fff', 3) : i + 1}</i><span>${x[0]}</span>${x[1] ? `<small>${x[1]}</small>` : ''}</div>`).join('');
 const r42Abas = (L, on) => `<div class="abas">${L.map(x => `<span class="${x[0] === on ? 'on' : ''}"${r42Liga(x[2])}>${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span class="n">${x[1]}</span>` : ''}</span>`).join('')}</div>`;
@@ -727,21 +740,21 @@ const r42Entrada = (k, d) => (k === 'jonas' ? r42EntradaArea(d) : k === 'abel' ?
 function r42Duas(k, d) {
   if (k === 'ester') return r42Tela('ester', 'Início', d, { t: 'Senhoras de Recanto', s: 'a senhora é a líder local · 15 senhoras', outra: 'r42-duas|ester2', avisos: { 'Relatórios': 1 } },
     r42Avi('<b>O relatório de abril das Senhoras ainda não começou.</b> O prazo é 10/05. As 15 senhoras e os 7 cultos já vêm prontos.', 'ouro', r42Bt('Começar', 'lapis', 'ouro mini')),
-    r42Nums([['Senhoras', 15, '13 em comunhão'], ['Cultos em abril', 7, r42Dif(7, 7, 'a março')], ['Casas visitadas', 5, r42Dif(5, 4, 'sobre março')], ['Caixa', 'R$ 88,00', 'na conta da igreja']]),
-    r42G('1fr 1fr', r42Car('Próximos dias', '', r42Lin(r42Dia('06', 'hoje'), 'Círculo de oração', '15h, no templo'), r42Lin(r42Dia('08', 'sáb'), 'Chá das mães', '16h · 15 convidadas')), r42Car('Liderança das Senhoras', '', r42Lin(r42Av('EG'), 'Ir. Ester Gomes', 'líder local · a senhora'), r42Lin(r42Av('CS'), 'Ir. Creusa Santos', 'tesoureira local'), r42Lin(r42Sig('–', 1), 'Vice e secretária', 'vagas; não são obrigatórias'))));
+    r42Nums([['Senhoras', 15, '13 em comunhão'], ['Cultos em abril', 7, r42Dif(7, 7, 'a março')], ['Casas visitadas', 5, r42Dif(5, 4, 'sobre março')], ['Caixa', 'R$ 88,00', 'na conta da igreja']]),
+    r42G('1fr 1fr', r42Car('Próximos dias', '', r42Lin(r42Dia('06', 'hoje'), 'Círculo de oração', '15h, no templo'), r42Lin(r42Dia('08', 'sáb'), 'Chá das mães', '16h, no salão')), r42Car('Liderança das Senhoras', '', r42Lin(r42Av('EG'), 'Ir. Ester Gomes', 'líder local · a senhora'), r42Lin(r42Av('CS'), 'Ir. Creusa Santos', 'tesoureira local'), r42Lin(r42Sig('–', 1), 'Vice e secretária', 'vagas; não são obrigatórias'))));
   return r42Tela('ester2', 'Início', d, { t: 'Crianças de Recanto', s: 'a senhora é a vice-líder · 11 crianças', outra: 'r42-duas|ester' },
     r42Avi('O relatório de abril das Crianças <b>já foi enviado</b> em 04/05, pela líder, Ir. Paula Rios.', 'verde'),
-    r42Nums([['Crianças', 11, 'de 0 a 11 anos'], ['Cultos em abril', 4, r42Dif(4, 3, 'sobre março')], ['Visitantes', 2, 'no mês'], ['Caixa', 'R$ 41,50', 'na conta da igreja']]),
+    r42Nums([['Crianças', 11, 'de 0 a 11 anos'], ['Cultos em abril', 4, r42Dif(4, 3, 'sobre março')], ['Visitantes', 2, 'no mês'], ['Caixa', 'R$ 41,50', 'na conta da igreja']]),
     r42G('1fr 1fr', r42Car('Próximos dias', '', r42Lin(r42Dia('09', 'dom'), 'Sala das crianças no culto', '18h · a senhora recebe', r42Lk('Abrir a sala', 'r42-sala|receber')), r42Lin(r42Dia('16', 'dom'), 'Culto das crianças', '9h')), r42Car('Liderança das Crianças', '', r42Lin(r42Av('PR'), 'Ir. Paula Rios', 'líder local'), r42Lin(r42Av('EG'), 'Ir. Ester Gomes', 'vice-líder · a senhora'))));
 }
 
 /* ---------------- o início da página, em cada nível ---------------- */
-const R42_PROX_VN = [['06', 'hoje', 'Círculo de oração', '15h, no templo'], ['08', 'sáb', 'Chá das mães', '16h · 31 confirmadas'], ['11', 'ter', 'Círculo de oração', '15h, no templo'], ['22', 'sáb', 'Congresso da Área 2', '14h, em Monte Sião']];
+const R42_PROX_VN = [['06', 'hoje', 'Círculo de oração', '15h, no templo'], ['08', 'sáb', 'Chá das mães', '16h, no salão'], ['11', 'ter', 'Círculo de oração', '15h, no templo'], ['22', 'sáb', 'Congresso da Área 2', '14h, em Monte Sião']];
 const r42Prox = L => L.map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3])).join('');
 const r42PesVN = () => r42Car('As 46 senhoras', r42Lk('Ver a lista', 'r42-pessoas|lidia'), r42Leg(R42_PES), r42Pilha([['Vila Nova', [38, 6, 2]]], { r: 70 }), '<small>Vem do cadastro de Membros: quem chega, muda ou completa idade entra sozinho.</small>');
 function r42InicioLocal(d) {
   return r42Tela('lidia', 'Início', d, { t: 'Senhoras de Vila Nova', s: 'Paz do Senhor, Ir. Lídia · hoje, quinta, 06/05/2027', avisos: { 'Relatórios': 1 }, dir: r42Bt('Marcar na agenda', 'mais', '', 'r42-agenda|novo') },
-    r42Nums([['Senhoras', 46, '1 a mais que em março'], ['Cultos em abril', 10, r42Dif(10, 9, 'sobre março')], ['Casas visitadas em abril', 14, r42Dif(14, 12, 'sobre março')], ['Caixa', 'R$ 497,60', '1 saída falta validar']]),
+    r42Nums([['Senhoras', 46, '1 a mais que em março'], ['Cultos em abril', 10, r42Dif(10, 9, 'sobre março')], ['Casas visitadas em abril', 14, r42Dif(14, 12, 'sobre março')], ['Caixa', 'R$ 497,60', '1 saída falta validar']]),
     r42G('1.25fr 1fr', r42Col(
       r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Enviar o relatório de abril', 'está pronto; o prazo é 10/05', r42Bt('Abrir', '', 'ouro mini', 'r42-rel|sen')), r42Lin(r42Sig('2', 1), 'Anotar quantas vieram hoje', 'Círculo de oração, 15h', r42Bt('Anotar', '', 'mini', 'r42-agenda|evento')), r42Lin(r42Sig('3', 1), 'Visitar quem está faltando', '3 senhoras não vêm há um mês', r42Bt('Ver', '', 'mini', 'r42-pessoas|lidia'))),
       r42Car('Cultos, mês a mês', '<small>2027</small>', r42Colunas([['janeiro', 7], ['fevereiro', 8], ['março', 9], ['abril', 10]], { h: 110 }))),
@@ -759,7 +772,7 @@ function r42InicioArea(d) {
 function r42InicioGeral(k, d) {
   const pres = k === 'pres';
   return r42Tela(k, 'Início', d, { casa: 'sen', cel: 'Senhoras · a Igreja toda', t: 'Senhoras, a Igreja toda', s: '45 congregações em 4 áreas · líder geral: Ir. Marlene Duarte · hoje, quinta, 06/05/2027', avisos: pres ? {} : { 'Relatórios': 12 }, dir: r42Bt('Levar à reunião', 'imprimir', '', 'r42-reuniao|geral') },
-    r42Nums([['Senhoras', 1552, '1.398 em comunhão'], ['Cultos em março', 405, r42Dif(405, 387, 'sobre fevereiro')], ['Relatórios de abril', '31 de 45', '8 não começaram'], ['Sem líder local', 4, 'em 3 áreas', '#B91C1C'], ['Caixa geral', 'R$ 8.346,20', '3 saídas faltam validar']], 5),
+    r42Nums([['Senhoras', 1552, '1.398 em comunhão'], ['Cultos em março', 405, r42Dif(405, 387, 'sobre fevereiro')], ['Relatórios de abril', '31 de 45', '8 não começaram'], ['Sem líder local', 4, 'em 3 áreas', '#B91C1C'], ['Caixa geral', 'R$ 8.346,20', '3 saídas faltam validar']], 5),
     r42G('1.25fr 1fr', r42Col(
       pres ? r42Car('O que chama a atenção', '', r42Lin(r42Sig('A3', 1), 'A Área 3 fez 2 cultos a menos', '86 em março, 88 em fevereiro', r42Lk('Ver', 'r42-comparar|marlene')), r42Lin(r42Sig('A4', 1), 'A Área 4 cresceu 8 cultos', '109 em março, 101 em fevereiro', r42Lk('Ver', 'r42-comparar|marlene')))
         : r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Confirmar 12 relatórios', 'as áreas já conferiram; o limite é 20/05', r42Bt('Confirmar', '', 'ouro mini', 'r42-conferir|marlene')), r42Lin(r42Sig('2', 1), 'Lembrar 8 congregações', 'não começaram o relatório de abril', r42Bt('Lembrar', '', 'mini', 'r42-cobrar|marlene'))),
@@ -768,9 +781,9 @@ function r42InicioGeral(k, d) {
 }
 function r42InicioTes(d) {
   return r42Tela('neide', 'Início', d, { t: 'Senhoras de Vila Nova', s: 'Paz do Senhor, Ir. Neide · a senhora cuida do caixa', avisos: { 'Caixa': 1 } },
-    r42Nums([['No caixa agora', 'R$ 497,60', 'na conta da igreja'], ['Entrou em abril', 'R$ 240,00', '3 entradas'], ['Saiu em abril', 'R$ 154,40', '2 saídas'], ['Falta validar', 1, 'R$ 58,00, de 24/04']]),
+    r42Nums([['No caixa agora', 'R$ 497,60', 'na conta da igreja'], ['Entrou em abril', 'R$ 240,00', '3 entradas'], ['Saiu em abril', 'R$ 154,40', '2 saídas'], ['Falta validar', 1, 'R$ 58,00, de 24/04']]),
     r42Par('1fr 1fr', r42Bt('Lançar entrada', 'mais', 'ouro cheio', 'r42-lancar|entrada'), r42Bt('Lançar saída', 'saida', 'cheio', 'r42-lancar|saida')),
-    r42G('1.25fr 1fr', r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Uma saída voltou', 'a foto da nota de 17/03 saiu cortada: R$ 31,00', r42Bt('Corrigir', '', 'ouro mini', 'r42-lancar|voltou')), r42Lin(r42Sig('2', 1), 'Fechar a prestação de contas de abril', 'com o relatório, até 10/05', r42Bt('Abrir', '', 'mini', 'r42-contas|neide'))), r42Car('Próximos dias', r42Lk('Agenda', 'r42-agenda|lidia'), r42Prox(R42_PROX_VN.slice(0, 3)))));
+    r42G('1.25fr 1fr', r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Uma saída voltou', 'a foto da nota de 17/03 saiu cortada: R$ 31,00', r42Bt('Corrigir', '', 'ouro mini', 'r42-lancar|voltou')), r42Lin(r42Sig('2', 1), 'Fechar a prestação de contas de abril', 'com o relatório, até 10/05', r42Bt('Abrir', '', 'mini', 'r42-contas|neide'))), r42Car('Próximos dias', r42Lk('Agenda', 'r42-agenda|lidia'), r42Prox(R42_PROX_VN.slice(0, 3)))));
 }
 const r42Inicio = (k, d) => (k === 'edna' ? r42InicioArea(d) : k === 'marlene' || k === 'pres' ? r42InicioGeral(k, d) : k === 'neide' ? r42InicioTes(d) : r42InicioLocal(d));
 
@@ -825,7 +838,7 @@ Object.assign(R42_V, { cri: R42_V.joana, moc: R42_V.lucas, sen: R42_V.lidia, hom
 const R42_REL = {
   cri: { q: [['Congregadas', 34, 'cad'], ['Visitantes', 6, 'age']], tot: 'de 0 a 11 anos, do cadastro', a: [['Casas visitadas', 3, 'age'], ['Crianças evangelizadas', 12, 'age'], ['Orações normais', 4, 'age'], ['Extras', 1, 'age']], ev: [5, 0, 0], it: [1, 0, 0], d: [6, 10, 40, 0, 0, '50% do total', 50], hoje: 'terça, 04/05/2027' },
   moc: { q: [['Em comunhão', 31, 'cad'], ['Sem comunhão', 2, 'cad'], ['Congregados', 7, 'cad'], ['Total do local', 40, 'soma']], a: [['Casas visitadas', 9, 'age'], ['Jovens evangelizados', 15, 'age'], ['Orações normais', 4, 'age'], ['Extras', 2, 'age']], ev: [6, 1, 0], it: [2, 1, 0], d: [14, 10, 60, 0, 80, '25% do total', 70], hoje: 'domingo, 02/05/2027' },
-  sen: { q: [['Em comunhão', 38, 'cad'], ['Sem comunhão', 2, 'cad'], ['Congregadas', 6, 'cad'], ['Total do local', 46, 'soma'], ['Matriculadas', 30, 'ant'], ['Não matric.', 16, 'soma']], a: [['Casas visitadas', 14, 'age'], ['Tarde de louvor', 1, 'age'], ['Orações normais', 8, 'age'], ['Extras', 1, 'age']], ev: [10, 1, 0], it: [1, 1, 0], d: [12, 10, 60, 0, 60, 'R$ 5,00 por contribuinte', 60], hoje: 'quinta, 06/05/2027', so: ['Matriculadas', '30, como em março'] },
+  sen: { q: [['Em comunhão', 38, 'cad'], ['Sem comunhão', 2, 'cad'], ['Congregadas', 6, 'cad'], ['Total do local', 46, 'soma'], ['Matriculadas', 30, 'ant'], ['Não matric.', 16, 'soma']], a: [['Casas visitadas', 14, 'age'], ['Tarde de louvor', 1, 'age'], ['Orações normais', 8, 'age'], ['Extras', 1, 'age']], ev: [10, 1, 0], it: [1, 1, 0], d: [12, 10, 60, 0, 60, 'R$ 5,00 por contribuinte', 60], hoje: 'quinta, 06/05/2027', so: ['Matriculadas', '30, como em março'] },
   hom: { q: [['Em comunhão', 21, 'cad'], ['Sem comunhão', 1, 'cad'], ['Congregados', 5, 'cad'], ['Total do local', 27, 'soma'], ['Matriculados', 18, 'ant'], ['Não matric.', 9, 'soma']], a: [['Casas visitadas', 4, 'age'], ['Tarde de louvor', 0, 'age'], ['Orações normais', 4, 'age'], ['Extras', 1, 'age']], ev: [5, 1, 0], it: [0, 1, 0], d: [12, 10, 40, 0, 0, '50% do total', 80], hoje: 'sábado, 08/05/2027', so: ['Matriculados', '18, como em março'] }
 };
 const r42Din = x => { const [c, m, o, k, u, regra, g] = x.d, mens = c * m, tot = mens + o + k + u; return { c, m, o, k, u, regra, g, mens, tot, loc: tot - g }; };
@@ -862,7 +875,7 @@ function r42Enviar(k, d) {
   }
   const cor = k === 'corr';
   const passos = cor ? r42Ps(R42_PASSOS(2, ['06/05, às 15h42', '08/05, Ir. Edna'])) : r42Ps(R42_PASSOS(1, ['06/05, às 15h42']));
-  const hist = [['Abril', cor ? r42Et('na Geral', 'roxo') : r42Et('na área', 'azul'), 10, 14, 2, 'R$ 240,00'], ['Março', r42Et('aceito', 'verde'), 9, 12, 3, 'R$ 225,00'], ['Fevereiro', r42Et('aceito', 'verde'), 8, 10, 1, 'R$ 210,00'], ['Janeiro', r42Et('aceito', 'verde'), 7, 9, 2, 'R$ 200,00']];
+  const hist = [['Abril', cor ? r42Et('na Geral', 'roxo') : r42Et('na área', 'azul'), 10, 14, 2, 'R$ 240,00'], ['Março', r42Et('aceito', 'verde'), 9, 12, 3, 'R$ 225,00'], ['Fevereiro', r42Et('aceito', 'verde'), 8, 10, 1, 'R$ 210,00'], ['Janeiro', r42Et('aceito', 'verde'), 7, 9, 2, 'R$ 200,00']];
   return r42Tela('lidia', 'Relatórios', d, { t: 'Os relatórios das Senhoras de Vila Nova', s: cor ? 'hoje, sábado, 08/05/2027' : 'hoje, quinta, 06/05/2027', dir: r42Bt('Imprimir', 'imprimir', '', 'r42-papel|lidia') },
     cor ? r42Avi('<b>A área corrigiu um número.</b> Casas visitadas: era 14, ficou 12. O motivo da Ir. Edna: “2 foram com as irmãs de Cidade Jardim e já estão no relatório de lá”.', 'ouro', r42Bt('Está bem', 'check', 'mini')) : r42Avi('<b>Relatório de abril enviado.</b> A Ir. Edna, líder da Área 2, já pode conferir. A senhora não precisa fazer mais nada.', 'verde'),
     r42G('1fr 1.5fr', r42Car('Onde está o de abril', '', `<div>${passos}</div>`), r42Car('Os meses', '', r42Tab(d, 'minmax(0,1fr) 100px 60px 60px 80px 90px', ['Mês', 'Situação', 'Cultos', 'Casas', 'Integração', 'Dinheiro'], hist.map((x, i) => (cor && i === 0 ? [x[0], x[1], x[2], '<s>14</s> <b>12</b>', x[4], x[5]] : x)), l => [`${l[2]} cultos · ${l[3]} casas · ${l[5]}`, l[1]], { larga: 1 }))));
@@ -879,7 +892,7 @@ function r42Conferir(k, d) {
     const rel = r42Car('Cidade Jardim · abril', r42Et('enviado em 03/05', 'azul'), r42Le('Quantos são', cel ? 3 : 6, [['Em comunhão', 52], ['Sem comunhão', 1], ['Congreg.', 4], ['Total', 57], ['Matricul.', 41], ['Não matric.', 16]]),
       r42Le('Ações', 4, [['Casas visitadas', cor ? '<s>21</s> <span class="cor">12</span>' : '<span class="cor">21</span>', 'março: 12'], ['Tarde de louvor', 2, 'março: 2'], ['Orações normais', 9, 'março: 9'], ['Extras', 3, 'março: 4']]),
       r42Le('Cultos, eventos e integração', 6, [['Local', 14], ['Área', 1], ['Geral', 0], ['Conversão', 2], ['Reconcil.', 0], ['Outra igreja', 1]]),
-      r42Le('Dinheiro do mês', 5, [['Contrib.', 16], ['Mensalid.', 'R$ 160,00'], ['Ofertas', 'R$ 140,00'], ['Para a Geral', 'R$ 80,00'], ['No local', 'R$ 220,00']], '<small>total R$ 300,00</small>'));
+      r42Le('Dinheiro do mês', 3, [['Contrib.', 16], ['Mensalid.', 'R$ 160,00'], ['Ofertas', 'R$ 140,00'], ['Para a Geral', 'R$ 80,00'], ['No local', 'R$ 220,00']], '<small>total R$ 300,00</small>'));
     const lado = cor ? r42Car('A sua correção', r42Et('até 15/05', 'ouro'), r42Cp('Casas visitadas (era 21)', '12'), r42Cp('O motivo', '9 foram de Vila Nova e já estão no relatório de lá', '', { area: 1, foco: 1 }), r42Bt('Guardar a correção', 'check', 'ouro cheio'), r42Bt('Desfazer', '', 'cheio', 'r42-conferir|edna'), '<small>O local e a Geral do departamento veem o que mudou e o motivo.</small>')
       : r42Col(r42Avi('<b>Casas visitadas quase dobraram:</b> 21 em abril, 12 em março. O sistema só avisa; quem decide é a senhora.', 'ouro'), r42Bt('Está certo', 'check', 'ouro cheio'), r42Bt('Corrigir', 'lapis', 'cheio', 'r42-conferir|corrige'), r42Lk('Ligar para a Ir. Ana Rocha'));
     return r42Tela('edna', 'Relatórios', d, { cel: cel && cor ? 'Cidade Jardim' : undefined, volta: cel && cor, avisos: { 'Relatórios': 6 }, t: 'Conferir os relatórios de abril', s: 'a área confere e pode corrigir até 15/05; não precisa esperar o prazo do local' }, cor && cel ? '' : r42Abas([['Para conferir', 6, 'r42-conferir|edna'], ['Quem falta', 5, 'r42-cobrar|edna'], ['Já seguiram', 1]], 'Para conferir'), `<div class="g" style="--cols:250px minmax(0,1fr) 220px">${cor && cel ? '' : fila}${rel}${lado}</div>`);
@@ -890,13 +903,13 @@ function r42Conferir(k, d) {
     return r42Tela('marlene', 'Relatórios', d, { avisos: { 'Relatórios': 12 }, t: 'Confirmar os relatórios de abril', s: 'as áreas já conferiram estes 12; a Geral confirma ou corrige até 20/05', dir: r42Bt('Confirmar os 10 sem aviso', 'check', cel ? 'cheio' : '') }, r42Abas([['Para confirmar', 12], ['Nas áreas', 6], ['Quem falta', 14, 'r42-cobrar|marlene'], ['Já seguiram', 13]], 'Para confirmar'),
       r42G('1fr 1.25fr', r42Fila('Chegaram à Geral', 12, L.map(x => [x[0], x[2] ? x[1] : `${x[1]} · sem mudança`, x[2] ? r42Et('olhe', 'ouro') : r42Ic('seta', 15, '#5F6673')]), 0),
         r42Col(r42Car('Campo Belo · o que aconteceu', r42Et('na Geral', 'roxo'), `<div>${acon([['Enviou o relatório', 'Ir. Nair Lopes, líder local · 03/05, 19h40'], ['Conferiu, sem mudar nada', 'Ir. Míriam Lopes, Área 3 · 05/05, 08h15']])}</div>`, r42Avi('<b>Cultos caíram de 9 para 4.</b> A Ir. Nair escreveu: “o templo ficou em obra duas semanas”.', 'ouro'), r42Par('1.4fr 1fr', r42Bt('Confirmar', 'check', 'ouro cheio'), r42Bt('Corrigir', 'lapis', 'cheio')), '<small>O que a senhora não confirmar até 20/05 segue assim mesmo à Secretaria Geral.</small>'),
-          r42Car('O relatório', r42Lk('Abrir inteiro'), r42Le('Quantos são', 4, [['Em comunhão', 22], ['Sem comunhão', 1], ['Congregadas', 3], ['Total', 26]]), r42Le('O mês', 4, [['Cultos', '<span class="cor">4</span>', 'março: 9'], ['Casas visitadas', 3, 'março: 8'], ['Integração', 0, 'março: 1'], ['Dinheiro', 'R$ 90,00', 'março: R$ 110,00']])))));
+          r42Car('O relatório', r42Lk('Abrir inteiro'), r42Le('Quantos são', 4, [['Em comunhão', 22], ['Sem comunhão', 1], ['Congregadas', 3], ['Total', 26]]), r42Le('O mês', 4, [['Cultos', '<span class="cor">4</span>', 'março: 9'], ['Casas visitadas', 3, 'março: 8'], ['Integração', 0, 'março: 1'], ['Dinheiro', 'R$ 90,00', 'março: R$ 110,00']])))));
   }
   const Q = [['Mocidade · Betel', 'sem mudança', 0], ['Mocidade · Jardim Ipê', 'sem mudança', 0], ['Mocidade · Monte Sião', '1 correção da área', 0], ['Mocidade · Campo Belo', 'sem mudança', 0], ['Crianças · Rio Claro', 'sem mudança', 0], ['Crianças · Sede', 'sem mudança', 0], ['Crianças · Santa Luzia', 'sem mudança', 0], ['Senhoras · Nova Aliança', 'sem mudança', 0], ['Senhoras · Sede', 'sem mudança', 0], ['Homens · Porto Seguro', 'visitas: 30, eram 4', 1]];
   const certo = (a, b) => `<div class="certo">${r42Ic('check', 17, '#166534', 2.6)}<span><b>${a}</b> ${b}</span></div>`;
   return r42Tela('sg', 'Relatórios do mês', d, { avisos: { 'Relatórios do mês': 18 }, t: 'A conferência simples · abril', s: 'as lideranças gerais já confirmaram; a Secretaria Geral confere até 25/05', dir: r42Bt('Aceitar os 17 sem aviso', 'check', cel ? 'cheio' : '') }, r42Abas([['Para aceitar', 18], ['No caminho', 183], ['Quem falta', 135, 'r42-cobrar|sg'], ['Aceitos', 24]], 'Para aceitar'),
     r42G('1fr 1.25fr', r42Fila('Os 8 departamentos e secretarias', 18, Q.map(x => [x[0], x[1], x[2] ? r42Et('olhe', 'ouro') : r42Et('pronto', 'verde')]), 2, 'e mais 8: Missões 3, Ação da Fé 1, Escola Bíblica 4'),
-      r42Col(r42Car('Mocidade de Monte Sião', r42Et('na Secretaria Geral', 'roxo'), certo('O dinheiro, pela regra:', 'R$ 395,00 no mês; 25% (R$ 98,75) para a Geral'), certo('As entradas', 'estão no caixa, cada uma com a foto'), certo('Nenhum número fora do comum', 'perto de março'), certo('1 correção da área,', 'com o motivo; a Geral do departamento confirmou'),
+      r42Col(r42Car('Mocidade de Monte Sião', r42Et('na Secretaria Geral', 'roxo'), certo('O dinheiro, pela regra:', 'R$ 395,00 no mês; 25% (R$ 98,75) para a Geral'), certo('As entradas', 'estão no caixa, cada uma com a foto'), certo('Nenhum número fora do comum', 'perto de março'), certo('1 correção da área,', 'com o motivo; a Geral do departamento confirmou'),
         `<div class="bts">${r42Bt('Aceitar e travar', 'cadeado', 'ouro')}${r42Bt('Corrigir', 'lapis')}${r42Bt('Devolver à Geral', 'voltar', 'verm')}</div>`, '<small>Aceito, ninguém muda mais. Corrigir pede o motivo, e trava. Devolver: com o motivo, 3 dias à Geral do departamento.</small>'),
         r42Car('O relatório', r42Lk('Abrir inteiro'), r42Le('Quantos são', 4, [['Em comunhão', 41], ['Sem comunhão', 2], ['Congregados', 9], ['Total', 52]]), r42Le('O mês', 4, [['Cultos', 11, 'março: 10'], ['Casas visitadas', '<s>16</s> <span class="cor">14</span>', 'março: 13'], ['Evangelizados', 22, 'março: 18'], ['Integração', 2, 'março: 2']])))));
 }
@@ -925,7 +938,7 @@ function r42Papel(k, d) {
   const bt = `<span class="so-note">${r42Bt('Guardar em PDF', 'doc')}</span>${r42Bt('Imprimir', 'imprimir', 'ouro')}`;
   if (k === 'lidia') {
     const x = R42_REL.sen, D = r42Din(x);
-    return r42Tela('lidia', 'Relatórios', d, { t: 'O relatório de abril, no papel', s: 'uma folha só; sai igual ao que está no sistema', dir: bt }, `<div class="papel folha">${cab('Relatório mensal das Senhoras (USADESPA)', 'Congregação Vila Nova · Área 2 · abril de 2027')}${r42Le('Quantas são', 6, x.q.map(y => y.slice(0, 2)))}${r42Le('Ações', 4, x.a.map(y => y.slice(0, 2)))}${r42Le('Cultos e eventos · integração', 6, [['Local', 10], ['Área', 1], ['Geral', 0], ['Conversão', 1], ['Reconciliação', 1], ['De outra igreja', 0]])}${r42Le('Dinheiro do mês', 5, [['Mensalidades (12)', r42R(D.mens)], ['Ofertas de culto', r42R(D.o)], ['Campanhas', r42R(D.k)], ['Outros', r42R(D.u)], ['Total', r42R(D.tot)]])}<div>Vai para a Geral: <b>${r42R(D.g)}</b> (R$ 5,00 por contribuinte). Fica no local: <b>${r42R(D.loc)}</b>, na conta da igreja.</div>${ass([['Ir. Lídia Campos', 'líder local'], ['Ir. Neide Amaral', 'tesoureira local'], ['Pr. Abel Nogueira', 'dirigente']])}</div>`);
+    return r42Tela('lidia', 'Relatórios', d, { t: 'O relatório de abril, no papel', s: 'uma folha só; sai igual ao que está no sistema', dir: bt }, `<div class="papel folha">${cab('Relatório mensal das Senhoras (USADESPA)', 'Congregação Vila Nova · Área 2 · abril de 2027')}${r42Le('Quantas são', 6, x.q.map(y => y.slice(0, 2)))}${r42Le('Ações', 4, x.a.map(y => y.slice(0, 2)))}${r42Le('Cultos e eventos · integração', 6, [['Local', 10], ['Área', 1], ['Geral', 0], ['Conversão', 1], ['Reconciliação', 1], ['De outra igreja', 0]])}${r42Le('Dinheiro do mês', 5, [['Mensalidades (12)', r42R(D.mens)], ['Ofertas de culto', r42R(D.o)], ['Campanhas', r42R(D.k)], ['Outros', r42R(D.u)], ['Total', r42R(D.tot)]])}<div>Vai para a Geral: <b>${r42R(D.g)}</b> (R$ 5,00 por contribuinte). Fica no local: <b>${r42R(D.loc)}</b>, na conta da igreja.</div>${ass([['Ir. Lídia Campos', 'líder local'], ['Ir. Neide Amaral', 'tesoureira local'], ['Pr. Abel Nogueira', 'dirigente']])}</div>`);
   }
   const T = R42_AREAS.map(x => [x[0], x[1], x[2] + x[3] + x[4], x[8], x[9], x[10], R42_INT[x[0]]]), s = i => r42Soma(T, i), linha = x => [x[0], x[1], x[2], x[3], r42Dif(x[3], x[4]), x[5], x[6]], tot = ['A Igreja toda', s(1), s(2), s(3), s(4), s(5), s(6)];
   const tab = `<div class="tab n larga" style="--cols:minmax(0,1.3fr) repeat(6,minmax(0,1fr))"><div>${['Área', 'Congreg.', 'Senhoras', 'Cultos', 'Sobre fev.', 'Casas', 'Integração'].map(x => `<span>${x}</span>`).join('')}</div>${[...T, tot].map((x, i) => `<div class="${i === T.length ? 'tot' : ''}">${linha(x).map(y => `<span>${r42N(y)}</span>`).join('')}</div>`).join('')}</div>`;
@@ -941,11 +954,11 @@ const R42_CAMPOS = [ // [grupo, campo, crianças, mocidade, senhoras, homens]
   ['Dinheiro', 'Contribuintes', 'cai', 'cai', 'cai', 'cai'], ['', 'Mensalidades; vai para a Geral; fica no local', 'calc', 'calc', 'calc', 'calc'], ['', 'Ofertas de culto, campanhas e outros', 'cai', 'cai', 'cai', 'cai']
 ];
 function r42Campos(k, d) {
-  const cel = ehCel(d), abas = r42Abas([['O que cada um pede', '', 'r42-campos|sg'], ['Mensalidade, divisão e prazos', '', 'r42-campos|regra']], k === 'sg' ? 'O que cada um pede' : 'Mensalidade, divisão e prazos');
+  const cel = ehCel(d), abas = r42Abas([['O que cada um pede', '', 'r42-campos|sg'], ['Mensalidade, divisão e prazos', '', 'r42-campos|regra'], ['Quem pode o quê', '', 'r42-quem|sg']], k === 'sg' ? 'O que cada um pede' : 'Mensalidade, divisão e prazos');
   if (k === 'regra') {
-    const L = [['cri', 'R$ 10,00', '50% do total', 100], ['moc', 'R$ 10,00', '25% do total', 50], ['sen', 'R$ 10,00', 'R$ 5,00 por contribuinte', 60], ['hom', 'R$ 10,00', '50% do total', 100]];
+    const L = [['cri', 'R$ 10,00', '50% do total', 100], ['moc', 'R$ 10,00', '25% do total', 50], ['sen', 'R$ 10,00', 'R$ 5,00 por contribuinte', 60], ['hom', 'R$ 10,00', '50% do total', 100]];
     return r42Tela('sg', 'Campos e prazos', d, { t: 'Mensalidade, divisão e prazos', s: 'a conta é do sistema: ninguém digita a parte da Geral nem a do local' }, abas,
-      r42G('1.6fr 1fr', r42Tab(d, '34px 84px 76px minmax(0,1fr) 160px 46px', ['', 'Departamento', 'Mensalidade', 'Vai para a Geral', 'Exemplo: R$ 200,00', ''], L.map(x => [r42Sig(x[0]), `<b>${R42_CASAS[x[0]].n}</b>`, x[1], x[2], `${r42R(x[3])} · ${r42R(200 - x[3])}`, r42Lk('Mudar')]), (l, i) => [`<b>${R42_CASAS[L[i][0]].n}</b> · mensalidade ${l[2]}<br>para a Geral: ${l[3]}`, l[5]], { larga: 1 }),
+      r42G('1.6fr 1fr', r42Tab(d, '34px 84px 92px minmax(0,1fr) 160px 46px', ['', 'Departamento', 'Mensalidade', 'Vai para a Geral', 'Exemplo: R$ 200,00', ''], L.map(x => [r42Sig(x[0]), `<b>${R42_CASAS[x[0]].n}</b>`, x[1], x[2], `${r42R(x[3])} · ${r42R(200 - x[3])}`, r42Lk('Mudar')]), (l, i) => [`<b>${R42_CASAS[L[i][0]].n}</b> · mensalidade ${l[2]}<br>para a Geral: ${l[3]}`, l[5]], { larga: 1 }),
         r42Car('Os prazos, no mês seguinte', r42Lk('Mudar'), ...[['10', 'O local envia'], ['15', 'A área confere'], ['20', 'A Geral confirma'], ['25', 'A Secretaria Geral aceita']].map(x => r42Lin(r42Dia(x[0], 'dia'), x[1], '')))),
       r42Avi('Mudou a divisão? Vale a partir do mês seguinte; os meses aceitos não mudam. O exemplo das Senhoras é com 12 contribuintes.'));
   }
@@ -956,10 +969,129 @@ function r42Campos(k, d) {
   return r42Tela('sg', 'Campos e prazos', d, { t: 'O que cada relatório pede', s: 'os 4 departamentos lado a lado, e de onde vem cada número', dir: r42Bt('Campo novo', 'mais', 'ouro') }, abas, leg, mat);
 }
 
+/* ---------------- PARTE 4: A AGENDA E AS AÇÕES ---------------- */
+// maio de 2027 começa no sábado; ev = { dia: [[nome, '' | 'a' (da área) | 'g' (da Geral)]] }
+function r42Mes(ev, hoje = 6) {
+  const c = []; for (let i = 0; i < 6; i++) c.push('<span class="fora"></span>');
+  for (let n = 1; n <= 31; n++) c.push(`<span class="${n === hoje ? 'hoje' : ''}"><b>${n}</b>${(ev[n] || []).map(x => `<i class="${x[1] || ''}" title="${x[0]}">${x[0]}</i>`).join('')}</span>`);
+  return `<div class="cal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(x => `<b>${x}</b>`).join('')}${c.join('')}</div>`;
+}
+const R42_MAIO = { 8: [['Chá']], 12: [['Visitas']], 15: [['Reunião', 'a']], 22: [['Congresso', 'a']], 29: [['Louvor']] };
+[4, 6, 11, 13, 18, 20, 25, 27].forEach(n => { R42_MAIO[n] = [['Oração']]; });
+const r42AbasAg = on => r42Abas([['O mês', '', 'r42-agenda|lidia'], ['Campanhas', 3, 'r42-campanha|lidia'], ['O que já foi feito', '', 'r42-soma|lidia']], on);
+const R42_TIPOS = ['Círculo de oração', 'Tarde de louvor', 'Culto especial', 'Palestra', 'Reunião', 'Visitas', 'Evangelismo', 'Outro'];
+const r42Chips = (L, on) => `<div class="chips">${L.map(x => `<span class="${x === on ? 'on' : ''}">${x}</span>`).join('')}</div>`;
+// o número com os botões grandes de menos e mais
+const r42Mais = (rot, v, nota) => `<div class="qtos"><div><b>${rot}</b>${nota ? `<small>${nota}</small>` : ''}</div><span><i>−</i><b>${v}</b><i>+</i></span></div>`;
+// as 12 da Área 2 em maio: quantos cultos e reuniões cada uma já marcou
+const R42_MAIO_A2 = [['Vila Nova', 10], ['Cidade Jardim', 14], ['Bela Vista', 0], ['Jardim Ipê', 10], ['Monte Sião', 12], ['Nova Esperança', 9], ['Boas Novas', 8], ['Monte Carmelo', 10], ['Vale da Bênção', 0], ['Santa Rita', 9], ['Parque Verde', 11], ['Recanto', 8]];
+const R42_VAO = [['Área 1', 86, 10], ['Área 2', 112, 11], ['Área 3', 74, 8], ['Área 4', 103, 9]]; // o Encontro geral: [área, quantas vão, quantas congregações responderam]
+function r42Agenda(k, d) {
+  const cel = ehCel(d), ok = t => `<div class="certo">${r42Ic('check', 17, '#166534', 2.6)}<span>${t}</span></div>`;
+  if (k === 'edna') return r42Tela('edna', 'Agenda e ações', d, { t: 'A agenda das Senhoras na Área 2', s: 'maio de 2027 · o que é da área e o que cada congregação marcou', dir: r42Bt('Marcar na área', 'mais', 'ouro') },
+    r42G('1fr 1.2fr', r42Col(r42Car('Da área', '', r42Lin(r42Dia('15', 'sáb'), 'Reunião das líderes', '9h, em Cidade Jardim'), r42Lin(r42Dia('22', 'sáb'), 'Congresso da Área 2', '14h, em Monte Sião'), `<div class="le"><p><span>Vão ao Congresso</span><b>148</b></p>${r42Prog(9, 12)}<small>9 das 12 congregações já disseram quantas vão</small></div>`, r42Bt('Lembrar as 3 que faltam', 'sino', 'cheio')), r42Car('Da Igreja toda', '', r42Lin(r42Dia('12', 'jun'), 'Encontro geral das Senhoras', '9h, na Sede · da Área 2 vão 112'))),
+      r42Col(r42Car('O que as 12 já marcaram em maio', `<b>${r42Soma(R42_MAIO_A2, 1)}</b> <small>cultos e visitas</small>`, r42Barras(R42_MAIO_A2, { r: 118, dif: 0 })), r42Avi('<b>Bela Vista e Vale da Bênção</b> não marcaram nada: estão sem líder.', 'ouro', r42Bt('Ver', '', 'mini', 'r42-lideres|vago')))));
+  if (k === 'marlene') {
+    const A = [['22', 'mai', 'Congresso da Área 2', 'em Monte Sião', 'a'], ['12', 'jun', 'Encontro geral das Senhoras', 'na Sede', 'g'], ['19', 'jun', 'Congresso da Área 1', 'em Ponte Nova', 'a'], ['26', 'jun', 'Congresso da Área 3', 'em Rio Claro', 'a'], ['03', 'jul', 'Congresso da Área 4', 'em Betel', 'a'], ['07', 'ago', 'Reunião geral das líderes', 'na Sede', 'g'], ['09', 'out', 'Congresso geral das Senhoras', 'na Sede', 'g']];
+    const v = r42Soma(R42_VAO, 1), q = r42Soma(R42_VAO, 2);
+    return r42Tela('marlene', 'Agenda e ações', d, { t: 'A agenda das Senhoras, a Igreja toda', s: 'o que é da Geral e das áreas em 2027', dir: r42Bt('Marcar para todas', 'mais', 'ouro') },
+      r42Abas([['O ano', A.length], ['Campanhas', 2, 'r42-campanha|marlene']], 'O ano'),
+      r42G('1.1fr 1fr', r42Car('O que vem', '', ...A.map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3], r42Et(x[4] === 'g' ? 'da Geral' : 'da área', x[4] === 'g' ? 'roxo' : 'azul')))),
+        r42Col(r42Car('Encontro geral de 12/06: quantas vão', `<b>${v}</b>`, r42Barras(R42_VAO.map(x => x.slice(0, 2)), { r: 56, dif: 0 }), `<small>${q} das 45 congregações já responderam. Cada líder local diz só o número, sem lista de nomes.</small>`, r42Bt(`Lembrar as ${45 - q} que faltam`, 'sino', 'cheio')),
+          r42Avi('O que a Geral marca aparece na agenda das 45, em roxo. O que a área marca aparece nas congregações dela, em azul.'))));
+  }
+  if (k === 'novo') return r42Tela('lidia', 'Agenda e ações', d, { volta: cel, cel: cel ? 'Marcar na agenda' : undefined, t: 'Marcar na agenda', s: 'Senhoras de Vila Nova' }, r42G('1.5fr 1fr',
+    r42Car('O que é', '', r42Chips(R42_TIPOS, 'Tarde de louvor'), r42Cp('O nome (pode deixar assim)', 'Tarde de louvor'), r42Par('1.3fr 1fr', r42Cp('O dia', cel ? '29/05/2027' : 'sábado, 29/05/2027', 'calendario'), r42Cp('A hora', '16h00', 'relogio')), r42Par('1.3fr 1fr', r42Cp('Onde', 'No templo', 'setaBaixo'), r42Cp('Repete?', 'Não', 'setaBaixo')), r42Cp('Quem cuida', 'Ir. Rosana Prado, vice-líder', 'busca'), r42Cp('Recado (opcional)', 'Convidar as irmãs de Recanto.', '', { area: 1 })),
+    r42Col(r42Car('O sistema já faz', '', ok('<b>O templo está livre</b> no dia 29, às 16h.'), ok('<b>Aparece na agenda da congregação.</b> O dirigente, Pr. Abel, vê.'), ok('<b>Conta no relatório de maio</b> como “Tarde de louvor”, depois que acontecer.')), r42Par('1fr 1.4fr', r42Bt('Cancelar', '', 'cheio', 'r42-agenda|lidia'), r42Bt('Marcar', 'check', 'ouro cheio', 'r42-agenda|lidia')))));
+  if (k === 'evento') {
+    const N = [['Aparecida Lemos', 1], ['Benedita Farias', 1], ['Cláudia Mota', 0], ['Dalva Pires', 0], ['Fátima Bento', 1], ['Helena Couto', 1]];
+    return r42Tela('lidia', 'Agenda e ações', d, { volta: cel, cel: cel ? 'Como foi?' : undefined, t: 'Como foi o Círculo de oração?', s: 'quinta, 06/05/2027, 15h, no templo', dir: cel ? '' : r42Bt('Não aconteceu', 'fechar') }, r42G('1.2fr 1fr',
+      r42Col(r42Car('Quantas pessoas', '', r42Mais('Vieram', 27, 'das 46 senhoras'), r42Mais('Visitantes', 2)), r42Car('Alguém para a integração?', '', r42Mais('Conversão', 0), r42Mais('Reconciliação', 0), r42Mais('De outra igreja', 0)),
+        r42Par('1fr 1.5fr', r42Bt(cel ? 'Não aconteceu' : 'Depois', '', 'cheio', 'r42-agenda|lidia'), r42Bt('Guardar', 'check', 'ouro cheio', 'r42-agenda|lidia'))),
+      r42Col(r42Car('Marcar quem veio', '<small>só se quiser</small>', ...N.map(x => r42Lin(`<i class="quad ${x[1] ? 'on' : ''}">${x[1] ? r42Ic('check', 13, '#fff', 3) : ''}</i>`, x[0])), r42Lk('Ver as 46'), '<small>Quem marca os nomes ganha o aviso de quem não tem vindo.</small>'),
+        r42Avi('Teve oferta? Quem lança é a tesoureira, a Ir. Neide, no caixa.'))));
+  }
+  return r42Tela('lidia', 'Agenda e ações', d, { t: 'A agenda das Senhoras de Vila Nova', s: 'maio de 2027', dir: r42Bt('Marcar', 'mais', 'ouro', 'r42-agenda|novo') }, r42AbasAg('O mês'), r42G('1.55fr 1fr',
+    r42Col(...(cel ? [r42Hoje()] : []), r42Car('Maio de 2027', `<span style="display:inline-flex;gap:14px">${r42Lk('‹ abril')}${r42Lk('junho ›')}</span>`, r42Mes(R42_MAIO), r42Leg([['daqui', '#BE185D'], ['da área', '#2563EB'], ['da Geral', '#6D28D9']]))),
+    r42Col(...(cel ? [] : [r42Hoje()]), r42Car('Próximos', '', r42Lin(r42Dia('08', 'sáb'), 'Chá das mães', '16h, no salão · cuida: Ir. Rosana'), r42Lin(r42Dia('12', 'qua'), 'Visitas às 3 que não têm vindo', 'Dalva, Elza e Gilda'), r42Lin(r42Dia('15', 'sáb'), 'Reunião das líderes', '9h, em Cidade Jardim', r42Et('da área', 'azul')), r42Lin(r42Dia('22', 'sáb'), 'Congresso da Área 2', '14h, em Monte Sião', r42Et('da área', 'azul')), r42Bt('Dizer quantas vão ao Congresso', 'pessoas', 'cheio')))));
+}
+const r42Hoje = () => r42Car('Hoje', '', r42Lin(r42Dia('15h', 'hoje'), 'Círculo de oração', 'no templo', r42Bt('Como foi?', '', 'ouro mini', 'r42-agenda|evento')));
+
+/* ---------------- da agenda ao relatório ---------------- */
+const R42_ABRIL = [ // [dias, o quê, vezes, pessoas (média), o nome no relatório, quanto soma]
+  ['01, 06, 08, 13, 15, 20, 27 e 29/04', 'Círculo de oração', 8, 24, 'Orações normais', 8], ['17/04', 'Tarde de louvor', 1, 39, 'Tarde de louvor', 1], ['24/04', 'Palestra: saúde da mulher', 1, 35, 'Extras', 1], ['07, 14 e 28/04', 'Visitas', 3, '', 'Casas visitadas', 14], ['10/04', 'Encontro da Área 2', 1, 18, 'Eventos da área', 1]
+];
+if (R42_ABRIL.slice(0, 3).reduce((s, x) => s + x[5], 0) !== R42_REL.sen.ev[0] || R42_ABRIL[3][5] !== R42_REL.sen.a[0][1]) throw new Error('a agenda de abril não fecha com o relatório');
+function r42SomaMes(k, d) {
+  const cai = (n, v) => `<div class="vai"><span>${n}</span><b>${v}</b></div>`;
+  const jan = k === 'varios' ? r42Jan(470, '<h2>Pôr o mês de uma vez</h2>', '<div>Não anotou no dia? Diga só quantas vezes aconteceu em abril.</div>', `<div>${r42Mais('Círculo de oração', 8)}${r42Mais('Tarde de louvor', 1)}${r42Mais('Palestra ou culto especial', 1)}${r42Mais('Casas visitadas', 14)}</div>`, `<div class="bts">${r42Bt('Fechar', '', '', 'r42-soma|lidia')}${r42Bt('Guardar', 'check', 'ouro', 'r42-soma|lidia')}</div>`) : '';
+  return r42Tela('lidia', 'Agenda e ações', d, { sobre: jan, t: 'O que foi feito em abril', s: 'o que foi anotado já entra no relatório; ninguém conta de novo', dir: r42Bt('Pôr de uma vez', 'mais', '', 'r42-soma|varios') }, r42AbasAg('O que já foi feito'), r42G('1.7fr 1fr',
+    r42Col(r42Car('Anotado na agenda', '<small>abril de 2027</small>', ...R42_ABRIL.map(x => r42Lin(r42Sig(`${x[2]}×`, 1), x[1], `${x[0]}${x[3] ? ` · ${x[2] > 1 ? 'em média ' : ''}${x[3]} irmãs` : ''}`, `<span class="soma-em"><small>${x[4]}</small><b>${x[5]}</b></span>`))), r42Avi('O Círculo de oração de 22/04 foi cancelado por causa da chuva e não conta. A conversão foi anotada no dia 13 e a reconciliação, na palestra.')),
+    r42Car('Chega assim no relatório', r42Or('age', 1), `<div>${cai('Cultos e eventos daqui', '8 + 1 + 1 = 10')}${cai('Eventos da área', 1)}${cai('Casas visitadas', 14)}${cai('Conversão', 1)}${cai('Reconciliação', 1)}</div>`, r42Bt('Abrir o relatório de abril', 'doc', 'ouro cheio', 'r42-rel|sen'))));
+}
+
+/* ---------------- as campanhas ---------------- */
+const R42_AGA = [['Área 1', 410, 500], ['Área 2', 520, 500], ['Área 3', 298, 450], ['Área 4', 466, 550]]; // peças juntadas e a meta de cada área
+function r42Campanha(k, d) {
+  const meta = (v, m, un) => `<div class="meta"><strong>${v}</strong><small>${un}</small></div>${r42Prog(Math.min(m[0], m[1]), m[1])}`;
+  if (k === 'marlene') {
+    const v = r42Soma(R42_AGA, 1), m = r42Soma(R42_AGA, 2);
+    return r42Tela('marlene', 'Agenda e ações', d, { t: 'Campanhas das Senhoras, a Igreja toda', s: 'a Geral abre, cada congregação anota a parte dela e a soma aparece aqui', dir: r42Bt('Abrir campanha', 'mais', 'ouro') }, r42Abas([['O ano', 7, 'r42-agenda|marlene'], ['Campanhas', 2]], 'Campanhas'), r42G('1.4fr 1fr',
+      r42Car('Campanha do agasalho', r42Et('até 30/05', 'ouro'), meta(r42N(v), [v, m], `de ${r42N(m)} peças`), `<div>${R42_AGA.map(x => `<div class="falta quatro"><b>${x[0]}</b>${r42Prog(Math.min(x[1], x[2]), x[2])}<b class="qt">${x[1]} de ${x[2]}</b></div>`).join('')}</div>`, '<small>A Área 2 já passou da meta. Na Área 3 faltam 152 peças.</small>'),
+      r42Col(r42Car('21 dias de oração', r42Et('01 a 21/05', 'ouro'), meta('38', [38, 45], 'das 45 congregações participam'), '<small>hoje é o dia 6</small>'), r42Avi('Campanha de dinheiro também se abre aqui. O que entra é lançado no caixa, e a barra anda sozinha.'))));
+  }
+  return r42Tela('lidia', 'Agenda e ações', d, { t: 'Campanhas em Vila Nova', s: 'as daqui e as que a Geral abriu para todas', dir: r42Bt('Abrir campanha', 'mais', 'ouro') }, r42AbasAg('Campanhas'), r42G('repeat(3,minmax(0,1fr))',
+    r42Car('Agasalho', r42Et('da Geral', 'roxo'), meta('42', [42, 50], 'de 50 peças'), '<small>até 30/05 · faltam 8</small>', r42Bt('Anotar o que chegou', 'mais', 'ouro cheio')),
+    r42Car('21 dias de oração', r42Et('da Geral', 'roxo'), meta('Dia 6', [6, 21], 'de 21 · 19 irmãs'), '<small>cada irmã escolhe a sua hora</small>', r42Bt('Ver quem participa', 'pessoas', 'cheio')),
+    r42Car('Reforma da cozinha', r42Et('daqui'), meta(r42R(0), [0, 600], `de ${r42R(600)}`), '<small>começa em 16/05 · entra pelo caixa</small>', r42Bt('Mudar', 'lapis', 'cheio'))),
+    r42Avi('Três tipos: <b>de juntar coisas</b> (anota quantas chegaram), <b>de oração</b> (os dias e quem participa) e <b>de dinheiro</b> (a barra anda com o que a tesoureira lança no caixa).'));
+}
+
+/* ---------------- PARTE 6: O QUE MUDA NA MOCIDADE E NOS HOMENS; QUEM PODE O QUÊ ---------------- */
+// a regra dele: Mocidade de 12 a 30; quem casa antes dos 31 sobe sozinho
+function r42Moc(k, d) {
+  if (k === 'idade') return r42Tela('lucas', 'Mudam de idade', d, { t: 'Quem chega e quem sai da Mocidade', s: 'Vila Nova · maio de 2027 · o sistema muda sozinho, no dia' },
+    r42Nums([['Jovens hoje', 40], ['Chegam em maio', 2], ['Saem em maio', 2], ['No fim de maio', 40]]), r42G('1fr 1fr',
+      r42Car('Chegam das Crianças', r42Et('fazem 12 anos', 'verde'), r42Lin(r42Dia('09', 'mai'), 'Ana Clara Rios', 'mãe: Ir. Sandra Rios', r42Bt('Ligar', '', 'mini')), r42Lin(r42Dia('23', 'mai'), 'Davi Pires', 'pai: Dc. Josué Pires', r42Bt('Ligar', '', 'mini'))),
+      r42Car('Saem da Mocidade', r42Et('fazem 31 anos ou casam', 'azul'), r42Lin(r42Dia('18', 'mai'), 'Renato Leal', 'faz 31 anos · vai para os Homens'), r42Lin(r42Dia('29', 'mai'), 'Priscila Nunes', 'casa aos 24 anos · vai para as Senhoras'))),
+    r42Avi('O líder não muda ninguém de lugar. A lista serve para <b>receber quem chega</b> e <b>entregar quem sai</b>: a Ir. Lídia e o Dc. Paulo recebem o aviso no mesmo dia.'));
+  return r42Tela('lucas', 'Início', d, { t: 'Mocidade de Vila Nova', s: 'Paz do Senhor, Lucas · hoje, quinta, 06/05/2027' },
+    r42Nums([['Jovens', 40, '31 em comunhão'], ['Jovens evangelizados', 15, r42Dif(15, 11, 'sobre março')], ['Cultos em abril', 6, r42Dif(6, 5, 'sobre março')], ['Relatório de abril', 'enviado', 'em 02/05', '#0F766E']]),
+    r42G('1.25fr 1fr', r42Col(r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Receber 2 que fazem 12 anos', 'Ana Clara e Davi chegam das Crianças', r42Bt('Ver', '', 'ouro mini', 'r42-moc|idade')), r42Lin(r42Sig('2', 1), 'Visitar 4 jovens que não têm vindo', 'há um mês ou mais', r42Bt('Ver', '', 'mini')), r42Lin(r42Sig('3', 1), 'Dizer quantos vão à vigília', '21/05, em Cidade Jardim', r42Bt('Dizer', '', 'mini'))),
+      r42Car('Jovens evangelizados, mês a mês', '<small>2027</small>', r42Colunas([['janeiro', 8], ['fevereiro', 9], ['março', 11], ['abril', 15]], { h: 105 }))),
+      r42Col(r42Car('Próximos dias', '', r42Prox([['08', 'sáb', 'Culto da Mocidade', '19h30, no templo'], ['15', 'sáb', 'Evangelismo na praça', '16h'], ['21', 'sex', 'Vigília com Cidade Jardim', '22h'], ['22', 'sáb', 'Culto da Mocidade', '19h30, no templo']])), r42Car('Os 40 jovens', '', r42Leg(R42_PES.map(x => [x[0].replace('gadas', 'gados'), x[1]])), r42Pilha([['Vila Nova', [31, 7, 2]]], { r: 70 })))));
+}
+function r42Hom(k, d) {
+  const T = [['Pintar a frente', 4, 4, 'Paulo, José, André e Nilo'], ['Trocar as lâmpadas', 1, 2, 'Wagner'], ['Limpar a calha', 2, 2, 'Renê e Tadeu'], ['Café e almoço', 2, 3, 'Ivo e Saulo']], v = r42Soma(T, 1), m = r42Soma(T, 2);
+  if (k === 'mutirao') return r42Tela('paulo', 'Agenda e ações', d, { t: 'Mutirão: pintura do templo', s: 'sábado, 15/05/2027, 7h30 · Homens de Vila Nova', dir: r42Bt('Chamar mais irmãos', 'megafone', 'ouro') }, r42G('1.5fr 1fr',
+    r42Car('As tarefas', `<b>${v} de ${m}</b> <small>lugares</small>`, ...T.map(x => r42Lin('', x[0], x[3], x[1] === x[2] ? r42Et('completo', 'verde') : r42Bt('Falta 1', 'mais', 'mini'))), r42Bt('Acrescentar tarefa', 'mais', 'cheio')),
+    r42Col(r42Car('O material', '', r42Lin('', 'Tinta e rolos', 'o tesoureiro lança no caixa dos Homens, com a foto da nota'), r42Lin('', 'Escada', 'o Dc. Josué leva')), r42Car('Depois do dia', '', '<small>O Dc. Paulo toca em “Como foi?” e diz quantos vieram. O mutirão conta em “Extras” no relatório de maio.</small>'))));
+  return r42Tela('paulo', 'Início', d, { avisos: { 'Relatórios': 1 }, t: 'Homens de Vila Nova', s: 'Paz do Senhor, Dc. Paulo · hoje, quinta, 06/05/2027' },
+    r42Nums([['Homens', 27, '18 matriculados'], ['No mutirão de 15/05', `${v} de ${m}`, `faltam ${m - v} irmãos`], ['Cultos em abril', 5, r42Dif(5, 5, 'a março')], ['Relatório de abril', 'não enviado', 'até 10/05', '#B45309']]),
+    r42G('1.25fr 1fr', r42Col(r42Car('O que fazer agora', '', r42Lin(r42Sig('1'), 'Enviar o relatório de abril', 'os 27 homens e os 5 cultos já vêm prontos', r42Bt('Abrir', '', 'ouro mini', 'r42-rel|hom')), r42Lin(r42Sig('2', 1), 'Completar o mutirão', 'falta 1 para as lâmpadas e 1 para o almoço', r42Bt('Abrir', '', 'mini', 'r42-hom|mutirao')), r42Lin(r42Sig('3', 1), 'Visitar mais casas', 'foram 4 em abril e 6 em março', r42Bt('Marcar', '', 'mini'))), r42Car('Casas visitadas, mês a mês', '<small>2027</small>', r42Colunas([['janeiro', 5], ['fevereiro', 7], ['março', 6], ['abril', 4]], { h: 105 }))),
+      r42Car('Próximos dias', '', r42Prox([['08', 'sáb', 'Oração dos homens', '6h, no templo'], ['15', 'sáb', 'Mutirão: pintura do templo', '7h30'], ['26', 'qua', 'Culto dirigido pelos Homens', '19h30, no templo'], ['29', 'sáb', 'Palestra: o pai em casa', '19h, no salão']]))));
+}
+/* ---------------- quem pode o quê ---------------- */
+const R42_PAPEIS = ['Líder local', 'Vice e secretário', 'Tesou-reiro', 'Dirigente', 'Líder de área', 'Pastor da área', 'Líder geral', 'Secretaria Geral', 'Tesouraria Geral', 'Presi-dente'].map(x => x.replace('-', '&shy;'));
+const R42_PODE = [ // F faz · V só vê · S faz onde não há líder · vazio: não aparece para ele
+  ['Marcar na agenda e anotar', 'FFVVFVFV V'], ['Ver os nomes e o telefone', 'VV V      '], ['Preencher o relatório', 'FF SSVVV V'], ['Enviar o relatório', 'F  SS     '], ['Conferir e corrigir', '    F FF  '], ['Aceitar e travar', '       F  '], ['Lembrar quem falta', '    F FF  '],
+  ['Lançar entrada e saída', 'VVFVVVVVVV'], ['Validar as saídas', '        F '], ['Pôr e trocar o líder', '   F F   F'], ['Mudar campos e prazos', '       F V'], ['Ver os resultados', 'VVVVVVVVVV']
+];
+const R42_PD = { F: r42Et('faz', 'verde'), V: r42Et('vê'), S: r42Et('se vago', 'ouro'), ' ': '<small>·</small>' };
+if (R42_PODE.some(x => x[1].length !== 10)) throw new Error('a tabela de quem pode está com coluna a mais ou a menos: ' + R42_PODE.filter(x => x[1].length !== 10).map(x => x[0]));
+function r42Quem(k, d) {
+  const leg = `<div class="orig deitado"><div>${R42_PD.F}<small>pode fazer</small></div><div>${R42_PD.V}<small>só olha</small></div><div>${R42_PD.S}<small>faz só onde não há líder</small></div><div>${R42_PD[' ']}<small>não aparece para ele</small></div></div>`;
+  const corpo = ehCel(d) ? r42Cp('De quem', 'Líder local', 'setaBaixo') + r42Car('O líder local', '', ...R42_PODE.map(x => r42Lin('', x[0], '', x[1][0] === ' ' ? '<small>não aparece</small>' : R42_PD[x[1][0]])))
+    : `<div class="tab quem" style="--cols:200px repeat(10,minmax(0,1fr))"><div><span>O que</span>${R42_PAPEIS.map(x => `<span>${x}</span>`).join('')}</div>${R42_PODE.map(x => `<div><span>${x[0]}</span>${[...x[1]].map(y => `<span>${R42_PD[y]}</span>`).join('')}</div>`).join('')}</div>`;
+  return r42Tela('sg', 'Campos e prazos', d, { t: 'Quem pode o quê', s: 'igual nos 4 departamentos; cada um só no seu lugar: a congregação, a área ou a Igreja toda' }, r42Abas([['O que cada um pede', '', 'r42-campos|sg'], ['Mensalidade, divisão e prazos', '', 'r42-campos|regra'], ['Quem pode o quê']], 'Quem pode o quê'), leg, corpo, r42Avi('O acesso nasce do cargo posto na Estrutura: quem entra no cargo já pode, e quem sai deixa de poder.'));
+}
+
 /* ---------------- A LISTA DAS TELAS E AS EXPLICAÇÕES ---------------- */
 const EXPLICA_R42 = `<p><strong>Um módulo só, com uma página para cada um dos 8.</strong> A líder das Senhoras entra e cai direto na página das Senhoras, com o nome e o menu dela. O Presidente e a Secretaria Geral entram vendo os 8 e tocam em qualquer um para abrir. Usei as <strong>Senhoras como modelo</strong>: as Crianças, a Mocidade e os Homens têm as mesmas telas, com o nome deles.</p>
 <p><strong>Cada coisa se lança uma vez só.</strong> O culto que a líder marcou na agenda já conta no relatório do mês; a oferta que a tesoureira lançou no caixa também. No relatório ela só confere e digita o que falta.</p>
-<p><strong>Onde está cada coisa:</strong> aqui ficam a entrada, o início, as lideranças, a agenda e os relatórios dos 4 departamentos. O <strong>Caixa</strong> e os <strong>Resultados</strong> estão na rodada 45; a <strong>sala das crianças</strong> e a Família, na 46; Missões e Ação da Fé, na 43; a Escola Bíblica, na 44. Os nomes e os números são inventados.</p>`;
+<p><strong>Onde está cada coisa:</strong> aqui ficam a entrada, o início, as lideranças, a agenda e os relatórios dos 4 departamentos. O <strong>Caixa</strong> e os <strong>Resultados</strong> estão na rodada 45; a <strong>sala das crianças</strong> e a Família, na 46; Missões e Ação da Fé, na 43; a Escola Bíblica, na 44. Os nomes e os números são inventados.</p>
+<p><strong>O que é igual e o que muda nos 4:</strong></p>
+<ul><li><strong>Igual:</strong> o menu, as lideranças, a agenda, o caminho do relatório, o caixa e os resultados.</li><li><strong>Crianças</strong> (até 11 anos): a entrada e a saída da sala, a EBF, os visitantes e as evangelizadas.</li><li><strong>Mocidade</strong> (12 a 30): os jovens evangelizados e quem muda de idade todo mês.</li><li><strong>Senhoras</strong> (31 em diante, ou casadas): as matriculadas e a tarde de louvor.</li><li><strong>Homens</strong> (31 em diante, ou casados): os matriculados, a tarde de louvor e os mutirões.</li></ul>`;
 const R42_PF = { lidia: 'Líder local', neide: 'Tesoureira local', edna: 'Líder de área', marlene: 'Líder geral', pres: 'Presidente', sg: 'Secretaria Geral', jonas: 'Pastor da área', abel: 'Dirigente' };
 const r42Pf = (...L) => L.map(x => (Array.isArray(x) ? x : [x, R42_PF[x]]));
 const TELAS_R42 = [
@@ -994,6 +1126,24 @@ const TELAS_R42 = [
   r42Lideres, [['lidia', 'Líder local'], ['edna', 'Líder de área'], ['vago', 'Ela toca em Bela Vista'], ['por', 'O dirigente põe, na Estrutura'], ['marlene', 'Líder geral']], {
     lidia: 'A líder local vê quem serve com ela e para quem ligar na área e na Geral.', edna: 'A líder de área vê as 12 congregações numa tela só, com o que está vago.', vago: 'O que acontece quando ela toca numa congregação sem líder.',
     por: 'O dirigente põe o líder pela tela que já existe na Estrutura. O acesso da pessoa nasce do cargo, sem mais nenhum passo.', marlene: 'A líder geral vê a diretoria dela, as 4 áreas e a lista de onde falta.' }),
+  r42T('r42-agenda', 'Agenda e ações', 'A agenda', {
+    faz: 'onde o departamento marca os cultos, as reuniões, as visitas e os encontros, e depois anota como foi. O que a área e a Geral marcam aparece junto, em outra cor.',
+    ex: 'terminou o círculo de oração. A Ir. Lídia abre o celular, toca em “Como foi?”, põe 27 irmãs e 2 visitantes e guarda. Isso já conta no relatório de maio.',
+    quem: 'líder, vice e secretária marcam e anotam na congregação; a líder de área, na área; a líder geral, para todas. O dirigente, o pastor da área, a Secretaria Geral e o Presidente veem.',
+    conferir: 'para contar no relatório, basta dizer quantas vieram. Marcar os nomes é opcional, e eu recomendo deixar assim. Quem marca os nomes ganha o aviso de quem não tem vindo.',
+    ja: 'o calendário da Igreja e a agenda de cultos da Estrutura. Esta tela usa os dois: o que se marca aqui aparece lá.', novo: 'a agenda de cada departamento e o “Como foi?”.' },
+  r42Agenda, [['lidia', 'Líder local'], ['novo', 'Ela marca'], ['evento', 'Ela anota como foi'], ['edna', 'Líder de área'], ['marlene', 'Líder geral']], {
+    lidia: 'O mês inteiro, o de hoje e o que vem.', novo: 'Ela escolhe o que é, o dia e a hora. O sistema confere se o templo está livre.', evento: 'Só números, com botões grandes. Os nomes são opcionais.', edna: 'A líder de área vê o que é dela e quanto cada congregação já marcou.', marlene: 'A líder geral marca o que é de todas. Cada líder local responde quantas vão, sem lista de nomes.' }),
+  r42T('r42-soma', 'Agenda e ações', 'Da agenda ao relatório', {
+    faz: 'mostra a conta: de um lado, o que foi anotado no mês; do outro, o que chega no relatório.',
+    ex: 'em abril houve 8 círculos de oração, 1 tarde de louvor e 1 palestra. São os 10 cultos do relatório. O do dia 22 foi cancelado e não entra.',
+    quem: 'líder, vice e secretária daquela congregação.', novo: 'a tela inteira. Quem não anotou no dia põe o mês de uma vez, no botão “Pôr de uma vez”.', rot: 'O momento' },
+  r42SomaMes, [['lidia', 'O mês que foi anotado'], ['varios', 'Pôr o mês de uma vez']], { lidia: 'Ela confere a conta antes de abrir o relatório.', varios: 'Para quem esqueceu de anotar durante o mês.' }),
+  r42T('r42-campanha', 'Agenda e ações', 'As campanhas', {
+    faz: 'três tipos de campanha: de juntar coisas, de oração e de dinheiro. Cada uma mostra a meta e quanto falta. A Geral pode abrir uma campanha para todas as congregações.',
+    ex: 'a Geral abriu a campanha do agasalho. Vila Nova já juntou 42 das 50 peças, e a Ir. Marlene vê que a Área 3 é a que mais precisa de ajuda.',
+    quem: 'a líder local abre as da congregação e anota; a líder geral abre as de todas e acompanha a soma.', ja: 'a campanha de dinheiro com meta, no Financeiro.', novo: 'as de juntar coisas e as de oração, e ver todas aqui.' },
+  r42Campanha, r42Pf('lidia', 'marlene'), { lidia: 'As da Geral vêm marcadas em roxo.', marlene: 'A soma das 4 áreas, com a meta de cada uma.' }),
   r42T('r42-rel', 'Relatórios', 'O relatório, campo por campo', {
     faz: 'o relatório do mês de cada departamento, com todos os campos. As pessoas vêm do cadastro; os cultos, as visitas e a integração, da agenda; as entradas, do caixa; a mensalidade e a divisão são conta do sistema. O líder confere e envia.',
     ex: 'em abril as Senhoras de Vila Nova fizeram 10 cultos. A Ir. Lídia não digitou 10: ela foi anotando cada um no dia, e o relatório somou.',
@@ -1001,7 +1151,7 @@ const TELAS_R42 = [
     ja: 'a tela inteira, com estes mesmos campos, prazos e divisão (rodada 39).',
     novo: 'os números da agenda e do caixa já chegam somados. As fotos do Pix ficam no caixa, não mais aqui. Quem não anotou durante o mês põe tudo de uma vez no fim: “8 círculos de oração”.', rot: 'Qual departamento' },
   r42Rel, [['sen', 'Senhoras'], ['cri', 'Crianças'], ['moc', 'Mocidade'], ['hom', 'Homens']], {
-    sen: 'Senhoras: contam também as matriculadas e a tarde de louvor. Os R$ 60,00 em “Outros” são os convites do Chá das mães.', cri: 'Crianças: não há “em comunhão”; contam as crianças, os visitantes e as evangelizadas.', moc: 'Mocidade: contam os jovens evangelizados. Os R$ 80,00 em “Outros” são da venda de lanches.', hom: 'Homens: os mesmos campos das Senhoras; a divisão é outra, metade para a Geral.' }),
+    sen: 'Senhoras: contam também as matriculadas e a tarde de louvor. Os R$ 60,00 em “Outros” são os convites do Chá das mães.', cri: 'Crianças: não há “em comunhão”; contam as crianças, os visitantes e as evangelizadas.', moc: 'Mocidade: contam os jovens evangelizados. Os R$ 80,00 em “Outros” são da venda de lanches.', hom: 'Homens: os mesmos campos das Senhoras; a divisão é outra, metade para a Geral.' }),
   r42T('r42-enviar', 'Relatórios', 'Enviar e acompanhar', {
     faz: 'antes de enviar, o mês aparece ao lado do mês passado, para a líder ver se cresceu ou caiu. Depois, ela acompanha onde o relatório está e vê se alguém corrigiu algum número, com o motivo.',
     ex: 'a Ir. Lídia vê que fez 1 culto a mais e 2 visitas a mais que em março, e que a integração caiu de 3 para 2. Ela envia e, no dia 08, vê a correção da área.',
@@ -1027,7 +1177,22 @@ const TELAS_R42 = [
     faz: 'os 4 departamentos lado a lado: o que cada um pede e de onde vem cada número. E a mensalidade, a divisão com a Geral e os prazos. A Secretaria Geral muda por aqui, sem programador.',
     ex: 'só as Crianças contam visitantes; só as Senhoras e os Homens contam matriculados e tarde de louvor.',
     quem: 'só a Secretaria Geral muda. O Presidente vê.', ja: 'os campos, a divisão e os prazos, cada um na sua tela.', novo: 'os 4 lado a lado. Nenhum campo de hoje some: muda só de onde vem o número.', rot: 'A aba' },
-  r42Campos, [['sg', 'O que cada um pede'], ['regra', 'Mensalidade, divisão e prazos']], { sg: 'Quase nada se digita: o que foi anotado na agenda e no caixa já vem.', regra: 'São os valores que estão hoje na tela de regras; a Secretaria Geral muda quando quiser.' })
+  r42Campos, [['sg', 'O que cada um pede'], ['regra', 'Mensalidade, divisão e prazos']], { sg: 'Quase nada se digita: o que foi anotado na agenda e no caixa já vem.', regra: 'São os valores que estão hoje na tela de regras; a Secretaria Geral muda quando quiser.' }),
+  r42T('r42-quem', 'Relatórios', 'Quem pode o quê', {
+    faz: 'a tabela de quem vê e quem faz cada coisa, por cargo.',
+    ex: 'o dirigente põe o líder e vê tudo da congregação, mas quem envia o relatório é o líder. Só quando não há líder o dirigente envia.',
+    quem: 'a Secretaria Geral e o Presidente.', ja: 'o acesso que nasce do cargo de líder.', novo: 'os cargos de vice, secretário e tesoureiro do departamento, e esta tabela numa tela só.' },
+  r42Quem, r42Pf('sg'), { sg: 'Cada cargo vale só no seu lugar: a congregação, a área ou a Igreja toda.' }),
+  r42T('r42-moc', 'O que muda em cada um', 'Mocidade', {
+    faz: 'a página é a mesma das Senhoras, com duas diferenças: o número dos jovens evangelizados vem na frente, e há o item “Mudam de idade”, porque todo mês alguém chega das Crianças e alguém vai para as Senhoras ou os Homens.',
+    ex: 'a Ana Clara faz 12 anos no dia 9. Nesse dia ela já aparece na Mocidade, e o Lucas ligou antes para a mãe, para recebê-la no culto dos jovens.',
+    quem: 'o líder local, o vice, o secretário e o dirigente. De menor de idade aparecem só o nome e o responsável.', ja: 'a mudança sozinha: aos 12 anos, aos 31 ou ao casar.', novo: 'a lista de quem chega e quem sai, antes do dia.', rot: 'A tela' },
+  r42Moc, [['lucas', 'O início da Mocidade'], ['idade', 'Mudam de idade']], { lucas: 'O mesmo início das Senhoras, com o que importa para os jovens.', idade: 'Ninguém precisa mudar ninguém de lugar: o sistema muda no dia.' }),
+  r42T('r42-hom', 'O que muda em cada um', 'Homens', {
+    faz: 'também é a mesma página, com uma ação própria: o mutirão. O líder põe as tarefas, chama os irmãos e vê onde falta gente.',
+    ex: 'no dia 15 os Homens vão pintar o templo. Há 11 lugares e 9 irmãos; falta 1 para as lâmpadas e 1 para o almoço.',
+    quem: 'o líder local, o vice e o secretário montam; o dirigente vê.', novo: 'o mutirão com as tarefas.', rot: 'A tela' },
+  r42Hom, [['paulo', 'O início dos Homens'], ['mutirao', 'O mutirão']], { paulo: 'O relatório dele ainda não foi enviado, e por isso aparece em primeiro lugar.', mutirao: 'O mutirão é um tipo de evento da agenda. Os outros departamentos também podem usar.' })
 ];
 TELAS.unshift(...TELAS_R42.map(t => Object.assign({}, t, { rodada: 42 })));
 const $ = id => document.getElementById(id);

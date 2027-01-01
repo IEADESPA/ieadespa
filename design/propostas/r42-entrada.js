@@ -32,7 +32,7 @@ function r42Duas(k, d) {
   if (k === 'ester') return r42Tela('ester', 'Início', d, { t: 'Senhoras de Recanto', s: 'a senhora é a líder local · 15 senhoras', outra: 'r42-duas|ester2', avisos: { 'Relatórios': 1 } },
     r42Avi('<b>O relatório de abril das Senhoras ainda não começou.</b> O prazo é 10/05. As 15 senhoras e os 7 cultos já vêm prontos.', 'ouro', r42Bt('Começar', 'lapis', 'ouro mini')),
     r42Nums([['Senhoras', 15, '13 em comunhão'], ['Cultos em abril', 7, r42Dif(7, 7, 'a março')], ['Casas visitadas', 5, r42Dif(5, 4, 'sobre março')], ['Caixa', 'R$ 88,00', 'na conta da igreja']]),
-    r42G('1fr 1fr', r42Car('Próximos dias', '', r42Lin(r42Dia('06', 'hoje'), 'Círculo de oração', '15h, no templo'), r42Lin(r42Dia('08', 'sáb'), 'Chá das mães', '16h · 15 convidadas')), r42Car('Liderança das Senhoras', '', r42Lin(r42Av('EG'), 'Ir. Ester Gomes', 'líder local · a senhora'), r42Lin(r42Av('CS'), 'Ir. Creusa Santos', 'tesoureira local'), r42Lin(r42Sig('–', 1), 'Vice e secretária', 'vagas; não são obrigatórias'))));
+    r42G('1fr 1fr', r42Car('Próximos dias', '', r42Lin(r42Dia('06', 'hoje'), 'Círculo de oração', '15h, no templo'), r42Lin(r42Dia('08', 'sáb'), 'Chá das mães', '16h, no salão')), r42Car('Liderança das Senhoras', '', r42Lin(r42Av('EG'), 'Ir. Ester Gomes', 'líder local · a senhora'), r42Lin(r42Av('CS'), 'Ir. Creusa Santos', 'tesoureira local'), r42Lin(r42Sig('–', 1), 'Vice e secretária', 'vagas; não são obrigatórias'))));
   return r42Tela('ester2', 'Início', d, { t: 'Crianças de Recanto', s: 'a senhora é a vice-líder · 11 crianças', outra: 'r42-duas|ester' },
     r42Avi('O relatório de abril das Crianças <b>já foi enviado</b> em 04/05, pela líder, Ir. Paula Rios.', 'verde'),
     r42Nums([['Crianças', 11, 'de 0 a 11 anos'], ['Cultos em abril', 4, r42Dif(4, 3, 'sobre março')], ['Visitantes', 2, 'no mês'], ['Caixa', 'R$ 41,50', 'na conta da igreja']]),
@@ -40,7 +40,7 @@ function r42Duas(k, d) {
 }
 
 /* ---------------- o início da página, em cada nível ---------------- */
-const R42_PROX_VN = [['06', 'hoje', 'Círculo de oração', '15h, no templo'], ['08', 'sáb', 'Chá das mães', '16h · 31 confirmadas'], ['11', 'ter', 'Círculo de oração', '15h, no templo'], ['22', 'sáb', 'Congresso da Área 2', '14h, em Monte Sião']];
+const R42_PROX_VN = [['06', 'hoje', 'Círculo de oração', '15h, no templo'], ['08', 'sáb', 'Chá das mães', '16h, no salão'], ['11', 'ter', 'Círculo de oração', '15h, no templo'], ['22', 'sáb', 'Congresso da Área 2', '14h, em Monte Sião']];
 const r42Prox = L => L.map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3])).join('');
 const r42PesVN = () => r42Car('As 46 senhoras', r42Lk('Ver a lista', 'r42-pessoas|lidia'), r42Leg(R42_PES), r42Pilha([['Vila Nova', [38, 6, 2]]], { r: 70 }), '<small>Vem do cadastro de Membros: quem chega, muda ou completa idade entra sozinho.</small>');
 function r42InicioLocal(d) {

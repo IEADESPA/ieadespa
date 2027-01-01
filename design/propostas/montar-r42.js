@@ -5,11 +5,11 @@
 const fs = require('fs'), path = require('path');
 const ts = (() => { try { return require('typescript'); } catch { return require(path.join(require('child_process').execSync('npm root -g', { encoding: 'utf8' }).trim(), 'typescript')); } })();
 const N = 42, TITULO = 'Rodada 42: a página de cada departamento (para escolher agora)';
-const FONTES = ['r42-base.js', 'r42-entrada.js', 'r42-agenda.js', 'r42-relatorios.js', 'r42-proprios.js', 'r42-lista.js'].filter(f => fs.existsSync(path.join(__dirname, f)));
+const FONTES = ['r42-base.js', 'r42-entrada.js', 'r42-relatorios.js', 'r42-agenda.js', 'r42-proprios.js', 'r42-lista.js'].filter(f => fs.existsSync(path.join(__dirname, f)));
 const pasta = __dirname, ler = f => fs.readFileSync(path.join(pasta, f), 'utf8');
 let html = ler('propostas-r41/index.html');
 const t = (a, b, todos) => { if (!html.includes(a)) throw new Error('não achei: ' + a.slice(0, 90)); html = todos ? html.split(a).join(b) : html.replace(a, () => b); };
-const fontes = FONTES.map(ler).join('\n');
+const fontes = FONTES.map(ler).join('\n').replace(/R\$ (?=\d)/g, 'R$\u00a0'); // o valor em dinheiro nunca quebra de linha
 
 // 1. as telas da 42 no lugar da lista da 41
 { const i = html.indexOf('TELAS.unshift(...TELAS_R41'); if (i < 0) throw new Error('não achei a lista da 41'); const j = html.indexOf('\n', i); html = html.slice(0, i) + fontes + html.slice(j); }

@@ -38,6 +38,8 @@ module.exports = async function provarMural(f) {
     await calmo(page);
     return feito;
   }
+  // as fotos do construído, com FOTOS=<pasta>
+  const foto = async (page, nome) => { if (process.env.FOTOS) await page.screenshot({ path: require("path").join(process.env.FOTOS, `${nome}.png`), fullPage: true }); };
   const limpo = (x) => (x || "").replace(/\s+/g, " ").trim();
   const cabecalho = (page) => page.evaluate(() => (document.querySelector("#financeiroRaiz .cab-pag") || {}).innerText || "").then(limpo);
   const abas = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(`#financeiroRaiz ${s} button`)].map((b) => (b.classList.contains("ativa") ? "*" : "") + b.textContent.trim()), sel);
@@ -108,6 +110,7 @@ module.exports = async function provarMural(f) {
   let p1 = await papel(s.page, 0);
   ok(p1.startsWith("Congregação Vila Nova · relatório de novembro de 2026 recibos 70.063 a 70.164 folha 1 de 3 Recibo Nome do dizimista (sem valor)"),
     "geral: o alto da folha 1 (a congregação, o mês, os recibos, sem o número do bloco, e o \"folha 1 de 3\")", p1.slice(0, 220));
+  await foto(s.page, "322-mural-notebook");
   let l1 = await linhas(s.page, 0);
   ok(l1.length === 50 && l1[0] === "70.063 Samuel Teixeira" && l1[1] === "70.064 Rebeca Lima" && l1[2] === "70.065 referente ao mês anterior [tarja]"
     && l1[5] === "70.068 Oferta de culto (sem nome) [cinza]" && l1[11] === "70.074 folha cancelada [cinza]" && l1[49] === "70.112 folha arrancada [cinza]",
@@ -207,7 +210,7 @@ module.exports = async function provarMural(f) {
   await fechar(s, "conselho notebook");
 
   // ================= a congregação no celular: uma folha por vez =================
-  s = await abrir("local", "celular");
+  s = await abrir("local", "celular-360");
   pe = await irMenu(s);
   ok(!!pe, "local celular: abre o relatório do mês pelo menu");
   ok((await tituloCelular(s.page)).trim() === "Folha do mural", "local celular: o título da barra do alto é \"Folha do mural\"", await tituloCelular(s.page));
@@ -216,6 +219,7 @@ module.exports = async function provarMural(f) {
   ok(JSON.stringify(await abas(s.page, ".pilulas")) === JSON.stringify(["Folha 1", "Folha 2", "Folha 3 (contas)"]), "local celular: as pílulas das folhas", await abas(s.page, ".pilulas"));
   ps = await papeis(s.page);
   ok(JSON.stringify(ps) === JSON.stringify(["Folha do mural 1 de 3"]), "local celular: uma folha por vez (a 1)", ps);
+  await foto(s.page, "322-mural-celular-360");
   let b = await botaoOuro(s.page);
   ok(b && b.texto === "Imprimir as 3 folhas" && b.grande, "local celular: o botão grande \"Imprimir as 3 folhas\"", b);
   await clicarTexto(s.page, "Folha 3 (contas)");
@@ -256,7 +260,7 @@ module.exports = async function provarMural(f) {
   p3 = await papel(s.page, 2);
   ok(p3.includes("As contas de novembro Refeito em 12/12/2026, depois da reabertura Total arrecadado (dízimos e ofertas) R$ 16.420,00 ")
     && p3.includes("Geral (60%) R$ 9.102,00") && !(await papel(s.page, 0)).includes("Refeito em"), "refeito: a marca nas contas da última folha, com os números refeitos", p3.slice(-700));
-  if (process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, "construido-159-mural-refeito.png"), fullPage: true });
+  await foto(s.page, "construido-159-mural-refeito");
   await fechar(s, "refeito");
 
   // ================= o vazio, a falha e o texto com HTML =================

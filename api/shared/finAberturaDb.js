@@ -149,7 +149,7 @@ async function lancar(pool, { dados, por, comprovante, arquivo, guardar, apagar 
   let ok = false;
   try {
     const pedir = () => pedidoNaTransacao(t);
-    if (!(await obterTrava(pedir, TRAVA))) return { sucesso: false, conflito: true, mensagem: "Outro saldo de abertura está sendo gravado agora. Tente de novo." };
+    if (!(await obterTrava(pedir, TRAVA))) return { sucesso: false, conflito: true, mensagem: "Outro saldo anterior está sendo gravado agora. Tente de novo." };
     const ctx = await centrosParaLancar(pedir);
     const v = regra.validarLancamento(dados, ctx);
     if (!v.ok) return { sucesso: false, conflito: !!v.conflito, mensagem: v.mensagem };
@@ -173,7 +173,7 @@ async function lancar(pool, { dados, por, comprovante, arquivo, guardar, apagar 
 async function movimentoDaAbertura(pedir, { centro, valor, por }) {
   if (valor === 0) return null;
   return Number((await pedir().input("cc", sql.Int, centro).input("v", sql.Decimal(14, 2), L.decimalDoBanco(valor))
-    .input("d", sql.Date, regra.DIA_DA_ABERTURA).input("desc", sql.NVarChar(300), `Saldo de abertura (${regra.SALDO_EM})`).input("por", sql.Int, por).query(`
+    .input("d", sql.Date, regra.DIA_DA_ABERTURA).input("desc", sql.NVarChar(300), `Saldo anterior (${regra.SALDO_EM})`).input("por", sql.Int, por).query(`
       INSERT INTO FinMovimentosCentro (CentroCustoId, Tipo, Valor, DataMovimento, Descricao, CriadoPor)
       OUTPUT INSERTED.MovimentoId VALUES (@cc, 'ABERTURA', @v, @d, @desc, @por)`)).recordset[0].MovimentoId);
 }
@@ -184,7 +184,7 @@ async function estornar(pool, { id, dados, por }) {
   let ok = false;
   try {
     const pedir = () => pedidoNaTransacao(t);
-    if (!(await obterTrava(pedir, TRAVA))) return { sucesso: false, conflito: true, mensagem: "Outro saldo de abertura está sendo gravado agora. Tente de novo." };
+    if (!(await obterTrava(pedir, TRAVA))) return { sucesso: false, conflito: true, mensagem: "Outro saldo anterior está sendo gravado agora. Tente de novo." };
     const x = (await pedir().input("id", sql.Int, id).query(`
       SELECT s.CentroCustoId, s.Valor, s.Situacao, s.MovimentoId, cc.Nome, cc.Tipo, cg.Nome AS Congregacao, d.Nome AS Departamento
       FROM FinSaldosAbertura s JOIN FinCentrosCusto cc ON cc.CentroCustoId = s.CentroCustoId LEFT JOIN Congregacoes cg ON cg.CongregacaoId = cc.CongregacaoId

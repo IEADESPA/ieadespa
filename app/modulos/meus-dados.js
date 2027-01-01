@@ -180,7 +180,7 @@ async function carregarMinhasSolicitacoesEdicao() {
   solicitacoes.forEach(s => {
     s.campos.forEach((c, i) => {
       html += `<tr>
-        ${i === 0 ? `<td rowspan="${s.campos.length}">${new Date(s.dataSolicitacao).toLocaleDateString("pt-BR")}</td>` : ""}
+        ${i === 0 ? `<td rowspan="${s.campos.length}">${calData(s.dataSolicitacao)}</td>` : ""}
         <td>${escaparHtmlEbd(c.nomeCampo)}</td>
         <td>${escaparHtmlEbd(c.valorAnterior) || "-"}</td>
         <td>${escaparHtmlEbd(c.valorProposto)}</td>

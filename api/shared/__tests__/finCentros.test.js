@@ -68,7 +68,7 @@ describe("lançar uma entrada (a Tesouraria Geral)", () => {
   });
   test("o tipo da entrada", () => {
     for (const categoria of [undefined, "DIZIMO", "oferta_culto", 3]) {
-      expect(v({ ...ok, categoria })).toEqual({ ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades ou outra." });
+      expect(v({ ...ok, categoria })).toEqual({ ok: false, mensagem: "Escolha o tipo da entrada: oferta de culto, mensalidades, outra ou saldo anterior." });
     }
   });
   test.each([[""], ["0,00"], ["-5,00"], ["2,455"], [null], [{}]])("o valor %p não vale", (valor) => {
@@ -125,7 +125,7 @@ describe("estornar (o erro se corrige com o movimento contrário, com o motivo)"
 
 describe("os textos da tela", () => {
   test("cada linha do livro", () => {
-    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo de abertura", sub: "lançado pela Tesouraria Geral" });   // como o extrato do r27
+    expect(r.linhaDoLivro({ tipo: "ABERTURA" })).toEqual({ titulo: "Saldo anterior", sub: "lançado pela Tesouraria Geral" });   // como o extrato do r27
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "OFERTA_CULTO", descricao: "culto de jovens" })).toEqual({ titulo: "Oferta de culto", sub: "culto de jovens" });
     expect(r.linhaDoLivro({ tipo: "ENTRADA", categoria: "MENSALIDADES", descricao: null })).toEqual({ titulo: "Mensalidades", sub: "" });
     expect(r.linhaDoLivro({ tipo: "SAIDA", descricao: "passagem do missionário" })).toEqual({ titulo: "passagem do missionário", sub: "saída · com o comprovante" });
@@ -154,6 +154,6 @@ describe("os textos da tela", () => {
     expect(z[2].sub).toBe("nenhuma saída");
   });
   test("as categorias da entrada, na ordem do formulário", () => {
-    expect(r.CATEGORIAS).toEqual([["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"]]);
+    expect(r.CATEGORIAS).toEqual([["OFERTA_CULTO", "Oferta de culto"], ["MENSALIDADES", "Mensalidades"], ["OUTRA", "Outra entrada"], ["ANTERIOR", "Saldo anterior"]]);
   });
 });

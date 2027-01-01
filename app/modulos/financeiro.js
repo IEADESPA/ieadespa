@@ -843,7 +843,7 @@ async function verDetalheSaidaAcao(saidaId) {
 
   let html = `<hr /><h4>${escaparHtmlEbd(s.fornecedorNome)} — R$ ${Number(s.valor).toFixed(2)} ${badgeStatusSaida(s.status)}</h4>
     <p class="subtitle">${escaparHtmlEbd(s.descricao)}${s.campanhaNome ? ` — campanha: ${escaparHtmlEbd(s.campanhaNome)}` : ""}</p>
-    <p class="subtitle">Solicitado por ${escaparHtmlEbd(s.solicitadoPorNome)} em ${new Date(s.solicitadoEm).toLocaleString("pt-BR")}</p>
+    <p class="subtitle">Solicitado por ${escaparHtmlEbd(s.solicitadoPorNome)} em ${calDataHora(s.solicitadoEm)}</p>
     <p class="subtitle"><a href="${urlSegura(s.documentoFiscalUrl)}" target="_blank" rel="noopener">📎 Nota fiscal / recibo</a>${s.comprovantePagamentoUrl ? ` — <a href="${urlSegura(s.comprovantePagamentoUrl)}" target="_blank" rel="noopener">📎 Comprovante de pagamento</a>` : ""}</p>`;
 
   if (s.possivelDuplicidade) {
@@ -3628,7 +3628,7 @@ async function carregarResumoFechamento() {
        denominação: não há "envio" físico da congregação pra Geral, os 40%
        ficam retidos como saldo virtual (Centro de Custo Local) até a
        Tesouraria Geral conferir o fechamento e liberar. -->
-  <p class="subtitle">Situação: <span class="badge-status ${f.status === "REPASSADO" ? "badge-ativo" : "badge-licenca"}">${f.status === "REPASSADO" ? "Saldo liberado pela Tesouraria Geral" : "Aguardando liberação da Tesouraria Geral"}</span>${f.dataRepasse ? ` — liberado em ${new Date(f.dataRepasse).toLocaleDateString("pt-BR")}${f.formaRepasse ? ` via ${escaparHtmlEbd(f.formaRepasse)}` : ""}` : ""}</p>`;
+  <p class="subtitle">Situação: <span class="badge-status ${f.status === "REPASSADO" ? "badge-ativo" : "badge-licenca"}">${f.status === "REPASSADO" ? "Saldo liberado pela Tesouraria Geral" : "Aguardando liberação da Tesouraria Geral"}</span>${f.dataRepasse ? ` — liberado em ${calData(f.dataRepasse)}${f.formaRepasse ? ` via ${escaparHtmlEbd(f.formaRepasse)}` : ""}` : ""}</p>`;
 
   if (f.status !== "REPASSADO") {
     if (authGeral) {

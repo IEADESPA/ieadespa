@@ -1,7 +1,7 @@
-# A situação do tesouro e as saídas da Geral
+# A situação do tesouro, as entradas e as saídas da Geral
 
 Em **Finanças › Relatórios › Situação do tesouro**. A **Tesouraria Geral** e o **Conselho Fiscal** veem os centros de
-custo da Geral; só a Tesouraria Geral lança a saída e faz o rateio. A **congregação** e a **área** veem o que os 60% delas
+custo da Geral; só a Tesouraria Geral lança e faz o rateio. A **congregação** e a **área** veem o que os 60% delas
 levaram a cada centro. [Voltar ao índice](README.md).
 
 ## O painel de hoje
@@ -14,15 +14,22 @@ levaram a cada centro. [Voltar ao índice](README.md).
 
 No celular: os números, os centros e a Convenção.
 
-## O livro de um centro e a saída
+## O livro de um centro, a entrada e a saída
 
 Tocar num centro abre o livro dele, igual ao dos departamentos ([departamentos-e-secretarias.md](departamentos-e-secretarias.md)):
-começa zerado e mostra as entradas do rateio e as saídas, com o saldo depois de cada uma.
+começa zerado e mostra o rateio, as entradas lançadas à mão e as saídas, com o saldo depois de cada uma.
+
+**Lançar a entrada** (só a Tesouraria Geral): escolha **Uma entrada** e o tipo, **Saldo anterior** (o que o centro tinha em
+dezembro) ou **Outra entrada** (diga de onde veio). Digite o valor e o dia; o comprovante é opcional. O dinheiro dos 60% não se
+lança aqui: ele entra sozinho, pelo rateio. Se o centro já tem um saldo anterior, a tela avisa, sem travar.
+Quem escrever "Saldo anterior" (ou "saldo de dezembro",
+"saldo de 2026") em **Outra entrada** lança do mesmo jeito: a tela diz "Vai entrar como saldo anterior: não conta como receita".
 
 **Lançar a saída** (só a Tesouraria Geral): **O que foi pago**, o dia (a partir de 01/01/2027), o valor e a **Foto da
 nota ou do recibo** (obrigatória). Toque em **Lançar a saída**. O livro pode ficar negativo (o saldo fica em vermelho).
 
-**Estornar:** na linha errada, **estornar**, com **O motivo**. A linha fica riscada e o estorno entra hoje. A saída que o
+**Estornar:** na linha errada, **estornar**, com **O motivo**. A linha fica riscada e o estorno entra hoje; se o
+saldo for ficar negativo, a tela avisa antes. A saída que o
 Conselho Fiscal já travou não se estorna: corrige-se pelo pedido de correção ([fechamento-do-mes.md](fechamento-do-mes.md)).
 
 **O acerto da reabertura:** quando um mês reaberto fecha de novo com a parte da Geral diferente, cada um dos 3 centros recebe

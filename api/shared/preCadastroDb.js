@@ -93,8 +93,9 @@ const hashOrigem = (v) => (typeof v === "string" && v.trim() ? crypto.createHmac
 
 async function lerCongregacao(rq, congregacaoId) {
   if (!congregacaoId) return null;
-  // a linha travada até o fim: quem fecha a congregação no mesmo instante espera e vê o cadastro
-  const r = await rq().input("c", sql.Int, congregacaoId).query("SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WITH (HOLDLOCK, ROWLOCK) WHERE CongregacaoId = @c");
+  // A linha travada até o fim, na ordem de sempre (a congregação antes do cadastro). Quem fecha a congregação no mesmo instante espera este cadastro e depois
+  // o passa para a que recebe (shared/estruturaMudancasDb.js, #370); quem chega depois do fechamento espera e a vê fechada (`ativa`).
+  const r = await rq().input("c", sql.Int, congregacaoId).query("SELECT CongregacaoId, Nome, AreaId, Ativa FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId = @c");
   const c = r.recordset[0];
   return c ? { congregacaoId: Number(c.CongregacaoId), nome: c.Nome, areaId: c.AreaId == null ? null : Number(c.AreaId), ativa: c.Ativa === true || c.Ativa === 1 } : null;
 }
@@ -113,7 +114,7 @@ async function origemDeQuemLanca(pool, usuario, congregacao) {
   return Number(r.recordset[0].pode) === 1 ? "LIDER" : null;
 }
 
-const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome AS CongregacaoNome, p.Nome, ${ficha.sqlCpfMascarado("p.Cpf")} AS CpfMascarado,
+const COLUNAS = `p.PreCadastroId, p.Origem, p.CriadoPor, p.CongregacaoId, c.Nome AS CongregacaoNome, c.Ativa AS CongregacaoAtiva, p.Nome, ${ficha.sqlCpfMascarado("p.Cpf")} AS CpfMascarado,
   p.Email, p.Telefone, CONVERT(varchar(10), p.DataNascimento, 120) AS DataNascimento, p.Sexo, p.EstadoCivil, p.Situacao, p.Pendencias, p.MembroIdResultado,
   p.MembroIdRepetido, mr.Nome AS RepetidoNome, cr.Nome AS RepetidoCongregacao, er.Nome AS RepetidoExtensao, p.PreCadastroRepetidoId, p.ResponsavelConfirmado,
   p.RepeticaoConferida, p.ConferirAtencao, p.CriadoEm, p.AtualizadoEm, p.DecididoEm, p.DecididoComo, p.MotivoDescarte, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS Versao,
@@ -125,9 +126,16 @@ const DE = `FROM PreCadastros p LEFT JOIN Congregacoes c ON c.CongregacaoId = p.
 // O descartado menor de idade, ou sem a data de nascimento (pode ser menor), vai à tela sem o contato: para achar um engano, bastam o nome,
 // o motivo e quem descartou.
 const podeSerMenor = (l) => { const anos = regras.idadeEm(l.DataNascimento, hojeBrasilia()); return anos === null || anos < 18; };
+// As pendências guardadas, com a congregação de agora (#370): a que fechou aparece na hora, sem esperar o próximo aceite, e a que reabriu sai. Com ela fechada,
+// o "confira os dados e aceite" do site sai da lista: aceitar só depois de escolher outra.
+function pendenciasDeAgora(l) {
+  const guardadas = regras.lerPendencias(l.Pendencias).filter((p) => p !== "CONGREGACAO_FECHADA");
+  if (!["PENDENTE", "CORRECAO"].includes(l.Situacao) || ![false, 0].includes(l.CongregacaoAtiva)) return guardadas;
+  return ["CONGREGACAO_FECHADA", ...guardadas.filter((p) => p !== "VEIO_DO_SITE")];
+}
 // Uma linha para a tela. A ficha repetida só aparece (matrícula e nome) para quem a alcança; para os outros, só "está fora do seu escopo: foi à Secretaria Geral".
 function mapear(l, visao) {
-  const pend = regras.lerPendencias(l.Pendencias);
+  const pend = pendenciasDeAgora(l);
   let repetido = null;
   if (l.MembroIdRepetido) {
     repetido = visao && (ehGeral(visao) || noEscopoDaPessoa(visao, l.RepetidoCongregacao, l.RepetidoExtensao))
@@ -191,16 +199,28 @@ async function registrarCasoForaDoEscopo(rq, visao, { tipo, membroIdExistente, c
 // ate: o PRAZO do trabalho (o formulário do site passa o fim do tempo fixo da resposta menos a folga). O que não couber nele — a espera da trava do CPF, ou
 // qualquer passo depois dela — é desfeito (é uma transação só) e sai PrazoEsgotado: o pré-cadastro fica na fila sem avaliar (PENDENTE sem pendência), para
 // a secretaria aceitar ou para o reenvio do mesmo envio. Sem prazo, a trava espera até 12 s (matriculaNova.ESPERA_TRAVA_MS, abaixo do corte do driver).
-async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERepeticao = false, responsavelConfirmado = false, versaoLida = null, ate = null } = {}) {
+// #370: a congregação é travada antes de tudo; a fechada não recebe ninguém (a pendência CONGREGACAO_FECHADA). Se o fechamento passou o cadastro para outra
+// enquanto este esperava, nada se grava e a avaliação recomeça com a congregação de agora.
+async function processar(pool, id, opcoes = {}) {
+  for (let vez = 0; vez < 3; vez++) {
+    const r = await avaliar(pool, id, opcoes);
+    if (!r.mudouDeCongregacao) return r;
+  }
+  return { sucesso: false, conflito: true, mensagem: regras.MSG.MUDOU };
+}
+async function avaliar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERepeticao = false, responsavelConfirmado = false, versaoLida = null, ate = null }) {
   return emTransacao(pool, async (t, rq) => {
     const travarCpf = (recurso) => travar(rq, recurso, esperaDaTrava(ate, matriculaNova.ESPERA_TRAVA_MS), { comPrazo: ate != null });
-    const base = (await rq().input("id", sql.Int, id).query("SELECT Cpf FROM PreCadastros WHERE PreCadastroId = @id")).recordset[0];
+    const base = (await rq().input("id", sql.Int, id).query("SELECT Cpf, CongregacaoId FROM PreCadastros WHERE PreCadastroId = @id")).recordset[0];
     if (!base) return { sucesso: false, naoExiste: true, mensagem: regras.MSG.NAO_EXISTE };
+    const congregacao = await lerCongregacao(rq, base.CongregacaoId).catch((e) => { throw ate == null && e && e.code === "ETIMEOUT" ? new TravaNaoVeio(e) : e; });
     await travarCpf(base.Cpf ? `precad-cpf:${base.Cpf}` : `precad:${id}`);
     let l = (await rq().input("id", sql.Int, id).query(`SELECT p.*, CONVERT(varchar(20), CONVERT(bigint, p.Versao)) AS VersaoTexto FROM PreCadastros p WITH (UPDLOCK, HOLDLOCK) WHERE p.PreCadastroId = @id`)).recordset[0];
     if (l.Cpf && l.Cpf !== base.Cpf) await travarCpf(`precad-cpf:${l.Cpf}`);   // o CPF mudou entre a leitura e a trava (completar): trava o novo também
     if (versaoLida && String(l.VersaoTexto) !== String(versaoLida)) return { sucesso: false, conflito: true, mensagem: regras.MSG.MUDOU };
     if (!["PENDENTE", "CORRECAO"].includes(l.Situacao)) return { sucesso: true, situacao: l.Situacao, matricula: l.MembroIdResultado == null ? null : Number(l.MembroIdResultado), jaResolvido: true };
+
+    if (Number(l.CongregacaoId || 0) !== Number(base.CongregacaoId || 0)) return { sucesso: false, mudouDeCongregacao: true };
 
     const hoje = hojeBrasilia();
     const dados = { nome: l.Nome, cpf: l.Cpf ? String(l.Cpf).trim() : null, email: l.Email, telefone: l.Telefone,
@@ -209,6 +229,7 @@ async function processar(pool, id, { porQuem = null, como = "AUTOMATICO", naoERe
     const responsavel = !!(responsavelConfirmado || l.ResponsavelConfirmado);
     const repeticaoConferida = !!(naoERepeticao || l.RepeticaoConferida);
     const pend = regras.pendenciasSemBanco(dados, { hojeISO: hoje, responsavelConfirmado: responsavel });
+    if (congregacao && !congregacao.ativa) pend.push("CONGREGACAO_FECHADA");
     let situacao = "PENDENTE", membroRep = null, preRep = null, congregacaoDaFichaRep = null;
     if (dados.cpf) {
       const f = (await rq().input("cpf", sql.Char(11), dados.cpf).query("SELECT TOP 1 MembroId, CongregacaoId FROM MembroReferencia WHERE Cpf = @cpf")).recordset[0];
@@ -390,6 +411,9 @@ async function inserirDoSite(pool, dados, { envioId, consentimento, origemHash =
 // Completar: os campos mandados substituem os do pré-cadastro (a congregação, só a Geral muda); depois processa (sem pendência, entra sozinho).
 async function completar(pool, { id, campos, papel, por, versaoLida, naoERepeticao = false, responsavelConfirmado = false }) {
   const r = await emTransacao(pool, async (t, rq) => {
+    // a congregação nova é travada antes do cadastro, como em toda a fila
+    const pedida = regras.lerEntrada({ congregacaoId: campos.congregacaoId }, { hojeISO: hojeBrasilia() });
+    const destino = pedida.ok && papel === "GERAL" ? await lerCongregacao(rq, pedida.dados.congregacaoId) : null;
     const l = (await rq().input("id", sql.Int, id).query(`SELECT *, CONVERT(varchar(20), CONVERT(bigint, Versao)) AS VersaoTexto FROM PreCadastros WITH (UPDLOCK, HOLDLOCK) WHERE PreCadastroId = @id`)).recordset[0];
     if (!l) return { sucesso: false, mensagem: regras.MSG.NAO_EXISTE };
     if (!["PENDENTE", "CORRECAO"].includes(l.Situacao)) return { sucesso: false, conflito: true, mensagem: regras.MSG.JA_RESOLVIDO };
@@ -403,10 +427,7 @@ async function completar(pool, { id, campos, papel, por, versaoLida, naoERepetic
     if (!lido.ok) return { sucesso: false, mensagem: lido.mensagem };
     const d = lido.dados;
     if (d.congregacaoId !== atual.congregacaoId && papel !== "GERAL") return { sucesso: false, proibido: true, mensagem: regras.MSG.SO_GERAL_CONGREGACAO };
-    if (d.congregacaoId !== atual.congregacaoId) {
-      const c = await lerCongregacao(rq, d.congregacaoId);
-      if (!c || !c.ativa) return { sucesso: false, mensagem: "Congregação inválida." };
-    }
+    if (d.congregacaoId !== atual.congregacaoId && !(destino && destino.ativa)) return { sucesso: false, mensagem: "Congregação inválida." };
     const cpfMudou = d.cpf !== atual.cpf;
     await rq().input("id", sql.Int, id).input("c", sql.Int, d.congregacaoId).input("nome", sql.NVarChar(200), d.nome).input("cpf", sql.Char(11), d.cpf)
       .input("email", sql.NVarChar(150), d.email).input("tel", sql.NVarChar(20), d.telefone).input("nasc", sql.Date, d.dataNascimento)

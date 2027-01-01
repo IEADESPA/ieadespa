@@ -129,7 +129,7 @@ module.exports = async function (context, req) {
     }
     if (r.sucesso && r.situacao !== "ACEITO" && !r.jaResolvido) {
       const atual = await pdb.lerPreCadastro(() => pool.request(), id);
-      return responder(context, 200, { sucesso: false, mensagem: regras.MSG.SEM_PENDENCIA_PARA_ACEITAR, preCadastro: pdb.mapear(atual, visao) });
+      return responder(context, 200, { sucesso: false, mensagem: (r.pendencias || []).includes("CONGREGACAO_FECHADA") ? regras.MSG.CONGREGACAO_FECHADA : regras.MSG.SEM_PENDENCIA_PARA_ACEITAR, preCadastro: pdb.mapear(atual, visao) });
     }
     if (r.jaResolvido && r.situacao !== "ACEITO") return responder(context, 409, { sucesso: false, mensagem: regras.MSG.JA_RESOLVIDO });
   }

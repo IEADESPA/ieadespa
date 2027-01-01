@@ -25,6 +25,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { pedidoRespondido } = require("./estruturaPedidosAvisos");
 const { porNumero } = require("./ordemCongregacoes");
 const { importacaoEmAndamento, IMPORTANDO } = require("./travaImportacao");
+const { congregacaoAberta } = require("./congregacaoAberta");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const E_MEMBRO = "m.SituacaoMembro IN (N'EM_COMUNHAO', N'SEM_COMUNHAO', N'ARROLAMENTO')";
@@ -36,12 +37,6 @@ const MAIS_DE_UMA = "Outra mudança foi marcada agora mesmo para esta congregaç
 const MOTIVO_DO_FECHAMENTO = "A congregação fechou e se juntou a outra.";
 
 // ---------- leituras comuns ----------
-async function congregacaoAberta(rq, id, { travar = false } = {}) {
-  const r = await rq().input("id", sql.Int, id).query(`
-    SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS AreaNome FROM Congregacoes c ${travar ? "WITH (UPDLOCK, ROWLOCK)" : ""}
-    LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @id AND c.Ativa = 1`);
-  return r.recordset[0] || null;
-}
 const congregacaoDe = (c) => ({ id: c.CongregacaoId, nome: c.Nome, numero: num(c.Numero), area: c.AreaId ? { id: c.AreaId, nome: c.AreaNome } : null });
 
 // a mudança marcada (uma por congregação), do jeito que as telas mostram
@@ -101,13 +96,15 @@ async function naoAplicada(t, mu, motivo) {
 
 // ---------- valer: fechar e juntar ----------
 // Quem alcança a congregação pelo cargo ou pelo acesso: nela, num ponto de culto dela, na área dela ou acima; também quem recebeu de outro por um tempo.
-// O bilhete dessas pessoas leva o nome dela. A Geral (a igreja toda, sem lista de nomes) e o membro sem cargo não entram.
-async function quemAlcanca(rq, congregacaoId) {
-  const r = await rq().input("c", sql.Int, congregacaoId).query(`
+// O bilhete dessas pessoas leva o nome dela. A Geral (a igreja toda, sem lista de nomes) e o membro sem cargo não entram; nem quem só tem cargo, mandato ou
+// delegação que não vale hoje (#370): o bilhete dele já não leva a congregação.
+async function quemAlcanca(rq, congregacaoId, hoje) {
+  const r = await rq().input("c", sql.Int, congregacaoId).input("hoje", sql.Date, hoje).query(`
     WITH alcances AS (
-      SELECT MembroId, EscopoTipo, EscopoId FROM Lideranca
-      UNION ALL SELECT MembroId, EscopoTipo, EscopoId FROM EstruturaMandatos WHERE EncerradoEm IS NULL
-      UNION ALL SELECT d.DelegadoMembroId, l.EscopoTipo, l.EscopoId FROM DelegacoesAcesso d JOIN Lideranca l ON l.LiderancaId = d.LiderancaId WHERE d.Status = 'ATIVA')
+      SELECT MembroId, EscopoTipo, EscopoId FROM Lideranca WHERE AtivoAte IS NULL OR AtivoAte >= @hoje
+      UNION ALL SELECT MembroId, EscopoTipo, EscopoId FROM EstruturaMandatos WHERE EncerradoEm IS NULL AND Inicio <= @hoje AND Fim >= @hoje
+      UNION ALL SELECT d.DelegadoMembroId, l.EscopoTipo, l.EscopoId FROM DelegacoesAcesso d JOIN Lideranca l ON l.LiderancaId = d.LiderancaId
+        WHERE d.Status = 'ATIVA' AND @hoje BETWEEN d.DataInicio AND d.DataFim AND (l.AtivoAte IS NULL OR l.AtivoAte >= @hoje))
     SELECT DISTINCT MembroId FROM alcances
     WHERE (EscopoTipo = 'CONGREGACAO' AND EscopoId = @c) OR (EscopoTipo = 'EXTENSAO' AND EscopoId IN (SELECT ExtensaoId FROM ExtensoesTenda WHERE CongregacaoMaeId = @c))
       OR (EscopoTipo = 'AREA' AND EscopoId = (SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c)) OR EscopoTipo IN ('REGIAO', 'QUADRANTE', 'DISTRITO')`);
@@ -115,19 +112,23 @@ async function quemAlcanca(rq, congregacaoId) {
 }
 
 // mu = { mudancaId, congregacaoId, recebeId, em, porMembroId }
-async function aplicarFechamento(t, mu, { exceto, via }) {
+async function aplicarFechamento(t, mu, hoje, { exceto, via }) {
   const rq = () => new sql.Request(t);
   const lados = (await rq().input("x", sql.Int, mu.congregacaoId).input("y", sql.Int, mu.recebeId).query(`
     SELECT CongregacaoId, Nome, Numero, Ativa FROM Congregacoes WITH (UPDLOCK, ROWLOCK) WHERE CongregacaoId IN (@x, @y)`)).recordset;
   const x = lados.find((c) => c.CongregacaoId === mu.congregacaoId), y = lados.find((c) => c.CongregacaoId === mu.recebeId);
   if (!x || !x.Ativa) return naoAplicada(t, mu, "A congregação não está mais aberta.");
   if (!y || !y.Ativa) return naoAplicada(t, mu, "A congregação que ia receber não está mais aberta.");
-  const alcancam = await quemAlcanca(rq, mu.congregacaoId);   // antes de os cargos dela acabarem e de os pontos de culto passarem
+  const alcancam = await quemAlcanca(rq, mu.congregacaoId, hoje);   // antes de os cargos dela acabarem e de os pontos de culto passarem
   const r = await rq().input("x", sql.Int, mu.congregacaoId).input("y", sql.Int, mu.recebeId).input("d", sql.Date, mu.em).input("por", sql.Int, mu.porMembroId)
     .input("mu", sql.Int, mu.mudancaId).input("motivo", sql.NVarChar(500), MOTIVO_DO_FECHAMENTO).query(`
       DECLARE @movidos TABLE (MembroId INT PRIMARY KEY);
       DECLARE @recusados TABLE (Tabela NVARCHAR(60), PedidoId INT, PedidoPor INT, CultoTexto NVARCHAR(160));
+      DECLARE @cadastros TABLE (PreCadastroId INT PRIMARY KEY);
       DECLARE @pontos INT, @cargos INT, @acessos INT, @transferencias INT, @pedidos INT, @cultos INT, @bairros INT;
+      -- quem espera na Fila de cadastros passa também (#370); o aceito e o descartado ficam com ela. Pela chave, na ordem do descarte de vários
+      UPDATE p SET CongregacaoId = @y, AtualizadoEm = SYSUTCDATETIME() OUTPUT INSERTED.PreCadastroId INTO @cadastros
+      FROM PreCadastros p WITH (INDEX(PK_PreCadastros)) WHERE p.CongregacaoId = @x AND p.Situacao IN (N'PENDENTE', N'CORRECAO');
       -- todos os do rol passam de uma vez, com a ficha inteira (o ponto de culto passa junto, então a ligação com ele fica); quem saiu do rol fica
       UPDATE m SET CongregacaoId = @y OUTPUT INSERTED.MembroId INTO @movidos FROM MembroReferencia m WHERE m.CongregacaoId = @x AND ${ROL};
       INSERT INTO EstruturaMembrosJuntados (MudancaId, MembroId) SELECT @mu, MembroId FROM @movidos;
@@ -164,16 +165,18 @@ async function aplicarFechamento(t, mu, { exceto, via }) {
       SELECT (SELECT COUNT(*) FROM @movidos) AS Pessoas,
              (SELECT COUNT(*) FROM @movidos mv JOIN MembroReferencia m ON m.MembroId = mv.MembroId WHERE ${E_MEMBRO}) AS Membros,
              @pontos AS Pontos, @cargos AS Cargos, @acessos AS Acessos, @transferencias AS Transferencias, @pedidos AS Pedidos, @cultos AS Cultos,
-             @bairros AS Bairros;
+             @bairros AS Bairros, (SELECT COUNT(*) FROM @cadastros) AS Cadastros,
+             (SELECT CONCAT(N'[', STRING_AGG(CAST(PreCadastroId AS NVARCHAR(MAX)), N','), N']') FROM @cadastros) AS CadastrosIds;
       SELECT Tabela, PedidoId, PedidoPor, CultoTexto FROM @recusados;`);
   const n = r.recordset[0];
   const resultado = { aplicada: true, pessoas: n.Pessoas, membros: n.Membros, pontos: n.Pontos, cargos: n.Cargos, acessos: n.Acessos,
-    transferencias: n.Transferencias, pedidos: n.Pedidos, cultos: n.Cultos, bairros: n.Bairros };
+    transferencias: n.Transferencias, pedidos: n.Pedidos, cultos: n.Cultos, bairros: n.Bairros, cadastros: n.Cadastros };
   await rq().input("id", sql.Int, mu.mudancaId).input("res", sql.NVarChar(2000), JSON.stringify(resultado))
     .query(`UPDATE EstruturaMudancas SET AplicadaEm = SYSUTCDATETIME(), Resultado = @res WHERE MudancaId = @id`);
   await registrarAuditoriaNaTransacao(t, { tabela: "Congregacoes", registroId: mu.congregacaoId, acao: "CONGREGACAO_FECHADA", usuarioId: mu.porMembroId,
     dadosDepois: { mudancaId: mu.mudancaId, recebeId: mu.recebeId, em: mu.em, via,
-      nomeDoPassado: R.nomeDoPassado({ nome: x.Nome, numero: num(x.Numero), fechadaEm: mu.em }), ...resultado } });
+      nomeDoPassado: R.nomeDoPassado({ nome: x.Nome, numero: num(x.Numero), fechadaEm: mu.em }), ...resultado,
+      ...(n.Cadastros ? { cadastrosDaFila: JSON.parse(n.CadastrosIds) } : {}) } });
   // os cargos dela acabaram: quem os tinha perde o acesso NA HORA (o bilhete levava a concessão). Quem não a alcança continua trabalhando
   const sessoesEncerradas = await auth.revogarSessoesDosMembros({ request: rq }, sql, alcancam, { exceto });
   return { ...resultado, tipo: "FECHAR", sessoesEncerradas, pedidosRecusados: r.recordsets[1].map((p) => ({ ...p, CongNome: x.Nome, RespondidoPor: mu.porMembroId })) };
@@ -200,7 +203,7 @@ async function aplicarMudancas(pool, hoje, { log } = {}) {
         const ainda = (await new sql.Request(t).input("id", sql.Int, mu.mudancaId)
           .query(`SELECT MudancaId FROM EstruturaMudancas WITH (UPDLOCK, ROWLOCK) WHERE MudancaId = @id AND AplicadaEm IS NULL`)).recordset[0];
         if (!ainda) return { pulada: true };   // desmarcada ou já valendo
-        return mu.tipo === "AREA" ? aplicarArea(t, mu, { via: "ROTINA" }) : aplicarFechamento(t, mu, { via: "ROTINA" });
+        return mu.tipo === "AREA" ? aplicarArea(t, mu, { via: "ROTINA" }) : aplicarFechamento(t, mu, hoje, { via: "ROTINA" });
       });
       if (feito.esperou) resumo.esperam += 1;
       if (feito.pulada || feito.esperou) continue;
@@ -274,7 +277,7 @@ async function formJuntar(pool, idRota, hoje) {
   const id = auth.idDeRota(idRota);
   if (!id) return NAO_ACHOU;
   const rq = () => pool.request();
-  const [c, pessoas, pontos, cargos, congs, marcada, fechando] = await Promise.all([
+  const [c, pessoas, pontos, cargos, congs, marcada, fechando, fila] = await Promise.all([
     congregacaoAberta(rq, id),
     rq().input("id", sql.Int, id).query(`SELECT SUM(CASE WHEN ${E_MEMBRO} THEN 1 ELSE 0 END) AS Membros,
       SUM(CASE WHEN m.SituacaoMembro = N'CONGREGADO' THEN 1 ELSE 0 END) AS Congregados, COUNT(*) AS Pessoas
@@ -288,7 +291,8 @@ async function formJuntar(pool, idRota, hoje) {
     rq().query(`SELECT c.CongregacaoId, c.Nome, c.Numero, c.AreaId, a.Nome AS AreaNome FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.Ativa = 1`),
     marcadaDa(rq, id),
     rq().query(`SELECT mu.CongregacaoId, mu.RecebeId, CONVERT(char(10), mu.Em, 23) AS Em, c.Nome FROM EstruturaMudancas mu
-      JOIN Congregacoes c ON c.CongregacaoId = mu.CongregacaoId WHERE mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NULL`)
+      JOIN Congregacoes c ON c.CongregacaoId = mu.CongregacaoId WHERE mu.Tipo = N'FECHAR' AND mu.AplicadaEm IS NULL`),
+    rq().input("id", sql.Int, id).query(`SELECT COUNT(*) AS Cadastros FROM PreCadastros WHERE CongregacaoId = @id AND Situacao IN (N'PENDENTE', N'CORRECAO')`)
   ]);
   if (!c) return NAO_ACHOU;
   const p = pessoas.recordset[0] || {}, k = cargos.recordset[0] || {};
@@ -300,7 +304,8 @@ async function formJuntar(pool, idRota, hoje) {
     fatos: {
       membros: Number(p.Membros) || 0, congregados: Number(p.Congregados) || 0, pessoas: Number(p.Pessoas) || 0,
       pontos: pontos.recordset.map((e) => ({ id: e.ExtensaoId, nome: e.Bairro || e.Nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-      cargos: Number(k.Hoje) || 0, semDirigente: !(Number(k.Dirigente) > 0)
+      cargos: Number(k.Hoje) || 0, semDirigente: !(Number(k.Dirigente) > 0),
+      cadastros: Number((fila.recordset[0] || {}).Cadastros) || 0
     },
     recebem: congs.recordset.filter((x) => x.CongregacaoId !== id).map((x) => ({ id: x.CongregacaoId, nome: x.Nome, numero: num(x.Numero),
       area: x.AreaId ? { id: x.AreaId, nome: x.AreaNome } : null, fecha: fecha.get(x.CongregacaoId) || null })).sort(porNumero),
@@ -343,7 +348,7 @@ async function marcarFechamento(pool, visao, idRota, corpo, hoje) {
         dadosDepois: { mudancaId, recebeId: y.CongregacaoId, em: d.em, via: conferida.via, ...(antes ? { substituiu: antes } : {}) } });
       if (d.em === hoje) {
         feito = await aplicarFechamento(t, { mudancaId, congregacaoId: id, recebeId: y.CongregacaoId, em: hoje, porMembroId: visao.membroId },
-          { exceto: visao.sid, via: "NA_HORA" });
+          hoje, { exceto: visao.sid, via: "NA_HORA" });
       }
       const body = { sucesso: true, mudancaId, aplicada: !!(feito && feito.aplicada), congregacao: cong.Nome, recebe: y.Nome, em: d.em };
       if (feito && feito.aplicada) Object.assign(body, { pessoas: feito.pessoas, membros: feito.membros, pontos: feito.pontos, cargos: feito.cargos });

@@ -80,6 +80,12 @@ const ERROS_DA_LINHA = new Set([547, 2601, 2627, 2628, 8152, 241, 242, 245, 8114
 // contar quem entra e antes de cada lote gravar alguém. Toda ficha que a importação cria tem congregação.
 const SEM_CONGREGACAO_FORA = `UPDATE ImportacoesMembrosLinhas SET Acao = N'PROBLEMA', Estado = N'FORA', Problemas = N'SEM_CONGREGACAO'
       WHERE ImportacaoId = @id AND Acao = N'NOVA' AND Estado = N'PENDENTE' AND CongregacaoId IS NULL`;
+// #370: o mesmo para quem está numa congregação que fechou depois da prévia. Sem trava na linha dela: a importação e o fechamento não andam juntos
+// (shared/travaImportacao.js)
+const CONGREGACAO_FECHADA_FORA = `UPDATE l SET Acao = N'PROBLEMA', Estado = N'FORA', Problemas = CASE WHEN c.ExcluidaEm IS NULL THEN N'CONGREGACAO_INATIVA' ELSE N'CONGREGACAO_EXCLUIDA' END
+      FROM ImportacoesMembrosLinhas l JOIN Congregacoes c ON c.CongregacaoId = l.CongregacaoId
+      WHERE l.ImportacaoId = @id AND l.Acao = N'NOVA' AND l.Estado = N'PENDENTE' AND (c.Ativa = 0 OR c.ExcluidaEm IS NOT NULL)`;
+const foraPelaCongregacao = async (rq, id) => { for (const q of [SEM_CONGREGACAO_FORA, CONGREGACAO_FECHADA_FORA]) await rq().input("id", sql.Int, id).query(q); };
 const recusaDaLinha = (e) => !!e && e.linhaImportacao != null && Number.isInteger(e.number) && (ERROS_DA_LINHA.has(e.number) || e.number >= 50000);
 const sha256 = (t) => crypto.createHash("sha256").update(String(t), "utf8").digest("hex");
 // só o número, ou o texto só com dígitos (o e2e-102 achou: Number([9]) e Number(true) viravam 9 e 1)
@@ -513,7 +519,7 @@ async function confirmar(pool, usuario, importacaoId) {
       if (!sit.concluida || Number(sit.concluida.ImportacaoId) !== Number(sit.previa.RestoDe)) return { sucesso: false, status: 409, mensagem: MSG.PREVIA_MUDOU };
       if (sit.restoConcluido && Number(sit.restoConcluido.RestoDe) === Number(sit.previa.RestoDe)) return { sucesso: false, status: 409, mensagem: MSG.RESTO_JA_FEITO };
     }
-    await rq().input("id", sql.Int, id).query(SEM_CONGREGACAO_FORA);
+    await foraPelaCongregacao(rq, id);
     // a importação em que ninguém entra não se confirma (23/11/2026): terminaria CONCLUIDA com zero pessoas, soltaria a trava das matrículas e gastaria a
     // importação única com uma planilha errada (a transação desfaz a marca acima)
     if ((await contarRestantes(rq, id)) === 0) return { sucesso: false, status: 409, mensagem: MSG.NINGUEM_ENTRA };
@@ -622,7 +628,7 @@ async function gravarLote(t, rq, { id, n, por, fora, confirmadoNaTela = false, p
   if (imp.Situacao !== "IMPORTANDO") return { sucesso: false, status: 409, mensagem: "Esta importação não foi confirmada." };
   // G2 (decisão dele de 24/11/2026): o prazo da importação parada conta do último lote; a marca anda na transação do lote (o lote desfeito não marca)
   await rq().input("id", sql.Int, id).query("UPDATE ImportacoesMembros SET UltimoLoteEm = SYSUTCDATETIME() WHERE ImportacaoId = @id AND Situacao = N'IMPORTANDO'");
-  await rq().input("id", sql.Int, id).query(SEM_CONGREGACAO_FORA);
+  await foraPelaCongregacao(rq, id);
   if (fora.length) {
     // as recusadas ficam de fora como PROBLEMA (o mesmo par de quem tem problema na prévia: Acao PROBLEMA, Estado FORA), na MESMA transação do lote que prova
     await rq().input("id", sql.Int, id).input("p", sql.NVarChar(sql.MAX), JSON.stringify(fora.map((f) => f.linha))).query(`

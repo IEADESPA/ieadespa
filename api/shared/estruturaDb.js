@@ -16,6 +16,7 @@ const cargosDaGeral = require("./cargosDaGeral");
 const { obterTrava } = require("./financeiroSeguro");
 const medidaCautelar = require("./medidaCautelar");
 const { porNumero } = require("./ordemCongregacoes");
+const { congregacaoAberta, FECHOU } = require("./congregacaoAberta");
 
 const ESCOPO_AREA = "AREA";
 const ESCOPO_CONGREGACAO = "CONGREGACAO";
@@ -536,6 +537,8 @@ async function porNoCargo(pool, visao, pedido, hoje) {
     const rq = () => new sql.Request(t).input("cargo", sql.Int, prep.cargo.cargoId).input("pos", sql.TinyInt, pedido.posicao)
       .input("tipo", sql.NVarChar(12), escopoTipo).input("lugar", sql.Int, escopoId).input("ano", sql.SmallInt, ano)
       .input("ini", sql.Date, pedido.inicio).input("fim", sql.Date, pedido.fim).input("m", sql.Int, pessoa.MembroId);
+    // #370: a congregação travada e aberta, antes de tudo: quem a fecha no mesmo instante espera e encerra este cargo também
+    if (escopoTipo === "CONGREGACAO" && !(await congregacaoAberta(() => new sql.Request(t), escopoId, { travar: true }))) { await desfazer(); return recusa(409, FECHOU); }
     // o cargo que é só da congregação: a ficha travada e conferida de novo, para a transferência no mesmo instante não passar sem se ver
     if (soDaCongregacao(prep)) {
       const ficha = (await rq().query(`SELECT CongregacaoId FROM MembroReferencia WITH (UPDLOCK, ROWLOCK) WHERE MembroId = @m`)).recordset[0];

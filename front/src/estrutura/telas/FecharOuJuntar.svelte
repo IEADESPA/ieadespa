@@ -62,6 +62,7 @@
       ["Ponto de culto", pontos],
       ["Cargos", cargos]
     ];
+    if (f.cadastros > 0) linhas.push(["Fila de cadastros", f.cadastros === 1 ? "1 esperando, que passa" : `${f.cadastros} esperando, todos passam`]);
     if (form.numero !== null) linhas.push(["Número", `${form.numero}, que continua dela`]);
     return linhas;
   });
@@ -77,6 +78,8 @@
     }
     if (f.pontos.length === 1) itens.push({ icone: "casa", texto: `O ponto de culto de ${c.nome} passa para ${quem}.` });
     else if (f.pontos.length > 1) itens.push({ icone: "casa", texto: `Os ${f.pontos.length} pontos de culto de ${c.nome} passam para ${quem}.` });
+    if (f.cadastros === 1) itens.push({ icone: "pessoa", texto: `O cadastro que espera na Fila de ${c.nome} passa para a Fila de ${quem}.` });
+    else if (f.cadastros > 1) itens.push({ icone: "pessoa", texto: `Os ${f.cadastros} cadastros que esperam na Fila de ${c.nome} passam para a Fila de ${quem}.` });
     if (f.cargos === 1) itens.push({ icone: "chave", texto: `O cargo de ${c.nome} acaba, e o acesso acaba junto.` });
     else if (f.cargos > 1) itens.push({ icone: "chave", texto: `Os ${f.cargos} cargos de ${c.nome} acabam, e o acesso deles acaba junto.` });
     itens.push({ icone: "doc", texto: `O histórico e o dinheiro de antes ficam com o nome “${nomeDoPassado}”.` });

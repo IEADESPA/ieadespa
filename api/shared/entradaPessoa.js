@@ -77,11 +77,24 @@ async function concluir(pool, req, pessoa, cargo, { fator, sid = null, lembrar =
   return { body, cookie };
 }
 
+// Quantas mudanças de congregação (fechar, mudar de área) já valeram. Espera a que está sendo gravada agora.
+const MUDANCAS_QUE_VALERAM = `IF OBJECT_ID(N'dbo.EstruturaMudancas', N'U') IS NULL SELECT 0 AS n
+  ELSE SELECT COUNT(AplicadaEm) AS n FROM EstruturaMudancas WITH (READCOMMITTEDLOCK)`;
+const mudancasQueValeram = async (pool) => Number(((await pool.request().query(MUDANCAS_QUE_VALERAM)).recordset[0] || {}).n || 0);
+
 // Depois da senha certa: a sessão, sempre (só a medida cautelar barra). O aviso do aparelho novo nunca impede a entrada. Devolve { body, cookie }.
+// #370: se uma congregação fechou ou mudou de área durante a entrada, a sessão se refaz com o que vale agora.
 async function aposSenha(pool, req, pessoa, { lembrar = false } = {}) {
-  const { cargo, suspenso } = await cargoDaPessoa(pool, pessoa.membroId);
-  if (suspenso) return { body: { sucesso: false, mensagem: MENSAGEM_SUSPENSO }, cookie: null };
-  const resultado = await concluir(pool, req, pessoa, cargo, { fator: { via: "SENHA", em: Date.now() }, lembrar });
+  let resultado, antes = await mudancasQueValeram(pool);
+  for (let vez = 1; ; vez++) {
+    const { cargo, suspenso } = await cargoDaPessoa(pool, pessoa.membroId);
+    if (suspenso) return { body: { sucesso: false, mensagem: MENSAGEM_SUSPENSO }, cookie: null };
+    resultado = await concluir(pool, req, pessoa, cargo, { fator: { via: "SENHA", em: Date.now() }, lembrar });
+    const agora = await mudancasQueValeram(pool);
+    if (agora === antes || vez === 3) break;
+    await auth.encerrarSessao(pool, sql, resultado.body.token);
+    antes = agora;
+  }
   await avisarSeNovo(pool, req, resultado.body.token);
   return resultado;
 }

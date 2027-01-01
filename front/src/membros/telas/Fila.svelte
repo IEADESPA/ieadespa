@@ -17,7 +17,7 @@
   import Campo from "../../comum/Campo.svelte";
   import Dado from "../../comum/Dado.svelte";
   import Opcoes from "../../comum/Opcoes.svelte";
-  import { ir, escopo, contadores, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao } from "../estado.svelte";
+  import { ir, escopo, contadores, lerContadores, textoEscopo, presoNaCongregacao, nomeDaCongregacao, congregacoesDestino, falhasCatalogo } from "../estado.svelte";
   import { origemDe, estadoCivil, ESTADO_CIVIL } from "../rotulos";
   import type { PaginaPreCadastros, PreCadastro } from "../tipos";
 
@@ -67,7 +67,9 @@
   let carregando = $state(true);
   let erro = $state("");
   let aberto = $state<PreCadastro | null>(null);
-  const comp = $state({ cpf: "", email: "", dataNascimento: "", sexo: "", estadoCivil: "", nome: "", responsavel: false, naoRepete: false, motivo: "" });
+  const comp = $state({ cpf: "", email: "", dataNascimento: "", sexo: "", estadoCivil: "", nome: "", congregacaoId: 0, responsavel: false, naoRepete: false, motivo: "" });
+  // #370: a congregação do cadastro fechou; a Geral escolhe outra, entre as abertas
+  let abertas = $state<readonly { congregacaoId: number; nome: string }[]>([]);
   let resolvendo = $state(false);
   let erroResolver = $state("");
   // o recado de um cartão que saiu da fila no meio (o 409 "já foi resolvido": outra pessoa aceitou ou descartou), à vista no lugar dele até abrir outro
@@ -175,7 +177,8 @@
   }
   async function abrir(p: PreCadastro) {
     aberto = p; erroResolver = ""; avisoFora = "";
-    Object.assign(comp, { cpf: "", email: "", dataNascimento: p.dataNascimento ?? "", sexo: p.sexo ?? "", estadoCivil: "", nome: p.nome, responsavel: false, naoRepete: false, motivo: "" });
+    Object.assign(comp, { cpf: "", email: "", dataNascimento: p.dataNascimento ?? "", sexo: p.sexo ?? "", estadoCivil: "", nome: p.nome, congregacaoId: 0, responsavel: false, naoRepete: false, motivo: "" });
+    if (tem("CONGREGACAO_FECHADA")) void congregacoesDestino().then((c) => (abertas = c));
     await tick();
     painel?.scrollIntoView({ block: "start" });
     painel?.focus({ preventScroll: true });
@@ -184,8 +187,11 @@
   async function resolver(acao: "completar" | "aceitar" | "descartar") {
     if (!aberto || resolvendo) return;
     const alvo = aberto;
-    resolvendo = true; erroResolver = "";
-    const campos: Record<string, string> = {};
+    erroResolver = "";
+    if (acao !== "descartar" && tem("CONGREGACAO_FECHADA") && !comp.congregacaoId) { erroResolver = "A congregação deste cadastro fechou. Escolha outra congregação."; return; }
+    resolvendo = true;
+    const campos: Record<string, string | number> = {};
+    if (tem("CONGREGACAO_FECHADA")) campos.congregacaoId = comp.congregacaoId;
     if (tem("FALTA_CPF") && comp.cpf.trim()) campos.cpf = comp.cpf.trim();
     if (tem("FALTA_EMAIL") && comp.email.trim()) campos.email = comp.email.trim();
     if (tem("FALTA_NASCIMENTO") && comp.dataNascimento) campos.dataNascimento = comp.dataNascimento;
@@ -292,6 +298,10 @@
       {/if}
       {#if aberto.podeResolver !== false}
         <div class="r-campos">
+          {#if tem("CONGREGACAO_FECHADA")}
+            <Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={comp.congregacaoId || null} opcoes={abertas.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome) }))} onescolher={(v) => (comp.congregacaoId = v ?? 0)} />
+            {#if falhasCatalogo.destinos}<p class="erro" role="alert">{falhasCatalogo.destinos}</p>{/if}
+          {/if}
           {#if tem("FALTA_NOME")}<Campo rotulo="Nome completo" valor={comp.nome} oninput={(v) => (comp.nome = v)} />{/if}
           {#if tem("FALTA_CPF")}<Campo rotulo="CPF" valor={comp.cpf} oninput={(v) => (comp.cpf = v)} inputmode="numeric" />{/if}
           {#if tem("FALTA_EMAIL")}<Campo rotulo="E-mail" tipo="email" valor={comp.email} oninput={(v) => (comp.email = v)} />{/if}

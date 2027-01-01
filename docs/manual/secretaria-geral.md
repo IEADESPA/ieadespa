@@ -67,3 +67,14 @@ uma vez por dia, com quantos chegaram, sem os descartados como falsos, e qual é
 - **São de verdade** (um dia de muita visita, por exemplo)? Não precisa fazer nada. Se o limite acabar, o site pede às pessoas para tentar no dia
   seguinte ou procurar a secretaria.
 - **Parecem falsos?** Use **Descartar vários do site**, com o motivo **São cadastros falsos**: cada um descartado assim abre lugar para outro. E chame o suporte, que fecha o cadastro do site em poucos minutos.
+
+## O acesso avulso: a revisão de 1 em 1 ano
+
+O acesso avulso é o que se dá em **Permissões**, fora do cargo da Estrutura. Uma vez por ano, outra pessoa confirma que ele ainda é necessário.
+
+- **O aviso:** a partir dos 10 meses, quem tem o acesso recebe no sino **"O seu acesso avulso precisa de revisão"**, uma vez por mês, com o dia da revisão.
+- **O que fazer:** peça a outra pessoa da Secretaria Geral. Ela abre **Conformidade & Auditoria**, na parte **Recertificação de Acessos**, e toca em
+  **Recertificar** em cada linha. Ninguém confirma o próprio acesso. A revisão seguinte fica para dali a 1 ano.
+- **Passou da data?** O acesso continua. Só o aviso se repete.
+
+Quem recebe o acesso pelo cargo não tem essa revisão nem esse aviso. E o acesso com data para acabar continua acabando no dia.

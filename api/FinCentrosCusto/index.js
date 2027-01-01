@@ -23,14 +23,15 @@ const { getPool } = require("../shared/db");
 const { ehGeral } = require("../shared/escopoRotas");
 const { comConflito } = require("../shared/violacaoUnica");
 const anexo = require("../shared/anexoSugestao");
+const { anexoDoLivro } = require("../shared/finCentrosAnexo");
 const storage = require("../shared/storage");
 const regra = require("../shared/finAbertura");
 const db = require("../shared/finAberturaDb");
 const livros = require("../shared/finCentrosDb");
 
 const SEM_CACHE = { "Cache-Control": "no-store" };
-const MSG_SO_GERAL = "Quem lança e estorna o saldo de abertura é a Tesouraria Geral.";
-const MSG_COMPROVANTE = "O comprovante do saldo de abertura, só a Tesouraria Geral e o Conselho Fiscal abrem.";
+const MSG_SO_GERAL = "Quem lança e estorna o saldo anterior é a Tesouraria Geral.";
+const MSG_COMPROVANTE = "O comprovante do saldo anterior, só a Tesouraria Geral e o Conselho Fiscal abrem.";
 const MSG_VER_CENTROS = "Os livros dos departamentos e das secretarias, só a Tesouraria Geral e o Conselho Fiscal veem.";
 const MSG_LANCAR_CENTROS = "Quem lança no livro dos departamentos e das secretarias é a Tesouraria Geral.";
 const erro = (context, status, mensagem) => { context.res = { status, headers: SEM_CACHE, body: { sucesso: false, mensagem } }; };
@@ -97,7 +98,8 @@ module.exports = comConflito(async function (context, req) {
     const centro = auth.idDeRota(q.centro);
     if (!centro) return erro(context, 404, "Registro não encontrado.");
     const pagina = q.pagina === undefined || q.pagina === "" ? null : auth.idDeRota(q.pagina);
-    return responder(context, await livros.livro(await getPool(), centro, pagina));
+    const agir = auth.visaoParaAgir(usuario, "financeiro");
+    return responder(context, await livros.livro(await getPool(), centro, pagina, "departamentos", { lanca: !!agir && ehGeral(agir) }));
   }
   if (metodo === "GET" && acao === "comprovante-movimento") {
     if (!veCentros) return erro(context, 403, MSG_VER_CENTROS);
@@ -108,16 +110,9 @@ module.exports = comConflito(async function (context, req) {
   if (metodo === "POST" && (acao === "entrada" || acao === "saida")) {
     if (!daGeral) return erro(context, 403, MSG_LANCAR_CENTROS);
     const corpo = corpoDe(req);
-    const temComprovante = corpo.comprovante !== undefined && corpo.comprovante !== null;
-    if (acao === "saida" && !temComprovante) return erro(context, 422, "Anexe a foto da nota ou do recibo.");
-    let v = null, arquivo = null;
-    if (temComprovante) {
-      v = anexo.validar(corpo.comprovante);
-      if (!v.ok) return erro(context, 422, v.mensagem);
-      arquivo = regra.nomeDoArquivo(corpo.comprovante.nome);
-      if (!arquivo) return erro(context, 422, "O comprovante veio sem o nome do arquivo: anexe de novo.");
-    }
-    return responder(context, await livros.lancar(await getPool(), acao === "entrada" ? "ENTRADA" : "SAIDA", { dados: corpo, por: eu, comprovante: v, arquivo,
+    const a = anexoDoLivro(corpo.comprovante, { obrigatorio: acao === "saida" });
+    if (!a.ok) return erro(context, 422, a.mensagem);
+    return responder(context, await livros.lancar(await getPool(), acao === "entrada" ? "ENTRADA" : "SAIDA", { dados: corpo, por: eu, comprovante: a.comprovante, arquivo: a.arquivo,
       guardar: storage.salvarComprovanteCentro, apagar: storage.excluirDocumento }), 201);
   }
   if (metodo === "POST" && acao === "estornar") {

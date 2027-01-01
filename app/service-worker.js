@@ -168,7 +168,10 @@
 // v184 (31/12/2026): #330 — "Totais da área" em Finanças para o pastor de área, e a escolha em Perfis de acesso: a casca nova baixa junto.
 // v186 (31/12/2026): pôr no cargo, a pesquisa mostra primeiro quem começa com o que foi digitado (#335; a ordem é do servidor). Da 182 à 185, são de outros ramos do dia.
 // v187 (31/12/2026): a hora de Belém em Minhas Sessões e nas outras telas que liam a hora em UTC (#348): script.js e módulos. Da 182 à 186 são de outros ramos.
-const CACHE_NOME = "ieadespa-app-shell-v187";
+// v188 (31/12/2026): o saldo anterior como entrada em todo centro (#339): só as telas Svelte do Financeiro. Da 182 à 187 são de outros ramos.
+// v189 (31/12/2026): a revisão do acesso avulso de 1 em 1 ano, que só avisa (#352): os textos da Conformidade, no index.html.
+// v190 (01/01/2027): o cargo de quem muda de congregação com o ponto de culto (#284): a Expansão (modulos/expansao.js), o script.js, o style.css e a Congregação nova.
+const CACHE_NOME = "ieadespa-app-shell-v190";
 const ARQUIVOS_SHELL = ["/", "/index.html", "/eventos.js", "/script.js", "/modulos/afm.js", "/modulos/arquivos.js", "/modulos/assistencia.js", "/modulos/calendario.js", "/modulos/canais.js", "/modulos/casca.js", "/modulos/catalogos-estrutura.js", "/modulos/checkin-infantil.js", "/modulos/comunicacao.js", "/modulos/consagracoes.js", "/modulos/crise-seguranca.js", "/modulos/cuidado-pastoral.js", "/modulos/disciplina.js", "/modulos/discipulado.js", "/modulos/distritos.js", "/modulos/doacoes.js", "/modulos/ebd.js", "/modulos/educacao-continuada.js", "/modulos/endereco.js", "/modulos/enquetes.js", "/modulos/entidades-vinculadas.js", "/modulos/escalas.js", "/modulos/eventos-congressos.js", "/modulos/expansao.js", "/modulos/financeiro.js", "/modulos/identidade-visual.js", "/modulos/meu-painel.js", "/modulos/meus-dados.js", "/modulos/ministerio-menores.js", "/modulos/missoes.js", "/modulos/ouvidoria.js", "/modulos/permissoes.js", "/modulos/pessoas.js", "/modulos/projetos-assembleia.js", "/modulos/protecao.js", "/modulos/psc.js", "/modulos/relatorios-departamentos.js", "/modulos/reunioes.js", "/modulos/seminario.js", "/modulos/setores-tecnicos.js", "/modulos/territorio.js", "/modulos/voluntariado.js", "/style.css", "/manifest.json", "/vendor/xlsx.full.min.js", "/vendor/simplewebauthn-browser.js"];
 
 self.addEventListener("install", (evento) => {

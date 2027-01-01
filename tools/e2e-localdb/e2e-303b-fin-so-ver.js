@@ -51,7 +51,7 @@ async function principal() {
   await obterPool();
   // o I3 do portão da #159: o código de hoje lê as tabelas da 207 à 218 (o saldo das congregações lê a FinMesesAcertos); o deploy roda todas as
   // migrações antes do código, então o roteiro também
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await aplicar(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237, 239]) await aplicar(n);   // a 219: o caixa (único e das congregações) lê as despesas pagas (#137); a 235: a fixa sai antes de dividir (#217)
 
   console.log("== 1. a 303 duas vezes e o cenário ==");
   for (let vez = 0; vez < 2; vez++) await aplicar(303);
@@ -115,6 +115,9 @@ async function principal() {
     ["lançar uma entrada num departamento", "FinCentrosCusto/index.js", "entrada", { centro: 1, valor: 10 }],
     ["lançar uma saída num departamento", "FinCentrosCusto/index.js", "saida", { centro: 1, valor: 10 }],
     ["estornar no departamento", "FinCentrosCusto/index.js", "estornar", { id: 1 }],
+    ["lançar o saldo anterior num centro do tesouro", "FinTesouro/index.js", "entrada", { centro: 1, valor: 10 }],
+    ["lançar o saldo anterior no caixa da congregação", "FinSaldoCongregacoes/index.js", "entrada", { centro: 1, valor: 10 }],
+    ["estornar no caixa da congregação", "FinSaldoCongregacoes/index.js", "estornar", { movimento: 1, motivo: "x" }],
     ["estornar um saldo de abertura", "FinCentrosCusto/index.js", "estornar-abertura", { id: 1, motivo: "x" }],
     ["ligar o Pix de uma folha", "FinDizimoDigital/index.js", "ligar", { folha: 1 }],
     ["desligar o Pix de uma folha", "FinDizimoDigital/index.js", "desligar", { folha: 1 }],

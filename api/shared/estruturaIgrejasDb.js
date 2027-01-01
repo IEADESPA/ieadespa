@@ -22,6 +22,7 @@ const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { criarDaCongregacao } = require("./finCentrosDb");
 const { porNumero } = require("./ordemCongregacoes");
+const { entrarNaFila, OCUPADA } = require("./congregacaoAberta");
 
 const CIDADE = "Parauapebas", UF = "PA";
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";

@@ -653,7 +653,8 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   (quem espera na Fila passa para a que recebe, na hora e pela rotina; o cadastro que ficou numa fechada não entra, e a Geral escolhe outra; a importação com
   a prévia antiga; o acesso de cargo; só cai a sessão de quem alcança a que fechou hoje; entrar enquanto ela fecha; e fechar, aceitar, completar, descartar
   vários, cadastrar pelo site, dar acesso e entrar no mesmo instante, em processos separados, sem trava cruzada). `SO=1,2` escolhe as partes e `VOLTAS`, as
-  voltas da corrida. Com `VOLTAS=8`: **73/73**; no código de antes, com `VOLTAS=3`, 21/56, com a trava cruzada (o erro 1205) em 2 das 3 voltas.
+  voltas da corrida. As partes 8 a 11 (a entrada com o fechamento demorado, a volta ao rol, o cadastro direto, e fechar, reabrir, abrir nova e mudar de
+  área juntos) são dos acertos do portão. Com `VOLTAS=8`, as partes 1 a 7: **73/73**; no código de antes, com `VOLTAS=3`, 21/56, com a trava cruzada (o erro 1205) em 2 das 3 voltas.
 - **Reabrir a congregação fechada (#277, sem migração)**, sobre a base com todas as migrações: `e2e-277-reabrir-congregacao` (quem pode e o lixo; volta com o
   mesmo nome e número, em outra área e outro endereço, sem ninguém de antes; o ponto de culto de onde vem; a inativa de antes da tela de fechar; o
   número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova; duas congregações e uma nova no mesmo instante, seis vezes, sem nenhum

@@ -39,8 +39,8 @@ test("fechar hoje: cai só a sessão de quem alcança a que fechou, lido antes d
   expect(quem).toBeGreaterThan(-1);
   expect(quem).toBeLessThan(fim);
   expect(mockConsultas[quem].inputs).toEqual({ c: 7, hoje: HOJE });
-  expect(queda).toHaveLength(1);
-  expect(queda[0].inputs).toMatchObject({ ids: "[31,32]", exceto: GERAL.sid });
+  expect(queda).toHaveLength(2);   // na transação e, depois de gravado, quem entrou no meio (#370): as mesmas pessoas
+  for (const k of queda) expect(k.inputs).toMatchObject({ ids: "[31,32]", exceto: GERAL.sid });
 });
 
 test("com a importação da planilha em andamento: fechar hoje é recusado, sem gravar nada, e marcar para outro dia continua", async () => {

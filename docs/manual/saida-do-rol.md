@@ -91,6 +91,9 @@ automático)**.
 Ela se cadastra de novo pelo site ou na secretaria. Em **Fila de cadastros**, o sistema avisa **"É uma volta"**: toque em **Ver
 a volta**, confira se é a mesma pessoa e confirme. Se não for, toque em **Não é ele** (ou **Não é ela**).
 
+Se a congregação do cadastro já fechou, a tela diz e mostra o campo **Escolha a congregação**: a Secretaria Geral escolhe outra antes de confirmar. Por
+exemplo: a irmã Ana se cadastrou por Monte Belo, que fechou; a Geral escolhe Cidade Jardim, e ela volta ao rol lá.
+
 Ela volta com a **mesma matrícula**, com a data de entrada nova e **sem os cargos**. Se nada foi apagado ainda, a ficha volta
 inteira. Se já foi, a tela mostra o que é preciso preencher de novo; com mais de 1 ano, é tudo, menos o nome. Quem voltou sai da
 fila: nada mais dela é apagado. Os filhos menores que saíram junto voltam, se você marcar.

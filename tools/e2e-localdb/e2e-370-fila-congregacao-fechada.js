@@ -100,6 +100,8 @@ function disparar(specs) {
 
 async function principal() {
   const p = await L.obterPool();
+  // a saída do rol (#78): a base guardada pode ser de antes dela
+  if (await escalar("SELECT CASE WHEN OBJECT_ID(N'ApagamentoDoRol') IS NULL THEN 1 ELSE 0 END")) await L.aplicarMigracao(521);
   if (process.env.E2E_RCSI !== "0") await q("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE");
   console.log("RCSI:", await escalar("SELECT CAST(is_read_committed_snapshot_on AS INT) FROM sys.databases WHERE database_id = DB_ID()"));
   const so = process.env.SO ? process.env.SO.split(",") : null;

@@ -101,7 +101,9 @@ const VOLTA = { preCadastroId: 71, versao: "9001", congregacao: "Vila Nova", ori
   filhos: [{ membroId: 30641, nome: "Beatriz Moreira", sexo: "F", idade: 15, situacao: "congregada" }, { membroId: 30642, nome: "Lucas Moreira", sexo: "M", idade: 8, situacao: "congregado" }] };
 const VOLTAS = { 71: VOLTA, 72: { ...VOLTA, preCadastroId: 72, pessoa: { membroId: 3402, nome: "Marcos Antunes", sexo: null, idade: null, saiuEm: null }, dias: null, como: null, etapa: 2, inteira: false,
     situacao: "ARROLAMENTO", cargos: [], filhos: [], vieram: ["Nascimento", "Telefone", "E-mail"] },
-  73: { ...VOLTA, preCadastroId: 73, dias: 70, etapa: 1, inteira: false, filhos: [], cargos: [], pessoa: { ...VOLTA.pessoa, saiuEm: "2026-09-26" } } };
+  73: { ...VOLTA, preCadastroId: 73, dias: 70, etapa: 1, inteira: false, filhos: [], cargos: [], pessoa: { ...VOLTA.pessoa, saiuEm: "2026-09-26" } },
+  // #370: a congregação do cadastro fechou
+  74: { ...VOLTA, preCadastroId: 74, fechada: true } };
 const NA_FILA = { preCadastroId: 71, origem: "SITE", congregacaoId: 7, congregacao: "Vila Nova", nome: "Carlos Moreira", dataNascimento: "1978-04-02", situacao: "CORRECAO", criadoEm: "2026-12-05T12:00:00Z", versao: "9001", podeResolver: true,
   pendencias: [{ codigo: "NOME_REPETIDO", rotulo: "Já existe uma ficha com este nome", quem: "secretaria" }], repetido: { matricula: 2317, nome: "Carlos Moreira", congregacao: "Vila Nova", volta: true } };
 
@@ -145,7 +147,8 @@ async function abrir(perfil, largura, rota) {
       if (req.method() !== "POST") r = { corpo: { sucesso: true, volta: x } };
       else if (x.preCadastroId === 73) r = { status: 409, corpo: { sucesso: false, mensagem: "Este cadastro mudou. Confira de novo." } };
       else r = { corpo: { sucesso: true, matricula: x.pessoa.membroId, mensagem: "Carlos Moreira voltou ao rol com a mesma matrícula: 2317.", filhos: [] } };
-    } else if (p === "/api/estrutura/vagos") r = { corpo: { sucesso: true, ...vagosDe(perfil) } };
+    } else if (p === "/api/transferencias") r = { corpo: { sucesso: true, itens: [], total: 0, congregacoes: [{ congregacaoId: 8, nome: "Monte Sião", areaNome: "Área 2" }, { congregacaoId: 9, nome: "Cidade Jardim", areaNome: "Área 2" }] } };
+    else if (p === "/api/estrutura/vagos") r = { corpo: { sucesso: true, ...vagosDe(perfil) } };
     // a Estrutura tem a prova dela: aqui basta saber que o "Preencher ›" chega à ficha da congregação certa
     else if (p.startsWith("/api/estrutura/")) { v.pedidos.push({ metodo: req.method(), p: p.replace("/api", ""), q: u.search });
       r = p.endsWith("/inicio") ? { corpo: { sucesso: true, hoje: HOJE, nivel: "local", escopo: "Congregação Vila Nova", congregacoes: [{ id: 7, nome: "Vila Nova" }], areas: [] } }
@@ -344,6 +347,24 @@ async function prova(largura) {
     await clicar(v.page, "Confirmar a volta");
     const t = await texto(v.page);
     ok(t.includes("Este cadastro mudou. Confira de novo.") && t.includes("Confirmar a volta") && v.pedidos.filter((p) => p.metodo === "GET" && p.p.endsWith("/volta")).length === 2, `${L} volta: o cadastro mudou, a tela lê de novo e diz`, t);
+  });
+  await com("geral", largura, { tela: "volta", id: 74 }, `${L} volta de congregação fechada`, async (v) => {
+    const posts = () => v.pedidos.filter((p) => p.metodo === "POST" && p.p.endsWith("/volta"));
+    await conferir(v, `${L} volta de congregação fechada`, "volta-fechada", largura, ["A congregação fechou: escolha outra.", "Escolha a congregação", "Confirmar a volta"]);
+    const foto = async (nome) => { if (!FOTOS) return;
+      await v.page.evaluate(() => [...document.querySelectorAll("#membrosRaiz button")].find((b) => b.textContent.includes("Confirmar a volta")).scrollIntoView({ block: "center" }));
+      await v.page.screenshot({ path: path.join(FOTOS, `saidas-volta-fechada-${nome}-${largura}.png`) }); };
+    await clicar(v.page, "Confirmar a volta");
+    const RECADO = "A congregação deste cadastro fechou. Escolha outra congregação.";
+    ok(!posts().length && (await texto(v.page)).includes(RECADO), `${L} volta de congregação fechada: sem escolher, nada se envia, e o recado aparece`, posts());
+    await foto("recado");
+    await clicar(v.page, "Escolha a congregação");
+    ok(await v.page.evaluate(() => { const o = [...document.querySelectorAll("#membrosRaiz [role=option], #membrosRaiz li button")].find((x) => x.textContent.includes("Cidade Jardim")); if (o) (o.querySelector("button") || o).click(); return !!o; }), `${L} volta de congregação fechada: a lista traz as abertas`);
+    await calmo(v.page);
+    ok(!(await texto(v.page)).includes(RECADO), `${L} volta de congregação fechada: escolhida, o recado some`);
+    await foto("escolhida");
+    await clicar(v.page, "Confirmar a volta");
+    ok(JSON.stringify(posts().map((p) => p.corpo)) === JSON.stringify([{ versao: "9001", filhos: [30641, 30642], congregacaoId: 9 }]), `${L} volta de congregação fechada: vai com a escolhida`, posts());
   });
   const nota = cel ? "Preencher abre o cargo na Estrutura" : "Preencher abre o cargo na Estrutura, onde ficam cadastrados a diretoria e os cargos.";
   await com("local", largura, { tela: "cargosVagos" }, `${L} vagos local`, async (v) => {

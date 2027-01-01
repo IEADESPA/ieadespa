@@ -112,7 +112,8 @@ async function abrir(disp, estado) {
     if (alvo) alvo.click();
     return !!alvo;
   }, disp !== "notebook");
-
+  // o módulo chega pela rede, e a página pode ficar calma antes dele: espera a tela da Fila montada, e não um tempo
+  await page.waitForSelector(".fila .regra", { timeout: 15000 }).catch(() => null);
   await calmo(page);
   // os erros contam da fila em diante (o painel, a tela de entrada do Membros, lê o resumo da API simulada da CSP, que não tem esse formato)
   erros.length = 0;

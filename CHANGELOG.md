@@ -29,7 +29,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   com a área em que ela estava. O pastor da área nova vê só a partir do mês em que ela chegou.
 - **Quem espera na Fila não se perde quando a congregação fecha (#370):** ao fechar ou juntar uma congregação, a tela diz quantos cadastros esperam na
   Fila dela, e eles passam para a Fila da que recebe. Se um cadastro ficou numa congregação que já tinha fechado, ele não entra: a Secretaria Geral
-  escolhe outra congregação ali mesmo. A importação e o acesso de cargo também recusam a congregação que fechou. E, no fechamento, quem só tinha um cargo
+  escolhe outra congregação ali mesmo. A volta ao rol, o cadastro direto, a importação e o acesso de cargo também não põem ninguém na congregação que
+  fechou. E, no fechamento, quem só tinha um cargo
   que já acabou continua trabalhando, sem precisar entrar de novo.
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em

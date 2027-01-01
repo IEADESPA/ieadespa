@@ -154,6 +154,11 @@ function apiDespesas(perfil, opcoes = {}) {
       mudancas.unshift({ valor: v.valor, em: quando("2027-02-09"), por: "Pr. Samuel Araújo", inicial: false });
       return ok({ valor: v.valor, mensagem: "Guardado: o valor que vai ao Presidente mudou." });
     }
+    // #354: a congregação anexou a nota enquanto a Geral anexava a dela (o 409 do servidor); a fila relida já vem com a nota
+    if (acao === "pagar" && corpo.nota && opcoes.notaNaHora && !opcoes.notaNaHora.chegou) {
+      opcoes.notaNaHora.chegou = true;
+      return nao(409, "A congregação acabou de anexar a nota desta despesa: confira a nota e anote o pagamento de novo.");
+    }
     const msg = { cadastrar: "Despesa cadastrada: está esperando a Tesouraria Geral.", conferir: "Mandada à Tesouraria Geral.", "nao-houve": "Anotado: não houve este mês.",
       "anexar-nota": "Nota guardada.", "tirar-repeticao": "A repetição foi tirada: o mês que vem não nasce mais.", aceitar: "Aceita.", "nao-aceitar": "Não aceita: a congregação vê o motivo.",
       pagar: "Pagamento anotado.", autorizar: "Autorizada: a Geral paga.", "nao-autorizar": "Não autorizada." }[acao];

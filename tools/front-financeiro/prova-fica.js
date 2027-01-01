@@ -123,6 +123,23 @@ module.exports = async function provarFica(f) {
     await tocar(s, "button.pes", "Bela Vista");
     ok((await travado()) === false, `${nome}, pagar: a fixa (o aluguel) segue como hoje`);
     await fechar(s, `pagar ${nome}`);
+
+    // 7. a congregação anexou a nota no mesmo instante: a tela lê a despesa de novo, com a nota, e o pagamento anda sem mandar outra
+    const notaNaHora = { chegou: false };
+    s = await abrir("geral", disp, { agora: AGORA_FICA.hoje, respostas: respostasDaFica("geral", "receber", undefined, notaNaHora), notaNaHora });
+    await ir(s, "Tesouraria do dia a dia", "Saídas");
+    await tocar(s, "[role='tab']", cel ? "Pagar" : "Para pagar");
+    await tocar(s, "button.pes", "Vila Nova");
+    await (await s.page.$('#financeiroRaiz input[type="file"]:not([capture])')).uploadFile(NOTA);
+    await calmo(s.page); await espera(300);
+    await clicar(s.page, "Anotar o pagamento"); await calmo(s.page); await espera(300); await calmo(s.page);
+    t = await textoTela(s.page);
+    ok(/A congregação acabou de anexar a nota desta despesa/.test(t) && !/Falta a nota\./.test(t) && !/boleto-luz-fevereiro/.test(t) && (await travado()) === false,
+      `${nome}, pagar: a nota da congregação chegou na hora, e a tela mostra a dela`, t.slice(0, 1600));
+    await clicar(s.page, "Anotar o pagamento"); await calmo(s.page);
+    const atos = s.api.estado.despesas.atos.filter((x) => x.acao === "pagar");
+    ok(atos.length === 2 && atos[0].corpo.nota && !atos[1].corpo.nota, `${nome}, pagar: de novo, sem mandar outra nota`, atos.length);
+    await fechar(s, `nota na hora ${nome}`);
   }
   fs.rmSync(pasta, { recursive: true, force: true });
 };

@@ -201,7 +201,7 @@ module.exports = async function provarSaldos(f) {
   t = await textoTela(s.page);
   ok(t.includes("Quanto cada congregação tem na Geral Área 2 · como um extrato, sem mês · quinta, 03/12/2026") && /Vendo As 12 da Área 2 Trocar/.test(t),
     "área: o título, a área na linha de baixo e \"As 12 da Área 2\"", t.slice(0, 260));
-  ok(t.includes("É das 12, na Geral R$ 39.590,00 o que cada uma tem lá Com as congregações R$ 2.700,00 espécie lançada e não entregue Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie"),
+  ok(t.includes("É das 12, na Geral R$ 39.590,00 o que cada uma tem lá A entregar à Geral R$ 2.700,00 espécie lançada, ainda sem recibo Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie"),
     "área: os 3 números", t.slice(0, 600));
   ok(t.includes("Congregação Na Geral A entregar Último movimento Observação Vila Nova R$ 7.228,00 R$ 410,00 03/12 · Pix: + R$ 500,00 —"),
     "área: a tabela com o último movimento", t.slice(300, 900));
@@ -227,7 +227,7 @@ module.exports = async function provarSaldos(f) {
   s = await abrir("area", "celular", R26);
   await irMenu(s, "Saldo das congregações");
   t = await textoTela(s.page);
-  ok(t.startsWith("Vendo As 12 da Área 2 Trocar É das 12, na Geral R$ 39.590,00 o que cada uma tem lá Com as congregações R$ 2.700,00 espécie lançada e não entregue Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie Como um extrato, sem mês. Repasse conferido: sai só a parte da Geral; o resto é da congregação. Vila Nova a entregar 410,00 03/12 · Pix: + R$ 500,00 R$ 7.228,00"),
+  ok(t.startsWith("Vendo As 12 da Área 2 Trocar É das 12, na Geral R$ 39.590,00 o que cada uma tem lá A entregar à Geral R$ 2.700,00 espécie lançada, ainda sem recibo Falta cobrir − R$ 320,00 Bela Vista · cobre com a espécie Como um extrato, sem mês. Repasse conferido: sai só a parte da Geral; o resto é da congregação. Vila Nova a entregar 410,00 03/12 · Pix: + R$ 500,00 R$ 7.228,00"),
     "área celular: o seletor, os 3 números (#163), a ajuda curta e a lista com o último movimento", t.slice(0, 500));
   ok(t.includes("Boa Esperança a entregar 640,00 01/12 · Pix: + R$ 850,00 · relatório atrasado em aberto R$ 7.980,00"), "área celular: a observação na lista (#163)", t.slice(0, 900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `área celular ${w}: os números e a lista`); if (w === 360 && process.env.FOTOS) await s.page.screenshot({ path: require("path").join(process.env.FOTOS, "construido-163-saldos-area-360.png") }); }

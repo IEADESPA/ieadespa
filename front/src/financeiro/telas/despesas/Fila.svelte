@@ -6,7 +6,7 @@
      uma congregação, o botão "As despesas de Vila Nova" abre a tela dela (telas/Despesas.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { avisarFalha } from "../../../comum/api";
+  import { avisarFalha, type Resultado } from "../../../comum/api";
   import Estado from "../../../comum/Estado.svelte";
   import Icone from "../../../comum/Icone.svelte";
   import { porNumero } from "../../../comum/ordem";
@@ -102,13 +102,24 @@
     const lista = !fila ? [] : a === "aceitar" ? fila.aceitar : a === "pagar" ? fila.pagar : a === "presidente" ? fila.presidente : fila.feitas;
     abrir(celular ? null : (lista[0] ?? null));
   }
-  async function ato(fazer: () => Promise<{ ok: true; dados: { mensagem: string } } | { ok: false; mensagem: string }>): Promise<void> {
+  async function ato(fazer: () => Promise<Resultado<{ mensagem: string }>>): Promise<void> {
     if (gravando) return;
     gravando = true;
     erro = "";
     const r = await fazer();
     gravando = false;
-    if (!r.ok) { erro = r.mensagem; return; }
+    if (!r.ok) {
+      // a congregação anexou a nota (ou outra pessoa pagou) no mesmo instante (#354): a despesa é lida de novo, com a nota para conferir
+      if (r.status === 409 && notaQueFaltava) {
+        const id = aberta?.id;
+        await carregar(true);
+        const d = fila?.pagar.find((x) => x.id === id);
+        abrir(d ?? (celular ? null : (fila?.pagar[0] ?? null)));
+        if (!d) { avisarFalha(r); return; }
+      }
+      erro = r.mensagem;
+      return;
+    }
     ponte().avisar(r.dados.mensagem, "sucesso");
     aberta = null;
     await carregar(true);

@@ -199,7 +199,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
     && central.ultimo === `${dm(hoje)} · parte da Geral: − R$ 42,00`, "a Central: R$ 70,00 de Pix hoje, menos a parte da Geral do repasse conferido (R$ 42,00)", central);
   ok(JSON.stringify(r.body.numeros) === JSON.stringify([
     { valor: 1800, rotulo: "É das 2, na Geral", sub: "o que cada uma tem lá", tom: "" },
-    { valor: 9000, rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
+    { valor: 9000, rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
     { valor: -1000, rotulo: "Falta cobrir", sub: "Vila Nova E2E · cobre com a espécie", tom: "verm" }]), "os 3 números da área", r.body.numeros);
   ok((await saldo(area, { congregacao: VILA_NOVA })).body.congregacao.naGeral === -1000, "a área abre o extrato de uma das suas");
   a = await saldo(area, { congregacao: BETA });

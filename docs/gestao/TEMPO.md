@@ -121,4 +121,4 @@
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
-| 31/12/2026 | #336 | Fechar ou juntar: só entra de novo quem alcança a que fechou, e espera a importação; o cadastro do site confere a congregação ao gravar (só a construção) | 4,0 | ~0,3 | −3,7 |
+| 31/12/2026 | #336 | Fechar ou juntar: só entra de novo quem alcança a que fechou, e espera a importação; o cadastro do site confere a congregação ao gravar (a construção e as provas no banco; falta o portão) | 4,0 | ~1,0 | −3,0 |

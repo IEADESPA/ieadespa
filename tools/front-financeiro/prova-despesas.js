@@ -104,7 +104,7 @@ module.exports = async function provarDespesas(f) {
   await irSaidas(s);
   let t = await textoTela(s.page);
   ok(/As despesas de Vila Nova o que a congregação cadastrou e o que a Geral fez · terça, 16\/02\/2027/.test(t), "tesoureira: o título e a linha de baixo", t.slice(0, 200));
-  ok(/Caixa de Vila Nova −R\$ 30,00 a recompor Falta a nota 1 até o fechamento Confira o valor 1 internet e telefone, que repete Esperando a Geral 1 água, de 15\/02/.test(t),
+  ok(/Caixa de Vila Nova −R\$ 30,00 a recompor Falta a nota 1 a comum espera Confira o valor 1 internet e telefone, que repete Esperando a Geral 1 água, de 15\/02/.test(t),
     "tesoureira: os 4 números (a linha de baixo diz qual)", t.slice(0, 500));
   ok(/As despesas de fevereiro 6 Água · conta de janeiro 15\/02 · caixa negativo: espera dinheiro R\$ 64,20 esperando a Geral Luz · conta de janeiro 09\/02 · comum · repete · paga inteira em 12\/02 R\$ 180,00 paga pela Geral/.test(t),
     "tesoureira: pela data; a água espera o dinheiro (o caixa negativo); a luz paga inteira", t.slice(0, 700));

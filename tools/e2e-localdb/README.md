@@ -610,6 +610,11 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
   não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
+- **O dinheiro que fica com a congregação (#354, 01/01/2027; sem migração)**, sobre a `cenario-200`: `e2e-354-fica-com-a-congregacao` (os números do
+  desenho aprovado, iguais em cinco telas: janeiro, fevereiro e março; o repasse do mês anterior com o mês novo já começado; a recusa sem o acumulado; a
+  área; o saldo anterior e o estorno; a nota antes de pagar e de repor, e a fixa como era; trazer do que tinha ficado; três corridas em processos
+  separados): **50/50**; no código de antes, 20/50. O `e2e-137`, o `e2e-217b` e o `e2e-218b` passaram a mandar a nota da
+  despesa comum; o `e2e-207` e o `e2e-209`, a contar só a espécie sem recibo.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
   estorno, o comprovante e o mês fechado; o contador, separado; a outra entrada escrita "Saldo anterior", o aviso do saldo antigo, o estorno que deixa

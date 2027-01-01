@@ -6,7 +6,7 @@
      uma congregação, o botão "As despesas de Vila Nova" abre a tela dela (telas/Despesas.svelte). -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { avisarFalha } from "../../../comum/api";
+  import { avisarFalha, type Resultado } from "../../../comum/api";
   import Estado from "../../../comum/Estado.svelte";
   import Icone from "../../../comum/Icone.svelte";
   import { porNumero } from "../../../comum/ordem";
@@ -40,6 +40,8 @@
   let dia = $state(hoje);
   let de = $state<PagoDe>("CONTA_GERAL");
   let comprovante = $state.raw<Comprovante | null>(null);
+  /** a nota que faltava, anexada pela Geral no pagamento (#354) */
+  let notaQueFaltava = $state.raw<Comprovante | null>(null);
   let erro = $state("");
   let gravando = $state(false);
   let pedido = 0;
@@ -86,6 +88,7 @@
     motivo = "";
     erro = "";
     comprovante = null;
+    notaQueFaltava = null;
     dia = hoje;
     de = "CONTA_GERAL";
     jeito = "COMUM";
@@ -99,13 +102,24 @@
     const lista = !fila ? [] : a === "aceitar" ? fila.aceitar : a === "pagar" ? fila.pagar : a === "presidente" ? fila.presidente : fila.feitas;
     abrir(celular ? null : (lista[0] ?? null));
   }
-  async function ato(fazer: () => Promise<{ ok: true; dados: { mensagem: string } } | { ok: false; mensagem: string }>): Promise<void> {
+  async function ato(fazer: () => Promise<Resultado<{ mensagem: string }>>): Promise<void> {
     if (gravando) return;
     gravando = true;
     erro = "";
     const r = await fazer();
     gravando = false;
-    if (!r.ok) { erro = r.mensagem; return; }
+    if (!r.ok) {
+      // a congregação anexou a nota (ou outra pessoa pagou) no mesmo instante (#354): a despesa é lida de novo, com a nota para conferir
+      if (r.status === 409 && notaQueFaltava) {
+        const id = aberta?.id;
+        await carregar(true);
+        const d = fila?.pagar.find((x) => x.id === id);
+        abrir(d ?? (celular ? null : (fila?.pagar[0] ?? null)));
+        if (!d) { avisarFalha(r); return; }
+      }
+      erro = r.mensagem;
+      return;
+    }
     ponte().avisar(r.dados.mensagem, "sucesso");
     aberta = null;
     await carregar(true);
@@ -191,7 +205,7 @@
       <Fatos {celular} linhas={[["O detalhe", d.detalhe], [d.quemPaga === "GERAL" ? "Vence em" : "Pago em", d.dia.split("-").reverse().join("/")],
         ["Cadastrada", inteira ? `${quandoTexto(inteira.cadastrada.em, !celular)}${inteira.cadastrada.por ? `, ${inteira.cadastrada.por}` : ""}${d.pelaArea ? " (pela área)" : ""}` : quandoTexto(d.criadoEm)]]} />
       {#if inteira?.nota}<div class="fato-arq" class:cel={celular}><span>{d.quemPaga === "GERAL" ? "O boleto" : "A nota"}</span>{@render arquivo("nota", inteira.nota.arquivo)}</div>
-      {:else if d.faltaNota}<span class="nota">Sem a nota ainda: pode seguir; a nota vem até o fechamento.</span>{/if}
+      {:else if d.faltaNota}<span class="nota">Sem a nota ainda: pode aceitar. {jeito === "FIXA" ? "A da fixa vem até o fechamento." : "Para pagar, a nota é obrigatória."}</span>{/if}
       {#if !soVe}
         {#if recusando}
           <label class="campo"><span class="rot">Por que não aceita<span class="obrig">*</span></span>
@@ -222,6 +236,7 @@
   {@const repor = d.quemPaga === "CONGREGACAO"}
   {@const caixa = d.caixa ?? 0}
   {@const fixa = d.jeito === "FIXA"}
+  {@const semNotaNaoPaga = !fixa && d.faltaNota}
   <section class="car" aria-label="{repor ? 'Repor' : 'Pagar'}: {d.congregacao} · {d.tipo}">
     <div class="car-topo"><h2>{repor ? "Repor" : "Pagar"}{celular ? " · " : ": "}{d.congregacao}{celular && repor ? "" : ` · ${d.tipo}`}</h2>
       <span class="jeito">{fixa ? "fixa" : "comum"}</span>{#if !repor}<span class="etq ouro">vence {dm(d.dia)}</span>{/if}</div>
@@ -238,6 +253,10 @@
       {#if !soVe && d.autorizeiEu}
         <span class="nota">Você autorizou esta despesa: outra pessoa da Tesouraria Geral anota {repor ? "a reposição" : "o pagamento"}.</span>
       {:else if !soVe && d.podePagar !== false}
+        {#if semNotaNaoPaga}
+          {#if !notaQueFaltava}<div class="dest verm"><Icone nome="camera" tam={17} traco={2.2} /><div><strong>Falta a nota.</strong> O dinheiro sai do caixa da igreja: sem a nota, a Geral não {repor ? "repõe" : "paga"}. {d.congregacao} anexa em Saídas, ou anexe aqui a que você recebeu.</div></div>{/if}
+          <Foto rotulo={repor ? "A nota" : "O boleto ou a nota"} arquivo={notaQueFaltava} onarquivo={(a) => (notaQueFaltava = a)} onerro={(m) => (erro = m)} />
+        {/if}
         {#if repor}
           <div class="campo"><span class="rot">Como repõe<span class="obrig">*</span></span>
             <div class="escolha" role="radiogroup" aria-label="Como repõe">
@@ -254,7 +273,7 @@
         {/if}
         <Foto rotulo={repor ? "O comprovante da reposição" : "O comprovante do pagamento"} arquivo={comprovante} onarquivo={(a) => (comprovante = a)} onerro={(m) => (erro = m)} />
         {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
-        <button type="button" class="bt-ouro" disabled={gravando} aria-busy={gravando} onclick={() => void ato(() => pagar(d.id, repor ? hoje : dia, de, comprovante))}><Icone nome="check" tam={18} traco={2.2} />{repor ? `Anotar a reposição de ${emReais(d.valor)}` : "Anotar o pagamento"}</button>
+        <button type="button" class="bt-ouro" disabled={gravando || (semNotaNaoPaga && !notaQueFaltava)} aria-busy={gravando} onclick={() => void ato(() => pagar(d.id, repor ? hoje : dia, de, comprovante, notaQueFaltava))}><Icone nome={semNotaNaoPaga && !notaQueFaltava ? "cadeado" : "check"} tam={18} traco={2.2} />{repor ? `Anotar a reposição de ${emReais(d.valor)}` : "Anotar o pagamento"}</button>
         {#if !repor && !fixa && caixa - d.valor < 0}<span class="nota">{celular ? `${d.congregacao} vê o caixa em ${negTexto(caixa - d.valor)}.` : `Ao anotar, o caixa de ${d.congregacao} fica em ${negTexto(caixa - d.valor)} e se recompõe com o que entrar: uma contribuição extra ou as entradas do mês seguinte.`}</span>{/if}
       {/if}
     </div>
@@ -357,7 +376,7 @@
       <section class="num"><span>Para aceitar</span><strong>{fila.aceitar.length}</strong><em>{atrasadas ? `${atrasadas} há mais de 1 dia` : "nenhuma há mais de 1 dia"}</em></section>
       <section class="num"><span>Para pagar ou repor</span><strong>{fila.pagar.length}</strong><em>{esperaCaixa ? `${esperaCaixa} ${esperaCaixa === 1 ? "espera" : "esperam"} o caixa` : "o caixa deixa"}</em></section>
       <section class="num"><span>No Presidente</span><strong class="roxo">{fila.presidente.length}</strong><em>acima de {limite !== null ? emReais(limite) : "o valor"}</em></section>
-      <section class="num"><span>Sem a nota</span><strong class:verm={semNota > 0}>{semNota}</strong><em>podem seguir; até o fechamento</em></section>
+      <section class="num"><span>Sem a nota</span><strong class:verm={semNota > 0}>{semNota}</strong><em>a comum espera</em></section>
     </div>
   {/if}
   <div class="dois" style:grid-template-columns="minmax(0, 1.25fr) minmax(0, 1fr)">

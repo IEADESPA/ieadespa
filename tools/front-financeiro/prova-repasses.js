@@ -141,7 +141,7 @@ module.exports = async function provarRepasses(f) {
   ok(/o relatório fecha: a parte da Geral do mês é R\$ 9\.912,00; do saldo de Vila Nova na Geral sai só a parte da Geral deste repasse\./.test(t), "local: o aviso do último, com a parte da Geral do mês", t.slice(-900));
   await digitarEspecie(s.page, "Quanto vai levar à Geral, em espécie", "1.110,00");
   t = await textoTela(s.page);
-  ok(/Ficam R\$ 410,00 aqui: aparecem no saldo, em “com a congregação”\./.test(t) && /3º · 21 a 30\/11 vai: Pix 3\.380,00 \+ espécie 1\.110,00 R\$ 4\.490,00/.test(t),
+  ok(/Ficam R\$ 410,00 com Vila Nova: o recibo diz quanto ficou, e o gasto desse dinheiro não se lança\./.test(t) && /3º · 21 a 30\/11 vai: Pix 3\.380,00 \+ espécie 1\.110,00 R\$ 4\.490,00/.test(t),
     "local: o que fica e o que vai, enquanto digita", t.slice(-900));
   // o recibo do 1º
   const r0 = pedidos(s.api, `${P}/recibo`).length;
@@ -177,7 +177,7 @@ module.exports = async function provarRepasses(f) {
   ok(/Os repasses da Área 2/.test(t) && /novembro de 2026 · a área acompanha · quinta, 03\/12\/2026/.test(t), "área: o título e a linha de baixo", t.slice(0, 300));
   ok(/Relatórios de novembro fechados 9 de 12 pela Tesouraria Geral/.test(t) && /Esperando 2 1 a conferir e 1 falta o último repasse/.test(t) && /Atrasado 1 Boa Esperança .*: vai junto com dezembro/.test(t),
     "área: os 3 números do desenho", t.slice(0, 700));
-  ok(/Vila Nova a cada 10 dias 3 de 3 fechado em 03\/12 R\$ 16\.110,00 R\$ 410,00/.test(t) && /Monte Sião a cada 15 dias 1 de 2 falta o último R\$ 2\.360,00 R\$ 1\.150,00/.test(t)
+  ok(/Vila Nova a cada 10 dias 3 de 3 fechado em 03\/12 R\$ 16\.110,00 R\$ 0,00 R\$ 410,00/.test(t) && /Monte Sião a cada 15 dias 1 de 2 falta o último R\$ 2\.360,00 R\$ 900,00 R\$ 1\.150,00/.test(t)
     && /\+ 6 congregações da Área 2, todas com o relatório de novembro fechado/.test(t) && !/Betel/.test(t), "área: a tabela (6 linhas) e o resto das fechadas numa linha", t.slice(0, 1500));
   antes = pedidos(s.api, P).length;
   await s.page.evaluate(() => { const b = [...document.querySelectorAll("#financeiroRaiz button.fila")].find((x) => x.textContent.startsWith("Vila Nova")); if (b) b.click(); });
@@ -218,8 +218,8 @@ module.exports = async function provarRepasses(f) {
   await irMenu(s, "Repasses da área", `${P}/area`);
   t = await textoTela(s.page);
   ok(/Relatórios de novembro fechados 9 de 12 pela Tesouraria Geral/.test(t) && /Esperando 2 1 a conferir e 1 falta o último repasse/.test(t) && /Atrasado 1 Boa Esperança .*: vai junto com dezembro/.test(t)
-    && /Monte Sião a cada 15 dias · 1 de 2 repasses recebido no mês R\$ 2\.360,00 · com ela R\$ 1\.150,00 falta o último/.test(t) && /A área acompanha\./.test(t),
-    "área celular: os 3 números (#163), a lista com o recebido no mês e a espécie com ela, e o aviso", t.slice(0, 900));
+    && /Monte Sião a cada 15 dias · 1 de 2 repasses recebido no mês R\$ 2\.360,00 ficou com ela R\$ 900,00 ainda a entregar R\$ 1\.150,00 falta o último/.test(t) && /A área acompanha\./.test(t),
+    "área celular: os 3 números (#163), a lista com o recebido no mês, o que ficou com ela e o que falta entregar, e o aviso", t.slice(0, 900));
   for (const w of [360, 390, 412]) { await s.page.setViewport({ width: w, height: 796, isMobile: true, hasTouch: true }); await calmo(s.page); await semCortes(ok, s.page, `área celular ${w}: os repasses da área`); }
   await fechar(s, "repasses área (celular)");
 

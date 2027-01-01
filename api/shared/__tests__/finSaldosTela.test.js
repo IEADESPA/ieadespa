@@ -10,7 +10,7 @@ const PASTA = path.join(__dirname, "..", "..", "..", "front", "src", "financeiro
 const semTipos = (arq) => stripTypeScriptTypes(fs.readFileSync(path.join(PASTA, arq), "utf8").replace(/^import [\s\S]*?;$/gm, ""), { mode: "strip" })
   .replace(/^export (async function|function|const) /gm, "$1 ");
 const NOMES_LANC = ["reais", "emReais", "diaComSemana"];
-const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto"];
+const NOMES = ["valorDaLinha", "tomDaLinha", "destaqueDaLinha", "saldoTexto", "subDaLista", "linhaDeBaixo", "subDoTitulo", "linhasDoCartao", "dm", "dividirLista", "textoDoResto", "comElaTexto", "chaveDaLinha"];
 
 function carregar() {
   if (typeof stripTypeScriptTypes !== "function") throw new Error("este Node não tira tipos do TypeScript (precisa do 22.13 ou mais novo)");
@@ -54,7 +54,12 @@ describe("as linhas do extrato", () => {
     expect(tela).toContain("quando a Geral confere um repasse, sai só a parte da Geral.");
     expect(tela).toContain("Repasse conferido: sai só a parte da Geral; o resto é da congregação.");
     // dois repasses aceitos no mesmo dia têm duas linhas "Espécie entregue" no mesmo dia: a chave leva o recibo (o detalhe)
-    expect(tela.split("{#each e.linhas as l (`${l.tipo}-${l.de}-${l.titulo}-${l.detalhe}`)}").length - 1).toBe(3);
+    expect(tela.split("{#each e.linhas as l (chaveDaLinha(l))}").length - 1).toBe(3);
+    const especie = (recibo) => T.chaveDaLinha(linha("especie", 1, { titulo: "Espécie entregue", detalhe: `recibo ${recibo}` }));
+    expect(especie("2027-0001")).not.toBe(especie("2027-0002"));
+    // #339: duas entradas iguais no mesmo dia (o segundo saldo anterior não é travado) têm o número do movimento
+    const entrada = (id) => T.chaveDaLinha(linha("entrada", 85000, { titulo: "Saldo anterior", movimento: { id, estornado: false, estornavel: true, arquivo: null } }));
+    expect([entrada(70), entrada(71)]).toEqual(["m70", "m71"]);
   });
   test("a linha de baixo: o dia e o que foi (a Geral e o celular); a congregação no notebook só o que foi (o dia tem coluna)", () => {
     expect(T.linhaDeBaixo(linha("pix", 1), "geral")).toBe("02 a 08/01 · 9 Pix lançados");
@@ -86,7 +91,7 @@ describe("os textos da lista e do alto", () => {
     expect(T.subDoTitulo({ nivel: "geral", hoje: "2026-12-03", hora: "10h40" })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 10h40");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: "Área 2" })).toBe("Área 2 · como um extrato, sem mês · quinta, 03/12/2026");
     expect(T.subDoTitulo({ nivel: "area", hoje: "2026-12-03", area: null })).toBe("como um extrato, sem mês · quinta, 03/12/2026");
-    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo de abertura · terça, 12/01/2027, 11h00");
+    expect(T.subDoTitulo({ nivel: "local", hoje: "2027-01-12", hora: "11h00", comAbertura: true })).toBe("o extrato começa no saldo anterior · terça, 12/01/2027, 11h00");
     // antes do saldo de abertura (o r26): como a Geral
     expect(T.subDoTitulo({ nivel: "local", hoje: "2026-12-03", hora: "11h00", comAbertura: false })).toBe("como um extrato de banco, sem mês · quinta, 03/12/2026, 11h00");
   });

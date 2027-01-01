@@ -136,6 +136,9 @@ export function notaDosRefeitos(r: Pick<ResumoDoContador, "refeitos">): string |
 export const tituloDoResultadoCelular = (r: Pick<ResumoDoContador, "mesesDoPacote">): string => `Resultado: ${periodo(r.mesesDoPacote, true)}`;
 export const totalDoResultado = (r: Pick<ResultadoDoPeriodo, "superavit">): { rotulo: string; valor: string } =>
   ({ rotulo: r.superavit >= 0 ? "Superávit do período" : "Déficit do período", valor: emReais(Math.abs(r.superavit)) });
+/** #339: a linha do saldo anterior, à parte do superávit; null quando não há */
+export const linhaDoSaldoAnterior = (r: Pick<ResultadoDoPeriodo, "saldoAnterior">): { rotulo: string; valor: number } | null =>
+  (r.saldoAnterior ? { rotulo: "Saldo anterior (não é receita)", valor: r.saldoAnterior } : null);
 export const AVISO_DO_RESUMO = { forte: "Fica fora do pacote o que ainda não está no sistema:",
   texto: "os gastos das congregações com os 40% delas, os extratos, os comprovantes e o patrimônio. O contador recebe essa parte por fora." } as const;
 
@@ -143,10 +146,10 @@ export const AVISO_DO_RESUMO = { forte: "Fica fora do pacote o que ainda não es
 export interface AbaDaPlanilha { readonly nome: string; readonly linhas: readonly (readonly (string | number)[])[]; readonly larguras: readonly number[] }
 export const nomeDaPlanilha = (p: Pick<PacoteDoContador, "ano" | "ateMes">): string => `pacote-do-contador-${p.ano}-ate-${mesDoPacote(p)}.xlsx`;
 function linhasDoResultado(r: ResultadoDoPeriodo): (string | number)[][] {
-  const t = totalDoResultado(r);
+  const t = totalDoResultado(r), anterior = linhaDoSaldoAnterior(r);
   return [["RECEITAS"], ...r.receitas.map((x) => [x.rotulo, emNumero(x.valor)]), ["Total das receitas", emNumero(r.totalReceitas)], [],
     ["DESPESAS"], ...r.despesas.map((x) => [x.rotulo, emNumero(x.valor)]), ["Total das despesas", emNumero(r.totalDespesas)], [],
-    [t.rotulo, emNumero(Math.abs(r.superavit))]];
+    [t.rotulo, emNumero(Math.abs(r.superavit))], ...(anterior ? [[], [anterior.rotulo, emNumero(anterior.valor)]] : [])];
 }
 /** as 5 abas: o pacote (a capa), o resultado do período, o livro diário, o livro razão e os balancetes. O dinheiro vai em reais (número, para o
  *  contador somar); as datas, dd/mm/aaaa */

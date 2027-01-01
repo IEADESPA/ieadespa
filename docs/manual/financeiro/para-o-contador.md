@@ -30,6 +30,10 @@ mandado e um mês dele foi refeito depois (vale a hora: no mesmo dia do envio ta
 o pacote de novo."** Os 3 movimentos do acerto nos centros da Geral entram no mês do novo fechamento (como o rateio): no
 pacote só até o mês refeito, a linha do diário vem, e os 3 movimentos só quando o mês do voto fechar.
 
+**O saldo anterior**, o que os centros já tinham em dezembro, não é receita do ano: aparece numa linha à parte, debaixo do
+resultado, e no livro razão de cada centro. Não entra no livro diário nem no superávit. Atenção: isso vale para o tipo **Saldo
+anterior**; o que foi lançado como **Outra entrada** conta como receita.
+
 Fica fora do pacote o que ainda não está nele: os gastos das congregações com os 40% delas, os extratos, os
 comprovantes e o patrimônio. O balanço, as mutações, os fluxos e as notas dizem "ainda não no sistema".
 

@@ -26,6 +26,7 @@
 //   fechar ou pagar (prova-so-ver.js; o perfil "soVer", com os dados da Geral). SO=sover.
 // Issue #155 (10/12/2026): o lote da gráfica, o cadastro (r27) e a chegada com os números pulados (r28), e o "Imprimir" do recibo do repasse
 //   (prova-lotes.js; a API simulada em dados-lotes.js, com a regra do servidor). SO=lotes; com FOTOS=<pasta>, as fotos do construído.
+// Issue #339 (31/12/2026): o saldo anterior como entrada em todo centro (prova-saldo-anterior.js). SO=anterior; com FOTOS=<pasta>, as fotos.
 // Issue #332 (30/12/2026): o seletor das congregações na ordem do número (prova-ordem.js). SO=ordem; com FOTOS=<pasta>, as fotos.
 // Issue #330 (31/12/2026): "Totais da área", só o que entrou e o que saiu, para o pastor de área (prova-totais-area.js). SO=totais; com FOTOS=<pasta>, as fotos.
 // Issue #317 (29/12/2026): a busca do alto leva o lançamento ao Financeiro novo (prova-busca.js). SO=busca; com FOTOS=<pasta>, as fotos.
@@ -70,6 +71,7 @@ const provarSaldos = require("./prova-saldos.js");
 const provarDepartamentos = require("./prova-departamentos.js");
 const provarRateio = require("./prova-rateio.js");
 const provarTesouro = require("./prova-tesouro.js");
+const provarSaldoAnterior = require("./prova-saldo-anterior.js");
 const provarMural = require("./prova-mural.js");
 const provarConferir = require("./prova-conferir.js");
 const provarGraficos = require("./prova-graficos.js");
@@ -289,7 +291,7 @@ function apiFinanceiro(perfilDaSessao, opcoes) {
     if (rr) return rr;
     const rc = caixa.responder(metodo, u, corpo);
     if (rc) return rc;
-    const rs = saldos.responder(metodo, u);
+    const rs = saldos.responder(metodo, u, corpo);
     if (rs) return rs;
     const rd = departamentos.responder(metodo, u, corpo);
     if (rd) return rd;
@@ -1645,6 +1647,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "rateio") {
       console.log("O rateio dos 60% da Geral");
       await provarRateio({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela, clicar });
+    }
+    if (!SO || SO === "anterior") {
+      console.log("\n== o saldo anterior como entrada comum (#339) ==");
+      await provarSaldoAnterior({ abrir, fechar, ok, calmo, espera, pedidos, esperarPedido, textoTela });
     }
     if (!SO || SO === "tesouro") {
       console.log("A situação do tesouro");

@@ -19,10 +19,10 @@
   const n = (v: number) => v.toLocaleString("pt-BR"), ou = (v: number | null) => (v === null ? "—" : n(v));
   const passado = $derived(mesLongo(d.mesAnterior)), v = $derived(linhasDaVista(d)), local = $derived(d.nivel === "congregacao"), um = $derived(d.departamentos.length === 1);
   const por = $derived(NOME_DO_POR[v.por].toLowerCase()), comGente = $derived(v.itens.filter((x) => x.agora.pessoas > 0).sort((a, b) => (v.por === "congregacao" ? b.agora.pessoas - a.agora.pessoas : 0)));
-  // a área mostra as ações de cada congregação; o campo, quanto mudou do mês passado
-  const colunas = $derived(v.por === "congregacao" ? ["Em comunhão", "Congregados", "Cultos", "Casas", "Integração"] : ["Em comunhão", "Congregados", "Total", ...(d.antes ? [`× ${passado}`] : [])]);
+  // a área mostra as ações de cada congregação; o campo, os três números das pessoas (o pedido dele na r39) e quanto mudou do mês passado
+  const colunas = $derived(v.por === "congregacao" ? ["Em comunhão", "Congregados", "Cultos", "Casas", "Integração"] : ["Em comunhão", "Congregados", "Sem comunhão", "Total", ...(d.antes ? [`×\u00a0${passado}`] : [])]);
   const valores = (x: Pick<Consolidado, "agora" | "antes">, total = false) => (v.por === "congregacao" ? [x.agora.emComunhao, x.agora.congregados, x.agora.cultos, x.agora.casas, x.agora.integracao].map(n)
-    : [x.agora.emComunhao || total ? n(x.agora.emComunhao) : "—", n(x.agora.congregados), n(x.agora.pessoas), ...(d.antes ? [x.antes ? mudou(x.agora.pessoas, x.antes.pessoas) : "—"] : [])]);
+    : [x.agora.emComunhao || total ? n(x.agora.emComunhao) : "—", n(x.agora.congregados), x.agora.semComunhao || total ? n(x.agora.semComunhao) : "—", n(x.agora.pessoas), ...(d.antes ? [x.antes ? mudou(x.agora.pessoas, x.antes.pessoas) : "—"] : [])]);
   const secretarias = $derived(asSecretarias(d)), cultos = $derived(v.itens.filter((x) => x.agora.cultos || x.antes?.cultos).map((x) => ({ nome: x.nome, agora: x.agora.cultos, antes: x.antes ? x.antes.cultos : null })));
   const acoes = $derived(tabelaDasAcoes(d)), somas = $derived(COLUNAS_DAS_ACOES.map((_, i) => acoes.reduce((s, l) => s + (l.valores[i] ?? 0), 0)));
   // no notebook, como no desenho: as ações nas linhas e os 8 nas colunas; no celular, um por linha

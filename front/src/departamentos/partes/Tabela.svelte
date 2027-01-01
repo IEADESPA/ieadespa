@@ -27,6 +27,8 @@
   th, td { padding: 4px 9px; height: 28px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   th:first-child { text-align: left; padding-left: 14px; position: sticky; left: 0; background: var(--sv-sup); }
   thead th, thead th:first-child { height: 35px; font-size: 12.5px; font-weight: 700; color: var(--sv-suave); background: var(--sv-fundo); }
+  /* no notebook, o título comprido quebra em duas linhas antes de a tabela rolar */
+  @media (min-width: 700px) { thead th { white-space: normal; } }
   tbody th { font-weight: 600; color: var(--sv-titulo); }
   tbody tr > * { border-top: 1px solid var(--sv-linha); }
   .grupo th { font-weight: 800; color: var(--sv-suave); font-size: 12.5px; }

@@ -17,6 +17,7 @@ const { hojeBrasilia } = require("./dataBrasilia");
 const { lerPrazoDias } = require("./canaisDb");
 const { lerMatriculas } = require("./excluirFicha");
 const marca = require("./comunicacaoFilaMarca");
+const { criarNotificacao } = require("./notificacoes");
 const A = require("./acessoEmail");
 
 const FILA = "acessos";                       // o nome da marca desta fila no Storage (shared/comunicacaoFilaMarca.js)
@@ -138,16 +139,39 @@ async function cabem(rq, porHoraDeTodos) {
   return Math.max(0, Math.min(A.POR_MINUTO - n.noMinuto, A.POR_HORA - n.naHora, porHoraDeTodos - n.naHora - n.dosOutros));
 }
 
+// O que não saiu depois que a tela do pedido fechou (a rodada da fila e o envio interrompido): quem pediu recebe um aviso no sino, um por rodada, com as pessoas
+// dele. Nunca derruba a rodada: a lista de Pessoas ("Acesso: Não saiu") mostra de qualquer jeito.
+const NOMES_NO_AVISO = 5;
+async function avisarQuemPediu(pool, linhas) {
+  const porQuem = new Map();
+  for (const l of linhas) porQuem.set(l.EnviadoPor, [...(porQuem.get(l.EnviadoPor) || []), l]);
+  for (const [quem, dele] of porQuem) {
+    try {
+      const nomes = (await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(dele.slice(0, NOMES_NO_AVISO).map((l) => l.MembroId)))
+        .query(`SELECT MembroId, Nome FROM MembroReferencia WHERE MembroId IN ${DOS_IDS} ORDER BY Nome, MembroId`)).recordset.map((m) => `${String(m.Nome).trim().slice(0, 80)} (matrícula ${m.MembroId})`);
+      const mais = dele.length - nomes.length;
+      await criarNotificacao(pool, { regraChave: "ACESSO_EMAIL_NAO_SAIU", destinatarioMembroId: quem, categoria: "ADMINISTRACAO",
+        titulo: dele.length === 1 ? "O e-mail do acesso não saiu" : `O e-mail do acesso não saiu para ${dele.length} pessoas`,
+        mensagem: `Não saiu para: ${nomes.join(", ")}${mais > 0 ? ` e mais ${mais}` : ""}. Confira o e-mail na ficha e envie de novo. Em Pessoas, o filtro "Acesso: Não saiu" mostra todas.`,
+        referenciaTabela: "AcessosPorEmail", referenciaId: Math.max(...dele.map((l) => l.AcessoId)) });
+    } catch (e) {
+      console.error("[ACESSO POR E-MAIL] o aviso a quem pediu não saiu:", (e && (e.code || e.name)) || "erro");
+    }
+  }
+}
+
 /** Manda o que couber agora: os de `ids` (quem acabou de pedir) ou os mais antigos da fila. Devolve as matrículas por resultado; quem não aparece continua na fila. */
 async function mandar(pool, { ids = null, deps = {}, orcamentoMs = 20000 } = {}) {
   const inicio = Date.now();
   const enviar = deps.enviarEmail || enviarEmailComunicado;
   const r = { enviados: [], falharam: [], deixaram: [] };
   const porHoraDeTodos = await lerPrazoDias(pool, "COMUNICACAO_EMAILS_POR_HORA", 60);
+  const semTela = [];   // o que não saiu sem ninguém com a tela do pedido aberta
   const lote = await emTransacao(pool, async ({ rq, desistir }) => {
     if (!(await obterTrava(rq, TRAVA, 5000))) { await desistir(); return []; }
     // a função que caiu no meio: o e-mail pode ter saído ou não, e a tela oferece mandar de novo
-    await rq().input("min", sql.Int, PRESO_MINUTOS).query("UPDATE AcessosPorEmail SET Situacao = N'FALHOU' WHERE Situacao = N'ENVIANDO' AND EnviadoEm < DATEADD(MINUTE, -@min, SYSUTCDATETIME())");
+    semTela.push(...(await rq().input("min", sql.Int, PRESO_MINUTOS).query(`UPDATE AcessosPorEmail SET Situacao = N'FALHOU' OUTPUT INSERTED.AcessoId, INSERTED.MembroId, INSERTED.EnviadoPor
+      WHERE Situacao = N'ENVIANDO' AND EnviadoEm < DATEADD(MINUTE, -@min, SYSUTCDATETIME())`)).recordset);
     const n = await cabem(rq, porHoraDeTodos);
     if (!n) return [];
     return (await rq().input("n", sql.Int, n).input("ids", sql.NVarChar(sql.MAX), ids ? JSON.stringify(ids) : null).query(`
@@ -180,9 +204,11 @@ async function mandar(pool, { ids = null, deps = {}, orcamentoMs = 20000 } = {})
     if (ok) r.enviados.push(x.MembroId);
     else {
       r.falharam.push(x.MembroId);
+      if (!ids) semTela.push(x);
       await registrarAuditoria({ tabela: "SenhasPessoa", registroId: x.MembroId, acao: "E-mail do acesso não saiu", usuarioId: x.EnviadoPor });
     }
   }
+  if (semTela.length) await avisarQuemPediu(pool, semTela);
   await regravarMarca(pool);
   return r;
 }

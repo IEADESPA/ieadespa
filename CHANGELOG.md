@@ -10,7 +10,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem
   ficou de fora e por quê, e o filtro **Acesso** mostra quem já recebeu, quem já criou a senha e para quem não saiu. O botão vale 7 dias e uma
-  vez só. Quem já tem senha não perde a sua. A senha provisória continua, para quem não tem e-mail.
+  vez só. Quem já tem senha não perde a sua. A senha provisória continua, para quem não tem e-mail. Saem até 40 por hora: o que passa disso
+  espera na fila e sai sozinho, e, se algum não sair, quem enviou recebe um aviso no sino.
 - **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa

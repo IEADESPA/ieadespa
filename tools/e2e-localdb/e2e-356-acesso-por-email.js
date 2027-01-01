@@ -248,6 +248,22 @@ async function principal() {
   await q("UPDATE AcessosPorEmail SET Situacao = N'ENVIANDO', EnviadoEm = DATEADD(MINUTE, -31, SYSUTCDATETIME()) WHERE MembroId = @m AND Situacao = N'PENDENTE'", { m: p3 });
   await db.mandar(pool);
   ok((await linha(p3)).Situacao === "FALHOU", "a função que caiu no meio: depois de 30 minutos vira \"não saiu\"");
+  const sino = (quem) => q("SELECT Titulo, Mensagem FROM Notificacoes WHERE RegraChave = N'ACESSO_EMAIL_NAO_SAIU' AND DestinatarioMembroId = @m ORDER BY NotificacaoId", { m: quem });
+  const s1 = await sino(ID.geral);
+  ok(s1.length === 1 && s1[0].Mensagem.includes(String(p3)) && !s1[0].Mensagem.includes(String(p2)), "quem pediu recebe no sino o que não saiu depois de fechar a tela (o que a tela já disse, não)", s1);
+  // a fila falha na rodada da rotina: um aviso por quem pediu, com as pessoas dele
+  const w1 = FILA0 + 310, w2 = FILA0 + 311, w3 = FILA0 + 312;
+  for (const id of [w1, w2, w3]) await ficha(id, `Rodada ${id - FILA0}`);
+  await passa(61);
+  responde = async () => ({ limite: true });
+  await enviar("geral", [w1, w2]); await enviar("local", [w3]);
+  ok((await linha(w1)).Situacao === "PENDENTE" && (await sino(ID.geral)).length === 1, "no teto do serviço ninguém é dado como perdido: os três esperam na fila");
+  responde = async () => ({ ok: false });
+  await rotina();
+  const sg = await sino(ID.geral), sl = await sino(ID.secLocal);
+  ok(sg.length === 2 && /2 pessoas/.test(sg[1].Titulo) && [w1, w2].every((id) => sg[1].Mensagem.includes(String(id))) && !sg[1].Mensagem.includes(String(w3)), "a rodada que falha avisa quem pediu, num aviso só, com as pessoas dele", sg);
+  ok(sl.length === 1 && sl[0].Mensagem.includes(String(w3)) && !sl[0].Mensagem.includes(String(w1)), "e cada um recebe só o que pediu", sl);
+  ok(![...sg, ...sl].some((x) => /@|#acesso|https?:/.test(x.Mensagem)), "o aviso não leva e-mail nem o endereço do botão");
   responde = async () => { throw new Error("rede"); };
   await passa(61);
   const erro = await enviar("geral", [p3]);
@@ -261,7 +277,7 @@ async function principal() {
   ok(todos.body.total === todos.body.itens.length || todos.body.total > 80, "a lista inteira traz o estado de cada um", [todos.body.total, estados(todos)]);
   ok(estados(sem) === "SEM_ACESSO" && sem.body.itens.every((p) => p.status === "ATIVO") && ids(sem.body.itens).includes(ID.semEmail) && !ids(sem.body.itens).includes(ID.inativa), "sem acesso: só quem está ativo no rol", estados(sem));
   ok(/ENVIADO/.test(estados(env)) && env.body.itens.filter((p) => p.acesso.estado === "ENVIADO").every((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.acesso.em)) && env.body.total === env.body.itens.length, "enviado, com o dia", estados(env));
-  ok(estados(falhou) === "NAO_SAIU" && ids(falhou.body.itens).join() === String(p3) && estados(criou) === "CRIOU" && ids(criou.body.itens).includes(ID.senhaVelha), "não saiu e já criou", [estados(falhou), estados(criou)]);
+  ok(estados(falhou) === "NAO_SAIU" && ids(falhou.body.itens).sort((a, b) => a - b).join() === [p3, w1, w2, w3].join() && estados(criou) === "CRIOU" && ids(criou.body.itens).includes(ID.senhaVelha), "não saiu e já criou", [estados(falhou), estados(criou)]);
   const semParametro = await chamarRota("GestaoPessoas/index.js", { token: tok.geral(), query: { pagina: 1, busca: "E2E356" } });
   ok(semParametro.status === 200 && semParametro.body.itens.every((p) => !("acesso" in p)), "sem o filtro, a lista é a de sempre");
   ok((await lista("localSoVe", "todos")).status === 403 && (await lista("geral", "x' OR 1=1 --")).status === 400 && (await lista("geral", "constructor")).status === 400, "quem só vê não recebe o acesso das pessoas; filtro inventado é recusado");

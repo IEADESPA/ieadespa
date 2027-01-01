@@ -167,9 +167,15 @@ O jeito principal é **pelo e-mail**: a pessoa recebe a matrícula e um botão, 
 2. Toque em quem vai receber (ou em **Marcar as desta página**) e em **Continuar**.
 3. A tela mostra quem recebe, quem fica de fora e por quê. Confira e toque em **Enviar o acesso**.
 4. Saem 10 na hora. O resto fica na fila e sai sozinho, aos poucos, das 6h às 23h. Pode fechar a tela.
+5. Cabem até **40 por hora**, somando todas as congregações. Para um treinamento, envie no dia anterior: 100 pessoas levam umas
+   3 horas.
 
 **Quem já recebeu?** Em Pessoas, o filtro **Acesso** mostra quem está sem acesso, para quem foi enviado e o dia, quem já criou a
-senha e para quem não saiu. Se não saiu, confira o e-mail e envie de novo.
+senha e para quem não saiu. Se não saiu, confira o e-mail e envie de novo. Se um e-mail da fila não sair depois que você fechou a
+tela, quem enviou recebe um aviso no sino, com os nomes.
+
+**Aparece "enviado", mas a pessoa não achou?** "Enviado" quer dizer que o e-mail saiu daqui. Se o endereço da ficha está errado, ele
+não chega, e o sistema não fica sabendo: confira o e-mail com a pessoa, corrija a ficha e envie de novo.
 
 **Enviou de novo?** O botão do e-mail anterior deixa de valer; vale só o último. Ele também deixa de valer se a pessoa já criou a
 senha, se o e-mail da ficha mudou ou se você gerou uma senha provisória.

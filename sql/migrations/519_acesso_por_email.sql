@@ -5,6 +5,7 @@
 --   * o número do botão nunca é guardado: só o hash dele (SHA-256), e só depois que chega a vez do envio;
 --   * EmailHash: o hash do e-mail da ficha na hora do envio. Se o e-mail da ficha mudar, o botão mandado ao antigo não vale mais;
 --   * um pedido vivo por pessoa (o índice único): um envio novo cancela o anterior.
+-- E a regra do aviso no sino a quem pediu o envio, quando o e-mail não sai depois que a tela fechou (ACESSO_EMAIL_NAO_SAIU; o aviso nasce na rodada da fila).
 -- As regras: api/shared/acessoEmail.js e acessoEmailDb.js. Idempotente.
 --
 -- Plano de volta: a tabela é nova e o código de antes não a conhece (ela pode ficar). Para tirar: DROP TABLE dbo.AcessosPorEmail;
@@ -42,4 +43,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_AcessosPorEmail_Token
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_AcessosPorEmail_Envio' AND object_id = OBJECT_ID(N'dbo.AcessosPorEmail'))
     CREATE INDEX IX_AcessosPorEmail_Envio ON dbo.AcessosPorEmail (EnviadoEm) INCLUDE (Situacao);
+GO
+IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ACESSO_EMAIL_NAO_SAIU')
+    INSERT INTO dbo.NotificacaoRegras (Chave, Titulo, Categoria, PermissaoAlvo, NivelAlvo, CanalEmail, CanalPush, Obrigatoria)
+    VALUES (N'ACESSO_EMAIL_NAO_SAIU', N'O e-mail do acesso não saiu', N'ADMINISTRACAO', NULL, NULL, 0, 0, 1);
 GO

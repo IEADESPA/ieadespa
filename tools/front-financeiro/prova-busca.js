@@ -12,9 +12,9 @@ const BUSCA = [
   { tipo: "Lançamento", titulo: "Termo nº 123", subtitulo: "Vila Teste — R$ 50,00", aba: "financeiro", tela: "lancamentos" }
 ];
 // os recibos de dados-lancamentos.js (Vila Nova, dezembro de 2026)
-const RECIBO = (folha, quem) => ({ tipo: "Lançamento", titulo: `Recibo nº ${folha.toLocaleString("pt-BR")}`, subtitulo: `${quem} · Vila Nova · dezembro de 2026`,
+const RECIBO = (folha, valor, quem) => ({ tipo: "Lançamento", titulo: `Recibo nº ${folha.toLocaleString("pt-BR")}`, subtitulo: `${quem ? `${quem} · ` : ""}Vila Nova · dezembro de 2026 · ${valor}`,
   aba: "financeiro", tela: "lancamentos", congregacaoId: 2, mes: "2026-12", folha });
-const RECIBOS = [RECIBO(70167, "Ana Beatriz Moreira · R$ 410,00"), RECIBO(70165, "Maria Oliveira · R$ 320,00 + R$ 30,00"), RECIBO(70161, "falta o nome e o valor"), RECIBO(70168, "—")];
+const RECIBOS = [RECIBO(70167, "R$ 410,00", "Ana Beatriz Moreira"), RECIBO(70165, "R$ 320,00 + R$ 30,00", "Maria Oliveira"), RECIBO(70161, "falta o nome e o valor")];
 
 module.exports = async function provarBusca(f) {
   const { abrir, fechar, ok, calmo, espera, textoTela, pedidos } = f;
@@ -76,6 +76,7 @@ module.exports = async function provarBusca(f) {
       await calmo(s.page);
       if (nivel === "local") {
         await s.page.evaluate(() => { abrirPainelBusca(); document.getElementById("campoBuscaLado").value = "70.16"; return executarBuscaGlobal("70.16"); });
+        await espera(400);
         await foto(s, `321-busca-${disp}`);
         await s.page.evaluate(() => fecharPaineisLado());
       }
@@ -85,9 +86,8 @@ module.exports = async function provarBusca(f) {
       ok(e.folha === "70167" && e.naTela && e.foco === "70167", `${rot}: a folha abre à vista, com o cursor nela`, e);
       ok((await textoTela(s.page)).includes("Ana Beatriz Moreira"), `${rot}: é a folha da pessoa achada`);
       await foto(s, `321-folha-${nivel}-${disp}`);
-      // com a tela já aberta, outra folha; depois, a marcada que não é lançamento
+      // com a tela já aberta, outra folha
       ok((await buscar(s, "Recibo nº 70.165")) && (await estado(s)).folha === "70165", `${rot}: com a tela aberta, outra busca troca de folha`, await estado(s));
-      ok((await buscar(s, "Recibo nº 70.168")) && (await estado(s)).folha === "70168", `${rot}: a folha marcada também abre`, await estado(s));
       if (nivel === "local") {
         await buscar(s, "Recibo nº 70.161");
         e = await estado(s);

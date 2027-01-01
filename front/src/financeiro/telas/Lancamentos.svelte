@@ -215,7 +215,7 @@
   async function abrirAchada(): Promise<void> {
     const l = achada ? planilha?.linhas?.find((x) => x.folha === achada) : null;
     if (!l) return;
-    if (l.situacao === "lancada" || l.situacao === "excecao") await clicar(l);
+    if (l.situacao === "lancada") await clicar(l);
     await tick();
     const na = document.querySelector<HTMLElement>(`.lancamentos [data-folha="${l.folha}"]`) ?? document.querySelector<HTMLElement>(`.lancamentos [data-quem="${l.folha}"]`);
     na?.scrollIntoView({ block: "center" });

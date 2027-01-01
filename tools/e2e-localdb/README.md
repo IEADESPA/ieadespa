@@ -637,3 +637,10 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
 - **A revisão dos acessos avulsos (#352, migração 520)**, sobre a `cenario-509`: `e2e-352-revisao-de-acesso` (a 518 e a 520 a cada deploy, sem andar nem
   encurtar prazo; o prazo vencido que não tira o acesso na lista, na entrada, nos avisos nem na delegação; a data de fim de verdade, que continua
   valendo; o aviso no sino, um por mês; a volta): **30/30**. No código de antes, 6 falham e o roteiro para no aviso, que não existe.
+- **O acesso por e-mail (#356, migração 519)**, sobre a `cenario-509`: `e2e-356-acesso-por-email` (quem pode enviar, pessoa por pessoa; o que vai no e-mail e o
+  que fica no banco; abrir não gasta, criar a senha gasta uma vez; quem fica de fora e por quê; o envio novo cancela o anterior; o botão vencido e o e-mail
+  trocado; quem tem cargo; a fila, com o limite do minuto, o da hora e o dos comunicados; o que não saiu, com o aviso no sino a quem pediu; a lista de
+  Pessoas; lixo em cada campo; as corridas com vários processos): **75/75**, e **75/75** com `E2E_RCSI=1`. Nenhum e-mail sai dele: o serviço é de mentira.
+  Com defeitos plantados ele cai: gastar o botão sem conferir de novo, 73/75; o teto sem contar os outros e-mails, 74/75; o botão que vale com o e-mail da
+  ficha trocado, 74/75; sem o aviso no sino, 71/75.
+  O `rodar.sh` aplica a 519 em qualquer base, porque criar a senha cancela o acesso por e-mail.

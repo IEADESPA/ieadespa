@@ -5,7 +5,7 @@
 //  - o apagamento: a carta com 30 dias, a primeira leva e, com 1 ano, tudo: só o nome e a matrícula ficam; quem voltou, o recurso em aberto, a rodada repetida, duas rodadas juntas e a
 //    pessoa que falhou; quem faleceu e quem saiu pela ficha antiga;
 //  - o falecimento de quem tinha uma saída antiga aberta conta do registro; o arquivo que o armazenamento não apagou, ou que ficou porque o processo caiu, sai no dia seguinte;
-//  - a trilha: o endereço não entra nela, e com 1 ano as linhas da pessoa ficam sem os valores, com a cadeia conferida;
+//  - a trilha: o endereço não entra nela, e o apagamento não mexe nas linhas que já existem;
 //  - a guarda: o nome sai do recibo e o processo sai no dia certo, e nem um dia antes;
 //  - a exclusão que o CEI ainda não homologou: a carta sai na hora, em observação;
 //  - o catálogo: toda tabela ligada à pessoa tem a decisão dela em shared/apagamentoSaida.js (TABELAS).
@@ -206,7 +206,7 @@ async function principal() {
   await sair(MILTON, hoje); await atrasar(MILTON, TRINTA); await sair(LEVI, hoje);
   await q(`UPDATE CandidatosBatismo SET Status = N'BATIZADO', ParecerObservacao = N'Parecer de mentira' WHERE MembroId = ${SARA}`);
   ok(semLinha(await contar([...T1, ...T2], RITA)).length === 0, "o teste encheu todas as tabelas que mede", semLinha(await contar([...T1, ...T2], RITA)));
-  // a trilha: o endereço não entra nela; a linha de antes desta regra, com o endereço, perde os valores com a ficha
+  // a trilha: o endereço não entra nela; o que já estava escrito fica como está
   const cadeia = async () => (await pelaEntrada("GestaoAuditoria", { token: geral, recurso: "cadeia" })).body;
   const cadeia0 = await cadeia();
   for (const id of [SARA, OUTRO]) await api("auditoria.js").registrarAuditoria({ tabela: "MembroReferencia", registroId: id, acao: "Mudou endereço (campo a campo)", usuarioId: LOCAL,
@@ -216,7 +216,7 @@ async function principal() {
   const daOlga = await q(`SELECT DadosAntes, DadosDepois FROM AuditLog WHERE Tabela = N'MembroReferencia' AND RegistroId = ${OUTRO} ORDER BY AuditId`);
   ok(mudou.sucesso && /Segredo/.test((await ficha(OUTRO)).Endereco) && daOlga.length === 2 && !/Segredo|Mentira/.test(JSON.stringify(daOlga[1])) && /o anterior/.test(daOlga[1].DadosAntes) && /o novo/.test(daOlga[1].DadosDepois),
     "a edição do endereço: a trilha diz que mudou, sem dizer qual", [mudou, daOlga]);
-  const saidaDaSara = Number((await carta(SARA)).SaidaId);
+  const linhas = () => q(`SELECT * FROM AuditLog WHERE AuditId <= ${ultima} ORDER BY AuditId`), ultima = Number(await escalar("SELECT MAX(AuditId) FROM AuditLog")), trilhaAntes = JSON.stringify(await linhas());
   const veraAntes = JSON.stringify(await contar([...T1, ...T2], VERA));
 
   ok(Number(await escalar("SELECT COUNT(*) FROM PoliticasRetencao WHERE Categoria = @l AND Ativo = 1", { l: apagamento.LIGADO })) === 1, "o apagamento nasce ligado");
@@ -269,16 +269,9 @@ async function principal() {
   ok((await escalar(`SELECT COUNT(*) FROM ApresentacoesCrianca WHERE MembroIdMae = ${OUTRO} AND MembroIdPai IS NULL`)) === 2 && (await escalar("SELECT COUNT(*) FROM EbdAlunos WHERE NomeNaoMembro LIKE N'Aluno anonimizado #%' AND Matricula LIKE N'E113-%'")) === 2,
     "a apresentação continua com a mãe, e a presença da EBD sem dizer de quem");
   const trilhaAud = await q(`SELECT Acao, DadosDepois FROM AuditLog WHERE Acao LIKE N'Apagou a%' AND DadosDepois LIKE N'%${SARA}%' ORDER BY AuditId`);
-  const limpas = await q(`SELECT Acao, DadosAntes, DadosDepois, ValoresApagadosEm AS Em FROM AuditLog WHERE (Tabela = N'SaidasDoRol' AND RegistroId = ${saidaDaSara}) OR (Tabela = N'MembroReferencia' AND RegistroId = ${SARA}) ORDER BY AuditId`);
-  ok(trilhaAud.length === 1 && !/E2E113|exemplo.test|contaDe/.test(JSON.stringify(trilhaAud)) && limpas.filter((l) => l.Em && l.DadosAntes === null && l.DadosDepois === null).length === limpas.length - 1
-    && limpas.some((l) => /30 dias/.test(l.Acao)) && limpas.some((l) => /endereço/.test(l.Acao)), "a trilha guarda os atos sobre quem foi apagado, sem os valores; o de 1 ano não diz quando a pessoa saiu", [trilhaAud, limpas]);
-  ok((await escalar("SELECT COUNT(*) FROM AuditLog WHERE DadosAntes LIKE N'%Rua da Trilha%'")) === 1 && daOlga[0].DadosAntes === (await um(`SELECT TOP 1 DadosAntes FROM AuditLog WHERE Tabela = N'MembroReferencia' AND RegistroId = ${OUTRO} ORDER BY AuditId`)).DadosAntes,
-    "a trilha de quem está na igreja não muda");
+  ok(trilhaAud.length === 2 && !/E2E113|exemplo.test/.test(JSON.stringify(trilhaAud)) && !/contaDe/.test(trilhaAud[1].DadosDepois), "a trilha guarda os dois atos, sem os dados; o de 1 ano não diz quando a pessoa saiu", trilhaAud);
   const cadeia1 = await cadeia();
-  ok(cadeia0.total > 0 && cadeia1.total > cadeia0.total && JSON.stringify(cadeia1.quebrados) === JSON.stringify(cadeia0.quebrados) && cadeia1.valoresApagados >= limpas.length - 1, "a cadeia da trilha confere: as linhas sem os valores continuam a ser o elo", [cadeia0, cadeia1]);
-  await q(`UPDATE AuditLog SET UsuarioId = ${FORA} WHERE Tabela = N'MembroReferencia' AND RegistroId = ${OUTRO} AND DadosAntes LIKE N'%Rua da Trilha%'`);
-  ok((await cadeia()).quebrados.length === cadeia0.quebrados.length + 1, "a linha adulterada continua a ser apontada");
-  await q(`UPDATE AuditLog SET UsuarioId = ${LOCAL} WHERE Tabela = N'MembroReferencia' AND RegistroId = ${OUTRO} AND DadosAntes LIKE N'%Rua da Trilha%'`);
+  ok(JSON.stringify(await linhas()) === trilhaAntes && cadeia1.total > cadeia0.total && JSON.stringify(cadeia1.quebrados) === JSON.stringify(cadeia0.quebrados), "o apagamento não mexe na trilha que já existia, e a cadeia confere", [cadeia0, cadeia1]);
 
   const gz = await guardado(geral, ZECA);
   ok(gz.sucesso && gz.etapa === 2 && JSON.stringify(gz.pessoa) === JSON.stringify({ membroId: ZECA, nome: NOME("Zeca Atrasado") }) && JSON.stringify(gz.tesouraria) === JSON.stringify({ de: 2019, ate: 2024, nomeSaiEm: "2030-01-01" })

@@ -105,29 +105,7 @@ async function etapa1(t, membroId) {
 }
 const id0 = (t) => () => t.executor.request();
 
-// ---------- a trilha e os arquivos ----------
-// As linhas da trilha sobre a pessoa ficam (o ato, quem fez e quando), sem os valores de antes e de depois, que traziam o endereço, as datas e os nomes. O hash não muda: a linha
-// continua a ser o elo da cadeia, e a conferência (GestaoAuditoria, recurso `cadeia`) sabe que os valores saíram por ValoresApagadosEm. Só as da pessoa: a matrícula que já foi
-// de outra ficha (juntada ou excluída) tem linhas que não são dela, e a ficha juntada nesta deixou as dela no número antigo (as mesmas contas de edicaoFichaDb.lerAlteracoes).
-// Roda antes do resto: depois, as linhas que dizem de quem é cada registro já não existem.
-async function limparTrilha(t, membroId) {
-  // a vez na fila da trilha da ficha, antes das linhas mais antigas: quem grava espera, em vez de se cruzar com este passo
-  await t.executor.request().query("SELECT TOP 1 AuditId FROM AuditLog WITH (UPDLOCK, HOLDLOCK) WHERE Tabela = N'MembroReferencia' ORDER BY AuditId DESC");
-  const daPessoa = (tabela, chave, coluna = "MembroId") => `(a.Tabela = N'${tabela}' AND a.RegistroId IN (SELECT ${chave} FROM ${tabela} WHERE ${coluna} = @m))`;
-  const linhas = (await t.executor.request().input("m", sql.Int, membroId).query(`
-    SELECT a.AuditId FROM AuditLog a WHERE (a.DadosAntes IS NOT NULL OR a.DadosDepois IS NOT NULL) AND (
-         (a.Tabela = N'MembroReferencia' AND a.RegistroId = @m
-            AND NOT EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaSai = @m AND j.Situacao = N'FEITA' AND a.DataHora < j.JuntadaEm)
-            AND NOT EXISTS (SELECT 1 FROM FichasExcluidas x WHERE x.MembroId = @m AND a.DataHora <= x.ExcluidaEm))
-      OR (a.Tabela = N'MembroReferencia' AND EXISTS (SELECT 1 FROM JuncoesFichas j WHERE j.MatriculaFica = @m AND j.Situacao = N'FEITA' AND j.MatriculaSai = a.RegistroId AND a.DataHora < j.JuntadaEm))
-      OR (a.Tabela = N'SolicitacoesEdicaoPessoa' AND a.UsuarioId = @m)
-      OR ${daPessoa("SaidasDoRol", "SaidaId")} OR ${daPessoa("ProcedimentosAbandono", "ProcedimentoId")} OR ${daPessoa("Falecimentos", "FalecimentoId")}
-      OR ${daPessoa("PreCadastros", "PreCadastroId", "MembroIdResultado")})`)).recordset || [];
-  if (!linhas.length) return;
-  await t.executor.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(linhas.map((l) => Number(l.AuditId))))
-    .query(`UPDATE a SET DadosAntes = NULL, DadosDepois = NULL, ValoresApagadosEm = SYSUTCDATETIME() FROM AuditLog a JOIN OPENJSON(@ids) j ON a.AuditId = CAST(j.value AS BIGINT)`);
-}
-
+// ---------- os arquivos ----------
 const FOTO = "foto";   // ApagamentoArquivos.Arquivo: a foto do cadastro, que se acha pela matrícula
 const guardarArquivos = (t, membroId, arquivos, hoje) => t.executor.request().input("m", sql.Int, membroId).input("arquivos", sql.NVarChar(sql.MAX), JSON.stringify(arquivos)).input("hoje", sql.Date, hoje)
   .query("INSERT INTO ApagamentoArquivos (Matricula, Arquivo, Desde) SELECT @m, j.value, @hoje FROM OPENJSON(@arquivos) j");
@@ -274,7 +252,6 @@ async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
     // a mesma trava da gravação da saúde da criança, antes de mexer nela
     if (devida === 2 && !(await require("./checkinInfantilDb").travarSaude(rq, [membroId]))) return nada();
     let arquivos = [], itensSoltos = [];
-    if (devida === 2) await limparTrilha(t, membroId);
     if (Number(s.Etapa) < 1) arquivos = await etapa1(t, membroId);
     if (devida === 2) {
       const r = await etapa2(t, membroId, hoje);
@@ -284,7 +261,7 @@ async function apagarPessoa(pool, { origem, id, membroId, hoje }) {
       await rq().input("id", sql.Int, id).query(`UPDATE ${o.tabela} SET EtapaApagamento = 1, Etapa1Em = COALESCE(Etapa1Em, SYSUTCDATETIME()) WHERE ${o.chave} = @id`);
     }
     if (arquivos.length) await guardarArquivos(t, membroId, arquivos, hoje);
-    // com 1 ano, a trilha também não diz quando a pessoa saiu
+    // a trilha não se apaga; o ato de 1 ano não diz quando a pessoa saiu
     await registrarAuditoriaNaTransacao(transacao, { tabela: o.tabela, registroId: id, usuarioId: null,
       acao: devida === 2 ? "Apagou a ficha de quem saiu: ficaram o nome e a matrícula (1 ano)" : "Apagou a primeira parte da ficha de quem saiu (30 dias)",
       dadosDepois: { membroId, etapa: devida, ...(devida === 2 ? {} : { contaDe: s.Dia }) } });

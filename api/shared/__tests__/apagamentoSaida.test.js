@@ -27,7 +27,7 @@ const { resolverDestinatariosPorPermissao, criarNotificacao } = require("../noti
 
 let consultas;
 /** o banco de mentira: a fila da rodada, a ficha e a saída */
-function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {}, guarda = [], certidoes = [], deOntem = [], trilha = [] } = {}) {
+function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026-11-20" }, cartas = 0, anexos = [], quebrarEm = null, ligado = true, contagem = {}, guarda = [], certidoes = [], deOntem = [] } = {}) {
   consultas = [];
   let id = 100;
   const pendentes = deOntem.map((a) => ({ ArquivoId: ++id, Matricula: 2317, FotoNova: 0, ...a }));   // ApagamentoArquivos
@@ -40,7 +40,6 @@ function banco({ fila = [], status = "DESLIGADO", saida = { Etapa: 0, Dia: "2026
     if (/INSERT INTO ApagamentoArquivos/.test(t)) { for (const Arquivo of JSON.parse(v.arquivos)) pendentes.push({ ArquivoId: ++id, Matricula: v.m, Arquivo, FotoNova: 0 }); return { recordset: [] }; }
     if (/DELETE FROM ApagamentoArquivos/.test(t)) { pendentes.splice(pendentes.findIndex((a) => a.ArquivoId === v.id), 1); return { recordset: [] }; }
     if (/FROM ApagamentoArquivos/.test(t)) return { recordset: [...pendentes] };
-    if (/SELECT a.AuditId FROM AuditLog/.test(t)) return { recordset: trilha.map((AuditId) => ({ AuditId })) };
     if (/AS NaGuarda/.test(t)) return { recordset: guarda };
     if (/UNION ALL/.test(t)) return { recordset: mockEstado.semFila ? [] : fila };
     if (/OUTPUT DELETED.Url FROM AnexosGenericos/.test(t) && /Falecimentos/.test(t)) return { recordset: certidoes };
@@ -250,15 +249,6 @@ describe("a rotina diária", () => {
     expect(correu(/DELETE FROM ApagamentoArquivos/)).toBe(true);
     await apagamento.rotinaDiaria(banco({ deOntem: [{ Arquivo: "foto" }] }), { hoje: "2026-12-22" });
     expect(storage.excluirFoto).toHaveBeenCalledWith(2317);
-  });
-  test("com 1 ano, os valores saem das linhas da trilha da pessoa, antes de o ato entrar nela; com 30 dias, não", async () => {
-    await apagamento.apagarPessoa(banco({ trilha: [41, 42] }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
-    expect(correu(/UPDATE a SET DadosAntes = NULL/)).toBe(false);
-    registrarAuditoriaNaTransacao.mockImplementationOnce(async () => { expect(correu(/UPDATE a SET DadosAntes = NULL/)).toBe(true); });
-    await apagamento.apagarPessoa(banco({ trilha: [41, 42], saida: { Etapa: 1, Dia: "2025-12-20" } }), { origem: "CARTA", id: 7, membroId: 2317, hoje: "2026-12-21" });
-    const c = consultas.find((x) => /UPDATE a SET DadosAntes = NULL/.test(x.t));
-    expect(JSON.parse(c.v.ids)).toEqual([41, 42]);
-    expect(c.t).not.toMatch(/HashRegistro/);
   });
   test("a foto que não saiu também vai para a trilha", async () => {
     storage.excluirFoto.mockResolvedValueOnce(false);

@@ -41,8 +41,6 @@
 --   ApagadoEm   o dia em que a ficha foi apagada: a pessoa nunca mais entra na fila. Um ou outro, nunca os dois: a marca não diz quando a pessoa saiu
 -- dbo.ApagamentoArquivos: os arquivos de quem foi apagado (a certidão, os documentos, a foto: N'foto') que ainda não saíram do armazenamento. A linha entra com o apagamento
 --   e sai quando o arquivo é apagado; o que falhou é pedido de novo todo dia. Matricula não tem chave estrangeira: é só para dizer à Geral de quem é.
--- dbo.AuditLog.ValoresApagadosEm: com 1 ano, as linhas da trilha sobre a pessoa perdem os valores de antes e de depois e guardam aqui quando; o hash não muda, e a conferência
---   da cadeia pula a conta dessas linhas (sem a coluna, a linha limpa seria apontada como adulterada).
 -- Quem volta ao rol sai da tabela. Apagar os dados não tem volta: a volta desta migração não devolve o que a rotina já apagou (só a cópia do banco).
 --
 -- O apagamento nasce LIGADO: a linha de dbo.PoliticasRetencao "Ficha de quem saiu do rol (apagamento automático)". Desligar em Proteção de Dados > Políticas de retenção é o
@@ -118,9 +116,6 @@ IF OBJECT_ID(N'dbo.ApagamentoArquivos', N'U') IS NULL
         Arquivo    NVARCHAR(500) NOT NULL,
         Desde      DATE NOT NULL
     );
-GO
-IF COL_LENGTH(N'dbo.AuditLog', N'ValoresApagadosEm') IS NULL
-    ALTER TABLE dbo.AuditLog ADD ValoresApagadosEm DATETIME2(0) NULL;
 GO
 
 IF NOT EXISTS (SELECT 1 FROM dbo.NotificacaoRegras WHERE Chave = N'ABANDONO_AVISO')

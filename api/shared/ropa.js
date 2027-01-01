@@ -30,7 +30,7 @@ const REGISTROS_TRATAMENTO = [
     categoriasDados: ["Carta: a fotografia dos dados do dia (nome, matrícula, congregação, destino, situação, chegada, batismos, consagrações e cargos), o protocolo, a impressão digital e quem pediu", "Abandono: as datas do pedido, do aviso, da ciência, da conferência e da reunião, o número da ata, a resposta da pessoa, o recurso e os cargos do dia", "Falecimento: a data, quem informou e a certidão de óbito, quando a família entrega (arquivo reservado)"],
     baseLegal: "LGPD Art. 11, II, \"d\" — exercício regular de direitos da associação religiosa na gestão do vínculo com os seus membros (o mesmo da MEMBRESIA): sair do rol é direito da pessoa, e o abandono segue o rito do Estatuto Art. 11, com aviso, prazo e recurso. A conferência pública mostra os dados da carta só a quem tem o papel, por 30 dias.",
     tabelasEnvolvidas: ["SaidasDoRol", "ProcedimentosAbandono", "TentativasContatoAbandono", "Falecimentos", "ApagamentoDoRol", "AnexosGenericos"],
-    retencao: "A página pública mostra os dados da carta por 30 dias; depois, só que ela é verdadeira. O conteúdo e o destino da carta saem do sistema em 30 dias, com os cargos do dia da saída. Com 1 ano sai todo o registro da saída: a carta, com o protocolo e a impressão digital, o procedimento do abandono com a ata e as tentativas de contato, e o registro do falecimento com a certidão. Fica só a marca de que a ficha já foi apagada, com o dia, sem dizer quando a pessoa saiu. Com recurso do abandono sem resposta, nada é apagado. A trilha guarda os atos, sem a cidade de destino e, com 1 ano, sem os valores. A pessoa tira a própria carta e vê o aviso no aplicativo."
+    retencao: "A página pública mostra os dados da carta por 30 dias; depois, só que ela é verdadeira. O conteúdo e o destino da carta saem do sistema em 30 dias, com os cargos do dia da saída. Com 1 ano sai todo o registro da saída: a carta, com o protocolo e a impressão digital, o procedimento do abandono com a ata e as tentativas de contato, e o registro do falecimento com a certidão. Fica só a marca de que a ficha já foi apagada, com o dia, sem dizer quando a pessoa saiu. Com recurso do abandono sem resposta, nada é apagado. A trilha guarda os atos, sem a cidade de destino. A pessoa tira a própria carta e vê o aviso no aplicativo."
   },
   {
     chave: "FOTO",
@@ -339,7 +339,7 @@ const REGISTROS_TRATAMENTO = [
     categoriasDados: ["Ação, usuário, hash da cadeia"],
     baseLegal: "LGPD Art. 16, I — cumprimento de obrigação legal/regulatória (governança)",
     tabelasEnvolvidas: ["AuditLog"],
-    retencao: "Indeterminada — trilha imutável (PoliticasRetencao). De quem saiu do rol há 1 ano ficam o ato, quem fez, quando e o hash, sem os valores"
+    retencao: "Indeterminada — trilha imutável (PoliticasRetencao)"
   }
 ];
 

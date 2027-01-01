@@ -22,6 +22,7 @@ on:
     paths:
       - "app/**"
       - "tools/csp-e2e/**"
+      - "tools/front-estrutura/**"
       - ".github/workflows/sistema-testes-tela.yml"
   workflow_dispatch:
     inputs:
@@ -80,8 +81,9 @@ jobs:
           # v2 (07/10/2026, vD.6): o retrato ganhou a rolagem lateral — plano e transcritos antigos não comparam
           # v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
           # v4 (17/12/2026, #183): a espera conta a carga do módulo Svelte — a base feita com a espera antiga podia parar em "Abrindo …"
+          # v5 (01/01/2027, #305): a sugestão do pedido de revistas (EBD) tem resposta própria; antes, esse botão travava a página nas duas versões
           # (anda junto com a VERSAO_PLANO do tools/csp-e2e/rodar.js e com as outras três chaves deste arquivo)
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v4
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v5
 
       - name: Descobrir o plano da base (processo próprio; com cache, só reaproveita)
         working-directory: tools/csp-e2e
@@ -111,7 +113,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v4
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-v5
 
   # vD.6 (07/10/2026): as mesmas ações do perfil MEMBRO numa janela de celular (360×740). Além de tudo o que a
   # rodada de cima compara, cada tela traz a rolagem lateral em px: uma tela que passou a estourar a largura do
@@ -151,7 +153,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v4
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v5
 
       - name: Descobrir o plano da base em janela de celular (processo próprio; com cache, só reaproveita)
         working-directory: tools/csp-e2e
@@ -183,4 +185,39 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: tools/csp-e2e/planos
-          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v4
+          key: csp-e2e-plano-${{ steps.base.outputs.sha }}-celular-v5
+
+  # #305 (01/01/2027): o treinamento dos líderes é no celular. Abre todas as telas a 360 px, aperta cada botão e mede cada tabela: coluna ou botão
+  # que o dedo não alcança, ou tela que anda para o lado, reprova. Não compara com a base: tabela nova entra sozinha. Depois, as tabelas do código,
+  # uma a uma, a 360, 390 e 412 px.
+  tabelas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EDGE: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Instalar o equipamento (puppeteer-core, sem baixar navegador)
+        working-directory: tools/csp-e2e
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: npm install --no-audit --no-fund --silent
+
+      - name: Todas as telas a 360 px, nenhuma coluna ou botão fora do alcance
+        working-directory: tools/front-estrutura
+        run: |
+          set -o pipefail
+          codigo=0
+          node prova-alcance-telas.js 2>&1 | tee saida-alcance.txt || codigo=$?
+          { echo '### Tabelas no celular (360 px)'; echo '```'; tail -30 saida-alcance.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $codigo
+
+      - name: As tabelas do código, uma a uma
+        if: always()
+        working-directory: tools/front-estrutura
+        run: node prova-tabelas-celular.js

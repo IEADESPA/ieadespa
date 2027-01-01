@@ -104,7 +104,8 @@ function estatisticas(plano, T) {
   // v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
   // v4 (17/12/2026, #183): a espera conta a carga do módulo Svelte (cobertor.js) — a 1ª rodada feita com a espera antiga
   // pode ter parado em "Abrindo Finanças…" e, comparada com a espera nova, vira divergência falsa
-  const VERSAO_PLANO = "v4";
+  // v5 (01/01/2027, #305): a sugestão do pedido de revistas da EBD tem resposta própria (servidor.js) — na v4 esse botão travava a página nas duas versões
+  const VERSAO_PLANO = "v5";
   // --celular: janela de celular (360×740); plano e transcritos próprios (a tela descoberta é outra: gaveta do menu, tabelas roláveis)
   const celular = !!o.celular;
   const chave = sha(fs.readFileSync(path.join(original, "index.html")) + textoFront(original) + VERSAO_PLANO + perfis.join(",") + (celular ? "|celular" : ""));

@@ -32,6 +32,11 @@ function normalizarCorpo(bruto, origem) {
 const LOGIN_GERAL = (permissoes) => ({ sucesso: true, token: "tok-geral-simulado", nome: "Líder Geral Teste", permissoes, nivel: "GLOBAL", escopo: "TODAS", geral: true, termosPendentes: [] });
 const LOGIN_MEMBRO = { sucesso: true, token: "tok-membro-simulado", nome: "Membro Teste", permissoes: [], nivel: null, escopo: null, geral: false, termosPendentes: [] };
 
+// o formato de sugerirPedidoDaTurma (api/shared/ebdRevistas.js)
+const SUGESTAO_DE_PEDIDO = { sucesso: true, matriculados: 12, professores: 2, faixaEtaria: "Adultos", pedidoExistenteId: 101, avisos: ["Aviso de teste."],
+  itens: [{ revistaId: 101, quantidade: 12 }, { revistaId: 102, quantidade: 2 }],
+  detalhes: [{ revistaId: 101, nome: "Revista A", quantidade: 12, base: "12 aluno(s) ativo(s)" }, { revistaId: 102, nome: "Revista A do professor", quantidade: 2, base: "2 professor(es) ativo(s)" }] };
+
 function respostaVerificacao(codigo) {
   const base = { nome: "Maria da Silva Teste", titulo: "concluiu a trilha Formação de Professores", protocolo: "CERT-2026-000101", dataEmissao: "2026-03-10", validoAte: "2028-03-10" };
   const c = String(codigo).toUpperCase();
@@ -59,6 +64,9 @@ function respostaApi(metodo, r, bruto, permissoes) {
   // a base antiga recebe a sessão com "crie o PIN"; o login novo lê só criarSenha e bilhete (o código não abre sessão)
   if (metodo === "POST" && r === "/api/membro/confirmar-codigo") return { corpo: Object.assign({}, LOGIN_MEMBRO, { matricula: String(dados.matricula || "20"), precisaCriarPin: true, criarSenha: "ESQUECI", bilhete: "bilhete-simulado" }) };
   if (metodo === "POST" && r === "/api/membro/pin") return { corpo: { sucesso: true, token: "tok-membro-simulado-2", mensagem: "PIN salvo." } };
+  // a tela guarda os itens em JSON num campo. Com o registro "universal" (listas dentro de listas, cada uma com todos os campos do front) esse JSON tem
+  // centenas de MB e a página trava até estourar o protocolTimeout: era a causa do "Runtime.callFunctionOn timed out" na EBD (01/01/2027)
+  if (r === "/api/ebd-revistas/pedidos/sugestao") return { corpo: SUGESTAO_DE_PEDIDO };
   if (r.startsWith("/api/verificacao-certificado/")) return { corpo: respostaVerificacao(decodeURIComponent(r.split("/").pop())) };
   return { corpo: { sucesso: true }, universal: true };
 }

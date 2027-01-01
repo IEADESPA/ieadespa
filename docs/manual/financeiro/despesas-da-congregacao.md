@@ -13,8 +13,10 @@ produto de limpeza); a **Tesouraria Geral** aceita e paga, ou repõe o que a con
   ([a conta](#a-despesa-fixa-sai-antes-de-dividir)).
 - **Com saldo no caixa, a conta é paga inteira,** mesmo que o caixa não cubra tudo: ele fica negativo, **a recompor**, e
   se recompõe sozinho com o que entrar. Com o caixa **zerado ou negativo**, a comum espera entrar dinheiro.
-- **O gasto do saldo que está na Geral exige a nota.** A tela deixa mandar sem ela, e aparece **falta a nota** até alguém
-  guardar; a regra é mandar já com a nota.
+- **Sem a nota, a Geral não paga nem repõe a despesa comum:** o dinheiro sai do caixa da igreja. A congregação pode cadastrar
+  antes e mandar a nota depois; enquanto ela não chega, aparece **falta a nota**. A da **fixa** pode vir até o fechamento do mês.
+- **Só se cadastra o que sai do caixa na Geral.** O gasto do dinheiro que ficou em mãos com a congregação não se lança
+  ([repasse-e-recibo.md](repasse-e-recibo.md#o-que-fica-com-a-congregação)).
 
 ## Quem cadastra
 
@@ -30,10 +32,10 @@ Quem tem a permissão **Despesas** no cargo. A Geral liga em cada cargo, nos Per
 1. Em **Saídas**, toque em **Despesa nova**.
 2. Escolha o **Tipo** na lista da Tesouraria Geral. Não achou? Use **Outras** e escreva o que foi no detalhe.
 3. Escreva o detalhe e o valor.
-4. Diga **quem paga**: **A Geral vai pagar**, ou a congregação **já pagou** e a Geral repõe. O campo da data muda junto: **Vence em** ou
+4. Diga **quem paga**: a Geral paga, ou a congregação já pagou e a Geral repõe. O campo da data muda junto: **Vence em** ou
    **Pago em**.
 5. Se for de todo mês (o aluguel, a luz, a internet), ligue **Repete todo mês**.
-6. Anexe a nota ou o boleto e toque em **Mandar à Tesouraria Geral**.
+6. Anexe a nota ou o boleto, se já tiver, e toque em **Mandar à Tesouraria Geral**.
 
 O quadro **Como fica** mostra, antes de mandar, quanto o caixa tem e em quanto ele fica.
 
@@ -48,7 +50,8 @@ No dia 1º, ela **nasce de novo com o último valor** e espera a congregação. 
 
 ### A nota que faltou
 
-Toque na despesa com **falta a nota**, escolha a foto ou o PDF e toque em **Guardar a nota**.
+Toque na despesa com **falta a nota**, escolha a foto ou o PDF e toque em **Guardar a nota**. Na despesa comum, a Geral
+espera a nota para pagar.
 
 ## A Tesouraria Geral aceita e paga
 
@@ -58,7 +61,8 @@ Em **Saídas**, a Geral vê a fila da Igreja toda, em quatro abas:
   **Não aceitar** pede o motivo, e a congregação vê.
 - **Para pagar ou repor:** o que já foi aceito. Diga o dia e de onde sai o dinheiro (a **Conta geral** ou **Em espécie**, do
   caixa único), anexe o comprovante e toque em **Anotar o pagamento**; na que a congregação já pagou, em **Anotar a
-  reposição**. O sistema só anota: o Pix ou o boleto a Geral paga no banco.
+  reposição**. Na comum **sem a nota**, o botão fica travado: espere a congregação mandar ou anexe ali a que você recebeu. Se a
+  congregação mandar a dela na mesma hora, vale a dela, e a tela pede para conferir e anotar de novo. O sistema só anota: o Pix ou o boleto a Geral paga no banco.
 - **No Presidente:** as que esperam a autorização dele.
 - **Feitas:** as pagas e as repostas no ano.
 

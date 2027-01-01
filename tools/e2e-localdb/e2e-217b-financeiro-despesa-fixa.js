@@ -26,6 +26,10 @@ const fs = require("fs");
 const { spawn } = require("child_process");
 
 RELOGIO.fixar("2027-02-02T15:00:00Z");
+// a nota da despesa comum: no LocalDB o Blob não existe (o armazém de mentira dos outros roteiros)
+const st = require(path.join(API, "shared/storage.js"));
+st.salvarNotaDespesa = async () => `dsn-${Date.now()}-e2e`;
+st.excluirDocumento = async () => true;
 const HB = require(path.join(API, "FinBlocos/index.js"));
 const HL = require(path.join(API, "FinLancamentos/index.js"));
 const HP = require(path.join(API, "FinRepasses/index.js"));
@@ -92,8 +96,10 @@ const painel = async (cong) => (await GET(HP, "", S.geral, { congregacaoId: Stri
 // a folha em espécie corrigida para menos já tinha ido à Geral: a congregação só leva o que passa disso
 const levar = async (cong) => Math.max((await painel(cong)).comEla, 0) / 100;
 const aceitar = (id, valor) => POST(HP, "aceitar", S.geral, { id, entregue: txt(valor) });
+// a comum leva a nota: sem ela a Geral não paga (#354); a fixa, não
+const PNG = { tipo: "image/png", nome: "nota.png", base64: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]).toString("base64") };
 async function fixaAceita(cong, tipo, detalhe, valor, dia, jeito = "FIXA") {
-  let r = await POST(HD, "cadastrar", S.area, { congregacaoId: cong, tipoId: tipo, detalhe, valor: txt(valor), dia, quemPaga: "GERAL" });
+  let r = await POST(HD, "cadastrar", S.area, { congregacaoId: cong, tipoId: tipo, detalhe, valor: txt(valor), dia, quemPaga: "GERAL", ...(jeito === "COMUM" ? { nota: PNG } : {}) });
   if (r.status !== 201) throw new Error(`cadastrar: ${JSON.stringify(r.body)}`);
   const id = r.body.id;
   r = await POST(HD, "aceitar", S.geral, { id, jeito });

@@ -1,6 +1,6 @@
 <!-- A tesouraria da congregação manda o repasse para a Geral conferir (rodada 27, "r27-repasse", opção 1, o perfil "local"): o sistema continua de
-     onde parou e soma o que foi lançado e ainda não foi; o Pix (a Geral confere no extrato) e a espécie (quanto vai levar; o resto fica e aparece
-     no saldo, em "com a congregação"); se é o último do mês (o relatório vai junto). À direita, os repasses do mês (o recibo de cada aceito) e o
+     onde parou e soma o que foi lançado e ainda não foi; o Pix (a Geral confere no extrato) e a espécie (quanto vai levar; o resto fica com a
+     congregação e só aparece no recibo, #354); se é o último do mês (o relatório vai junto). À direita, os repasses do mês (o recibo de cada aceito) e o
      que acontece quando a Geral aceitar. No celular, um embaixo do outro (#163; o desenho do celular trazia só o cartão de mandar).
      A Tesouraria Geral também manda pela congregação que trouxe o dinheiro sem ter mandado (fica registrado; a mesma tela, como no dízimo digital:
      para conferir). Depois de mandado, o cartão mostra o que foi e espera a Geral. O servidor confere tudo de novo. -->
@@ -91,7 +91,7 @@
         <label class="l2"><span class="txt">Quanto vai levar à Geral?</span>
           <span class="caixa" style:width="{celular ? 112 : 124}px"><span class="rs" aria-hidden="true">R$</span><input class="entrada" value={vaiLevar} inputmode="decimal" autocomplete="off"
             placeholder="0,00" aria-label="Quanto vai levar à Geral, em espécie" oninput={(e) => digitar((e.currentTarget as HTMLInputElement).value)} /></span></label>
-        <span>{fica ? `Ficam ${emReais(fica)} aqui: aparecem no saldo, em “com a congregação”.` : "Nada fica aqui: toda a espécie vai à Geral."}</span>
+        <span>{fica ? `Ficam ${emReais(fica)} com ${C}: o recibo diz quanto ficou, e o gasto desse dinheiro não se lança.` : "Nada fica aqui: toda a espécie vai à Geral."}</span>
       </div>
       <div class="ult" role="radiogroup" aria-label="É o último repasse de {mes}?">
         <span class="rot">É o último repasse de {mes}?</span>

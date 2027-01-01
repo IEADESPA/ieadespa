@@ -361,6 +361,26 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
     && noMes.linhas[0].jeito === "COMUM" && noMes.linhas[0].fica === -3000 && noMes.caixa.aRecompor === 3000, "o Caixa da congregação: a luz no mês, com o caixa depois dela", noMes);
   ok(noMes.esperando.n === Number(esperam.n) && noMes.esperando.valor === Math.round(Number(esperam.v || 0) * 100), "e quantas esperam a Geral ou o Presidente, com a soma", { noMes: noMes.esperando, esperam });
   ok((await POST(H, "pagar", s.geral, { id: LUZ, de: "CONTA_GERAL" })).status === 409, "pagar de novo: 409");
+  const semNota = await retrato();
+  r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "CONTA_GERAL", comprovante: PNG });
+  ok(r.status === 422 && /^Falta a nota: .*a Geral não repõe\./.test(r.body.mensagem) && await retrato() === semNota && apagadas.length === 0,
+    "repor a limpeza sem a nota: 422, nada gravado, e o comprovante nem sobe (#354)", r.body);
+
+  console.log("== a nota que chega depois, antes de a Geral repor (#354: sem ela o dinheiro não sai) ==");
+  r = await GET(H, "", s.local);
+  const limp = r.body.despesas.find((x) => x.id === LIMPEZA);
+  ok(limp && limp.faltaNota && limp.situacaoTexto === "caixa negativo: espera dinheiro" && r.body.numeros.faltaNota >= 1, "a limpeza que espera aparece com \"falta a nota\"", limp);
+  ok((await POST(H, "anexar-nota", s.local, { id: LIMPEZA })).status === 422, "anexar sem a foto: 422");
+  const doCentral = await POST(H, "anexar-nota", s.central, { id: LIMPEZA, nota: PDF });
+  const naoExiste = await POST(H, "anexar-nota", s.central, { id: 999999, nota: PDF });
+  ok(doCentral.status === 404 && igual(doCentral, naoExiste), "Central não anexa na despesa de Vila Nova: o mesmo 404 da que não existe", [doCentral, naoExiste]);
+  r = await POST(H, "anexar-nota", s.local, { id: LIMPEZA, nota: PDF });
+  d = await despesa(LIMPEZA);
+  ok(r.status === 200 && /^dsn-/.test(d.NotaNome) && d.NotaArquivo === "nota-mercado.pdf" && d.NotaPor === TESOUREIRA_LOCAL, "a nota guardada, com quem mandou", d);
+  ok((await POST(H, "anexar-nota", s.local, { id: LIMPEZA, nota: PDF })).status === 409, "a nota de novo: 409");
+  ok((await POST(H, "anexar-nota", s.local, { id: CONSERTO, nota: PDF })).status === 409, "a recusada não recebe nota: 409");
+  ok(apagadas.length === 0, "os 3 atos recusados (Central, a nota repetida e a recusada) nem subiram o arquivo", apagadas);
+
   r = await POST(H, "pagar", s.geral, { id: LIMPEZA, de: "CONTA_GERAL" });
   ok(r.status === 409 && r.body.mensagem === "O caixa da congregação está negativo, a recompor: a despesa comum espera entrar dinheiro.",
     "a limpeza (comum) com o caixa negativo: espera entrar dinheiro (409)", r.body);
@@ -402,21 +422,6 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
     && await retrato() === antesDaRecusa, "a reforma em espécie sem espécie bastante: recusada (422), nada gravado", r.body);
   r = await POST(H, "pagar", s.geral, { id: REFORMA, de: "CONTA_GERAL", dia: "2027-02-16" });
   ok(r.status === 200 && r.body.caixa === 98000, "a reforma autorizada paga: o caixa fica em R$ 980,00", r.body);
-
-  console.log("== a nota que chega depois ==");
-  r = await GET(H, "", s.local);
-  const limp = r.body.despesas.find((x) => x.id === LIMPEZA);
-  ok(limp && limp.faltaNota && limp.situacaoTexto === "reposta" && r.body.numeros.faltaNota >= 1, "a limpeza reposta aparece com \"falta a nota\"", limp);
-  ok((await POST(H, "anexar-nota", s.local, { id: LIMPEZA })).status === 422, "anexar sem a foto: 422");
-  const doCentral = await POST(H, "anexar-nota", s.central, { id: LIMPEZA, nota: PDF });
-  const naoExiste = await POST(H, "anexar-nota", s.central, { id: 999999, nota: PDF });
-  ok(doCentral.status === 404 && igual(doCentral, naoExiste), "Central não anexa na despesa de Vila Nova: o mesmo 404 da que não existe", [doCentral, naoExiste]);
-  r = await POST(H, "anexar-nota", s.local, { id: LIMPEZA, nota: PDF });
-  d = await despesa(LIMPEZA);
-  ok(r.status === 200 && /^dsn-/.test(d.NotaNome) && d.NotaArquivo === "nota-mercado.pdf" && d.NotaPor === TESOUREIRA_LOCAL, "a nota guardada, com quem mandou", d);
-  ok((await POST(H, "anexar-nota", s.local, { id: LIMPEZA, nota: PDF })).status === 409, "a nota de novo: 409");
-  ok((await POST(H, "anexar-nota", s.local, { id: CONSERTO, nota: PDF })).status === 409, "a recusada não recebe nota: 409");
-  ok(apagadas.length === 0, "os 3 atos recusados (Central, a nota repetida e a recusada) nem subiram o arquivo", apagadas);
 
   console.log("== ver, a nota e o comprovante: quem vê a despesa, e o mesmo 404 para os outros ==");
   r = await GET(H, "ver", s.local, { id: String(LUZ) });
@@ -525,12 +530,12 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   // outra também (fica em −R$ 220,00); a 3ª, não. Os dois ao mesmo tempo nunca leem o mesmo caixa: com o caixa em R$ 500,00, só um paga.
   const comuns = [];
   for (let i = 0; i < 2; i++) {
-    r = await POST(H, "cadastrar", s.local, { tipoId: T["Limpeza"], detalhe: `mutirão ${i + 1}`, valor: "600,00", dia: "2027-04-01", quemPaga: "GERAL" });
+    r = await POST(H, "cadastrar", s.local, { tipoId: T["Limpeza"], detalhe: `mutirão ${i + 1}`, valor: "600,00", dia: "2027-04-01", quemPaga: "GERAL", nota: PNG });
     comuns.push(r.body.id);
     await POST(H, "aceitar", s.geral, { id: r.body.id, jeito: "COMUM" });
   }
   // o caixa de Vila Nova em R$ 500,00: uma despesa comum de R$ 480,00 paga antes
-  r = await POST(H, "cadastrar", s.local, { tipoId: T["Limpeza"], detalhe: "ajuste do caixa", valor: "480,00", dia: "2027-04-01", quemPaga: "GERAL" });
+  r = await POST(H, "cadastrar", s.local, { tipoId: T["Limpeza"], detalhe: "ajuste do caixa", valor: "480,00", dia: "2027-04-01", quemPaga: "GERAL", nota: PNG });
   await POST(H, "aceitar", s.geral, { id: r.body.id, jeito: "COMUM" });
   await POST(H, "pagar", s.geral, { id: r.body.id, de: "CONTA_GERAL" });
   ok(await caixaDe(VILA_NOVA) === 50000, "o caixa de Vila Nova em R$ 500,00");
@@ -539,7 +544,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
     "dois pagamentos de R$ 600,00 ao mesmo tempo com R$ 500,00 no caixa: um paga, o outro espera o caixa", pagos);
   ok(await caixaDe(VILA_NOVA) === -10000, "o caixa ficou em −R$ 100,00 (só um saiu)");
   // o mesmo pagamento duas vezes (Central tem R$ 1.000,00)
-  r = await POST(H, "cadastrar", s.central, { tipoId: T["Água"], detalhe: "conta de março", valor: "96,40", dia: "2027-04-01", quemPaga: "GERAL" });
+  r = await POST(H, "cadastrar", s.central, { tipoId: T["Água"], detalhe: "conta de março", valor: "96,40", dia: "2027-04-01", quemPaga: "GERAL", nota: PNG });
   const AGUA = r.body.id;
   await POST(H, "aceitar", s.geral, { id: AGUA, jeito: "COMUM" });
   const dobro = await corrida([["pagar", [{ id: AGUA, dados: { de: "CONTA_GERAL" }, por: TESOUREIRO_GERAL }]], ["pagar", [{ id: AGUA, dados: { de: "ESPECIE" }, por: TESOUREIRO_GERAL }]]]);
@@ -634,7 +639,7 @@ const LOCAL_USUARIO = { membroId: TESOUREIRA_LOCAL, nivel: "CONGREGACAO", escopo
   await lixoEm("nao-aceitar", "nao-aceitar", s.geral, { id: r.body.id, motivo: "x" }, ["id", "motivo"]);
   const AGUA_ACEITA = (await POST(H, "aceitar", s.geral, { id: AGUA_VN, jeito: "FIXA" })).status === 200;
   ok(AGUA_ACEITA, "a água de Vila Nova aceita como fixa (para o lixo no pagar)");
-  await lixoEm("pagar", "pagar", s.geral, { id: AGUA_VN, de: "CONTA_GERAL", dia: "2027-04-01" }, ["id", "de", "dia", "comprovante"]);
+  await lixoEm("pagar", "pagar", s.geral, { id: AGUA_VN, de: "CONTA_GERAL", dia: "2027-04-01", nota: PNG }, ["id", "de", "dia", "comprovante", "nota"]);
   await lixoEm("conferir", "conferir", s.area, { serieId: ALUGUEL, valor: "900,00" }, ["serieId", "valor", "dia", "repete", "nota"]);
   await lixoEm("limite", "limite", s.pres, { valor: "2.500,00" }, ["valor"]);
   await lixoEm("tipo-novo", "tipo-novo", s.geral, { nome: "Tipo de teste" }, ["nome", "exemplo"]);

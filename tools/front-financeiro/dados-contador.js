@@ -23,7 +23,7 @@ const RESULTADO = (() => {
   const despesas = [["Despesas das congregações", 2981400], ["Presidente", 1228900], ["Tesouro Geral", 1862300], ["Convenção", 591700], ["Departamentos e secretarias", 902600]]
     .map(([rotulo, v]) => ({ rotulo, valor: c(v) }));
   const tr = receitas.reduce((a, x) => a + x.valor, 0), td = despesas.reduce((a, x) => a + x.valor, 0);
-  return { receitas, despesas, totalReceitas: tr, totalDespesas: td, superavit: tr - td };
+  return { receitas, despesas, totalReceitas: tr, totalDespesas: td, superavit: tr - td, saldoAnterior: 0 };
 })();
 const DIARIO = [
   { dia: "2027-01-11", tipo: "Repasse", historico: "Repasse nº 1 de Vila Nova (01/01 a 10/01), recibo 0512", onde: "Vila Nova", entrada: c(5840), saida: 0, entreCentros: 0 },
@@ -32,7 +32,7 @@ const DIARIO = [
   { dia: "2027-02-01", tipo: "Despesas congregacionais", historico: "Despesas congregacionais de Vila Nova (janeiro de 2027)", onde: "Vila Nova", entrada: 0, saida: c(1250), entreCentros: 0 }
 ];
 const RAZAO = [{ centro: "Tesouro Geral", saldoInicial: 0, saldoFinal: c(11256.9), linhas: [
-  { dia: "2027-01-01", tipo: "Saldo de abertura", historico: "Saldo de abertura", valor: c(10000), saldo: c(10000) },
+  { dia: "2027-01-01", tipo: "Saldo anterior", historico: "Saldo anterior", valor: c(10000), saldo: c(10000) },
   { dia: "2027-01-12", tipo: "Rateio", historico: "Rateio dos repasses de 11/01", valor: c(2102.4), saldo: c(12102.4) },
   { dia: "2027-01-20", tipo: "Saída", historico: "Conta de luz da Sede", valor: -c(845.5), saldo: c(11256.9) }] }];
 
@@ -51,7 +51,8 @@ function apiContador(perfil, opcoes = {}) {
   // opcoes.refeito (#159): janeiro reaberto e fechado de novo em 12/03/2027 (a folha de Vila Nova corrigida em R$ 60,00): a nota no resumo, a capa e
   // o balancete de janeiro com a marca, e o acerto no diário
   const refeitos = opcoes.refeito ? { refeitos: [{ mes: "2027-01", dia: "2027-03-12" }] } : {};
-  const resumo = () => ({ sucesso: true, ...ano(), mesesDoPacote: MESES(ate).filter((x) => x.estado === "fechado").map((x) => x.mes), pacote: PACOTE(ate), escritorio, resultado: RESULTADO,
+  const resumo = () => ({ sucesso: true, ...ano(), mesesDoPacote: MESES(ate).filter((x) => x.estado === "fechado").map((x) => x.mes), pacote: PACOTE(ate), escritorio,
+    resultado: { ...RESULTADO, saldoAnterior: c(opcoes.saldoAnterior || 0) },
     ...refeitos });
   const ACERTO = { dia: "2027-03-12", tipo: "Acerto da reabertura", historico: "Acerto da reabertura: o relatório de janeiro de 2027 de Vila Nova refeito pelas folhas", onde: "Vila Nova",
     entrada: -c(60), saida: 0, entreCentros: 0 };

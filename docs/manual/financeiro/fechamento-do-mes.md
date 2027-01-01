@@ -34,6 +34,7 @@ pagou, quem aceitou, o caixa da congregação antes e depois, a **nota** e o **c
 **Conferi: está certa** ou **Achei um problema** (no celular, **Problema**).
 
 - **Quem cadastrou, aceitou, autorizou ou pagou a despesa** não a confere.
+- **A despesa comum já chega com a nota:** sem ela a Geral não paga. Só a **fixa** (o aluguel) pode chegar sem.
 - **Sem a nota, ninguém confere:** a linha diz **"falta a nota: espera para conferir"**. Quando a nota chega
   ([despesas-da-congregacao.md](despesas-da-congregacao.md), "A nota que faltou"), a despesa entra na conferência.
 - **A despesa sem a nota não segura o mês:** o fechamento final avisa **"1 despesa sem a nota"**, e o mês fecha assim mesmo,

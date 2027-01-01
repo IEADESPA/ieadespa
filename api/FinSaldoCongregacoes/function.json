@@ -6,8 +6,8 @@
       "type": "httpTrigger",
       "direction": "in",
       "name": "req",
-      "methods": ["get"],
-      "route": "financeiro/saldo-congregacoes"
+      "methods": ["get", "post"],
+      "route": "financeiro/saldo-congregacoes/{acao?}"
     },
     { "type": "http", "direction": "out", "name": "res" }
   ]

@@ -59,10 +59,10 @@ O passo a passo com os controles está no POP: [lançar e repassar](../processos
    prestação de contas e, na aba **Folha do mural**, imprima a folha para o mural da igreja (os nomes, sem valor; as
    contas e as assinaturas na última folha). ([relatorio-do-mes.md](financeiro/relatorio-do-mes.md))
 9. **Acompanhe o saldo** em **Caixa da congregação**: as despesas do mês, o que é da congregação guardado na Geral e a
-   espécie que ainda está com a congregação. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
+   espécie que ainda falta entregar. O que ficou com a congregação num repasse já aceito não se lança nem se cobra. ([saldos-das-congregacoes.md](financeiro/saldos-das-congregacoes.md))
 10. **Cadastre as despesas** (a luz, a água, o aluguel) em **Saídas › Despesa nova**, até o dia 5 do mês seguinte, com a
-    nota ou o boleto. A Tesouraria Geral aceita e paga, ou repõe o que vocês já pagaram.
-    A nota é obrigatória no gasto do saldo que está na Geral. O dinheiro que a congregação guarda em mãos não se lança.
+    nota ou o boleto: sem a nota, a Geral não paga a despesa comum. A Tesouraria Geral aceita e paga, ou repõe o que vocês já
+    pagaram.
     ([despesas-da-congregacao.md](financeiro/despesas-da-congregacao.md))
 
 ## 4. Errou?

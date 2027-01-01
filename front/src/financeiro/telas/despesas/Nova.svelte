@@ -151,6 +151,7 @@
       <button type="button" role="radio" aria-checked={pagou} onclick={() => (quemPaga = "CONGREGACAO")}><span class="bola"></span>
         <span class="t"><strong>{pelaArea && !escolhida ? "A congregação" : nome} já pagou</strong>{#if !celular}<span>a Geral repõe, do caixa da congregação</span>{/if}</span></button>
     </div>
+    {#if pagou}<span class="nota">Só para receber de volta. O gasto do dinheiro que ficou com a congregação não se lança.</span>{/if}
   </div>
   <button type="button" class="repete" class:on={repete} role="switch" aria-checked={repete} onclick={() => (repete = !repete)}>
     <span class="chave" class:on={repete}><span></span></span>
@@ -158,7 +159,7 @@
       {#if !celular}<span>{repete && proximoDia1 ? `em ${proximoDia1} nasce de novo com este valor, para você conferir o valor e mandar a nota` : "para o aluguel, a luz, a internet"}</span>{/if}</span>
   </button>
   <Foto rotulo={pagou ? "A nota ou o recibo" : "O boleto ou a nota"} nota="a foto; pode mandar depois" arquivo={nota} onarquivo={(a) => (nota = a)} onerro={(m) => (erro = m)}>
-    {#snippet aviso()}<span class="aviso-nota"><Icone nome="relogio" tam={13} traco={2.2} />Sem a nota, fica “falta a nota” até ela chegar. O prazo é o fechamento do mês.</span>{/snippet}
+    {#snippet aviso()}<span class="aviso-nota"><Icone nome="relogio" tam={13} traco={2.2} />Pode mandar depois, mas sem a nota a Geral não {pagou ? "repõe" : "paga"}: o dinheiro sai do caixa da igreja.</span>{/snippet}
   </Foto>
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
   <div class="bts">
@@ -189,7 +190,7 @@
 
 {#snippet caminho()}
   {@const passos = [["Cadastrada", "hoje", "agora"], ["A Tesouraria Geral aceita", "e marca fixa ou comum", "depois"], [pagou ? "A Geral repõe" : "A Geral paga", `do caixa de ${nome}`, "depois"],
-    ["A nota", nota ? "já mandada" : "até o fechamento do mês", nota ? "ok" : "depois"], ...(repete && proximoDia1 ? [[`Em ${proximoDia1}, de novo`, `com ${emReais(v)}: conferir`, "depois"]] : [])]}
+    ["A nota", nota ? "já mandada" : `antes de a Geral ${pagou ? "repor" : "pagar"}`, nota ? "ok" : "depois"], ...(repete && proximoDia1 ? [[`Em ${proximoDia1}, de novo`, `com ${emReais(v)}: conferir`, "depois"]] : [])]}
   <section class="car" aria-label="O caminho">
     <div class="car-topo"><h2>O caminho</h2></div>
     <ol class="passos">

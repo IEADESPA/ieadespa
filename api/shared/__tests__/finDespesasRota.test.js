@@ -319,6 +319,14 @@ describe("a Tesouraria Geral aceita e paga; o Presidente autoriza", () => {
     expect(db.pagar.mock.calls[1][1]).toMatchObject({ arquivo: "boleto-luz.png", comprovante: { tipo: "image/png" } });
     expect((await chamar("POST", "pagar", GERAL(), { body: { id: 7, de: "CONTA_GERAL", comprovante: { tipo: "image/gif", base64: "R0lG" } } })).status).toBe(422);
     expect(db.pagar).toHaveBeenCalledTimes(2);
+    // #354: a nota que faltava vai junto do pagamento, conferida como as outras, e no lugar dela (não no do comprovante)
+    expect(db.pagar.mock.calls[0][1]).toMatchObject({ nota: null, notaArquivo: null });
+    expect((await chamar("POST", "pagar", GERAL(), { body: { id: 7, de: "CONTA_GERAL", nota: PNG } })).status).toBe(200);
+    const comNota = db.pagar.mock.calls[2][1];
+    expect(comNota).toMatchObject({ notaArquivo: "boleto-luz.png", nota: { tipo: "image/png" }, comprovante: null });
+    expect(comNota.guardarNota).not.toBe(comNota.guardar);
+    expect((await chamar("POST", "pagar", GERAL(), { body: { id: 7, de: "CONTA_GERAL", nota: { tipo: "image/gif", base64: "R0lG" } } })).status).toBe(422);
+    expect(db.pagar).toHaveBeenCalledTimes(3);
   });
   test("quem só VÊ o Financeiro na Geral (o Secretário Geral) lê a fila, e não aceita, não recusa nem paga (403)", async () => {
     const t = GERAL({ permissoes: ["financeiro_ver"] });

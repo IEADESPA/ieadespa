@@ -258,7 +258,10 @@ async function principal() {
   ok(await escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId = @c AND AplicadaEm IS NOT NULL AND JSON_VALUE(Resultado, '$.aplicada') = 'true'", { c: c[MU] }) === 1,
     "a mudança fica como aplicada");
   ok(await caiu("natan") === 1 && await caiu("rita") === 1 && await caiu("joao") === 0, "as sessões caem (o escopo vai pelo nome), menos a de quem fez");
-  await novaSessao("dario", "rita", "natan", "pedro");
+  await novaSessao("dario", "rita", "natan", "vera", "pedro");
+  // #336: o alcance de cada um no banco (o pastor da área da que fecha, a secretária da que recebe, a de outra congregação e, por um tempo, o acesso do dirigente)
+  for (const [m, tipo, lugar] of [[M.natan, "AREA", M1], [M.rita, "CONGREGACAO", c[RC]], [M.vera, "CONGREGACAO", c[FO]]])
+    await q("INSERT INTO Lideranca (MembroId, PapelId, EscopoTipo, EscopoId) VALUES (@m, @p, @t, @e)", { m, p: papel, t: tipo, e: lugar });
 
   // ---------- fechar: as validações ----------
   console.log("== fechar ou juntar: o que não passa ==");
@@ -303,6 +306,15 @@ async function principal() {
   ok((await I("dario", "GET", "ponto", c[FH])).status === 200, "antes: o dirigente entra com a sessão dele");
   const acesso = require(path.join(L.API, "shared/acessoPeloCargo"));
   ok((await acesso.lerAcessoDoCargo(pool, M.dario, hoje)).concessoes.length === 1, "antes: o cargo dá acesso a ele");
+  // #336: com a importação da planilha em andamento, fechar hoje espera; marcar para outro dia continua
+  await q("INSERT INTO ImportacoesMembros (Situacao, HashArquivo, CriadaPor, ConfirmadaEm, ConfirmadaPor) VALUES (N'IMPORTANDO', REPLICATE('e', 64), @m, SYSUTCDATETIME(), @m)", { m: M.joao });
+  const antesDaImportacao = await retrato();
+  r = await I("geral", "POST", "juntar", c[FH], { ...juntar, em: hoje });
+  ok(r.status === 409 && /importação da planilha está em andamento/.test(r.body.mensagem) && await retrato() === antesDaImportacao, "com a importação em andamento: 409, e nada muda", JSON.stringify(r.body));
+  const rotina = require(path.join(L.API, "shared/estruturaMudancasDb")).aplicarMudancas;
+  const parada = await rotina(pool, amanha);
+  ok(parada.esperam === 1 && parada.fechadas === 0 && parada.falhas === 0 && await retrato() === antesDaImportacao, "a rotina também espera: a marcada continua marcada, sem falha", JSON.stringify(parada));
+  await q("DELETE FROM ImportacoesMembros WHERE HashArquivo = REPLICATE('e', 64)");
   r = await I("geral", "POST", "juntar", c[FH], { ...juntar, em: hoje });
   const cargosEsperados = futuro ? 2 : 1;
   ok(r.status === 201 && r.body.aplicada === true && r.body.pessoas === 4 && r.body.membros === 3 && r.body.pontos === 1 && r.body.cargos === cargosEsperados,
@@ -328,8 +340,9 @@ async function principal() {
   ok((await acesso.lerAcessoDoCargo(pool, M.dario, hoje)).concessoes.length === 0, "o cargo não dá mais acesso a ele");
   ok(await caiu("dario") === 1, "a sessão de quem tinha cargo na que fechou CAI");
   ok((await I("dario", "GET", "ponto", c[RC])).status === 401, "e a sessão dele não entra mais");
-  ok(await caiu("rita") === 1 && await caiu("natan") === 1, "as outras também caem (o escopo vai pelo nome das congregações)");
-  ok(await caiu("joao") === 0, "a de quem fechou fica");
+  ok(await caiu("natan") === 1, "a do pastor da área dela também cai (o escopo vai pelo nome das congregações)");
+  ok(await caiu("rita") === 0 && await caiu("vera") === 0 && await caiu("pedro") === 0 && await caiu("joao") === 0,
+    "quem não a alcança continua trabalhando (#336): a da que recebe, as de outras congregações e a de quem fechou");
   const tr = await um("SELECT Situacao, CanceladoPor FROM TransferenciasCongregacao WHERE MembroId = @m", { m: M.sueli });
   ok(tr.Situacao === "CANCELADA" && tr.CanceladoPor === M.joao, "a transferência pendente foi desfeita", JSON.stringify(tr));
   const ag = await um("SELECT Estado, MotivoRecusa FROM EstruturaAgendaPedidos WHERE CongregacaoId = @c", { c: c[FH] });
@@ -394,7 +407,7 @@ async function principal() {
   const motivo = await escalar("SELECT Motivo FROM EstruturaMandatos WHERE MembroId = @m", { m: M.pedro });
   ok((motivo ?? null) === (amanha.slice(0, 4) === hoje.slice(0, 4) ? "FECHAMENTO" : null) && await caiu("pedro") === 1,
     "pela rotina também: o cargo acaba e a sessão de quem o tinha cai");
-  ok(await caiu("joao") === 1, "a rotina não poupa ninguém (não há quem fez na hora)");
+  ok(await caiu("joao") === 0 && await caiu("rita") === 0, "e a de quem não alcançava a que fechou continua (#336)");
   ok(await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: c[MD] }) === M1, "a Muda Depois ainda está na M1");
   ok(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @c AND Acao = N'CONGREGACAO_FECHADA'
     AND JSON_VALUE(DadosDepois, '$.nomeDoPassado') = @nome`, { c: c[FA], nome: `${FA} (nº ${n[FA]}, fechada em ${br(amanha)})` }) === 1, "com o nome do passado (o número dela)");

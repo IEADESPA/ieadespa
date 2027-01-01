@@ -1,5 +1,5 @@
 // #233 — o território de um Distrito sob intervenção não muda pela Estrutura (Trava 9-A; Regimento, Art. 126-P, II): a mesma trava que o catálogo antigo
-// tinha, agora em "Mudar de área" (ao marcar e no dia, pela rotina) e na "Área nova". O banco é simulado; o de verdade está no roteiro e2e-75.
+// tinha, agora em "Mudar de área" (ao marcar e no dia, pela rotina), na "Área nova" e em "Reabrir" (#277). O banco é simulado; o de verdade está no roteiro e2e-75.
 jest.mock("../db", () => {
   class Request {
     input() { return this; }
@@ -17,6 +17,7 @@ const { registrarAuditoriaNaTransacao } = require("../auditoria");
 const auth = require("../auth");
 const areas = require("../estruturaAreasDb");
 const mudancas = require("../estruturaMudancasDb");
+const { reabrir } = require("../estruturaReabrirDb");
 
 const HOJE = "2027-03-10";
 const VISAO = { membroId: 100, sid: "s1", nivel: "GLOBAL", escopoCongregacoes: "TODAS", permissoes: ["estrutura"] };
@@ -32,6 +33,8 @@ beforeEach(() => {
     const linhas = (...r) => ({ recordset: r, recordsets: [r] });
     if (/DistritoIntervencoes/.test(q)) return presa ? linhas({ Nome: presa }) : linhas();
     if (/^\s*(INSERT|UPDATE|DELETE|DECLARE|IF NOT EXISTS)/.test(q)) gravacoes.push(q);
+    if (/Ativa = 0 AND ExcluidaEm IS NULL/.test(q)) return linhas({ CongregacaoId: 31, Nome: "Monte Belo", Numero: 31, AreaId: 5, FechadaEm: "2026-08-20", Slug: "monte-belo", Endereco: "Rua Antiga, 10", BairroId: 4 });
+    if (/FROM Bairros WHERE BairroId = @b/.test(q)) return linhas({ BairroId: 4, Nome: "Liberdade", Cidade: "Parauapebas", UF: "PA", Lat: -6, Lng: -49 });
     if (/INSERT INTO EstruturaMudancas/.test(q)) return linhas({ MudancaId: 9 });
     if (/INSERT INTO Areas/.test(q)) return linhas({ AreaId: 13 });
     if (/^\s*(INSERT|UPDATE|DELETE|DECLARE|IF NOT EXISTS)/.test(q)) return linhas();
@@ -80,5 +83,18 @@ describe("a área nova", () => {
     const r = await areas.criarArea(pool, VISAO, nova, HOJE);
     expect([r.erro && r.erro.status, TRAVA.test(r.erro && r.erro.body.mensagem), /Recanto/.test(r.erro && r.erro.body.mensagem)]).toEqual([409, true, true]);
     expect(gravacoes).toEqual([]);
+  });
+});
+
+describe("reabrir a congregação fechada (#277)", () => {
+  const corpo = { areaId: 2, em: HOJE, endereco: "Rua das Palmeiras, 45", bairroId: 4, pontoId: null, motivo: "O ponto de culto cresceu", senha: "x" };
+  test("em outra área, entrando no Distrito sob intervenção ou saindo dele: 409, e nada é gravado", async () => {
+    presa = "Monte Belo";
+    const r = await reabrir(pool, VISAO, 31, corpo, HOJE);
+    expect([r.erro && r.erro.status, TRAVA.test(r.erro && r.erro.body.mensagem)]).toEqual([409, true]);
+    expect(gravacoes).toEqual([]);
+  });
+  test("sem intervenção, reabre", async () => {
+    expect(await reabrir(pool, VISAO, 31, corpo, HOJE)).toMatchObject({ status: 200, body: { sucesso: true, nome: "Monte Belo" } });
   });
 });

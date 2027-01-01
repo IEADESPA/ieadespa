@@ -134,22 +134,29 @@ async function todosOsCargos(executor, sql, membroId, hoje = require("./dataBras
 // o nível do cargo para a régua do nível de cima: o maior entre o alcance e o nível do papel
 const ordemParaNivelDeCima = (cargo) => Math.max(ordemDoCargo(cargo.tipo), ordemDoNivel(cargo.papelNivel));
 
-// A régua do nível de cima. `mensagem`: a recusa, que diz qual é o ato. Devolve false (com a resposta em context.res) ou { temCargo, cargoDaGeral }.
-async function conferirNivelDeCima(pool, sql, req, context, usuario, membroId, mensagem) {
-  const cargos = await todosOsCargos(pool, sql, membroId);
-  if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
+const temCargoDaGeral = (cargos) => cargos.some((c) => ordemParaNivelDeCima(c) === GERAL);
+// true quando a visão alcança o nível de cima de todos os cargos lidos (todosOsCargos). Só pergunta: a confirmação recente e a resposta são de quem chama.
+async function alcancaNivelDeCima(pool, usuario, cargos) {
   const concessoes = auth.concessoesDaVisao(usuario).filter((c) => Array.isArray(c.permissoes) && c.permissoes.includes("pessoas"));
   for (const cargo of cargos) {
     const ordem = ordemParaNivelDeCima(cargo);
     const congregacoes = ordem === GERAL ? "TODAS" : await resolverEscopoCongregacoes(pool, cargo.tipo, cargo.id);
     const extensaoNome = cargo.tipo === "EXTENSAO" ? await resolverNomeExtensao(pool, cargo.tipo, cargo.id) : null;
-    if (!concessoes.some((c) => concessaoAlcanca(c, ordemMinimaDaProvisoria(ordem), congregacoes, extensaoNome))) {
-      context.res = { status: 403, body: { sucesso: false, mensagem } };
-      return false;
-    }
+    if (!concessoes.some((c) => concessaoAlcanca(c, ordemMinimaDaProvisoria(ordem), congregacoes, extensaoNome))) return false;
+  }
+  return true;
+}
+
+// A régua do nível de cima. `mensagem`: a recusa, que diz qual é o ato. Devolve false (com a resposta em context.res) ou { temCargo, cargoDaGeral }.
+async function conferirNivelDeCima(pool, sql, req, context, usuario, membroId, mensagem) {
+  const cargos = await todosOsCargos(pool, sql, membroId);
+  if (cargos.length === 0) return { temCargo: false, cargoDaGeral: false };
+  if (!(await alcancaNivelDeCima(pool, usuario, cargos))) {
+    context.res = { status: 403, body: { sucesso: false, mensagem } };
+    return false;
   }
   if (!auth.exigirFatorRecente(req, context)) return false;
-  return { temCargo: true, cargoDaGeral: cargos.some((c) => ordemParaNivelDeCima(c) === GERAL) };
+  return { temCargo: true, cargoDaGeral: temCargoDaGeral(cargos) };
 }
 const conferirPinDeLideranca = (pool, sql, req, context, usuario, membroId) => conferirNivelDeCima(pool, sql, req, context, usuario, membroId, MENSAGEM_NIVEL_PIN);
 
@@ -169,5 +176,5 @@ const mesmoEmail = (a, b) => String(a || "").trim().toLowerCase() === String(b |
 const mesmoTelefone = (a, b) => (chaveTelefone(a) || "") === (chaveTelefone(b) || "");
 
 module.exports = { cargosVigentes, todosOsCargos, concessaoAlcanca, alcancaOsCargos, ordemDoCargo, conferirSaidaDeLideranca, conferirAtoSobreLideranca,
-  conferirVoltaDeLideranca, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
+  conferirVoltaDeLideranca, alcancaNivelDeCima, temCargoDaGeral, conferirNivelDeCima, conferirPinDeLideranca, conferirTrocaDeContatoDeLideranca, mesmoEmail, mesmoTelefone, ordemMinimaDaProvisoria,
   MENSAGEM_NIVEL, MENSAGEM_NIVEL_PIN, MENSAGEM_NIVEL_CONTATO, MENSAGEM_PROPRIA };

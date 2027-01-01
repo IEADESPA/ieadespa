@@ -1,5 +1,6 @@
 // shared/travaImportacao.js — a trava da importação dos membros no banco: uma importação de cada vez (shared/importacaoMembrosDb.js), e nenhuma ficha
-// excluída enquanto ela anda (shared/excluirFichaDb.js, #341): o lote é uma transação de até 200 linhas, que numera e grava uma ficha de cada vez.
+// excluída (shared/excluirFichaDb.js, #341) nem congregação fechada (shared/estruturaMudancasDb.js, #336) enquanto ela anda: o
+// lote é uma transação de até 200 linhas, que numera e grava uma ficha de cada vez.
 const { sql } = require("./db");
 
 const TRAVA = "importacao-membros";

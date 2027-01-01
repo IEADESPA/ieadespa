@@ -158,6 +158,15 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   r = await EST("area-nova", { nome: "Área Nova Trava E2E", pastorMembroId: P.interv2, congregacaoIds: [muda, presa], senha: SENHA_EST }, GERAL_EST());
   ok(r.status === 409 && TRAVA.test(r.body.mensagem) && /^Presa Trava E2E fica de fora/.test(r.body.mensagem) && (await areaDe(presa)) === area1 && (await areaDe(muda)) === area2
     && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome = N'Área Nova Trava E2E'")) === 0, "nem uma área nova leva congregação do Distrito: 409 com o nome dela, e a área não nasce (#233)", r.body);
+  // a congregação fechada que reabre (#277): a fechada do outro Distrito não entra no da intervenção; na área dela, reabre
+  const fechada = await nova("Fechada Trava E2E", area2);
+  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataFim = @h WHERE CongregacaoId = @c", { c: fechada, h: hojeBr() });
+  const bairro = (await escalar("SELECT TOP 1 BairroId FROM Bairros WHERE Ativo = 1")) || await escalar("INSERT INTO Bairros (Nome, Cidade, UF, Ativo) OUTPUT INSERTED.BairroId VALUES (N'Bairro Trava E2E', N'Parauapebas', N'PA', 1)");
+  const REABRIR = (areaId) => EST("reabrir", { areaId, em: hojeBr(), endereco: "Rua da Prova, 1", bairroId: bairro, pontoId: null, motivo: "Prova da trava", senha: SENHA_EST }, GERAL_EST(), fechada);
+  r = await REABRIR(area1);
+  ok(r.status === 409 && TRAVA.test(r.body.mensagem) && (await escalar("SELECT CAST(Ativa AS INT) FROM Congregacoes WHERE CongregacaoId = @c", { c: fechada })) === 0, "a fechada não reabre dentro do Distrito sob intervenção: 409, e continua fechada (#233)", r.body);
+  r = await REABRIR(area2);
+  ok(r.status === 200 && (await areaDe(fechada)) === area2, "e reabre na área dela, fora do Distrito da intervenção", r.body);
   const fora = [L.LIDER(P.pastorArea, ["estrutura"], ["Presa Trava E2E"], "AREA"), L.LIDER(P.pastorArea, ["estrutura"], ["Presa Trava E2E"]), L.GERAL(1002, ["pessoas"])];
   for (const [i, t] of fora.entries()) {
     const a = await MUDAR(presa, area2, hojeBr(), t), b = await MUDAR(99999999, area2, hojeBr(), t);

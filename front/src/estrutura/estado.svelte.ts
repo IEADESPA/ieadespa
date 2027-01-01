@@ -63,6 +63,8 @@ export type Rota =
   /** só por dentro (a Geral, da ficha da congregação): mudar de área (r35Mudar) e fechar ou juntar (r35Juntar) */
   | { readonly tela: "mudar"; readonly congregacaoId: number }
   | { readonly tela: "juntar"; readonly congregacaoId: number }
+  /** só por dentro (a Geral, do cartão "Fechadas" de "Áreas e números"): reabrir a congregação fechada (#277) */
+  | { readonly tela: "reabrir"; readonly congregacaoId: number }
   /** só por dentro (a ficha da congregação que recebeu os membros de outra que fechou): os que chegaram (r35MuLocal) */
   | { readonly tela: "chegaram"; readonly congregacaoId: number };
 
@@ -88,7 +90,7 @@ export function lerRota(x: unknown): Rota | null {
 export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "domingosLocal" || r.tela === "pedirMudanca" || r.tela === "acrescentar" || r.tela === "ponto") return "cultos";
   if (r.tela === "agendaDomingos" || r.tela === "ceias" || r.tela === "pedidosAgenda") return "agenda";
-  if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar") return "areas";
+  if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar" || r.tela === "reabrir") return "areas";
   if (r.tela === "chegaram") return "ficha";
   if (r.tela === "tirar") return r.de;
   return r.tela === "area" ? "ficha" : r.tela === "preencher" || r.tela === "subir" || r.tela === "virada" || r.tela === "diretoria-do-ano" ? "diretoria" : r.tela === "termo" ? r.de

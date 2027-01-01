@@ -105,7 +105,7 @@ async function principal() {
   await q(`INSERT INTO Dizimistas (CongregacaoId, Nome, MembroId, Ativo) VALUES (@vn, N'Edson do Ponto E2E412', @m, 1)`, { vn: c[VN], m: M.ponto1 });
   const cargo = async (nivel, nome) => escalar("SELECT CargoId FROM EstruturaCargos WHERE Nivel = @n AND Nome = @c", { n: nivel, c: nome });
   const mand = (cargoId, tipo, id, membro) => q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim)
-    VALUES (@c, 1, @t, @i, @m, @ini, @fim)`, { c: cargoId, t: tipo, i: id, m: membro, ini: `${ano}-01-02`, fim: `${ano}-12-31` });
+    VALUES (@c, 1, @t, @i, @m, @ini, @fim)`, { c: cargoId, t: tipo, i: id, m: membro, ini: `${ano}-01-01`, fim: `${ano}-12-31` });
   await mand(await cargo("AREA", "Pastor de área"), "AREA", areaA, M.davi);
   await mand(await cargo("CONGREGACAO", "Dirigente"), "CONGREGACAO", c[VN], M.otavio);
   await require(path.join(L.API, "shared/senhaPessoa")).gravarSenha(pool, M.joao, SENHA);

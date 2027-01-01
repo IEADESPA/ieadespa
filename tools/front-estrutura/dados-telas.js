@@ -316,7 +316,12 @@ function responder(estado, metodo, u, corpo) {
   if (p === "/estrutura/sem-cargo" && metodo === "GET") { registra(); return json(SEM_CARGO); }
   m = /^\/estrutura\/sem-cargo\/(\d+)$/.exec(p);
   if (m && metodo === "POST") { registra(); return json({ nome: "Lia Teste", sessoesEncerradas: 0 }); }
-  if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: HOJE }] : [] }); }
+  if (p === "/estrutura-igrejas/areas") { registra(); return json({ ...AREAS, fechadas: estado.comFechadas ? [{ id: 29, nome: "Nova Betânia", numero: 29, fechadaEm: null }, { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }] : [] }); }
+  if (p === "/estrutura-igrejas/reabrir/31") {   // #277
+    registra();
+    if (metodo === "POST") return json({ nome: "Monte Belo", numero: 31, area: "Área 2", membrosDoPonto: 14 });
+    return json({ pontos: [{ id: 52, nome: "Ponto Liberdade", bairro: "Liberdade", bairroId: 32, areaId: 2, congregacao: { id: 7, nome: "Vila Nova" } }], hoje: HOJE, congregacao: { id: 31, nome: "Monte Belo", numero: 31, fechadaEm: "2026-08-20" }, antes: { areaId: 1, endereco: "Rua Antiga, 10", bairroId: 31 }, areas: AREAS.areas.map(({ id, nome, numero }) => ({ id, nome, numero })) });
+  }
   if (p === "/estrutura-igrejas/juntar/12" && metodo === "GET") {
     registra();
     return json({ hoje: HOJE, congregacao: { id: 12, nome: "Cidade Jardim", numero: 12, area: null }, numero: 12, marcada: null, vaiReceber: null,

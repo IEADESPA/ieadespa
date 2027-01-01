@@ -27,7 +27,7 @@ function r43Tela(kp, ativo, d, o, ...partes) {
   const k = kp.split(':')[0], V = R42_V[k], c = o.casa || V.casas[0][0], so = R43_SO[k], liga = n => `r43-${c}-${n}`;
   const guarda = R42_CASAS[c].extra, menu = R42_MENU.slice();
   const nivel = V.nivel;
-  R42_CASAS[c].extra = so ? [] : (R43_EXTRA[c] || []).filter(x => x[3].includes(nivel)).map(x => [x[0], x[1], liga(x[2])]);
+  R42_CASAS[c].extra = so ? [] : (R43_EXTRA[c] || []).filter(x => x[3].split(' ').includes(nivel) || x[1] === ativo).map(x => [x[0], x[1], liga(x[2])]);
   if (so) { R42_MENU.length = 0; so.forEach(x => R42_MENU.push([x[0], x[1], liga(x[2])])); }
   const h = r42Tela(k, ativo, d, o, ...partes);
   R42_CASAS[c].extra = guarda; if (so) { R42_MENU.length = 0; R42_MENU.push(...menu); }

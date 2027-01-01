@@ -97,6 +97,9 @@ cartão, complete e toque em **Completar e aceitar**. Também dá para **Pedir �
 dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
+**Se a congregação fechou**, quem esperava na Fila dela passa para a Fila da congregação que recebeu, e a secretaria de lá confere. Se aparecer
+**A congregação fechou: escolha outra**, só a Secretaria Geral resolve: ela abre o cartão, escolhe a congregação e toca em **Completar e aceitar**.
+
 **Quem vem pelo site** ("Quero me cadastrar", quando estiver aberto) sempre espera você conferir e aceitar.
 
 - **A marca "conferir com atenção"** quer dizer que o site não conseguiu confirmar o envio. Pode ser só um celular antigo. Antes de aceitar, fale com a

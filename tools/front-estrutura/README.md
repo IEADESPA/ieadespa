@@ -35,6 +35,7 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 **A 2ª passada (`prova-telas.js`, grupos do `SO=`):**
 
 - `reabrir`: o "Reabrir" do cartão Fechadas e o formulário (#277): o que vem preenchido, o ponto de culto, a data e o pedido que sai.
+- `juntar` (#370, também a 1280 px): em "Fechar ou juntar", quantos esperam na Fila de cadastros e para onde passam; sem ninguém, a tela de sempre.
 - `cultos`: o "Vendo:" dos cultos da área e da Geral; "Ver todas as N" da área; "Como aparece no site" e o motivo do pedido
   recusado; o site nos domingos da congregação.
 - `termos`: os 4 números e as pílulas dos termos; os números, as pílulas da situação, "Ver todos" e "Marcar todos" do assinar

@@ -27,6 +27,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   que continuam onde estão, e com os cargos vagos. Se ela nasce de um ponto de culto, os membros do ponto passam para ela.
 - **Totais da área pelo mês (#277):** quando uma congregação reabre em outra área ou muda de área, o dinheiro dos meses de antes continua
   com a área em que ela estava. O pastor da área nova vê só a partir do mês em que ela chegou.
+- **Quem espera na Fila não se perde quando a congregação fecha (#370):** ao fechar ou juntar uma congregação, a tela diz quantos cadastros esperam na
+  Fila dela, e eles passam para a Fila da que recebe. Se um cadastro ficou numa congregação que já tinha fechado, ele não entra: a Secretaria Geral
+  escolhe outra congregação ali mesmo. A importação e o acesso de cargo também recusam a congregação que fechou. E, no fechamento, quem só tinha um cargo
+  que já acabou continua trabalhando, sem precisar entrar de novo.
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.

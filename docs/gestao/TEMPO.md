@@ -125,3 +125,4 @@
 | 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |
 | 01/01/2027 | #277 | Reabrir a congregação fechada, com o mesmo número: a tela (30/12) e o servidor com as provas, com os acertos do portão | 4,0 | ~2,2 | −1,8 |
 | 01/01/2027 | #356 | O acesso chega pelo e-mail, e a pessoa cria a senha dela: as telas, o servidor com a fila, a migração 519 e as provas (a construção e os acertos do portão, pelas horas dos commits e do diário, com a espera pelo banco de teste) | 8,0 | ~3,7 | −4,3 |
+| 01/01/2027 | #370 | A Fila de cadastros e a congregação que fecha: o servidor, as telas e as provas no banco (pelas horas dos commits e do diário, com a espera pelo banco de teste; falta o portão) | 5,0 | ~1,5 | −3,5 |

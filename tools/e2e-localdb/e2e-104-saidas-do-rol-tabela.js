@@ -132,6 +132,24 @@ async function principal() {
   const conteudo = saida.montarConteudoDaCarta(fontes, { dia: "2026-11-25", destino: "Belém - PA", protocolo: "CARTA-2026-9999", codigo: "K7P4M2", pedido: { como: "PROPRIO" } });
   ok(conteudo.curto.cargos.length === 1 && /^Dirigente/.test(conteudo.curto.cargos[0].nome) && conteudo.curto.funcao.nome === "Diácono", "a fotografia sai da leitura de verdade", conteudo.curto);
 
+  // 10b2. os cargos da Estrutura: o posto para depois e tirado antes de começar (o fim no próprio dia do começo) nunca foi exercido e não entra na carta;
+  // o tirado depois de começar entra, com o fim. O Lucas foi tesoureiro em 2026, saiu da secretaria em junho, e o cargo de tesoureiro de 2027 foi tirado antes
+  await q(`DELETE FROM EstruturaMandatos WHERE MembroId = ${LUCAS}`);
+  const cargoDe = (nome) => escalar("SELECT TOP 1 CargoId FROM EstruturaCargos WHERE Nivel = N'CONGREGACAO' AND Nome = @n ORDER BY CargoId", { n: nome });
+  const mandato = (cargo, inicio, fim, encerrado) => q(`INSERT INTO EstruturaMandatos (CargoId, Posicao, EscopoTipo, EscopoId, MembroId, Inicio, Fim, EncerradoEm, Motivo)
+    VALUES (@cargo, 1, N'CONGREGACAO', @c, ${LUCAS}, @i, @f, @e, N'TIRADO')`, { cargo, c: c1.CongregacaoId, i: inicio, f: fim, e: encerrado });
+  const cargosDoLucas = async () => (await require(L.path.join(L.API, "shared/saidaRolDb.js")).lerFontesDaCarta(await obterPool(), L.sql, LUCAS, "2027-03-10"))
+    .cargos.map((x) => `${x.nome.replace(/ \(.*/, "")} ${x.inicio} a ${x.fim}`).sort().join("; ");
+  const [tesoureiro, secretario] = [await cargoDe("Tesoureiro"), await cargoDe("Secretário")];
+  await mandato(tesoureiro, "2027-01-01", "2027-12-31", "2027-01-01");
+  const soTirado = await cargosDoLucas();
+  ok(soTirado === "", "o cargo tirado antes de começar não aparece na carta", soTirado);
+  await mandato(tesoureiro, "2026-01-01", "2026-12-31", "2026-12-31");
+  await mandato(secretario, "2026-01-01", "2026-12-31", "2026-06-10");
+  const doLucas = await cargosDoLucas();
+  ok(doLucas === "1º secretário 2026-01-01 a 2026-06-10; 1º tesoureiro 2026-01-01 a 2026-12-31", "os exercidos aparecem com o fim deles, sem esticar pelo tirado", doLucas);
+  await q(`DELETE FROM EstruturaMandatos WHERE MembroId = ${LUCAS}`);
+
   // 10c. a situação e o tratamento na carta (as respostas dele de 26/11), da ficha e dos processos de verdade: a Débora, adulta, sem o sexo na ficha
   const carta = async () => {
     const f = await require(L.path.join(L.API, "shared/saidaRolDb.js")).lerFontesDaCarta(await obterPool(), L.sql, DEBORA, "2026-11-25");
@@ -144,9 +162,9 @@ async function principal() {
   await q(`UPDATE MembroReferencia SET DataAfastamento = NULL, Sexo = N'F' WHERE MembroId = ${DEBORA}`);
   await caso("a irmã | em Observação (sem comunhão)", "sem a data do afastamento: só \"sem comunhão\", sem data inventada");
   const proc = await escalar(`INSERT INTO ProcessosDisciplinares (MembroId, DataAbertura, Status) OUTPUT INSERTED.ProcessoId VALUES (${DEBORA}, '2026-11-01', 'EM_ANDAMENTO')`);
-  await caso("a irmã | em Observação (processo em andamento)", "o processo em andamento: em Observação (processo em andamento), sem o motivo");
+  await caso("a irmã | em Observação", "o processo em andamento: só em Observação, sem falar do processo (22/12)");
   await q(`UPDATE ProcessosDisciplinares SET Status = 'AFASTAMENTO_CAUTELAR' WHERE ProcessoId = ${proc}`);
-  await caso("a irmã | em Observação (processo em andamento)", "o afastamento cautelar: também processo em andamento");
+  await caso("a irmã | em Observação", "o afastamento cautelar: também só em Observação");
   await q(`UPDATE ProcessosDisciplinares SET Status = 'JULGADO', Resultado = 'SANCAO', DataConclusao = '2026-11-10',
              PenalidadeId = (SELECT PenalidadeId FROM TiposPenalidade WHERE Codigo = 'DISCIPLINA_RIGOROSA') WHERE ProcessoId = ${proc}`);
   await caso("a irmã | em Observação (em disciplina, sem data para terminar)", "a Disciplina Rigorosa (vale até a prova, sem prazo): sem data para terminar");
@@ -154,7 +172,7 @@ async function principal() {
              PenalidadeId = (SELECT PenalidadeId FROM TiposPenalidade WHERE Codigo = 'SUSPENSAO_TEMPORARIA') WHERE ProcessoId = ${proc}`);
   await caso("a irmã | em Observação (em disciplina por 6 meses, até 10/05/2027)", "a suspensão com prazo: por quanto tempo e até quando");
   await q(`UPDATE ProcessosDisciplinares SET Resultado = 'EXCLUSAO', PenalidadeId = NULL, DataTerminoPrevisao = NULL WHERE ProcessoId = ${proc}`);
-  await caso("pendente:EXCLUSAO", "a exclusão que ainda vale: a carta não a escreve (recusa)");
+  await caso("a irmã | em Observação", "a exclusão julgada, com a pessoa ainda no rol: a carta sai, em Observação");
   await q(`UPDATE MembroReferencia SET DataAdmissao = '2026-11-20' WHERE MembroId = ${DEBORA}`);
   await caso("a irmã | em Observação (sem comunhão)", "readmitida depois da exclusão (Trava 8-A): a exclusão antiga não conta");
   await q(`UPDATE MembroReferencia SET SituacaoMembro = N'CONGREGADO' WHERE MembroId = ${DEBORA}`);
@@ -164,7 +182,8 @@ async function principal() {
   ok(!arrol.pendente && arrol.tratamento === "a irmã" && arrol.situacao.codigo === "ARROLAMENTO" && arrol.situacao.frase === saida.FRASE_ARROLAMENTO,
     "a adulta em arrolamento: a irmã, com a frase do cadastro em atualização", arrol.situacao);
   await q(`UPDATE MembroReferencia SET SituacaoMembro = N'SITUACAO_INVENTADA_E2E' WHERE MembroId = ${DEBORA}`);
-  await caso("pendente:SITUACAO_DESCONHECIDA", "a situação que a carta não conhece: recusa");
+  const outraSituacao = await carta();
+  ok(outraSituacao.situacao.codigo === "ARROLAMENTO" && outraSituacao.situacao.frase === saida.FRASE_ARROLAMENTO, "a situação que a carta não conhece: sai, com a frase do cadastro em atualização", outraSituacao.situacao);
 
   // 10d. o rodapé (resposta de 26/11), num lugar só: o Dirigente de Congregação vigente (a Maria, desde o 10b) e a secretaria local vigente mais antiga
   // (o cargo da congregação com "pessoas", que não é o Dirigente); quem pediu no balcão; nunca quem está saindo; sem ninguém, só o cargo

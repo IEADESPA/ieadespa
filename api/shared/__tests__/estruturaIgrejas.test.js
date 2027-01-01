@@ -188,3 +188,27 @@ describe("a área nova (r36AreaNova) e trocar o pastor de área (r36Trocar)", ()
       { membroId: 10, nome: "Pr. Natan Barros", inicio: "2028-01-01", fim: "2028-12-31" }], hoje)).toBeNull();
   });
 });
+
+describe("reabrir a congregação fechada (#277)", () => {
+  const quando = { hoje: "2027-06-10", fechadaEm: "2026-12-31" };
+  const pedido = { areaId: 2, em: "2027-06-01", endereco: " Rua das Palmeiras, 45 ", bairroId: 9, pontoId: null, motivo: "  O ponto de culto   cresceu " };
+  test("a área, o endereço, o bairro, o motivo e a data; o ponto de culto é opcional", () => {
+    expect(R.validarReabrir(pedido, quando)).toEqual({ ok: true, dados: { areaId: 2, em: "2027-06-01", endereco: "Rua das Palmeiras, 45", bairroId: 9, pontoId: null, motivo: "O ponto de culto cresceu" } });
+    expect(R.validarReabrir({ ...pedido, pontoId: 5 }, quando).dados.pontoId).toBe(5);
+  });
+  test("a data vai do dia em que fechou até hoje; sem o dia, do fim da área de antes; sem nenhum dos dois, qualquer uma até hoje", () => {
+    for (const em of ["2026-12-31", "2027-06-10"]) expect(R.validarReabrir({ ...pedido, em }, quando).ok).toBe(true);
+    for (const em of ["2026-12-30", "2027-06-11", "2027-02-30", "", null, 5]) expect(R.validarReabrir({ ...pedido, em }, quando).mensagem).toMatch(/do dia em que fechou \(31\/12\/2026\) até hoje/);
+    expect(R.validarReabrir({ ...pedido, em: "2020-01-01" }, { ...quando, fechadaEm: null }).ok).toBe(true);
+    expect(R.validarReabrir({ ...pedido, em: "2027-06-11" }, { ...quando, fechadaEm: null }).ok).toBe(false);
+    const semData = { hoje: "2027-06-10", fechadaEm: null, areaAte: "2020-12-31" };
+    expect(R.validarReabrir({ ...pedido, em: "2016-01-01" }, semData).mensagem).toMatch(/na área de antes \(31\/12\/2020\) até hoje/);
+    expect(R.validarReabrir({ ...pedido, em: "2020-12-31" }, semData).ok).toBe(true);
+  });
+  test("o que falta ou não vale é recusado com o nome do campo", () => {
+    for (const [campo, valor, msg] of [["areaId", null, /área/], ["areaId", "2", /área/], ["endereco", " ", /endereço/], ["endereco", "Rua \u202e A", /caractere/], ["bairroId", null, /bairro/],
+      ["pontoId", "x", /ponto de culto/], ["motivo", "", /motivo/], ["motivo", {}, /motivo/], ["motivo", "x".repeat(301), /300/], ["motivo", "a\u0000b", /motivo/]]) {
+      expect([campo, R.validarReabrir({ ...pedido, [campo]: valor }, quando)]).toEqual([campo, { ok: false, mensagem: expect.stringMatching(msg) }]);
+    }
+  });
+});

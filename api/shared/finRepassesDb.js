@@ -11,7 +11,7 @@
 //   qual despesa. O repasse já aceito não se refaz.
 // - O SALDO da congregação na Geral é o do extrato dela (shared/finSaldosDb.js, r26: o saldo de abertura que vale, o Pix lançado, a espécie
 //   entregue, menos a parte da Geral de cada relatório fechado): um número só nas duas telas (o I4 do portão de 03/12/2026).
-//   "Com ela": a espécie lançada e ainda não entregue.
+//   "A entregar" (comEla): a espécie lançada que ainda não tem recibo; o que ficou com ela num repasse aceito é só informação (#354).
 // - Fora do escopo e o que não existe têm a mesma resposta.
 const { sql } = require("./db");
 const auth = require("./auth");
@@ -24,7 +24,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
 const { parteDoRepasse } = require("./finRateio");
-const { saldoDaCongregacao } = require("./finSaldosDb");
+const { saldoDaCongregacao, ESPECIE_DE, especieDaLinha } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 
@@ -37,12 +37,9 @@ const paraLigarTexto = (n) => (n === 1 ? "Há 1 dízimo por Pix para ligar" : `H
 
 // ---- o que se lê de uma congregação ----
 
-// A espécie com a congregação (lançada e ainda não entregue), lida dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
+// A espécie a entregar e o teto ({ comEla, teto }), lidos dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
 async function especieComEla(pedirSql, congregacaoId) {
-  const x = (await pedirSql().input("c", sql.Int, congregacaoId).query(`
-    SELECT (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = @c AND l.Forma = 'ESPECIE') AS Especie,
-           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = @c AND r.Situacao = 'ACEITO') AS Entregue`)).recordset[0];
-  return c(x.Especie) - c(x.Entregue);
+  return especieDaLinha((await pedirSql().input("c", sql.Int, congregacaoId).query(`SELECT ${ESPECIE_DE("@c")}`)).recordset[0]);
 }
 
 // O mês do repasse: o mais antigo ainda sem o relatório (todo mês tem de vir; o mesmo do lançamento, finLancamentosDb); senão o de agora
@@ -134,7 +131,7 @@ async function paraLigar(pedirSql, congregacaoId) {
 }
 
 // A tela de uma congregação (já conferida no escopo pela rota): os repasses do mês, o que espera a Geral (com o que se confere em cada passo) ou o
-// próximo a mandar (o que foi lançado e ainda não foi), o saldo na Geral e a espécie com ela.
+// próximo a mandar (o que foi lançado e ainda não foi), o saldo na Geral e a espécie a entregar.
 async function painel(pool, { congregacaoId, podeMandar, podeReceber }) {
   const cg = (await pool.request().input("c", sql.Int, congregacaoId).query(`
     SELECT c.CongregacaoId, c.Nome, a.Nome AS Area FROM Congregacoes c LEFT JOIN Areas a ON a.AreaId = c.AreaId WHERE c.CongregacaoId = @c`)).recordset[0];
@@ -206,7 +203,7 @@ async function mandar(pool, usuario, { congregacaoId, dados, por, pelaGeral }) {
     if ((await pedir().input("c", sql.Int, congregacaoId).input("m", sql.Date, mes).query(`SELECT 1 AS x FROM FinRelatoriosMes WHERE CongregacaoId = @c AND Mes = @m`)).recordset[0]) {
       return MUDOU(`O relatório de ${L.nomeDoMes(mes)} já foi mandado: o próximo repasse é do mês seguinte.`);
     }
-    const v = regra.validarMandar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: cg.Nome });
+    const v = regra.validarMandar(dados, { ...(await especieComEla(pedir, congregacaoId)), congregacao: cg.Nome });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     // o último fecha o mês: a folha marcada "mês posterior" que soma nele ainda sem o nome e o valor ficaria presa (o I1 do portão de 03/12/2026)
     if (v.ultimo) {
@@ -268,7 +265,7 @@ async function aceitar(pool, { dados, por }) {
     const congregacaoId = Number(r.CongregacaoId);
     const pl = await paraLigar(pedir, congregacaoId);
     if (pl) return { sucesso: false, paraLigar: pl, mensagem: `${paraLigarTexto(pl)} em ${r.Congregacao}: ligue cada um (ou exclua com o motivo) antes de aceitar o repasse.` };
-    const v = regra.validarAceitar(dados, { comEla: await especieComEla(pedir, congregacaoId), congregacao: r.Congregacao });
+    const v = regra.validarAceitar(dados, { ...(await especieComEla(pedir, congregacaoId)), congregacao: r.Congregacao });
     if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
     // o número do recibo: um por vez na Igreja inteira (a trava de aplicação), a sequência do ano
     if (!(await obterTrava(pedir, "fin-recibo-repasse"))) return MUDOU("Outro recibo está saindo agora. Tente de novo.");
@@ -344,12 +341,13 @@ async function area(pool, usuario) {
   if (cond === "") return { sucesso: true, mes: agora, hoje, congregacoes: [] };
   const onde = `c.Ativa = 1 ${cond ? "AND " + cond : ""}`;
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.FechadoEm
+    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.Ficou, m.FechadoEm
     FROM Congregacoes c
     CROSS JOIN (VALUES (@ant), (@agora), (@antes)) AS q(Mes)
     OUTER APPLY (SELECT q.Mes AS Mes, COUNT(*) AS Feitos, SUM(CASE WHEN r.Situacao = 'ACEITO' THEN 1 ELSE 0 END) AS Aceitos,
                         SUM(CASE WHEN r.Situacao = 'MANDADO' THEN 1 ELSE 0 END) AS Esperando,
                         SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Pix + r.Entregue ELSE 0 END) AS Recebido,
+                        SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Especie - r.Entregue ELSE 0 END) AS Ficou,
                         MAX(CASE WHEN r.Ultimo = 1 AND r.Situacao = 'ACEITO' THEN r.AceitoEm END) AS FechadoEm
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = q.Mes) m
     WHERE ${onde}
@@ -363,10 +361,10 @@ async function area(pool, usuario) {
     const id = Number(x.CongregacaoId);
     if (!porCong.has(id)) porCong.set(id, { id, nome: x.Nome, meses: {} });
     porCong.get(id).meses[iso(x.Mes)] = { feitos: Number(x.Feitos) || 0, aceitos: Number(x.Aceitos) || 0, esperando: Number(x.Esperando) || 0,
-      recebido: c(x.Recebido), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
+      recebido: c(x.Recebido), ficou: Math.max(0, c(x.Ficou)), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
   }
   const movAnt = new Set(movs.filter((m) => Number(m.MovAnterior) === 1).map((m) => Number(m.CongregacaoId)));
-  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, fechadoEm: null };
+  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, ficou: 0, fechadoEm: null };
   const abertoAnterior = [...porCong.values()].some((x) => {
     const m = x.meses[anterior] || vazio;
     return !m.fechadoEm && (m.feitos > 0 || movAnt.has(x.id));
@@ -376,11 +374,9 @@ async function area(pool, usuario) {
   if (porCong.size) {
     const pe = pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify([...porCong.keys()]));
     const x = await pe.query(`
-      SELECT c.CongregacaoId,
-             (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.CongregacaoId AND l.Forma = 'ESPECIE') AS Especie,
-             (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Situacao = 'ACEITO') AS Entregue
+      SELECT c.CongregacaoId, ${ESPECIE_DE("c.CongregacaoId")}
       FROM Congregacoes c WHERE c.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`);
-    for (const y of x.recordset) comEla.set(Number(y.CongregacaoId), c(y.Especie) - c(y.Entregue));
+    for (const y of x.recordset) comEla.set(Number(y.CongregacaoId), especieDaLinha(y).comEla);
   }
   const congregacoes = [...porCong.values()].map((x) => {
     const m = x.meses[mes] || vazio, ma = x.meses[mesAntes] || vazio;
@@ -388,7 +384,8 @@ async function area(pool, usuario) {
       id: x.id, nome: x.nome, comoRepassa: regra.comoRepassa(ma.feitos),
       repasses: regra.contagemTexto({ feitos: m.feitos, fechado: !!m.fechadoEm, anteriores: ma.feitos }),
       situacao: regra.situacaoDoRelatorio({ mes, hoje, fechadoEm: m.fechadoEm, esperando: m.esperando > 0, aceitos: m.aceitos }),
-      recebidoNoMes: m.recebido, comEla: comEla.get(x.id) || 0,
+      // #354: quanto ficou com ela nos repasses aceitos do mês (só informação) e a espécie que ela ainda vai entregar
+      recebidoNoMes: m.recebido, ficouNoMes: m.ficou, comEla: comEla.get(x.id) || 0,
       // #323: o repasse que espera a Geral, de qualquer um dos meses lidos (a situação é só a do mês da tabela)
       aConferir: Object.values(x.meses).some((y) => y.esperando > 0)
     };

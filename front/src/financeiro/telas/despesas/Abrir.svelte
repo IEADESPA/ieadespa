@@ -155,7 +155,7 @@
           <Foto rotulo="A nota" nota={arquivo ? "chegou hoje" : ""} {arquivo} onarquivo={(a) => (arquivo = a)} onerro={(m) => (erro = m)} />
           {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
           <button type="button" class="bt-ouro" disabled={gravando} aria-busy={gravando} onclick={() => void guardarNota()}><Icone nome="check" tam={18} traco={2.2} />Guardar a nota</button>
-          <span class="nota">{celular ? "Com a nota, sai de “falta a nota”." : "Com a nota, a despesa sai de “falta a nota” e vai ao Conselho Fiscal para conferir."}</span>
+          <span class="nota">{d.situacao !== "PAGA" && d.jeito !== "FIXA" ? "Sem a nota, a Geral não paga: o dinheiro sai do caixa da igreja." : celular ? "Com a nota, sai de “falta a nota”." : "Com a nota, a despesa sai de “falta a nota” e vai ao Conselho Fiscal para conferir."}</span>
         {/if}
       {/if}
     </div>

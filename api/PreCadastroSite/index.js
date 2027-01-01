@@ -59,10 +59,9 @@ async function receber(context, dados, corpo, ate, estado) {
   try {
     const pool = await getPool();
     if (!(await matriculaNova.matriculasLiberadas(() => pdb.pedidoNoPrazo(pool, ate)))) return { status: 409, body: { sucesso: false, mensagem: matriculaNova.MSG_TRAVADA } };
-    const cong = await pdb.lerCongregacao(() => pdb.pedidoNoPrazo(pool, ate), dados.congregacaoId);
-    if (!cong || !cong.ativa) return { status: 400, body: { sucesso: false, mensagem: "Escolha uma congregação da lista." } };
     const gravado = await pdb.inserirDoSite(pool, dados, { envioId: corpo.envioId, consentimento: regras.CONSENTIMENTO, origemHash: pdb.hashOrigem(corpo.origemVisitante),
       conferirAtencao: corpo.conferirAtencao === true, porConexaoHora: POR_CONEXAO_HORA, porConexaoDia: POR_CONEXAO_DIA, totalHora: TOTAL_HORA, tetoDia: TETO_DIA, ate });
+    if (gravado.congregacaoInvalida) return { status: 400, body: { sucesso: false, mensagem: "Escolha uma congregação da lista." } };
     if (gravado.limite && gravado.daConexaoNoDia) return { status: 429, body: { sucesso: false, mensagem: regras.MSG.LIMITE_DO_DIA_CONEXAO }, extra: { "Retry-After": "3600" } };
     if (gravado.limite && gravado.doDia) return { status: 429, body: { sucesso: false, mensagem: regras.MSG.LIMITE_DO_DIA }, extra: { "Retry-After": "3600" } };
     if (gravado.limite) return { status: 429, body: { sucesso: false, mensagem: "Recebemos muitos cadastros agora. Tente de novo daqui a pouco." }, extra: { "Retry-After": "600" } };

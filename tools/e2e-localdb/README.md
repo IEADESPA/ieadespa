@@ -610,6 +610,11 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   `cenario-prod` passada pelo executor do deploy). As listas principais em 1, 2, 3, 5, 10, 11, 20 e a sem número no fim, com o `Numero` preenchido ou
   não (a "3ª Igreja" não tem número); a Área 2 antes da Área 10; o número do nome igual no SQL Server e no JavaScript; e cada consulta com a regra roda
   no SQL Server (o roteiro lista as que não rodaram): **25/25**, 62 de 62 consultas.
+- **O dinheiro que fica com a congregação (#354, 01/01/2027; sem migração)**, sobre a `cenario-200`: `e2e-354-fica-com-a-congregacao` (os números do
+  desenho aprovado, iguais em cinco telas: janeiro, fevereiro e março; o repasse do mês anterior com o mês novo já começado; a recusa sem o acumulado; a
+  área; o saldo anterior e o estorno; a nota antes de pagar e de repor, e a fixa como era; trazer do que tinha ficado; três corridas em processos
+  separados): **50/50**; no código de antes, 20/50. O `e2e-137`, o `e2e-217b` e o `e2e-218b` passaram a mandar a nota da
+  despesa comum; o `e2e-207` e o `e2e-209`, a contar só a espécie sem recibo.
 - **O saldo anterior como entrada em todo centro (#339, migração 239)**, sobre a `cenario-200`: `e2e-339-saldo-anterior` (a 239 duas vezes e a volta; a entrada
   nos 3 centros do tesouro, no departamento e na congregação; a folha, o repasse, o 60/40 e o relatório do mês sem mudar; as recusas, quem não pode, o
   estorno, o comprovante e o mês fechado; o contador, separado; a outra entrada escrita "Saldo anterior", o aviso do saldo antigo, o estorno que deixa
@@ -632,8 +637,12 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.
 - **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
   da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
-  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite; e a congregação que fecha no mesmo instante do envio, #336): **37/37**. O `rodar.sh` põe
   a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.
 - **A revisão dos acessos avulsos (#352, migração 520)**, sobre a `cenario-509`: `e2e-352-revisao-de-acesso` (a 518 e a 520 a cada deploy, sem andar nem
   encurtar prazo; o prazo vencido que não tira o acesso na lista, na entrada, nos avisos nem na delegação; a data de fim de verdade, que continua
   valendo; o aviso no sino, um por mês; a volta): **30/30**. No código de antes, 6 falham e o roteiro para no aviso, que não existe.
+- **Reabrir a congregação fechada (#277, sem migração)**, sobre a base com todas as migrações: `e2e-277-reabrir-congregacao` (quem pode e o lixo; volta com o
+  mesmo nome e número, em outra área e outro endereço, sem ninguém de antes; o ponto de culto de onde vem; a inativa de antes da tela de fechar; o
+  número que outra usa; duas vezes ao mesmo tempo, junto com uma congregação nova; duas congregações e uma nova no mesmo instante, seis vezes, sem nenhum
+  500; nunca duas áreas no mesmo dia; nos Totais da área, o dinheiro de antes com a área daquele mês): **308/308**.

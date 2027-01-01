@@ -1,6 +1,7 @@
 // Os rótulos em português dos códigos que o servidor devolve (situação, estado civil, escolaridade, forma de entrada, origem do cadastro).
+import { dataBr } from "../comum/formato";
 import type { TomChip } from "../comum/tipos";
-import type { PessoaLista } from "./tipos";
+import type { EstadoAcesso, PessoaLista } from "./tipos";
 
 export const SITUACOES: readonly { valor: string; rotulo: string }[] = [
   { valor: "EM_COMUNHAO", rotulo: "Em comunhão" }, { valor: "CONGREGADO", rotulo: "Congregado" }, { valor: "SEM_COMUNHAO", rotulo: "Sem comunhão" },
@@ -20,6 +21,21 @@ export function situacaoDe(p: Pick<PessoaLista, "status" | "situacaoMembro">): {
   const s = String(p.situacaoMembro ?? "");
   return Object.prototype.hasOwnProperty.call(SIT, s) ? SIT[s]! : { rotulo: "Sem situação", tom: "neutro" };
 }
+
+/** #356: a etiqueta do acesso ao sistema ("acesso enviado em 04/01") e o filtro da lista */
+export function acessoDe(a: EstadoAcesso): { rotulo: string; tom: TomChip } {
+  switch (a.estado) {
+    case "CRIOU": return { rotulo: "já criou a senha", tom: "ok" };
+    case "ENVIADO": return { rotulo: `acesso enviado${a.em ? ` em ${dataBr(a.em).slice(0, 5)}` : ""}`, tom: "info" };
+    case "NA_FILA": return { rotulo: "na fila de envio", tom: "pendente" };
+    case "NAO_SAIU": return { rotulo: "não saiu", tom: "atrasado" };
+    case "VENCEU": return { rotulo: "o acesso venceu", tom: "pendente" };
+    default: return { rotulo: "sem acesso", tom: "neutro" };
+  }
+}
+export const FILTRO_ACESSO: readonly { valor: string; rotulo: string }[] = [
+  { valor: "sem", rotulo: "Sem acesso" }, { valor: "enviado", rotulo: "Enviado" }, { valor: "falhou", rotulo: "Não saiu" }, { valor: "criou", rotulo: "Já criou a senha" }
+];
 
 export const ESTADO_CIVIL: Readonly<Record<string, [string, string]>> = {
   SOLTEIRO: ["Solteiro", "Solteira"], CASADO: ["Casado", "Casada"], VIUVO: ["Viúvo", "Viúva"], DIVORCIADO: ["Divorciado", "Divorciada"], UNIAO_ESTAVEL: ["União estável", "União estável"]

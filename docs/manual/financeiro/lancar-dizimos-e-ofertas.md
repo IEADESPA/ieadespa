@@ -57,7 +57,7 @@ celular**, a linha de lançar vem num cartão, com o tipo e a forma em botões.
 **Está com mais de um bloco com recibo em branco?** No alto, embaixo da faixa do bloco, aparece **Trocar de bloco**, com a
 faixa e o próximo recibo de cada um ("60.151 a 60.200 · próximo 60.180"). Escolha o que está usando no papel. A tela abre
 no bloco usado por último e, se nenhum foi usado ainda, no de menor número. Dentro de cada bloco, os recibos continuam
-sendo lançados na ordem.
+sendo lançados na ordem. Na planilha, a próxima folha aparece junto das linhas do mesmo bloco, e o **Enter** segue nele.
 
 **Trocou de congregação, de mês ou de bloco com folhas digitadas e não salvas?** A tela avisa: salve antes ou toque em
 **Descartar e trocar**.

@@ -2,7 +2,9 @@
 // recibo, nenhuma despesa, nem quantas pessoas deram, nem a divisão entre dízimo e oferta.
 // - Entrou: os dízimos e as ofertas lançados que somam no mês (a mesma conta do total da planilha da congregação).
 // - Saiu: as despesas da congregação já pagas, no mês do relatório delas. O repasse não é saída: a parte da Geral não é gasto da congregação.
-// - A congregação que fechou continua nos meses em que funcionava (e no mês em que ainda teve movimento): o total da área de um mês passado não cai.
+// - Para o pastor de área, cada mês conta para a área em que a congregação estava nele (VinculoCongregacaoArea; quando ela muda no meio do mês, a do fim do mês).
+//   A que fechou, a que reabriu noutra área (#277) e a que mudou de área deixam os meses de antes na área de antes: o total de um mês passado não cai, e o
+//   pastor novo não vê o dinheiro de quando ela não era dele. No mês em que não funcionava, ela só aparece se ainda teve movimento.
 // Valores em centavos; meses "AAAA-MM-01".
 const { sql } = require("./db");
 const auth = require("./auth");
@@ -10,25 +12,51 @@ const L = require("./finLancamentos");
 const { congregacoesDoEscopo } = require("./finLancamentosDb");
 const { ordemPorNumero, numeroDe, porNumero } = require("./ordemCongregacoes");
 
-// As fechadas da área do cargo que dá os totais. O alcance da sessão só tem as abertas: a área vem do mandato, e a da congregação é a última em que ela esteve.
-async function fechadasDaArea(pool, visao, mes) {
-  const mandatos = auth.concessoesDaVisao(visao).map((c) => Number(c.mandatoId)).filter(Boolean);
-  if (!mandatos.length) return [];
-  return (await pool.request().input("mandatos", sql.NVarChar(sql.MAX), JSON.stringify(mandatos)).input("mes", sql.Date, mes).query(`
-    SELECT c.CongregacaoId, c.Nome, c.Numero, a.Nome AS Area, CASE WHEN c.FechadaEm > @mes THEN 1 ELSE 0 END AS Funcionava
+// Os mandatos de área que dão os totais nesta sessão: Map(mandatoId -> areaId).
+async function mandatosDeArea(pool, visao) {
+  const ids = auth.concessoesDaVisao(visao).map((c) => Number(c.mandatoId)).filter(Boolean);
+  if (!ids.length) return new Map();
+  const r = await pool.request().input("mandatos", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    SELECT MandatoId, EscopoId FROM EstruturaMandatos WHERE EscopoTipo = N'AREA' AND MandatoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@mandatos))`);
+  return new Map(r.recordset.map((m) => [Number(m.MandatoId), Number(m.EscopoId)]));
+}
+
+// As congregações que estão ou já estiveram nessas áreas; `daArea`: a área dela neste mês é uma delas. O período do mês é o último que começou até o fim do mês;
+// antes do primeiro período, o primeiro; sem nenhum, a área da ficha. Funcionava: o período ainda valia depois do dia 1º.
+async function daAreaNoMes(pool, areas, mes) {
+  if (!areas.length) return [];
+  return (await pool.request().input("areas", sql.NVarChar(sql.MAX), JSON.stringify(areas)).input("mes", sql.Date, mes).input("seg", sql.Date, L.mesSeguinte(mes)).query(`
+    DECLARE @a TABLE (Id INT PRIMARY KEY);
+    INSERT INTO @a SELECT DISTINCT CAST(value AS INT) FROM OPENJSON(@areas);
+    SELECT c.CongregacaoId, c.Nome, c.Numero, a.Nome AS Area, CASE WHEN a.AreaId IN (SELECT Id FROM @a) THEN 1 ELSE 0 END AS DaArea,
+      CASE WHEN v.DataInicio >= @seg THEN 0
+           WHEN v.DataFim IS NOT NULL THEN CASE WHEN v.DataFim > @mes THEN 1 ELSE 0 END
+           WHEN c.Ativa = 1 OR c.FechadaEm > @mes THEN 1 ELSE 0 END AS Funcionava
     FROM Congregacoes c
-    OUTER APPLY (SELECT TOP 1 v.AreaId FROM VinculoCongregacaoArea v WHERE v.CongregacaoId = c.CongregacaoId ORDER BY v.DataInicio DESC, v.VinculoId DESC) v
+    OUTER APPLY (SELECT TOP 1 x.AreaId, x.DataInicio, x.DataFim FROM VinculoCongregacaoArea x WHERE x.CongregacaoId = c.CongregacaoId
+      ORDER BY CASE WHEN x.DataInicio < @seg THEN x.DataInicio END DESC, x.DataInicio, x.VinculoId DESC) v
     JOIN Areas a ON a.AreaId = COALESCE(v.AreaId, c.AreaId)
-    WHERE c.Ativa = 0 AND a.AreaId IN (SELECT m.EscopoId FROM EstruturaMandatos m WHERE m.EscopoTipo = N'AREA' AND m.MandatoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@mandatos)))
+    WHERE c.AreaId IN (SELECT Id FROM @a) OR EXISTS (SELECT 1 FROM VinculoCongregacaoArea x WHERE x.CongregacaoId = c.CongregacaoId AND x.AreaId IN (SELECT Id FROM @a))
     ORDER BY ${ordemPorNumero("c")}`)).recordset
-    .map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, numero: numeroDe({ numero: c.Numero, nome: c.Nome }), area: c.Area, soComMovimento: !c.Funcionava }));
+    .map((c) => ({ id: Number(c.CongregacaoId), nome: c.Nome, numero: numeroDe({ numero: c.Numero, nome: c.Nome }), area: c.Area, daArea: !!c.DaArea, soComMovimento: !c.Funcionava }));
 }
 
 /** { area, desde, congregacoes: [{ nome, numero, entrou, saiu }], total: { entrou, saiu } }; area: null quando há mais de uma; desde: o 1º mês com movimento */
 async function totais(pool, { visao, mes }) {
-  const todas = [...await congregacoesDoEscopo(pool, visao), ...await fechadasDaArea(pool, visao, mes)].sort(porNumero);
-  if (!todas.length) return { area: null, desde: mes, congregacoes: [], total: { entrou: 0, saiu: 0 } };
-  const [entradas, saidas, [inicio]] = (await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(todas.map((c) => c.id))).input("mes", sql.Date, mes).query(`
+  // o cargo de área vê pela história da área; qualquer outro cargo que dê os totais, as congregações abertas do alcance dele
+  const mandatos = await mandatosDeArea(pool, visao);
+  const outros = auth.restringirVisao(visao, (c) => !mandatos.has(Number(c.mandatoId)));
+  const historia = await daAreaNoMes(pool, [...new Set(mandatos.values())], mes);
+  const todas = historia.filter((c) => c.daArea);
+  for (const c of outros ? await congregacoesDoEscopo(pool, outros) : []) {
+    const ja = todas.find((x) => x.id === c.id);
+    if (ja) ja.soComMovimento = false; else todas.push(c);
+  }
+  todas.sort(porNumero);
+  // o primeiro mês da lista de meses conta também as que já foram da área: o pastor volta até os meses em que ela era dele
+  const ids = [...new Set([...todas, ...historia].map((c) => c.id))];
+  if (!ids.length) return { area: null, desde: mes, congregacoes: [], total: { entrou: 0, saiu: 0 } };
+  const [entradas, saidas, [inicio]] = (await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).input("mes", sql.Date, mes).query(`
     DECLARE @c TABLE (Id INT PRIMARY KEY);
     INSERT INTO @c SELECT CAST(value AS INT) FROM OPENJSON(@ids);
     SELECT CongregacaoId, SUM(Valor + ISNULL(Voluntaria, 0)) AS Valor FROM FinLancamentos WHERE MesSoma = @mes AND CongregacaoId IN (SELECT Id FROM @c) GROUP BY CongregacaoId;

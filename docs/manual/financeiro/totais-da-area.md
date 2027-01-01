@@ -18,8 +18,10 @@ quem deu, nem o valor de cada dízimo ou oferta, e não lança, não corrige nem
 
 O número é o de agora: se a congregação lançar mais uma folha, o total muda.
 
-A congregação que **fechou** continua a aparecer nos meses em que funcionava, na área em que estava: o total da área de um
-mês passado não cai. Os meses começam em janeiro de 2027.
+Cada mês conta para a área em que a congregação estava nele. A que **fechou**, a que **reabriu em outra área** e a que **mudou
+de área** continuam nos meses de antes da área antiga: o total de um mês passado não cai, e o pastor novo não vê o dinheiro de
+antes. Se ela mudou no meio do mês, o mês inteiro conta para a área nova. No mês em que esteve fechada, ela só aparece se ainda
+teve alguma conta. Os meses começam em janeiro de 2027.
 
 ## Quem vê
 

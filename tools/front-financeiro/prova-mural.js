@@ -281,6 +281,6 @@ module.exports = async function provarMural(f) {
   s = await abrir("local", "notebook", { ataque: true });
   await irMenu(s);
   l1 = await linhas(s.page, 0);
-  ok(l1[3] === `1.401 70.066 ${ATAQUE}`, "ataque: o nome com HTML aparece como texto", l1[3]);
+  ok(l1[3] === `70.066 ${ATAQUE}`, "ataque: o nome com HTML aparece como texto", l1[3]);
   await fechar(s, "ataque");
 };

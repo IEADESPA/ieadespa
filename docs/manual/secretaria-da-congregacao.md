@@ -61,12 +61,12 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   pílulas do alto).
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
-- **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
+- **O cadeado** quer dizer que você não muda aquele dado: toque nele e a tela diz o motivo. Exemplos: o nome (só a Secretaria
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
   a data de entrada.
-- **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral apaga
-  ou troca por uma anterior; se está errada, avise a Geral.
+- **A data de entrada ("Membro desde"):** se está vazia, você preenche. A que já está na ficha só a Secretaria Geral
+  corrige, para mais cedo ou para mais tarde; se está errada, avise a Geral.
 - **Transferir de congregação** é em **Membros › Transferências**. Quem está na diretoria da congregação (o vice, os
   secretários e os tesoureiros, também quem começa em 01/01) sai do cargo primeiro: a tela diz qual é o cargo, e quem tira
   é quem cuida da Estrutura. Quem tem cargo da área ou da Geral, só a Secretaria Geral transfere.

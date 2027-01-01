@@ -25,6 +25,9 @@
   }
   let { campo, sexo, deps, mudou, aberto, salvando, erro, onabrir, onfechar, onsalvar, extra, enderecoAtual = null }: Props = $props();
 
+  // o cadeado diz o motivo ao tocar: no celular não há o passar o mouse (#106)
+  let porque = $state(false);
+  const motivo = $derived(campo.motivo ?? "Você não muda este campo.");
   let texto = $state("");
   let escolha = $state<string | null>(null);
   let end = $state<Endereco>({ logradouro: "", numero: "", complemento: "", bairroTexto: "", cidade: "", uf: "PA", cep: "" });
@@ -90,11 +93,12 @@
     <div class="val">
       <strong class:nada={!valorTela}><Valor texto={valorTela || "—"} /></strong>
       {#if mudou}<small>{mudou}</small>{/if}
+      {#if !campo.pode && porque}<small class="porque" role="status">{motivo}</small>{/if}
     </div>
     {#if campo.pode}
       <button type="button" class="lapis" aria-label="Mudar {campo.rotulo}" title="Mudar" onclick={onabrir}><Icone nome="lapis" tam={18} traco={2} /></button>
     {:else}
-      <span class="trava" title={campo.motivo ?? "Você não muda este campo."} aria-label={campo.motivo ?? "Você não muda este campo."}><Icone nome="cadeado" tam={17} traco={2} /></span>
+      <button type="button" class="trava" title={motivo} aria-label="{campo.rotulo}: por que não muda" aria-expanded={porque} onclick={() => (porque = !porque)}><Icone nome="cadeado" tam={17} traco={2} /></button>
     {/if}
   {/if}
 </div>
@@ -107,9 +111,10 @@
   .nada { font-weight: 500; color: var(--sv-suave); }
   small { font-size: 12.5px; color: var(--sv-suave); }
   .lapis, .trava { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--sv-icone); }
-  .lapis { border: 0; background: transparent; cursor: pointer; }
-  @media (hover: hover) { .lapis:hover { background: var(--sv-linha); } }
+  .lapis, .trava { border: 0; background: transparent; cursor: pointer; }
+  @media (hover: hover) { .lapis:hover, .trava:hover { background: var(--sv-linha); } }
   .trava { color: var(--sv-suave); }
+  .porque { color: var(--sv-titulo); }
   .edita { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .c { flex: 1; min-width: 120px; height: 46px; padding: 0 14px; border: 2px solid var(--sv-ouro); border-radius: 12px; background: var(--sv-campo); color: var(--sv-titulo); font: inherit; font-size: 16px; }
   .end { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }

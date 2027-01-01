@@ -141,12 +141,15 @@ describe("GET /api/pessoas?pagina=N — a lista em páginas", () => {
     await listar(tokenDe({ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }), { pagina: "1", busca: "50%_a" });
     let q = rodou(/SELECT COUNT\(\*\) AS total/)[0];
     expect(q.inputs.busca).toBe("%50\\%\\_a%");
-    expect(q.sql).toMatch(/m\.Nome LIKE @busca ESCAPE '\\'/);
+    // #106: "josue" acha "Josué" (o banco compara com acento; a busca, não)
+    expect(q.sql).toMatch(/m\.Nome COLLATE Latin1_General_CI_AI LIKE @busca ESCAPE '\\'/);
+    expect(q.sql).not.toMatch(/m\.Nome LIKE/);
     expect(q.sql).not.toMatch(/CAST\(m\.MembroId AS NVARCHAR\(12\)\) LIKE/);
     mockConsultas = [];
     await listar(tokenDe({ nivel: "GLOBAL", escopoCongregacoes: "TODAS" }), { pagina: "1", busca: "123" });
     q = rodou(/SELECT COUNT\(\*\) AS total/)[0];
     expect(q.sql).toMatch(/CAST\(m\.MembroId AS NVARCHAR\(12\)\) LIKE @busca/);
+    expect(q.sql).not.toMatch(/m\.Nome LIKE/);
   });
   test("filtros de congregação e de situação vão para o banco; congregação inválida é recusada", async () => {
     quando(/SELECT COUNT\(\*\) AS total/, respostaPaginada(0, []));

@@ -98,7 +98,7 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
   // o papel e as travas ANTES de qualquer outra coisa (a conferência do CPF abre caso na Geral: só para quem pode mudar o campo); a transação confere de novo
   const previa = await lerFicha(() => pool.request(), membroId);
   if (!previa || !noEscopoDaPessoa(visao, previa.congregacaoNome, previa.extensaoNome)) return { sucesso: false, status: 200, mensagem: "Matrícula não encontrada." };
-  const pp = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: previa.valores[chave], valorNovo: novo,
+  const pp = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: previa.valores[chave],
     emProcessoDeCargo: previa.emProcessoDeCargo, temExclusao: previa.temExclusao });
   if (!pp.pode) return { sucesso: false, status: 403, mensagem: pp.motivo };
   // o CPF que já está noutra ficha: a mesma conferência do cadastro (passo 4) — no escopo, a matrícula; fora dele, "já tem cadastro" e o caso vai à Geral
@@ -116,7 +116,7 @@ async function gravarCampoSecretaria(pool, { visao, membroId, chave, valor, valo
       const ficha = await lerFicha(rq, membroId, { travar: true });
       if (!ficha || !noEscopoDaPessoa(visao, ficha.congregacaoNome, ficha.extensaoNome)) return { sucesso: false, status: 200, mensagem: "Matrícula não encontrada." };
       const atual = ficha.valores[chave];
-      const p = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: atual, valorNovo: novo,
+      const p = regras.podeSecretariaMudar(chave, { papel, ehProprio: Number(membroId) === Number(visao.membroId), valorAtual: atual,
         emProcessoDeCargo: ficha.emProcessoDeCargo, temExclusao: ficha.temExclusao });
       if (!p.pode) return { sucesso: false, status: 403, mensagem: p.motivo };
       if (valorLido !== undefined && !mesmo(valorParaTela(chave, atual), valorLido === "" ? null : valorLido)) {
@@ -436,7 +436,7 @@ async function listarSugestoes(pool, visao, { situacao = "PENDENTE", limite = 30
     let pode = aplica, motivoNao = aplica ? null : "A área acompanha: quem aplica ou recusa é a secretaria da congregação ou a Secretaria Geral.";
     if (aplica && l.StatusCampo === "PENDENTE") {
       const p = !regras.ehCampo(chave) || chave === "endereco" ? { pode: false, motivo: "Este campo não se aplica por aqui: recuse com o motivo." }
-        : regras.podeSecretariaMudar(chave, { papel, ehProprio: false, valorAtual: regras.valorParaTexto(l.ValorAnterior), valorNovo: l.ValorProposto, emProcessoDeCargo: !!l.EmProcessoDeCargo, temExclusao: !!l.TemExclusao });
+        : regras.podeSecretariaMudar(chave, { papel, ehProprio: false, valorAtual: regras.valorParaTexto(l.ValorAnterior), emProcessoDeCargo: !!l.EmProcessoDeCargo, temExclusao: !!l.TemExclusao });
       if (!p.pode) { pode = false; motivoNao = p.motivo; }
     }
     porSolicitacao.get(l.SolicitacaoId).campos.push({ campoId: l.CampoId, nomeCampo: chave, rotulo: regras.ehCampo(chave) ? regras.CAMPOS[chave].rotulo : chave,
@@ -484,7 +484,7 @@ async function decidirCampo(pool, { visao, solicitacaoId, campoId, decisao, moti
       }
       if (!c || c.tipo === "endereco") return { sucesso: false, status: 422, mensagem: "Este campo não se aplica por aqui: recuse com o motivo." };
       const v = regras.validar(chave, campo.ValorProposto, hoje);
-      const p = regras.podeSecretariaMudar(chave, { papel: regras.papelNaFicha(visao), ehProprio: false, valorAtual: ficha.valores[chave], valorNovo: v.ok ? v.valor : undefined,
+      const p = regras.podeSecretariaMudar(chave, { papel: regras.papelNaFicha(visao), ehProprio: false, valorAtual: ficha.valores[chave],
         emProcessoDeCargo: ficha.emProcessoDeCargo, temExclusao: ficha.temExclusao });
       if (!p.pode) return { sucesso: false, status: 403, mensagem: p.motivo };
       if (!v.ok) return { sucesso: false, status: 200, mensagem: `${v.mensagem} Recuse a sugestão com o motivo.` };

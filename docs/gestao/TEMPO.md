@@ -127,3 +127,5 @@
 | 01/01/2027 | #356 | O acesso chega pelo e-mail, e a pessoa cria a senha dela: as telas, o servidor com a fila, a migração 519 e as provas (a construção e os acertos do portão, pelas horas dos commits e do diário, com a espera pelo banco de teste) | 8,0 | ~3,7 | −4,3 |
 | 01/01/2027 | #78 | A saída do rol inteira: a carta, o abandono, o falecimento, o que fica guardado, o apagamento automático, a volta e as provas (~6,5 h até 23/12, ~1,5 h em 28/12, ~1 h em 31/12 e ~2 h em 01/01, mais ~3 h dos acertos do portão e das junções, pelas horas dos commits, com a espera do banco de teste) | 16,0 | ~14,0 | −2,0 |
 | 01/01/2027 | #379 | A busca do alto e os avisos voltam a receber o toque: o achado, o conserto e a prova com clique de verdade (pelas horas do diário; falta o portão) | 1,5 | ~0,6 | −0,9 |
+| 01/01/2027 | #198 | A data de entrada já preenchida só a Secretaria Geral corrige, em toda ficha (a regra, os testes, os manuais; falta o portão) | 1,0 | ~0,7 | −0,3 |
+| 01/01/2027 | #106 | A conferência do Membros tela por tela, em cinco papéis, no notebook e no celular, com quatro correções e as provas (falta o portão) | 6,0 | ~1,7 | −4,3 |

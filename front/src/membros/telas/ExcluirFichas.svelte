@@ -13,7 +13,7 @@
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { ponte } from "../../comum/ponte";
   import { dataBr } from "../../comum/formato";
-  import { ir, voltar, largarEscolha } from "../estado.svelte";
+  import { voltar, voltarALista, largarEscolha } from "../estado.svelte";
   import type { ExclusaoRapida, FichaParaExcluir } from "../tipos";
 
   interface Props { ids: readonly number[]; celular: boolean }
@@ -73,7 +73,7 @@
     const n = r.dados.excluidas.length, k = r.dados.ficam.length, fora = r.dados.naoAchadas;
     ponte().avisar(`Pronto: ${n === 1 ? "1 ficha excluída" : `${n} fichas excluídas`}.${k ? ` ${k === 1 ? "1 ficou, porque ganhou" : `${k} ficaram, porque ganharam`} registro agora mesmo.` : ""}${fora.length ? ` ${naoExistem(fora)}` : ""}`, "sucesso");
     largarEscolha();
-    ir({ tela: "pessoas" }, true);
+    voltarALista();
   }
 </script>
 

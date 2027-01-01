@@ -44,7 +44,20 @@ porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
 
 **`SO=acessoEmail`** (issue #356, 31/12/2026): o acesso por e-mail a 1366, 1100, 412, 390 e 360 px. Na ficha, enviar, enviar de novo, cadastrar o
 e-mail que falta, quem já tem senha e quem não pode receber (sem o campo do e-mail, e sem gravar nada); em Pessoas, o filtro "Acesso", a escolha, quem fica de fora e por quê, e o resultado (saiu, na
-fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **290/290**.
+fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **310/310** (290 da #356 e, da #106, o
+ filtro que fica ao voltar da ficha e sai depois do envio).
+
+**`SO=voltarLista`** (issue #106, 01/01/2027): abrir uma ficha e voltar deixa a lista de Pessoas como estava (a busca, os filtros, a ordem e a
+página), a 1280, 360, 390 e 412 px; quem entra de novo no módulo começa com a lista inteira. Referência: **37/37**; no build de antes, 29/37.
+
+**`SO=listaLimpa`** (issue #106, 01/01/2027): a busca guardada vale só ao voltar da ficha. Pelos três avisos do Painel, pelo menu (ou pela pílula), por
+uma ficha que não veio da lista, depois das Saídas (#78) e com outra pessoa no mesmo aparelho, a lista começa limpa; o envio do acesso cancelado
+volta à página 1. A 1280, 360, 390 e 412 px. Referência: **132/132**; no código de antes, caem os avisos, o menu e o envio cancelado.
+
+**`SO=cadastroErros`** (issue #106, 01/01/2027): no Cadastrar, o nascimento e a entrada no futuro, o CPF inválido, o celular sem o DDD e o e-mail
+incompleto são avisados na etapa em que se digitam, a 1280, 360, 390 e 412 px. Referência: **36/36**; no build de antes, 16/36.
+
+**`SO=cadeado`** (issue #106, 01/01/2027): tocar no cadeado da ficha escreve o motivo na linha, a 1280, 360, 390 e 412 px. Referência: **28/28**.
 
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 

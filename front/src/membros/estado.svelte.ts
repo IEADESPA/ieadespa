@@ -102,8 +102,10 @@ export function itemDoMenu(r: Rota): ChaveMenu {
 
 export const nav = $state<{ rota: Rota; pilha: Rota[] }>({ rota: { tela: "painel" }, pilha: [] });
 
-/** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar" */
+/** abre uma tela; `nova` = começa o caminho de novo (item do menu), sem "voltar". Entrar em Pessoas assim (o menu, as pílulas, os avisos do Painel)
+ *  começa com a lista limpa (#106) */
 export function ir(r: Rota, nova = false): void {
+  if (r.tela === "pessoas" && nav.rota.tela !== "pessoas") limparLista();
   if (nova) nav.pilha = [];
   else nav.pilha = [...nav.pilha.slice(-19), nav.rota];
   nav.rota = r;
@@ -113,7 +115,15 @@ export function ir(r: Rota, nova = false): void {
 export function voltar(padrao: Rota = { tela: "painel" }): void {
   const ant = nav.pilha[nav.pilha.length - 1];
   nav.pilha = nav.pilha.slice(0, -1);
+  if (!ant && padrao.tela === "pessoas") limparLista();
   nav.rota = ant ?? padrao;
+}
+/** volta à lista de Pessoas de uma tela aberta nela (o caminho do alto, o fim do envio ou da exclusão): com a busca e os filtros (#106), se foi dela que a
+ *  pessoa veio */
+export function voltarALista(): void {
+  const guardada = nav.pilha.some((r) => r.tela === "pessoas") ? { ...lista } : null;
+  ir({ tela: "pessoas" }, true);
+  if (guardada) Object.assign(lista, guardada);
 }
 
 export const contadores = $state({ fila: 0, transferencias: 0, repetidas: 0, sugestoes: 0, lidos: false, falhou: false });
@@ -239,7 +249,16 @@ export function largarEscolha(): void { escolha.para = null; escolha.ids = []; }
 /** #356: até quantas pessoas recebem o acesso de uma vez (api/shared/acessoEmail.js; o servidor confere de novo) */
 export const MAXIMO_ACESSOS = 50;
 
+// ---- a lista de Pessoas: a busca, os filtros, a ordem e a página ficam ao abrir uma ficha e voltar (#106); quem entra em Pessoas de outro jeito começa da lista inteira ----
+export type OrdemPessoas = "nome" | "matricula" | "congregacao" | "area" | "situacao" | "cargo" | "departamento";
+const listaInteira = () => ({ acesso: null as string | null, busca: "", congregacaoId: null as number | null, situacao: null as string | null, departamentoId: null as number | null, porPagina: 20, pagina: 1, ordem: "nome" as OrdemPessoas, desc: false });
+export const lista = $state(listaInteira());
+function limparLista(): void { Object.assign(lista, listaInteira()); }
+/** o envio do acesso acabou ou foi cancelado (#356): a lista volta a mostrar todos, desde a primeira página */
+export function largarAcesso(): void { largarEscolha(); lista.acesso = null; lista.pagina = 1; }
+
 export function zerarModulo(): void {
+  limparLista();
   nav.rota = { tela: "painel" };
   nav.pilha = [];
   depsPromessa = null;

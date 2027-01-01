@@ -42,6 +42,10 @@ Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova 
 412, 390 e 360 px. Só a Geral vê os botões, e só até a data do servidor; a escolha guardada ao ir e voltar; o limite; quem não pode sair, com o
 porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
 
+**`SO=acessoEmail`** (issue #356, 31/12/2026): o acesso por e-mail a 1366, 1100, 412, 390 e 360 px. Na ficha, enviar, enviar de novo, cadastrar o
+e-mail que falta e quem já tem senha; em Pessoas, o filtro "Acesso", a escolha, quem fica de fora e por quê, e o resultado (saiu, na
+fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **250/250**.
+
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 
 Abre `app/conferir.html` (não precisa do build do front) com a CSP final, a 1280 e a 390 px, no claro e no escuro, em cada situação

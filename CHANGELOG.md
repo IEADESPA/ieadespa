@@ -6,13 +6,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 31/12/2026
 
-- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
-  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
-  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
-  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
-  Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
-  estorno que deixaria o caixa negativo avisa antes de confirmar.
-  O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
+- **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
+  perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
+  partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
+  revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
 - **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
   ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
   o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso
@@ -26,6 +23,24 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   autoriza. A congregação que fechou continua nos meses em que funcionava. A Geral pode tirar ou dar em Perfis de acesso. Para o
   dirigente e a secretaria, nada muda.
 
+- **Pôr no cargo: a pesquisa mostra primeiro quem começa com o que foi digitado (#335):** ao digitar "Ana", vêm primeiro as que se chamam Ana;
+  depois, quem tem Ana em outra parte do nome, como Maria Ana; e só então nomes como Mariana. Vale também para o pastor de área e para o acesso sem
+  cargo. Acento e maiúscula não fazem diferença.
+
+- **A hora certa em Minhas Sessões (#348):** a lista mostrava a entrada 3 horas adiantada: quem entrou às 9h lia 12h. Agora vale o horário de
+  Belém, também em Meu perfil, na Auditoria (a lista e o filtro de datas), nos pedidos e consentimentos de dados pessoais, nas sugestões de ficha e
+  em outras telas antigas com o mesmo defeito. Nenhum prazo mudou, nem a hora em que a sessão vence.
+- **O dia certo em mais telas (#167):** o último dia da **Delegação Temporária** e o prazo da recertificação de acessos apareciam um dia antes. O
+  histórico da ficha e as **Transferências**, das 21h à meia-noite, mostravam o dia seguinte. E o credenciamento da assembleia mostrava a hora 3 horas
+  adiantada. Nenhum prazo mudou: na delegação recebida, o servidor passou a mandar só o dia, sem a hora.
+
+- **O saldo anterior entra em todo caixa (#339):** a Tesouraria Geral lança o que já havia em dezembro como uma entrada comum: digita o
+  valor, escolhe **Saldo anterior** e pronto. Vale para os departamentos e as secretarias, o Presidente, o Tesouro Geral, a Convenção
+  e o caixa de cada congregação. Na congregação, o valor é inteiro dela: não vai para a folha de recibo, para o relatório do mês nem para
+  a divisão 60/40. Nos relatórios ele aparece separado, porque não é receita do ano. Se já houver um no mesmo caixa, a tela avisa.
+  Quem preferir escolher **Outra entrada** e escrever "Saldo anterior" chega ao mesmo lugar: a tela diz que vai entrar como saldo anterior. E o
+  estorno que deixaria o caixa negativo avisa antes de confirmar.
+  O Financeiro não fala mais em "saldo de abertura": em toda tela, aviso e relatório, o nome é **Saldo anterior**.
 - **O bloco começado entra na entrega de sempre (#316):** em **Registrar saída**, a Tesouraria Geral digita o primeiro recibo em branco. No começo
   do bloco, sai inteiro; no meio, sai pela metade, e as folhas de antes ficam como usadas antes do sistema. A entrega errada se desfaz no livro.
 

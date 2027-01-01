@@ -186,7 +186,7 @@ async function carregarSolicitacoesDPO() {
       <td>${escaparHtmlEbd(s.tipo)}</td>
       <td>${escaparHtmlEbd(s.descricao) || "-"}</td>
       <td>${badgeStatusLgpd(s.status)}</td>
-      <td>${new Date(s.dataSolicitacao).toLocaleDateString("pt-BR")}</td>
+      <td>${calData(s.dataSolicitacao)}</td>
       <td class="acoes-inline">${acoes}</td>
     </tr>`;
   });

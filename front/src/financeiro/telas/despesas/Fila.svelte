@@ -12,11 +12,12 @@
   import { porNumero } from "../../../comum/ordem";
   import { ponte } from "../../../comum/ponte";
   import type { Comprovante } from "../../caixa";
+  import { diaBrasilia } from "../../../comum/formato";
   import { hojeBrasilia } from "../../blocos";
   import { barra, soVeOFinanceiro } from "../../estado.svelte";
   import { diaComSemana, emReais } from "../../lancamentos";
   import { dm } from "../../saldos";
-  import { aceitar, autorizar, diaBrasilia, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
+  import { aceitar, autorizar, iconeDoTipo, lerArquivoDaDespesa, lerFila, naoAceitar, naoAutorizar, negTexto, pagar, quandoTexto, verDespesa,
     type Despesa, type DespesaInteira, type Fila, type Jeito, type Minhas, type PagoDe } from "../../despesas";
   import Fatos from "./Fatos.svelte";
   import Foto from "./Foto.svelte";

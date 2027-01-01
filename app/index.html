@@ -531,10 +531,11 @@
            do cabeçalho e fecha ao escolher uma aba ou tocar fora. Até aqui ela ficava fixa com 230 px e o
            conteúdo sobrava com ~130 px numa tela de 360 px. No notebook nada muda. -->
       <div class="fundo-menu-celular" id="fundoMenuCelular" data-on-click="alternarMenuCelular"></div>
-      <!-- FASE 10 — o fundo escurecido dos painéis do lado (avisos e busca): tocar nele fecha -->
-      <div class="fundo-painel-lado" id="fundoPainelLado" data-on-click="fecharPaineisLado"></div>
       <main class="conteudo">
         <div class="cabecalho-secretaria">
+          <!-- FASE 10 — o fundo escurecido dos painéis do lado (avisos e busca): tocar nele fecha. Mora aqui, junto dos painéis: a barra do alto é
+               uma camada própria, e de fora dela o fundo ficava por cima do painel e recebia o toque (#379) -->
+          <div class="fundo-painel-lado" id="fundoPainelLado" data-on-click="fecharPaineisLado"></div>
           <button class="btn-icon btn-menu-celular" id="btnMenuCelular" data-on-click="alternarMenuCelular" title="Menu" aria-label="Abrir o menu" aria-expanded="false"><span class="icone" data-icone="menu" aria-hidden="true"></span></button>
           <!-- FASE 10 (19/11/2026) — o ← das telas de dentro das telas Svelte, no celular (no lugar do ☰) -->
           <button type="button" class="btn-icon btn-voltar-celular" id="btnVoltarCelular" data-on-click="voltarCelularCasca" title="Voltar" aria-label="Voltar" hidden><span class="icone" data-icone="voltar" aria-hidden="true"></span></button>

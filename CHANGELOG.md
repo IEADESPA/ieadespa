@@ -6,6 +6,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **A busca do alto e os avisos voltam a responder ao toque (#379):** ao tocar num resultado da busca ou num aviso do sino, o painel só fechava. Agora
+  o resultado abre, o aviso fica marcado como lido e a tarefa abre, no notebook e no celular. Tocar fora do painel continua fechando.
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem

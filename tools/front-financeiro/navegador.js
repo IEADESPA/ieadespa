@@ -91,6 +91,7 @@ const provarBusca = require("./prova-busca.js");
 const provarOrdem = require("./prova-ordem.js");
 const provarPelaMetade = require("./prova-pela-metade.js");
 const provarAposSalvar = require("./prova-apos-salvar.js");
+const provarFundo = require("./prova-fundo.js");
 const RAIZ = process.env.APP ? path.resolve(process.env.APP) : path.join(__dirname, "..", "..", "app");   // APP=<outra pasta app> prova outra versão
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const SO = process.env.SO || "";
@@ -1701,6 +1702,10 @@ async function provarRastreioVelho() {
     if (!SO || SO === "busca") {
       console.log("A busca do alto e o Financeiro novo (#317)");
       await provarBusca({ abrir, fechar, ok, calmo, espera, textoTela });
+    }
+    if (!SO || SO === "fundo") {
+      console.log("O fundo escurecido da busca do alto e dos avisos (#379), com clique de verdade");
+      await provarFundo({ abrir, fechar, ok, calmo, espera, textoTela });
     }
     if (!SO || SO === "ordem") {
       console.log("O seletor das congregações na ordem do número (#332)");

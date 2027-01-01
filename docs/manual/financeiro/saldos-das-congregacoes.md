@@ -35,6 +35,18 @@ Depois, o extrato, com duas caixas:
   corrigida para menos na reabertura do mês, aparece **"falta acertar R$ …"**, em vermelho: a Geral recebeu mais espécie do
   que as folhas dizem. O próximo repasse vai normalmente (sem espécie até a congregação ter espécie de novo).
 
+**A folha corrigida depois do recibo** (pela Geral, com o mês reaberto): o recibo não muda, e as contas da espécie se acertam
+sozinhas.
+
+- **Corrigida para mais,** ou de Pix para espécie: a diferença entra no que **ficou com a congregação** naquele recibo. Não
+  vira "a entregar".
+- **Corrigida para menos,** ou de espécie para Pix: a diferença sai primeiro do que ficou com a congregação naquele recibo. Se
+  não tinha ficado nada, ou ficou menos do que isso, o resto aparece em **"falta acertar"**, mesmo que noutro repasse tenha
+  ficado dinheiro com ela. O próximo repasse aceito, com espécie, acerta.
+
+*Exemplo:* em janeiro, R$ 1.000,00 em espécie; a Geral recebeu R$ 900,00 e ficaram R$ 100,00. Um dízimo de R$ 50,00 foi
+corrigido para R$ 80,00: agora ficaram R$ 130,00.
+
 Embaixo, o extrato, linha a linha, com o saldo depois de cada uma.
 
 **O acerto da reabertura:** quando um mês reaberto pelo Conselho Fiscal fecha de novo com a parte da Geral diferente, entra

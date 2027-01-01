@@ -158,11 +158,11 @@ function lerEscolhas(entrada, { fica, sai }) {
 //  - ARQUIVAR: o mesmo fato registrado duas vezes — a linha da que sai vai INTEIRA para JuncoesFichasArquivo (para conferir e desfazer) e sai da tabela;
 //  - o resto BLOQUEIA a junção: as duas fichas têm algo EM ANDAMENTO que só uma pode ter (liderança, cargo em aberto, matrícula ativa...) — alguém da
 //    secretaria encerra o da ficha que sai antes (a tela diz o quê).
-const DESCARTAR = new Set(["MembroPins", "SenhasPessoa", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn", "AcessosPorEmail"]);
+const DESCARTAR = new Set(["MembroPins", "SenhasPessoa", "AcessoTentativas", "NotificacaoPreferencias", "Notificacoes", "ConquistasDesbloqueadas", "ConquistasEventos", "DesafiosWebAuthn", "AcessosPorEmail", "ApagamentoDoRol"]);
 // A senha da pessoa e o PIN (login novo, 03/12/2026) são guardados presos à matrícula (o hash leva o número): os da ficha que sai nunca passam para a que fica
 // (lá não confeririam nunca, e a linha ainda tiraria da pessoa a passagem pelo PIN ou pela senha antiga). São apagados antes do movimento, haja conflito ou
 // não; a pessoa entra com a senha da ficha que fica ou cria a dela pelo "Esqueci a senha" ou pela senha provisória. Desfazer a junção não os devolve.
-const APAGAR_DA_QUE_SAI = new Set(["SenhasPessoa", "MembroPins", "AcessosPorEmail"]);
+const APAGAR_DA_QUE_SAI = new Set(["SenhasPessoa", "MembroPins", "AcessosPorEmail", "ApagamentoDoRol"]);   // a fila do apagamento de quem saiu: a rotina diária a refaz
 const ARQUIVAR = new Set(["Presencas", "RespostasEnquete", "PublicoEnqueteCustom", "MinisterioMenoresPoliticaAceites", "CodigoCondutaAceites", "EscalasAlocacoes",
   "EscalasEquipeMembros", "EbdTurmaProfessores", "OficiantesBatismo", "AFMTurmaAlunos", "CerimoniasComissaoUncao", "SaidaAprovacoes", "VinculosFamiliares",
   "CredenciamentosAssembleia", "ComunicacaoEntregas", "DeclaracoesConflitoInteresse", "EscalasRodizioGrupoMembros", "CpfLeituras",
@@ -220,6 +220,7 @@ const BLOQUEIO = {
   TrilhaMatriculas: "as duas fichas estão na mesma trilha de formação em andamento: encerre a da ficha que sai",
   SetoresTecnicosMembros: "as duas fichas estão no mesmo Setor Técnico: encerre o vínculo da ficha que sai",
   ComissaoMembros: "as duas fichas estão na mesma comissão: encerre a da ficha que sai",
+  SaidasDoRol: "as duas fichas já saíram do rol, cada uma com a sua carta: registre antes a volta de uma delas",
   EventoOrganizadores: "as duas fichas organizam o mesmo evento: tire a da ficha que sai"
 };
 const rotuloDaTabela = (t) => (Object.prototype.hasOwnProperty.call(ROTULOS, t) ? ROTULOS[t] : null);

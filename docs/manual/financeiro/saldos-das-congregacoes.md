@@ -39,7 +39,7 @@ Depois, o extrato, com duas caixas:
 sozinhas.
 
 - **Corrigida para mais,** ou de Pix para espécie: a diferença entra no que **ficou com a congregação** naquele recibo. Não
-  vira "a entregar".
+  vira "a entregar". Se naquele recibo ela tinha trazido mais do que as folhas diziam, só fica o que passar do que foi trazido.
 - **Corrigida para menos,** ou de espécie para Pix: a diferença sai primeiro do que ficou com a congregação naquele recibo. Se
   não tinha ficado nada, ou ficou menos do que isso, o resto aparece em **"falta acertar"**, mesmo que noutro repasse tenha
   ficado dinheiro com ela. O próximo repasse aceito, com espécie, acerta.

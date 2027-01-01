@@ -15,6 +15,7 @@
 //  - Projetos (institucional): ler = permissão da tabela; escrever (enviar/apagar) = só o GERAL.
 //  - Fornecedores (dados bancários, institucional): ler e escrever = só o GERAL.
 //  - ProcedimentosAbandono (PESSOA): a pessoa do procedimento precisa estar no escopo de quem pede.
+//  - Falecimentos (PESSOA): a certidão de óbito que a família entregou; quem alcança a pessoa, com a permissão do cadastro.
 //  - DenunciasOuvidoria: a mesma regra de GestaoOuvidoria — quem é da Diretoria não alcança denúncia contra membro da Diretoria.
 // Fora do escopo ou registro inexistente: a MESMA resposta (a rota não serve de sonda).
 const { sql } = require("./db");
@@ -65,6 +66,14 @@ const REGRAS = {
     alcance: async (pool, usuario, registroId) => {
       const procedimento = await registroExiste(pool, `SELECT ProcedimentoId, MembroId FROM ProcedimentosAbandono WHERE ProcedimentoId = @id`, registroId);
       return !!procedimento && !!(await pessoaAlcancavel(pool, usuario, procedimento.MembroId));
+    }
+  },
+  // #78 (r29-falecimento): a certidão de óbito, "só se a família entregar"
+  Falecimentos: {
+    permissoes: ["pessoas"],
+    alcance: async (pool, visao, registroId) => {
+      const falecimento = await registroExiste(pool, `SELECT MembroId FROM Falecimentos WHERE FalecimentoId = @id`, registroId);
+      return !!falecimento && !!(await pessoaAlcancavel(pool, visao, falecimento.MembroId));
     }
   },
   // v8.3 — os documentos da indicação (Regimento Art. 74, II: cópia dos documentos pessoais) e o comprovante da taxa (Art. 75, I). O registro é o NÚMERO do processo. Quem

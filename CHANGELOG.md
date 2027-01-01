@@ -6,6 +6,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **A busca do alto e os avisos voltam a responder ao toque (#379):** ao tocar num resultado da busca ou num aviso do sino, o painel só fechava. Agora
+  o resultado abre, o aviso fica marcado como lido e a tarefa abre, no notebook e no celular. Tocar fora do painel continua fechando.
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem
@@ -33,6 +35,16 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.
+
+- **Quem sai do rol (#78):** o próprio membro tira a carta de mudança no aplicativo, na hora, com a senha dele. A carta traz um QR, e
+  quem a recebe confere pelo celular se é verdadeira. A secretaria pede por quem não usa o aplicativo, registra o abandono e o
+  falecimento e vê os cargos que ficaram vagos.
+- **O que fica guardado de quem sai (#78):** 30 dias depois da saída, o sistema apaga sozinho o telefone, o endereço, a família, a função e
+  as escalas. Com 1 ano, apaga o resto, e na lista do rol ficam só o nome e a matrícula. O que a lei manda guardar, como os recibos de
+  dízimos e ofertas, fica com a tesouraria até o fim do prazo. A trilha de auditoria continua como
+  era, mas, daqui para a frente, não guarda o endereço de nenhum membro: mostra só que ele mudou.
+- **Quem volta (#78):** recebe a mesma matrícula, sem os cargos. Antes de 30 dias, a ficha volta inteira; depois, a tela mostra o que é
+  preciso preencher de novo.
 
 ## 31/12/2026
 

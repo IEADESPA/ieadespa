@@ -18,4 +18,7 @@
   .neutro { background: var(--sv-linha); color: var(--sv-texto); }
   .ouro { background: var(--sv-ouro); color: #0A2342; }
   .roxo { background: var(--sv-roxo-fundo); color: var(--sv-roxo); }
+  /* a etiqueta verde-água do desenho (R17_TONS.verde: "membro em comunhão", "vale na hora") */
+  .verde { background: #DDF3EF; color: #0F766E; }
+  :global(html[data-tema="escuro"]) .verde { background: #0F3D3A; color: #5EEAD4; }
 </style>

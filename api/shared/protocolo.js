@@ -7,9 +7,12 @@
 // (Tipo, Ano), então mesmo duas requisições simultâneas nunca saem com o
 // mesmo número.
 const { sql } = require("./db");
+const { hojeBrasilia } = require("./dataBrasilia");
 
-async function proximoNumero(pool, tipo) {
-  const ano = new Date().getFullYear();
+// o ano é o do dia de Brasília: na noite de 31/12 o servidor (UTC) já está no ano seguinte
+const anoDeBrasilia = () => Number(hojeBrasilia().slice(0, 4));
+
+async function proximoNumero(pool, tipo, ano = anoDeBrasilia()) {
   const resultado = await pool.request()
     .input("tipo", sql.NVarChar(10), tipo)
     .input("ano", sql.Int, ano)
@@ -29,8 +32,8 @@ async function proximoNumero(pool, tipo) {
 // aleatório contra enumeração, dado o sigilo do denunciante — Art. 104)
 // chama proximoNumero() direto e monta o próprio formato por cima.
 async function gerarProtocolo(pool, tipo, { digitos = 4 } = {}) {
-  const ano = new Date().getFullYear();
-  const numero = await proximoNumero(pool, tipo);
+  const ano = anoDeBrasilia();
+  const numero = await proximoNumero(pool, tipo, ano);
   return `${tipo}-${ano}-${String(numero).padStart(digitos, "0")}`;
 }
 

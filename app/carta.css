@@ -1,0 +1,52 @@
+/* carta.css — o que a página do QR da carta de mudança (carta.html; r31-qr) tem de diferente da do termo de posse (conferir-termo.css, carregado antes): a
+   linha dos fatos mais larga, os avisos amarelo e azul, o formulário do código em coluna e as colunas de 500 e 460 px do notebook. */
+.so-note { display: none !important; }
+.cartao h2 { margin: 2px 0 4px; font-size: 15px; }
+.fatos > div { grid-template-columns: 96px minmax(0, 1fr); padding: 5px 0; }
+.fatos dt, .fatos dd { line-height: 1.4; }
+.fatos dd { font-weight: 600; }
+.vai li { padding: 6px 0; font-size: 12.5px; line-height: 1.35; }
+.vai li > span:last-child { padding-top: 3px; }
+.mini { width: 26px; height: 26px; border-radius: 8px; }
+.mini svg { width: 15px; height: 15px; }
+.nota { line-height: 1.4; }
+
+.aviso { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; border: 1px solid; font-size: 13px; line-height: 1.4; }
+.aviso > span { flex: none; display: flex; }
+.aviso svg { width: 17px; height: 17px; }
+.aviso.alerta { background: #fff8e1; border-color: #f2d27a; }
+.aviso.alerta > span { color: #7a5800; }
+.aviso.info { background: #eef4ff; border-color: #c7d7fb; line-height: 1.45; }
+.aviso.info > span { color: #1d4ed8; }
+
+.form { gap: 10px; }
+.form h1 { margin: 0; font-size: 15px; font-weight: 700; color: var(--marinho); }
+.explica { margin: 0; font-size: 13px; line-height: 1.45; }
+.campo { display: flex; flex-direction: column; gap: 4px; }
+.form label { font-size: 12.5px; font-weight: 600; }
+.entrada { position: relative; display: flex; }
+.entrada > span { position: absolute; left: 11px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--suave); }
+.entrada svg { width: 15px; height: 15px; }
+.form input { padding-left: 34px; letter-spacing: 0; background: #fff; border: 1px solid #c9cfd8; }
+.form input[aria-invalid="true"] { border: 1.5px solid var(--erro); }
+.campo .erro { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--erro); }
+.campo .erro:empty, .nota:empty { display: none; }
+.form button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.form button svg { width: 18px; height: 18px; }
+.form button:disabled { opacity: .6; cursor: default; }
+
+@media (min-width: 900px) {
+  .so-note { display: revert !important; }
+  .so-cel { display: none !important; }
+  [hidden] { display: none !important; }
+  .pagina { display: grid; grid-template-columns: 500px 460px; column-gap: 20px; row-gap: 12px; align-items: start; }
+  .pagina.sozinha { grid-template-columns: 560px; }
+  .pagina.codigo { grid-template-columns: 520px; }
+  .coluna, .coluna.larga { width: auto; gap: 12px; }
+  #lado { grid-row: span 2; }
+  #alerta { grid-column: 1; }
+  .cartao { padding: 11px 14px; }
+  .fatos > div { grid-template-columns: 124px minmax(0, 1fr); padding: 6px 0; }
+  .vai li { padding: 7px 0; font-size: 13px; }
+  .form { gap: 12px; }
+}

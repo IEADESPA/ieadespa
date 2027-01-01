@@ -153,7 +153,7 @@ describe("as outras tabelas", () => {
   });
   test("a senha da pessoa e o PIN (login novo) são presos à matrícula: os da ficha que sai são APAGADOS, nunca passam para a que fica (nem travam a junção)", () => {
     expect(R.politicaDoConflito("SenhasPessoa")).toBe("DESCARTAR");
-    expect([...R.APAGAR_DA_QUE_SAI].sort()).toEqual(["AcessosPorEmail", "MembroPins", "SenhasPessoa"]);
+    expect([...R.APAGAR_DA_QUE_SAI].sort()).toEqual(["AcessosPorEmail", "ApagamentoDoRol", "MembroPins", "SenhasPessoa"]);   // a fila do apagamento se refaz sozinha na ficha que fica
     expect(R.rotuloDaTabela("SenhasPessoa")).toBe("senha de acesso");
   });
   test("a prévia: só os nomes conhecidos; o resto (disciplina, proteção, cuidado pastoral) em \"outros registros\"", () => {

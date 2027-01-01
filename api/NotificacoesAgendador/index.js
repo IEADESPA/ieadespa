@@ -14,6 +14,7 @@ const { anonimizarIpsVencidos } = require("../shared/voluntariadoDb");
 const setoresTecnicosDb = require("../shared/setoresTecnicosDb");
 const mmDb = require("../shared/ministerioMenoresDb");
 const menoresConsentimentoDb = require("../shared/menoresConsentimentoDb");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
 
 module.exports = async function (context, req) {
   if (!exigirSegredoRotina(req, context)) return;
@@ -83,6 +84,15 @@ module.exports = async function (context, req) {
   } catch (e) {
     context.log.error("[AFM] falha na rotina diária:", e.message);
     afmRotina = { falhas: ["rotina"] };
+  }
+  // r29-guardado — quem saiu do rol: a carta vence, e a ficha é apagada em duas levas (30 dias e 1 ano). Também ANTES dos avisos; o que passar do tempo fica para amanhã.
+  let apagamentoSaida = null;
+  try {
+    apagamentoSaida = await require("../shared/apagamentoSaida").rotinaDiaria(pool, { hoje: hojeBrasilia() });
+    context.log(`[SAIDA] apagamento: ${JSON.stringify({ ...apagamentoSaida, falhas: undefined })}${apagamentoSaida.falhas.length ? ` — FALHOU: ${apagamentoSaida.falhas.join(", ")}` : ""}`);
+  } catch (e) {
+    context.log.error("[SAIDA] falha no apagamento de quem saiu:", e.message);
+    apagamentoSaida = { falhas: ["rotina"] };
   }
   // Trava 7-C: as retenções e o apagamento da saúde sem consentimento rodam ANTES dos avisos — o motor manda e-mail e, num dia de muitos avisos, a rodada podia passar do
   // tempo da função antes de chegar aqui (o dado vencido ficava mais um dia).
@@ -163,9 +173,11 @@ module.exports = async function (context, req) {
   const falhaIdentidade = (identidade && identidade.falhas.length > 0) || falhas.some((k) => String(k).startsWith("IDENTIDADE_")) || !!(enquetesAgendadas && enquetesAgendadas.falhas);
   // (v8.1) E a apuração das 3 faltas da CLI e da AFM: é sanção (exclusão da Câmara, licença para oficiar) e não pode parar sem ninguém saber.
   const falhaAFM = (afmRotina && afmRotina.falhas.length > 0) || falhas.some((k) => String(k).startsWith("CLI_") || String(k).startsWith("AFM_"));
+  // (r29-guardado) E o apagamento de quem saiu do rol: é prazo prometido à pessoa e à lei.
+  const falhou = falhaMenores || falhaCuidado || falhaIdentidade || falhaAFM || apagamentoSaida.falhas.length > 0;
   context.res = {
-    status: falhaMenores || falhaCuidado || falhaIdentidade || falhaAFM ? 500 : 200,
+    status: falhou ? 500 : 200,
     headers: { "Content-Type": "application/json" },
-    body: { sucesso: !falhaMenores && !falhaCuidado && !falhaIdentidade && !falhaAFM, criadas, emailsEnviados, retencaoVoluntariado, retencaoSetores, retencaoMenores, retencaoConsentimentos, retencaoCheckin, retencaoAnotadas, retiradaMenores, retiradaFalhou, cuidado, comunicacao, identidade, enquetesAgendadas, criseSeguranca, afm: afmRotina, detectoresComFalha: falhas },
+    body: { sucesso: !falhou, criadas, emailsEnviados, retencaoVoluntariado, retencaoSetores, retencaoMenores, retencaoConsentimentos, retencaoCheckin, retencaoAnotadas, retiradaMenores, retiradaFalhou, cuidado, comunicacao, identidade, enquetesAgendadas, criseSeguranca, afm: afmRotina, apagamentoSaida, detectoresComFalha: falhas },
   };
 };

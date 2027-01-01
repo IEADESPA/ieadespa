@@ -8,10 +8,8 @@
 //
 // #118 (04/12/2026): a Carta de Mudança NÃO sai mais por aqui. Os dois passos (SOLICITADA e a confirmação com a declaração de ciência) ficavam esperando o
 // "processar" de 30 dias da GestaoCartas, que só a tela antiga "Cartas" da secretaria acionava — e ela saiu do menu: o pedido ficava "confirmado" sem chegar a
-// ninguém (achado T41 da conferência #106). Pedir ou confirmar a MUDANCA aqui é recusado, sem gravar nada, com a frase de hoje: a carta de mudança nova é a
-// saída do rol da #78 (rodadas 29 e 31), que ainda não está no ar. É o pedaço da fatia 1 da #78 (ramo v10-membros-svelte, c2f60fa8) que serve sem ela; lá a
-// frase aponta a porta nova. As cartas antigas já confirmadas seguem para o "processar" como antes. Com a MUDANCA fora, a confirmação (confirmar=true) não
-// tem mais o que confirmar: a Recomendação sai na hora.
+// ninguém (achado T41 da conferência #106). Pedir ou confirmar a MUDANCA aqui é recusado, sem gravar nada: a carta de mudança é a saída do rol, que sai na
+// hora pela porta nova (MinhaSaida, "Pedir a minha carta" na Minha vida; #78). As cartas antigas já confirmadas seguem para o "processar" como antes.
 //
 // #226 (22/12/2026): o Atestado de Trânsito Supletivo também não é pedido por aqui: quem emite é o CEI (Reg. Art. 131, § 2º, III). Os já emitidos continuam
 // na lista do GET, no histórico e no PDF (CartaPdf).
@@ -35,7 +33,7 @@ const { somarDias } = require("../shared/calendario");
 
 // os tipos que não saem pelo aplicativo: a frase da recusa
 const FORA_DO_APLICATIVO = {
-  MUDANCA: "A carta de mudança ainda não sai pelo aplicativo. Por enquanto, fale com a secretaria da sua congregação.",
+  MUDANCA: "A carta de mudança sai na hora, em “Pedir a minha carta”, na Minha vida.",
   ATESTADO_SUPLETIVO: "O Atestado de Trânsito Supletivo não sai pelo aplicativo: quem emite é o Conselho de Ética e Integridade (CEI). Fale com a secretaria da sua congregação."
 };
 const TIPOS = ["RECOMENDACAO", ...Object.keys(FORA_DO_APLICATIVO)];
@@ -87,7 +85,7 @@ module.exports = async function (context, req) {
     context.res = { status: 400, body: { sucesso: false, mensagem: "Informe o tipo válido (RECOMENDACAO)." } };
     return;
   }
-  // a carta de mudança (a nova vem com a #78) e o atestado (é do CEI) não são pedidos nem confirmados aqui
+  // a carta de mudança (a porta é a MinhaSaida, #78) e o atestado (é do CEI) não são pedidos nem confirmados aqui
   if (tipo !== "RECOMENDACAO") {
     context.res = { status: 200, body: { sucesso: false, mensagem: FORA_DO_APLICATIVO[tipo] } };
     return;

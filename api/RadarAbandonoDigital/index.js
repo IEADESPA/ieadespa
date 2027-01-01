@@ -23,7 +23,7 @@ module.exports = async function (context, req) {
     LEFT JOIN ExtensoesTenda ex ON ex.ExtensaoId = m.ExtensaoId
     WHERE NOT EXISTS (
       SELECT 1 FROM ProcedimentosAbandono pa
-      WHERE pa.MembroId = m.MembroId AND pa.Tipo = 'DIGITAL' AND pa.Status IN ('NOTIFICADO', 'HOMOLOGADO')
+      WHERE pa.MembroId = m.MembroId AND pa.Tipo = 'DIGITAL' AND pa.Status IN ('NOTIFICADO', 'CONFERIDO', 'HOMOLOGADO')
     )
   `);
 

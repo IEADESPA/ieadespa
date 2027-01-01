@@ -13,6 +13,11 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
 - `prova-tabelas-celular.js`: as tabelas das telas antigas no celular (#305). Lê do código todas as `.tabela-frequencia`, desenha cada
   uma e confere que ela rola de lado, que a última coluna aparece e que a página não rola; nas cadeiras dos Órgãos e nas 6 tabelas
   do Território (as telas de verdade), com o toque do dedo. A 1280 px, `SALVAR=<arquivo>` grava as medidas de uma versão e `COMPARAR=<arquivo>` confere as da outra.
+- `prova-alcance-telas.js` e `alcance.js`: o alcance das tabelas em **todas** as telas (#305), no CI a cada mudança (trabalho `tabelas` de
+  `.github/workflows/sistema-testes-tela.yml`). A 360 px, como Geral e com a API simulada, abre cada tela da casca e cada item dos menus novos e
+  aperta cada botão uma vez; depois de cada passo, mede todas as tabelas. Reprova a coluna ou o botão que o dedo não alcança e a tela que anda para
+  o lado. Não há lista de telas: tela ou tabela nova entra sozinha. `TELAS=reunioes,orgaos` roda só essas; `APP=<outra pasta app>`, outra versão.
+  Não vê o que só aparece com dados reais nem as telas novas além do primeiro passo: essas são das provas de cada módulo.
 
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
 

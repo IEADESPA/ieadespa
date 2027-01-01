@@ -6,6 +6,8 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **Imóveis no celular (#305):** em Finanças, a tela **Imóveis** não anda mais para o lado no telefone. Todas as outras telas foram abertas e
+  conferidas na largura do celular: nenhuma tabela esconde coluna nem botão. No computador nada muda.
 - **O acesso chega pelo e-mail, e a pessoa cria a senha dela (#356):** quem ainda não tem senha recebe um e-mail com a matrícula e o botão
   **Criar a minha senha**. Ninguém mais precisa ditar senha provisória. Na ficha, em **Senha para entrar**, o botão é **Enviar o acesso por
   e-mail**; se a ficha não tem e-mail, dá para cadastrar ali mesmo. Em **Pessoas**, **Enviar o acesso** manda a até 50 de uma vez e diz quem

@@ -10,6 +10,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { respostasDoPainel } = require("../front-financeiro/dados-painel.js");
 
 const CSP_FINAL = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://ieadespaarmazenamento.blob.core.windows.net; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -31,6 +32,9 @@ function normalizarCorpo(bruto, origem) {
 
 const LOGIN_GERAL = (permissoes) => ({ sucesso: true, token: "tok-geral-simulado", nome: "Líder Geral Teste", permissoes, nivel: "GLOBAL", escopo: "TODAS", geral: true, termosPendentes: [] });
 const LOGIN_MEMBRO = { sucesso: true, token: "tok-membro-simulado", nome: "Membro Teste", permissoes: [], nivel: null, escopo: null, geral: false, termosPendentes: [] };
+
+// as leituras do Painel de Finanças, com os dados da prova dele: no registro "universal" o mês vem como número, e a tela espera "2027-01-01"
+const DO_PAINEL = respostasDoPainel("geral", "meio");
 
 // o formato de sugerirPedidoDaTurma (api/shared/ebdRevistas.js)
 const SUGESTAO_DE_PEDIDO = { sucesso: true, matriculados: 12, professores: 2, faixaEtaria: "Adultos", pedidoExistenteId: 101, avisos: ["Aviso de teste."],
@@ -67,6 +71,7 @@ function respostaApi(metodo, r, bruto, permissoes) {
   // a tela guarda os itens em JSON num campo. Com o registro "universal" (listas dentro de listas, cada uma com todos os campos do front) esse JSON tem
   // centenas de MB e a página trava até estourar o protocolTimeout: era a causa do "Runtime.callFunctionOn timed out" na EBD (01/01/2027)
   if (r === "/api/ebd-revistas/pedidos/sugestao") return { corpo: SUGESTAO_DE_PEDIDO };
+  if (metodo === "GET" && DO_PAINEL[r]) return DO_PAINEL[r];
   if (r.startsWith("/api/verificacao-certificado/")) return { corpo: respostaVerificacao(decodeURIComponent(r.split("/").pop())) };
   return { corpo: { sucesso: true }, universal: true };
 }

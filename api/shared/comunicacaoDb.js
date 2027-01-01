@@ -707,7 +707,8 @@ async function cotaDeEmailsDosAvisos(pool) {
   const porHora = await lerPrazoDias(pool, "COMUNICACAO_EMAILS_POR_HORA", 60);
   const usados = contagem(await pool.request().query(`SELECT
     (SELECT COUNT(*) FROM ComunicacaoEntregas WHERE Canal = 'EMAIL' AND Situacao IN ('ACEITO', 'ENVIANDO') AND AtualizadoEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME()))
-    + (SELECT COUNT(*) FROM Notificacoes WHERE EnviadaEmail = 1 AND EnviadaEmailEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME())) AS n`));
+    + (SELECT COUNT(*) FROM Notificacoes WHERE EnviadaEmail = 1 AND EnviadaEmailEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME()))
+    + (SELECT COUNT(*) FROM AcessosPorEmail WHERE EnviadoEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME())) AS n`));
   return Math.max(0, Math.min(porRodada, porHora - usados));
 }
 
@@ -777,7 +778,8 @@ async function processarFila(pool, { deps = {}, orcamentoMs = 20000, segredo = n
     if (await obterTrava(() => new sql.Request(t), "comunicacao-fila-email", 5000)) {
       const h = (await new sql.Request(t).query(`SELECT
         (SELECT COUNT(*) FROM ComunicacaoEntregas WHERE Canal = 'EMAIL' AND Situacao IN ('ACEITO', 'ENVIANDO') AND AtualizadoEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME()))
-        + (SELECT COUNT(*) FROM Notificacoes WHERE EnviadaEmail = 1 AND EnviadaEmailEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME())) AS n,
+        + (SELECT COUNT(*) FROM Notificacoes WHERE EnviadaEmail = 1 AND EnviadaEmailEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME()))
+        + (SELECT COUNT(*) FROM AcessosPorEmail WHERE EnviadoEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME())) AS n,
         (SELECT COUNT(*) FROM ComunicacaoEntregas x JOIN ComunicacaoEnvios v ON v.EnvioId = x.EnvioId WHERE x.Canal = 'EMAIL' AND x.Situacao IN ('ACEITO', 'ENVIANDO')
            AND x.AtualizadoEm >= DATEADD(MINUTE, -60, SYSUTCDATETIME()) AND ${COM_SISTEMA("v.Categoria")}) AS sistema,
         CASE WHEN EXISTS (SELECT 1 FROM ComunicacaoEntregas x JOIN ComunicacaoEnvios v ON v.EnvioId = x.EnvioId WHERE x.Canal = 'EMAIL' AND x.Situacao = 'PENDENTE' AND v.Categoria = 'CONVOCACAO')

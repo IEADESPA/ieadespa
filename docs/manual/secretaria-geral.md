@@ -3,6 +3,9 @@
 Para a Secretaria Geral, no módulo **Membros** (os meses do batismo ficam em **Vida Eclesiástica**). Ele fala só do que é próprio da Geral; o resto da rotina está no
 [manual da secretaria da congregação](secretaria-da-congregacao.md). Os nomes e números dos exemplos são de mentira.
 
+Para imprimir, há a [folha da Secretaria Geral](folha-secretaria-geral.md). Para treinar as pessoas, o [roteiro do
+treinamento](treinamento-roteiro.md).
+
 ## Fichas repetidas: o aviso no sino e o desfazer
 
 - **O aviso no sino:** quando uma secretaria junta duas fichas e uma delas tinha um registro que só a Geral vê, chega

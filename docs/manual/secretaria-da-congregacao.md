@@ -4,6 +4,8 @@ Para a secretária ou o secretário de uma congregação, no módulo **Membros**
 congregações começam a usar no lançamento, em 01/01/2027. O manual fala só do que já está
 construído; o que ainda não está no sistema aparece como "ainda não". Os nomes e a senha dos exemplos são de mentira.
 
+Para imprimir, há a [folha da secretaria](folha-secretaria.md).
+
 Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../processos/POP-cadastro-de-pessoa.md) e
 [senha provisória](../processos/POP-senha-provisoria.md).
 
@@ -72,10 +74,9 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
 
 ## 3. Cadastrar pessoa nova
 
-**Até a importação do sistema pago (30/12/2026)**, o cadastro mostra no alto que as matrículas novas só começam depois
-dela e não salva. Quem já está no sistema pago chega pela importação.
+Quem estava no sistema pago já chegou pela importação, feita em 31/12/2026: procure em **Pessoas** antes de cadastrar.
 
-Depois da importação, em **Membros › Cadastrar**, são 5 etapas: **Dados pessoais, Família, Contato, Na igreja e
+Em **Membros › Cadastrar**, são 5 etapas: **Dados pessoais, Família, Contato, Na igreja e
 Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você preenche.
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
@@ -88,13 +89,18 @@ Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você
 - Toque em **Salvar o cadastro**: a matrícula aparece na hora. Depois, **Abrir a ficha** ou **Cadastrar outra pessoa**.
 
 **Cadastro rápido e Fila de cadastros.** Em **Membros › Fila de cadastros**, o **Cadastro rápido** pede só o essencial
-(nome, nascimento, CPF, e-mail, celular, congregação e a autorização para a Igreja guardar os dados). Quem chega com o
-mínimo e não parece com ninguém entra sozinho no rol, com a matrícula na hora. Quem tem pendência fica na fila: abra o
-cartão, complete e toque em **Completar e aceitar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é
-dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
+(nome, nascimento, CPF, e-mail, celular, congregação e a autorização para a Igreja guardar os dados). O
+cadastro rápido vai sempre para a fila (**Enviar para a fila**), sem matrícula: abra o cartão, confira, complete o que
+falta e toque em **Completar e aceitar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
-**Quem vem pelo site** ("Quero me cadastrar", quando estiver aberto) sempre espera você conferir e aceitar.
+**Quem vem pelo site** ("Quero me cadastrar", aberto desde 01/01/2027) sempre espera você conferir e aceitar. Ninguém entra sem o seu
+aceite, e o sistema não avisa: olhe a fila **todos os dias nas primeiras semanas**.
+
+1. Toque no cartão da pessoa e confira os dados com ela, ou com quem a conhece.
+2. É menor de 18 anos? Fale antes com o responsável e marque **O responsável pela criança consentiu.**
+3. Toque em **Aceitar** (ou em **Completar e aceitar**, se faltava algum dado).
+4. Anote a matrícula que aparece e passe à pessoa.
 
 - **A marca "conferir com atenção"** quer dizer que o site não conseguiu confirmar o envio. Pode ser só um celular antigo. Antes de aceitar, fale com a
   pessoa ou com quem a conhece. Quem não tem a marca também precisa ser conferido.
@@ -109,7 +115,7 @@ completa.
 
 ## 4. Completar o arrolamento (depois da importação)
 
-Algumas fichas do sistema pago já chegam completas, com a situação, a data e a forma de entrada. As outras chegam sem isso. No **Painel**, o cartão
+Algumas fichas do sistema pago já chegam completas, com a situação, a data e a forma de entrada. As outras chegam sem isso. No **Painel executivo**, o cartão
 **Arrolamento a completar** mostra quantas faltam; até completar, a pessoa não vota.
 
 1. Toque na primeira ficha da lista.

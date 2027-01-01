@@ -6,6 +6,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **Material do treinamento (#94):** um [roteiro](docs/manual/treinamento-roteiro.md) para quem treina e uma folha de frente e verso para cada
+  papel: Presidente e vices, Secretaria Geral, Tesouraria Geral, pastor de área, dirigente, secretaria e tesouraria da congregação. A folha de
+  entrar pela primeira vez tem duas versões: com o e-mail e com a senha provisória. Os manuais foram acertados com as telas de hoje.
 - **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
   não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
   dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.

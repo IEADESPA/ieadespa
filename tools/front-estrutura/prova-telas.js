@@ -585,7 +585,7 @@ async function cargosDaGeral(largura) {
   s = await preencher();
   ok(await noTitular(s, "líder geral da UMADESPA"), `${rot}: abre "Preencher o cargo" do líder geral da UMADESPA e escolhe a pessoa`);
   t = limpo(await textoDaPosse(s.page));
-  ok(t.includes("Líder geral da UMADESPA") && t.includes("O cargo leva os relatórios do departamento, na igreja toda") && t.includes("a chave do aparelho") && !t.includes("cadeira") && !t.includes("termo de posse"),
+  ok(t.includes("Líder geral da UMADESPA") && t.includes("O cargo leva os relatórios do departamento, na igreja toda") && !t.includes("chave do aparelho") && !t.includes("cadeira") && !t.includes("termo de posse"),
     `${rot}: o líder geral leva os relatórios do departamento, sem cadeira nem termo de posse`, t.slice(-700));
   const cLider = await cortes(s.page);
   ok(!cLider.length, `${rot}: nada cortado no líder geral`, cLider);

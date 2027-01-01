@@ -378,6 +378,7 @@ async function provarFechada(disp) {
   await foto("lista");
   ok(await s.page.evaluate(() => { const o = [...document.querySelectorAll("section.resolver [role=option], section.resolver li button")].find((x) => x.innerText.includes("Peniel Teste")); if (o) (o.querySelector("button") || o).click(); return !!o; }), `${rot}: a lista tem as congregações abertas`);
   await calmo(s.page);
+  ok(!(await painel()).includes(MSG.CONGREGACAO_FECHADA), `${rot}: escolhida a congregação, o recado some`, await painel());
   await foto("escolhida");
   ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${rot}: a página não rola para o lado`);
   await clicarTexto(s.page, "Completar e aceitar", "section.resolver");

@@ -299,7 +299,7 @@
       {#if aberto.podeResolver !== false}
         <div class="r-campos">
           {#if tem("CONGREGACAO_FECHADA")}
-            <Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={comp.congregacaoId || null} opcoes={abertas.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome) }))} onescolher={(v) => (comp.congregacaoId = v ?? 0)} />
+            <Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={comp.congregacaoId || null} opcoes={abertas.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome) }))} onescolher={(v) => { comp.congregacaoId = v ?? 0; erroResolver = ""; }} />
             {#if falhasCatalogo.destinos}<p class="erro" role="alert">{falhasCatalogo.destinos}</p>{/if}
           {/if}
           {#if tem("FALTA_NOME")}<Campo rotulo="Nome completo" valor={comp.nome} oninput={(v) => (comp.nome = v)} />{/if}

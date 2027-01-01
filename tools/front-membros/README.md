@@ -15,7 +15,7 @@ gravado; o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e
 - Nenhum erro de script da fila em diante.
 
 **`SO=fechada`** (#370): só o cadastro de uma congregação que fechou: o campo para a Geral escolher outra, o recado e o pedido que sai. Referência:
-**21/21**.
+**24/24**.
 
 ## O `prova-celular.js` (o Membros no celular, issue #163)
 

@@ -99,3 +99,51 @@ describe("quem autorizou não anota o pagamento da mesma despesa (a regra dele d
     expect(mockPedidos[0]).toMatch(/SELECT[^;]*d\.PresidentePor[^;]*FROM FinDespesas d WITH \(UPDLOCK, HOLDLOCK\)/);
   });
 });
+
+describe("a nota antes de pagar a comum (#354)", () => {
+  const TESOUREIRA = 60001;
+  const comum = (nota) => ({ DespesaId: 7, CongregacaoId: 2, Congregacao: "Vila Nova", Situacao: "ACEITA", Jeito: "COMUM", Valor: 480, QuemPaga: "GERAL",
+    Tipo: "Luz", PresidentePor: null, Mes: new Date("2027-02-01"), NotaNome: nota });
+  const pool = (linha) => ({ request: () => ({ input() { return this; }, async query(texto) { return { recordset: /DB_NAME/.test(texto) ? [{ Banco: "x" }] : [linha] }; } }) });
+  const FOTO = { buffer: Buffer.from("x"), tipo: "image/jpeg" };
+  let armazem;
+  const pagar = (p, o = {}) => db.pagar(p, { id: 7, dados: { dia: "2027-02-10", de: "CONTA_GERAL" }, por: TESOUREIRA, guardar: armazem.comprovante, guardarNota: armazem.nota, apagar: armazem.apagar, ...o });
+  const gravou = (rx) => mockPedidos.some((t) => rx.test(t));
+  const PAGA = /UPDATE FinDespesas SET Situacao = N'PAGA'/, NOTA = /UPDATE FinDespesas SET NotaNome = @nn/;
+  let livros;
+  beforeAll(() => jest.useFakeTimers({ now: new Date("2027-02-16T15:00:00Z") }));
+  afterAll(() => jest.useRealTimers());
+  beforeEach(() => {
+    armazem = { comprovante: jest.fn(async () => "dsc-1"), nota: jest.fn(async () => "dsn-1"), apagar: jest.fn(async () => {}) };
+    livros = jest.spyOn(require("../finSaldosDb"), "livros").mockResolvedValue(new Map([[2, { abertura: null, pix: [{ dia: "2027-02-01", valor: 290000, n: 1 }], entregas: [], partes: [] }]]));
+  });
+  afterEach(() => livros.mockRestore());
+
+  test("sem a nota: recusada antes de subir o comprovante e de abrir a transação", async () => {
+    const r = await pagar(pool(comum(null)), { comprovante: FOTO, arquivo: "pix.jpg" });
+    expect(r).toMatchObject({ sucesso: false });
+    expect(r.mensagem).toMatch(/^Falta a nota:/);
+    expect(armazem.comprovante).not.toHaveBeenCalled();
+    expect(mockTransacoes).toHaveLength(0);
+  });
+  test("a nota anexada no pagamento fica guardada com ele, na mesma transação", async () => {
+    mockLinhas = [comum(null)];
+    const r = await pagar(pool(comum(null)), { nota: FOTO, notaArquivo: "boleto.jpg", comprovante: FOTO, arquivo: "pix.jpg" });
+    expect(r).toMatchObject({ sucesso: true, situacao: "PAGA", caixa: 242000 });
+    expect(gravou(NOTA) && gravou(PAGA)).toBe(true);
+    expect(mockTransacoes).toHaveLength(1);
+    expect(armazem.apagar).not.toHaveBeenCalled();
+  });
+  test("a que já tem a nota: paga como sempre", async () => {
+    mockLinhas = [comum("dsn-0")];
+    expect(await pagar(pool(comum("dsn-0")))).toMatchObject({ sucesso: true });
+    expect(gravou(NOTA)).toBe(false);
+  });
+  test("a congregação anexou no mesmo instante: a nota dela fica, nada é pago sem a Geral ver, e os dois arquivos somem", async () => {
+    mockLinhas = [comum("dsn-0")];
+    const r = await pagar(pool(comum(null)), { nota: FOTO, notaArquivo: "boleto.jpg", comprovante: FOTO, arquivo: "pix.jpg" });
+    expect(r).toMatchObject({ sucesso: false, conflito: true, mensagem: "A congregação acabou de anexar a nota desta despesa: confira a nota e anote o pagamento de novo." });
+    expect(gravou(NOTA) || gravou(PAGA)).toBe(false);
+    expect(armazem.apagar.mock.calls.map((x) => x[0]).sort()).toEqual(["dsc-1", "dsn-1"]);
+  });
+});

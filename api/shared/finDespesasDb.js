@@ -42,6 +42,7 @@ const MSG = Object.freeze({
   NAO_REPETE: "Esta despesa não repete todo mês.",
   JA_TIRADA: "A repetição desta despesa já foi tirada.",
   NOTA_JA: "A nota desta despesa já foi anexada.",
+  NOTA_AGORA: "A congregação acabou de anexar a nota desta despesa: confira a nota e anote o pagamento de novo.",
   TIPO_JA_DESLIGADO: "Este tipo já está desligado.",
   TIPO_JA_LIGADO: "Este tipo já está ligado."
 });
@@ -373,6 +374,14 @@ async function naoHouve(pool, usuario, { serieId, por }) {
   });
 }
 
+/** guarda a nota na despesa (já travada e sem nota), na transação */
+async function gravarNota(pedir, t, { id, blob, nota, nomeArquivo, por }) {
+  await pedir().input("id", sql.Int, id).input("nn", sql.NVarChar(60), blob).input("nt", sql.NVarChar(40), nota.tipo).input("na", sql.NVarChar(120), nomeArquivo)
+    .input("por", sql.Int, por).query(`
+      UPDATE FinDespesas SET NotaNome = @nn, NotaTipo = @nt, NotaArquivo = @na, NotaPor = @por, NotaEm = SYSUTCDATETIME() WHERE DespesaId = @id AND NotaNome IS NULL`);
+  await auditar(t, por, id, "FIN_DESPESA_NOTA", null, { arquivo: nomeArquivo });
+}
+
 /** anexar a nota que chegou depois: confere antes de subir (o que não existe, fora do escopo ou encerrado não sobe nada) e de novo na transação */
 async function anexarNota(pool, usuario, { id, nota, arquivo: nomeArquivo, por, guardar, apagar }) {
   const recusa = (x) => {
@@ -386,10 +395,7 @@ async function anexarNota(pool, usuario, { id, nota, arquivo: nomeArquivo, por, 
   return comArquivo(nota, guardar, apagar, (blob) => emTransacao(pool, async (pedir, t) => {
     const r = recusa(await despesaTravada(pedir, usuario, id));
     if (r) return r;
-    await pedir().input("id", sql.Int, id).input("nn", sql.NVarChar(60), blob).input("nt", sql.NVarChar(40), nota.tipo).input("na", sql.NVarChar(120), nomeArquivo)
-      .input("por", sql.Int, por).query(`
-        UPDATE FinDespesas SET NotaNome = @nn, NotaTipo = @nt, NotaArquivo = @na, NotaPor = @por, NotaEm = SYSUTCDATETIME() WHERE DespesaId = @id AND NotaNome IS NULL`);
-    await auditar(t, por, id, "FIN_DESPESA_NOTA", null, { arquivo: nomeArquivo });
+    await gravarNota(pedir, t, { id, blob, nota, nomeArquivo, por });
     return { sucesso: true, mensagem: "Nota guardada: a despesa saiu de “falta a nota”." };
   }));
 }
@@ -477,19 +483,23 @@ async function naoAutorizar(pool, { id, dados, por }) {
 
 /** pagar (o boleto) ou repor (a congregação já pagou): a comum só com o caixa com saldo, e paga a conta inteira (o caixa pode ficar negativo, a
  *  recompor); a fixa não passa por ele: sai do repasse, antes de dividir (#217). Quem autorizou a despesa não anota o pagamento dela (22/12/2026):
- *  conferido antes e na transação. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota */
-async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeArquivo = null, guardar, apagar }) {
+ *  conferido antes e na transação. O dia não cai num mês fechado pelo Conselho Fiscal. comprovante: opcional, já conferido pela rota. nota (#354): a que
+ *  faltava, anexada pela Geral; a comum sem nota nenhuma não se paga, e a nota que a congregação já anexou não é trocada */
+async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeArquivo = null, nota = null, notaArquivo = null, guardar, guardarNota, apagar }) {
   const hoje = hojeBrasilia();
   const v = regra.validarPagamento(dados, { hoje, homologacao: await ambiente.ehHomologacao(pool) });
   if (!v.ok) return { sucesso: false, mensagem: v.mensagem };
   const recusa = (x) => {
     if (!x) return NAO_EXISTE;
     const p = regra.podePagar({ situacao: x.Situacao, autorizadaPor: x.PresidentePor == null ? null : Number(x.PresidentePor), por });
-    return p.ok ? null : { sucesso: false, conflito: true, mensagem: p.mensagem };
+    if (!p.ok) return { sucesso: false, conflito: true, mensagem: p.mensagem };
+    if (nota && x.NotaNome) return { sucesso: false, conflito: true, mensagem: MSG.NOTA_AGORA };
+    const n = regra.notaPermite({ jeito: x.Jeito, quemPaga: x.QuemPaga, temNota: !!(nota || x.NotaNome) });
+    return n.ok ? null : { sucesso: false, mensagem: n.mensagem };
   };
   const antes = recusa(await despesaTravada(() => pool.request(), null, id));
   if (antes) return antes;
-  return comArquivo(comprovante, guardar, apagar, (blob) => emTransacao(pool, async (pedir, t) => {
+  return comArquivo(nota, guardarNota, apagar, (blobNota) => comArquivo(comprovante, guardar, apagar, (blob) => emTransacao(pool, async (pedir, t) => {
     if (!(await trava.pegarTravaDoFechamento(pedir))) return { sucesso: false, conflito: true, mensagem: trava.OCUPADO };
     const x = await despesaTravada(pedir, null, id);
     const r = recusa(x);
@@ -518,6 +528,7 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
       const pode = regra.especiePermite({ especie: await caixaDb.especieNoCaixa(pedir), valor });
       if (!pode.ok) return { sucesso: false, mensagem: pode.mensagem };
     }
+    if (blobNota) await gravarNota(pedir, t, { id, blob: blobNota, nota, nomeArquivo: notaArquivo, por });
     await pedir().input("id", sql.Int, id).input("por", sql.Int, por).input("dia", sql.Date, v.dia).input("de", sql.NVarChar(12), v.de).input("mes", sql.Date, mes)
       .input("cn", sql.NVarChar(60), blob).input("ct", sql.NVarChar(40), blob ? comprovante.tipo : null).input("ca", sql.NVarChar(120), blob ? nomeArquivo : null)
       .query(`
@@ -533,7 +544,7 @@ async function pagar(pool, { id, dados, por, comprovante = null, arquivo: nomeAr
     const caixaMsg = !conta ? `${passou} A fixa sai do próximo repasse da congregação, antes de dividir.`
       : ` O caixa de ${x.Congregacao} ficou em ${reais(conta.depois)}${conta.aRecompor ? ", a recompor com o que entrar" : ""}.`;
     return { sucesso: true, situacao: "PAGA", caixa: conta ? conta.depois : null, aRecompor: conta ? conta.aRecompor : 0, mensagem: `${feito}${caixaMsg}` };
-  }));
+  })));
 }
 
 // ---------------------------------------------------------------- os tipos (a Geral mantém) e o valor do Presidente (só ele muda) ----------------------------------------------------------------

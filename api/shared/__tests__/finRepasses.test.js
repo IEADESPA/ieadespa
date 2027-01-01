@@ -150,6 +150,18 @@ describe("mandar o repasse (a tesouraria da congregação)", () => {
   ])("%p → %p", (d, mensagem) => expect(r.validarMandar(d, { comEla: 193000, congregacao: "Vila Nova" })).toEqual({ ok: false, mensagem }));
 });
 
+describe("#354: o que ficou com a congregação antes pode ir, mas a recusa só fala do que falta entregar (nada do acumulado)", () => {
+  const x = { comEla: 120000, teto: 590000, congregacao: "Vila Nova" };
+  test("levar e entregar a mais, do que tinha ficado", () => {
+    expect(r.validarMandar({ vaiLevar: "5.900,00", ultimo: false }, x)).toEqual({ ok: true, vaiLevar: 590000, ultimo: false });
+    expect(r.validarAceitar({ entregue: "1.500,00" }, x)).toEqual({ ok: true, entregue: 150000 });
+  });
+  test("acima de tudo o que já foi lançado: a recusa", () => {
+    expect(r.validarMandar({ vaiLevar: "5.900,01", ultimo: false }, x)).toEqual({ ok: false, mensagem: "Em espécie, Vila Nova tem R$ 1.200,00 para levar: confira o valor." });
+    expect(r.validarAceitar({ entregue: "5.900,01" }, x)).toEqual({ ok: false, mensagem: "Vila Nova tem R$ 1.200,00 em espécie para entregar: confira o valor contado." });
+  });
+});
+
 describe("aceitar (a Tesouraria Geral conta a espécie na hora)", () => {
   test("o contado", () => {
     expect(r.validarAceitar({ entregue: "1.110,00" }, { comEla: 152000, congregacao: "Vila Nova" })).toEqual({ ok: true, entregue: 111000 });

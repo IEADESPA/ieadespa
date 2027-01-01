@@ -37,3 +37,15 @@ test("só as congregações do escopo: a condição vai na consulta; sem nenhuma
   expect((await area(vazio, { nivel: "AREA" })).congregacoes).toEqual([]);
   expect(vazio.consultas).toHaveLength(0);
 });
+
+test("#354: quanto ficou com ela nos repasses do mês (só informação) e quanto falta entregar, sem o acumulado", async () => {
+  condicaoSqlEscopoCongregacao.mockResolvedValue(null);
+  const linhas = [linha(1, "Betel", "2027-01-01", { Feitos: 1, Aceitos: 1, Recebido: 6300, Ficou: 2700 }), linha(1, "Betel", "2027-02-01"),
+    linha(2, "Sede", "2027-01-01", { Feitos: 2, Aceitos: 2, Recebido: 900, Ficou: -50 }), linha(2, "Sede", "2027-02-01")];
+  const pool = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }]);
+  const base = pool.request;
+  pool.request = () => { const p = base(); const q = p.query; return { input() { return this; }, async query(t) { const r = await q.call(p, t);
+    return r.recordsets ? r : { recordset: [{ CongregacaoId: 1, Especie: 20200, SemRecibo: 1200, Entregue: 14300 }, { CongregacaoId: 2, Especie: 900, SemRecibo: null, Entregue: 950 }] }; } }; };
+  const r = await area(pool, {});
+  expect(r.congregacoes.map((x) => [x.nome, x.recebidoNoMes, x.ficouNoMes, x.comEla])).toEqual([["Betel", 630000, 270000, 120000], ["Sede", 90000, 0, -5000]]);
+});

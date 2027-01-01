@@ -29,6 +29,7 @@ const RECUSADOS = [{ Tabela: "EstruturaAgendaPedidos", PedidoId: 50, PedidoPor: 
 let fila = [];
 function banco(q) {
   if (q === "OS RECUSADOS") return RECUSADOS;
+  if (/sp_getapplock/.test(q)) return [{ rc: 0 }];
   if (/INSERT INTO EstruturaAgendaPedidos/.test(q)) return [{ PedidoId: 50 }];
   if (/INSERT INTO EstruturaEnderecoPedidos/.test(q)) return [{ PedidoId: 60, Bairro: "Bairro Um" }];
   if (/INSERT INTO EstruturaMudancas|FROM EstruturaMudancas WITH/.test(q)) return [{ MudancaId: 70 }];

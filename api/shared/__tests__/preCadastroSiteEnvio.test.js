@@ -37,23 +37,30 @@ const ENVIO = "0123456789abcdef0123456789abcdef";
 const dados = { nome: "Maria Nova Teste", cpf: "52998224725", email: "maria@example.org", telefone: null, dataNascimento: "1990-05-10", sexo: "F", estadoCivil: "SOLTEIRO", congregacaoId: 2 };
 const opcoes = (extra = {}) => ({ envioId: ENVIO, consentimento: regras.CONSENTIMENTO, origemHash: "abcdef0123456789", porConexaoHora: 3, porConexaoDia: 400, totalHora: 200, tetoDia: 1500, ...extra });
 // o banco simulado: a trava concedida; o envio não existe; a contagem; a gravação devolve o id 501
-const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, daOrigemNoDia = 0, trava = 0 } = {}) => (texto) => {
+const banco = ({ envio = null, total = 0, daOrigem = 0, doDia = 0, daOrigemNoDia = 0, trava = 0, ativa = true } = {}) => (texto) => {
   if (/sp_getapplock/.test(texto)) return [{ rc: trava }];
   if (/WHERE EnvioId = @e/.test(texto)) return envio ? [envio] : [];
   if (/AS total/.test(texto)) return [{ total, daOrigem, doDia, daOrigemNoDia }];
+  if (/FROM Congregacoes WITH \(HOLDLOCK, ROWLOCK\)/.test(texto)) return [{ CongregacaoId: 2, Nome: "Vila Nova Teste", AreaId: 1, Ativa: ativa }];
   if (/INSERT INTO PreCadastros/.test(texto)) return [{ PreCadastroId: 501 }];
   return [];
 };
 const passos = () => mockLog.map((l) => (l.sql === "BEGIN" || l.sql === "COMMIT" || l.sql === "ROLLBACK" ? l.sql
-  : /sp_getapplock/.test(l.sql) ? "TRAVA" : /WHERE EnvioId = @e/.test(l.sql) ? "ENVIO?" : /AS total/.test(l.sql) ? "CONTA" : /INSERT INTO PreCadastros/.test(l.sql) ? "GRAVA" : "OUTRO"));
+  : /sp_getapplock/.test(l.sql) ? "TRAVA" : /WHERE EnvioId = @e/.test(l.sql) ? "ENVIO?" : /AS total/.test(l.sql) ? "CONTA" : /FROM Congregacoes WITH/.test(l.sql) ? "CONGREGAÇÃO" : /INSERT INTO PreCadastros/.test(l.sql) ? "GRAVA" : "OUTRO"));
 
 beforeEach(() => { mockLog = []; mockResponder = banco(); mockFalhar = null; mockDemora = () => 0; });
 
+test("#336: a congregação que fechou no meio: nada se grava", async () => {
+  mockResponder = banco({ ativa: false });
+  expect(await pdb.inserirDoSite(pool, dados, opcoes())).toEqual({ congregacaoInvalida: true });
+  expect(passos()).not.toContain("GRAVA");
+});
+
 describe("(b) a contagem e a gravação na mesma transação, depois da trava do formulário", () => {
-  test("a ordem: trava → o envio já existe? → conta → grava → confirma, tudo na MESMA transação", async () => {
+  test("a ordem: trava → o envio já existe? → conta → a congregação, travada → grava → confirma, tudo na MESMA transação", async () => {
     const r = await pdb.inserirDoSite(pool, dados, opcoes());
     expect(r).toEqual({ id: 501, repetido: false, avaliado: false, doDia: 1 });
-    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "COMMIT"]);
+    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "CONGREGAÇÃO", "GRAVA", "COMMIT"]);
     expect(new Set(mockLog.map((l) => l.tx)).size).toBe(1);
     const trava = mockLog.find((l) => /sp_getapplock/.test(l.sql));
     expect(trava.inputs.r).toBe("precad-site:limites");
@@ -142,6 +149,7 @@ describe("(c) o mesmo envio repetido não grava de novo", () => {
       if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
       if (/WHERE EnvioId = @e/.test(texto)) return gravou ? [{ PreCadastroId: 90, Situacao: "ACEITO", Pendencias: null }] : [];
       if (/AS total/.test(texto)) return [{ total: 0, daOrigem: 0, doDia: 0 }];
+      if (/FROM Congregacoes WITH/.test(texto)) return [{ CongregacaoId: 2, Nome: "Vila Nova Teste", AreaId: 1, Ativa: true }];
       return [];
     };
     mockFalhar = Object.assign((t) => /INSERT INTO PreCadastros/.test(t) && (gravou = true), {
@@ -352,7 +360,7 @@ describe("a GRAVAÇÃO do site com PRAZO (banco lento): o que não couber é des
     const t0 = Date.now();
     const r = await pdb.inserirDoSite(pool, dados, opcoes({ ate: t0 + 2000 }));
     expect(r).toEqual({ id: 501, repetido: false, avaliado: false, doDia: 1 });
-    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "COMMIT"]);
+    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "CONGREGAÇÃO", "GRAVA", "COMMIT"]);
     for (const l of mockLog.filter((x) => x.inputs)) { expect(l.limite).toBeGreaterThan(0); expect(l.limite).toBeLessThanOrEqual(2000); }
     expect(mockLog.find((l) => /sp_getapplock/.test(l.sql)).inputs.ms).toBeLessThanOrEqual(1950);
   });
@@ -363,11 +371,11 @@ describe("a GRAVAÇÃO do site com PRAZO (banco lento): o que não couber é des
   test("a gravação cortada pelo driver (ETIMEOUT) ou terminada fora do prazo: desfeita (sem COMMIT), PrazoEsgotado", async () => {
     mockFalhar = Object.assign((t) => /INSERT INTO PreCadastros/.test(t), { erro: () => Object.assign(new Error("Timeout: Request failed"), { code: "ETIMEOUT" }) });
     await expect(pdb.inserirDoSite(pool, dados, opcoes({ ate: Date.now() + 500 }))).rejects.toBeInstanceOf(PrazoEsgotado);
-    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "ROLLBACK"]);
+    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "CONGREGAÇÃO", "GRAVA", "ROLLBACK"]);
     mockLog = []; mockFalhar = null;
     mockDemora = (t) => (/INSERT INTO PreCadastros/.test(t) ? 200 : 0);
     await expect(pdb.inserirDoSite(pool, dados, opcoes({ ate: Date.now() + 120 }))).rejects.toBeInstanceOf(PrazoEsgotado);
-    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "GRAVA", "ROLLBACK"]);
+    expect(passos()).toEqual(["BEGIN", "TRAVA", "ENVIO?", "CONTA", "CONGREGAÇÃO", "GRAVA", "ROLLBACK"]);
   });
   test("a trava do formulário que não vem dentro do prazo: PrazoEsgotado; sem prazo, o erro comum de antes", async () => {
     mockResponder = banco({ trava: -1 });

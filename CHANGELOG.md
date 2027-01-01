@@ -22,6 +22,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   no repasse**.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
+- **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
+  liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
+  andamento, o fechamento espera ela terminar.
 
 ## 31/12/2026
 
@@ -29,6 +32,7 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa
   revisão. O acesso com data para acabar, o cargo que termina e a delegação continuam acabando no dia.
+
 - **Cadastro pelo site: reforço contra cadastros falsos (#338):** o "Quero me cadastrar" continua **fechado** e só abre com este reforço no
   ar. Quem se cadastra não vê nada de novo e não faz nada a mais. Há um limite de cadastros por dia, um para cada internet e um para
   o site todo: chegando perto do total, a Secretaria Geral recebe um aviso no sino; se passar, o site diz à pessoa o que fazer. Cada cadastro falso

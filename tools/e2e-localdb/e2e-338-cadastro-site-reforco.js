@@ -101,6 +101,19 @@ async function principal() {
   const st = [];
   for (const x of ruins) st.push((await noSite("POST", { ...pessoa(5), ...x })).status);
   ok(st.every((s) => s === 400) && !(await doCpf(5)), "o bilhete ou a conta que não vale: recusado, nada gravado", st);
+  // #336: a congregação que fecha enquanto o envio espera a vez de gravar. Outro processo segura a fila dos envios por 4 segundos e, no fim, fecha a
+  // congregação. A conferência de antes, fora da transação, via a congregação aberta e gravava na que já tinha fechado
+  const fecha = await escalar("INSERT INTO Congregacoes (Nome, AreaId) OUTPUT INSERTED.CongregacaoId VALUES (@n, @a)", { n: `Fecha Agora ${T}`, a: area });
+  const fechando = new Promise((fim) => spawn(process.execPath, ["-r", path.join(__dirname, "shim-mssql.js"), "-e",
+    `const L = require("./lib"); L.obterPool().then(() => L.q("BEGIN TRAN; EXEC sp_getapplock @Resource = N'precad-site:limites', @LockMode = 'Exclusive', @LockOwner = 'Transaction'; WAITFOR DELAY '00:00:04'; UPDATE Congregacoes SET Ativa = 0 WHERE CongregacaoId = ${fecha}; COMMIT")).then(() => L.shimEncerrar())`],
+  { cwd: __dirname, env: process.env, stdio: "ignore" }).on("exit", fim));
+  const presa = () => escalar("SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_database_id = DB_ID() AND request_mode = 'X' AND resource_type = 'APPLICATION' AND request_session_id <> @@SPID");
+  for (let i = 0; i < 100 && !(await presa()); i++) await new Promise((r) => setTimeout(r, 100));
+  const bf = bilhete(), inicio = Date.now(), rf = await noSite("POST", { ...pessoa(6), congregacaoId: String(fecha), bilhete: bf.texto, conta: contar(bf) }), esperou = Date.now() - inicio;
+  await fechando;
+  ok(rf.status === 400 && /congregação da lista/.test(rf.body.mensagem) && esperou > 500 && !(await doCpf(6)), "a congregação fecha enquanto o envio espera a vez: recusado, e nada se grava (#336)", [rf, esperou]);
+  const bg = bilhete(), rg = await noSite("POST", { ...pessoa(6), congregacaoId: String(fecha), bilhete: bg.texto, conta: contar(bg) });
+  ok(rg.status === 400 && !(await doCpf(6)), "e a já fechada também é recusada", rg);
   const fila = (await chamarRota("PreCadastros/index.js", { token: tok.vn(), query: { caixa: "fila", porPagina: "50" } })).body.itens;
   ok(fila.find((p) => p.nome === pessoa(1).nome).conferirAtencao === false && fila.find((p) => p.nome === pessoa(2).nome).conferirAtencao === true, "a fila da secretaria mostra a marca só em quem a tem");
 

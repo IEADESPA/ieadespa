@@ -55,6 +55,7 @@ const MONTE = { CongregacaoId: 7, Nome: "Monte Sião Teste", Numero: 12, AreaId:
 const VILA = { CongregacaoId: 8, Nome: "Vila Nova Teste", Numero: 13, AreaId: 1, AreaNome: "Área Um Teste", Ativa: true };
 function bancoDeMentira({ fila = [] } = {}) {
   return (texto) => {
+    if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
     if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\) WHERE CongregacaoId IN/.test(texto)) return [MONTE, VILA];
     if (/FROM Congregacoes c/.test(texto)) return [MONTE];
     if (/FROM Areas WHERE AreaId = @a/.test(texto)) return [{ AreaId: 2, Nome: "Área Dois Teste" }];

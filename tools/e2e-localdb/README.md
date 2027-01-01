@@ -637,7 +637,7 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   roteiros `e2e-85`, `e2e-90`, `e2e-97`, `e2e-143` e `e2e-149` esperam desde a #342.
 - **O cadastro pelo site antes de abrir (#338, migração 515)**, sobre a `cenario-509`: `e2e-338-cadastro-site-reforco` (a 515 duas vezes e a volta; o envio,
   da rota do site até o banco; os limites do dia, no total e por internet, também com 8 processos ao mesmo tempo, e o falso descartado que abre lugar; o aviso no sino, uma vez por dia e só para a Secretaria Geral;
-  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite): **35/35**. O `rodar.sh` põe
+  descartar vários: quem pode, os de outra congregação, o que mudou no meio, 200 de uma vez, a trilha e a corrida com o aceite; e a congregação que fecha no mesmo instante do envio, #336): **37/37**. O `rodar.sh` põe
   a coluna da 515 em qualquer base (`colunas-515.js`), porque a fila lê `PreCadastros.ConferirAtencao`.
 - **A revisão dos acessos avulsos (#352, migração 520)**, sobre a `cenario-509`: `e2e-352-revisao-de-acesso` (a 518 e a 520 a cada deploy, sem andar nem
   encurtar prazo; o prazo vencido que não tira o acesso na lista, na entrada, nos avisos nem na delegação; a data de fim de verdade, que continua

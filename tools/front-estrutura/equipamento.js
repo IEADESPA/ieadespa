@@ -132,7 +132,8 @@ async function rodar(titulo, provas, notebook) {
   srv = await criarServidor({ raiz: RAIZ, csp: true, permissoes: modelo.permissoes });
   nav = await puppeteer.launch({
     executablePath: EDGE, headless: true, userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), "edge-front-estrutura-cel-")),
-    args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+    args: ["--disable-gpu", "--no-first-run", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+      ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : [])]   // no CI (#305), como em tools/csp-e2e/cobertor.js
   });
   const so = process.env.SO ? process.env.SO.split(",") : null;
   try {

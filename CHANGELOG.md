@@ -6,6 +6,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 01/01/2027
 
+- **Material do treinamento (#94):** um [roteiro](docs/manual/treinamento-roteiro.md) para quem treina e uma folha de frente e verso para cada
+  papel: Presidente e vices, Secretaria Geral, Tesouraria Geral, pastor de área, dirigente, secretaria e tesouraria da congregação. A folha de
+  entrar pela primeira vez tem duas versões: com o e-mail e com a senha provisória. Os manuais foram acertados com as telas de hoje.
 - **O dinheiro que fica com a congregação (#354):** o que a congregação guarda em mãos fica fora das contas da igreja. O recibo diz quanto ficou, mas
   não é dívida, não soma de um mês para o outro, e ela não lança em que gastou. Nas telas, "Com a congregação" virou **A entregar à Geral**: só o
   dinheiro em espécie que ainda não tem recibo. A divisão 60/40 não mudou.
@@ -19,8 +22,6 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 
 ## 31/12/2026
 
-- **Material do treinamento (#94):** um [roteiro](docs/manual/treinamento-roteiro.md) para quem treina e uma folha de uma página para cada papel:
-  secretaria e tesouraria da congregação, Secretaria Geral, Tesouraria Geral e pastor de área. Os manuais foram acertados com as telas de hoje.
 - **O acesso avulso não sai mais sozinho (#352):** em 30/12, ao abrir **Conformidade & Auditoria**, quem tinha acesso avulso (dado em Permissões)
   perdeu os módulos, porque a revisão de 3 meses tinha vencido. Agora a revisão é de **1 em 1 ano** e só avisa: a pessoa recebe um aviso no sino a
   partir dos 10 meses, uma vez por mês, até outra pessoa confirmar. Passar da data não tira o acesso. Quem recebe o acesso pelo cargo não tem essa

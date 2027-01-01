@@ -4,7 +4,7 @@ Para a secretária ou o secretário de uma congregação, no módulo **Membros**
 congregações começam a usar no lançamento, em 01/01/2027. O manual fala só do que já está
 construído; o que ainda não está no sistema aparece como "ainda não". Os nomes e a senha dos exemplos são de mentira.
 
-Para imprimir, há a [folha de uma página](folha-secretaria.md).
+Para imprimir, há a [folha da secretaria](folha-secretaria.md).
 
 Os passos da rotina, com os controles, estão nos POPs: [cadastro de pessoa](../processos/POP-cadastro-de-pessoa.md) e
 [senha provisória](../processos/POP-senha-provisoria.md).
@@ -94,7 +94,13 @@ cadastro rápido vai sempre para a fila (**Enviar para a fila**), sem matrícula
 falta e toque em **Completar e aceitar**. Também dá para **Pedir à pessoa pelo e-mail** (ela completa o que é dela num link que vale 7 dias) ou descartar, com o motivo. O cadastro de outra congregação é a secretaria de lá que
 completa.
 
-**Quem vem pelo site** ("Quero me cadastrar", quando estiver aberto) sempre espera você conferir e aceitar.
+**Quem vem pelo site** ("Quero me cadastrar", aberto desde 01/01/2027) sempre espera você conferir e aceitar. Ninguém entra sem o seu
+aceite, e o sistema não avisa: olhe a fila **todos os dias nas primeiras semanas**.
+
+1. Toque no cartão da pessoa e confira os dados com ela, ou com quem a conhece.
+2. É menor de 18 anos? Fale antes com o responsável e marque **O responsável pela criança consentiu.**
+3. Toque em **Aceitar** (ou em **Completar e aceitar**, se faltava algum dado).
+4. Anote a matrícula que aparece e passe à pessoa.
 
 - **A marca "conferir com atenção"** quer dizer que o site não conseguiu confirmar o envio. Pode ser só um celular antigo. Antes de aceitar, fale com a
   pessoa ou com quem a conhece. Quem não tem a marca também precisa ser conferido.

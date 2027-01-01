@@ -13,6 +13,7 @@ const { moverDeArea } = require("./estruturaAreasDb");
 const { criarDaCongregacao } = require("./finCentrosDb");
 const { confirmarCredencial, respostaDaRecusa } = require("./credencialPessoa");
 const { registrarAuditoriaNaTransacao } = require("./auditoria");
+const { TERRITORIO_PARADO, congregacaoPresa } = require("./distritoIntervencao");
 
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const violouUnicidade = (e) => !!e && (e.number === 2601 || e.number === 2627);
@@ -61,6 +62,7 @@ async function reabrir(pool, visao, idRota, corpo, hoje) {
       if (!c) return NAO_ACHOU;   // outra pessoa reabriu no caminho
       const area = (await rq().input("a", sql.Int, d.areaId).query(`SELECT AreaId, Nome FROM Areas WHERE AreaId = @a AND Ativa = 1`)).recordset[0];
       if (!area) return recusa(400, "Escolha uma área da lista.");
+      if (await congregacaoPresa(rq, [id], area.AreaId)) return recusa(409, TERRITORIO_PARADO);   // #233
       const bairro = (await rq().input("b", sql.Int, d.bairroId)
         .query(`SELECT BairroId, Nome, Cidade, UF, Lat, Lng FROM Bairros WHERE BairroId = @b AND Ativo = 1`)).recordset[0];
       if (!bairro) return recusa(400, "Escolha o bairro da lista.");

@@ -57,6 +57,7 @@ function bancoDeMentira({ fila = [] } = {}) {
   return (texto) => {
     if (/sp_getapplock/.test(texto)) return [{ rc: 0 }];
     if (/FROM Congregacoes WITH \(UPDLOCK, ROWLOCK\) WHERE CongregacaoId IN/.test(texto)) return [MONTE, VILA];
+    if (/DistritoIntervencoes/.test(texto)) return [];   // nenhum Distrito sob intervenção (#233)
     if (/FROM Congregacoes c/.test(texto)) return [MONTE];
     if (/FROM Areas WHERE AreaId = @a/.test(texto)) return [{ AreaId: 2, Nome: "Área Dois Teste" }];
     if (/^\s*DELETE FROM EstruturaMudancas/.test(texto)) return [];

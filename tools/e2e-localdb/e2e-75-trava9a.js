@@ -19,6 +19,7 @@ const { universoDoOrgao } = require(path.join(API, "shared/universo.js"));
 const DST = (acao, corpo, token) => chamarRota("GestaoDistritos/index.js", { metodo: "POST", binding: { acao }, token, corpo });
 const ENT = (acao, corpo, token) => chamarRota("GestaoEntidadesVinculadas/index.js", { metodo: "POST", binding: { acao }, token, corpo });
 const LID = (corpo, token) => chamarRota("GestaoLideranca/index.js", { metodo: "POST", binding: {}, token, corpo });
+const EST = (acao, corpo, token, id) => chamarRota("EstruturaIgrejas/index.js", { metodo: "POST", binding: { acao, ...(id ? { id: String(id) } : {}) }, token, corpo });
 const CAT = (catalogo, corpo, token, metodo = "POST", id) => chamarRota("GestaoCatalogos/index.js", { metodo, binding: { catalogo, ...(id ? { id: String(id) } : {}) }, token, corpo });
 const SEC = () => L.GERAL(1002, ["distritos", "permissoes", "pessoas", "entidades_vinculadas", "expansao", "financeiro"]);
 const PRES = () => L.GERAL(1001, ["distritos", "permissoes", "entidades_vinculadas"]);
@@ -115,6 +116,23 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   r = await CAT("areas", undefined, CATTOK(), "DELETE", areaLivre);
   ok(r.body.sucesso === false && (await escalar("SELECT COUNT(*) FROM Areas WHERE AreaId = @a", { a: areaLivre })) === 1, "a Área com Pastor de Área não se exclui (ele continuaria na CME; #196: o catálogo não exclui área)", r.body);
 
+  // a mesma trava em "Mudar de área" e na "Área nova" da Estrutura (#233): a Muda está na área do outro Distrito; a Presa, na do Distrito da intervenção
+  const SENHA_EST = "Estrutura-Trava-233";
+  await require(path.join(API, "shared/senhaPessoa")).gravarSenha(pool, 1002, SENHA_EST);
+  const GERAL_EST = () => L.GERAL(1002, ["estrutura"]);
+  const nova = async (nome, area) => {
+    const id = await escalar("INSERT INTO Congregacoes (Nome, Ativa, AreaId, Cidade, Estado) OUTPUT INSERTED.CongregacaoId VALUES (@n, 1, @a, N'Parauapebas', N'PA')", { n: nome, a: area });
+    await q("INSERT INTO VinculoCongregacaoArea (CongregacaoId, AreaId, DataInicio) VALUES (@c, @a, '2025-01-01')", { c: id, a: area });
+    return id;
+  };
+  const muda = await nova("Muda Trava E2E", area2), presa = await nova("Presa Trava E2E", area1);
+  const areaDe = (c) => escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c });
+  const amanha = new Date(Date.parse(hojeBr() + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+  const marcadas = () => escalar("SELECT COUNT(*) FROM EstruturaMudancas WHERE CongregacaoId IN (@a, @b) AND AplicadaEm IS NULL", { a: muda, b: presa });
+  const MUDAR = (c, areaId, desde = hojeBr(), token = GERAL_EST()) => EST("mudar", { areaId, desde, motivo: "Prova da trava", senha: SENHA_EST }, token, c);
+  r = await MUDAR(muda, area1, amanha);
+  ok(r.status === 201 && r.body.aplicada === false, "antes da intervenção, a Geral marca a mudança para amanhã", r.body);
+
   console.log("== o território parado durante a intervenção e a troca do Interventor ==");
   r = await DST("intervir", { distritoId: dist, motivo: "OUTRA", fundamentacao: "Intervenção da Trava 9-A para provar o território.", interventorMembroId: P.interv1 }, PRES());
   ok(r.body.sucesso === true, "o Presidente decreta a intervenção", r.body);
@@ -122,6 +140,47 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   ok(r.body.sucesso === false && /intervenção/.test(r.body.mensagem) && (await escalar("SELECT DistritoId FROM Quadrantes WHERE QuadranteId = @q", { q: quad })) === dist, "o Quadrante não sai do Distrito sob intervenção", r.body);
   r = await CAT("congregacoes", { id: beta, nome: "Beta E2E", areaId: area1 }, CATTOK());
   ok(r.status === 409 && r.body.sucesso === false && (await escalar("SELECT AreaId FROM Congregacoes WHERE CongregacaoId = @c", { c: beta })) !== area1, "nem uma congregação entra nele pelo catálogo (#196: a área se muda pela Estrutura)", r.body);
+  const TRAVA = /sob intervenção não muda/;
+  r = await require(path.join(API, "shared/estruturaMudancasDb")).aplicarMudancas(pool, amanha);
+  ok(r.areas === 0 && r.naoAplicadas === 1 && r.falhas === 0 && (await areaDe(muda)) === area2
+    && TRAVA.test(await escalar("SELECT JSON_VALUE(DadosDepois, '$.motivo') FROM AuditLog WHERE Tabela = N'Congregacoes' AND RegistroId = @c AND Acao = N'MUDANCA_NAO_APLICADA'", { c: muda })),
+    "a mudança marcada antes não vale no dia: a congregação fica onde está, e o porquê fica na trilha (#233)", r);
+  for (const [oQue, c, area] of [["entra no", muda, area1], ["sai do", presa, area2]]) {
+    for (const desde of [hojeBr(), amanha]) {
+      r = await MUDAR(c, area, desde);
+      ok(r.status === 409 && TRAVA.test(r.body.mensagem) && (await areaDe(c)) !== area && (await marcadas()) === 0,
+        `pela Estrutura, a congregação não ${oQue} Distrito sob intervenção (${desde === amanha ? "para amanhã" : "hoje"}; #233)`, r.body);
+    }
+  }
+  r = await EST("area-nova", { nome: "Área Nova Trava E2E", pastorMembroId: P.licenciado, congregacaoIds: [muda, presa], senha: SENHA_EST }, GERAL_EST());
+  ok(r.status === 422 && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome = N'Área Nova Trava E2E'")) === 0, "a área nova com um pastor que não pode: 422, como antes", r.body);
+  await q("UPDATE MembroReferencia SET DataAdmissao = '2015-01-01' WHERE MembroId = @m", { m: P.interv2 });
+  r = await EST("area-nova", { nome: "Área Nova Trava E2E", pastorMembroId: P.interv2, congregacaoIds: [muda, presa], senha: SENHA_EST }, GERAL_EST());
+  ok(r.status === 409 && TRAVA.test(r.body.mensagem) && /^Presa Trava E2E fica de fora/.test(r.body.mensagem) && (await areaDe(presa)) === area1 && (await areaDe(muda)) === area2
+    && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome = N'Área Nova Trava E2E'")) === 0, "nem uma área nova leva congregação do Distrito: 409 com o nome dela, e a área não nasce (#233)", r.body);
+  // a congregação fechada que reabre (#277): a fechada do outro Distrito não entra no da intervenção; na área dela, reabre
+  const fechada = await nova("Fechada Trava E2E", area2);
+  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h, JuntadaAId = @j WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataFim = @h WHERE CongregacaoId = @c", { c: fechada, j: muda, h: hojeBr() });
+  const bairro = (await escalar("SELECT TOP 1 BairroId FROM Bairros WHERE Ativo = 1")) || await escalar("INSERT INTO Bairros (Nome, Cidade, UF, Ativo) OUTPUT INSERTED.BairroId VALUES (N'Bairro Trava E2E', N'Parauapebas', N'PA', 1)");
+  const REABRIR = (areaId) => EST("reabrir", { areaId, em: hojeBr(), endereco: "Rua da Prova, 1", bairroId: bairro, pontoId: null, motivo: "Prova da trava", senha: SENHA_EST }, GERAL_EST(), fechada);
+  r = await REABRIR(area1);
+  ok(r.status === 409 && TRAVA.test(r.body.mensagem) && (await escalar("SELECT CAST(Ativa AS INT) FROM Congregacoes WHERE CongregacaoId = @c", { c: fechada })) === 0, "a fechada não reabre dentro do Distrito sob intervenção: 409, e continua fechada (#233)", r.body);
+  r = await REABRIR(area2);
+  ok(r.status === 200 && (await areaDe(fechada)) === area2, "e reabre na área dela, fora do Distrito da intervenção", r.body);
+  const fora = [L.LIDER(P.pastorArea, ["estrutura"], ["Presa Trava E2E"], "AREA"), L.LIDER(P.pastorArea, ["estrutura"], ["Presa Trava E2E"]), L.GERAL(1002, ["pessoas"])];
+  for (const [i, t] of fora.entries()) {
+    const a = await MUDAR(presa, area2, hojeBr(), t), b = await MUDAR(99999999, area2, hojeBr(), t);
+    ok(a.status === 403 && b.status === 403 && JSON.stringify(a.body) === JSON.stringify(b.body), `quem não é a Geral da Estrutura (${["área", "congregação", "sem a permissão"][i]}): 403 igual para a que existe e a que não existe`, [a.body, b.body]);
+  }
+  // a conferência segura a faixa da intervenção até o fim da transação: a intervenção decretada na mesma hora espera
+  const { sql: SQL } = require(path.join(API, "shared/db"));
+  const tr = new SQL.Transaction(pool);
+  await tr.begin();
+  await require(path.join(API, "shared/distritoIntervencao")).congregacaoPresa(() => new SQL.Request(tr), [muda], area1);
+  const faixas = (await new SQL.Request(tr).query(`SELECT COUNT(*) AS N FROM sys.dm_tran_locks l JOIN sys.partitions p ON p.hobt_id = l.resource_associated_entity_id
+    WHERE l.request_session_id = @@SPID AND l.request_mode LIKE 'RangeS%' AND p.object_id = OBJECT_ID(N'dbo.DistritoIntervencoes')`)).recordset[0].N;
+  await tr.rollback();
+  ok(faixas > 0, "a conferência trava a faixa da intervenção até a mudança terminar", faixas);
   r = await CAT("regioes", { id: regiao, nome: "Região Trava E2E renomeada" }, CATTOK());
   ok(r.body.sucesso === true, "renomear (sem mudar o território) continua possível", r.body);
   r = await LID({ membroId: P.interv1, papelId: await papelId("Interventor Distrital"), escopoTipo: "DISTRITO", escopoId: dist, senha: "NovaSenha#2026" }, PRES());
@@ -142,6 +201,10 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
   ok(universo.length === 1 && Number(universo[0].membroId) === P.interv2, "a reunião do CDE espera só quem compõe o conselho (aqui, o Interventor), não o território inteiro", universo.map((m) => m.membroId));
   r = await DST("encerrar", { distritoId: dist, resultado: "Encerrada na Trava 9-A depois das provas." }, PRES());
   ok(r.body.sucesso === true, "o Presidente encerra a intervenção", r.body);
+  r = await MUDAR(muda, area1);
+  ok(r.status === 201 && r.body.aplicada === true && (await areaDe(muda)) === area1, "encerrada a intervenção, a congregação muda de área (#233)", r.body);
+  r = await MUDAR(muda, area2);
+  ok(r.status === 201 && (await areaDe(muda)) === area2, "e volta, entre dois Distritos sem intervenção", r.body);
 
   console.log("== a Extensão desativada pelo cadastro e a emancipação no território da Mãe ==");
   const ext2 = await escalar("INSERT INTO ExtensoesTenda (Nome, CongregacaoMaeId, Ativa) OUTPUT INSERTED.ExtensaoId VALUES (N'Tenda Cadastro Trava E2E', @c, 1)", { c: central });

@@ -333,13 +333,14 @@ function responder(estado, metodo, u, corpo) {
   m = /^\/estrutura-mapa\/congregacao\/(\d+)$/.exec(p);
   if (m && estado.mapaComMembros) { registra(); return json(mapaComMembros(Number(m[1]))); }
   if (p === "/estrutura-mapa/contagem") { registra(); return json(contagem(estado.nivel)); }
-  if (p === "/estrutura-agenda/pedidos") { registra(); return json({ ...PEDIDOS_AGENDA, enderecos: estado.pedidoEndereco ? [{ ...PEDIDO_END, hoje: estado.fichaMudou ? END_CORRIGIDO : END_HOJE }] : [] }); }
+  if (p === "/estrutura-agenda/pedidos") { registra(); return json({ ...PEDIDOS_AGENDA, enderecos: estado.pedidoEndereco ? [{ ...PEDIDO_END, sugerido: estado.soTelefone ? { ...END_HOJE, telefone: END_PEDIDO.telefone } : END_PEDIDO, hoje: estado.fichaMudou ? END_CORRIGIDO : END_HOJE }] : [] }); }
   // o endereço (#222): o que espera, a recusa, o pedido que a congregação manda e a resposta da Geral
   if (p === "/estrutura-agenda/endereco/7" && metodo === "GET") {
     registra();
-    return json({ ...base.endereco(7, estado.nivel), pedido: estado.pedidoEndereco ? { id: 71, ...END_PEDIDO, motivo: PEDIDO_END.motivo, pedidoPor: PEDIDO_END.pedidoPor, pedidoEm: PEDIDO_END.pedidoEm } : null,
+    return json({ ...base.endereco(7, estado.nivel), ...(estado.enderecoAceito ? END_PEDIDO : {}), ...(estado.semLink ? { mapsUrl: null } : {}), pedido: estado.pedidoEndereco ? { id: 71, ...END_PEDIDO, motivo: PEDIDO_END.motivo, pedidoPor: PEDIDO_END.pedidoPor, pedidoEm: PEDIDO_END.pedidoEm } : null,
       recusa: estado.recusaEndereco ? { motivo: "O número está errado: confira a conta de luz", em: "2026-10-01T12:00:00" } : null });
   }
+  if (p === "/estrutura-agenda/endereco/7" && metodo === "POST") { registra(); return json({ sucesso: true }); }   // a Geral guarda direto (#233)
   if (p === "/estrutura-agenda/pedir-endereco/7" && metodo === "POST") { registra(); estado.pedidoEndereco = true; estado.recusaEndereco = false; return json({ sucesso: true, pedidoId: 71 }, 201); }
   if (p === "/estrutura-agenda/responder-endereco/71" && metodo === "POST") {
     registra();
@@ -348,6 +349,7 @@ function responder(estado, metodo, u, corpo) {
       estado.fichaMudou = true;
       return json({ sucesso: false, mensagem: A.fichaMudouDepois(["endereco"]) }, 409);
     }
+    estado.enderecoAceito = !!(corpo && corpo.aceitar) && !estado.soTelefone;
     estado.pedidoEndereco = false; return json({ sucesso: true, estado: corpo && corpo.aceitar ? "ACEITO" : "RECUSADO" });
   }
   if (p === "/termos-posse/meu-acesso") { registra(); return json(MEU_ACESSO); }

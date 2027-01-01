@@ -21,6 +21,7 @@ const { registrarAuditoriaNaTransacao } = require("./auditoria");
 const { membroEmComunhao } = require("./estatuto");
 const { membrosSobDisciplina } = require("./disciplina");
 const { porNumero } = require("./ordemCongregacoes");
+const { TERRITORIO_PARADO, congregacaoPresa } = require("./distritoIntervencao");
 
 const ROL = "ISNULL(m.Status, N'ATIVO') NOT IN (N'DESLIGADO', N'FALECIDO')";
 const num = (v) => (v === null || v === undefined ? null : Number(v));
@@ -136,6 +137,9 @@ async function criarArea(pool, visao, corpo, hoje) {
       if (congs.length !== d.congregacaoIds.length) return recusa(409, "Uma das congregações marcadas não está mais na lista. Abra o formulário de novo.");
       const marcada = congs.find((c) => c.MudancaEm);
       if (marcada) return recusa(409, `${marcada.Nome} já tem uma mudança marcada para ${R.dataBr(iso(marcada.MudancaEm))}. Ela fica de fora da área nova até lá.`);
+      // a área nova nasce sem região: a congregação sairia do Distrito dela (#233)
+      const presa = await congregacaoPresa(rq, d.congregacaoIds, null);
+      if (presa) return recusa(409, `${presa} fica de fora da área nova. ${TERRITORIO_PARADO}`);
       const ins = await rq().input("nome", sql.NVarChar(150), d.nome).input("num", sql.Int, numero).input("hoje", sql.Date, hoje)
         .query(`INSERT INTO Areas (Nome, Ativa, AtivadaEm, Numero) OUTPUT INSERTED.AreaId VALUES (@nome, 1, @hoje, @num)`);
       const areaId = ins.recordset[0].AreaId;

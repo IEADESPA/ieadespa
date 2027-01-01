@@ -16,6 +16,7 @@ const { dirigentesDeHoje } = require("../shared/quemTemOCargo");
 const { emTransacao } = require("../shared/transacaoCurta");
 const { criarDoDepartamento } = require("../shared/finCentrosDb");
 const { ordemPorNumero } = require("../shared/ordemCongregacoes");
+const { TERRITORIO_PARADO } = require("../shared/distritoIntervencao");
 
 // Catálogos que, mesmo tendo uma permissão de escrita própria, podem ser LIDOS por qualquer pessoa logada (o membro os usa no Meu Painel).
 const LEITURA_SO_COM_LOGIN = new Set(["categoriasEntrada"]);
@@ -41,7 +42,7 @@ async function territorioSobIntervencao(pool, tipo, id, novo) {
   const ids = [antes, depois].filter(Boolean);
   if (!ids.length) return null;
   const r = await pool.request().query(`SELECT TOP 1 DistritoId FROM DistritoIntervencoes WHERE EncerradaEm IS NULL AND DistritoId IN (${ids.join(",")})`);
-  return r.recordset.length ? "O território de um Distrito sob intervenção não muda até o Pastor Presidente encerrar a intervenção (Regimento, Art. 126-P, II)." : null;
+  return r.recordset.length ? TERRITORIO_PARADO : null;
 }
 // A unidade com algo embaixo (`subordinados`, SQL com @id), com liderança de escopo dela ou citada num pedido de expansão: não se exclui.
 async function unidadeEmUso(pool, escopoTipo, id, subordinados) {

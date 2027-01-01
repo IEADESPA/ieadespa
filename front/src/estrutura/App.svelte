@@ -230,7 +230,7 @@
       <Estado tipo="carregando" linhas={4} />
     {:else}
       {#key chaveTela}
-        {#if nav.rota.tela === "ficha"}{@const r = nav.rota}<FichaCongregacao congregacaoId={r.congregacaoId} aba={r.aba} celular={tela.celular} {onnome} />
+        {#if nav.rota.tela === "ficha"}{@const r = nav.rota}<FichaCongregacao congregacaoId={r.congregacaoId} aba={r.aba} conferirMapa={r.conferirMapa ?? false} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "area"}{@const r = nav.rota}<FichaArea areaId={r.areaId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "preencher"}{@const r = nav.rota}<PreencherCargo alvo={r.alvo} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "painel"}<Painel celular={tela.celular} />

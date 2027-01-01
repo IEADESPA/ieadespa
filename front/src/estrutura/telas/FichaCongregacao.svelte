@@ -24,8 +24,8 @@
   import type { FichaCongregacao, LinhaDiretoria } from "../tipos";
   import { DIAS_MIN } from "../agenda";
 
-  interface Props { congregacaoId: number | null; aba: AbaFicha; celular: boolean; onnome: (n: string) => void }
-  let { congregacaoId, aba, celular, onnome }: Props = $props();
+  interface Props { congregacaoId: number | null; aba: AbaFicha; conferirMapa: boolean; celular: boolean; onnome: (n: string) => void }
+  let { congregacaoId, aba, conferirMapa, celular, onnome }: Props = $props();
 
   const geral = $derived(inicio.dados?.nivel === "geral");
   // r37FichaCab: a área e a Geral escolhem a congregação no "Vendo: X ▾" (a área, as dela); a congregação não tem a escolha
@@ -35,6 +35,7 @@
   let ficha = $state<FichaCongregacao | null>(null);
   let erro = $state("");
   let tentativa = $state(0);
+  let mapaConferido = $state(false);   // guardou depois do aviso do mapa (#233): ele não volta, e a ficha se lê de novo
   $effect(() => {
     const id = alvo;
     void tentativa;
@@ -226,7 +227,7 @@
         </div>
       {/if}
     {:else if aba === "endereco"}
-      <EnderecoESite {ficha} {celular} onguardado={() => (tentativa += 1)} />
+      <EnderecoESite {ficha} conferirMapa={conferirMapa && !mapaConferido} {celular} onguardado={() => { mapaConferido = true; tentativa += 1; }} />
     {:else if aba === "diretoria"}
       <CartaoDiretoria titulo={`Diretoria de ${ficha.ano}`} diretoria={ficha.diretoria} {celular} onpreencher={preencher} ontirar={tirar} nota={`Todo cargo vence em 31/12. Em janeiro, o dirigente ou a Geral cadastra a diretoria de ${ficha.ano + 1}.`} />
     {:else}

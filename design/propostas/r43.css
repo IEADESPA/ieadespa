@@ -1,3 +1,4 @@
 /* Rodada 43: só o que a moldura da 42 não tem */
 .d42 .or.est { background: #E0F2FE; color: #075985; }
 .d42 .assin { height: 84px; border: 1.5px dashed var(--cb); border-radius: 10px; background: var(--c); display: flex; align-items: center; justify-content: center; }
+.d42 .nf .cp > div { white-space: nowrap; } .d42:not(.cel) .nf .cp > div { padding: 0 8px; gap: 5px; }

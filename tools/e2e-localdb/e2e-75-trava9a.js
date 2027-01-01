@@ -160,7 +160,7 @@ const P = { enc: 9701, conselheiro: 9702, diretor: 9703, licenciado: 9704, pasto
     && (await escalar("SELECT COUNT(*) FROM Areas WHERE Nome = N'Área Nova Trava E2E'")) === 0, "nem uma área nova leva congregação do Distrito: 409 com o nome dela, e a área não nasce (#233)", r.body);
   // a congregação fechada que reabre (#277): a fechada do outro Distrito não entra no da intervenção; na área dela, reabre
   const fechada = await nova("Fechada Trava E2E", area2);
-  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataFim = @h WHERE CongregacaoId = @c", { c: fechada, h: hojeBr() });
+  await q("UPDATE Congregacoes SET Ativa = 0, FechadaEm = @h, JuntadaAId = @j WHERE CongregacaoId = @c; UPDATE VinculoCongregacaoArea SET DataFim = @h WHERE CongregacaoId = @c", { c: fechada, j: muda, h: hojeBr() });
   const bairro = (await escalar("SELECT TOP 1 BairroId FROM Bairros WHERE Ativo = 1")) || await escalar("INSERT INTO Bairros (Nome, Cidade, UF, Ativo) OUTPUT INSERTED.BairroId VALUES (N'Bairro Trava E2E', N'Parauapebas', N'PA', 1)");
   const REABRIR = (areaId) => EST("reabrir", { areaId, em: hojeBr(), endereco: "Rua da Prova, 1", bairroId: bairro, pontoId: null, motivo: "Prova da trava", senha: SENHA_EST }, GERAL_EST(), fechada);
   r = await REABRIR(area1);

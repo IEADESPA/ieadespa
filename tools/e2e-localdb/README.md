@@ -657,4 +657,5 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   o que o serviço recusa por excesso dado como perdido, 69/75; sem o limite da hora, 72/75.
   O `rodar.sh` aplica a 519 em qualquer base, porque criar a senha cancela o acesso por e-mail.
 - **A trava do Distrito sob intervenção na Estrutura (#233)**, no `e2e-75-trava9a` (também sobre a `cenario-prod` com as migrações de hoje): "Mudar de área"
-  (hoje, para depois e a marcada antes, na rotina) e a "Área nova" recusam com 409, e quem não é a Geral recebe o mesmo 403: **51/51**; no código de antes, 45/51.
+  (hoje, para depois e a marcada antes, na rotina), a "Área nova" e, desde 01/01/2027, "Reabrir" recusam com 409, e quem não é a Geral recebe o mesmo 403:
+  **53/53**, com o READ_COMMITTED_SNAPSHOT ligado; antes do reabrir, 51/51, e 45/51 no código sem a trava.

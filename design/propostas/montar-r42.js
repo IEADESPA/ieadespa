@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 const ts = (() => { try { return require('typescript'); } catch { return require(path.join(require('child_process').execSync('npm root -g', { encoding: 'utf8' }).trim(), 'typescript')); } })();
 const N = 42, TITULO = 'Rodada 42: a página de cada departamento (para escolher agora)';
-const FONTES = ['r42-base.js', 'r42-entrada.js', 'r42-agenda.js', 'r42-relatorios.js', 'r42-caixa.js', 'r42-resultados.js', 'r42-proprios.js', 'r42-lista.js'].filter(f => fs.existsSync(path.join(__dirname, f)));
+const FONTES = ['r42-base.js', 'r42-entrada.js', 'r42-agenda.js', 'r42-relatorios.js', 'r42-proprios.js', 'r42-lista.js'].filter(f => fs.existsSync(path.join(__dirname, f)));
 const pasta = __dirname, ler = f => fs.readFileSync(path.join(pasta, f), 'utf8');
 let html = ler('propostas-r41/index.html');
 const t = (a, b, todos) => { if (!html.includes(a)) throw new Error('não achei: ' + a.slice(0, 90)); html = todos ? html.split(a).join(b) : html.replace(a, () => b); };
@@ -41,7 +41,7 @@ t('</details><div class="telas-grid">${botoesDaRodada(atual[0])}</div></div>`', 
 t('{ w: 390, h: 844 }', '{ w: 360, h: 780 }');
 t("  palco.innerHTML = desenhar();\n", "  palco.innerHTML = desenhar(); mostrarAceso(palco);\n");
 t("  pc.innerHTML = desenhar();\n", "  pc.innerHTML = desenhar(); mostrarAceso(pc);\n");
-t('function renderPrevia() {', "function mostrarAceso(el) { el.querySelectorAll('.pil .on, .abas > .on').forEach(x => { x.parentNode.scrollLeft = Math.max(0, x.offsetLeft - x.parentNode.offsetLeft - 14); }); }\nfunction irPara(alvo) { const [id, pf] = alvo.split('|'), i = porId(id); if (i < 0) return; const k = tela().perfis[estado.perfil][0]; estado.tela = i; estado.opcao = 0; const acha = x => TELAS[i].perfis.findIndex(y => y[0] === x); estado.perfil = Math.max(0, pf ? acha(pf) : acha(k)); tudo(true); }\nfunction renderPrevia() {");
+t('function renderPrevia() {', "function mostrarAceso(el) { el.querySelectorAll('.pil .on, .abas > .on').forEach(x => { x.parentNode.scrollLeft = Math.max(0, x.offsetLeft - x.parentNode.offsetLeft - 14); }); }\nfunction irPara(alvo) { const [id, pf] = alvo.split('|'), i = porId(id); if (i < 0) { document.querySelector('.dica').innerHTML = `<strong>${/caixa|lancar|contas/.test(id) ? 'O Caixa está na rodada 45, em outra página.' : /resultados|comparar|reuniao/.test(id) ? 'Os Resultados estão na rodada 45, em outra página.' : /sala/.test(id) ? 'A sala das crianças está na rodada 46, em outra página.' : 'Esta tela ainda vai entrar nesta página.'}</strong>`; return; } const k = tela().perfis[estado.perfil][0]; estado.tela = i; estado.opcao = 0; const acha = x => TELAS[i].perfis.findIndex(y => y[0] === x); estado.perfil = Math.max(0, pf ? acha(pf) : acha(k)); tudo(true); }\nfunction renderPrevia() {");
 t("document.addEventListener('click', ev => {\n", "document.addEventListener('click', ev => {\n  const lig = ev.target.closest('.palco [data-ir]');\n  if (lig) { irPara(lig.dataset.ir); return; }\n");
 t('<div class="quadro" id="quadro">', '<p class="dica">O desenho funciona: toque nos itens do menu para ir de uma tela à outra. No celular, a tela rola com o dedo.</p>\n    <div class="quadro" id="quadro">');
 t("estado.tela = +bt.dataset.tela; estado.opcao = 0; estado.perfil = 0; tudo(true); return;", "estado.tela = +bt.dataset.tela; estado.opcao = 0; estado.perfil = 0; tudo(true); $('decidido').scrollIntoView({ block: 'start' }); return;");
@@ -61,6 +61,10 @@ t('`Guardado: você aprovou a opção ${estado.opcao + 1} da tela "${t.nome}".`'
 t(' · opção ${estado.opcao + 1} de ${t.opcoes.length}: ${t.opcoes[estado.opcao][0]}`', '`');
 t('<button type="button" class="modo-btn" id="cheia-anterior">‹ Opção anterior</button>', '<button type="button" class="modo-btn" id="cheia-anterior" hidden>‹</button>');
 t('<button type="button" class="modo-btn" id="cheia-proxima">Próxima opção ›</button>', '<button type="button" class="modo-btn" id="cheia-proxima" hidden>›</button>');
+t("'<span class=\"marca\">Falta escolher</span>')", "'<span class=\"marca\">Falta responder</span>')");
+t('gostei da opção 2, mas quero a foto maior e o botão mais embaixo.', 'gostei, mas quero o botão de enviar mais em cima.');
+t(' (as das rodadas 2 a 30 continuam guardadas nas páginas de "Já aprovados")', '');
+t("perfil: 0, disp: 'notebook' }", "perfil: 0, disp: innerWidth < 700 ? 'celular' : 'notebook' }");
 // os links das rodadas de onde esta parte: só as dos departamentos
 { const i = html.indexOf('<div class="aprovados">'), j = html.indexOf('</div>', i), um = (u, n) => `<a class="aprovados-btn" href="https://claude.ai/artifact/${u}" target="_blank" rel="noopener"><span class="aprovados-tit">${n}</span><span class="aprovados-n">abre em outra aba</span></a>`;
   html = html.slice(0, i) + `<div class="aprovados">\n    ${um('QATskpEMduY8so4Gm1vyQv', 'Rodada 39: os relatórios dos departamentos (aprovada)')}\n    ${um('Hpi9GNz2WtMtmUjc7hUr8m', 'Rodada 41: quem lidera os departamentos, a família e o endereço')}\n  ` + html.slice(j); }

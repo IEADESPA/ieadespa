@@ -355,6 +355,19 @@ if (typeof describe === "function") {
       expect(ler("conferir-termo.js")).toMatch(/fetch\("\/api\/conferir-termo\/"/);
     });
 
+    // FASE 10, Membros, fatia 2 da #78 (r31-qr) — a página pública que o QR da carta de mudança abre, no endereço curto /carta: as mesmas regras
+    test("carta.html e carta.js (o QR da carta de mudança): só o próprio script, nada em linha, a resposta só por textContent, e /carta serve a página", () => {
+      const tags = tagsDoHtml(ler("carta.html"));
+      expect(tags.filter(t => t.nome === "script").map(t => t.attrs.find(a => a.nome === "src").valor)).toEqual(["carta.js"]);
+      expect(tags.filter(t => t.nome === "style")).toEqual([]);
+      expect(tags.filter(t => t.attrs.some(a => a.nome === "style" || /^on/.test(a.nome) || /^data-on-/.test(a.nome)))).toEqual([]);
+      expect(tags.some(t => t.nome === "meta" && t.attrs.some(a => a.nome === "name" && a.valor === "robots"))).toBe(true);
+      expect(analisarScript("carta.js", ler("carta.js")).problemas || []).toEqual([]);
+      expect(ler("carta.js")).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML|document\.write|eval\(|new Function|localStorage|sessionStorage|document\.cookie/);
+      expect(JSON.parse(ler("staticwebapp.config.json")).routes.find(r => r.route === "/carta")).toMatchObject({ rewrite: "/carta.html" });
+      expect(ler("service-worker.js")).toContain('url.pathname === "/carta" ||');
+    });
+
     // FASE 10, Financeiro, parte 10 (#127) — a página pública que o QR do recibo do repasse e o de cada folha do mural abrem: as mesmas regras
     test("conferir-financeiro.html e .js (o QR do recibo e da folha do mural): só o próprio script e conferir.css, nada em linha, a resposta só por textContent", () => {
       const html = ler("conferir-financeiro.html");
@@ -388,9 +401,9 @@ if (typeof describe === "function") {
         expect(codigo.slice(i, i + 900)).toContain('jsonDaTela(res, c, "objeto")');
       }
     });
-    test("service-worker: cache novo (v192, o acesso por e-mail, #356; antes, a v191, reabrir a congregação fechada, #277; antes, a v190, o que fica com a congregação e a nota antes de pagar, #354, a v189, a revisão do acesso de 1 em 1 ano, #352, a v188, o saldo anterior como entrada em todo centro, #339, a v187, a hora de Belém em Minhas Sessões, #348, a v186, a ordem da pesquisa do cargo, #335, a v184, #330, os Totais da área, a v183, a Fila de cadastros com o descarte de vários do site, #338, a v182, a exclusão da ficha, #341, a v181, o bloco pela metade na entrega, #316, e a saída do Excluir congregação, #333, a v178, a importação com a situação e o endereço, #340, a v175, sem a tela dos Saldos de abertura, e a v173, o pacote de 30/12: #326, #329, #332, #333, #334, #325, #319, #317, #313, #316, #323, #327, #328 e #322), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
+    test("service-worker: cache novo (v193, a saída do rol com a carta e o apagamento automático, #78; antes, a v192, o acesso por e-mail, #356, a v191, reabrir a congregação fechada, #277; antes, a v190, o que fica com a congregação e a nota antes de pagar, #354, a v189, a revisão do acesso de 1 em 1 ano, #352, a v188, o saldo anterior como entrada em todo centro, #339, a v187, a hora de Belém em Minhas Sessões, #348, a v186, a ordem da pesquisa do cargo, #335, a v184, #330, os Totais da área, a v183, a Fila de cadastros com o descarte de vários do site, #338, a v182, a exclusão da ficha, #341, a v181, o bloco pela metade na entrega, #316, e a saída do Excluir congregação, #333, a v178, a importação com a situação e o endereço, #340, a v175, sem a tela dos Saldos de abertura, e a v173, o pacote de 30/12: #326, #329, #332, #333, #334, #325, #319, #317, #313, #316, #323, #327, #328 e #322), eventos.js e todos os módulos na casca offline (as telas Svelte ficam fora: baixadas sob demanda)", () => {
       const sw = ler("service-worker.js");
-      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v192";/);
+      expect(sw).toMatch(/const CACHE_NOME = "ieadespa-app-shell-v193";/);
       expect(sw).not.toMatch(/"\/svelte\//);
       const casca = JSON.parse(/const ARQUIVOS_SHELL = (\[[^\]]*\]);/.exec(sw)[1]);
       expect(casca).toEqual(expect.arrayContaining(["/index.html", "/eventos.js", "/script.js", "/style.css", ...MODULOS.map(m => "/" + m)]));

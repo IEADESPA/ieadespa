@@ -164,3 +164,6 @@
 .d42 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; font-size: 12px; } .d42 .cal > b { text-align: center; color: var(--su); font-size: 12px; } .d42 .cal > span { min-height: 42px; border: 1px solid var(--l); border-radius: 7px; padding: 3px 5px; display: flex; flex-direction: column; gap: 2px; min-width: 0; } .d42 .cal > span.fora { border-color: transparent; } .d42 .cal > span.hoje { border: 2px solid #FFB800; } .d42 .cal i { border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: clip; background: var(--mod-f); color: #9D174D; } .d42 .cal i.a { background: #E3ECFD; color: #1D4ED8; } .d42 .cal i.g { background: #EDE7FB; color: #5B21B6; }
 .d42.cel .cal > span { min-height: 38px; padding: 2px; align-items: center; } .d42.cel .cal i { width: 8px; height: 8px; border-radius: 4px; padding: 0; font-size: 0; background: #BE185D; } .d42.cel .cal i.a { background: #2563EB; } .d42.cel .cal i.g { background: #6D28D9; }
 .d42.cel .so-note, .d42:not(.cel) .so-cel { display: none !important; }
+.d42 h3.sub { margin: 2px 0 -4px; font-size: 14px; font-weight: 700; color: var(--ti); }
+.d42.cel .ps { padding: 5px 0; } .d42.cel .car > h3 { flex-wrap: wrap; row-gap: 0; }
+.d42 .sobe, .d42 small .cai { white-space: nowrap; }

@@ -140,7 +140,7 @@ const r42Sit = s => r42Et(...R42_SIT[s]);
 // os 8 na Igreja toda: [chave, pessoas ou o que conta, o nome do que conta, enviados de 45, sem líder local, a medida do mês, março, fevereiro]
 const R42_OITO = [
   ['cri', 1142, 'crianças', 30, 5, 'cultos', 268, 251], ['moc', 1396, 'jovens', 32, 3, 'cultos', 352, 341], ['sen', 1552, 'senhoras', 31, 4, 'cultos', 405, 387], ['hom', 958, 'homens', 24, 9, 'cultos', 181, 190],
-  ['mis', 312, 'no discipulado', 29, 7, 'evangelismos', 96, 84], ['fe', 184, 'famílias atendidas', 22, 11, 'cestas', 498, 480], ['ebd', 3684, 'matriculados', 36, 1, 'domingos dados', 178, 176], ['fam', 1028, 'famílias', 21, 12, 'casais assistidos', 74, 69]
+  ['mis', 312, 'no discipulado', 29, 7, 'evangelismos', 96, 84], ['fe', 466, 'famílias atendidas', 22, 11, 'cestas', 498, 480], ['ebd', 3684, 'matriculados', 36, 1, 'domingos dados', 178, 176], ['fam', 1028, 'famílias', 21, 12, 'casais assistidos', 74, 69]
 ];
 { // as contas se conferem ao montar: se um número mudar e não fechar, a página não sai
   const ok = (n, a, b) => { if (a !== b) throw new Error(`conta que não fecha na 42: ${n}: ${a} × ${b}`); };

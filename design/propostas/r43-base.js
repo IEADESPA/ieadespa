@@ -1,6 +1,6 @@
-/* ================= RODADA 43: AS SECRETARIAS MISSÕES, AÇÃO DA FÉ E FAMÍLIA (01/01/2027, #362) ================= */
-// A moldura é a da 42 (r42-base.js, r42.css). Aqui: quem está vendo, o menu de cada secretaria por pessoa, as ligações entre as telas e as peças
-// que as três repetem (lideranças, caixa, áreas). Nomes, lugares e números inventados. Dado sensível: o nome da família atendida só aparece na
+/* ================= RODADA 43: AS SECRETARIAS MISSÕES E AÇÃO DA FÉ (01/01/2027, #362) ================= */
+// A moldura é a da 42 (r42-base.js, r42.css). A Família é da rodada 46, e o Caixa e os Resultados, da 45: aqui não há tela deles. Aqui: quem está vendo, o menu de cada secretaria por pessoa, as ligações entre as telas e as peças
+// que as duas repetem (lideranças, papel, campos). Nomes, lugares e números inventados. Dado sensível: o nome da família atendida só aparece na
 // congregação dela e para quem avalia o caso; o missionário em lugar de risco só aparece na contagem.
 Object.assign(R42_V, {
   rui: { u: r42P('RM', 'Ev. Rui Magalhães', 'Líder geral'), casas: [['mis', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
@@ -13,21 +13,15 @@ Object.assign(R42_V, {
   zilda: { u: r42P('ZP', 'Ir. Zilda Prado', 'Tesoureira geral'), casas: [['fe', 'tesoureira geral']], nivel: 'geral', onde: 'a Igreja toda' },
   freire: { u: r42P('JF', 'Dc. Jonas Freire', 'Líder da Área 2'), casas: [['fe', 'líder de área']], nivel: 'area', onde: 'Área 2' },
   tereza: { u: r42P('TM', 'Ir. Tereza Melo', 'Líder local'), casas: [['fe', 'líder local']], nivel: 'local', onde: 'Vila Nova' },
-  sandra: { u: r42P('SL', 'Sandra Leal', 'Assistente social'), casas: [['fe', 'voluntária']], nivel: 'vol', onde: 'Áreas 1 e 2' },
-  elton: { u: r42P('ED', 'Pr. Elton Dias', 'Líder geral'), casas: [['fam', 'líder geral']], nivel: 'geral', onde: 'a Igreja toda' },
-  marilda: { u: r42P('MR', 'Ir. Marilda Reis', 'Tesoureira geral'), casas: [['fam', 'tesoureira geral']], nivel: 'geral', onde: 'a Igreja toda' },
-  celia: { u: r42P('CN', 'Ir. Célia Nunes', 'Líder da Área 2'), casas: [['fam', 'líder de área']], nivel: 'area', onde: 'Área 2' },
-  ivo: { u: r42P('IG', 'Pb. Ivo Gomes', 'Vila Nova'), casas: [['fam', 'líder local'], ['ebd', 'superintendente']], nivel: 'local', onde: 'Vila Nova' },
-  caio: { u: r42P('CM', 'Caio Moreno', 'Membro · Vila Nova'), casas: [['fam', 'membro']], nivel: 'eu', onde: 'Vila Nova' }
+  sandra: { u: r42P('SL', 'Sandra Leal', 'Assistente social'), casas: [['fe', 'voluntária']], nivel: 'vol', onde: 'Áreas 1 e 2' }
 });
 // os itens próprios de cada secretaria: [ícone, nome, tela, quem vê]. geral, area e local; vol: a voluntária; eu: a própria pessoa
 const R43_EXTRA = {
   mis: [['globo', 'Missionários', 'missionarios', 'geral local'], ['mapa', 'Frentes e campos', 'campos', 'geral area local'], ['envelope', 'Pedidos de envio', 'envio', 'geral'], ['coracao', 'Sustento', 'sustento', 'geral'], ['imprimir', 'Mural', 'mural', 'geral local']],
-  fe: [['casas', 'Famílias', 'familias', 'area local'], ['bandeja', 'Entregas', 'entregas', 'geral area local'], ['maleta', 'Estoque', 'estoque', 'geral local'], ['megafone', 'Campanhas', 'campanhas', 'geral local'], ['prancheta', 'Avaliações', 'avaliacao', 'vol'], ['pessoas', 'Voluntários', 'voluntarios', 'geral local'], ['recibo', 'Prestação de contas', 'contas', 'geral']],
-  fam: [['pessoas', 'Cursos e encontros', 'cursos', 'geral area local'], ['coracao', 'Apoio às famílias', 'apoio', 'geral local']]
+  fe: [['casas', 'Famílias', 'familias', 'area local'], ['bandeja', 'Entregas', 'entregas', 'geral area local'], ['maleta', 'Estoque', 'estoque', 'geral local'], ['megafone', 'Campanhas', 'campanhas', 'geral local'], ['prancheta', 'Avaliações', 'avaliacao', 'vol'], ['pessoas', 'Voluntários', 'voluntarios', 'geral local'], ['recibo', 'Prestação de contas', 'contas', 'geral']]
 };
-const R43_SO = { saulo: [['doc', 'Meu relatório', 'relmis'], ['globo', 'Minha missão', 'missionarios'], ['coracao', 'Meu sustento', 'sustento']], sandra: [['prancheta', 'Avaliações', 'avaliacao'], ['calendario', 'Minha agenda', 'voluntarios']], caio: [['pessoas', 'Cursos e encontros', 'inscricao'], ['calendario', 'Meus encontros', 'inscricao']] };
-const R43_COMUM = { 'r42-inicio': 'inicio', 'r42-lideres': 'lider', 'r42-agenda': 'agenda', 'r42-rel': 'rel', 'r42-caixa': 'caixa', 'r42-resultados': 'result' };
+const R43_SO = { saulo: [['doc', 'Meu relatório', 'relmis'], ['globo', 'Minha missão', 'missionarios'], ['coracao', 'Meu sustento', 'sustento']], sandra: [['prancheta', 'Avaliações', 'avaliacao'], ['calendario', 'Minha agenda', 'voluntarios']] };
+const R43_COMUM = { 'r42-inicio': 'inicio', 'r42-lideres': 'lider', 'r42-agenda': 'agenda', 'r42-rel': 'rel' };
 // a tela: k pode trazer o passo ("rui:2"); o item do menu de quem só vê o que é dele (o missionário, a voluntária, o membro) é outro
 function r43Tela(kp, ativo, d, o, ...partes) {
   const k = kp.split(':')[0], V = R42_V[k], c = o.casa || V.casas[0][0], so = R43_SO[k], liga = n => `r43-${c}-${n}`;
@@ -41,7 +35,7 @@ function r43Tela(kp, ativo, d, o, ...partes) {
 }
 const r43Passo = k => k.split(':')[1] || '1';
 
-/* ---------------- as peças que as três repetem ---------------- */
+/* ---------------- as peças que as duas repetem ---------------- */
 const r43Ico = (n, cor = '') => `<i class="sig${cor}">${r42Ic(n, 17)}</i>`;
 const r43Falta = (p, q) => r42Et(p, q || 'verm');
 const R43_TRACO = '<span style="color:var(--su)">—</span>';
@@ -67,14 +61,4 @@ function r43Lider(k, d, c, D) {
     r42G('1.7fr 1fr', r42Tab(d, 'minmax(0,1fr) minmax(0,1.25fr) 100px 72px', ['Congregação', 'Líder local', 'Desde', ''], D.a2.map(x => [x[0], x[1] || r43Falta('sem líder'), x[1] ? x[2] : '', r42Lk(x[1] ? 'Falar ›' : 'Lembrar ›')]), l => [l[1], l[3]], {}),
     r42Col(r42Car('O que pedir a cada líder local', '', ...D.pede.map(x => r42Lin(r43Ico(x[0]), x[1], x[2]))), como)));
 }
-// o caixa: só o que muda na secretaria; o = { saldo, ent, sai, linhas: [dia, sem, o que é, quem, valor, etiqueta], lado }
-const R43_ETQ = { falta: ['falta validar', 'ouro'], ok: ['validada', 'verde'], volta: ['voltou', 'verm'], ent: ['na conta', 'verde'] };
-function r43Caixa(k, d, o) {
-  const V = R42_V[k], e = r42Soma(o.linhas.filter(x => x[4] > 0), 4), s = -r42Soma(o.linhas.filter(x => x[4] < 0), 4);
-  return r43Tela(k, 'Caixa', d, { t: o.t, s: o.s, dir: r42Bt('Entrada', 'mais') + r42Bt('Saída', 'mais', 'ouro') },
-    r42Nums([['Tinha em 30/04', r42R(o.saldo)], ['Entrou em maio', r42R(e)], ['Saiu em maio', r42R(s)], ['Tem hoje', r42R(o.saldo + e - s), o.obs || '', '#0F766E']]),
-    r42G('1.75fr 1fr', r42Car('Maio, lançamento por lançamento', `<small>${o.linhas.length} lançamentos</small>`, ...o.linhas.map(x => r42Lin(r42Dia(x[0], x[1]), x[2], x[3], `<b style="color:${x[4] > 0 ? '#0B5A53' : 'var(--ti)'}">${r42R(x[4])}</b>${x[5] ? r42Et(...R43_ETQ[x[5]]) : ''}`))), r42Col(...o.lado)));
-}
-// o par de meses por área, para os resultados
-const r43PorArea = (t, L, nota) => r42Car(t, '<small>março e fevereiro</small>', r42Leg([['março', 'var(--g1)'], ['fevereiro', 'var(--ga)']]), r42Barras(L, { r: 64 }), nota ? `<small>${nota}</small>` : '');
 const r43Ok = (n, a, b) => { if (a !== b) throw new Error(`conta que não fecha na 43: ${n}: ${a} × ${b}`); };

@@ -124,3 +124,4 @@
 | 31/12/2026 | #336 | Fechar ou juntar: só entra de novo quem alcança a que fechou, e espera a importação; o cadastro do site confere a congregação ao gravar (a construção e as provas no banco; falta o portão) | 4,0 | ~1,0 | −3,0 |
 | 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |
 | 01/01/2027 | #277 | Reabrir a congregação fechada, com o mesmo número: a tela (30/12) e o servidor com as provas, com os acertos do portão | 4,0 | ~2,2 | −1,8 |
+| 01/01/2027 | #198 | A data de entrada já preenchida só a Secretaria Geral corrige, em toda ficha (a regra, os testes, os manuais; falta o portão) | 1,0 | ~0,7 | −0,3 |

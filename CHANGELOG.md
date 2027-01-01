@@ -24,6 +24,9 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **Fechar ou juntar uma congregação (#336):** quando o fechamento vale, só entra de novo no sistema quem cuida da congregação que fechou: a
   liderança dela, o pastor da área e quem está acima. Os outros continuam trabalhando. Enquanto uma importação de planilha estiver em
   andamento, o fechamento espera ela terminar.
+- **"Membro desde" (#198):** a data de entrada que já está na ficha só a Secretaria Geral corrige, para mais cedo ou para mais tarde. Antes, a
+  secretaria da congregação e a da área ainda podiam trocar por uma data mais nova. Quem está sem a data continua podendo receber a data
+  verdadeira pela secretaria da congregação.
 
 ## 31/12/2026
 

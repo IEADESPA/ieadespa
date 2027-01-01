@@ -104,7 +104,8 @@ function estatisticas(plano, T) {
   // v3 (08/10/2026): repesca das falhas do equipamento antes de gravar a linha de base
   // v4 (17/12/2026, #183): a espera conta a carga do módulo Svelte (cobertor.js) — a 1ª rodada feita com a espera antiga
   // pode ter parado em "Abrindo Finanças…" e, comparada com a espera nova, vira divergência falsa
-  const VERSAO_PLANO = "v4";
+  // v5 (01/01/2027, #305): a sugestão do pedido de revistas da EBD tem resposta própria (servidor.js) — na v4 esse botão travava a página nas duas versões
+  const VERSAO_PLANO = "v5";
   // --celular: janela de celular (360×740); plano e transcritos próprios (a tela descoberta é outra: gaveta do menu, tabelas roláveis)
   const celular = !!o.celular;
   const chave = sha(fs.readFileSync(path.join(original, "index.html")) + textoFront(original) + VERSAO_PLANO + perfis.join(",") + (celular ? "|celular" : ""));
@@ -204,6 +205,8 @@ function estatisticas(plano, T) {
     log(`\n[${agoraTxt()}] Rodando o plano na NOVA ${remoto ? "(endereço remoto, cabeçalhos reais)" : "com a CSP estrita"} ...`);
     const TN = await rodarPlano(nav, nova, cspNova, modelo, arqs, plano, workers, "nova");
     fs.writeFileSync(path.join(saida, "nova-transcritos.json"), JSON.stringify({ transcritos: TN }));
+    // a base vai junto (#305): o relatório corta as listas compridas; com os dois arquivos se refaz a comparação inteira fora do CI
+    fs.writeFileSync(path.join(saida, "base-transcritos.json"), JSON.stringify({ transcritos: Object.fromEntries(plano.map(a => [a.id, T1[a.id]])) }));
     const r = compararRodadas(plano, T1, TN);
     log(`\nRESULTADO ORIGINAL × NOVA: ${r.iguais} ações iguais, ${r.diferentes} com divergência (${r.soEstrutura} delas só porque um controle da tela mudou de manipulador — ver o resumo); violações de CSP na nova: ${r.violacoes.length}; falhas do equipamento: ${r.falhas.length}; inconclusivas (a original falhou no equipamento): ${r.inconclusivas.length}`);
     if (r.violacoes.length) { log("VIOLAÇÕES DE CSP:"); log(r.violacoes.slice(0, 80).join("\n")); }

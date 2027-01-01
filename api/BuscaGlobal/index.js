@@ -8,6 +8,8 @@
 // Escopo (auditoria de 02/10/2026):
 //  - Pessoa e Lançamento têm congregação: o filtro de escopo (congregação e, para quem tem escopo de Extensão da Tenda, a Extensão) vai para o SQL ANTES do
 //    TOP 5. Antes o corte vinha primeiro e o filtro depois: nomes de fora do escopo ocupavam as cinco vagas e escondiam os de dentro.
+//  - O lançamento do Financeiro novo (FinLancamentos, #321) se acha pelo número do recibo e por quem deu, para quem abre a planilha da congregação (a mesma
+//    permissão e o mesmo escopo de FinLancamentos; o pastor de área, que só vê totais, e o dirigente não o acham), e leva a folha, o mês e a congregação dela.
 //  - Fornecedor e Projeto são INSTITUCIONAIS (a tabela não tem congregação; o fornecedor traz CPF/CNPJ): só o nível geral os encontra por aqui.
 //  - Documento (anexo): só as tabelas institucionais acima, e só para o geral. Processos de abandono e denúncias da Ouvidoria NÃO entram na busca — são sigilosos
 //    (Art. 45) e o nome do arquivo costuma trazer o nome da pessoa; quem precisa deles entra na aba própria.
@@ -16,6 +18,8 @@ const auth = require("../shared/auth");
 const { getPool, sql } = require("../shared/db");
 const { permissoesDaTabela } = require("../shared/anexos");
 const { ehGeral, filtrarPorEscopo } = require("../shared/escopoRotas");
+const { hojeBrasilia } = require("../shared/dataBrasilia");
+const L = require("../shared/finLancamentos");
 
 const ABA_POR_TABELA_ANEXO = { Projetos: "reunioes", Fornecedores: "financeiro" };
 const LIMITE_POR_FONTE = 5;
@@ -30,6 +34,24 @@ function filtroDeCongregacoes(request, coluna, usuario) {
   if (nomes.length > LIMITE_NOMES_NO_SQL) return { sql: "", vazio: false, emMemoria: true };
   const marcadores = nomes.map((nome, i) => { request.input(`escopo${i}`, sql.NVarChar(150), nome); return `@escopo${i}`; });
   return { sql: ` AND ${coluna} IN (${marcadores.join(", ")})`, vazio: false, emMemoria: false };
+}
+
+// o número do recibo digitado: "70064" ou "70.064" (como está no papel); o que não é, -1
+function folhaDigitada(termo) {
+  if (!/^(\d{1,9}|\d{1,3}(\.\d{3}){1,2})$/.test(termo)) return -1;
+  return Number(termo.replace(/\./g, ""));
+}
+// o lançamento novo na lista da busca: quem deu, a congregação, o mês em que soma e o valor. A folha marcada "mês posterior" que ainda espera o nome e o
+// valor abre no mês em que foi marcada, porque a planilha não abre um mês que não começou.
+function resultadoDoRecibo(l, mesDeAgora) {
+  const mes = l.mesSoma > mesDeAgora ? L.mesDe(l.dia) : l.mesSoma;
+  const voluntaria = l.voluntaria ? ` + R$ ${L.reais(L.centavosDoBanco(l.voluntaria))}` : "";
+  const valor = l.valor === null ? "falta o nome e o valor" : `R$ ${L.reais(L.centavosDoBanco(l.valor))}${voluntaria}`;
+  return {
+    tipo: "Lançamento", titulo: `Recibo nº ${Number(l.folha).toLocaleString("pt-BR")}`,
+    subtitulo: [l.quem, l.congregacao, `${L.nomeDoMes(mes)} de ${mes.slice(0, 4)}`, valor].filter(Boolean).join(" · "),
+    aba: "financeiro", tela: "lancamentos", congregacaoId: l.congregacaoId, mes: mes.slice(0, 7), folha: l.folha
+  };
 }
 
 module.exports = async function (context, req) {
@@ -80,6 +102,21 @@ module.exports = async function (context, req) {
         SELECT TOP ${LIMITE_POR_FONTE} FornecedorId AS id, Nome AS titulo, CpfCnpj AS subtitulo FROM Fornecedores WHERE Nome LIKE @q OR CpfCnpj LIKE @q
       `);
       rf.recordset.forEach(f => resultados.push({ tipo: "Fornecedor", titulo: f.titulo, subtitulo: f.subtitulo, aba: "financeiro" }));
+    }
+
+    const requestN = pool.request().input("q", sql.NVarChar(200), like).input("folha", sql.Int, folhaDigitada(termo));
+    const escopoN = filtroDeCongregacoes(requestN, "cg.Nome", vFinanceiro);
+    if (!escopoN.vazio) {
+      const rn = await requestN.query(`
+        SELECT TOP ${escopoN.emMemoria ? TOP_EM_MEMORIA : LIMITE_POR_FONTE} l.Folha AS folha, l.CongregacaoId AS congregacaoId, cg.Nome AS congregacao,
+               CONVERT(CHAR(10), l.Dia, 23) AS dia, CONVERT(CHAR(10), l.MesSoma, 23) AS mesSoma, l.Valor AS valor, l.Voluntaria AS voluntaria,
+               COALESCE(m.Nome, l.NomeDigitado) AS quem
+        FROM FinLancamentos l JOIN Congregacoes cg ON cg.CongregacaoId = l.CongregacaoId LEFT JOIN MembroReferencia m ON m.MembroId = l.MembroId
+        WHERE (l.Folha = @folha OR m.Nome LIKE @q OR l.NomeDigitado LIKE @q)${escopoN.sql}
+        ORDER BY CASE WHEN l.Folha = @folha THEN 0 ELSE 1 END, l.MesSoma DESC, l.Folha DESC
+      `);
+      const agora = L.mesDe(hojeBrasilia());
+      rn.recordset.filter(l => auth.estaNoEscopo(vFinanceiro, l.congregacao)).slice(0, LIMITE_POR_FONTE).forEach(l => resultados.push(resultadoDoRecibo(l, agora)));
     }
 
     const numero = Number(termo);

@@ -71,7 +71,7 @@ function clicar(resultado) {
     document: { getElementById: (id) => (id === "resultadosBuscaGlobal" ? caixa : { value: "", style: {} }) },
     moduloDaBusca: () => null, buscaSoModulo: false, desenharFiltroBuscaModulo: () => {}, ultimosResultadosBusca: [resultado], fecharPaineisLado: () => {},
     escaparHtmlEbd: (t) => String(t), ARG: {}, argsAttr: (...a) => JSON.stringify(a), subAbaFinanceiroAtual: "visaogeral",
-    comTransicaoCasca: (fn) => fn(), entrarModulo: (m) => { foi.modulo = m; }, abrirFinanceiroSvelte: (rota) => { foi.nova = rota && rota.tela; },
+    comTransicaoCasca: (fn) => fn(), entrarModulo: (m) => { foi.modulo = m; }, abrirFinanceiroSvelte: (rota) => { foi.nova = rota && rota.tela; foi.rota = rota; },
     mostrarAbaSecretaria: (aba) => { foi.antiga = `${aba}:${vm.runInContext("subAbaFinanceiroAtual", ctx)}`; }
   });
   vm.runInContext(trecho(script, "function desenharResultadosBusca(", "// FASE 10 — fecha os painéis do lado") + nova, ctx);
@@ -91,6 +91,44 @@ describe("a busca do alto (#317)", () => {
     const [achado] = await buscar("12");
     expect(achado).toMatchObject({ tipo: "Lançamento", titulo: "Termo nº 12" });
     expect(clicar(achado)).toMatchObject({ antiga: null, modulo: "financeiro", nova: "lancamentos" });
+  });
+  // #321: o lançamento do Financeiro novo (FinLancamentos)
+  const NOVA = /FROM FinLancamentos l JOIN Congregacoes/;
+  const recibo = (extra = {}) => ({ folha: 70064, congregacaoId: 2, congregacao: "Vila Nova", dia: "2026-11-08", mesSoma: "2026-11-01", valor: 320, voluntaria: 30, quem: "Dizimista de mentira", ...extra });
+  const local = (extra = {}) => sessao({ nivel: "CONGREGACAO", escopoCongregacoes: ["Vila Nova"], ...extra });
+  test("#321: o lançamento novo se acha pelo número do recibo, com ou sem o ponto, e leva à folha, ao mês e à congregação dele", async () => {
+    hoje(DEZEMBRO);
+    for (const [q, folha] of [["70064", 70064], ["70.064", 70064], ["1.234.567", 1234567], ["70,064", -1], ["Ana", -1], ["70.06", -1], ["99999999999", -1]]) {
+      mockRegras = []; mockConsultas = [];
+      quando(NOVA, [recibo()]);
+      const [achado] = await buscar(q);
+      expect(rodou(NOVA)[0].inputs).toMatchObject({ folha, q: `%${q}%` });
+      expect(achado).toEqual({ tipo: "Lançamento", titulo: "Recibo nº 70.064", subtitulo: "Dizimista de mentira · Vila Nova · novembro de 2026 · R$ 320,00 + R$ 30,00",
+        aba: "financeiro", tela: "lancamentos", congregacaoId: 2, mes: "2026-11", folha: 70064 });
+      expect(clicar(achado)).toMatchObject({ antiga: null, modulo: "financeiro", rota: { tela: "lancamentos", congregacao: 2, mes: "2026-11", folha: 70064 } });
+    }
+  });
+  test("#321: a marcada \"mês posterior\" que espera o nome abre no mês em que foi marcada, se o outro ainda não começou", async () => {
+    hoje(DEZEMBRO);
+    const marcada = recibo({ dia: "2026-12-27", mesSoma: "2027-01-01", valor: null, voluntaria: null, quem: null });
+    quando(NOVA, [marcada]);
+    expect((await buscar("70064"))[0]).toMatchObject({ mes: "2026-12", subtitulo: "Vila Nova · dezembro de 2026 · falta o nome e o valor" });
+    hoje(JANEIRO);
+    expect((await buscar("70064"))[0]).toMatchObject({ mes: "2027-01", subtitulo: "Vila Nova · janeiro de 2027 · falta o nome e o valor" });
+  });
+  test("#321: cada um só acha o que já pode ver: o escopo vai ao banco e é conferido de novo; sem o Financeiro, nem consulta", async () => {
+    const como = async (token) => { mockConsultas = []; return (await chamar(hBusca, { metodo: "GET", query: { q: "70064" }, token })).body; };
+    quando(NOVA, [recibo(), recibo({ folha: 70065, congregacao: "Boa Esperança" })]);
+    expect((await como(local())).map((x) => x.folha)).toEqual([70064]);
+    expect(rodou(NOVA)[0].sql).toMatch(/cg\.Nome IN \(@escopo0\)/);
+    expect((await como(sessao())).map((x) => x.folha)).toEqual([70064, 70065]);
+    expect((await como(sessao({ permissoes: ["financeiro_ver"] }))).map((x) => x.folha)).toEqual([70064, 70065]);   // quem só vê abre a planilha, para consultar
+    for (const permissoes of [["pessoas"], ["despesas"], ["financeiro_totais"], ["conselho_fiscal"], ["tesouraria_departamental"]]) {
+      expect((await como(local({ permissoes }))).filter((x) => x.folha)).toEqual([]);
+      expect(rodou(NOVA)).toHaveLength(0);
+    }
+    expect(await como(local({ escopoCongregacoes: [] }))).toEqual([]);
+    expect(rodou(NOVA)).toHaveLength(0);
   });
   test("o aplicativo antigo, ainda no cache, continua entendendo a resposta (a aba não muda)", async () => {
     quando(/FROM LancamentosTesouraria l JOIN Congregacoes/, [{ id: 7, termoNumero: 12, valor: 100, congregacao: "Vila Nova" }]);

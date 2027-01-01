@@ -42,7 +42,7 @@
     {:else if nav.rota.tela === "blocos"}
       <Blocos aba={nav.rota.aba} celular={tela.celular} />
     {:else if nav.rota.tela === "lancamentos"}
-      <Lancamentos celular={tela.celular} congregacao={nav.rota.congregacao ?? null} />
+      <Lancamentos celular={tela.celular} rota={nav.rota} />
     {:else if nav.rota.tela === "caixa"}
       <Caixa celular={tela.celular} />
     {:else if nav.rota.tela === "repasses" || nav.rota.tela === "repasses-area"}

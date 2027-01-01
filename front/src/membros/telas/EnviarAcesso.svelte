@@ -10,7 +10,7 @@
   import Vai from "../../comum/Vai.svelte";
   import { pedir, qs, avisarFalha } from "../../comum/api";
   import { dataBr } from "../../comum/formato";
-  import { ir, voltar, largarAcesso } from "../estado.svelte";
+  import { voltar, voltarALista, largarAcesso } from "../estado.svelte";
   import type { EnvioAcesso, PessoaAcesso } from "../tipos";
 
   interface Props { ids: readonly number[]; celular: boolean }
@@ -90,7 +90,7 @@
       {#if feito.naFila.length}<Cartao titulo="Na fila" nota={nPessoas(feito.naFila.length)}>{@render lista(feito.naFila, false)}</Cartao>{/if}
       {#if falha}<p class="falha" role="alert">{falha}</p>{/if}
       <p class="nota">Em Pessoas, o filtro "Acesso" mostra quem já recebeu, quem já criou a senha e para quem não saiu.</p>
-      <Botao tipo="linha" largo onclick={() => ir({ tela: "pessoas" }, true)}>Voltar para Pessoas</Botao>
+      <Botao tipo="linha" largo onclick={voltarALista}>Voltar para Pessoas</Botao>
     {:else}
       {#if form.naoAchadas.length}<Aviso tom="info">{form.naoAchadas.length === 1 ? `A matrícula ${form.naoAchadas[0]} não está na sua lista.` : `As matrículas ${form.naoAchadas.join(", ")} não estão na sua lista.`}</Aviso>{/if}
       {#if recebem.length}<Cartao titulo="Quem recebe" nota={nPessoas(recebem.length)}>{@render lista(recebem, false)}</Cartao>{/if}

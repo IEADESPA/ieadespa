@@ -50,6 +50,10 @@ fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha
 **`SO=voltarLista`** (issue #106, 01/01/2027): abrir uma ficha e voltar deixa a lista de Pessoas como estava (a busca, os filtros, a ordem e a
 página), a 1280, 360, 390 e 412 px; quem entra de novo no módulo começa com a lista inteira. Referência: **37/37**; no build de antes, 29/37.
 
+**`SO=listaLimpa`** (issue #106, 01/01/2027): a busca guardada vale só ao voltar da ficha. Pelos três avisos do Painel, pelo menu (ou pela pílula), por
+uma ficha que não veio da lista e com outra pessoa no mesmo aparelho, a lista começa limpa; o envio do acesso cancelado volta à página 1. A 1280,
+360, 390 e 412 px. Referência: **115/115**; no código de antes, caem os avisos, o menu e o envio cancelado.
+
 **`SO=cadastroErros`** (issue #106, 01/01/2027): no Cadastrar, o nascimento e a entrada no futuro, o CPF inválido, o celular sem o DDD e o e-mail
 incompleto são avisados na etapa em que se digitam, a 1280, 360, 390 e 412 px. Referência: **36/36**; no build de antes, 16/36.
 

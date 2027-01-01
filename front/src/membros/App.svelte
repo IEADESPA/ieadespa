@@ -8,7 +8,7 @@
   import Cabecalho from "../comum/Cabecalho.svelte";
   import Estado from "../comum/Estado.svelte";
   import Aviso from "../comum/Aviso.svelte";
-  import { nav, ir, voltar, contadores, escopo, textoEscopo, lerContadores, cuidaDoCadastro, type Rota } from "./estado.svelte";
+  import { nav, ir, voltar, voltarALista, contadores, escopo, textoEscopo, lerContadores, cuidaDoCadastro, type Rota } from "./estado.svelte";
   import Painel from "./telas/Painel.svelte";
   // as outras telas vêm em pedaços próprios, baixados na primeira vez que a pessoa abre cada uma (a lista e a ficha já vêm logo depois do painel, com o
   // aparelho parado): entrar em Membros baixa só o painel
@@ -49,18 +49,19 @@
     const r = nav.rota;
     const p = ponte();
     const m = (rotulo: string, rota: Rota): ParteTrilha => ({ rotulo, ir: () => ir(rota, true) });
+    const pessoas: ParteTrilha = { rotulo: "Pessoas", ir: voltarALista };
     const raiz: ParteTrilha = { ...m("Membros", { tela: "painel" }), aqui: r.tela === "painel" };
     let partes: ParteTrilha[] = [raiz];
     let titulo = "Membros";
     switch (r.tela) {
       case "painel": partes.push({ rotulo: "Painel executivo" }); break;
       case "pessoas": partes.push({ rotulo: "Pessoas" }); titulo = "Pessoas"; break;
-      case "ficha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "Ficha" }); titulo = "Ficha da pessoa"; break;
+      case "ficha": partes.push(pessoas, { rotulo: nomeDaTela || "Ficha" }); titulo = "Ficha da pessoa"; break;
       // r33Ficha: "Membros › Marta Souza › Endereço" (no celular, "Endereço · Marta Souza")
       case "endereco": partes.push({ rotulo: nomeDaTela || "Ficha", ir: () => voltar({ tela: "ficha", id: r.id, secao: "dados" }) }, { rotulo: "Endereço" }); titulo = nomeDaTela ? `Endereço · ${nomeDaTela.split(" ").slice(0, 2).join(" ")}` : "Endereço"; break;
-      case "senha": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "A senha para entrar" }); titulo = nomeDaTela || "A senha para entrar"; break;
-      case "excluir": titulo = r.ids.length === 1 ? "Excluir a ficha" : "Excluir fichas"; partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: titulo }); break;
-      case "acesso": titulo = "Enviar o acesso"; partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: "Enviar o acesso por e-mail" }); break;
+      case "senha": partes.push(pessoas, { rotulo: nomeDaTela || "A senha para entrar" }); titulo = nomeDaTela || "A senha para entrar"; break;
+      case "excluir": titulo = r.ids.length === 1 ? "Excluir a ficha" : "Excluir fichas"; partes.push(pessoas, { rotulo: titulo }); break;
+      case "acesso": titulo = "Enviar o acesso"; partes.push(pessoas, { rotulo: "Enviar o acesso por e-mail" }); break;
       case "cadastrar": partes.push({ rotulo: "Cadastrar" }); titulo = "Cadastrar pessoa"; break;
       case "fila": partes.push({ rotulo: "Fila de cadastros" }); titulo = "Fila de cadastros"; break;
       case "rapido": partes.push(m("Fila de cadastros", { tela: "fila" }), { rotulo: "Cadastro rápido" }); titulo = "Cadastro rápido"; break;
@@ -72,7 +73,7 @@
       case "juntar": partes.push(m("Fichas repetidas", { tela: "repetidas", aba: "parecidas" }), { rotulo: nomeDaTela || "Juntar" }); titulo = "Juntar fichas"; break;
       case "sugestoes": partes.push({ rotulo: "Sugestões de alteração" }); titulo = "Sugestões"; break;
       case "importar": partes.push({ rotulo: "Importar do sistema pago" }); titulo = "Importar"; break;
-      case "completar": partes.push(m("Pessoas", { tela: "pessoas" }), { rotulo: nomeDaTela || "Completar o arrolamento" }); titulo = "Completar"; break;
+      case "completar": partes.push(pessoas, { rotulo: nomeDaTela || "Completar o arrolamento" }); titulo = "Completar"; break;
       case "carteirinhas": partes.push(m("Carteirinhas", { tela: "carteirinhas", congregacaoId: null }), { rotulo: nomeDaTela || (r.congregacaoId === null ? "Modelos" : "Imprimir") }); titulo = "Carteirinhas"; break;
       case "editor": partes.push(m("Carteirinhas", { tela: "carteirinhas", congregacaoId: null }), { rotulo: "Modelos" }, { rotulo: nomeDaTela || "Editor" }); titulo = "Editor do modelo"; break;
     }

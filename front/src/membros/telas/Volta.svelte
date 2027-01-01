@@ -9,11 +9,12 @@
   import Aviso from "../../comum/Aviso.svelte";
   import Botao from "../../comum/Botao.svelte";
   import Estado from "../../comum/Estado.svelte";
+  import Escolha from "../../comum/Escolha.svelte";
   import Fatos from "../partes/Fatos.svelte";
   import PessoaNoAlto from "../partes/PessoaNoAlto.svelte";
   import FilhosDaSaida from "../minha-vida/FilhosDaSaida.svelte";
   import { corDaIdade } from "../minha-vida/saida";
-  import { ir, voltar, lerContadores } from "../estado.svelte";
+  import { ir, voltar, lerContadores, nomeDaCongregacao, congregacoesDestino, falhasCatalogo } from "../estado.svelte";
   import { lerVolta, confirmarVolta, tituloDaVolta, subDaVolta, saiuDaVolta, foraDoRol, reconheceu, fichaDaVolta, ele, matricula, type Volta } from "../guardado";
 
   interface Props { id: number; celular: boolean; onnome?: (nome: string) => void }
@@ -23,20 +24,26 @@
   let marcados = $state<readonly number[]>([]);
   let erro = $state("");
   let enviando = $state(false);
+  // #370: a congregação do cadastro fechou; a Geral escolhe outra, entre as abertas (o mesmo campo da Fila)
+  let congregacaoId = $state(0);
+  let abertas = $state<readonly { congregacaoId: number; nome: string }[]>([]);
 
   async function ler(): Promise<void> {
     const r = await lerVolta(id);
     if (!r.ok) { volta = null; erro = r.mensagem; return; }
     volta = r.dados.volta;
     marcados = r.dados.volta.filhos.map((f) => f.membroId);
+    congregacaoId = 0;
+    if (r.dados.volta.fechada) void congregacoesDestino().then((c) => (abertas = c));
     onnome?.(r.dados.volta.pessoa.nome);
   }
   $effect(() => { void id; erro = ""; void ler(); });
 
   async function confirmar(v: Volta): Promise<void> {
     if (enviando) return;
+    if (v.fechada && !congregacaoId) { erro = "A congregação deste cadastro fechou. Escolha outra congregação."; return; }
     enviando = true; erro = "";
-    const r = await confirmarVolta(v, marcados);
+    const r = await confirmarVolta(v, marcados, congregacaoId);
     enviando = false;
     if (!r.ok) {
       erro = r.mensagem;
@@ -68,6 +75,11 @@
   {/if}
 {/snippet}
 {#snippet confirma(v: Volta)}
+  {#if v.fechada}
+    <p class="nota">A congregação fechou: escolha outra.</p>
+    <Escolha rotulo="Escolha a congregação" estilo="campo" larga valor={congregacaoId || null} opcoes={abertas.map((c) => ({ valor: c.congregacaoId, rotulo: nomeDaCongregacao(c.nome) }))} onescolher={(k) => { congregacaoId = k ?? 0; erro = ""; }} />
+    {#if falhasCatalogo.destinos}<p class="erro" role="alert">{falhasCatalogo.destinos}</p>{/if}
+  {/if}
   {#if erro}<p class="erro" role="alert">{erro}</p>{/if}
   <Botao tipo="ouro" icone="check" largo ocupado={enviando} onclick={() => void confirmar(v)}>Confirmar a volta</Botao>
 {/snippet}

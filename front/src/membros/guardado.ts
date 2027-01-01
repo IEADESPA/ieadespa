@@ -38,6 +38,8 @@ export interface Volta {
   readonly preCadastroId: number;
   readonly versao: string;
   readonly congregacao: string | null;
+  /** a congregação do cadastro fechou: a Secretaria Geral escolhe outra (#370) */
+  readonly fechada: boolean;
   readonly origem: string;
   readonly criadoEm: string;
   readonly pessoa: { readonly membroId: number; readonly nome: string; readonly sexo: Sexo; readonly idade: number | null; readonly saiuEm: string | null };
@@ -55,8 +57,8 @@ export interface Volta {
 export const lerGuardado = (membroId: number): Promise<Resultado<Guardado | SoORegistro>> => pedir<Guardado | SoORegistro>(`/saidas-do-rol/guardado/${membroId}`);
 export const lerQuemSaiu = (pagina: number): Promise<Resultado<PaginaDeQuemSaiu>> => pedir<PaginaDeQuemSaiu>("/saidas-do-rol/guardados" + qs({ pagina }));
 export const lerVolta = (preCadastroId: number): Promise<Resultado<{ volta: Volta }>> => pedir<{ volta: Volta }>(`/pre-cadastros/${preCadastroId}/volta`);
-export const confirmarVolta = (v: Volta, filhos: readonly number[]): Promise<Resultado<{ matricula: number; mensagem: string }>> =>
-  pedir(`/pre-cadastros/${v.preCadastroId}/volta`, { metodo: "POST", corpo: { versao: v.versao, filhos } });
+export const confirmarVolta = (v: Volta, filhos: readonly number[], congregacaoId = 0): Promise<Resultado<{ matricula: number; mensagem: string }>> =>
+  pedir(`/pre-cadastros/${v.preCadastroId}/volta`, { metodo: "POST", corpo: { versao: v.versao, filhos, ...(congregacaoId ? { congregacaoId } : {}) } });
 
 export const matricula = (n: number): string => n.toLocaleString("pt-BR");
 export const ele = (s: Sexo): string => (s === "M" ? "ele" : s === "F" ? "ela" : "a pessoa");

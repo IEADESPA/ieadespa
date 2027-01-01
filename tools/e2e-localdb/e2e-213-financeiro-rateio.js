@@ -306,9 +306,9 @@ const somaDoCentro = async (codigo) => centavos(await escalar(`SELECT ISNULL(SUM
       && localDia1.status === 200 && localDia1.body.linhas.length === 1 && localDia1.body.linhas[0].rateioDia === agora,
     "o rateio do dia 1: a área não o vê hoje; a congregação, sim (é deste mês)", { area: areaDia1.body, local: localDia1.body.linhas });
   }
-  await q(`UPDATE FinRateios SET Dia = '${R.ultimoDia(anterior)}' WHERE RateioId = ${RAT1}`);
+  await q(`UPDATE FinRateios SET Dia = '${R.ultimoDia(anterior)}', Ano = YEAR('${R.ultimoDia(anterior)}') WHERE RateioId = ${RAT1}`);
   const areaPassado = await pagina1(area), localPassado = await pagina1(local);
-  await q(`UPDATE FinRateios SET Dia = '${hoje}' WHERE RateioId = ${RAT1}`);
+  await q(`UPDATE FinRateios SET Dia = '${hoje}', Ano = YEAR('${hoje}') WHERE RateioId = ${RAT1}`);
   ok(areaPassado.status === 200 && areaPassado.body.linhas.length === 0 && localPassado.status === 200 && localPassado.body.linhas.length === 0
     && localPassado.body.mes === agora && localPassado.body.total.parteGeral === 0,
   "o rateio do fim do mês que passou: nem a área (não é de hoje) nem a congregação (não é deste mês)", { area: areaPassado.body, local: localPassado.body });

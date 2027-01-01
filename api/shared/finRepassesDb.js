@@ -24,7 +24,7 @@ const { abrirTransacao, pedidoNaTransacao, fecharTransacao } = require("./finBlo
 const L = require("./finLancamentos");
 const regra = require("./finRepasses");
 const { parteDoRepasse } = require("./finRateio");
-const { saldoDaCongregacao, ESPECIE_DE, especieDaLinha } = require("./finSaldosDb");
+const { saldoDaCongregacao, especies } = require("./finSaldosDb");
 const { primeiroMesAberto, marcadasSemNome } = require("./finLancamentosDb");
 const { ordemPorNumero } = require("./ordemCongregacoes");
 
@@ -39,7 +39,7 @@ const paraLigarTexto = (n) => (n === 1 ? "Há 1 dízimo por Pix para ligar" : `H
 
 // A espécie a entregar e o teto ({ comEla, teto }), lidos dentro da transação de mandar e de aceitar (a tela lê o saldo do extrato)
 async function especieComEla(pedirSql, congregacaoId) {
-  return especieDaLinha((await pedirSql().input("c", sql.Int, congregacaoId).query(`SELECT ${ESPECIE_DE("@c")}`)).recordset[0]);
+  return (await especies(pedirSql, [congregacaoId])).get(congregacaoId);
 }
 
 // O mês do repasse: o mais antigo ainda sem o relatório (todo mês tem de vir; o mesmo do lançamento, finLancamentosDb); senão o de agora
@@ -341,13 +341,12 @@ async function area(pool, usuario) {
   if (cond === "") return { sucesso: true, mes: agora, hoje, congregacoes: [] };
   const onde = `c.Ativa = 1 ${cond ? "AND " + cond : ""}`;
   const r = await pedido.query(`
-    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.Ficou, m.FechadoEm
+    SELECT c.CongregacaoId, c.Nome, m.Mes, m.Feitos, m.Aceitos, m.Esperando, m.Recebido, m.FechadoEm
     FROM Congregacoes c
     CROSS JOIN (VALUES (@ant), (@agora), (@antes)) AS q(Mes)
     OUTER APPLY (SELECT q.Mes AS Mes, COUNT(*) AS Feitos, SUM(CASE WHEN r.Situacao = 'ACEITO' THEN 1 ELSE 0 END) AS Aceitos,
                         SUM(CASE WHEN r.Situacao = 'MANDADO' THEN 1 ELSE 0 END) AS Esperando,
                         SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Pix + r.Entregue ELSE 0 END) AS Recebido,
-                        SUM(CASE WHEN r.Situacao = 'ACEITO' THEN r.Especie - r.Entregue ELSE 0 END) AS Ficou,
                         MAX(CASE WHEN r.Ultimo = 1 AND r.Situacao = 'ACEITO' THEN r.AceitoEm END) AS FechadoEm
                  FROM FinRepasses r WHERE r.CongregacaoId = c.CongregacaoId AND r.Mes = q.Mes) m
     WHERE ${onde}
@@ -361,23 +360,17 @@ async function area(pool, usuario) {
     const id = Number(x.CongregacaoId);
     if (!porCong.has(id)) porCong.set(id, { id, nome: x.Nome, meses: {} });
     porCong.get(id).meses[iso(x.Mes)] = { feitos: Number(x.Feitos) || 0, aceitos: Number(x.Aceitos) || 0, esperando: Number(x.Esperando) || 0,
-      recebido: c(x.Recebido), ficou: Math.max(0, c(x.Ficou)), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
+      recebido: c(x.Recebido), fechadoEm: x.FechadoEm ? hojeBrasilia(new Date(x.FechadoEm)) : null };
   }
   const movAnt = new Set(movs.filter((m) => Number(m.MovAnterior) === 1).map((m) => Number(m.CongregacaoId)));
-  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, ficou: 0, fechadoEm: null };
+  const vazio = { feitos: 0, aceitos: 0, esperando: 0, recebido: 0, fechadoEm: null };
   const abertoAnterior = [...porCong.values()].some((x) => {
     const m = x.meses[anterior] || vazio;
     return !m.fechadoEm && (m.feitos > 0 || movAnt.has(x.id));
   });
   const mes = abertoAnterior ? anterior : agora, mesAntes = L.mesAnterior(mes);
-  const comEla = new Map();
-  if (porCong.size) {
-    const pe = pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify([...porCong.keys()]));
-    const x = await pe.query(`
-      SELECT c.CongregacaoId, ${ESPECIE_DE("c.CongregacaoId")}
-      FROM Congregacoes c WHERE c.CongregacaoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@ids))`);
-    for (const y of x.recordset) comEla.set(Number(y.CongregacaoId), especieDaLinha(y).comEla);
-  }
+  const especie = porCong.size ? await especies(() => pool.request(), [...porCong.keys()]) : new Map();
+  const ficouNoMes = (id) => Math.max(0, [...especie.get(id).repasses.values()].filter((r) => r.mes === mes).reduce((t, r) => t + r.ficou - r.aMais, 0));
   const congregacoes = [...porCong.values()].map((x) => {
     const m = x.meses[mes] || vazio, ma = x.meses[mesAntes] || vazio;
     return {
@@ -385,7 +378,7 @@ async function area(pool, usuario) {
       repasses: regra.contagemTexto({ feitos: m.feitos, fechado: !!m.fechadoEm, anteriores: ma.feitos }),
       situacao: regra.situacaoDoRelatorio({ mes, hoje, fechadoEm: m.fechadoEm, esperando: m.esperando > 0, aceitos: m.aceitos }),
       // #354: quanto ficou com ela nos repasses aceitos do mês (só informação) e a espécie que ela ainda vai entregar
-      recebidoNoMes: m.recebido, ficouNoMes: m.ficou, comEla: comEla.get(x.id) || 0,
+      recebidoNoMes: m.recebido, ficouNoMes: ficouNoMes(x.id), comEla: especie.get(x.id).comEla,
       // #323: o repasse que espera a Geral, de qualquer um dos meses lidos (a situação é só a do mês da tabela)
       aConferir: Object.values(x.meses).some((y) => y.esperando > 0)
     };

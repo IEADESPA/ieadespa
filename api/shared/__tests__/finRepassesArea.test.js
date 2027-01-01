@@ -7,11 +7,12 @@ const { area } = require("../finRepassesDb");
 
 const d = (iso) => new Date(`${iso}T00:00:00Z`);
 const linha = (id, nome, mes, o = {}) => ({ CongregacaoId: id, Nome: nome, Mes: d(mes), Feitos: 0, Aceitos: 0, Esperando: 0, Recebido: 0, FechadoEm: null, ...o });
-function poolCom(linhas, movs) {
+function poolCom(linhas, movs, especie = {}) {
   const consultas = [];
   const request = () => ({ input() { return this; }, async query(q) {
     consultas.push(q);
-    return consultas.length === 1 ? { recordsets: [linhas, movs] } : { recordset: [] };
+    // a 2ª: a espécie de cada congregação (finSaldosDb.especies): o resumo, os repasses aceitos e as folhas corrigidas depois do recibo
+    return { recordsets: consultas.length === 1 ? [linhas, movs] : [especie.resumo || linhas.map((x) => ({ CongregacaoId: x.CongregacaoId })), especie.aceites || [], especie.correcoes || []] };
   } });
   return { consultas, request };
 }
@@ -40,12 +41,15 @@ test("só as congregações do escopo: a condição vai na consulta; sem nenhuma
 
 test("#354: quanto ficou com ela nos repasses do mês (só informação) e quanto falta entregar, sem o acumulado", async () => {
   condicaoSqlEscopoCongregacao.mockResolvedValue(null);
-  const linhas = [linha(1, "Betel", "2027-01-01", { Feitos: 1, Aceitos: 1, Recebido: 6300, Ficou: 2700 }), linha(1, "Betel", "2027-02-01"),
-    linha(2, "Sede", "2027-01-01", { Feitos: 2, Aceitos: 2, Recebido: 900, Ficou: -50 }), linha(2, "Sede", "2027-02-01")];
-  const pool = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }]);
-  const base = pool.request;
-  pool.request = () => { const p = base(); const q = p.query; return { input() { return this; }, async query(t) { const r = await q.call(p, t);
-    return r.recordsets ? r : { recordset: [{ CongregacaoId: 1, Especie: 20200, SemRecibo: 1200, Entregue: 14300 }, { CongregacaoId: 2, Especie: 900, SemRecibo: null, Entregue: 950 }] }; } }; };
+  const linhas = [linha(1, "Betel", "2027-01-01", { Feitos: 1, Aceitos: 1, Recebido: 6300 }), linha(1, "Betel", "2027-02-01"),
+    linha(2, "Sede", "2027-01-01", { Feitos: 2, Aceitos: 2, Recebido: 900 }), linha(2, "Sede", "2027-02-01")];
+  const aceite = (CongregacaoId, RepasseId, mes, Especie, Entregue) => ({ CongregacaoId, RepasseId, Mes: d(mes), AceitoEm: d("2027-02-01"), Especie, Entregue });
+  const especie = { resumo: [{ CongregacaoId: 1, Especie: 20200, SemRecibo: 1200 }, { CongregacaoId: 2, Especie: 900, SemRecibo: null }],
+    aceites: [aceite(1, 11, "2026-12-01", 10000, 8000), aceite(1, 12, "2027-01-01", 9000, 6300), aceite(2, 21, "2027-01-01", 950, 950)] };
+  const pool = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }], { ...especie, correcoes: [{ CongregacaoId: 2, RepasseId: 21, RegistradoEm: d("2027-02-05"), Muda: -5000 }] });
   const r = await area(pool, {});
   expect(r.congregacoes.map((x) => [x.nome, x.recebidoNoMes, x.ficouNoMes, x.comEla])).toEqual([["Betel", 630000, 270000, 120000], ["Sede", 90000, 0, -5000]]);
+  // #367: a folha de Betel corrigida para mais depois do recibo aumenta o que ficou com ela naquele mês
+  const mais = poolCom(linhas, [{ CongregacaoId: 1, MovAnterior: 1 }], { ...especie, correcoes: [{ CongregacaoId: 1, RepasseId: 12, RegistradoEm: d("2027-02-05"), Muda: 20000 }] });
+  expect((await area(mais, {})).congregacoes.map((x) => [x.ficouNoMes, x.comEla])).toEqual([[290000, 120000], [0, 0]]);
 });

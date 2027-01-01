@@ -21,7 +21,8 @@ A tela abre em **Mandar o repasse para a Geral**, com o cartão do próximo repa
 1. Confira a conta: **Dízimos + Oferta de culto + Oferta voluntária = Lançado** no período.
 2. **Em Pix:** o total e quantos Pix. Não precisa fazer nada: a Geral confere no extrato.
 3. **Em espécie:** o total. Em **Quanto vai levar à Geral?**, digite o dinheiro que vai levar. O que não for fica na
-   congregação e aparece no saldo, em "com a congregação".
+   congregação: o recibo diz quanto ficou, e o gasto desse dinheiro não se lança
+   ([como funciona](#o-que-fica-com-a-congregação)).
 4. **É o último repasse do mês?** Toque em **Sim: mandar o relatório junto** ou em **Não**.
 5. Toque em **Mandar para a Geral conferir**.
 
@@ -58,6 +59,24 @@ deste repasse antes dos 60% e 40%, e a tela mostra quanto ([a conta](despesas-da
 **A congregação trouxe o dinheiro sem ter mandado pelo sistema?** Sem repasse esperando, a Tesouraria Geral manda pela
 congregação, na mesma tela de mandar. Fica registrado que a Geral mandou.
 
+## O que fica com a congregação
+
+- **O que ela guarda em mãos fica fora das contas da igreja.** Não é dívida e não se lança o gasto. O recibo diz quanto ficou, e a
+  linha da espécie, no extrato, também: "ficou na congregação R$ 2.000,00". Não soma de um mês para o outro.
+- **Antes do aceite, a espécie lançada aparece como "A entregar à Geral".** Quando a Geral aceita o repasse, sai dali.
+- **A parte da Geral não muda:** são os 60% de tudo o que entrou, também do que ficou.
+- **O que sobra do que ela entregou é dela,** no caixa da congregação na Geral. Para gastar esse dinheiro é preciso a **nota**
+  ([despesas-da-congregacao.md](despesas-da-congregacao.md)).
+- **Pode trazer depois.** Se ela levar mais do que lançou desta vez, a tela de receber mostra "A mais: do que tinha ficado".
+
+| Vila Exemplo, tudo em espécie | Janeiro | Fevereiro |
+| --- | --- | --- |
+| Entrou | R$ 10.000,00 | R$ 9.000,00 |
+| Entregou à Geral | R$ 8.000,00 | R$ 6.300,00 |
+| Ficou com ela (só informação) | R$ 2.000,00 | R$ 2.700,00 |
+| A parte da Geral (60% do que entrou) | R$ 6.000,00 | R$ 5.400,00 |
+| No caixa dela na Geral, no fim | R$ 2.000,00 | R$ 2.900,00 |
+
 ## 3. O recibo
 
 O recibo do repasse tem uma via só. Nele estão:
@@ -80,7 +99,8 @@ na tela, com o código e o QR embaixo. Na prévia, antes de aceitar, o botão n�
 ## 4. A área
 
 Em **Repasses da área**, a área vê os números do mês (os relatórios fechados, os esperando e os atrasados) e a tabela das
-congregações: como cada uma repassa, os repasses, o relatório do mês, o recebido e a espécie com ela. A área acompanha:
+congregações: como cada uma repassa, os repasses, o relatório do mês, o recebido, quanto **ficou com ela** no mês e o que ainda falta
+**entregar**. A área acompanha:
 o dinheiro vai direto de cada congregação para o caixa da Geral, e a área não carrega dinheiro. A Tesouraria Geral vê a
 mesma tabela com a Igreja toda.
 
@@ -95,4 +115,4 @@ mesma tabela com a Igreja toda.
   aceitar, janeiro fecha, e sai do saldo da congregação só a parte da Geral desse repasse, como
   nos outros.
 - **A congregação Monte Exemplo levou só R$ 800,00 dos R$ 900,00 em espécie:** ficam R$ 100,00 com ela, e o recibo mostra
-  "Ficou com a congregação, em espécie".
+  "Ficou com a congregação, em espécie". Ninguém cobra esses R$ 100,00, e ela não lança em que gastou.

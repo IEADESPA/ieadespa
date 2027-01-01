@@ -336,6 +336,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 .d42 .cx44 { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 112px; height: 32px; border: 1px solid var(--cb); border-radius: 8px; background: var(--c); padding: 0 11px; font-style: normal; font-size: 15px; font-weight: 800; color: var(--ti); } .d42.cel .cx44 { height: 44px; font-size: 17px; }
 .d42 .g.par { align-items: stretch; } .d42.cel .g.par:has(> .num:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.d42 .pac44 { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 2.5px 0; }
 /* o índice por parte */
 .parte-t { margin: 8px 0 0; font-size: 15px; font-weight: 700; color: var(--titulo); }
 .parte-t small { font-weight: 500; font-size: 13px; color: var(--suave); }
@@ -612,6 +613,13 @@ function r42Tela(k, ativo, d, o, ...partes) {
   const nav = `<nav><div class="marca">${r42Logo(34)}IEADESPA</div><div class="volta"${V.todos && K ? r42Liga('r42-entrada') : ''}>${r42Ic('voltar', 15)}${V.todos && K ? 'Todos os 8' : 'Menu principal'}</div>${cab}${itens.map(f => `<span class="it${f.on ? ' on' : ''}"${r42Liga(f.ir)}>${r42Ic(f.ico, 19, f.on ? '#FFB800' : '#F6CFE0')}${f.nome}${f.n ? `<u class="bola">${f.n}</u>` : ''}</span>`).join('')}<div class="eu"><i class="av ouro">${V.u.ini}</i><i>${V.u.nome}<small>${V.u.papel}</small></i></div></nav>`;
   return `<div class="d42">${nav}<main><div class="alto">${nomeCasa}${r42Ic('seta', 14)}<b>${o.trilha || ativo}</b><span class="bu">${r42Ic('busca', 17)}Buscar pessoa ou módulo</span><span class="q">${r42Ic('sino', 19, '#0A2342')}</span></div><div class="faixa"></div>${corpo}</main>${o.sobre || ''}</div>`;
 }
+// as telas que moram em outro módulo: Finanças ('fin') e Estrutura ('est'), com o menu deles; itens = [[ícone, nome, aceso?]]
+function r42Fora(mod, u, titulo, onde, itens, d, o, ...partes) {
+  const cel = ehCel(d), at = (itens.find(x => x[2]) || itens[0])[1];
+  const corpo = `<div class="corpo"><div class="tt"><div><h1>${o.t}</h1>${o.s ? `<p>${o.s}</p>` : ''}</div>${o.dir || ''}</div>${partes.join('')}</div>`;
+  if (cel) return `<div style="width:360px;height:780px;display:flex;flex-direction:column;background:#000"><div class="d42 cel ${mod}"><div class="topo-c"><div class="st"><span>9:41</span><i style="width:22px;height:10px;border-radius:3px;border:1.5px solid #fff"></i></div><div class="ba">${r42Ic(o.volta ? 'voltar' : 'menu', 24, '#fff')}<span>${o.cel || at}</span>${r42Ic('busca', 21, '#fff')}${r42Ic('sino', 21, '#fff')}</div></div><main style="position:relative">${corpo}</main>${o.sobre || ''}</div>${R42_BARRA}</div>`;
+  return `<div class="d42 ${mod}"><nav><div class="marca">${r42Logo(34)}IEADESPA</div><div class="volta">${r42Ic('voltar', 15)}Menu principal</div><div class="mod"><em>Módulo</em><strong>${titulo}</strong><span>${onde}</span></div>${itens.map(f => `<span class="it${f[2] ? ' on' : ''}">${r42Ic(f[0], 19, f[2] ? '#FFB800' : '#CDEBE4')}${f[1]}${f[3] ? `<u class="bola">${f[3]}</u>` : ''}</span>`).join('')}<div class="eu"><i class="av ouro">${u.ini}</i><i>${u.nome}<small>${u.papel}</small></i></div></nav><main><div class="alto">${titulo}${r42Ic('seta', 14)}<b>${at}</b><span class="bu">${r42Ic('busca', 17)}Buscar pessoa ou módulo</span><span class="q">${r42Ic('sino', 19, '#0A2342')}</span></div><div class="faixa"></div>${corpo}</main>${o.sobre || ''}</div>`;
+}
 
 /* ---------------- as peças ---------------- */
 const r42N = n => (typeof n === 'number' ? n.toLocaleString('pt-BR') : n);
@@ -639,13 +647,23 @@ const r42Tab = (d, cols, cab, L, cel, o = {}) => ehCel(d)
   : `<div class="tab${o.n ? ' n' : ''}${o.larga ? ' larga' : ''}" style="--cols:${cols}"><div>${cab.map(x => `<span>${x}</span>`).join('')}</div>${L.map((l, i) => `<div class="${o.tot && i === L.length - 1 ? 'tot' : ''}${o.sel === i ? ' sel' : ''}"${o.ir ? r42Liga(o.ir(l, i)) : ''}>${l.map(x => `<span>${r42N(x)}</span>`).join('')}</div>`).join('')}</div>`;
 // o campo de preencher: [rótulo, valor, ícone à direita]; o = { foco, erro, nota, area }
 const r42Cp = (rot, val, ico, o = {}) => `<div class="cp${o.foco ? ' foco' : ''}${o.erro ? ' erro' : ''}"><span>${rot}</span><div${o.area ? ' class="area"' : ''}>${val}${ico ? r42Ic(ico, 16, '#5F6673') : ''}</div>${o.nota ? `<em>${o.nota}</em>` : ''}</div>`;
+// de onde vem cada número do relatório: cad e calc não se digitam; age e cai vêm do que já foi lançado na Agenda e no Caixa
+const R42_OR = { cad: ['do cadastro', 'cadeado'], ant: ['do mês anterior', 'relogio'], soma: ['soma', 'mais'], calc: ['pela regra', 'cadeado'], age: ['da agenda', 'calendario'], cai: ['do caixa', 'dinheiro'], dig: ['digita', 'lapis'] };
+const r42Or = (o, curto) => `<i class="or ${o}" title="${R42_OR[o][0]}">${r42Ic(R42_OR[o][1], 11, 'currentColor', 2.4)}${curto ? '' : R42_OR[o][0]}</i>`;
+// o número do relatório: [rótulo, valor, origem, 'r' se for dinheiro]
+const r42Nf = (n, L) => `<div class="nf" style="--n:${n}">${L.map(x => { const fixo = x[2] && x[2] !== 'ant' && x[2] !== 'dig'; return `<div class="cp${fixo ? ' fixo' : ''}"><span>${x[0]}${x[2] && x[2] !== 'dig' ? r42Or(x[2], 1) : ''}</span><div>${fixo && x[2] !== 'soma' ? r42Ic('cadeado', 13, '#5F6673') : ''}${x[3] ? r42R(x[1]) : r42N(x[1])}</div></div>`; }).join('')}</div>`;
 // os passos: [título, à direita, 'ok' | 'agora' | '']
 const r42Ps = L => L.map((x, i) => `<div class="ps ${x[2] || ''}"><i>${x[2] === 'ok' ? r42Ic('check', 13, '#fff', 3) : i + 1}</i><span>${x[0]}</span>${x[1] ? `<small>${x[1]}</small>` : ''}</div>`).join('');
 const r42Abas = (L, on) => `<div class="abas">${L.map(x => `<span class="${x[0] === on ? 'on' : ''}"${r42Liga(x[2])}>${x[0]}${x[1] !== undefined && x[1] !== '' ? `<span class="n">${x[1]}</span>` : ''}</span>`).join('')}</div>`;
 const r42Seg = (L, on) => `<div class="seg">${L.map(x => { const [t, ir] = Array.isArray(x) ? x : [x]; return `<span class="${t === on ? 'on' : ''}"${r42Liga(ir)}>${t}</span>`; }).join('')}</div>`;
 const r42Jan = (w, ...x) => `<div class="veu"><div class="jan" style="--w:${w}px">${x.join('')}</div></div>`;
+/* ---------------- os gráficos (dataviz) ---------------- */
+// azul = o que interessa agora; cinza = o mês de antes; nas pessoas, azul, rosa e cinza, como na rodada 39
+const r42Leg = L => `<div class="leg">${L.map(x => `<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('')}</div>`;
 // barras deitadas: L = [[rótulo, agora, antes?]]; com "antes", a barra fina e cinza embaixo e a diferença ao lado
 const r42Barras = (L, o = {}) => { const max = Math.max(...L.flatMap(x => [x[1], x[2] || 0])) * (o.folga || (o.dif === 0 ? 1.18 : 1.34)), w = v => (v / max * 100).toFixed(2); return `<div class="gb" style="--r:${o.r || 110}px">${L.map(x => `<b>${x[0]}</b><div title="${x[0]}: ${r42N(x[1])}${x[2] !== undefined ? ` (antes: ${r42N(x[2])})` : ''}"><p><i style="width:${w(x[1])}%;background:${o.cor || 'var(--g1)'}"></i><b>${o.f ? o.f(x[1]) : r42N(x[1])}</b>${x[2] !== undefined && o.dif !== 0 ? `<small style="margin-left:5px">${r42Dif(x[1], x[2])}</small>` : ''}</p>${x[2] !== undefined ? `<p class="antes"><i style="width:${w(x[2])}%;background:var(--ga)"></i></p>` : ''}</div>`).join('')}</div>`; };
+// colunas do mês a mês: L = [[mês, valor, parcial?]]; a coluna do mês aberto fica clara, com a legenda
+const r42Colunas = (L, o = {}) => { const max = Math.max(...L.map(x => x[1])) * 1.16; return `<div><div class="gc" style="--h:${o.h || 150}px;--v:${o.v || 18}px">${L.map(x => `<div title="${x[0]}: ${r42N(x[1])}"><span style="width:${o.w || 34}px">${o.f ? o.f(x[1]) : r42N(x[1])}<i style="height:${(x[1] / max * 100).toFixed(1)}%;background:${x[2] ? '#A9C2F8' : o.cor || 'var(--g1)'}"></i></span></div>`).join('')}</div><div class="gcx" style="--v:${o.v || 18}px">${L.map(x => `<span>${x[0]}</span>`).join('')}</div></div>`; };
 
 /* ---------------- o mundo inventado, com as contas que fecham ---------------- */
 const r42Soma = (L, i) => L.reduce((a, x) => a + x[i], 0);
@@ -702,6 +720,7 @@ Object.assign(R42_V, {
   debora: { u: r42P('DC', 'Ir. Débora Cunha', 'Tesoureira da EBD'), casas: [['ebd', 'tesoureira local']], nivel: 'local', onde: 'Vila Nova' },
   caleb: { u: r42P('CN', 'Dc. Caleb Nunes', 'Tesoureiro geral da EBD'), casas: [['ebdg', 'tesoureiro geral']], nivel: 'geral', onde: 'a Igreja toda' }
 });
+const R44_CP = r42P('CP', 'Cláudia Peres', 'Tesouraria Geral');
 /* ---------------- Vila Nova ---------------- */
 const r44S = L => L.reduce((a, b) => a + b, 0);
 const R44_DOM = ['04/04', '11/04', '18/04', '25/04'];
@@ -786,6 +805,8 @@ const r44Esc = L => `<div class="esc">${L.map(x => `<span class="${x[2] ? 'on' :
 const r44Pe = (...x) => `<div class="pe44">${x.join('')}</div>`;
 // as abas das Classes e das Revistas
 const r44AbasC = on => r42Abas([['Classes', 5, 'r44-classes|local'], ['Alunos', 86, 'r44-alunos|lista'], ['Quem está faltando', 6, 'r44-faltas|local']], on);
+const R44_ABR = { local: [['Pedir', '', 'r44-pedido|pedir'], ['Receber', '', 'r44-entrega|local'], ['Pagar', '', 'r44-pagar|local']], geral: [['O trimestre', '', 'r44-editora|abrir'], ['Juntar os pedidos', '', 'r44-editora|juntar'], ['Mandar à editora', '', 'r44-editora|editora'], ['Entregar', '', 'r44-entrega|silas'], ['Pagamentos', '', 'r44-pagar|silas']] };
+const r44AbasR = (nv, on) => r42Abas(R44_ABR[nv], on);
 
 /* ---------------- 1. O INÍCIO, nos três níveis ---------------- */
 function r44Inicio(k, d) {
@@ -919,6 +940,171 @@ function r44Licoes(k, d) {
   return r42Tela('sara', 'Lições', d, { t: 'As lições de abril a junho', s: '13 domingos · o plano vem pronto da Superintendência Geral' }, r42G('1.7fr 1fr', r42Tab(d, '1.7fr .7fr 1.3fr .8fr', ['Lição · Jovens', 'Domingo', 'Leitura', ''], L, l => [`${l[1]} · ${l[2]}`, l[3]], { sel: 5 }),
     r42Col(r42Cp('Ver as lições de', 'Jovens', 'setaBaixo'), r42Car('Recado aos professores', '09/05', r42Cp('O que dizer', 'Neste domingo terminamos às 10h15, por causa do batismo.', '', { area: 1 }), r42Bt('Mandar aos 6', 'check', 'ouro cheio')), r42Car('O horário da EBD', '', r42Lin(r44Ic('relogio', 'azul'), 'Domingo, das 9h às 10h30', 'vale para as 5 classes', r42Lk('Mudar')), '<small>A Agenda avisa quem tentar marcar ensaio ou reunião nesse horário.</small>'))));
 }
+
+/* ---------------- 9. O RELATÓRIO DO MÊS, que se preenche pela chamada ---------------- */
+function r44Relatorio(k, d) {
+  const cel = ehCel(d), dig = v => `<i class="cx">${v}</i>`;
+  if (k === 'renato') {
+    const obs = { 'Bela Vista': 'ninguém começou', 'Vale da Bênção': 'ninguém começou', 'Vila Nova': 'pronto, falta enviar', 'Jardim Ipê': 'vieram 3 a menos', 'Nova Esperança': 'já fechado' };
+    return r42Tela(k, 'Relatórios', d, { t: 'Relatórios de abril na Área 2', s: '9 de 12 enviados · o prazo das congregações é segunda, 10/05' }, r42G('1.7fr 1fr', r42Tab(d, '1.2fr .9fr .7fr 1.4fr .9fr', ['Congregação', 'Matriculados', 'Vieram', 'Para olhar', 'Situação'], R44_A2.map(x => [x[0], x[7] === 'falta' ? '' : x[1], x[7] === 'falta' ? '' : x[2], obs[x[0]] || (x[6] === 'classe' ? 'veio da chamada' : 'veio dos totais'), r42Sit(x[7])]), l => [l[3], l[4]], { sel: 1 }),
+      r42Col(r42Car('Jardim Ipê', r42Sit('env'), r42Nums([['Matriculados', 96, ''], ['Vieram, em média', 71, `${r42Dif(71, 74)} que em março`]]), r42Nums([['Domingos com EBD', '4 de 4', ''], ['Ofertas', r42R(260), 'com a foto']]), `<div class="bts">${r42Bt('Ver inteiro')}${r42Bt('Conferido', 'check', 'ouro')}</div>`), r42Avi('Conferir, corrigir com motivo e travar é igual ao das outras páginas, na rodada 42.'))));
+  }
+  if (k === 'josue') {
+    const M = [[22, 23, 24, 24], [16, 17, 18, 17], [1, 0, 2, 1], [0, 1, 1, 0], [9, 10, 12, 10], [12, 13, 15, 14]], R = ['Matriculados', 'Vieram', 'Visitantes', 'Alunos visitados', 'Bíblias', 'Revistas'];
+    const L = R.map((r, i) => [r, ...M[i].map(dig), i ? r44S(M[i]) : 24]); L.splice(2, 0, ['Não vieram', ...M[0].map((m, i) => m - M[1][i]), r44S(M[0]) - r44S(M[1])]); L.push(['Oferta, em reais', ...[38, 42, 45, 39].map(dig), 164]);
+    return r42Tela('josue', 'Relatórios', d, { casa: 'ebd', t: 'Relatório de abril · Recanto', s: 'só com os totais de cada domingo', dir: cel ? '' : r42Bt('Enviar o relatório', 'check', 'ouro'), sobre: cel ? r44Pe(r42Bt('Enviar o relatório', 'check', 'ouro cheio')) : '' }, r42G('1.6fr 1fr',
+      cel ? r42Car('Os 4 domingos de abril', '', ...R44_DOM.map((x, i) => r42Lin(r42Dia(x.slice(0, 2), 'abril'), `${M[1][i]} vieram de ${M[0][i]}`, `visitantes ${M[2][i]} · Bíblias ${M[4][i]} · revistas ${M[5][i]}`, r42Bt('Abrir', '', 'mini', 'r44-domingo|josue')))) : r42Tab(d, '1.4fr repeat(4,1fr) .9fr', ['', ...R44_DOM, 'No mês'], L, () => [], { n: 1 }),
+      r42Col(r42Car('O mês', 'o sistema soma', r42Nums([['Matriculados', 24, 'os do último domingo'], ['Vieram, em média', 17, 'em 4 domingos']])), r42Car('Social e ações do mês', '', r42Nf(3, [['Social', 0, 'dig'], ['Pró EBD', 1, 'dig'], ['Pró Igreja', 0, 'dig']])), r42Car('Ofertas', r42R(164), '<small>Ficaram com a congregação. É só informação: não entra no Caixa.</small>'), r42Avi('Quem foi guardando os domingos só confere e envia. Quem esqueceu preenche os 4 aqui, de uma vez.', 'verde'))));
+  }
+  const L = [['Matriculados', ...R44_MAT, 86], ['Vieram', ...R44_PRE, r44S(R44_PRE)], ['Não vieram', ...R44_AUS, r44S(R44_AUS)], ['Visitantes', ...R44_VIS, r44S(R44_VIS)], ['Alunos visitados', ...R44_CASA, r44S(R44_CASA)], ['Bíblias', ...R44_BIB, r44S(R44_BIB)], ['Revistas', ...R44_REV, r44S(R44_REV)], ['Ofertas, em reais', ...R44_OFE, r44S(R44_OFE)]].map(l => [...l, { Matriculados: 'os do último domingo', 'Não vieram': 'matriculados − vieram', 'Alunos visitados': 'das visitas marcadas' }[l[0]] || 'da chamada, somado'])
+    .concat([['Social', ...R44_SOC.map(dig), r44S(R44_SOC), 'a senhora anota'], ['Ação pró EBD', ...R44_PEB.map(dig), r44S(R44_PEB), 'a senhora anota'], ['Ação pró Igreja', ...R44_PIG.map(dig), r44S(R44_PIG), 'a senhora anota']]);
+  const jan = k === 'dia' ? r42Jan(500, '<h2>De onde veio o 58</h2><small>Quantos vieram em 11/04, nas 5 classes</small>', `<div>${R44_CL.map(c => r42Lin('', c[0], c[2], `<span><b>${c[4][1]}</b> de ${c[3][1]}</span>`)).join('')}</div>`, r42Avi('Está errado? Corrija na <b>chamada da classe</b>, e não aqui. O relatório muda sozinho, e os dois nunca ficam diferentes.'), `<div class="bts">${r42Bt('Voltar', '', '', 'r44-relatorio|chamada')}${r42Bt('Abrir a chamada', 'check', 'ouro', 'r44-chamada|semnet')}</div>`) : '';
+  const fotos = r42Car('Ofertas de abril', r42R(320), r42Lin('<i class="chave"></i>', 'Estão na conta da igreja', 'vão para o Caixa da EBD; tudo fica no local'), r42Lin(r44Ic('camera', 'azul'), 'pix-ofertas-abril.jpg', 'o comprovante', r42Lk('Trocar')));
+  return r42Tela('sara', 'Relatórios', d, { t: 'Relatório de abril · Vila Nova', s: 'preenchido pela chamada · confira e envie até segunda, 10/05', dir: cel ? '' : r42Bt('Enviar o relatório', 'check', 'ouro'), sobre: (cel ? r44Pe(r42Bt('Enviar o relatório', 'check', 'ouro cheio')) : '') + jan, avisos: { Relatórios: 1 } },
+    r42Nums([['Matriculados', 86, `${r42Dif(86, 83)} que em março`], ['Vieram, em média', 62, `${r42Dif(62, R44_MARCO)} que em março`], ['Visitantes', 15, `${r42Dif(15, 11)} que em março`], ['Domingos com EBD', '4 de 4', '']]),
+    r42G('2.1fr 1fr', r42Tab(d, '1.25fr repeat(4,.8fr) .8fr 1.5fr', ['', ...R44_DOM, 'No mês', 'De onde vem'], L, l => [l[6], `<b>${l[5]}</b>`], { ir: (_, i) => (i === 1 ? 'r44-relatorio|dia' : '') }),
+      r42Col(r42Car('Integração do mês', '', r42Nf(3, [['Conversão', 1, 'dig'], ['Reconciliação', 0, 'dig'], ['Outra igreja', 0, 'dig']])), fotos, r42Avi('O que veio da chamada não se digita aqui. Toque no número para ver de onde veio.'), r42Bt('Ver de onde veio o 58', 'busca', 'cheio', 'r44-relatorio|dia'))));
+}
+/* ---------------- 10. AS REVISTAS: o pedido da congregação ---------------- */
+function r44Pedido(k, d) {
+  const cel = ehCel(d), feito = k === 'enviado', cab = { t: 'Revistas de julho a setembro', s: feito ? 'pedido enviado em 06/05 por Sara Mendes' : 'peça até domingo, 30/05', avisos: { Revistas: feito ? 1 : 2 } };
+  const L = R44_RV.map(x => [x[0], r42R(x[1]), x[3], feito ? x[2] : r44Mm(x[2], x[0] === 'Adultos · aluno'), r42R(x[1] * x[2])]);
+  const tab = r42Tab(d, '1.9fr .8fr .9fr 1.3fr 1fr', ['Revista', 'Preço', 'Sugestão', feito ? 'Pediu' : 'Pedir', 'Valor'], L, l => [`${l[1]} · sugestão: ${l[2]}`, feito ? `<b>${l[3]}</b>` : l[3]], { larga: 1 });
+  const total = `<div class="conta44"><span><b>${r44Q(2)}</b> revistas</span><span><b>${r42R(r44V(2))}</b></span></div>`;
+  if (feito) return r42Tela('abel', 'Revistas', d, Object.assign(cab, { casa: 'ebd' }), r44AbasR('local', 'Pedir'), r42G('1.7fr 1fr', tab, r42Col(r42Car('O caminho deste pedido', '', r42Ps([['Pedido enviado', '06/05', 'ok'], ['A Geral junta os pedidos', '01/06', 'agora'], ['Vai para a editora', '08/06'], ['Chega a Vila Nova', 'até 27/06'], ['Pagar à Geral', 'em até 60 dias']]), total), r42Avi('O pedido é <b>um só por congregação</b>. A Sara já fez; o senhor pode mudar até 30/05, e fica escrito quem mudou.'), r42Bt('Mudar o pedido', 'lapis', 'cheio', 'r44-pedido|pedir'))));
+  return r42Tela('sara', 'Revistas', d, Object.assign(cab, { sobre: cel ? r44Pe(total, r42Bt('Enviar o pedido', 'check', 'ouro cheio', 'r44-pedido|enviado')) : '' }), r44AbasR('local', 'Pedir'), r42G('2fr 1fr', tab,
+    r42Col(r42Car('O pedido', '', r42Nums([['Revistas', r44Q(2), 'sugestão: 92'], ['Valor', r42R(r44V(2)), 'paga depois']]), cel ? '' : r42Bt('Enviar o pedido', 'check', 'ouro cheio', 'r44-pedido|enviado')), r42Avi('A sugestão é 1 por aluno e 1 por professor, pela matrícula de hoje. Mude à vontade: um casal pode usar a mesma.'), r42Car('Bom saber', '', r42Lin(r44Ic('relogio', 'azul'), 'Paga só depois de receber', 'em até 60 dias'), r42Lin(r44Ic('pessoas', 'azul'), 'Quem pode pedir', 'superintendente, dirigente ou secretaria local')))));
+}
+/* ---------------- 11. AS REVISTAS NA GERAL: abrir, juntar e mandar à editora ---------------- */
+// quantas revistas cada congregação da Área 2 pediu (Bela Vista e Vale da Bênção pediram por último)
+const R44_A2Q = [112, 93, r44Q(2), 80, 72, 65, 56, 50, r44Q(5), 37, r44Q(6), 23];
+function r44Editora(k, d) {
+  if (k === 'abrir') return r42Tela('silas', 'Revistas', d, { t: 'O trimestre de julho a setembro', s: 'aberto em 03/05 para as 45 congregações', dir: r42Et('recebendo pedidos', 'verde') }, r44AbasR('geral', 'O trimestre'), r42G('1.5fr 1fr',
+    r42Tab(d, '2fr 1fr 1fr .6fr', ['Revista', 'Preço de agora', 'Preço novo', ''], R44_RV.map(x => [x[0], r42R(x[1]), `<i class="cx">${r42R(x[1])}</i>`, r42Lk('Tirar')]), l => [`de abril a junho: ${l[1]}`, l[2]]),
+    r42Col(r42Car('Os prazos', '', r42Par('1fr 1fr', r42Cp('Pedir até', '30/05/2027', 'calendario'), r42Cp('Editora em', '08/06/2027', 'calendario')), r42Par('1fr 1fr', r42Cp('Entregar até', '27/06/2027', 'calendario'), r42Cp('Dias para pagar', '60'))), r42Avi('Vem tudo copiado do trimestre passado: o senhor só acerta o preço e as datas. Um preço por revista, igual para todos. Para <b>dar</b> uma revista, ponha R$ 0,00.'), `<div class="bts">${r42Bt('Nova revista', 'mais')}${r42Bt('Guardar', 'check', 'ouro')}</div>`)));
+  const ate = k === 'juntar', L = R44_RV.map(x => { const q = ate ? x[4] - x[5] - x[6] : x[4]; return [x[0], r42R(x[1]), q, r42R(q * x[1])]; }), q = ate ? r44Q(4) - r44Q(5) - r44Q(6) : r44Q(4), v = ate ? r44V(4) - r44V(5) - r44V(6) : r44V(4);
+  const tab = r42Tab(d, '2fr .9fr 1fr 1.2fr', ['Revista', 'Preço', 'Quantas', 'Valor'], L.concat([[ate ? 'Total até agora' : 'Total', '', q, r42R(v)]]), l => [l[1] ? `${l[1]} cada · ${l[3]}` : l[3], `<b>${r42N(l[2])}</b>`], { n: 1, tot: 1 });
+  const a2 = r44S(R44_A2Q) - r44Q(5) - r44Q(6);
+  if (ate) return r42Tela('silas', 'Revistas', d, { t: 'Juntar os pedidos', s: 'terça, 01/06 · 43 das 45 congregações pediram' }, r44AbasR('geral', 'Juntar os pedidos'), r42G('1.6fr 1fr', tab, r42Col(r42Car('Faltam 2', 'da Área 2', r42Lin('', 'Bela Vista', 'pediu 38 no trimestre passado', r42Bt('Pedir por ela', '', 'mini')), r42Lin('', 'Vale da Bênção', 'pediu 27 no trimestre passado', r42Bt('Pedir por ela', '', 'mini')), r42Bt('Lembrar as 2', 'megafone', 'cheio')), r42Car('Por área', 'revistas pedidas', r42Barras([['Área 1', 1154], ['Área 2', a2], ['Área 3', 889], ['Área 4', q - 1154 - a2 - 889]], { r: 64, dif: 0 })), r42Bt('Fechar os pedidos', 'cadeado', 'ouro cheio', 'r44-editora|editora'), '<small>Depois de fechado, ninguém muda. O sistema já somou por revista: não precisa juntar papel.</small>')));
+  return r42Tela('silas', 'Revistas', d, { t: 'Mandar à editora', s: 'terça, 08/06 · a lista das 45 está fechada' }, r44AbasR('geral', 'Mandar à editora'), r42G('1.5fr 1fr', tab, r42Col(r42Car('1. Mande a lista', r42Et('feito', 'verde'), `<div class="bts">${r42Bt('Planilha', 'planilha')}${r42Bt('PDF', 'imprimir')}</div>`), r42Car('2. Lance a compra', '', r42Cp('Valor da nota', r42R(v), '', { nota: 'igual ao total da lista' }), r42Lin(r44Ic('camera', 'azul'), 'nota-da-editora.pdf', 'a foto ou o arquivo da nota', r42Lk('Trocar')), r42Bt('Lançar no Caixa', 'check', 'ouro cheio')), r42Car('3. Espere a entrega', '', r42Lin(r44Ic('saida', 'azul'), 'Chega à Sede até 22/06', 'depois é só repartir pelas 45')), r42Avi('A compra já vale na hora. A Tesouraria Geral valida depois, pela nota.'))));
+}
+/* ---------------- 12. AS REVISTAS: a entrega ---------------- */
+function r44Entrega(k, d) {
+  const cel = ehCel(d);
+  if (k === 'silas') {
+    const S = ['Retirado 24/06', 'Retirado 24/06', 'Separado', 'Retirado 24/06', 'Separado', 'Retirado 23/06', 'Separado', 'Retirado 24/06', 'Separado', 'Retirado 24/06', 'Falta separar', 'Falta separar'];
+    return r42Tela('silas', 'Revistas', d, { t: 'Entregar às congregações', s: `quinta, 24/06 · as ${r42N(r44Q(4))} revistas chegaram à Sede em 22/06` }, r44AbasR('geral', 'Entregar'), r42Nums([['Já retiraram', '26 de 45', ''], ['Separado, esperando', 14, ''], ['Falta separar', 5, '']]), r42G('1.6fr 1fr', r42Tab(d, '1.4fr .8fr 1.2fr .9fr', ['Área 2', 'Revistas', 'Situação', ''], R44_A2.map((x, i) => [x[0], R44_A2Q[i], r42Et(S[i], S[i][0] === 'R' ? 'verde' : S[i] === 'Separado' ? 'azul' : 'ouro'), S[i] === 'Separado' ? r42Lk('Entreguei') : S[i][0] === 'F' ? r42Lk('Ver o pacote') : '']), l => [`${l[1]} revistas`, l[2]], { sel: 2 }),
+      r42Col(r42Cp('Ver a área', 'Área 2', 'setaBaixo'), r42Car('O pacote de Vila Nova', '85 revistas', `<div>${R44_RV.map(x => `<p class="pac44"><span>${x[0]}</span><b>${x[2]}</b></p>`).join('')}</div>`, r42Bt('Imprimir a etiqueta', 'imprimir', 'cheio')), r42Avi('Ninguém assina papel: a congregação confere e toca em “Recebi”.'))));
+  }
+  const L = R44_RV.map((x, i) => [x[0], x[2], r44Mm(i === 6 ? x[2] - 2 : x[2], i === 6), i === 6 ? r42Et('faltam 2', 'verm') : r42Et('certo', 'verde')]), bt = r42Bt('Recebi 83 revistas', 'check', 'ouro cheio');
+  return r42Tela('sara', 'Revistas', d, { t: 'Receber as revistas', s: 'domingo, 27/06 · julho a setembro', sobre: cel ? r44Pe(bt) : '' }, r44AbasR('local', 'Receber'), r42G('1.7fr 1fr', r42Tab(d, '1.9fr .7fr 1.3fr .9fr', ['Revista', 'Pediu', 'Veio', ''], L, l => [`pediu ${l[1]}${/verm/.test(l[3]) ? ' · faltam 2' : ''}`, l[2]], { larga: 1 }), r42Col(r42Car('Conte e toque', '', r42Lin(r44Ic('alerta', 'verm'), 'Faltaram 2 de Juniores', 'a Geral fica sabendo na hora e manda'), r42Lin(r44Ic('relogio', 'azul'), 'O prazo de pagar começa hoje', '60 dias: até 26/08'), cel ? '' : bt), r42Car('O que vai pagar', '', r42Nums([['Vieram', 83, 'revistas'], ['Valor', r42R(r44V(2) - 20), 'sem as 2']]), '<small>As 2 entram na conta quando chegarem.</small>'), r42Avi('Veio tudo certo? É um toque só: o sistema já traz o que foi pedido.', 'verde'))));
+}
+/* ---------------- 13. AS REVISTAS: o pagamento ---------------- */
+function r44Pagar(k, d) {
+  const cel = ehCel(d), falta = r44V(7) - 500;
+  if (k === 'local') {
+    const bt = r42Bt('Mandar o pagamento', 'check', 'ouro cheio');
+    return r42Tela('sara', 'Revistas', d, { t: 'Pagar as revistas de abril a junho', s: 'quinta, 06/05 · faltam 21 dias: até 27/05', sobre: cel ? r44Pe(bt) : '', avisos: { Revistas: 2 } }, r44AbasR('local', 'Pagar'),
+      r42Nums([['Recebidas em 28/03', r44Q(7), 'revistas'], ['Valor', r42R(r44V(7)), 'de todas'], ['Já pago', r42R(500), 'confirmado'], ['Falta', r42R(falta), 'até 27/05', '#B91C1C']]),
+      r42G('1fr 1fr', r42Car('Pagar agora', '', r42Par('1fr 1fr', r42Cp('Quanto', r42R(falta), '', { foco: 1 }), r42Cp('Quando', '06/05/2027', 'calendario')), r42Cp('Foto do Pix ou do depósito', 'pix-revistas.jpg', 'camera'), '<small>Pode pagar em partes. O dinheiro vai para a conta da Geral.</small>', cel ? '' : bt),
+        r42Col(r42Car('O que já foi', '', r42Lin(r42Dia(11, 'abril'), r42R(500), 'por Pix', r42Et('confirmado', 'verde'))), r42Avi('O que cada aluno paga à senhora não se lança aqui: só o que a congregação manda à Geral.'), r42Avi('Passou do prazo sem pagar? O superintendente geral vê em vermelho e avisa. O próximo pedido não trava.', 'ouro'))));
+  }
+  if (k === 'tesouraria') {
+    const F = [['Vila Nova', falta, '06/05', 1], ['Santa Rita', 334, '05/05'], ['Monte Alegre', 412, '05/05'], ['Vila Esperança', 280, '04/05']];
+    return r42Fora('fin', R44_CP, 'Finanças', 'Tesouraria Geral', [['casa', 'Início'], ['bandeja', 'Para conferir', 1, 4], ['dinheiro', 'Entradas e saídas'], ['pasta', 'Centros de custo']], d, { t: 'Pagamentos das revistas', s: 'centro de custo da EBD · 4 para confirmar' }, r42G('1fr 1.2fr', r42Car('Na fila', r42R(r44S(F.map(x => x[1]))), ...F.map(x => r42Lin(r44Av(x[0]), x[0], `Pix de ${x[2]}`, `<b>${r42R(x[1])}</b>`, x[3]))),
+      r42Car('Vila Nova', r42R(falta), `<div class="nota"><div><b style="color:#0F766E">Pix enviado</b><strong>${r42R(falta)}</strong><p><span>06/05/2027</span><span>14h20</span></p><hr><p><span>de</span><span>Sara Mendes</span></p><p><span>para</span><span>IEADESPA</span></p></div></div>`, r42Lin(r44Ic('check', 'verde'), 'É o que faltava do trimestre', `${r42R(r44V(7))} − ${r42R(500)} já confirmados`), `<div class="bts">${r42Bt('Não caiu na conta', '', 'verm')}${r42Bt('Confirmar', 'check', 'ouro')}</div>`, '<small>Confirmou, entra sozinho no Caixa da EBD e a congregação fica sabendo. “Não caiu” volta para ela com o motivo.</small>')));
+  }
+  const area = k === 'renato', L = R44_PG.map(x => [x[0], r42R(x[1]), r42R(x[2]), x[1] - x[2] ? r42R(x[1] - x[2]) : '—', x[4], x[1] === x[2] ? r42Et('pago', 'verde') : x[2] ? r42Et('em parte', 'azul') : r42Et('falta', 'ouro')]);
+  const P = R44_PA[1], n = area ? [['Pagaram tudo', `${P[4]} de 12`, 'congregações'], ['Valor', r42R(P[2]), 'das 12'], ['Já pago', r42R(P[3]), ''], ['Falta', r42R(P[2] - P[3]), 'dentro do prazo']] : [['Pagaram tudo', '32 de 45', 'congregações'], ['Valor', r42R(r44P(2)), 'das 45'], ['Já pago', r42R(r44P(3)), ''], ['Falta', r42R(r44P(2) - r44P(3)), 'dentro do prazo']];
+  const tab = r42Tab(d, '1.4fr 1fr 1fr 1fr .7fr .9fr', ['Área 2', 'Valor', 'Pago', 'Falta', 'Prazo', ''], L, l => [l[3] === '—' ? l[1] : `falta ${l[3]} · até ${l[4]}`, l[5]]);
+  return r42Tela(k, 'Revistas', d, { t: area ? 'As revistas na Área 2' : 'Quem já pagou as revistas', s: 'quinta, 06/05 · abril a junho · prazo de 60 dias' }, area ? '' : r44AbasR('geral', 'Pagamentos'), r42Nums(n),
+    r42G('1.7fr 1fr', tab, area ? r42Col(r42Car('Faltam 3', '', ...R44_PG.filter(x => x[1] > x[2]).map(x => r42Lin(r44Av(x[0]), x[0], `faltam ${r42R(x[1] - x[2])}`, r42Bt('Lembrar', '', 'mini')))), r42Car('O próximo pedido', 'até 30/05', r42Lin(r44Ic('bandeja', 'azul'), '4 das 12 já pediram', 'Monte Sião, Parque Verde, Santa Rita e Recanto', r42Bt('Lembrar', '', 'mini'))), r42Avi('O senhor acompanha e lembra. Quem pede e paga é a congregação.'))
+      : r42Col(r42Cp('Ver a área', 'Área 2', 'setaBaixo'), r42Car('Quanto já entrou, por área', '', r44Med(R44_PA.map(x => [x[0], x[3], x[2], `<b>${x[4]}</b> de ${x[1]} pagaram`]), 56)), r42Car('Lembrar as 13 que faltam', '', '<small>O aviso vai à superintendente e ao dirigente, com o valor e o prazo.</small>', r42Bt('Mandar o aviso', 'megafone', 'ouro cheio')), r42Avi('O senhor acompanha e cobra. Quem confirma que o dinheiro caiu é a Tesouraria Geral.'))));
+}
+/* ---------------- 14. O CAIXA: só o que muda na EBD ---------------- */
+function r44Caixa(k, d) {
+  if (k === 'debora') {
+    const ini = 412.5, L = [['30/04', 'Ofertas de abril', 'veio da chamada', 320, 'confirmada', 'verde'], ['24/04', 'Bíblias para novos alunos', 'nota-biblias.jpg', -120, 'falta validar', 'ouro'], ['17/04', 'Material das Crianças', 'nota-papelaria.jpg', -96.4, 'validada', 'verde']];
+    return r42Tela(k, 'Caixa', d, { t: 'Caixa da EBD de Vila Nova', s: 'abril de 2027 · só o que passa pela conta da igreja', dir: r42Bt('Lançar saída', 'mais', 'ouro') }, r42Nums([['Tinha em 31/03', r42R(ini), ''], ['Entrou', r42R(320), ''], ['Saiu', r42R(216.4), ''], ['Tem em 30/04', r42R(ini + 320 - 216.4), '']]),
+      r42G('1.5fr 1fr', r42Tab(d, '.5fr 1.7fr 1.3fr .9fr 1fr', ['Dia', 'O quê', 'De onde', 'Valor', ''], L.map(x => [x[0], `<b>${x[1]}</b>`, x[2], r42R(x[3]), r42Et(x[4], x[5])]), (l, i) => [`${L[i][1]} · ${L[i][2]}`, `<b>${r42R(L[i][3])}</b>`]),
+        r42Col(r42Car('O que muda na EBD', '', r42Lin(r44Ic('check', 'verde'), 'A oferta não se digita', 'vem da chamada: 78 + 72 + 86 + 84 reais'), r42Lin(r44Ic('camera', 'azul'), 'A tesoureira só põe a foto', 'do Pix ou do depósito do mês'), r42Lin(r44Ic('bandeja', 'azul'), 'As revistas não passam por aqui', 'a congregação paga direto à Geral', r42Lk('Ver', 'r44-pagar|local'))), r42Avi('O resto é igual ao Caixa das outras páginas (rodada 45).'))));
+  }
+  const ini = 27310, ent = 16205, sai = [['12/04', 'Curso de professores', 860], ['20/04', 'Bíblias para novos convertidos', 1240], ['27/04', 'Impressão das listas', 312.5]], s = r44S(sai.map(x => x[2])), tem = ini + ent - s, rec = r44P(2) - r44P(3);
+  return r42Tela('caleb', 'Caixa', d, { t: 'Caixa geral da EBD', s: 'abril de 2027', dir: r42Bt('Lançar saída', 'mais', 'ouro') }, r42Nums([['Tinha em 31/03', r42R(ini), ''], ['Entrou', r42R(ent), 'das revistas'], ['Saiu', r42R(s), '3 saídas'], ['Tem em 30/04', r42R(tem), '']]),
+    r42G('1.35fr 1fr', r42Col(r42Tab(d, '.6fr 2fr 1fr 1fr', ['Dia', 'O quê', 'Valor', ''], [['abril', '<b>Revistas pagas pelas congregações</b>', r42R(ent), r42Et('confirmada', 'verde')], ...sai.map((x, i) => [x[0], `<b>${x[1]}</b>`, r42R(-x[2]), i === 2 ? r42Et('falta validar', 'ouro') : r42Et('validada', 'verde')])], l => [l[1], l[2]]), r42Avi('As ofertas dos domingos ficam nas congregações, pela regra da EBD. Aqui entra o que as congregações pagam pelas revistas.')),
+      r42Car('O dinheiro das revistas', 'abril a junho', r42Lin(r44Ic('saida', 'azul'), 'A Geral comprou', 'pago à editora em março', `<b>${r42R(r44P(2))}</b>`), r42Lin(r44Ic('check', 'verde'), 'As congregações já pagaram', '32 de 45 pagaram tudo', `<b>${r42R(r44P(3))}</b>`), r42Lin(r44Ic('relogio', 'ouro'), 'Ainda vão pagar', 'até 27/05', `<b>${r42R(rec)}</b>`), r44Med([['Recebido', r44P(3), r44P(2), `<b>${r44Pc(r44P(3), r44P(2))}</b>`]], 64), r42Avi(`Quando todas pagarem, a EBD terá ${r42R(tem + rec)}: dá para comprar as de julho a setembro.`, 'verde'))));
+}
+/* ---------------- 15. OS RESULTADOS: só o que é da EBD ---------------- */
+function r44Resultados(k, d) {
+  if (k === 'sara') {
+    const q = R44_CL.map(c => [c[0], r44S(c[4]), r44S(c[3])]);
+    return r42Tela(k, 'Resultados', d, { t: 'Como vai a Escola Bíblica de Vila Nova', s: 'abril comparado com março', dir: r42Bt('Imprimir', 'imprimir') }, r42Nums([['Vieram, em média', 62, `${r42Dif(62, 58)} que em março`], ['Matriculados', 86, `${r42Dif(86, 83)} que em março`], ['Visitantes', 15, `${r42Dif(15, 11)} que em março`], ['Alunos visitados', 14, `${r42Dif(14, 9)} que em março`]]),
+      r42G('1.3fr 1fr', r42Col(r42Car('De domingo a domingo', 'de 07/03 a 02/05', r44Curva(R44_CDOM, R44_CMAT, R44_CPRE, d, 620, 200)), r42Car('O que fazer com isto', '', r42Lin(r44Ic('alerta', 'ouro'), 'Os Jovens são os que menos vêm', `${r44Pc(q[2][1], q[2][2])} vieram; 2 faltam há 3 domingos ou mais`, r42Bt('Ver quem', '', 'mini', 'r44-faltas|local')), r42Lin(r44Ic('pessoas', 'azul'), '2 visitantes já vieram 3 vezes', 'convide para a matrícula', r42Bt('Ver', '', 'mini', 'r44-alunos|lista')))),
+        r42Col(r42Car('Quem mais vem, por classe', 'abril', r44Med(q.map(x => [...x, `<b>${r44Pc(x[1], x[2])}</b>`]).sort((a, b) => b[1] / b[2] - a[1] / a[2]), 96)), r42Car('De cada 100 que vieram, trouxeram', '', r44Med([['Bíblia', r44S(R44_BIB), r44S(R44_PRE)], ['Revista', r44S(R44_REV), r44S(R44_PRE)]].map(x => [...x, `<b>${r44Pc(x[1], x[2])}</b>`]), 96)), r42Car('O trimestre', '', r42Lin(r44Ic('doc', 'azul'), 'O relatório de abril a junho sai sozinho', 'fica pronto em julho')))));
+  }
+  const area = k === 'renato', T = area ? R44_A2.map(x => [x[0], x[2], x[1], x[8]]) : R44_AR.map(x => [x[0], x[3], x[2], x[4]]);
+  const med = r42Car(area ? 'As 12 congregações' : 'As 4 áreas', 'quantos vieram', r44Med([...T].sort((a, b) => b[1] / b[2] - a[1] / a[2]).map(x => x.slice(0, 3)), area ? 116 : 64));
+  const n = area ? [['Vieram, em média', 580, `${r42Dif(580, r44A(8))} que em março`], ['Matriculados', 766, `${r42Dif(766, 754)} que em março`], ['Visitantes', 106, `${r42Dif(106, 97)} que em março`], ['Domingos com EBD', '47 de 48', 'faltou 1, em Bela Vista']] : [['Vieram, em média', r44G(3), `${r42Dif(r44G(3), r44G(4))} que em março`], ['Matriculados', r44G(2), `${r42Dif(3684, 3650)} que em março`], ['Visitantes', 512, `${r42Dif(512, 468)} que em março`], ['Domingos com EBD', '177 de 180', 'nas 45']];
+  const sub = [...T].sort((a, b) => (b[1] - b[3]) - (a[1] - a[3]));
+  return r42Tela(k, 'Resultados', d, { t: area ? 'Como vai a Escola Bíblica na Área 2' : 'Como vai a Escola Bíblica na Igreja toda', s: 'abril comparado com março', dir: r42Bt('Imprimir', 'imprimir') }, r42Nums(n), r42G('1.2fr 1fr', r42Col(med, area ? '' : r42Car('Quem vem, mês a mês', 'em média, na Igreja toda', r42Colunas([['jan', 2748], ['fev', 2811], ['mar', r44G(4)], ['abr', r44G(3)]], { h: 160, w: 46 }))),
+    r42Col(r42Car(area ? 'Os 3 que mais cresceram e os 3 que mais caíram' : 'Cada área contra março', '', r42Leg([['Abril', 'var(--g1)'], ['Março', 'var(--ga)']]) + r42Barras((area ? [...sub.slice(0, 3), ...sub.slice(-3)] : T).map(x => [x[0], x[1], x[3]]), { r: area ? 112 : 64 })), r42Car('O que fazer com isto', '', ...(area ? [r42Lin(r44Ic('queda', 'verm'), 'Jardim Ipê e Bela Vista caíram 3', 'ligue para quem cuida da EBD lá', r42Bt('Ver', '', 'mini')), r42Lin(r44Ic('tendencia', 'verde'), 'Monte Sião e Vila Nova ganharam 4', 'pergunte o que fizeram')] : [r42Lin(r44Ic('queda', 'verm'), 'A Área 3 é a única que caiu', 'de 735 para 727', r42Bt('Ver a área', '', 'mini')), r42Lin(r44Ic('megafone', 'azul'), '18 congregações só mandam os totais', 'sem a chamada, ninguém sabe quem está faltando', r42Bt('Ver quais', '', 'mini'))])))));
+}
+/* ---------------- 16. AS CRIANÇAS: a entrada na sala já é a chamada ---------------- */
+function r44Criancas(k, d) {
+  const cel = ehCel(d), N = [['Ana Clara D.', 'mãe, 8h55'], ['Davi S.', 'pai, 8h58'], ['Lucas B.', 'mãe, 9h01', 1], ['Maria Eduarda P.', 'avó, 9h02'], ['Pedro H.', 'pai, 9h04'], ['Rebeca L.', 'mãe, 9h05'], ['Samuel T.', ''], ['Yasmin C.', '']];
+  if (k === 'chegada') return r42Tela('noemi', 'Entrada e saída', d, { t: 'Chegada das crianças', s: 'domingo, 09/05 · 9h06', sobre: cel ? r44Pe('<div class="conta44"><span><b>17</b> chegaram</span><span><b>5</b> faltam</span><span><b>1</b> visitante</span></div>', r42Bt('Visitante', 'mais', 'cheio')) : '' },
+    r42G('1.7fr 1fr', r42Car('Toque quando a criança chegar', 'já conta como presença', `<div class="alg">${N.map(x => r44Al(x[0], x[1], x[1] ? `trouxe: ${x[1]}${x[2] ? ' · tem um cuidado' : ''}` : '')).join('')}</div><small>e mais 14 crianças da classe</small>`),
+      r42Col(r42Avi('<b>A chamada das Crianças já está feita.</b> Chegou, veio. Falta só contar Bíblias, revistas e a oferta.', 'verde'), cel ? '' : r42Car('Até agora', '', r42Nums([['Chegaram', 17, 'de 22'], ['Visitante', 1, 'com a mãe']]), r42Bt('Visitante', 'mais', 'cheio')), r42Car('O código da saída', 'do Lucas', '<div class="cod44">4 7 1 9</div><small>Vai ao celular da mãe. Sem celular, a professora escreve no crachá.</small>'))));
+  const S = [['Ana Clara D.', 'com a mãe, 10h31', 1], ['Davi S.', 'com o pai, 10h32', 1], ['Lucas B.', 'na sala', 0, 1], ['Maria Eduarda P.', 'na sala', 0], ['Pedro H.', 'na sala', 0]];
+  return r42Tela('noemi', 'Entrada e saída', d, { t: 'Saída das crianças', s: 'domingo, 09/05 · 10h33' }, r42G('1fr 1fr', r42Car('Ainda na sala: 16 de 18', '', ...S.map(x => r42Lin(r44Av(x[0]), x[0], x[1], x[2] ? r42Et('entregue', 'verde') : r42Bt('Entregar', '', 'mini'), x[3])), '<small>e mais 13 na sala</small>'),
+    r42Col(r42Car('Entregar o Lucas B.', '', r42Cp('O código de quem veio buscar', '4 7 1 9', '', { foco: 1 }), r42Lin(r44Ic('check', 'verde'), 'O código confere', 'foi dado à mãe, às 9h01'), r42Lin(r44Av('Ir. Paula Brito'), 'Ir. Paula Brito', 'mãe · pode buscar'), r42Lin(r44Av('Ir. Zilda Brito'), 'Ir. Zilda Brito', 'avó · a mãe autorizou'), r42Bt('Entregar à mãe', 'check', 'ouro cheio')), r42Avi('Veio outra pessoa, sem o código? <b>Não entregue.</b> Chame a mãe ou o dirigente.', 'verm'), r42Avi('Só a professora da classe vê esta tela. O cuidado de saúde só aparece no toque.'))));
+}
+/* ---------------- a segunda parte da lista ---------------- */
+const TELAS_R44B = [
+  r42T('r44-relatorio', 'O relatório do mês', 'O relatório, pronto pela chamada', {
+    faz: 'o mesmo relatório de 12 campos que o senhor já aprovou, mas quase todo preenchido: cada número vem da chamada dos domingos. A superintendente confere, anota o social e as ações, e envia.',
+    ex: 'a Sara abre o de abril e está pronto. Ela estranha o 58 do dia 11, toca nele e vê quantos vieram em cada classe. Estava certo: ela envia.',
+    quem: 'superintendente local ou dirigente confere e envia; o de área confere os das 12; a Geral e a Secretaria Geral fecham, como nos outros.',
+    conferir: 'os dois caminhos: Vila Nova usa a chamada; o Recanto, que é pequeno, só preenche os totais de cada domingo.' },
+  r44Relatorio, [['chamada', 'Com a chamada'], ['dia', 'De onde veio o número'], ['josue', 'Só com os totais'], ['renato', 'Superintendente da área']], {
+    chamada: 'Das 11 linhas da tabela, 8 vêm sozinhas. Só as 3 com caixinha se digitam.', dia: 'Corrige-se na chamada, e o relatório muda junto.', josue: 'O Recanto não faz chamada: o dirigente põe os totais de cada domingo, e o sistema soma o mês.', renato: 'Quem enviou, quem falta e o que chama a atenção.' }),
+  r42T('r44-pedido', 'As revistas do trimestre', 'Pedir as revistas', {
+    faz: 'no mês 2 do trimestre, cada congregação pede as revistas do próximo, por revista. O sistema já sugere a quantidade pela matrícula.',
+    ex: 'a Sara tem 34 alunos adultos, mas 4 casais usam a mesma revista: ela muda de 34 para 30 e envia.',
+    quem: 'superintendente local, dirigente ou secretaria local. O pedido é um só por congregação.' },
+  r44Pedido, [['pedir', 'Superintendente local pede'], ['enviado', 'Dirigente vê o pedido enviado']], { pedir: 'Ninguém paga para pedir: paga depois de receber.', enviado: 'O dirigente acompanha e ainda pode mudar até 30/05.' }),
+  r42T('r44-editora', 'As revistas do trimestre', 'A Geral junta e compra', {
+    faz: 'o superintendente geral abre o trimestre com o preço e as datas, vê os pedidos somados por revista, fecha e manda uma lista só à editora. A compra se lança ali mesmo, com a nota.',
+    ex: 'em 01/06 faltam duas congregações. O Pb. Silas liga para Bela Vista, pede por ela e fecha: 3.700 revistas, numa lista só.',
+    quem: 'Superintendência Geral da EBD ou Secretaria Geral. A Tesouraria Geral valida a compra depois.',
+    conferir: '<strong>uma pergunta:</strong> a revista do professor, quem paga? Recomendo deixar como está no desenho: a Geral decide em cada trimestre. Para dar a revista, põe R$ 0,00 no preço dela. Se for sempre de um jeito, escreva aqui.' },
+  r44Editora, [['abrir', '1. Abrir o trimestre'], ['juntar', '2. Juntar os pedidos'], ['editora', '3. Mandar à editora']], { abrir: 'Uma vez por trimestre. Vem copiado do anterior.', juntar: 'A soma já está feita. Só falta quem não pediu.', editora: 'A lista fechada, em planilha ou em PDF, e a compra no Caixa da EBD.' }),
+  r42T('r44-entrega', 'As revistas do trimestre', 'Entregar e receber', {
+    faz: 'a Geral separa o pacote de cada congregação, e a congregação confere quando recebe. Faltou alguma, a Geral fica sabendo na hora. Do dia em que recebeu contam os 60 dias para pagar.',
+    ex: 'vieram 10 de Juniores, e eram 12. A Sara ajusta o número e toca em “Recebi 83”. Ela só paga as que vieram.',
+    quem: 'a Geral entrega; superintendente local, dirigente ou secretaria local recebem.' },
+  r44Entrega, [['silas', 'A Geral entrega'], ['local', 'A congregação recebe']], { silas: 'Quem já retirou, quem ainda não, e o que vai em cada pacote.', local: 'O pedido já vem na tela: só se mexe no que veio diferente.' }),
+  r42T('r44-pagar', 'As revistas do trimestre', 'Pagar as revistas', {
+    faz: 'a congregação paga à Geral em até 60 dias, de uma vez ou em partes, com a foto do Pix. A superintendência acompanha e cobra; a Tesouraria Geral só confirma que caiu na conta.',
+    ex: 'Vila Nova devia R$ 948,00. Pagou R$ 500,00 em abril e manda agora os R$ 448,00 que faltam. A Cláudia confirma, e entra sozinho no Caixa da EBD.',
+    quem: 'a congregação manda o pagamento; o de área e o geral acompanham; a Tesouraria Geral confirma ou devolve com o motivo.' },
+  r44Pagar, [['local', 'A congregação paga'], ['silas', 'A Geral acompanha'], ['renato', 'Superintendente da área'], ['tesouraria', 'A Tesouraria Geral confirma']], { local: 'O que falta, até quando, e a foto do Pix.', silas: 'Quem pagou e quem falta, com um aviso só para as 13.', renato: 'As 12 congregações dele, e quem já pediu as próximas.', tesouraria: 'Esta tela fica em Finanças. Um toque por pagamento.' }),
+  r42T('r44-caixa', 'O caixa, os resultados e as crianças', 'O que muda no Caixa', {
+    faz: 'o Caixa é o mesmo de todas as páginas (rodada 45). Na EBD mudam duas coisas: a oferta dos domingos já vem da chamada, e o dinheiro das revistas entra no caixa geral quando a Tesouraria confirma.',
+    ex: 'a Débora não digita os R$ 320,00 de abril: eles já estão lá. Ela só põe a foto do Pix.',
+    quem: 'tesoureira local e tesoureiro geral lançam; o superintendente do mesmo nível vê; a Tesouraria Geral valida depois.' },
+  r44Caixa, [['debora', 'Tesoureira local'], ['caleb', 'Tesoureiro geral da EBD']], { debora: 'O caixa de uma congregação.', caleb: 'O caixa geral: quanto a EBD adiantou à editora, quanto já voltou e quanto falta.' }),
+  r42T('r44-resultados', 'O caixa, os resultados e as crianças', 'O que muda nos Resultados', {
+    faz: 'os gráficos próprios da EBD: matriculados e presentes de domingo a domingo, quem mais vem por classe, e Bíblias e revistas na mão. Embaixo, o que fazer com aquilo.',
+    ex: 'a Sara vê que os Jovens são os que menos vêm, toca em “Ver quem” e já cai na lista dos que estão faltando.',
+    quem: 'cada um vê o seu nível. Nomes de alunos, só na congregação.' },
+  r44Resultados, [['sara', 'Superintendente local'], ['renato', 'Superintendente da área'], ['silas', 'Superintendente geral']], { sara: 'As 5 classes de Vila Nova.', renato: 'Onde cresceu e onde caiu, para saber a quem ligar.', silas: 'As 4 áreas e o mês a mês da Igreja toda.' }),
+  r42T('r44-criancas', 'O caixa, os resultados e as crianças', 'As Crianças: a entrada já é a chamada', {
+    faz: 'na classe das Crianças, a professora toca quando a criança chega, e isso já é a chamada. Na saída, só se entrega a quem tem o código. A sala das crianças fora da EBD está na rodada 46; o jeito é o mesmo.',
+    ex: 'a mãe deixa o Lucas às 9h01 e recebe o código 4719. Às 10h33 ela mostra o código, e a Ir. Noemi entrega o menino.',
+    quem: 'só a professora da classe. Superintendente e dirigente veem quantas crianças há, sem o cuidado de saúde.' },
+  r44Criancas, [['chegada', 'Na chegada'], ['saida', 'Na saída']], { chegada: 'Um toque só, para duas coisas: a segurança e a chamada.', saida: 'O código confere, e aparece quem pode buscar.' })
+];
 
 /* ---------------- A LISTA DAS TELAS E AS EXPLICAÇÕES ---------------- */
 const EXPLICA_R44 = `<p><strong>A Escola Bíblica inteira num lugar só.</strong> A chamada, as classes, a matrícula, as lições, o relatório, as revistas e o caixa ficam na mesma página, dentro de “Departamentos e Secretarias”. Ninguém mais faz a chamada num lugar e vai a outro mandar o relatório.</p>

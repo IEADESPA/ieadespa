@@ -9,9 +9,9 @@ async function main() {
   const tel = () => "9496" + String(Math.floor(Math.random() * 1e7)).padStart(7, "0");
 
   const campos = ((await dx("GET", "/fields/eventos")).data || []).map((f) => f.field);
-  const base = { title: "TESTE DE INSCRIÇÃO (apagar)", slug: "teste-inscricao-" + Date.now(), aceita_inscricao: true, inscricoes_encerradas: false, inscricoes_ate: "2026-12-31", vagas_limite: 2, requer_aprovacao: false, permite_inscricao_grupo: true, faixas_valor: [{ descricao: "Inteira", valor: 50 }, { descricao: "Meia", valor: 25 }] };
+  const base = { title: "TESTE DE INSCRIÇÃO (apagar)", slug: "teste-inscricao-" + Date.now(), aceita_inscricao: true, inscricoes_encerradas: false, inscricoes_ate: "2030-12-31", vagas_limite: 2, requer_aprovacao: false, permite_inscricao_grupo: true, faixas_valor: [{ descricao: "Inteira", valor: 50 }, { descricao: "Meia", valor: 25 }] };
   if (campos.includes("status")) base.status = "draft";
-  if (campos.includes("event_date")) base.event_date = "2026-12-20";
+  if (campos.includes("event_date")) base.event_date = "2030-12-20";
   const ev = await dx("POST", "/items/eventos", base);
   if (!ev.ok) { console.log("não criou evento:", ev.status, ev.erro); process.exit(1); }
   const E = ev.data.id; console.log(`[${SITE}] evento de teste: ${E}`);

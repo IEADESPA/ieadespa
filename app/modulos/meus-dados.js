@@ -303,11 +303,11 @@ document.addEventListener("DOMContentLoaded", () => {
 const TITULOS_MODULOS = {
   meupainel: "Início", financeiro: "Financeiro", financas: "Finanças", reunioes: "Reuniões", membros: "Membros",
   pessoas: "Pessoas", cartas: "Cartas de Trânsito", congregacoes: "Congregações",
-  orgaos: "Órgãos", estrutura: "Estrutura", catalogos: "Catálogos",
+  orgaos: "Órgãos", estrutura: "Estrutura", catalogos: "Catálogos", configuracoes: "Configurações",
   permissoes: "Permissões", consagracoes: "Consagrações", disciplina: "Processo Disciplinar",
   abandono: "Perda de Membresia",
   auditoria: "Auditoria", protecaodedados: "Proteção de Dados", ouvidoria: "Ouvidoria", documentos: "Documentos",
-  mediacao: "Mediação e Arbitragem", relatoriosdepto: "Relatórios de Departamentos",
+  mediacao: "Mediação e Arbitragem", departamentos: "Departamentos", relatoriosdepto: "Relatórios até 2026",
   escalas: "Escalas de Serviço", habilitacao: "Habilitação de Voluntários", menores: "Ministério com Menores", protecao: "Proteção de Crianças", checkininfantil: "Check-in Infantil", cuidadopastoral: "Cuidado Pastoral", comunicacao: "Comunicados", identidade: "Identidade Visual", crise: "Crise e Segurança",
   assistenciasocial: "Assistência Social", ebd: "EBD (Escola Bíblica Dominical)",
   conquistas: "Conquistas e Gamificação", trilhas: "Formação e Certificação",

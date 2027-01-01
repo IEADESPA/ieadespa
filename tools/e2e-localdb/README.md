@@ -532,6 +532,7 @@ Cada versão parte da base da anterior (`BASE=...`):
   dias de membro, a posse e a cadeira em Órgãos no mesmo instante e os cargos vagos com o próximo escolhido. E quem assina os termos de posse e abre os de todos (o Presidente e o Secretário Geral confirmados), nas quatro rotas. E o que não se
   confirma (as permissões em concessões separadas, o cargo vencido, o encerrado e o de congregação), três corridas de duas confirmações, e o papel antigo que falta: a 226 não o
   cria vazio. Referência: **47/47**. Desde então, os roteiros 402 e 412-guardados confirmam os cargos da Geral que gravam direto no banco.
+  Desde 28/12/2026, o `e2e-226` aplica as migrações das despesas e a 530 (a base é anterior a elas), e o `e2e-400`, a 226 (**44/44**).
 
 - **Tirar do cargo** (#271, 23/12/2026; sem migração). O `e2e-271-tirar-do-cargo.js` (base `cenario-242`, com o relógio em 30/12/2026) prova: quem foi posto por engano na Geral
   sai, com o acesso, a cadeira e a sessão, e o certo entra no mesmo dia; o cargo de 01/01; o que espera a confirmação de quem não pode ser confirmado; a congregação e a área (quem
@@ -600,6 +601,19 @@ trava não foi pega, nada pode rodar (v7.15: um `;` deixou uma restauração pas
   de quem responde na Geral, e só deles; o aviso que some ao responder, ao mudar direto e na corrida; a resposta do culto a quem pediu; o aviso que falha
   sem desfazer nada): **24/24**. A congregação que fecha com pedido esperando está no `e2e-412-estrutura-mudancas`. O `e2e-410`, o `e2e-412` e o `e2e-413`
   aplicam a 228.
+- **O acesso aos departamentos pelo cargo (#194, migração 530)**, sobre a `cenario-prod`: `e2e-530-departamentos-pelo-cargo` (a 220 a 222 e a 530 duas vezes,
+  com a volta, com e sem as despesas na regra do banco; a posse por quem é da esfera; sem o termo, nada; cada cargo só no alcance dele, e o resto é o mesmo
+  404, em todas as rotas; o líder local envia, o de área confirma, o pastor de área só vê; o lembrete e o nome no painel; o perfil desligado, o acesso sem
+  cargo e o mandato que acaba; e o líder GERAL, um cargo da Geral: quem não põe, a entrada só com a senha, só o departamento dele, não aceita, os avisos e o
+  tirar; a 507 e a 517 antes da 530; nas telas de antes de 2027, cada um vê o consolidado do seu departamento, e os cargos novos só leem): **83/83**. Deixa a
+  530 no banco: rode o `e2e-430`, o `e2e-431`, o `e2e-433` e o `e2e-434` depois dele para prová-los com ela. O `e2e-434` não roda no mesmo banco depois
+  do `e2e-430`, do `e2e-431` nem do `e2e-433` (o número da congregação se repete).
+- **Os departamentos pela idade e quem lidera (#244, migração 233)**, sobre a `cenario-prod`: `e2e-244-departamentos-idade` (a 233 duas vezes, a volta e a ida;
+  cada idade de borda, o dia 29/02, casado, viúvo, sem nascimento e sem sexo; a rotina das 7h, que não repete; a sugestão do cadastro; a prévia, o criar e o excluir, só
+  da Geral; o excluir, que devolve cada pessoa ao departamento da idade, também no mesmo instante da rotina; quatro processos criando no mesmo instante; o nome mudado nos Catálogos, que não repete (nem com dois mudando juntos) e vai para o centro de custo; quem lidera na congregação, na área e na Geral, e o que cada um pode pôr; lixo e injeção): **152/152**. Com a regra quebrada de propósito, 14 falhas. O Excluir contra o código de antes dele, 16.
+- **Os vínculos de família até o 2º grau (#245, migração 232)**, sobre a `cenario-prod` (ou a `cenario-242`): `e2e-245-vinculos-ate-2-grau` (a 232 duas vezes, com
+  ligações já gravadas, que ficam idênticas; os 8 vínculos com o grau; o nome que a Geral mudou fica; a lista das Configurações, só da Geral; "neto dela" e
+  "avó dele", nos dois sentidos gravados, com e sem nascimento, na ficha, na lista do membro e no "Meus dados"; a volta da 232 e a ida de novo; outra congregação não vê, não liga e não desliga; lixo e injeção; a vedação até o 2º grau): **47/47**. O `e2e-109` e o `e2e-144` aplicam a 232.
 - **Completar a ficha na hora de pôr no cargo (#325, sem migração)**, sobre a base com a importação do ensaio (`e1900-importada`, 5.987 pessoas):
   `e2e-325-completar-no-cargo` (a busca por parte do nome, sem acento, com quem falta completar, e o tempo dela; a ficha para completar; completar e pôr no
   cargo; a posse recusada depois, com a ficha guardada; quem põe e não completa; o alcance de cada nível; os cargos da Geral para o ano que vem): **37/37**.

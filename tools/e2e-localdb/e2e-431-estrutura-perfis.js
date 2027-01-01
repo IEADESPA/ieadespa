@@ -43,7 +43,10 @@ async function principal() {
 
   console.log("== a leitura: os 23 cargos; os da congregação e da área com as marcas da r36, os da Geral com o papel de cada um (#242) ==");
   const ler = await PERFIS(geral());
-  const grupos = (ler.body && ler.body.grupos) || [];
+  // os departamentos (a 530) e as despesas (a 507) têm o roteiro deles (e2e-530 e e2e-218c): aqui, só a lista da r36, com as duas no banco ou sem elas
+  const semDepartamentos = (r) => ((r.body && r.body.grupos) || []).map((g) => ({ ...g, cargos: g.cargos.filter((c) => !/ (local|de área|geral) da /.test(c.nome))
+    .map((c) => ({ ...c, modulos: c.modulos.filter((m) => !["deptos", "despesas", "despesas_ver", "fin_totais"].includes(m)) })) }));
+  const grupos = semDepartamentos(ler);
   const achar = (nome) => grupos.flatMap((g) => g.cargos).find((c) => c.nome === nome);
   ok(ler.status === 200 && grupos.map((g) => g.nivel).join(",") === "CONGREGACAO,AREA,GERAL" && grupos.map((g) => g.cargos.length).join(",") === "4,3,16",
     "os 23 cargos da lista fixa em 3 níveis (4, 3 e 16), na ordem da tela", resumo(ler));
@@ -56,7 +59,7 @@ async function principal() {
   JSON.stringify(grupos.flatMap((g) => g.cargos).map((c) => [c.nome, c.soVe])));
   const secgFin = await PERFIS(geral(), "POST", K.secg, { modulos: ["membros", "financeiro", "estrutura"] });
   const secgDepois = await PERFIS(geral());
-  const secgAinda = ((secgDepois.body && secgDepois.body.grupos) || []).flatMap((g) => g.cargos).find((c) => c.nome === "Secretário Geral");
+  const secgAinda = semDepartamentos(secgDepois).flatMap((g) => g.cargos).find((c) => c.nome === "Secretário Geral");
   ok(secgFin.status === 409 && /papel “Secretário Geral”/.test(secgFin.body.mensagem) && secgAinda && secgAinda.modulos.join(",") === "membros,estrutura",
     "pôr o Financeiro inteiro no Secretário Geral: 409, nada muda", resumo(secgFin));
 
@@ -80,7 +83,7 @@ async function principal() {
   const ac = await chamarRota("EstruturaTermos/index.js", { metodo: "POST", binding: { acao: "meu", id: String(termo) }, token: e1.body.token,
     corpo: { frase: true, senha: "Senha da Sueli E2E431" }, headers: ip() });
   const s1 = ac.body.entrada ? sessao(ac.body.entrada.token) : null;
-  ok(posse.status === 201 && ac.status === 200 && doCargo(s1).length === 1 && JSON.stringify(doCargo(s1)[0].permissoes) === JSON.stringify(["financeiro"]),
+  ok(posse.status === 201 && ac.status === 200 && doCargo(s1).length === 1 && JSON.stringify(doCargo(s1)[0].permissoes.filter((p) => p !== "despesas")) === JSON.stringify(["financeiro"]),
     "a Sueli aceita o termo de 1ª tesoureira: o acesso do cargo com o financeiro", `${resumo(posse)} | ${resumo(ac)}`);
   const lerDeNovo = await PERFIS(geral());
   const tes = lerDeNovo.body.grupos.flatMap((g) => g.cargos).find((c) => c.nome === "Tesoureiro");

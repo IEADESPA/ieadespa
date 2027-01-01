@@ -91,7 +91,7 @@ async function concluirLoginPeloCargo(pool, req, pessoa, acesso, { fator, sid = 
   const [delegados, expiradas, pendentes] = await Promise.all([
     concessoesDelegadas(pool, sql, pessoa.membroId, hoje),
     permissoesComRecertificacaoExpirada(pool, sql, pessoa.membroId),
-    acesso.nivel === "GLOBAL" ? termosPendentes(pool, sql, pessoa.membroId, "GLOBAL") : []
+    ["GLOBAL", "DEPARTAMENTO"].includes(acesso.nivel) ? termosPendentes(pool, sql, pessoa.membroId, acesso.nivel) : []   // DEPARTAMENTO: o líder geral (#194)
   ]);
   const semExpiradas = (c) => ({ ...c, permissoes: c.permissoes.filter((p) => !expiradas.includes(p)) });
   const delegadas = delegados.concessoes.map(semExpiradas).filter((c) => c.permissoes.length > 0);

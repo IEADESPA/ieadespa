@@ -847,7 +847,7 @@ function trilhaExternaValendo() {
   if (trilhaExternaCasca && trilhaExternaCasca.contexto === "territorio") return typeof moduloAtual !== "undefined" && moduloAtual === "territorio" ? trilhaExternaCasca : null;   // a Estrutura nova (abrirEstruturaSvelte, abaixo)
   const t = trilhaExternaCasca;
   if (!t) return null;
-  if (t.contexto === "membresia" || t.contexto === "financeiro") return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
+  if (["membresia", "financeiro", "departamentos", "configuracoes"].includes(t.contexto)) return typeof moduloAtual !== "undefined" && moduloAtual === t.contexto ? t : null;
   return (typeof moduloAtual === "undefined" || !moduloAtual) && typeof subAbaMeupainelAtual !== "undefined" && subAbaMeupainelAtual === t.contexto ? t : null;
 }
 function desenharTrilhaExternaCasca(trilha, t) {
@@ -901,6 +901,10 @@ function ponteSvelteCasca(contexto) {
     sairDoModulo: () => { if (typeof moduloAtual !== "undefined" && moduloAtual) sairDoModulo(); },
     irMeuPainel: (sub) => irMinhaParteCasca(String(sub || "minhavida")),
     abrirMembros: (rota) => abrirMembrosCasca(rota),
+    // #194: "Quem faz cada passo" leva aos perfis de acesso (a rota é conferida na chegada: estrutura/estado.svelte.ts, lerRota)
+    abrirEstrutura: (rota) => comTransicaoCasca(() => { entrarModulo("territorio"); abrirEstruturaSvelte(rota || null); }),
+    // #244: o "Voltar" da ficha de um departamento, na Estrutura, leva à lista em Configurações
+    abrirConfiguracoes: (rota) => comTransicaoCasca(() => { entrarModulo("configuracoes"); abrirConfiguracoesSvelte(rota); }),
     // volta 9: o aviso da Geral (as cadeiras antigas de quem não é membro) abre Estrutura -> Órgãos, onde ela encerra com o motivo; #196: o menu novo, nas
     // abas antigas Órgãos e Catálogos, volta às telas novas; só essas duas
     abrirAba: (aba) => {
@@ -986,11 +990,41 @@ function fecharFinanceiroSvelte() {
   carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
   atualizarVoltarCelularCasca();
 }
+// #245 (28/12/2026): o módulo Configurações (as "Listas do sistema" das rodadas 40 e 41, só para a Secretaria Geral), em Svelte: app/svelte/configuracoes.js
+let configuracoesSvelteMontado = false;
+function abrirConfiguracoesSvelte(rota) {
+  const menu = document.getElementById("configuracoesMenuRaiz");
+  const conteudo = document.getElementById("configuracoesRaiz");
+  if (!menu || !conteudo) return;
+  if (!configuracoesSvelteMontado) conteudo.innerHTML = "<p class=\"subtitle\" style=\"padding:8px 0\">Abrindo Configurações…</p>";
+  carregarModuloSvelte("configuracoes").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "configuracoes") return;   // a pessoa saiu antes de baixar
+    if (!configuracoesSvelteMontado) conteudo.innerHTML = "";
+    try {
+      m.montar({ menu, conteudo }, ponteSvelteCasca("configuracoes"), rota);
+      configuracoesSvelteMontado = true;
+    } catch (e) {
+      console.error("Configurações (Svelte) não montou:", e);
+      conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">As Configurações não abriram por um problema do sistema. Recarregue a página; se continuar, avise a equipe técnica.</p>";
+    }
+  }, (e) => {
+    console.error("Configurações (Svelte) não baixou:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir as Configurações agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharConfiguracoesSvelte() {
+  if (!configuracoesSvelteMontado) return;
+  configuracoesSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "configuracoes") trilhaExternaCasca = null;
+  carregarModuloSvelte("configuracoes").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  atualizarVoltarCelularCasca();
+}
 // o AVISO (toast) das telas novas, Membros e Finanças (rodada 30, o "r30Toast"; decisão de 26/11, peça comum dos dois módulos): embaixo, no meio
 // do conteúdo, verde-água com o ✓ (o erro em vermelho, com o alerta). O resto do sistema continua com o aviso no alto, à direita. O mostrarToast
 // (script.js) pergunta aqui a cada aviso: vale também para o aviso que o fetchProtegido dá enquanto a tela nova está aberta.
 // 11/12/2026: a Estrutura nova também (a main com o Financeiro mesclada no ramo da Estrutura).
-function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado; }
+// 22/12/2026: os Departamentos novos também (#194). 28/12/2026: e as Configurações (#244).
+function svAvisoEmbaixo() { return membrosSvelteMontado || financeiroSvelteMontado || estruturaSvelteMontado || departamentosSvelteMontado || configuracoesSvelteMontado; }
 function svIconeDoAviso(tipo) { return iconeSvg(tipo === "erro" ? "alerta" : "check", 17).replace('stroke-width="1.8"', 'stroke-width="2.4"'); }
 // chamada pela troca de aba (mostrarAbaSecretaria): entrar em "membros" ou "financas" abre as telas novas; sair desmonta
 function svAbaMudou(aba) {
@@ -998,6 +1032,10 @@ function svAbaMudou(aba) {
   else fecharMembrosSvelte();
   if (aba === "financas") abrirFinanceiroSvelte(null);
   else fecharFinanceiroSvelte();
+  if (aba === "departamentos") abrirDepartamentosSvelte();
+  else fecharDepartamentosSvelte();
+  if (aba === "configuracoes") abrirConfiguracoesSvelte();
+  else fecharConfiguracoesSvelte();
 }
 // abrir Membros já numa tela (a busca do alto acha uma pessoa; a Minha vida pede a ficha de alguém)
 function abrirMembrosCasca(rota) {
@@ -1096,9 +1134,14 @@ function svLimparTela() {
     financeiroSvelteMontado = false;
     carregarModuloSvelte("financeiro").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
   }
+  if (departamentosSvelteMontado || svelteCarregados.departamentos) {
+    departamentosSvelteMontado = false;
+    carregarModuloSvelte("departamentos").then((m) => m.desmontar()).catch(() => { /* o módulo nem chegou a baixar: nada a limpar */ });
+  }
+  fecharConfiguracoesSvelte();
   const antigo = document.getElementById("financeiroMenuAntigo");
   if (antigo) antigo.hidden = false;
-  for (const id of ["membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+  for (const id of ["departamentosRaiz", "departamentosMenuRaiz", "membrosRaiz", "membrosMenuRaiz", "mvFicha", "mvTermo", "financeiroRaiz", "financeiroMenuRaiz", "configuracoesRaiz", "configuracoesMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
   atualizarVoltarCelularCasca();
 }
 // FASE 10, passo 8: "Minha carteirinha" (os atalhos do Início e de "O que é meu") abre a carteirinha DIGITAL nova, dentro da Minha vida (o mesmo QR fixo
@@ -1182,6 +1225,32 @@ function svEstruturaLimpar() {
   estruturaPedida = null;
   if (estava || svelteCarregados.estrutura) carregarModuloSvelte("estrutura").then((m) => m.desmontar()).catch(() => { /* nem chegou a baixar */ });
   for (const id of ["estruturaRaiz", "estruturaMenuRaiz"]) { const el = document.getElementById(id); if (el) el.innerHTML = ""; }
+}
+
+// ---- #194 (22/12/2026): os DEPARTAMENTOS E AS SECRETARIAS (r39, em Svelte: app/svelte/departamentos.js), de janeiro de 2027 em diante. O menu vai para
+// #departamentosMenuRaiz e as telas para #departamentosRaiz; a tela de 2026 continua embaixo, na aba "relatoriosdepto". Os ganchos: svAbaMudou e svLimparTela. ----
+let departamentosSvelteMontado = false;
+function abrirDepartamentosSvelte() {
+  const menu = document.getElementById("departamentosMenuRaiz");
+  const conteudo = document.getElementById("departamentosRaiz");
+  if (!menu || !conteudo || departamentosSvelteMontado) return;
+  conteudo.innerHTML = "<p class=\"subtitle\">Abrindo os Departamentos…</p>";
+  carregarModuloSvelte("departamentos").then((m) => {
+    if (typeof moduloAtual === "undefined" || moduloAtual !== "departamentos" || departamentosSvelteMontado) return;   // a pessoa saiu antes de baixar
+    conteudo.innerHTML = "";
+    m.montar({ menu, conteudo }, ponteSvelteCasca("departamentos"));
+    departamentosSvelteMontado = true;
+  }).catch((e) => {
+    console.error("Departamentos (Svelte) não abriu:", e);
+    conteudo.innerHTML = "<p class=\"subtitle aviso-recusa\">Não deu para abrir os Departamentos agora. Confira a internet (ou recarregue a página, se o sistema acabou de ser atualizado) e tente de novo.</p>";
+  });
+}
+function fecharDepartamentosSvelte() {
+  if (!departamentosSvelteMontado) return;
+  departamentosSvelteMontado = false;
+  if (trilhaExternaCasca && trilhaExternaCasca.contexto === "departamentos") trilhaExternaCasca = null;
+  carregarModuloSvelte("departamentos").then((m) => m.desmontar()).catch(() => { /* nada montado */ });
+  atualizarVoltarCelularCasca();
 }
 
 registrarAcoes({ abrirMinhaCarteirinhaCasca, abrirMinhasContribuicoesCasca, irTrilhaExternaCasca, voltarCelularCasca, abrirCartaoPerfilCasca, abrirItemHojeCasca, alternarMenuRecolhidoCasca, entrarModuloCasca, escolherFonteTesteAcao, irAbaAbertaCasca, alternarTemaAcao, escolherLetraAcao, escolherTemaAcao, irMenuPrincipalCasca, irPilulaCelular, irTrilhaCasca });

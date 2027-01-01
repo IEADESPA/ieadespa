@@ -21,6 +21,7 @@
   import SemCargo from "./telas/SemCargo.svelte";
   import Subir from "./telas/Subir.svelte";
   import Tirar from "./telas/Tirar.svelte";
+  import Departamentos from "./telas/Departamentos.svelte";
   import Vagos from "./telas/Vagos.svelte";
   import Virada from "./telas/Virada.svelte";
   import DiretoriaDoAno from "./telas/DiretoriaDoAno.svelte";
@@ -62,7 +63,7 @@
   const DE_AREAS = { nova: "Congregação nova", areaNova: "Área nova", trocarPastor: "Trocar o pastor" } as const;
   type TelaDeAreas = keyof typeof DE_AREAS;
   type TelaDaMudanca = "mudar" | "juntar" | "chegaram";
-  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "tirar" | "vagos" | "virada" | "diretoria-do-ano" | "modeloNovo" | "guardados"
+  const ROTULOS: Record<Exclude<Rota["tela"], "ficha" | "area" | "preencher" | "termo" | "balcao" | "semCargo" | "subir" | "tirar" | "vagos" | "virada" | "diretoria-do-ano" | "modeloNovo" | "guardados" | "departamentos"
     | TelaDaAgenda | TelaDeAreas | TelaDaMudanca>, string> = {
     painel: "Painel da estrutura", cultos: "Cultos e pontos", mapa: "Mapa", diretoria: "Diretoria e cargos", acessos: "Acessos dos cargos",
     termos: "Termos de posse", assinar: "Termos para assinar", agenda: "Agenda padrão", modelos: "Modelos do termo", perfis: "Perfis de acesso",
@@ -141,6 +142,13 @@
       if (nomeDaTela) partes.push({ rotulo: nomeDaTela, ir: () => voltar() });
       partes.push({ rotulo: "Tirar do cargo" });
       titulo = "Tirar do cargo";
+    } else if (r.tela === "departamentos") {
+      // r41-deptos: "Estrutura › Vila Nova › Departamentos" (a congregação); "Estrutura › Departamentos › Mocidade" (a área e a Geral). No celular, a barra da
+      // ficha da Geral diz o nome do departamento
+      titulo = "Departamentos";
+      if (nivel === "local") partes.push({ rotulo: nomeDaTela || (inicio.dados?.congregacoes[0]?.nome ?? "A congregação") }, { rotulo: titulo });
+      else partes.push({ rotulo: titulo, ...(nivel === "geral" ? { ir: listaDeDepartamentos } : {}) }, { rotulo: nomeDaTela });
+      if (nivel === "geral" && r.areaId === null && nomeDaTela) titulo = nomeDaTela;
     } else if (r.tela === "virada") {
       // r33-posse "virada": "Estrutura › Diretoria e cargos › A virada para 2027"; no celular, a barra diz "A virada para 2027"
       titulo = nomeDaTela || "A virada do ano";
@@ -206,11 +214,15 @@
       titulo = ROTULOS[r.tela];
     }
     // as telas de dentro (a ficha aberta pela lista da área) têm o ←
-    p.trilha(partes, titulo, nav.pilha.length ? () => voltar({ tela: "painel" }) : null);
+    // na ficha do departamento, o ← da Geral leva à lista, em Configurações, de onde se abre
+    p.trilha(partes, titulo, nav.pilha.length ? () => voltar({ tela: "painel" }) : r.tela === "departamentos" && nivel === "geral" && p.abrirConfiguracoes ? listaDeDepartamentos : null);
   });
   $effect(() => { if (inicio.dados?.escopo) ponte().escopoDoModulo(inicio.dados.escopo); });
 
-  const chaveTela = $derived(nav.rota.tela === "ficha" ? `ficha-${nav.rota.congregacaoId ?? "minha"}` : JSON.stringify(nav.rota));
+  const listaDeDepartamentos = () => ponte().abrirConfiguracoes?.("departamentos");
+
+  // os departamentos trocam de um para outro sem remontar a tela
+  const chaveTela = $derived(nav.rota.tela === "departamentos" ? "departamentos" : nav.rota.tela === "ficha" ? `ficha-${nav.rota.congregacaoId ?? "minha"}` : JSON.stringify(nav.rota));
   $effect(() => { void chaveTela; nomeDaTela = ""; });
   const onnome = (n: string) => (nomeDaTela = n);
 </script>
@@ -237,6 +249,8 @@
         {:else if nav.rota.tela === "semCargo"}<SemCargo celular={tela.celular} />
         {:else if nav.rota.tela === "subir"}{@const r = nav.rota}<Subir mandatoId={r.mandatoId} celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "tirar"}{@const r = nav.rota}<Tirar mandatoId={r.mandatoId} celular={tela.celular} {onnome} />
+        {:else if nav.rota.tela === "departamentos"}{@const r = nav.rota}<Departamentos departamentoId={r.departamentoId} areaId={r.areaId} congregacaoId={r.congregacaoId} celular={tela.celular}
+          {onnome} onlista={listaDeDepartamentos} />
         {:else if nav.rota.tela === "vagos"}<Vagos celular={tela.celular} />
         {:else if nav.rota.tela === "virada"}<Virada celular={tela.celular} {onnome} />
         {:else if nav.rota.tela === "diretoria-do-ano"}{#key `${nav.rota.tipo}:${nav.rota.id}`}<DiretoriaDoAno tipo={nav.rota.tipo} id={nav.rota.id} celular={tela.celular} {onnome} />{/key}

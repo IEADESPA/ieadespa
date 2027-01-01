@@ -556,7 +556,7 @@ async function porNoCargo(pool, visao, pedido, hoje) {
         AND em.Inicio <= @fim AND em.Fim >= @ini`)).recordset[0];
     if (outro) {
       await desfazer();
-      const cargoDele = regras.rotuloDoCargo({ nome: outro.Nome, posicoes: Number(outro.Posicoes) }, Number(outro.Posicao)).toLowerCase();
+      const cargoDele = regras.cargoEmMinusculas(regras.rotuloDoCargo({ nome: outro.Nome, posicoes: Number(outro.Posicoes) }, Number(outro.Posicao)));
       return recusa(409, `${regras.nomeComTitulo(pessoa.Nome, pessoa.CargoMinisterial)} já é ${cargoDele} aqui, no mesmo período.`);
     }
     // fecha como vencido só o mandato cujo fim já passou: o que ainda corre até a véspera do novo (o fim marcado, a troca do pastor com data) segue

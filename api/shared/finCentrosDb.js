@@ -37,6 +37,8 @@ const TIPO_DO_CATALOGO = `CASE d.Tipo WHEN N'DEPARTAMENTO' THEN 'DEPARTAMENTO' W
 const ABERTO = `CASE WHEN cc.Ativo = 1 AND d.Ativo = 1 AND d.Tipo IN (N'DEPARTAMENTO', N'SECRETARIA_ADJUNTA') THEN 1 ELSE 0 END`;
 // os centros gerais dos departamentos e das secretarias (o nome e a sigla do catálogo, os de agora), na ordem do catálogo
 const DOS_DEPARTAMENTOS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NULL AND cc.AreaId IS NULL`;
+// #194: o centro de um departamento numa congregação (o que ficou no local, na conta da igreja); nasce no 1º comprovante conferido (depComprovantesDb.js)
+const DOS_LOCAIS = `cc.Tipo IN ('DEPARTAMENTO', 'SECRETARIA') AND cc.DepartamentoId IS NOT NULL AND cc.CongregacaoId IS NOT NULL`;
 const ORDEM = `ISNULL(d.Numero, 2147483647), d.Nome, cc.CentroCustoId`;
 // o livro começa no saldo de abertura: ele vem antes de tudo, mesmo de uma linha de dia anterior (a homologação aceita o de 2026; I1 do portão). O
 // estorno dele fica logo depois dele (#313): o saldo de cada linha de baixo já é o certo
@@ -80,6 +82,8 @@ async function centrosDasCongregacoes(pedirSql) {
 const CONJUNTOS = {
   departamentos: { onde: DOS_DEPARTAMENTOS, centros, nomeDoCentro: regra.nomeDoCentro, validarEntrada: regra.validarEntrada, validarSaida: regra.validarSaida,
     validarEstorno: regra.validarEstorno, livroDe: (x) => `livro de ${x.nome}` },
+  // só o estorno: a entrada do local vem sempre do comprovante do relatório (#194)
+  locais: { onde: DOS_LOCAIS, validarEstorno: regra.validarEstorno, livroDe: (x) => `livro de ${x.nome}` },
   tesouro: { onde: DO_TESOURO, centros: centrosDoTesouro, nomeDoCentro: tesouro.nomeDoCentro, validarEntrada: tesouro.validarEntrada, validarSaida: tesouro.validarSaida,
     validarEstorno: tesouro.validarEstorno, livroDe: (x) => `livro ${tesouro.doCentro(x.codigo)}` },
   congregacoes: { onde: DAS_CONGREGACOES, centros: centrosDasCongregacoes, validarEntrada: regra.validarEntradaDaCongregacao, validarSaida: null,
@@ -253,6 +257,8 @@ async function estornar(pool, { id, dados, por }, conjunto = "departamentos") {
     // a parte 11b (#135): a nota travada pelo Conselho Fiscal (2 de 3) só muda pelo pedido de correção
     if (await trava.movimentoTravado(pedir, id)) return { sucesso: false, conflito: true, mensagem: MSG_NOTA_TRAVADA };
     const novo = await gravarEstorno(pedir, { centro: Number(m.CentroCustoId), de: id, valor: v.valor, motivo: v.motivo, por });
+    // #194: a entrada veio do comprovante de um relatório? Ele volta à fila da Tesouraria Geral, com o valor
+    await pedir().input("de", sql.Int, id).query(`UPDATE DepComprovantes SET Situacao = 'PENDENTE', MovimentoId = NULL WHERE MovimentoId = @de`);
     await registrarAuditoriaNaTransacao(t, { tabela: "FinMovimentosCentro", registroId: novo, acao: "FIN_CENTRO_ESTORNO", usuarioId: por,
       dadosDepois: { estornoDe: id, centro: Number(m.CentroCustoId), valor: v.valor, motivo: v.motivo } });
     ok = true;
@@ -273,10 +279,11 @@ async function comprovante(pool, id, { urlAssinada }, conjunto = "departamentos"
   return url ? { sucesso: true, url, tipo: l.ComprovanteTipo, arquivo: l.ComprovanteArquivo } : { naoExiste: true };
 }
 
-/** quanto da conta geral é dos departamentos e das secretarias (a soma dos livros deles): o r26, a Geral */
+/** quanto da conta geral é dos departamentos e das secretarias (a soma dos livros deles, os gerais e os das congregações, #194): o r26, a Geral */
 async function dosDepartamentos(pool) {
   const x = (await pool.request().query(`
-    SELECT SUM(m.Valor) AS Valor FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId WHERE ${DOS_DEPARTAMENTOS}`)).recordset[0];
+    SELECT SUM(m.Valor) AS Valor FROM FinMovimentosCentro m JOIN FinCentrosCusto cc ON cc.CentroCustoId = m.CentroCustoId
+    WHERE (${DOS_DEPARTAMENTOS}) OR (${DOS_LOCAIS})`)).recordset[0];
   return c(x && x.Valor);
 }
 

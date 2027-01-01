@@ -14,6 +14,9 @@ o resto da casca usa a API simulada do equipamento da CSP (`tools/csp-e2e`). Nã
   uma e confere que ela rola de lado, que a última coluna aparece e que a página não rola; nas cadeiras dos Órgãos e nas 6 tabelas
   do Território (as telas de verdade), com o toque do dedo. A 1280 px, `SALVAR=<arquivo>` grava as medidas de uma versão e `COMPARAR=<arquivo>` confere as da outra.
 
+- `prova-departamentos.js` (#244): os departamentos e as secretarias. Em Configurações, a lista, o "Criar outro" (a idade que já é de
+  alguém, a recusa, a secretaria, o Excluir); na Estrutura, quem lidera, na Geral, na área e na congregação, com "Pôr ›" e "Trocar ›".
+
 ## O que prova (issue #163, a regra dele de 11/12/2026: toda função do notebook chega ao celular)
 
 **A 1ª passada (`prova-celular.js`):**

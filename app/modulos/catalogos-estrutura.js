@@ -7,7 +7,7 @@
 const CATALOGOS_CFG = {
   situacoes: { titulo: "Situações de Membro", idField: "situacaoId", campos: [["sigla", "Sigla"], ["nome", "Nome"]] },
   statuses: { titulo: "Status do Membro", idField: "statusId", campos: [["sigla", "Sigla"], ["nome", "Nome"]] },
-  departamentos: { titulo: "Departamentos", idField: "departamentoId", campos: [["sigla", "Sigla"], ["nome", "Nome"], ["numero", "Número"], ["tipo", "Tipo", [["DEPARTAMENTO", "Departamento"], ["SECRETARIA_ADJUNTA", "Secretaria Adjunta"]]]] },
+  departamentos: { titulo: "Departamentos", idField: "departamentoId", soNome: true, campos: [["nome", "Nome"]] },   // #244: criar e excluir, em Configurações › Departamentos
   tiposConsagracao: {
     titulo: "Tipos de Proposta (Consagrações)", idField: "tipoConsagracaoId",
     campos: [
@@ -144,7 +144,7 @@ function secaoCatalogo(key) {
     <div class="barra-lista so-geral"><!-- escrever no catálogo é só do geral (GestaoCatalogos); os demais só consultam -->
       ${camposHtml}
       ${paiHtml}
-      <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarCatalogo" data-args-click="${argsAttr(String(key ?? ""))}">➕ Adicionar</button>
+      <button class="btn-confirmar" style="width:auto;margin:0;" data-on-click="salvarCatalogo" data-args-click="${argsAttr(String(key ?? ""))}">${c.soNome ? "Salvar o nome" : "➕ Adicionar"}</button>
     </div>
     <div class="barra-lista">
       <input type="text" id="busca_${key}" placeholder="🔍 Buscar" data-on-input="filtrarCatalogo" data-args-input="${argsAttr(String(key ?? ""))}" style="min-width:150px;" />
@@ -208,7 +208,7 @@ function renderizarCatalogo(key) {
       if (c.pai) html += `<td>${escaparHtmlEbd((catalogoCache[`_pai_${key}`] || {})[x[c.pai.campo]]) || "-"}</td>`;
       html += `<td class="acoes-inline">
         ${authGeral ? `<button class="btn-link" data-on-click="editarCatalogo" data-args-click="${argsAttr(String(key ?? ""), String(x[c.idField] ?? ""))}">Editar</button>
-        <button class="btn-link btn-link-perigo" data-on-click="excluirCatalogo" data-args-click="${argsAttr(String(key ?? ""), String(x[c.idField] ?? ""))}">Excluir</button>` : ""}
+        ${c.soNome ? "" : `<button class="btn-link btn-link-perigo" data-on-click="excluirCatalogo" data-args-click="${argsAttr(String(key ?? ""), String(x[c.idField] ?? ""))}">Excluir</button>`}` : ""}
       </td></tr>`;
     });
     html += "</tbody></table>";
@@ -245,6 +245,7 @@ async function salvarCatalogo(key) {
   c.campos.forEach(([fid, , , opcional]) => { if (opcional && !dados[fid]) dados[fid] = null; });
   if (c.pai) dados[c.pai.campo] = document.getElementById(`cat_${key}_${c.pai.campo}`).value || null;
   const editando = window._editandoCatalogo && window._editandoCatalogo.key === key ? window._editandoCatalogo.id : null;
+  if (c.soNome && !editando) { mostrarToast("Clique em Editar, na linha, para mudar o nome.", "erro"); return; }
   const body = editando ? { id: editando, ...dados } : dados;
   const res = await fetchProtegido(`${API_BASE}/catalogos/${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json();

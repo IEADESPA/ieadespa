@@ -3,7 +3,8 @@
 import type { ModuloDoPerfil, NivelDoCargo } from "./tipos";
 
 export const MODULOS: readonly { readonly chave: ModuloDoPerfil; readonly nome: string }[] = [
-  { chave: "membros", nome: "Membros" }, { chave: "financeiro", nome: "Financeiro" }, { chave: "estrutura", nome: "Estrutura" }
+  { chave: "membros", nome: "Membros" }, { chave: "financeiro", nome: "Financeiro" }, { chave: "estrutura", nome: "Estrutura" },
+  { chave: "deptos", nome: "Departamentos" }
 ];
 /** as despesas da congregação (#137, a resposta de 18/12/2026): uma chave própria, que não abre o Financeiro; "despesas" cadastra, "despesas_ver" só vê */
 export type DespesasDoPerfil = Extract<ModuloDoPerfil, "despesas" | "despesas_ver">;
@@ -31,7 +32,7 @@ export const ALCANCE: Record<NivelDoCargo, string> = {
 };
 
 /** as funções de cada módulo em cada nível, só para ler */
-export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly string[]>> = {
+const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly string[]>> = {
   financeiro: {
     CONGREGACAO: ["Lançar os dízimos e as ofertas (as folhas do bloco)", "Ligar o dízimo digital a um recibo", "Lançar as saídas da congregação", "Mandar o repasse à Geral",
       "O mural dos dizimistas", "Os relatórios da congregação", "Para onde foram os 60% da congregação"],
@@ -64,8 +65,24 @@ export const FUNCOES: Record<ModuloDoPerfil, Record<NivelDoCargo, readonly strin
     CONGREGACAO: ["A ficha da congregação", "Os cultos e os pontos de culto", "A diretoria e os cargos", "Os termos de posse da congregação"],
     AREA: ["A ficha da área", "As congregações da área", "Pôr o dirigente", "Os acessos dos cargos da área"],
     GERAL: ["A agenda padrão", "Os modelos do termo", "Os perfis de acesso", "As áreas e os números", "Os bairros da cidade", "Os termos para assinar"]
+  },
+  // os relatórios dos departamentos e das secretarias (#194); o cargo de um departamento só alcança o dele
+  deptos: {
+    CONGREGACAO: ["Preencher e enviar o relatório do mês", "A foto do comprovante", "O painel e os resultados da congregação", "O líder do departamento: só o dele"],
+    AREA: ["O painel e os resultados da área", "O líder de área do departamento: conferir e corrigir, só o dele"],
+    GERAL: ["Conferir, aceitar ou devolver os relatórios", "Os campos, o rateio e os prazos", "O painel e os resultados da igreja toda"]
   }
 };
+/** o líder geral de um departamento (#194) tem o papel próprio: só o departamento dele, e quem aceita é a Secretaria Geral */
+const DO_LIDER_GERAL: readonly string[] = ["Confirmar ou corrigir os relatórios, só do departamento dele", "O painel e os resultados do departamento, na igreja toda"];
+export const funcoesDoCargo = (m: ModuloDoPerfil, nivel: NivelDoCargo, papel: string | null): readonly string[] =>
+  (m === "deptos" && papel === "Líder geral pela Estrutura" ? DO_LIDER_GERAL : FUNCOES[m][nivel]);
+
+/** o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" */
+export function cargoEmMinusculas(nome: string): string {
+  const m = /^(.+ (?:local|de área|geral) da )(.+)$/.exec(nome);
+  return m ? (m[1] ?? "").toLowerCase() + (m[2] ?? "") : nome.toLowerCase();
+}
 
 /** a linha do que o cargo NÃO vê do dinheiro (o mesmo módulo, de outro nível). As três do desenho (o tesoureiro da congregação, o tesoureiro geral e o
  *  pastor de área); as outras três seguem o mesmo jeito. */

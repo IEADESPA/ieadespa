@@ -16,7 +16,8 @@ const { ordemPorNumero } = require("./ordemCongregacoes");
 
 // as despesas da congregação (#137, migração 507): "despesas" (cadastra) ou "despesas_ver" (só vê), só nos cargos da congregação e da área
 // e "fin_totais" (#330, migração 517): só os totais do Financeiro, só nos cargos da área
-const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "despesas", "despesas_ver"];
+// e "deptos": os relatórios dos departamentos e das secretarias (#194, migração 530)
+const MODULOS = ["membros", "financeiro", "estrutura", "fin_totais", "deptos", "despesas", "despesas_ver"];
 const NIVEIS = ["CONGREGACAO", "AREA", "GERAL"];
 const SEM_ACESSO = { permissoes: [], modulos: [], soVe: [] };
 const papelDoCargo = (c) => (c.Nivel === "GERAL" ? (cargosDaGeral.doCargo(c.Nome) || {}).papel || null : null);

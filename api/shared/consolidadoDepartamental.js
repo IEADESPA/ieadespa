@@ -131,7 +131,8 @@ function agregarConsolidado(linhas) {
   return { porDepartamento: [...porDepartamentoMap.values()], totais, pendencias };
 }
 
-async function consolidarPorDepartamento(pool, congregacaoIds, mesReferencia, anoReferencia) {
+// `alcance` (shared/alcanceDepartamentos.js) é obrigatório nas quatro leituras: cada um vê o consolidado do seu departamento.
+async function consolidarPorDepartamento(pool, congregacaoIds, mesReferencia, anoReferencia, alcance) {
   if (congregacaoIds.length === 0) return { porDepartamento: [], totais: totaisVazios(), pendencias: [] };
 
   const request = pool.request().input("mes", sql.Int, mesReferencia).input("ano", sql.Int, anoReferencia);
@@ -148,16 +149,16 @@ async function consolidarPorDepartamento(pool, congregacaoIds, mesReferencia, an
     CROSS JOIN Departamentos d
     LEFT JOIN RelatoriosDepartamentais r ON r.DepartamentoId = d.DepartamentoId AND r.CongregacaoId = c.CongregacaoId
       AND r.MesReferencia = @mes AND r.AnoReferencia = @ano
-    WHERE c.CongregacaoId IN (${placeholders}) AND d.Ativo = 1
+    WHERE c.CongregacaoId IN (${placeholders}) AND d.Ativo = 1${alcance.condicao(request, "c.CongregacaoId", "d.DepartamentoId")}
     ORDER BY d.Numero, ${ordemPorNumero("c")}
   `);
-  return agregarConsolidado(result.recordset);
+  return agregarConsolidado(result.recordset.filter((l) => alcance.relatorio(l.congregacaoNome, l.departamentoId)));
 }
 
 // Comparativo mês a mês/ano a ano (docs/08 do protótipo) — só relatórios já
 // ENVIADOS ou além entram (mesmo critério de "não pendente" acima). Devolve
 // em ordem cronológica (mais antigo primeiro), pronto pra série histórica.
-async function historicoConsolidado(pool, congregacaoIds, quantidadePeriodos) {
+async function historicoConsolidado(pool, congregacaoIds, quantidadePeriodos, alcance) {
   if (congregacaoIds.length === 0) return [];
   const request = pool.request().input("quantidade", sql.Int, quantidadePeriodos);
   const placeholders = congregacaoIds.map((id, i) => { request.input(`cong${i}`, sql.Int, id); return `@cong${i}`; }).join(",");
@@ -169,7 +170,7 @@ async function historicoConsolidado(pool, congregacaoIds, quantidadePeriodos) {
            ISNULL(SUM(ValorParaGeral), 0) AS totalParaGeral,
            ISNULL(SUM(ValorParaLocal), 0) AS totalParaLocal
     FROM RelatoriosDepartamentais
-    WHERE CongregacaoId IN (${placeholders}) AND Status IN ('${STATUS_NAO_PENDENTE.join("','")}')
+    WHERE CongregacaoId IN (${placeholders}) AND Status IN ('${STATUS_NAO_PENDENTE.join("','")}')${alcance.condicao(request, "CongregacaoId", "DepartamentoId")}
     GROUP BY AnoReferencia, MesReferencia
     ORDER BY AnoReferencia DESC, MesReferencia DESC
   `);
@@ -185,7 +186,7 @@ async function historicoConsolidado(pool, congregacaoIds, quantidadePeriodos) {
 // por domingo lançado e soma igual ao mês; campo mensal tem uma linha só
 // (NumeroDomingo NULL) — nunca precisa de union nem de calcular semanal à
 // parte, o SUM já faz a coisa certa nos dois formatos de armazenamento.
-async function serieHistoricaCampo(pool, congregacaoIds, departamentoId, nomeCampo, quantidadePeriodos) {
+async function serieHistoricaCampo(pool, congregacaoIds, departamentoId, nomeCampo, quantidadePeriodos, alcance) {
   if (congregacaoIds.length === 0 || !departamentoId || !nomeCampo) return [];
   const request = pool.request()
     .input("depId", sql.Int, departamentoId).input("nomeCampo", sql.NVarChar(60), nomeCampo)
@@ -198,7 +199,7 @@ async function serieHistoricaCampo(pool, congregacaoIds, departamentoId, nomeCam
     JOIN CamposFormularioDepartamental c ON c.SchemaRelatorioId = r.SchemaRelatorioId AND c.NomeCampo = @nomeCampo
     JOIN ValoresCampoRelatorioDepartamental v ON v.RelatorioDepartamentalId = r.RelatorioDepartamentalId AND v.CampoFormularioId = c.CampoFormularioId
     WHERE r.CongregacaoId IN (${placeholders}) AND r.DepartamentoId = @depId
-      AND r.Status IN ('${STATUS_NAO_PENDENTE.join("','")}')
+      AND r.Status IN ('${STATUS_NAO_PENDENTE.join("','")}')${alcance.condicao(request, "r.CongregacaoId", "r.DepartamentoId")}
     GROUP BY r.AnoReferencia, r.MesReferencia
     ORDER BY r.AnoReferencia DESC, r.MesReferencia DESC
   `);
@@ -243,7 +244,7 @@ function agruparPorPorte(linhas) {
 // congregação do escopo pedido, classifica por porte e agrupa — é a query
 // "de verdade" por trás de agruparPorPorte, na mesma separação leitura/
 // agregação do resto do módulo (consolidarPorDepartamento/agregarConsolidado).
-async function compararPorPorte(pool, congregacaoIds, mesReferencia, anoReferencia) {
+async function compararPorPorte(pool, congregacaoIds, mesReferencia, anoReferencia, alcance) {
   if (congregacaoIds.length === 0) return [];
 
   const requestTotais = pool.request().input("mes", sql.Int, mesReferencia).input("ano", sql.Int, anoReferencia);
@@ -255,7 +256,7 @@ async function compararPorPorte(pool, congregacaoIds, mesReferencia, anoReferenc
            ISNULL(SUM(CASE WHEN r.Status IN ('${STATUS_NAO_PENDENTE.join("','")}') THEN r.ValorParaGeral ELSE 0 END), 0) AS valorParaGeral,
            ISNULL(SUM(CASE WHEN r.Status IN ('${STATUS_NAO_PENDENTE.join("','")}') THEN r.ValorParaLocal ELSE 0 END), 0) AS valorParaLocal
     FROM Congregacoes c
-    LEFT JOIN RelatoriosDepartamentais r ON r.CongregacaoId = c.CongregacaoId AND r.MesReferencia = @mes AND r.AnoReferencia = @ano
+    LEFT JOIN RelatoriosDepartamentais r ON r.CongregacaoId = c.CongregacaoId AND r.MesReferencia = @mes AND r.AnoReferencia = @ano${alcance.condicao(requestTotais, "r.CongregacaoId", "r.DepartamentoId")}
     WHERE c.CongregacaoId IN (${placeholdersTotais})
     GROUP BY c.CongregacaoId, c.Nome, c.Numero
     ORDER BY ${ordemPorNumero("c")}

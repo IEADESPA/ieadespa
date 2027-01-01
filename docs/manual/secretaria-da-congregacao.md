@@ -58,6 +58,13 @@ horas, depois 24 horas. Não fique tentando: use **Esqueci a senha** ou peça a 
   pílulas do alto).
 - **Para corrigir um dado:** toque em **Editar** (ou no lápis ao lado do dado), mude e toque no **✓**: salva na hora. O
   **✕** desiste. Fica registrado quando mudou e quem mudou; a lista inteira está em **Alterações**.
+- **Para ligar um parente:** na ficha, abra **Família › Parentes no cadastro**, procure o parente, escolha **o que ele é da pessoa da
+  ficha** e toque em **Ligar à ficha**. Exemplo: na ficha do Pedro, procure a avó, Rute, e escolha "Avô ou avó de". Para ligar um filho
+  ou um neto, abra a ficha **dele** e ligue o pai ou o avô. Liga-se de um lado só: o outro aparece sozinho.
+- **"pai/mãe ou filho(a)":** a ficha diz isso quando não tem como saber quem é quem, porque falta o nascimento de um dos dois ou as datas não
+  combinam. Preencha ou corrija o nascimento, e o nome certo aparece sozinho. No sogro e genro, no padrasto e enteado e no avô do cônjuge
+  aparecem sempre os dois nomes, porque a idade não basta para saber.
+- **O grau** aparece ao lado de cada parente (casal, 1º ou 2º grau). Tio, sobrinho e primo não entram: passam do 2º grau.
 - **O cadeado** quer dizer que você não muda aquele dado, e a tela diz o motivo. Exemplos: o nome (só a Secretaria
   Geral); o CPF já gravado (só a Secretaria Geral troca); a função eclesiástica; o e-mail e o celular de quem tem cargo
   (só a própria pessoa ou a secretaria do nível de cima); e, na sua própria ficha, o nascimento, o sexo, o estado civil e
@@ -80,7 +87,9 @@ Conferir**. No computador, ao lado, "Como a ficha vai ficar" muda enquanto você
 
 - **Obrigatórios:** nome completo, nascimento e sexo; na etapa "Na igreja", a congregação, **como entrou** (Batismo,
   Carta de mudança, Reconciliação, Aclamação ou "Ainda não é membro") e, para membro, a data de entrada.
-- **O departamento** vem sugerido pela idade; dá para trocar.
+- **O departamento** vem sugerido pela idade: Crianças até 11 anos; Mocidade de 12 a 30; Senhoras e Homens de 31 em diante, ou
+  antes, para quem já casou. Todo dia de manhã, o sistema passa sozinho quem fez a idade ou casou. Sem a data de nascimento,
+  a pessoa fica onde está. Quem serve numa secretaria (Missões, Ação Social, EBD, Família) também não é mudado.
 - **O CPF** é conferido enquanto você digita. Se ele já está em outra ficha, o cadastro não segue: abra a ficha que já
   existe. Se aparecer "Parece com quem já tem ficha", confira antes de continuar.
 - **O e-mail** é por onde a pessoa recebe o código do "Esqueci a senha". Vale a pena cadastrar.

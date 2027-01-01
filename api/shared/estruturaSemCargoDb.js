@@ -77,7 +77,7 @@ async function dar(pool, visao, pedido, hoje) {
     SELECT c.CargoId, c.Nome, c.Nivel, c.Posicoes, (SELECT COUNT(*) FROM EstruturaPerfis p WHERE p.CargoId = c.CargoId) AS Modulos
     FROM EstruturaCargos c WHERE c.CargoId = @id AND c.Ativo = 1`)).recordset[0];
   if (!perfil || perfil.Nivel !== lugarTipo) return recusa(400, lugarTipo === "AREA" ? "Escolha o perfil de um cargo da área." : "Escolha o perfil de um cargo da congregação.");
-  if (!Number(perfil.Modulos)) return recusa(400, `O perfil de ${perfil.Nome.toLowerCase()} não tem nenhum módulo. Escolha outro perfil.`);
+  if (!Number(perfil.Modulos)) return recusa(400, `O perfil de ${regras.cargoEmMinusculas(perfil.Nome)} não tem nenhum módulo. Escolha outro perfil.`);
   const lugar = (await pool.request().input("id", sql.Int, lugarId).query(lugarTipo === "AREA"
     ? `SELECT AreaId AS Id, Nome FROM Areas WHERE AreaId = @id AND Ativa = 1`
     : `SELECT CongregacaoId AS Id, Nome FROM Congregacoes WHERE CongregacaoId = @id AND Ativa = 1`)).recordset[0];
@@ -110,7 +110,7 @@ async function dar(pool, visao, pedido, hoje) {
     if (ja) {
       await desfazer();
       if (ja.PerfilCargoId != null) return recusa(409, `${nome} já tem um acesso sem cargo em ${lugar.Nome}, até ${dataBr(iso(ja.Fim))}.`);
-      const cargoDele = regras.rotuloDoCargo({ nome: ja.Nome, posicoes: Number(ja.Posicoes) }, Number(ja.Posicao)).toLowerCase();
+      const cargoDele = regras.cargoEmMinusculas(regras.rotuloDoCargo({ nome: ja.Nome, posicoes: Number(ja.Posicoes) }, Number(ja.Posicao)));
       return recusa(409, `${nome} já é ${cargoDele} em ${lugar.Nome}: o acesso vem com o cargo.`);
     }
     // o acesso sem cargo que acabou na data (sem ser encerrado) sai do caminho do índice único (um aberto por pessoa, lugar e ano)

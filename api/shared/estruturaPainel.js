@@ -41,7 +41,7 @@ function oQuePerde(nomeDoCargo, lugar) {
   if (nomeDoCargo === regras.CARGO_DIRIGENTE) return "o cargo de dirigente";
   if (nomeDoCargo === "Secretário") return `a secretaria de ${lugar}`;
   if (nomeDoCargo === "Tesoureiro") return `a tesouraria de ${lugar}`;
-  return `o cargo de ${String(nomeDoCargo).toLowerCase()}`;
+  return `o cargo de ${regras.cargoEmMinusculas(nomeDoCargo)}`;
 }
 
 const desdeOuNinguem = (l, hoje, comVago) => (l.vagoDesde ? `${comVago ? "vago " : ""}desde ${dataDoAviso(l.vagoDesde, hoje)}` : NINGUEM);

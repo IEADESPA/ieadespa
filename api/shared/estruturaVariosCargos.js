@@ -17,12 +17,12 @@ const regras = require("./estrutura");
 const cargosDaGeral = require("./cargosDaGeral");
 const { cargoComLugar } = require("./estruturaAcessosDb");
 
-const MODULOS = ["membros", "financeiro", "estrutura"];
-const NOME = { membros: "Membros", financeiro: "Financeiro", estrutura: "Estrutura" };
-const COM_ARTIGO = { membros: "os Membros", financeiro: "o Financeiro", estrutura: "a Estrutura" };
-const PLURAL = { membros: true, financeiro: false, estrutura: false };
+const MODULOS = ["membros", "financeiro", "estrutura", "deptos"];
+const NOME = { membros: "Membros", financeiro: "Financeiro", estrutura: "Estrutura", deptos: "Departamentos" };
+const COM_ARTIGO = { membros: "os Membros", financeiro: "o Financeiro", estrutura: "a Estrutura", deptos: "os Departamentos" };
+const PLURAL = { membros: true, financeiro: false, estrutura: false, deptos: true };
 // o que se vê de cada módulo, na frase "vai ver as fichas e a estrutura da Área 4 inteira" (r36)
-const O_QUE_VE = { membros: "as fichas", financeiro: "o Financeiro", estrutura: "a estrutura" };
+const O_QUE_VE = { membros: "as fichas", financeiro: "o Financeiro", estrutura: "a estrutura", deptos: "os relatórios dos departamentos" };
 const ORDEM_DO_NIVEL = { GLOBAL: 0, AREA: 1, CONGREGACAO: 2 };
 
 const iso = (v) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));

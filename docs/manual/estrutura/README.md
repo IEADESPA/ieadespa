@@ -124,12 +124,27 @@ Em **Diretoria e cargos** ficam os cargos do ano, cada um com quem ocupa.
 - **Ninguém põe a si mesmo** num cargo, nem a Geral. Outra pessoa com o mesmo acesso faz isso.
 - O cargo só dá acesso ao sistema depois de **90 dias de membro**. Antes disso, ele aparece com o cadeado e a data em
   que passará a valer.
+- **Os cargos dos departamentos:** cada um dos 8 (UMADESPA, EBD, Família e os outros) tem o líder local e o líder de área;
+  na EBD, o nome é Superintendente. O dirigente põe os locais, e o pastor de área põe os da área. O **líder geral** é um
+  cargo da Geral: o Presidente ou quem dá os acessos na Geral põe, em **Cargos vagos**.
+  Os locais e os de área, vagos, não entram na cobrança. O que cada um faz está no [manual dos relatórios](../relatorios-dos-departamentos.md).
 - **O 2º passa a 1º:** quando o 1º secretário sai, por exemplo, o 2º assume o lugar com um botão só.
 - **A virada do ano:** em 31/12 os mandatos do ano acabam. A Geral prepara antes, na tela da virada, os dirigentes e
   os pastores de área do ano novo (quem continua e quem entra) e manda os termos de uma vez.
 
 Exemplo: a irmã Maria Exemplo é posta como 1ª secretária da Congregação Vila Exemplo. Ela recebe o termo de posse para
 aceitar. Enquanto não aceita, o cargo ainda não dá o acesso.
+
+### Quem lidera cada departamento e secretaria
+
+Em **Estrutura › Departamentos** (no grupo "Quem serve"):
+
+- **Na congregação:** os 8, com o líder local de cada um (na EBD, o Superintendente local). Quem põe é a congregação.
+- **Na área:** um departamento por vez. O pastor de área põe o líder de área; o líder local, só onde não há dirigente.
+- **Na Geral:** o líder geral, os de área e quantas congregações têm líder local. Toque numa área para ver as congregações dela. A
+  Secretaria Geral põe qualquer um, em qualquer lugar.
+- **Pôr ›** abre o mesmo formulário dos outros cargos. **Trocar ›** tira do cargo quem está (com o motivo); depois a linha mostra
+  **Pôr ›** para escolher outra pessoa.
 
 ## 5. O termo de posse
 
@@ -156,7 +171,8 @@ acesso ao sistema. Um aceite só vale para as três.
 - Em **Acessos dos cargos** cada lugar vê o que cada cargo dá: por exemplo, o tesoureiro vê e lança o Financeiro da
   congregação.
 - Os **Perfis de acesso** (só a Geral) dizem o que cada cargo traz. Mudou um perfil? Quem tem o cargo passa a ver o
-  novo na próxima entrada.
+  novo na próxima entrada. São quatro módulos: Membros, Financeiro, Estrutura e Departamentos.
+- O cargo de um **departamento** só dá acesso aos relatórios daquele departamento, naquela congregação ou área.
 - O perfil dos **cargos da Geral** aparece ali só para ler. O acesso deles é o do papel do cargo, em **Permissões ›
   Papéis**, onde só muda quem dá os acessos. Os vices e os suplentes do Conselho começam só com a cadeira, sem acesso:
   para dar, marque as funções no papel "Vice-Presidente" ou "Suplente do Conselho Fiscal".
@@ -200,6 +216,7 @@ Embaixo do menu da Estrutura, a Geral ainda vê dois itens antigos, só com o qu
   Fiscal e a Diretoria da Geral se põem na Diretoria e cargos (parte 4); a cadeira dada antes, em Órgãos, continua valendo.
 - **Catálogos:** mudar o **nome** de uma congregação (com o como chegar, o perfil do Google e o ano de fundação) ou de
   uma área, e as listas do sistema (o status, a situação, os departamentos, os cargos ministeriais e as outras).
+  O nome novo de um departamento vai também para o centro de custo dele, e não pode ser igual ao de outro.
 
 Para trocar o nome, por exemplo, de Vila Nova: em Catálogos, escolha a congregação, escreva o nome novo e toque em
 "Salvar a congregação". Quem estiver com o sistema aberto entra de novo, para o nome novo valer. Para abrir uma

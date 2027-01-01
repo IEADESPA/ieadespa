@@ -65,7 +65,7 @@ const trava = () => escalar("SELECT definition FROM sys.check_constraints WHERE 
 const erroDe = async (texto) => { try { await q(texto); return null; } catch (e) { return e.message; } };
 
 (async () => {
-  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 235, 236, 237]) await L.aplicarMigracao(n);
+  for (const n of [207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 235, 236, 237]) await L.aplicarMigracao(n);
   irPara("2026-12-30T15:00:00Z", "30/12/2026: a migração 239, o bloco e o Conselho Fiscal");
   const TESOURO = await centro("Codigo = N'GERAL_TESOURO'"), CONVENCAO = await centro("Codigo = N'GERAL_CONVENCAO'"), PRESIDENTE = await centro("Codigo = N'GERAL_PRESIDENTE'");
   const VILA = await centro(`Tipo = 'CONGREGACAO' AND CongregacaoId = ${VILA_NOVA}`), CENTRAL_CC = await centro(`Tipo = 'CONGREGACAO' AND CongregacaoId = ${CENTRAL}`);

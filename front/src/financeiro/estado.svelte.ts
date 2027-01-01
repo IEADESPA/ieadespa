@@ -20,7 +20,7 @@ export type ChaveMenu =
   | "resumo-contas" | "contas-receber" | "investimentos" | "seguros" | "obrigacoes" | "saldo-congregacoes" | "saldo-geral" | "departamentos"
   | "resumo-planejamento" | "orcamento" | "campanhas" | "obras" | "pdq"
   | "resumo-patrimonio" | "patrimonio" | "imoveis" | "frota" | "cessoes" | "receitas-acessorias"
-  | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "repasses-area" | "rateio"
+  | "resumo-repasses" | "prebenda" | "caixa" | "repasses" | "comprovantes-departamentos" | "repasses-area" | "rateio"
   | "resumo-relatorios" | "visao-geral" | "situacao-tesouro" | "demonstracoes" | "relatorio-mes" | "totais-area" | "consolidado" | "consolidado-area" | "contador"
   | "resumo-regras" | "plano-contas" | "tipos" | "parametros" | "parametros-monetarios" | "imunidade";
 
@@ -65,6 +65,8 @@ export const MENU: readonly GrupoMenu[] = [
   { nome: "Pessoas e repasses", icone: "seta", itens: [
     it("resumo-repasses", "Resumo dos repasses", "grafico"), it("prebenda", "Prebenda", "pessoa", G), it("caixa", "Caixa único", "bandeja", G),
     it("repasses", "Repasses", "seta"),
+    // a #194 (r39-dinheiro): a Tesouraria Geral confere o que os departamentos mandaram para a conta da igreja
+    it("comprovantes-departamentos", "Comprovantes dos departamentos", "recibo", G),
     it("repasses-area", "Repasses da área", "pasta", GA), it("rateio", "Rateio geral", "balanca")
   ] },
   { nome: "Relatórios", icone: "grafico", itens: [
@@ -107,6 +109,7 @@ export type Rota =
   | { readonly tela: "lancamentos"; /** o Painel abre direto nesta congregação (a Geral e a área) */ readonly congregacao?: number }
   | { readonly tela: "caixa" }
   | { readonly tela: "repasses"; readonly congregacao?: number }
+  | { readonly tela: "comprovantes-departamentos" }
   | { readonly tela: "repasses-area" }
   | { readonly tela: "saldo-congregacoes" }
   | { readonly tela: "saldo-geral" }
@@ -126,7 +129,7 @@ export type Rota =
 
 /** as telas construídas, pelo item do menu (o resto abre o aviso "em construção"). Ponto de encaixe: os itens novos (os centros de custo de
  *  dezembro, por exemplo) entram aqui, em lerRota e em irItem. */
-const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "repasses-area", "saldo-congregacoes", "saldo-geral",
+const CONSTRUIDAS: ReadonlySet<ChaveMenu> = new Set<ChaveMenu>(["painel", "blocos", "lancamentos", "caixa", "repasses", "comprovantes-departamentos", "repasses-area", "saldo-congregacoes", "saldo-geral",
   "departamentos", "rateio", "situacao-tesouro", "relatorio-mes", "totais-area", "visao-geral", "fechamento", "contador", "saidas", "tipos", "parametros"]);
 
 /** a rota que chega de FORA (a casca): só telas conhecidas; o resto é ignorado (fica a tela de agora) */
@@ -138,6 +141,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "lancamentos") return { tela: "lancamentos" };
   if (o.tela === "caixa") return { tela: "caixa" };
   if (o.tela === "repasses") return { tela: "repasses" };
+  if (o.tela === "comprovantes-departamentos") return { tela: "comprovantes-departamentos" };
   if (o.tela === "repasses-area") return { tela: "repasses-area" };
   if (o.tela === "saldo-congregacoes") return { tela: "saldo-congregacoes" };
   if (o.tela === "saldo-geral") return { tela: "saldo-geral" };
@@ -176,6 +180,7 @@ export function ir(r: Rota): void {
 export function irItem(chave: ChaveMenu): void {
   ir(chave === "painel" ? { tela: "painel" } : chave === "blocos" ? { tela: "blocos", aba: "blocos" } : chave === "lancamentos" ? { tela: "lancamentos" } : chave === "caixa" ? { tela: "caixa" }
     : chave === "repasses" ? { tela: "repasses" }
+    : chave === "comprovantes-departamentos" ? { tela: "comprovantes-departamentos" }
     : chave === "repasses-area" ? { tela: "repasses-area" }
     : chave === "saldo-congregacoes" ? { tela: "saldo-congregacoes" } : chave === "saldo-geral" ? { tela: "saldo-geral" }
     : chave === "departamentos" ? { tela: "departamentos" } : chave === "rateio" ? { tela: "rateio" }

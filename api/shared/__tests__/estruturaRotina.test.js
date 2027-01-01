@@ -9,6 +9,8 @@ jest.mock("../estruturaMudancasDb", () => ({ aplicarMudancas: jest.fn(async () =
 jest.mock("../estruturaCeiaRegraDb", () => ({ garantirCeias: jest.fn(async () => ({ geradas: 2 })) }));
 // o portão de 15/12 (I-5): a guarda de 5 anos dos termos de posse (r35-guardados: "Depois dos 5 anos, o termo se apaga")
 jest.mock("../estruturaTermosGuardadosDb", () => ({ eliminarTermosVencidos: jest.fn(async () => ({ apagados: 3, falhas: 0 })) }));
+// #244: quem fez 12 ou 31 anos, ou casou, passa de departamento
+jest.mock("../departamentoDaIdade", () => ({ passarPelaIdade: jest.fn(async () => ({ passaram: 4 })) }));
 const dbTermos = require("../estruturaTermosGuardadosDb");
 const dbCeias = require("../estruturaCeiaRegraDb");
 const db = require("../estruturaIgrejasDb");
@@ -39,7 +41,8 @@ describe("a rotina das 7h da Estrutura", () => {
   test("com o segredo: encerra os pontos e aplica as mudanças marcadas até hoje (o dia de Brasília) e diz quantos", async () => {
     const c = await chamar({ "x-cron-secret": SEGREDO });
     expect(c.res.status).toBe(200);
-    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD, ceias: { geradas: 2, falhas: 0 }, termos: { apagados: 3, falhas: 0 } });
+    expect(c.res.body).toEqual({ sucesso: true, pontos: { encerrados: 2, falhas: 0 }, mudancas: MUD, ceias: { geradas: 2, falhas: 0 }, termos: { apagados: 3, falhas: 0 }, departamentos: { passaram: 4, falhas: 0 } });
+    expect(require("../departamentoDaIdade").passarPelaIdade.mock.calls[0][1]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     const [pool, hoje] = db.aplicarPontosEncerrados.mock.calls[0];
     expect([pool, /^\d{4}-\d{2}-\d{2}$/.test(hoje)]).toEqual([{ fake: true }, true]);
     expect(dbMud.aplicarMudancas.mock.calls[0].slice(0, 2)).toEqual([{ fake: true }, hoje]);

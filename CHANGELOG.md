@@ -4,6 +4,31 @@ As mudanças que a Igreja percebe, em linguagem simples, da mais nova para a mai
 
 O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`docs/plano/`](docs/plano/INDICE.md)).
 
+## Em preparação (vai ao ar em janeiro de 2027)
+
+- **Cada pessoa no departamento da idade dela (#244):** Crianças até 11 anos, Mocidade de 12 a 30 e, de 31 em diante, Senhoras e
+  Homens. Quem casa antes disso já passa para as Senhoras ou os Homens. O sistema passa cada um sozinho, todo dia de manhã, e o
+  cadastro novo já sugere o departamento certo. Quem está sem a data de nascimento fica onde está, até a secretaria completar a ficha.
+
+- **Departamentos e secretarias (#244):** a Secretaria Geral vê os 8 numa lista em **Configurações**, com as pessoas de cada um e quem
+  lidera, e pode criar outro: o sistema mostra antes quantas pessoas mudariam e guarda o porquê. Criou por engano? **Excluir** mostra para
+  onde vai cada pessoa e devolve cada uma ao departamento da idade dela. Quem lidera se põe em **Estrutura ›
+  Departamentos**: o dirigente põe o líder local; o pastor de área, o líder da área; e a Secretaria Geral, qualquer um.
+
+- **Relatórios dos departamentos e das secretarias (#194):** o relatório do mês dos 8 (UCADESPA, UMADESPA, USADESPA, UHADESPA,
+  SEMIADESPA, Ação da Fé, EBD e Família) ganha telas novas, no computador e no celular: o painel de quem mandou e quem falta, a
+  conta do dinheiro feita pelo sistema, a foto do comprovante, a conferência da área e da Geral e os resultados mês a mês. O
+  acesso vem do cargo: o dirigente põe o líder local de cada departamento na Estrutura; o pastor de área, o da área; e a
+  Geral, o líder geral. Cada um só vê o que é dele.
+
+- **Vínculos de família até o 2º grau (#245):** a secretaria pode ligar também avô e neto, cunhado, padrasto e enteado, e o avô do
+  cônjuge. Na ficha, cada parente aparece com o que ele é e o grau ("neto dela · 2º grau"). A Secretaria Geral vê a lista inteira, com
+  quantas ligações há de cada uma, no módulo novo **Configurações**. As ligações já feitas não mudam. Quem é o pai e quem é o filho sai do
+  nascimento e do responsável legal; quando isso falta, a ficha diz "pai/mãe ou filho(a)", sem adivinhar.
+
+- **Ligar um parente na ficha (#245):** a lista "Qual é o vínculo" aparecia com as opções em branco; agora mostra o nome de cada vínculo e
+  diz como escolher.
+
 ## 01/01/2027
 
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a

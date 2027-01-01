@@ -9,7 +9,7 @@ export type Rota =
   | { readonly tela: "ficha"; readonly congregacaoId: number | null; readonly aba: AbaFicha }
   | { readonly tela: "area"; readonly areaId: number | null }
   /** "Preencher o cargo" / "Pôr o dirigente" (r32-posse): só por dentro (o "Preencher ›" da diretoria), nunca pela rota de fora */
-  | { readonly tela: "preencher"; readonly alvo: AlvoPosse }
+  | { readonly tela: "preencher"; readonly alvo: AlvoPosse; readonly de?: "departamentos" }
   /** os cultos e pontos (r34-cultos): a congregação (null = a da pessoa, ou a área inteira para o pastor de área, r33CultosArea) */
   | { readonly tela: "cultos"; readonly congregacaoId: number | null }
   /** só por dentro: os domingos da congregação e o fim de semana da ceia geral (r36AgLocal), pedir mudança (r34Pedir), acrescentar ou mudar um culto (r33Acrescentar) */
@@ -45,7 +45,9 @@ export type Rota =
   /** "O 2º passa a 1º" (r36-subir): só por dentro (o "o que fazer" do painel ou a lista dos vagos); o mandato do 2º */
   | { readonly tela: "subir"; readonly mandatoId: number }
   /** "Tirar do cargo" (#271): só por dentro (a diretoria da ficha, "Quem tem este cargo" e o aviso do painel); `de`: o item do menu que fica marcado */
-  | { readonly tela: "tirar"; readonly mandatoId: number; readonly de: "ficha" | "perfis" | "painel" }
+  | { readonly tela: "tirar"; readonly mandatoId: number; readonly de: "ficha" | "perfis" | "painel" | "departamentos" }
+  /** quem lidera cada departamento e secretaria (r41-deptos): a Geral vê um departamento (e, com `areaId`, uma área dele), a área vê um por vez, e a congregação, todos */
+  | { readonly tela: "departamentos"; readonly departamentoId: number | null; readonly areaId: number | null; readonly congregacaoId: number | null }
   /** a virada do ano da Geral (r33-posse "virada"): o "Diretoria e cargos" da Geral e o "Montar ›" do painel */
   | { readonly tela: "virada" }
   /** a diretoria de janeiro (r33-posse "janeiro"): em janeiro, o "Diretoria e cargos" do local (a congregação) e do pastor de área (a área); id null = a do
@@ -68,7 +70,7 @@ export type Rota =
 export type AbaFicha = "resumo" | "diretoria" | "cultos" | "endereco" | "historico";
 const ABAS: readonly AbaFicha[] = ["resumo", "diretoria", "cultos", "endereco", "historico"];
 
-export type ChaveMenu = "painel" | "ficha" | "cultos" | "mapa" | "diretoria" | "acessos" | "termos" | "assinar" | "agenda" | "modelos" | "perfis" | "bairros" | "areas";
+export type ChaveMenu = "painel" | "ficha" | "cultos" | "mapa" | "diretoria" | "acessos" | "termos" | "assinar" | "agenda" | "modelos" | "perfis" | "bairros" | "areas" | "departamentos";
 const TELAS_SIMPLES = ["painel", "mapa", "diretoria", "acessos", "termos", "assinar", "agenda", "modelos", "perfis", "bairros", "areas"] as const;
 
 const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null);
@@ -80,6 +82,7 @@ export function lerRota(x: unknown): Rota | null {
   if (o.tela === "ficha") return { tela: "ficha", congregacaoId: inteiro(o.congregacaoId), aba: ABAS.includes(o.aba as AbaFicha) ? (o.aba as AbaFicha) : "resumo" };
   if (o.tela === "area") return { tela: "area", areaId: inteiro(o.areaId) };
   if (o.tela === "cultos") return { tela: "cultos", congregacaoId: inteiro(o.congregacaoId) };
+  if (o.tela === "departamentos") return { tela: "departamentos", departamentoId: inteiro(o.departamentoId), areaId: inteiro(o.areaId), congregacaoId: inteiro(o.congregacaoId) };
   return null;
 }
 
@@ -90,6 +93,7 @@ export function itemDoMenu(r: Rota): ChaveMenu {
   if (r.tela === "nova" || r.tela === "areaNova" || r.tela === "trocarPastor" || r.tela === "mudar" || r.tela === "juntar") return "areas";
   if (r.tela === "chegaram") return "ficha";
   if (r.tela === "tirar") return r.de;
+  if (r.tela === "preencher" && r.de) return r.de;
   return r.tela === "area" ? "ficha" : r.tela === "preencher" || r.tela === "subir" || r.tela === "virada" || r.tela === "diretoria-do-ano" ? "diretoria" : r.tela === "termo" ? r.de
     : r.tela === "balcao" || r.tela === "guardados" ? "termos" : r.tela === "semCargo" ? "perfis" : r.tela === "vagos" ? "painel"
     : r.tela === "modeloNovo" ? "modelos" : r.tela;

@@ -57,6 +57,35 @@ ministério", a sua senha, e pronto.
   escolhe março e novembro; o de maio continua marcado, e o aviso lembra dele.
 - **Fica registrado** na Auditoria quem mudou, quando, e os meses de antes e de depois.
 
+## Os departamentos e as secretarias
+
+- **Onde:** em **Configurações › Departamentos**. Só a Secretaria Geral vê.
+- **O que mostra:** os 4 departamentos, que cuidam de pessoas pela idade (Crianças até 11 anos; Mocidade de 12 a 30; Senhoras e Homens
+  de 31 em diante), e as 4 secretarias, que cuidam de um serviço; as pessoas de cada um e quem lidera na Geral. **Abrir ›** leva à
+  Estrutura, onde se põe quem lidera.
+- **Quem muda de departamento:** o sistema passa sozinho, todo dia de manhã, quem fez a idade ou casou. Quem já casou conta como de
+  Senhoras ou Homens, e assim também quem é viúvo, divorciado ou vive em união estável. Fica onde está quem não tem a data de nascimento
+  ou, de 31 anos em diante, o sexo na ficha. Ninguém volta para um departamento de idade menor, e quem está numa secretaria não é mudado.
+- **Criar outro:** departamento é sempre por idade; secretaria é por serviço. Escreva a idade, e o sistema mostra quantas pessoas
+  mudariam antes de criar. Para quem não tem limite, escreva "até 120". O porquê é obrigatório e fica guardado. Exemplo: "União de
+  Adolescentes", de 12 a 17 anos, tira essas idades da Mocidade, que fica de 18 a 30.
+- **Coral, casais, louvor e banda não são departamento:** juntam gente de vários. O sistema recusa.
+- **Os 8 não se excluem.** O que foi criado por engano se exclui na lista, enquanto não tiver líder, quem serve, relatório nem
+  dinheiro. Toque em **Excluir**: o sistema mostra para onde vai cada pessoa. Escreva o porquê e confirme; cada uma volta para o
+  departamento da idade dela. Quem não tem a data de nascimento volta para o de antes, ou fica sem departamento. O nome se muda em
+  **Estrutura › Catálogos**.
+- **O departamento criado** já tem os cargos (líder local, de área e geral) e o centro de custo, mas ainda não tem relatório do mês.
+
+## Os vínculos de família
+
+- **Onde:** em **Configurações › Vínculos de família**. Só a Secretaria Geral vê esse módulo.
+- **O que mostra:** os vínculos que a secretaria pode ligar na ficha, os dois lados de cada um ("Avô ou avó de" e "Neto(a) de"), o
+  grau (casal, 1º ou 2º) e quantas ligações há na Igreja toda.
+- **Só para consultar:** nessa tela nada se muda. Quem liga um parente a outro é a secretaria, na ficha da pessoa, em **Família**.
+- **Para que serve o grau:** quem vai para o Conselho Fiscal ou para a Ética não pode ser parente até o 2º grau de alguém da Diretoria.
+  O sistema confere pelas ligações da ficha: parente que ninguém ligou, ele não conhece.
+- **Tio, sobrinho e primo** passam do 2º grau e não entram.
+
 ## Muitos cadastros pelo site: o aviso no sino
 
 O site tem um limite de cadastros por dia. Quando o dia chega perto dele, a Secretaria Geral recebe no sino **"Muitos cadastros pelo site hoje"**,

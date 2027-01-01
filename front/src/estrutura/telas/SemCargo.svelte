@@ -17,6 +17,7 @@
   import { ponte } from "../../comum/ponte";
   import { dataBr, primeiroNome } from "../../comum/formato";
   import { voltar } from "../estado.svelte";
+  import { cargoEmMinusculas } from "../perfis";
   import type { AcessoSemCargo, Candidato, SemCargoDado, SemCargoTirado, TelaSemCargo } from "../tipos";
 
   interface Props { celular: boolean }
@@ -212,7 +213,7 @@
     {:else}
       <ul class="hoje">
         {#each d.semCargo as a (a.mandatoId)}
-          <li title="Com o perfil de {a.perfil.toLowerCase()}. Motivo: {a.motivo}">
+          <li title="Com o perfil de {cargoEmMinusculas(a.perfil)}. Motivo: {a.motivo}">
             <Avatar nome={semTitulo(a.nome)} tam={30} cor="#15803D" />
             <span class="txt"><strong>{a.nome}</strong><small>{a.lugarNome} · até {curta(a.ate)}{a.aceitoEm ? "" : " · esperando o termo"}</small></span>
             {#if confirmando === a.mandatoId}

@@ -120,7 +120,8 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   await q(`UPDATE FinCentrosCusto SET Ativo = 0 WHERE CentroCustoId = ${SEC_NOVA}`);
   // a 213 a 215 da 2ª leva (T1 do portão de 09/12): desde a 2ª leva o lançar e o estornar consultam a trava do mês fechado (finTravaMes, a
   // FinMesesFechamento da 215); o deploy aplica todas, em ordem. Até a 218 (o I3 do portão da #159): o saldo das congregações lê a FinMesesAcertos
-  for (const n of [213, 214, 215, 216, 217, 218, 235, 236, 237, 239]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
+  // e a 220 a 222 (#194): o estorno do centro devolve o comprovante do relatório do departamento à fila
+  for (const n of [213, 214, 215, 216, 217, 218, 220, 221, 222, 235, 236, 237, 239]) await aplicarMigracao(n);   // e a 235 (a fixa sai antes de dividir, #217)
 
   const UCA = await centroDe("UCADESPA"), UMA = await centroDe("UMADESPA"), USA = await centroDe("USADESPA"), UHA = await centroDe("UHADESPA");
   const MISSOES = await centroDe("SEMIADESPA"), ACAO = await centroDe("ACAO_DA_FE"), EBD = await centroDe("EBD"), FAMILIA = await centroDe("FAMILIA");
@@ -499,7 +500,7 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const ls = r.body.linhas.find((x) => x.id === S1), le = r.body.linhas.find((x) => x.estornoDe === S1);
   ok(r.body.saldo === SALDO_UMA + 400000 - 30000 && ls.estornado === true && ls.estornavel === false && le.titulo === "Estorno" && le.sub === "a nota era da União de Homens"
     && le.estornavel === false, "o livro: a saída estornada, a linha do estorno e o saldo de volta", r.body.linhas);
-  r = await departamentos(geral);
+  r = await GET(HC, "departamentos", geral, { todas: "1" });   // todas: no dia 1º, as 45 da EBD são do mesmo dia e empurram a E1 para fora das 20 mais novas
   const uma2 = r.body.centros.find((x) => x.id === UMA);
   ok(uma2.entrou === 15000 && uma2.nEntradas === 1 && uma2.saiu === 0 && uma2.nSaidas === 0 && r.body.numeros[2].sub === "nenhuma saída"
     && r.body.saidas[0].estornado === true && r.body.entradas.find((x) => x.id === E1).estornado === true, "o painel: o estornado não conta no mês (e aparece marcado)", uma2);
@@ -543,23 +544,22 @@ const TOK_GERAL = { tipo: "GERAL", membroId: TESOUREIRO_GERAL, permissoes: ["fin
   const umaF = r.body.centros.find((x) => x.id === UMA), miF = r.body.centros.find((x) => x.id === MISSOES);
   ok(umaF && miF && umaF.ativo === false && umaF.sub === "UMADESPA · departamento · fechado" && miF.ativo === false && !ids.includes(SEC_NOVA),
     "M3: os fechados com saldo ficam na lista, marcados \"fechado\"; o fechado sem saldo nem movimento no mês (a secretaria nova) não", { umaF, miF, ids });
-  // M1: excluir no catálogo o departamento que tem o centro de custo: a recusa clara, não 500; nada excluído
+  // M1: excluir no catálogo o departamento que tem o centro de custo: a recusa clara, não 500; nada excluído (desde a #244, o catálogo só muda o nome)
   const HCat = require(path.join(API, "GestaoCatalogos/index.js"));
   const depAcao = Number(await escalar(`SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'ACAO_DA_FE'`));
   const ctx = { bindingData: { catalogo: "departamentos", id: String(depAcao) }, log: Object.assign(() => {}, { error() {}, warn() {}, info() {} }) };
   await HCat(ctx, { method: "DELETE", query: {}, body: {}, headers: { "x-auth-token": geralSemFinanceiro } });
-  ok(ctx.res && ctx.res.status === 200 && ctx.res.body.sucesso === false && ctx.res.body.mensagem === "Não é possível excluir: registro em uso. Desative em vez de excluir."
+  ok(ctx.res && ctx.res.status === 409 && ctx.res.body.sucesso === false && /em Configurações › Departamentos/.test(ctx.res.body.mensagem)
     && Number(await escalar(`SELECT COUNT(*) FROM Departamentos WHERE DepartamentoId = ${depAcao}`)) === 1
     && Number(await escalar(`SELECT COUNT(*) FROM AuditLog WHERE Tabela = 'Departamentos' AND RegistroId = ${depAcao} AND Acao = N'Excluiu registro'`)) === 0,
   "M1: excluir a secretaria que tem o centro de custo: a recusa clara (não 500), nada excluído nem auditado como excluído", ctx.res);
 
-  // #313: três pedidos ao mesmo tempo para reativar o mesmo departamento, que ainda não tem centro: um centro só, e nenhum pedido falha
+  // #313: desde a #244 o catálogo não reativa: três pedidos ao mesmo tempo, a mesma recusa, e nenhum centro nasce por aí (a corrida do criar está no e2e-244)
   await q("INSERT INTO Departamentos (Sigla, Nome, Ativo, Tipo) VALUES (N'DEP_CORRIDA', N'Departamento da Corrida', 0, N'DEPARTAMENTO')");
   const depCorrida = Number(await escalar("SELECT DepartamentoId FROM Departamentos WHERE Sigla = N'DEP_CORRIDA'"));
   const reativados = await disparar([1, 2, 3].map(() => ({ handler: "catalogos", catalogo: "departamentos", token: { ...TOK_GERAL, permissoes: ["pessoas"] }, corpo: { id: depCorrida, ativo: true } })));
-  ok(reativados.every((x) => x.status === 200 && x.body.sucesso) && Number(await escalar(`SELECT COUNT(*) FROM FinCentrosCusto WHERE DepartamentoId = ${depCorrida}`)) === 1,
-    "reativar três vezes ao mesmo tempo: um centro só (#313)", reativados);
-  await q("UPDATE Departamentos SET Ativo = 0 WHERE Sigla = N'DEP_CORRIDA'");
+  ok(reativados.every((x) => x.status === 409) && !Number(await escalar(`SELECT COUNT(*) FROM FinCentrosCusto WHERE DepartamentoId = ${depCorrida}`)) && !Number(await escalar(`SELECT CAST(Ativo AS INT) FROM Departamentos WHERE DepartamentoId = ${depCorrida}`)),
+    "reativar pelo catálogo, três vezes ao mesmo tempo: recusado (409), sem centro e ainda desativado", reativados);
 
   fim("e2e-212 (os centros de custo dos departamentos e das secretarias)");
 })().catch((e) => { console.error(e); process.exit(1); });

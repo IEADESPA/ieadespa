@@ -15,7 +15,6 @@
   import Estado from "../../comum/Estado.svelte";
   import { ir, escopo, departamentos, congregacoesDoCadastro, lerContadores, ehDepartamento, presoNaCongregacao, MATRICULAS_TRAVADAS } from "../estado.svelte";
   import { cadastro, limparRascunho } from "../rascunho.svelte";
-  import { sugerirDepartamento } from "../departamento";
   import { ESCOLARIDADE, ESTADO_CIVIL } from "../rotulos";
   import type { Departamento } from "../tipos";
 
@@ -56,8 +55,17 @@
   const depsIdade = $derived(deps.filter(ehDepartamento));
   const ministerios = $derived(deps.filter((d) => !ehDepartamento(d)));
   const nomeMinisterio = $derived(ministerios.find((d) => d.departamentoId === r.ministerioId)?.nome ?? "");
-  const sugestao = $derived(sugerirDepartamento(depsIdade, r.dataNascimento, r.sexo, r.estadoCivil));
-  $effect(() => { if (!cadastro.r.departamentoTrocado) cadastro.r.departamentoId = sugestao ? sugestao.departamento.departamentoId : null; });
+  // a conta é do servidor (#244, shared/departamentoDaIdade.js): a mesma que passa as pessoas de departamento todo dia
+  let sugestao = $state<{ readonly departamentoId: number; readonly idade: number } | null>(null);
+  $effect(() => {
+    const { dataNascimento: nascimento, sexo, estadoCivil } = r;
+    if (!nascimento) { sugestao = null; return; }
+    const ctl = new AbortController();
+    void pedir<{ departamento: { departamentoId: number; idade: number } | null }>(`/cadastro/departamento?${new URLSearchParams({ nascimento, sexo: sexo ?? "", estadoCivil: estadoCivil ?? "" })}`, { sinal: ctl.signal })
+      .then((x) => { if (!ctl.signal.aborted) sugestao = x.ok ? x.dados.departamento : null; });
+    return () => ctl.abort();
+  });
+  $effect(() => { if (!cadastro.r.departamentoTrocado) cadastro.r.departamentoId = sugestao ? sugestao.departamentoId : null; });
   const nomeDep = $derived(deps.find((d) => d.departamentoId === r.departamentoId)?.nome ?? "");
   const nomeCong = $derived(congs.find((c) => c.congregacaoId === r.congregacaoId)?.nome ?? "");
   const anos = $derived(idade(r.dataNascimento));
@@ -228,7 +236,7 @@
       <div class="dep">
         <Icone nome="pessoas" tam={18} traco={2} />
         {#if r.departamentoId !== null}<strong>{nomeDep}</strong>{:else}<strong class="nada">sem departamento</strong>{/if}
-        <span class="porque">{r.departamentoTrocado ? "escolhido pela secretaria" : sugestao ? `sugerido ${sugestao.porque}` : "informe o nascimento e o sexo para sugerir"}</span>
+        <span class="porque">{r.departamentoTrocado ? "escolhido pela secretaria" : sugestao ? `sugerido pela idade (${sugestao.idade} anos)` : "informe o nascimento e o sexo para sugerir"}</span>
         <Escolha rotulo="Trocar" valor={null} opcoes={depsIdade.map((d) => ({ valor: d.departamentoId, rotulo: d.nome }))} onescolher={(v) => { cadastro.r.departamentoId = v; cadastro.r.departamentoTrocado = v !== null; }} />
       </div>
     </div>

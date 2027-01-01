@@ -19,6 +19,12 @@ function nivelDaVisao(visao) {
   return concessoes.some((c) => c && NIVEIS_DE_AREA.has(c.nivel)) ? "area" : "local";
 }
 
+// o nome do cargo no meio da frase: "pastor de área"; o do departamento guarda o nome dele: "líder local da UMADESPA" (#194)
+function cargoEmMinusculas(nome) {
+  const doDepartamento = /^(.+ (?:local|de área|geral) da )(.+)$/.exec(String(nome));
+  return doDepartamento ? doDepartamento[1].toLowerCase() + doDepartamento[2] : String(nome).toLowerCase();
+}
+
 // "Dirigente" | "1º secretário" | "2º tesoureiro"
 function rotuloDoCargo(cargo, posicao) {
   if (!cargo || Number(cargo.posicoes) < 2) return cargo ? cargo.nome : "";
@@ -320,4 +326,4 @@ function marcarQuemTira(diretoria, cargos, concessoes, nivelDoCargo, congregacoe
 }
 
 module.exports = { nomeComTitulo, funcaoDoCandidato, marcarQuemPreenche, marcarQuemTira, lerMotivo, tempoDeMembro, recusaDoTempo, DIAS_DE_MEMBRO_PARA_O_CARGO, nivelDaVisao, rotuloDoCargo, fimDoMandato, dataValida, jaPostoNoAlvo, montarDiretoria, ultimaSaida, situacaoDaCongregacao, mesesEntre, dataCurta, vigente,
-  podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, moduloDaTela, MESES_PARA_CONFERIR };
+  cargoEmMinusculas, podePor, concessoesQuePoem, congregacoesQueVe, recusaDeOutraCongregacao, NINGUEM_SE_POE, poeASiMesmo, validarPosse, validarAlvo, validarSemCargo, CARGO_DIRIGENTE, CARGO_PASTOR_DE_AREA, moduloDaTela, MESES_PARA_CONFERIR };

@@ -46,6 +46,8 @@ async function principal() {
            DELETE FROM AcessoTentativas WHERE MembroId BETWEEN 997401 AND 997499; DELETE FROM SenhasPessoa WHERE MembroId BETWEEN 997401 AND 997499;
            DELETE FROM MembroReferencia WHERE MembroId BETWEEN 997401 AND 997499;
            DELETE FROM Congregacoes WHERE Nome LIKE N'%E2E434%'; DELETE FROM Areas WHERE Nome LIKE N'%E2E434%'`);
+  // os textos conferidos aqui são os dos três módulos de sempre; os departamentos (530) e os totais do pastor de área (517) têm o roteiro deles
+  await q("DELETE FROM EstruturaPerfis WHERE Modulo IN (N'deptos', N'fin_totais')");
   await q(`INSERT INTO Areas (Nome, Ativa) VALUES (@a, 1), (@o, 1)`, { a: AREA, o: OUTRA });
   const area = await escalar("SELECT AreaId FROM Areas WHERE Nome = @n", { n: AREA });
   const outra = await escalar("SELECT AreaId FROM Areas WHERE Nome = @n", { n: OUTRA });

@@ -4,14 +4,17 @@
 // (GestaoCatalogos) e a derrubada geral das sessões quando muda o que o token carrega.
 let mockRegras = [];
 let mockConsultas = [];
-jest.mock("../db", () => ({
-  getPool: async () => ({ request: () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => {
+jest.mock("../db", () => {
+  const request = () => { const inputs = {}; const r = { input: (n, _t, v) => { inputs[n] = v; return r; }, query: async (texto) => {
     mockConsultas.push({ sql: texto, inputs: { ...inputs } });
     for (const [padrao, valor] of mockRegras) if (padrao.test(texto)) return { recordset: typeof valor === "function" ? valor(inputs) : valor, rowsAffected: [1] };
     return { recordset: [], rowsAffected: [0] };
-  } }; return r; } }),
-  sql: new Proxy({}, { get: () => () => undefined })
-}));
+  } }; return r; };
+  const marca = (sql) => async () => { mockConsultas.push({ sql, inputs: {} }); };
+  class Transaction { begin = marca("<<BEGIN>>"); commit = marca("<<COMMIT>>"); rollback = marca("<<ROLLBACK>>"); }
+  function Request() { return request(); }
+  return { getPool: async () => ({ request }), sql: new Proxy({}, { get: (_a, nome) => ({ Transaction, Request })[nome] || (() => undefined) }) };
+});
 jest.mock("../auditoria", () => ({ registrarAuditoria: jest.fn(async () => true), sha256: () => "" }));
 jest.mock("../notificacaoEmail", () => ({ enviarEmailNotificacao: jest.fn(async () => {}) }));
 
@@ -282,6 +285,38 @@ describe("GestaoCatalogos — congregação sem homônima e derrubada geral das 
     expect(rodou(HOMONIMA)[0].inputs).toMatchObject({ id: 1 });
     expect(rodou(REVOGA_TODAS)).toHaveLength(1);
     expect(rodou(REVOGA_TODAS)[0].inputs.exceto).toBe(SID);
+  });
+  // #244: o "Criar outro" já recusava; o catálogo deixava dois com o mesmo nome
+  const DEP_IGUAL = /SELECT TOP 1 DepartamentoId FROM Departamentos WHERE \(LTRIM\(RTRIM\(Nome\)\) COLLATE Latin1_General_CI_AI = LTRIM\(RTRIM\(@nome\)\) COLLATE Latin1_General_CI_AI OR Sigla = @nome\)/;
+  const TRAVA = /sp_getapplock/;
+  test("departamento: o nome (ou a sigla) de outro é 409, sem UPDATE; em branco, 400", async () => {
+    quando(TRAVA, [{ resultado: 0 }]);
+    quando(DEP_IGUAL, [{ DepartamentoId: 2 }]);
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: " uniao de mocidade " }, ligado: { catalogo: "departamentos" } });
+    expect([r.status, r.body.mensagem]).toEqual([409, expect.stringMatching(/Já existe um departamento ou uma secretaria com esse nome/)]);
+    expect(rodou(DEP_IGUAL)[0].inputs).toMatchObject({ nome: "uniao de mocidade", id: 9 });
+    expect(rodou(/<<COMMIT>>/)).toHaveLength(0);
+    expect((await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: "  " }, ligado: { catalogo: "departamentos" } })).status).toBe(400);
+    expect(rodou(/UPDATE Departamentos SET/)).toHaveLength(0);
+  });
+  test("departamento: outra pessoa com a trava do Criar: 409, sem conferir nem gravar", async () => {
+    quando(TRAVA, [{ resultado: -1 }]);
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: "Outro Nome" }, ligado: { catalogo: "departamentos" } });
+    expect([r.status, r.body.mensagem]).toEqual([409, expect.stringMatching(/Outra pessoa está mudando os departamentos/)]);
+    expect([rodou(DEP_IGUAL), rodou(/UPDATE Departamentos SET/), rodou(/<<COMMIT>>/)].flat()).toHaveLength(0);
+  });
+  test("departamento: o nome novo vai também para o centro de custo geral dele, com a conferência e as gravações numa transação só", async () => {
+    quando(TRAVA, [{ resultado: 0 }]);
+    quando(/SELECT \* FROM Departamentos WHERE DepartamentoId = @id/, [{ DepartamentoId: 9, Nome: "União dos Adolescentes" }]);
+    quando(/UPDATE Departamentos SET/, []);
+    const r = await chamar(hCatalogos, { token: geral(), corpo: { id: 9, nome: "União dos Adolescentes" }, ligado: { catalogo: "departamentos" } });
+    expect(r.body.sucesso).toBe(true);
+    const centro = rodou(/UPDATE FinCentrosCusto SET Nome = @nome WHERE DepartamentoId = @id AND CongregacaoId IS NULL AND AreaId IS NULL/);
+    expect(centro).toHaveLength(1);
+    expect(centro[0].inputs).toMatchObject({ id: 9, nome: "União dos Adolescentes" });
+    expect(rodou(TRAVA)[0].inputs.recurso).toBe("departamentos-da-igreja");
+    const ordem = [/<<BEGIN>>/, TRAVA, DEP_IGUAL, /UPDATE Departamentos SET/, /UPDATE FinCentrosCusto SET/, /<<COMMIT>>/].map((p) => mockConsultas.findIndex((c) => p.test(c.sql)));
+    expect(ordem.every((n) => n >= 0) && ordem.join() === [...ordem].sort((a, b) => a - b).join()).toBe(true);
   });
   test("renomear para o nome de outra: 409, sem UPDATE e sem derrubar", async () => {
     quando(HOMONIMA, [{ CongregacaoId: 2 }]);

@@ -49,6 +49,7 @@ async function principal() {
   await vinculoAntigo(ID.outroMembro, ID.membro);
   // o deploy da #144: a 191 marca os dois como do autoatendimento antigo (desde ela, a lista do membro esconde pela marca, não por quem ligou)
   await aplicar(191);
+  await aplicar(232);   // o grau dos vínculos (#245): a lista de hoje lê a coluna
   ok(Number(await escalar("SELECT COUNT(*) FROM VinculosFamiliares WHERE MembroId IN (@a, @b) AND CriadoPor = MembroId AND PeloAutoatendimento = 1", { a: ID.membro, b: ID.outroMembro })) === 2,
     "depois da 191, os dois vínculos do autoatendimento antigo estão marcados");
 

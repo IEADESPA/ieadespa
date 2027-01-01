@@ -4,6 +4,7 @@
 // foi de fato enviado.
 const { criarPoolFalso } = require("./testUtils");
 const cd = require("../consolidadoDepartamental");
+const TUDO = { condicao: () => "", relatorio: () => true };   // quem alcança os 8 na igreja toda (a regra: consolidadoPorCargo.test.js)
 
 describe("relatorioEstaPendente", () => {
   test("sem status (nenhum relatório existe) é pendente", () => {
@@ -100,7 +101,7 @@ describe("consolidarPorDepartamento", () => {
 
   test("monta o IN(...) parametrizado com um placeholder por congregação", async () => {
     const { pool, chamadas } = criarPoolFalso([[]]);
-    await cd.consolidarPorDepartamento(pool, [10, 11, 12], 3, 2026);
+    await cd.consolidarPorDepartamento(pool, [10, 11, 12], 3, 2026, TUDO);
     expect(chamadas[0].inputs.cong0).toBe(10);
     expect(chamadas[0].inputs.cong1).toBe(11);
     expect(chamadas[0].inputs.cong2).toBe(12);
@@ -190,7 +191,7 @@ describe("compararPorPorte (v5.8)", () => {
         { congregacaoId: 11, totalMembrosAtivos: 40 }
       ]
     ]);
-    const grupos = await cd.compararPorPorte(pool, [10, 11], 3, 2026);
+    const grupos = await cd.compararPorPorte(pool, [10, 11], 3, 2026, TUDO);
     const sede = grupos.find(g => g.porte === "GRANDE").congregacoes.find(c => c.congregacaoId === 10);
     expect(sede.totalMembrosAtivos).toBe(350);
     const bairro = grupos.find(g => g.porte === "PEQUENA").congregacoes.find(c => c.congregacaoId === 11);
@@ -201,7 +202,7 @@ describe("compararPorPorte (v5.8)", () => {
       [{ congregacaoId: 12, congregacaoNome: "Nova", totalEventos: 0, totalIntegracao: 0, valorParaGeral: 0, valorParaLocal: 0 }],
       [] // nenhuma linha de contagem de membros pra essa congregação
     ]);
-    const grupos = await cd.compararPorPorte(pool, [12], 3, 2026);
+    const grupos = await cd.compararPorPorte(pool, [12], 3, 2026, TUDO);
     expect(grupos[0].porte).toBe("PEQUENA");
     expect(grupos[0].congregacoes[0].totalMembrosAtivos).toBe(0);
   });
@@ -221,7 +222,7 @@ describe("serieHistoricaCampo (v5.8)", () => {
       { anoReferencia: 2026, mesReferencia: 2, total: 200, totalRelatorios: 2 },
       { anoReferencia: 2026, mesReferencia: 1, total: 100, totalRelatorios: 1 }
     ]]);
-    const serie = await cd.serieHistoricaCampo(pool, [10], 5, "ofertas", 12);
+    const serie = await cd.serieHistoricaCampo(pool, [10], 5, "ofertas", 12, TUDO);
     expect(serie.map(p => p.mesReferencia)).toEqual([1, 2, 3]);
     expect(chamadas[0].inputs.depId).toBe(5);
     expect(chamadas[0].inputs.nomeCampo).toBe("ofertas");
@@ -258,7 +259,7 @@ describe("historicoConsolidado", () => {
       { mesReferencia: 3, anoReferencia: 2026, totalRelatorios: 5, totalEventos: 10, totalIntegracao: 2, totalParaGeral: 100, totalParaLocal: 50 },
       { mesReferencia: 2, anoReferencia: 2026, totalRelatorios: 4, totalEventos: 8, totalIntegracao: 1, totalParaGeral: 80, totalParaLocal: 40 }
     ]]);
-    const r = await cd.historicoConsolidado(pool, [10], 12);
+    const r = await cd.historicoConsolidado(pool, [10], 12, TUDO);
     expect(r.map(p => p.mesReferencia)).toEqual([2, 3]); // invertido — cronológico
   });
 });

@@ -17,15 +17,7 @@ const { getPool, sql } = require("../shared/db");
 const rd = require("../shared/relatoriosDepartamentais");
 const td = require("../shared/tesourariaDepartamental");
 const ebdFinanceiro = require("../shared/ebdFinanceiro");
-const { condicaoSqlEscopoCongregacao } = require("../shared/escopoRotas");
-
-// Os departamentos que a visão alcança, para o filtro do banco (a mesma regra de auth.podeDepartamento): null = todos; senão, a lista (vazia = nenhum).
-function departamentosDaVisao(usuario) {
-  if (!usuario.departamentoId) return null;
-  const daVisao = Array.isArray(usuario._daVisao) && usuario._daVisao.length > 1 ? usuario._daVisao : null;
-  const lista = daVisao ? daVisao.map((c) => c.departamentoId) : [usuario.departamentoId];
-  return Array.from(new Set(lista.map(Number).filter((n) => Number.isInteger(n) && n > 0)));
-}
+const { lerAlcance } = require("../shared/alcanceDepartamentos");
 
 const SELECT_RELATORIO_BASE = `
   SELECT r.RelatorioDepartamentalId AS relatorioDepartamentalId, r.CongregacaoId AS congregacaoId,
@@ -265,18 +257,44 @@ async function registrarAprovacao(pool, { relatorioDepartamentalId, nivelAprovad
             VALUES (@relId, @nivel, @acao, @comentario, @membroId)`);
 }
 
+// #194: de janeiro de 2027 em diante, quem grava é a rota DepRelatorios (departamentos/...), com as chancelas e a conta do dinheiro, nas mesmas tabelas.
+// Aqui, o de 2026 segue igual; o de 2027 só se lê.
+const NO_CAMINHO_NOVO = 2027;
+function ehDoCaminhoNovo(context, ano) {
+  if (Number(ano) < NO_CAMINHO_NOVO) return false;
+  context.res = { status: 409, body: { sucesso: false, mensagem: "Os relatórios de 2027 em diante são feitos em Relatórios dos departamentos." } };
+  return true;
+}
+
+// Os cargos dos departamentos postos pela Estrutura (a 530: a congregação, a área e o líder geral) nascem com o caminho novo: por aqui, só leem (18/12/2026:
+// ninguém lança os totais de 2026). O Presidente e o Secretário Geral, também postos por lá, seguem como antes.
+const soLe = (c) => c.origem === "CARGO" && c.nivel !== "GLOBAL";
+
 module.exports = async function (context, req) {
-  const usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
+  let usuario = auth.exigirPermissao(req, context, "relatorios_departamentais");
   if (!usuario) return;
+  if (req.method !== "GET") {
+    usuario = auth.restringirVisao(usuario, (c) => !soLe(c));
+    if (!usuario) {
+      context.res = { status: 403, body: { sucesso: false, mensagem: "Os relatórios se fazem em Relatórios dos departamentos, de janeiro de 2027 em diante. Os de antes ficam só para ler." } };
+      return;
+    }
+  }
 
   const idRota = context.bindingData.id;
   const pool = await getPool();
+  // O par congregação + departamento, concessão por concessão (a lista e cada relatório)
+  const alcance = await lerAlcance(pool, usuario);
 
   // ---- GET: schema vigente de um departamento (sem id na rota) ----
   if (req.method === "GET" && !idRota && req.query && req.query.schema) {
     const departamentoId = Number(req.query.departamentoId);
     if (!departamentoId) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Informe departamentoId." } };
+      return;
+    }
+    if (!alcance.departamento(departamentoId)) {
+      context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
     const schema = await rd.buscarSchemaVigente(pool, departamentoId);
@@ -298,22 +316,15 @@ module.exports = async function (context, req) {
     if (mes) { request.input("mes", sql.Int, mes); where += " AND r.MesReferencia = @mes"; }
     if (ano) { request.input("ano", sql.Int, ano); where += " AND r.AnoReferencia = @ano"; }
     // Raio-x de velocidade 3 (17/11/2026): o escopo territorial e o do departamento viram condição DO BANCO (antes lia os relatórios do campo inteiro e filtrava
-    // aqui); o filtro abaixo continua como segunda conferência. A regra é a de auth.estaNoEscopo/podeDepartamento.
-    const condEscopo = await condicaoSqlEscopoCongregacao(pool, usuario, request, "r.CongregacaoId");
-    if (condEscopo === "") {
+    // aqui); o filtro abaixo continua como segunda conferência.
+    if (alcance.vazio) {
       context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: [] };
       return;
     }
-    if (condEscopo) where += ` AND ${condEscopo}`;
-    const deptos = departamentosDaVisao(usuario);
-    if (deptos) {
-      if (deptos.length === 0) { context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: [] }; return; }
-      request.input("deptosVisao", sql.NVarChar(sql.MAX), JSON.stringify(deptos));
-      where += " AND r.DepartamentoId IN (SELECT CAST(value AS INT) FROM OPENJSON(@deptosVisao))";
-    }
+    where += alcance.condicao(request, "r.CongregacaoId", "r.DepartamentoId");
     const result = await request.query(`${SELECT_RELATORIO_BASE} WHERE ${where} ORDER BY r.AnoReferencia DESC, r.MesReferencia DESC, r.RelatorioDepartamentalId`);
     const lista = result.recordset
-      .filter(r => auth.estaNoEscopo(usuario, r.congregacaoNome) && auth.podeDepartamento(usuario, r.departamentoId));
+      .filter(r => alcance.relatorio(r.congregacaoNome, r.departamentoId));
     context.res = { status: 200, headers: { "Content-Type": "application/json" }, body: lista };
     return;
   }
@@ -326,7 +337,7 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
@@ -344,12 +355,14 @@ module.exports = async function (context, req) {
       return;
     }
 
+    if (ehDoCaminhoNovo(context, ano)) return;
+
     const cong = await pool.request().input("id", sql.Int, congregacaoId).query(`SELECT Nome FROM Congregacoes WHERE CongregacaoId = @id`);
     if (cong.recordset.length === 0) {
       context.res = { status: 400, body: { sucesso: false, mensagem: "Congregação não encontrada." } };
       return;
     }
-    if (!auth.estaNoEscopo(usuario, cong.recordset[0].Nome) || !auth.podeDepartamento(usuario, departamentoId)) {
+    if (!alcance.relatorio(cong.recordset[0].Nome, departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
@@ -432,10 +445,11 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
+    if (ehDoCaminhoNovo(context, linha.anoReferencia)) return;
     if (linha.status !== "RASCUNHO") {
       context.res = { status: 200, body: { sucesso: false, mensagem: "Relatório já enviado — não pode mais ser editado aqui (fluxo de aprovação: v5.3)." } };
       return;
@@ -475,10 +489,11 @@ module.exports = async function (context, req) {
       return;
     }
     const linha = result.recordset[0];
-    if (!auth.estaNoEscopo(usuario, linha.congregacaoNome) || !auth.podeDepartamento(usuario, linha.departamentoId)) {
+    if (!alcance.relatorio(linha.congregacaoNome, linha.departamentoId)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: "Fora do seu escopo de atuação." } };
       return;
     }
+    if (ehDoCaminhoNovo(context, linha.anoReferencia)) return;
     if (!rd.nivelAutorizadoParaAcao(acao, usuario.nivel)) {
       context.res = { status: 403, body: { sucesso: false, mensagem: `Seu papel (${usuario.nivel}) não pode executar "${acao}" — fale com quem administra as Permissões.` } };
       return;

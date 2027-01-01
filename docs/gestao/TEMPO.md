@@ -121,3 +121,5 @@
 | 31/12/2026 | #348 | A hora de Belém em Minhas Sessões e nas telas com o mesmo defeito (só a construção) | 0,5 | ~0,3 | −0,2 |
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
+| 01/01/2027 | #244 | Excluir o departamento criado por engano, com a volta de cada pessoa ao departamento da idade: a rota, a tela e as provas (falta a aprovação da tela e o portão) | 2,0 | ~0,7 | −1,3 |
+| 01/01/2027 | #194, #244, #245 | O ramo dos departamentos em dia com a main: a junção, a migração 508 que passou a 530, as provas das migrações, a observação da r39 no consolidado, os roteiros, as fotos e o PR em rascunho (parcial: falta o portão) | — | ~1,6 | — |

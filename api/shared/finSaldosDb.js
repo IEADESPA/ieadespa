@@ -5,7 +5,7 @@
 // - O extrato de cada congregação, sem mês: o saldo de abertura que vale (migração 209), o Pix lançado (somado por dia),
 //   a espécie entregue (o repasse aceito, com o recibo) e a parte da Geral de cada repasse conferido (a decisão dele de 11/12/2026, com o rateio por
 //   repasse: os 60% do que o repasse trouxe saem no dia do aceite, a mesma conta do rateio; regra.partesDosRepasses).
-// - "Com a congregação": a espécie lançada e ainda não entregue. "Relatório atrasado": um mês que já passou tem lançamento e o relatório não fechou.
+// - "A entregar" (comEla): a espécie lançada que ainda não tem recibo (regra.aEntregar, #354). "Relatório atrasado": um mês que já passou tem lançamento e o relatório não fechou.
 // - A Geral vê os números da Igreja toda (a soma dos livros) e a lista de uma área por vez ("Vendo · Trocar"); a área vê as dela, com o último
 //   movimento; a congregação vê o próprio extrato. Fora do escopo e o que não existe têm a mesma resposta (a rota confere).
 const { sql } = require("./db");
@@ -27,6 +27,16 @@ const LANCADO_A_MAO = `(m.Tipo IN ('ENTRADA', 'SAIDA') OR (m.Tipo = 'ESTORNO'
                 AND EXISTS (SELECT 1 FROM FinMovimentosCentro s WHERE s.MovimentoId = m.EstornoDeId AND s.Tipo IN ('ENTRADA', 'SAIDA'))))`;
 const DIA_BRASILIA = (col) => `CONVERT(char(10), DATEADD(HOUR, -3, ${col}), 23)`;
 
+/** a espécie de uma congregação (c: a coluna ou o parâmetro com o id), para regra.aEntregar: a lançada, a sem recibo (fora de um repasse aceito) e a entregue.
+ *  Uma conta só para o saldo, o repasse e a área (#354) */
+const ESPECIE_DE = (id) => `
+           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = ${id} AND l.Forma = N'ESPECIE') AS Especie,
+           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = ${id} AND l.Forma = N'ESPECIE'
+              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.RepasseId = l.RepasseId AND r.Situacao = N'ACEITO')) AS SemRecibo,
+           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = ${id} AND r.Situacao = N'ACEITO') AS Entregue`;
+/** a linha de ESPECIE_DE: { comEla (a entregar), teto (tudo o que foi lançado e não veio: o mais que ela pode trazer) } */
+const especieDaLinha = (x) => ({ comEla: regra.aEntregar({ especie: c(x.Especie), entregue: c(x.Entregue), semRecibo: c(x.SemRecibo) }), teto: c(x.Especie) - c(x.Entregue) });
+
 /** o que entra no extrato de cada congregação pedida (ids), lido de uma vez: Map id → { abertura, pix, entregas, partes, acertos, despesas, entradas,
  *  comEla, atrasado }. pool: o pool, ou { request } de uma transação (a despesa paga lê o caixa dentro da dela, #137) */
 async function livros(pool, ids) {
@@ -39,13 +49,11 @@ async function livros(pool, ids) {
       WHERE s.Situacao = N'VALE' AND cc.Tipo = 'CONGREGACAO' AND cc.CongregacaoId IN (SELECT Id FROM @c);
     SELECT l.CongregacaoId, l.Dia, SUM(l.Valor + ISNULL(l.Voluntaria, 0)) AS Valor, COUNT(*) AS N FROM FinLancamentos l
       WHERE l.Forma = N'PIX' AND l.Valor IS NOT NULL AND l.CongregacaoId IN (SELECT Id FROM @c) GROUP BY l.CongregacaoId, l.Dia;
-    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
+    SELECT r.RepasseId, r.CongregacaoId, ${DIA_BRASILIA("r.AceitoEm")} AS Dia, r.Entregue, r.Especie, r.ReciboAno, r.ReciboNumero, m.Nome AS Quem, r.Mes, r.Numero, r.De, r.Ate,
            r.Dizimos + r.OfertaCulto + r.OfertaVoluntaria AS Trouxe, r.Fixas
       FROM FinRepasses r LEFT JOIN MembroReferencia m ON m.MembroId = r.MandadoPor
       WHERE r.Situacao = N'ACEITO' AND r.CongregacaoId IN (SELECT Id FROM @c);
-    SELECT c.Id AS CongregacaoId,
-           (SELECT SUM(l.Valor + ISNULL(l.Voluntaria, 0)) FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.Forma = N'ESPECIE') AS Especie,
-           (SELECT SUM(r.Entregue) FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Situacao = N'ACEITO') AS Entregue,
+    SELECT c.Id AS CongregacaoId, ${ESPECIE_DE("c.Id")},
            CASE WHEN EXISTS (SELECT 1 FROM FinLancamentos l WHERE l.CongregacaoId = c.Id AND l.MesSoma < @agora AND l.Valor IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM FinRepasses r WHERE r.CongregacaoId = c.Id AND r.Mes = l.MesSoma AND r.Ultimo = 1 AND r.Situacao = N'ACEITO'))
              THEN 1 ELSE 0 END AS Atrasado
@@ -70,14 +78,14 @@ async function livros(pool, ids) {
     const livro = mapa.get(id);
     const partes = regra.partesDosRepasses(deste.map((x) => ({ id: Number(x.RepasseId), mes: iso(x.Mes), numero: Number(x.Numero), trouxe: c(x.Trouxe), fixas: c(x.Fixas) })));
     for (const x of deste) {
-      const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero);
-      if (c(x.Entregue) > 0) livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), recibo, quem: x.Quem || "" });
+      const recibo = numeroDoRecibo(x.ReciboAno, x.ReciboNumero), ficou = Math.max(0, c(x.Especie) - c(x.Entregue));
+      if (c(x.Entregue) > 0 || ficou > 0) livro.entregas.push({ id: Number(x.RepasseId), dia: x.Dia, valor: c(x.Entregue), ficou, recibo, quem: x.Quem || "" });
       livro.partes.push({ id: Number(x.RepasseId), dia: x.Dia, de: iso(x.De), ate: iso(x.Ate), recibo, parteGeral: partes.get(Number(x.RepasseId)), fixas: c(x.Fixas) });
     }
   }
   for (const x of resumo) {
     const livro = de(x);
-    livro.comEla = c(x.Especie) - c(x.Entregue);
+    livro.comEla = especieDaLinha(x).comEla;
     livro.atrasado = Number(x.Atrasado) === 1;
   }
   for (const x of acertos) de(x).acertos.push({ id: Number(x.AcertoId), dia: iso(x.Dia), mes: iso(x.Mes).slice(0, 7), valor: -c(x.Diferenca) || 0, volta: c(x.DespesasVolta) });
@@ -90,7 +98,7 @@ async function livros(pool, ids) {
   return mapa;
 }
 
-/** o saldo de uma congregação na Geral e a espécie com ela: o MESMO número do extrato. A tela do repasse lê daqui, para não haver dois números
+/** o saldo de uma congregação na Geral e a espécie que ela ainda vai entregar: o MESMO número do extrato. A tela do repasse lê daqui, para não haver dois números
  * para o mesmo saldo (o I4 do portão de 03/12/2026: o repasse não contava o saldo de abertura). */
 async function saldoDaCongregacao(pool, congregacaoId) {
   const livro = (await livros(pool, [congregacaoId])).get(congregacaoId);
@@ -226,7 +234,7 @@ async function centroDaCongregacao(pool, congregacaoId) {
   return { id, ativo: Number(x.Ativo) === 1, anterior: await centrosDb.saldoAnterior(pool, id) };
 }
 
-/** o extrato de uma congregação (já conferida no escopo pela rota): as linhas, o que é dela na Geral, a espécie com ela e o saldo de abertura; com
+/** o extrato de uma congregação (já conferida no escopo pela rota): as linhas, o que é dela na Geral, a espécie a entregar e o saldo de abertura; com
  *  comDespesas (a tela da própria congregação, a r38), também as despesas do mês no caixa. daGeral (#339): o centro e o arquivo da
  *  entrada, que a área e a congregação não recebem; lanca: quem lança e estorna (na Geral, quem só vê não recebe a linha como estornável) */
 async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = false, lanca = false } = {}) {
@@ -241,4 +249,4 @@ async function extrato(pool, congregacaoId, { comDespesas = false, daGeral = fal
     ...(comDespesas ? { despesas: await despesasDoMes(pool, congregacaoId, livro, e) } : {}) } };
 }
 
-module.exports = { livros, saldoDaCongregacao, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };
+module.exports = { ESPECIE_DE, especieDaLinha, livros, saldoDaCongregacao, congregacoes, itens, numerosDaGeral, painelGeral, painelArea, extrato, aberturaDaCongregacao };

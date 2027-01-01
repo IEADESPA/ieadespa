@@ -172,12 +172,13 @@ O jeito principal é **pelo e-mail**: a pessoa recebe a matrícula e um botão, 
 
 **Quem já recebeu?** Em Pessoas, o filtro **Acesso** mostra quem está sem acesso, para quem foi enviado e o dia, quem já criou a
 senha e para quem não saiu. Se não saiu, confira o e-mail e envie de novo. Se um e-mail da fila não sair depois que você fechou a
-tela, quem enviou recebe um aviso no sino, com os nomes.
+tela, quem enviou recebe um aviso no sino, com quantas pessoas são; quem são, o filtro
+mostra.
 
 **Aparece "enviado", mas a pessoa não achou?** "Enviado" quer dizer que o e-mail saiu daqui. Se o endereço da ficha está errado, ele
 não chega, e o sistema não fica sabendo: confira o e-mail com a pessoa, corrija a ficha e envie de novo.
 
-**Enviou de novo?** O botão do e-mail anterior deixa de valer; vale só o último. Ele também deixa de valer se a pessoa já criou a
+**Enviou de novo?** Quando o e-mail novo sai, o botão do anterior deixa de valer; enquanto o novo está na fila, o de antes ainda vale. Ele também deixa de valer se a pessoa já criou a
 senha, se o e-mail da ficha mudou ou se você gerou uma senha provisória.
 
 **Quem já tem senha não recebe** e não perde a senha: se esqueceu, usa o "Esqueci a senha".

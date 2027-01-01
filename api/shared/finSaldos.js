@@ -12,7 +12,8 @@
 //   movimento de outro tipo. A espécie e a parte da Geral entram no dia em que a Geral aceitou o repasse (o recibo).
 // - A entrada que a Geral lança à mão no caixa da congregação (#339, 31/12/2026): o saldo anterior ou outra. Soma no caixa e fica fora da folha, do
 //   relatório do mês e da divisão 60/40. O estorno é a linha contrária, no dia dele, com o motivo.
-// - "Com a congregação": a espécie lançada que ainda não foi entregue à Geral.
+// - "A entregar" (comEla; #354, a regra dele de 31/12/2026): a espécie lançada que nenhum recibo recebeu ainda. O que a congregação guardou num repasse
+//   aceito fica fora das contas da igreja: é só a informação de quanto ficou, na linha da espécie dele, sem somar de um mês para o outro.
 // - A conta geral e o caixa são a soma dos livros: o que é das congregações (a Geral não pode gastar) mais o que é da Geral (as aberturas dos
 //   centros gerais e as partes da Geral dos repasses conferidos).
 // Valores em centavos; dias "AAAA-MM-DD" (o dia de Brasília).
@@ -53,8 +54,14 @@ function partesDosRepasses(repasses) {
   return partes;
 }
 
+/** a espécie que a congregação ainda vai entregar (#354, centavos): a lançada sem recibo (semRecibo: fora de um repasse aceito), nunca mais do que ela tem
+ *  (a lançada menos a entregue: quem entregou a mais, do que tinha ficado antes, tem menos). Negativa: a folha corrigida para menos que já tinha ido à
+ *  Geral, o que falta acertar (#159). especie e entregue: de sempre */
+const aEntregar = ({ especie, entregue, semRecibo }) => Math.min(especie - entregue, semRecibo);
+
 /** o extrato de uma congregação: as linhas em ordem de dia (no mesmo dia: a abertura, o Pix, a espécie, a parte da Geral) com o saldo depois de
- *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, recibo, quem }];
+ *  cada uma. abertura: { valor, dia } (só a que vale) ou null; pix: [{ dia, valor, n }] (um por dia); entregas: [{ id, dia, valor, ficou, recibo, quem }]
+ *  (ficou: a espécie que ela guardou naquele repasse, só informação, #354);
  *  partes: [{ id, dia, de, ate, recibo, parteGeral, fixas }] (uma por repasse conferido; a de R$ 0,00 não faz linha; as fixas que ele cobriu, #217,
  *  fazem a linha delas); acertos (#159): [{ id, dia, mes,
  *  valor, volta }] (o acerto da reabertura: a diferença da parte da Geral que volta à congregação, +, ou sai dela, −, no dia do novo fechamento; a
@@ -100,7 +107,7 @@ function extrato({ abertura, pix, entregas, partes, acertos = [], despesas = [],
       linhas.push({ tipo: "pix", de: e.dia, ate: e.dia, titulo: "Pix na conta geral", n: e.x.n, valor: e.x.valor, saldo });
     } else if (e.tipo === "especie") {
       saldo += e.x.valor;
-      const recibo = `recibo ${e.x.recibo}`;
+      const recibo = `recibo ${e.x.recibo}${e.x.ficou > 0 ? ` · ficou na congregação R$\u00a0${L.reais(e.x.ficou)}` : ""}`;
       linhas.push({ tipo: "especie", de: e.dia, ate: e.dia, titulo: "Espécie entregue", detalhe: recibo, detalheLocal: e.x.quem ? `${e.x.quem} · ${recibo}` : recibo,
         valor: e.x.valor, saldo });
     } else if (e.tipo === "entrada") {
@@ -168,7 +175,7 @@ function ultimoMovimento(l, u) {
   return { curto: `parte da Geral em ${d}`, longo: `${d} · parte da Geral: ${comSinal(l.valor)}` };
 }
 
-/** a congregação na lista: o que é dela na Geral, a espécie com ela, a linha de baixo (o último movimento; faltou, em vermelho), o último
+/** a congregação na lista: o que é dela na Geral, a espécie que ela ainda vai entregar, a linha de baixo (o último movimento; faltou, em vermelho), o último
  *  movimento longo e a observação (faltou; o relatório atrasado em aberto) */
 function itemDaLista({ id, nome, extrato: e, comEla, atrasado }) {
   const ultima = e.linhas[e.linhas.length - 1];
@@ -199,7 +206,7 @@ function numerosDaGeral({ dasCongregacoes, nCongregacoes, daGeral, dosDepartamen
     { valor: daGeral, rotulo: "É da Geral", sub: "o que a Geral pode usar", tom: daGeral < 0 ? "verm" : "verde" }
   ];
 }
-/** os 3 números da área (o r26): o que é delas na Geral, a espécie com elas e o que falta cobrir. quantas: "As 12", "A única" */
+/** os 3 números da área (o r26): o que é delas na Geral, a espécie que falta entregar e o que falta cobrir. quantas: "As 12", "A única" */
 function numerosDaArea(itens, quantas) {
   const soma = (f) => itens.reduce((t, x) => t + f(x), 0);
   const faltando = itens.filter((x) => x.naGeral < 0);
@@ -208,9 +215,9 @@ function numerosDaArea(itens, quantas) {
     : `${faltando.length} congregações · cobrem com a espécie`;
   return [
     { valor: soma((x) => x.naGeral), rotulo: `É ${quantas === "A única" ? "da única" : `das ${quantas.replace(/^As /, "")}`}, na Geral`, sub: "o que cada uma tem lá", tom: "" },
-    { valor: soma((x) => x.comEla), rotulo: "Com as congregações", sub: "espécie lançada e não entregue", tom: "" },
+    { valor: soma((x) => x.comEla), rotulo: "A entregar à Geral", sub: "espécie lançada, ainda sem recibo", tom: "" },
     { valor: falta, rotulo: "Falta cobrir", sub, tom: falta < 0 ? "verm" : "" }
   ];
 }
 
-module.exports = { diaTexto, partesDosRepasses, extrato, despesasNoMes, itemDaLista, ordenarLista, fixasNaConta, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };
+module.exports = { diaTexto, partesDosRepasses, aEntregar, extrato, despesasNoMes, itemDaLista, ordenarLista, fixasNaConta, numerosDaGeral, numerosDaArea, comSinal, saldoTexto, FALTOU };

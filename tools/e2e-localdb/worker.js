@@ -23,6 +23,8 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // FASE 10, Financeiro, parte 8 (e2e-213): o rateio (ratear e estornar)
   finRateio: "FinRateio/index.js",
   finTesouro: "FinTesouro/index.js",
+  // as despesas pela rota, com a nota e o comprovante (e2e-354)
+  finDespesas: "FinDespesas/index.js",
   // a trava do último administrador dentro da transação (e2e-153, revisão de fora de 26/11/2026)
   medidas: "GestaoMedidasCautelares/index.js",
   // o login novo (e2e-500, issue #120): a entrada e o "crie a sua senha", rotas sem sessão (spec.publica)
@@ -55,6 +57,7 @@ const handlers = { setores: "GestaoSetoresTecnicos/index.js", vistorias: "Gestao
   // o caixa sobe a foto do comprovante: no LocalDB o Blob não existe (o mesmo armazém de mentira do e2e-208)
   // o saldo de abertura sobe o comprovante: o mesmo armazém de mentira do e2e-209
   if (spec.handler === "finCentrosCusto" || spec.handler === "finTesouro") { const st = require(path.join(API, "shared/storage.js")); st.salvarComprovanteAbertura = async () => `abr-${Date.now()}-w${process.pid}`; st.salvarComprovanteCentro = async () => `ccm-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
+  if (spec.handler === "finDespesas") { const st = require(path.join(API, "shared/storage.js")); st.salvarNotaDespesa = async () => `dsn-${Date.now()}-w${process.pid}`; st.salvarComprovanteDespesa = async () => `dsc-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
   if (spec.handler === "finCaixa") { const st = require(path.join(API, "shared/storage.js")); st.salvarComprovanteCaixa = async () => `cxa-${Date.now()}-w${process.pid}`; st.excluirDocumento = async () => true; }
   const h = require(path.join(API, handlers[spec.handler]));
   // rotina agendada (segredo no cabeçalho, context.log chamável) e rota pública (sem token)

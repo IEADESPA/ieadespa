@@ -43,8 +43,8 @@ Referência: **36/36**; no build de antes, 12/36. `APP=<outra pasta app>` prova 
 porquê; a senha errada; e o que a tela manda. Referência: **192/192**.
 
 **`SO=acessoEmail`** (issue #356, 31/12/2026): o acesso por e-mail a 1366, 1100, 412, 390 e 360 px. Na ficha, enviar, enviar de novo, cadastrar o
-e-mail que falta e quem já tem senha; em Pessoas, o filtro "Acesso", a escolha, quem fica de fora e por quê, e o resultado (saiu, na
-fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **250/250**.
+e-mail que falta, quem já tem senha e quem não pode receber (sem o campo do e-mail, e sem gravar nada); em Pessoas, o filtro "Acesso", a escolha, quem fica de fora e por quê, e o resultado (saiu, na
+fila, não saiu, tentar de novo); na entrada, o botão do e-mail aberto, a senha recusada, a criada e o botão que não vale mais. Referência: **290/290**.
 
 ## O `prova-conferir.js` (a página pública do QR da carteirinha, issue #117)
 

@@ -317,3 +317,16 @@ describe("os tipos (a lista da Tesouraria Geral) e o valor do Presidente", () =>
 test("o dinheiro sai em reais do jeito da casa (L.reais)", () => {
   expect(L.reais(-3000)).toBe("-30,00");
 });
+
+describe("#354: a comum só se paga com a nota, porque o dinheiro sai do caixa da igreja", () => {
+  const D = require("../finDespesas");
+  const SEM = "Falta a nota: o dinheiro sai do caixa da igreja, e sem ela a Geral não";
+  test("sem a nota: a comum é recusada, a paga e a reposta", () => {
+    expect(D.notaPermite({ jeito: "COMUM", quemPaga: "GERAL", temNota: false })).toEqual({ ok: false, mensagem: `${SEM} paga. Anexe a nota aqui ou espere a congregação anexar.` });
+    expect(D.notaPermite({ jeito: "COMUM", quemPaga: "CONGREGACAO", temNota: false })).toEqual({ ok: false, mensagem: `${SEM} repõe. Anexe a nota aqui ou espere a congregação anexar.` });
+  });
+  test("com a nota, e a fixa (a nota dela vem até o fechamento)", () => {
+    expect(D.notaPermite({ jeito: "COMUM", quemPaga: "GERAL", temNota: true })).toEqual({ ok: true });
+    expect(D.notaPermite({ jeito: "FIXA", quemPaga: "GERAL", temNota: false })).toEqual({ ok: true });
+  });
+});

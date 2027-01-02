@@ -122,12 +122,12 @@
 | 31/12/2026 | #167 | Parte: o dia certo na delegação, na recertificação, na ficha, nas transferências e no credenciamento (só a construção) | — | ~0,3 | — |
 | 31/12/2026 | #339 | O saldo anterior como entrada comum em todo centro (a construção, os acertos do portão e as provas, pelas horas do diário) | 5,0 | ~2,7 | −2,3 |
 | 31/12/2026 | #336 | Fechar ou juntar: só entra de novo quem alcança a que fechou, e espera a importação; o cadastro do site confere a congregação ao gravar (a construção e as provas no banco; falta o portão) | 4,0 | ~1,0 | −3,0 |
-| 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste; falta o portão) | 10,0 | ~2,2 | −7,8 |
+| 01/01/2027 | #354 | O dinheiro que fica com a congregação e a nota antes de pagar: a tela em 31/12 e o servidor em 01/01 (pelas horas dos commits, com a espera pelo banco de teste) | 10,0 | ~2,2 | −7,8 |
 | 01/01/2027 | #277 | Reabrir a congregação fechada, com o mesmo número: a tela (30/12) e o servidor com as provas, com os acertos do portão | 4,0 | ~2,2 | −1,8 |
 | 01/01/2027 | #356 | O acesso chega pelo e-mail, e a pessoa cria a senha dela: as telas, o servidor com a fila, a migração 519 e as provas (a construção e os acertos do portão, pelas horas dos commits e do diário, com a espera pelo banco de teste) | 8,0 | ~3,7 | −4,3 |
 | 01/01/2027 | #78 | A saída do rol inteira: a carta, o abandono, o falecimento, o que fica guardado, o apagamento automático, a volta e as provas (~6,5 h até 23/12, ~1,5 h em 28/12, ~1 h em 31/12 e ~2 h em 01/01, mais ~3 h dos acertos do portão e das junções, pelas horas dos commits, com a espera do banco de teste) | 16,0 | ~14,0 | −2,0 |
-| 01/01/2027 | #379 | A busca do alto e os avisos voltam a receber o toque: o achado, o conserto e a prova com clique de verdade (pelas horas do diário; falta o portão) | 1,5 | ~0,6 | −0,9 |
-| 01/01/2027 | #198 | A data de entrada já preenchida só a Secretaria Geral corrige, em toda ficha (a regra, os testes, os manuais; falta o portão) | 1,0 | ~0,7 | −0,3 |
-| 01/01/2027 | #106 | A conferência do Membros tela por tela, em cinco papéis, no notebook e no celular, com quatro correções e as provas (falta o portão) | 6,0 | ~1,7 | −4,3 |
+| 01/01/2027 | #379 | A busca do alto e os avisos voltam a receber o toque: o achado, o conserto e a prova com clique de verdade (pelas horas do diário) | 1,5 | ~0,6 | −0,9 |
+| 01/01/2027 | #198 | A data de entrada já preenchida só a Secretaria Geral corrige, em toda ficha (a regra, os testes, os manuais) | 1,0 | ~0,7 | −0,3 |
+| 01/01/2027 | #106 | A conferência do Membros tela por tela, em cinco papéis, no notebook e no celular, com quatro correções e as provas | 6,0 | ~1,7 | −4,3 |
 | 01/01/2027 | #367 | A folha corrigida depois do recibo acerta o "ficou com a congregação" e o "a entregar à Geral", provada pela reabertura do mês com o acerto do portão (pelas horas do diário) | 4,0 | ~1,6 | −2,4 |
 | 01/01/2027 | #322 | A folha do mural com o número do recibo e a planilha com dois blocos em uso (pelas horas do diário) | 1,5 | ~1,0 | −0,5 |

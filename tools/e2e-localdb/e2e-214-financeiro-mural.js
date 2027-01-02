@@ -131,19 +131,19 @@ async function retrato() {
   r = await mural(local);
   const m = r.body.mural;
   ok(r.status === 200 && r.body.vazio === false && r.body.mes === anterior && m && m.total === 2, "2 folhas: 55 linhas, 50 + 5 (a última com as contas)", r.body);
-  ok(m.cabecalho.titulo === `Congregação Vila Nova E2E · relatório de ${R.nomeDoMes(anterior)} de ${ano}` && m.cabecalho.sub === "blocos 1.401 e 1.402 · folhas 70.051 a 70.105",
-    "o cabeçalho do r26: a congregação, o mês, os blocos e as folhas", m.cabecalho);
+  ok(m.cabecalho.titulo === `Congregação Vila Nova E2E · relatório de ${R.nomeDoMes(anterior)} de ${ano}` && m.cabecalho.sub === "recibos 70.051 a 70.105",
+    "o cabeçalho do r26: a congregação, o mês e os recibos, sem o número do bloco (#322)", m.cabecalho);
   const MURAL = String(m.folhas[0].codigo).replace(/-1$/, "");
   ok(/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/.test(MURAL) && MURAL !== COD, "A8: a folha do mural tem o código próprio, não o do recibo que fechou o mês", { MURAL, COD });
   ok(m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima].join()).join("|") === `1,${MURAL}-1,50,70.051,70.100|2,${MURAL}-2,5,70.101,70.105`,
     "cada folha: o código do mural com o número, quantas linhas e de qual a qual", m.folhas.map((f) => [f.n, f.codigo, f.quantas, f.primeira, f.ultima]));
   const linhas = m.folhas.flatMap((f) => f.linhas), porFolha = new Map(linhas.map((l) => [l.folha, l]));
-  ok(porFolha.get("70.051").texto === MEMBROS[70051 % 5][1] && porFolha.get("70.051").marca === "nome" && porFolha.get("70.051").bloco === "1.401",
-    "a 70.051: o nome do cadastro, o bloco 1.401", porFolha.get("70.051"));
+  ok(porFolha.get("70.051").texto === MEMBROS[70051 % 5][1] && porFolha.get("70.051").marca === "nome",
+    "a 70.051: o nome do cadastro", porFolha.get("70.051"));
   ok(porFolha.get("70.055").texto === "Oferta de culto (sem nome)" && porFolha.get("70.056").texto === "Visitante Digitado Mural", "a oferta sem nome e o nome digitado");
   ok(porFolha.get("70.060").texto === "folha arrancada" && porFolha.get("70.061").texto === "folha cancelada", "a arrancada e a cancelada, só a linha");
   ok(porFolha.get("70.104").texto === "referente ao mês posterior" && porFolha.get("70.105").marca === "posterior", "as 2 marcadas \"mês posterior\": só a linha, sem nome");
-  ok(linhas.every((l) => Object.keys(l).join() === "bloco,folha,texto,marca"), "nenhuma linha leva valor (só o bloco, a folha, o texto e a marca)");
+  ok(linhas.every((l) => Object.keys(l).join() === "folha,texto,marca"), "nenhuma linha leva valor nem bloco (só o recibo, o texto e a marca)");
   const f1 = m.folhas[0];
   ok(f1.url.endsWith(`/conferir-financeiro.html?c=${encodeURIComponent(`${MURAL}-1`)}`) && f1.qr && f1.qr.lado > 20 && /^M/.test(f1.qr.caminho) && r.body.endereco.endsWith("/conferir-financeiro.html"),
     "o QR de cada folha abre a página pública com o código; o endereço que o papel mostra", { url: f1.url, endereco: r.body.endereco });

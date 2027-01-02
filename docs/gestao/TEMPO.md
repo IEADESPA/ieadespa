@@ -130,3 +130,4 @@
 | 01/01/2027 | #198 | A data de entrada já preenchida só a Secretaria Geral corrige, em toda ficha (a regra, os testes, os manuais; falta o portão) | 1,0 | ~0,7 | −0,3 |
 | 01/01/2027 | #106 | A conferência do Membros tela por tela, em cinco papéis, no notebook e no celular, com quatro correções e as provas (falta o portão) | 6,0 | ~1,7 | −4,3 |
 | 01/01/2027 | #367 | A folha corrigida depois do recibo acerta o "ficou com a congregação" e o "a entregar à Geral", provada pela reabertura do mês com o acerto do portão (pelas horas do diário) | 4,0 | ~1,6 | −2,4 |
+| 01/01/2027 | #322 | A folha do mural com o número do recibo e a planilha com dois blocos em uso (pelas horas do diário) | 1,5 | ~1,0 | −0,5 |

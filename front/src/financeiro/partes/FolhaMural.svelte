@@ -1,5 +1,5 @@
 <!-- Uma folha do mural, como sai da impressora (o r25MuralPag do desenho, sem o quadro do fim: rodada 26, "r26-folha-mural"): o alto com a
-     congregação, o mês, os blocos e as folhas e o "folha 1 de 3"; a lista (bloco, folha e o nome do dizimista, sem valor; a folha de outro mês só
+     congregação, o mês, os recibos e o "folha 1 de 3"; a lista (o número do recibo e o nome do dizimista, sem valor; sem o número do bloco, #322; a folha de outro mês só
      com a tarja); embaixo, o QR e o código desta folha. Na última, as contas do mês, as 3 assinaturas e o QR maior.
      É papel: branco e com as letras escuras também no tema escuro. `largura` encolhe a folha inteira (420 × 594) para a miniatura da tela; na
      impressão (../impressaoMural.ts) ela sai inteira, aumentada para o A4. -->
@@ -36,10 +36,10 @@
     </div>
     {#if folha.linhas.length}
       <div class="lista" style:line-height="{altura}px">
-        <span class="h">Bloco</span><span class="h">Folha</span><span class="h">Nome do dizimista (sem valor)</span>
+        <span class="h">Recibo</span><span class="h">Nome do dizimista (sem valor)</span>
         {#each folha.linhas as l, i (l.folha)}
           {@const z = l.marca === "anterior" ? "ant" : l.marca === "posterior" ? "pos" : i % 2 ? "zebra" : ""}
-          <span class={z}>{l.bloco}</span><span class="num {z}">{l.folha}</span>
+          <span class="num {z}">{l.folha}</span>
           <span class="nome {z}" class:tarja={l.marca === "anterior" || l.marca === "posterior"} class:apagado={l.marca === "semNome" || l.marca === "folha"}>{l.texto}</span>
         {/each}
       </div>
@@ -76,8 +76,8 @@
   .cab-txt strong { font-size: 11.5px; font-weight: 800; }
   .cab-txt span { font-size: 9px; color: #5B6678; }
   .de { font-size: 9px; font-weight: 800; white-space: nowrap; padding: 2px 6px; border: 1px solid #0A2342; border-radius: 4px; flex: none; }
-  /* a lista: bloco, folha e o nome, sem valor; a zebra, as tarjas (roxa: o mês anterior; azul: o posterior) e a folha sem nome em cinza */
-  .lista { display: grid; grid-template-columns: 36px 46px 1fr; font-size: 8.1px; }
+  /* a lista: o recibo e o nome, sem valor; a zebra, as tarjas (roxa: o mês anterior; azul: o posterior) e a folha sem nome em cinza */
+  .lista { display: grid; grid-template-columns: 46px 1fr; font-size: 8.1px; }
   .h { font-weight: 800; border-bottom: 1px solid #0A2342; padding-bottom: 1px; }
   .num { font-variant-numeric: tabular-nums; }
   .nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

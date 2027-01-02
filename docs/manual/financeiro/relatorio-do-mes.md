@@ -21,7 +21,8 @@ repasse do mês (o fechamento). [Voltar ao índice](README.md).
 
 A folha que vai para o mural da igreja, como sai da impressora (A4, em pé):
 
-- **50 nomes por folha, sem valor:** só quem contribuiu no mês, sem dizer quanto.
+- **50 nomes por folha, sem valor:** o número do recibo, que está no papel, e quem contribuiu no mês, sem dizer quanto. O
+  número do bloco não aparece: ele é só do sistema.
 - **Na última folha, as contas do mês**, as 3 assinaturas (o Tesoureiro Geral, a tesouraria local e o dirigente) e um
   **QR**. Cada folha tem um código impresso.
 - Com 3 folhas ou mais, elas aparecem lado a lado, com o quadro do que vai em cada uma; com 1 ou 2, o cartão **Antes de

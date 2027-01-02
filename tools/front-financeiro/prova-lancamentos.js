@@ -686,6 +686,12 @@ module.exports = async function provarLancamentos(f) {
     const sl = await esperarPedido(s2.api, `${P}/salvar`, "POST", n);
     await calmo(pg); await espera(200);
     ok(sl && sl.corpo.linhas.map((l) => l.folha).join() === "60180" && (await temCampo(pg, 60181)) && (await doBloco(pg)).tira === "60.151 a 60.200", "#316 salvo o 60.180, continua no mesmo bloco, na 60.181", sl && sl.corpo);
+    // #322: com dois blocos em uso, a próxima folha fica junto das linhas do mesmo bloco, e o Enter segue nele
+    const naTela = await pg.evaluate(() => [...document.querySelectorAll("#financeiroRaiz .planilha > *")].map((e) => Number(((e.innerText.match(/^\s*(\d\d\.\d{3})/) || [])[1] || "").replace(".", ""))).filter(Boolean));
+    ok(naTela[0] === 60180 && naTela[1] === 60181 && naTela[2] > 70150 && naTela.every((f, i) => !i || f > naTela[i - 1]), "#322 a 60.181 vem logo depois da 60.180, antes das linhas do 70.151", naTela);
+    await foto(pg, "322-dois-blocos-notebook");
+    await focar(pg, 60181); await tecla(pg, "Enter"); await espera(200);
+    ok(await pg.evaluate(() => (document.activeElement || {}).getAttribute?.("data-quem")) === "60182", "#322 o Enter na última folha nova abre a 60.182, não a que espera no outro bloco", await foco(pg));
     await clicar(pg, "Linha de lançar"); await calmo(pg);
     ok((await doBloco(pg)).folha === "60.181" && (await textoTela(pg)).includes("Trocar de bloco"), "#316 na linha de lançar: a folha do bloco escolhido, e a troca também ali", await doBloco(pg));
     await escolherBloco(pg, "71.001");

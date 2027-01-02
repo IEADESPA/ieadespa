@@ -3,6 +3,7 @@
      - A folha que veio marcada espera o nome e o valor (obrigatórios); a que somou no mês anterior vem com a tarja "referente ao mês
        anterior" (ninguém digita); a lançada e a marcada (cancelada, arrancada, inexistente, extraviada) se leem e se clicam (o histórico, o
        Corrigir e o desfazer ficam no quadro "A folha que você clicou", embaixo); as novas se digitam, até "a próxima folha (Enter)".
+     - Com mais de um bloco em uso, as novas ficam no lugar delas, junto das linhas do mesmo bloco (#322).
      - Sem "marcada em novembro" e sem o fundo azul (a resposta 5 de 26/11/2026): a coluna "Referente a" fica com "—".
      - O dízimo digital (incremento 4): a folha reservada para um Pix vem preenchida (LinhaRascunho); a lançada que veio do Pix leva o chip
        "Pix ligado" (r24). -->
@@ -16,7 +17,7 @@
   interface Props {
     planilha: PlanilhaMes;
     rascunhos: Readonly<Record<number, Rascunho>>;
-    /** as folhas novas que aparecem depois das linhas do servidor (a última, vazia, é "a próxima folha") */
+    /** as folhas novas do bloco de agora (a última, vazia, é "a próxima folha") */
     novas: readonly number[];
     lancavel: boolean;
     erroFolha: number | null;
@@ -34,6 +35,8 @@
   const marcadas = $derived(planilha.marcadasNoAnterior ?? []);
   const anterior = $derived(mesVizinho(planilha.mes, -1));
   const ultimaNova = $derived(novas.length ? novas[novas.length - 1] : null);
+  /** a primeira linha de um bloco que vem depois do de agora: as novas entram antes dela (-1: no fim) */
+  const depoisDasNovas = $derived(novas[0] === undefined ? -1 : linhas.findIndex((l) => l.folha > (novas[0] ?? 0)));
   const rasc = (folha: number, como: Rascunho["como"]): Rascunho => rascunhos[folha] ?? rascunhoNovo(folha, como, ligadas.get(folha) ?? null);
 </script>
 
@@ -41,6 +44,8 @@
   <LinhaRascunho r={rasc(folha, como)} {mesSeguinte} proxima={folha === ultimaNova} erro={erroFolha === folha} desligado={!lancavel}
     onmudar={(patch) => onmudar(folha, como, patch)} onenter={() => onenter(folha)} />
 {/snippet}
+
+{#snippet asNovas()}{#each novas as f (f)}{@render rascunho(f, "nova")}{/each}{/snippet}
 
 {#snippet quem(l: LinhaPlanilha)}
   {#if l.membro}<span class="nome">{l.membro}</span>{#if l.membroId}<span class="num">nº {folhaTxt(l.membroId)}</span>{/if}
@@ -62,7 +67,8 @@
     </div>
   {/if}
 
-  {#each linhas as l (l.folha)}
+  {#each linhas as l, i (l.folha)}
+    {#if lancavel && i === depoisDasNovas}{@render asNovas()}{/if}
     {#if (l.situacao === "preencher" || l.situacao === "pendente") && lancavel}
       {@render rascunho(l.folha, l.situacao === "preencher" ? "preencher" : "nova")}
     {:else if l.situacao === "anterior"}
@@ -115,7 +121,7 @@
   {/each}
 
   {#if lancavel}
-    {#each novas as f (f)}{@render rascunho(f, "nova")}{/each}
+    {#if depoisDasNovas < 0}{@render asNovas()}{/if}
   {:else if !linhas.length}
     <div class="linha" role="row"><span class="largo sem total" role="cell">Nada lançado em {nomeDoMes(planilha.mes)}.</span></div>
   {/if}

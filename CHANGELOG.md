@@ -25,6 +25,10 @@ O histórico anterior a 01/12/2026 continua no Git (`git log`) e no plano ([`doc
 - **A folha corrigida depois do recibo acerta a conta da espécie (#367):** quando a Geral corrige um dízimo de um mês reaberto, o que "ficou com a
   congregação" naquele repasse e o que falta acertar passam a acompanhar a correção, para mais e para menos. O recibo continua como foi aceito, e a
   divisão 60/40 não mudou.
+- **A folha do mural com o número do recibo (#322):** saiu o número do bloco, que era só do sistema e não está em papel nenhum. Agora a folha mostra
+  o número do recibo e o nome, sem valor.
+- **Dois blocos em uso na mesma planilha (#322):** em **Lançamentos**, a próxima folha aparece junto das linhas do mesmo bloco, e não mais no fim, depois
+  das linhas do outro. O Enter continua no mesmo bloco.
 - **"Quero me cadastrar" aberto (#100):** o botão e o formulário aparecem no site. Quem se cadastra espera na Fila de cadastros até a
   secretaria da congregação conferir e aceitar. A política de privacidade passa a valer desde 01/01/2027.
 - **Reabrir uma congregação que fechou (#277):** em **Áreas e números**, no cartão **Fechadas**, a Secretaria Geral toca em **Reabrir**. A

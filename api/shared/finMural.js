@@ -1,8 +1,8 @@
 // shared/finMural.js (FASE 10, Financeiro, parte 10, issue #127, 08/12/2026) — a REGRA PURA da FOLHA DO MURAL. Depois que a Tesouraria Geral
 // aceita o último repasse do mês (o fechamento, shared/finRepasses.js), a congregação imprime a folha que vai para o mural da igreja:
 //
-// - a lista contínua das folhas do mês, como a planilha (finLancamentos.montarPlanilha): o bloco, a folha e o nome do dizimista, SEM VALOR. A folha
-//   de outro mês fica só com a linha ("referente ao mês posterior" ou "anterior"), a que não virou lançamento fica "folha cancelada" (arrancada,
+// - a lista contínua das folhas do mês, como a planilha (finLancamentos.montarPlanilha): o número do recibo (o impresso no papel; o do bloco é
+//   conta do sistema e não aparece, #322) e o nome do dizimista, SEM VALOR. A folha de outro mês fica só com a linha ("referente ao mês posterior" ou "anterior"), a que não virou lançamento fica "folha cancelada" (arrancada,
 //   extraviada, inexistente), e a oferta sem nome, "Oferta de culto (sem nome)";
 // - 50 nomes por folha, sem cortar; na última, as contas do mês (o fechamento: o total, as despesas, o líquido, 60% para a Geral e 40% para o
 //   centro de custo da congregação), as 3 assinaturas e o QR. Se a última tiver linhas demais para caber as contas, elas vão numa folha só delas;
@@ -25,7 +25,7 @@ const SEM_NOME = { OFERTA_CULTO: "Oferta de culto (sem nome)", OFERTA_VOLUNTARIA
 
 /** uma linha da planilha → a linha do mural (o nome, nunca o valor); marca: nome | semNome | posterior | anterior | folha */
 function linhaDoMural(l) {
-  const base = { bloco: milhar(l.bloco), folha: milhar(l.folha) };
+  const base = { folha: milhar(l.folha) };
   switch (l.situacao) {
     case "lancada": case "preencher": {
       const nome = tem(l.membro) ? l.membro : tem(l.nome) ? l.nome : null;
@@ -57,25 +57,16 @@ function faixasTexto(numeros) {
   return t.length > 1 ? `${t.slice(0, -1).join(", ")} e ${t[t.length - 1]}` : t[0] || "";
 }
 
-/** os blocos ("bloco 1.398", "blocos 1.403 e 1.404", "blocos 1.401 a 1.403", "blocos 1.401, 1.403 e 1.404") */
-function blocosTexto(numeros) {
-  const n = [...new Set(numeros.map(Number))].sort((a, b) => a - b);
-  if (n.length === 1) return `bloco ${milhar(n[0])}`;
-  if (n.length === 2) return `blocos ${milhar(n[0])} e ${milhar(n[1])}`;
-  if (n[n.length - 1] - n[0] === n.length - 1) return `blocos ${milhar(n[0])} a ${milhar(n[n.length - 1])}`;
-  return `blocos ${n.slice(0, -1).map(milhar).join(", ")} e ${milhar(n[n.length - 1])}`;
-}
-
 /** o nome da congregação no papel: "Congregação Vila Nova" (o nome que já começa com "Congregação" fica como está) */
 const nomeNoPapel = (nome) => (/^congrega[çc][ãa]o\b/i.test(String(nome).trim()) ? String(nome).trim() : `Congregação ${String(nome).trim()}`);
 const mesPorExtenso = (mes) => `${L.nomeDoMes(mes)} de ${mes.slice(0, 4)}`;
 
-/** o alto de cada folha: "Congregação Vila Nova · relatório de novembro de 2026" e "blocos 1.401 a 1.403 · folhas 70.063 a 70.164" */
+/** o alto de cada folha: "Congregação Vila Nova · relatório de novembro de 2026" e "recibos 70.063 a 70.164" */
 function cabecalho({ congregacao, mes, linhas }) {
   const titulo = `${nomeNoPapel(congregacao)} · relatório de ${mesPorExtenso(mes)}`;
-  if (!linhas.length) return { titulo, sub: "nenhuma folha neste mês" };
+  if (!linhas.length) return { titulo, sub: "nenhum recibo neste mês" };
   const folhas = linhas.map((l) => l.folha);
-  return { titulo, sub: `${blocosTexto(linhas.map((l) => l.bloco))} · ${folhas.length > 1 ? "folhas" : "folha"} ${faixasTexto(folhas)}` };
+  return { titulo, sub: `${folhas.length > 1 ? "recibos" : "recibo"} ${faixasTexto(folhas)}` };
 }
 
 /** o quadro das contas (o r25): o fechamento gravado no aceite do último repasse. O provisório (o de antes de as despesas congregacionais entrarem
@@ -169,6 +160,6 @@ function conferenciaDoRecibo({ numero, congregacao, mes, aceitoEm, entregue, ult
 }
 
 module.exports = {
-  POR_FOLHA, MAX_COM_CONTAS, linhaDoMural, folhasDoMural, faixasTexto, blocosTexto, nomeNoPapel, cabecalho, contasDoMural, codigoDaFolha, lerCodigo,
+  POR_FOLHA, MAX_COM_CONTAS, linhaDoMural, folhasDoMural, faixasTexto, nomeNoPapel, cabecalho, contasDoMural, codigoDaFolha, lerCodigo,
   nomeComTratamento, assinaturasDoMural, marcasDoMural, montarMural, conferenciaDaFolha, conferenciaDoRecibo
 };
